@@ -33,24 +33,6 @@ using namespace helix;
 using helix::theme::detail::runtime;
 using helix::theme::detail::scale_px_token;
 
-// Returns the smaller dimension of the display — used for responsive breakpoint
-// selection so portrait layouts pick a breakpoint suited to the cramped axis.
-// Landscape: typically the height. Portrait: the width. Either way, the short
-// dimension is the one the design system has to fit content into. Both axes are
-// in layout pixels (DisplayMetrics::layout_px): under a UI scale the tier is the
-// one whose scaled tokens fill the panel.
-int32_t responsive_dimension(lv_display_t* display) {
-    lv_display_t* d = display ? display : lv_display_get_default();
-    if (!d)
-        return 600; // safe fallback when no display is available
-    int32_t hor = lv_display_get_horizontal_resolution(d);
-    int32_t ver = lv_display_get_vertical_resolution(d);
-    if (hor <= 0 || ver <= 0)
-        return 600;
-    return helix::DisplayMetrics::layout_px(hor < ver ? hor : ver,
-                                            helix::DisplayMetrics::active_scale());
-}
-
 // Returns the vertical resolution — the second responsive ladder (#1209).
 // responsive_dimension() answers "how much room does the cramped axis have";
 // this answers "how much room is there to stack things". Landscape and square
@@ -145,7 +127,6 @@ void helix::install_xml_px_scale() {
 /**
  * Get the breakpoint suffix for a given resolution
  *
- * Breakpoints (in px) — ranges come from UI_BREAKPOINT_*_MAX constants:
  *   "_micro"    (≤ MICRO_MAX,   e.g. 272)
  *   "_tiny"     (≤ TINY_MAX,    e.g. 320)
  *   "_small"    (≤ SMALL_MAX,   e.g. 460)
@@ -154,9 +135,6 @@ void helix::install_xml_px_scale() {
  *   "_xlarge"   (≤ XLARGE_MAX, e.g. 1280)
  *   "_xxlarge"  (> XLARGE_MAX — 1440p / 4K)
  *
- * @param resolution Screen dimension in px — typically responsive_dimension(display)
- *                   so portrait orientations pick a breakpoint matched to the
- *                   cramped axis.
  * @return One of the seven suffix strings above (valid for lv_xml_get_const lookups).
  */
 const char* theme_manager_get_breakpoint_suffix(int32_t resolution) {
@@ -431,9 +409,6 @@ void theme_manager_register_responsive_spacing(lv_display_t* display) {
         lv_xml_register_const(scope, base_name.c_str(), value.c_str());
         registered++;
     }
-
-    spdlog::trace("[Theme] Responsive spacing: {} (min_dim={}px) - auto-registered {} tokens",
-                  size_label, resp_res, registered);
 
     // ========================================================================
     // Register computed overlay widths (derived from nav_width + gap)

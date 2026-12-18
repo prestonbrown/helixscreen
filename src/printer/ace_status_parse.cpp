@@ -17,20 +17,6 @@ namespace helix::ace {
 using json = nlohmann::json;
 
 namespace {
-
-/// Whether an ACEPRO unit's `connection_state` says it is connected; nullopt for
-/// a state this reader does not know, which leaves the unit as it was.
-std::optional<bool> ace_link_from_state(const std::string& state) {
-    if (state == "connected") {
-        return true;
-    }
-    if (state == "initializing" || state == "connecting" || state == "reconnecting" ||
-        state == "disabled") {
-        return false;
-    }
-    return std::nullopt;
-}
-
 ParkState read_park_state(const json& slot_json) {
     if (const auto text = ams::read_field<std::string>(slot_json, "park_state")) {
         if (*text == "parked") {
