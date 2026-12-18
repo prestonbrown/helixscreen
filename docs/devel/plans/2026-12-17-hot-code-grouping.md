@@ -36,7 +36,7 @@ A checked-in text file per link target, `mk/hotcode/armv7.list`: one line per ho
 ```
 
 - **Names, never addresses.** A section name survives any edit that does not rename or delete the function. Addresses change with every commit.
-- **LTO clone numbers are wildcarded.** 6,974 of the experiment's 19,958 text patterns (35%) carry an LTO-local counter: `.isra.N` 3,423, `.lto_priv.N` 2,308, `.constprop.N` 1,277, `.part.N` 180. Those counters change between builds, so the list stores `.isra.*` and so on. A wildcard can pull in a sibling clone of the same function; that costs a few bytes of hot region, not correctness.
+- **LTO clone numbers stay exact.** 7,031 of the experiment's patterns carry a clone counter (`.isra.N`, `.lto_priv.N`, `.constprop.N`, `.part.N`). Phase 1 first wildcarded them, and the link went from 13 to 27 minutes: bfd 2.36 compares every wildcard against every input section. The counters are per name and almost always 0 (22,095 of 22,107 `.isra` sections in the 12-16 map are `.isra.0`), so exact names lose little; the coverage check shows when they do.
 - **Archive members by name.** libc, libstdc++, libm, libpthread, libhv and libgcc members (`*libc.a:memcpy.o(...)`) are stable as long as the toolchain image is.
 - **Sizes are for the coverage check only.** The linker ignores them.
 
@@ -131,7 +131,7 @@ INSERT BEFORE .rodata;
 
 | Risk | Status |
 |---|---|
-| LTO renames sections | ltrans output keeps `.text.<symbol>` with `-ffunction-sections` (experiment, and today's scratch test). Clone counters are wildcarded |
+| LTO renames sections | ltrans output keeps `.text.<symbol>` with `-ffunction-sections` (experiment, and today's scratch test). Clone counters stay exact; coverage shows drift |
 | `-ffunction-sections` missing on some code | Every armv7 object is built with it. Libraries in the toolchain's sysroot are matched per archive member instead |
 | Merged string sections | Left to the default script. They are where the next saving is (section 3) |
 | ARM branch range and veneers | The binary is 18 MB, inside ARM's ±32 MB `bl` range; reordering adds no veneers. MIPS `jal` reaches 256 MB |

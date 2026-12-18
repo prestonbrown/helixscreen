@@ -59,13 +59,11 @@ Linker script and memory map
                 0x0000000000012000       0x60 {LTRANS}
  .rodata.str1.4 0x0000000000012060      0x100 {LTRANS}
  .rodata.cst8   0x0000000000012160        0x8 {LTRANS}
- .rodata        0x0000000000012168       0x40 {LTRANS}
+ .rodata._ZN5helix12click_blockerEP9_lv_obj_t.str1.1
+                0x0000000000012168       0x20 {LTRANS}
+ .rodata        0x0000000000012188       0x40 {LTRANS}
  .rodata._ZL9kColdTable
                 0x0000000000013000      0x100 {LTRANS}
- .rodata.glyph_bitmap.lto_priv.4
-                0x0000000000012200       0x40 {LTRANS}
- .rodata.glyph_bitmap.lto_priv.9
-                0x0000000000013100      0x400 {LTRANS}
 """
 
 
@@ -85,17 +83,6 @@ def patterns(entries, output=".text"):
 
 
 # ---- names ----------------------------------------------------------------
-
-@pytest.mark.parametrize("name, want", [
-    (".text._ZN3Foo3barEv.isra.3", ".text._ZN3Foo3barEv.isra.*"),
-    (".text._ZN3Foo3barEv.part.0.lto_priv.2", ".text._ZN3Foo3barEv.part.*.lto_priv.*"),
-    (".text._ZN3Foo3barEv.constprop.12", ".text._ZN3Foo3barEv.constprop.*"),
-    (".text._ZN3Foo3barEv", ".text._ZN3Foo3barEv"),
-    (".text.isra_handler", ".text.isra_handler"),
-])
-def test_clone_counters_become_wildcards(name, want):
-    assert hotcode.normalize_section_name(name) == want
-
 
 def test_archive_member_pattern_names_the_member_not_the_path():
     assert hotcode.input_pattern(".text", f"{LIBC}(ioputs.o)") == "*libc.a:ioputs.o(.text)"
@@ -118,16 +105,23 @@ def test_section_reaching_into_a_present_page_is_hot():
     assert "*(.text.straddle)" in patterns(traced(present=(0x11,)))
 
 
-def test_clones_of_one_function_collapse_into_one_pattern_with_their_sizes_summed():
-    entries = [e for e in traced() if "PrinterState" in e.pattern]
-    assert [(e.pattern, e.size) for e in entries] == [
-        ("*(.text._ZN12PrinterState6updateEv.isra.*)", 0x60)]
+def test_clones_keep_their_exact_names():
+    pats = patterns(traced())
+    assert "*(.text._ZN12PrinterState6updateEv.isra.3)" in pats
+    assert "*(.text._ZN12PrinterState6updateEv.isra.7)" in pats
+
+
+def test_same_section_in_one_member_is_listed_once_with_sizes_summed():
+    m = TRACE_MAP.replace(" *fill*         0x0000000000010314        0x4\n",
+                          f" .text          0x0000000000010314        0x8 {LIBC}(ioputs.o)\n")
+    entries = hotcode.trace_to_list(m, pagemap(0x10000, {0x10}), 0x10000)
+    assert [e.size for e in entries if e.pattern == "*libc.a:ioputs.o(.text)"] == [0x144 + 0x8]
 
 
 def test_list_keeps_address_order():
     pats = patterns(traced())
     assert pats.index("*(.text._ZN5helix14SharedCallbackIFvvEE13invoke_inlineIPS1_EEvPv)") \
-        < pats.index("*(.text._ZN12PrinterState6updateEv.isra.*)") \
+        < pats.index("*(.text._ZN12PrinterState6updateEv.isra.3)") \
         < pats.index("*libc.a:ioputs.o(.text)")
 
 
@@ -136,19 +130,12 @@ def test_unplaceable_sections_are_left_out():
     assert "*(.text)" not in pats            # an ltrans partition's unnamed bulk
     assert "*(.rodata)" not in pats
     assert not [p for p in pats if "stub" in p or "glue" in p]
-    assert not [p for p in pats if ".rodata.str" in p or ".rodata.cst" in p]  # merged constants
+    assert not [p for p in pats if ".str1." in p or ".cst" in p]  # merged constants
     assert "*(.text.empty)" not in pats
 
 
 def test_rodata_is_listed_under_rodata():
     assert patterns(traced(), ".rodata")[0] == "*(.rodata._ZTV19DisplayBackendFbdev)"
-
-
-def test_name_shared_with_larger_cold_statics_keeps_its_exact_counter():
-    # Two files' statics named glyph_bitmap: the hot one is 0x40, the cold one 0x400.
-    # A wildcard would place the cold font too.
-    assert "*(.rodata.glyph_bitmap.lto_priv.4)" in patterns(traced(), ".rodata")
-    assert "*(.rodata.glyph_bitmap.lto_priv.*)" not in patterns(traced(), ".rodata")
 
 
 def test_list_round_trips():
@@ -197,6 +184,7 @@ def test_no_rodata_block_without_rodata_entries():
     "*(.text.a)) } /DISCARD/ : { *(*",   # would discard everything
     "*(.text.a b)",
     "*(text.a)",                          # not a section name
+    "*(.text.foo.isra.*)",                # a wildcard costs a scan of every input section
 ])
 def test_entry_a_linker_script_cannot_carry_is_skipped(bad):
     script, skipped = hotcode.generate_ld([entry("*(.text.ok)"), entry(bad)])
@@ -223,9 +211,8 @@ Linker script and memory map
  *libc.a:ioputs.o(.text)
  .text          0x0000000000010158      0x144 {LIBC}(ioputs.o)
                 0x0000000000010158                puts
- *(.text.b.isra.*)
- .text.b.isra.1 0x000000000001029c        0x8 {LTRANS}
- .text.b.isra.4 0x00000000000102a4        0x8 {LTRANS}
+ *(.text.b)
+ .text.b        0x000000000001029c       0x10 {LTRANS}
                 0x00000000000102ac                __helix_hot_text_end = .
 
 .text           0x00000000000102c0    0x35668
@@ -242,7 +229,7 @@ LIST = [
     entry("*(.text.c)", size=0x18),
     entry("*(.text.no_such_symbol_ever)", size=0x100),
     entry("*libc.a:ioputs.o(.text)", size=0x144),
-    entry("*(.text.b.isra.*)", size=0x8),      # two clones now: still counts 8 bytes
+    entry("*(.text.b)", size=0x8),             # grew to 0x10: still counts 8 bytes
     entry("*(.rodata.t)", ".rodata", size=0x10),
 ]
 

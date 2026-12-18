@@ -42,12 +42,13 @@ OUTPUTS = ('.text', '.rodata')
 HOT_SECTION = {'.text': '.text.helix_hot', '.rodata': '.rodata.helix_hot'}
 DEFAULT_WARN_BELOW = 85.0
 
-# GCC numbers the clones and LTO-local copies it makes per build, so the same
-# function is .isra.3 in one link and .isra.5 in the next.
-_CLONE_COUNTER = re.compile(r'\.(isra|constprop|lto_priv|part|cold|localalias)\.\d+')
 # What may appear in a list pattern. Mangled names and archive member names fit;
 # anything else could change the meaning of the linker script, so it is skipped.
-_SAFE_SECTION = re.compile(r'^\.[A-Za-z0-9_.$*]+$')
+# A wildcard in a section name is refused too: bfd 2.36 compares each one against
+# every input section of the link, and 7,000 of them (one per GCC clone counter,
+# .isra.N, .lto_priv.N) take the armv7 link from 13 to 27 minutes. Exact names
+# are hash lookups. The counters are per name and almost always 0, so they rarely move.
+_SAFE_SECTION = re.compile(r'^\.[A-Za-z0-9_.$]+$')
 _SAFE_FILE = re.compile(r'^\*[A-Za-z0-9_.+\-]*(\.a:[A-Za-z0-9_.+\-]+\.o)?$')
 _ARCHIVE_MEMBER = re.compile(r'^(?:.*/)?([^/(]+\.a)\((.+)\)$')
 
@@ -68,11 +69,6 @@ class ListEntry:
     size: int
 
 
-def normalize_section_name(name):
-    """Replace per-build clone counters with a wildcard."""
-    return _CLONE_COUNTER.sub(lambda m: f'.{m.group(1)}.*', name)
-
-
 def _is_ltrans(path):
     return '.ltrans' in path or path.startswith('/tmp/')
 
@@ -81,14 +77,18 @@ def _is_linker_generated(path):
     return ' ' in path or path.startswith('linker')
 
 
+# Mergeable constants: .rodata.str1.1, .rodata.cst8, and GCC's per-function
+# .rodata.<function>.str1.1. ld merges duplicates only within one output section,
+# so moving these would grow the binary.
+_MERGED = re.compile(r'(^\.rodata|\.)(str\d+\.\d+|cst\d+)$')
+
+
 def _is_merged(name):
-    return name.startswith('.rodata.str') or name.startswith('.rodata.cst')
+    return bool(_MERGED.search(name))
 
 
-def input_pattern(name, path, wildcard=True):
+def input_pattern(name, path):
     """The ld input-section pattern that selects this section in any later link."""
-    if wildcard:
-        name = normalize_section_name(name)
     m = _ARCHIVE_MEMBER.match(path)
     if m:
         return f'*{m.group(1)}:{m.group(2)}({name})'
@@ -161,29 +161,16 @@ def _placeable(s):
 
 
 def trace_to_list(map_text, pagemap, seg_start):
-    """Hot list entries for every placeable input section that overlaps a present page.
-
-    A clone counter becomes a wildcard so the entry survives the next build. GCC
-    also numbers same-named statics from different files (every font's
-    glyph_bitmap is glyph_bitmap.lto_priv.N), and there the wildcard would pull
-    in every font. So an entry keeps its exact name when the wildcard would match
-    more cold bytes than hot ones.
-    """
+    """Hot list entries for every placeable input section that overlaps a present page."""
     pages = present_pages(pagemap, seg_start)
     sections, _ = parse_map(map_text, OUTPUTS)
-    placeable = [s for s in sections if _placeable(s)]
-    hot_secs = [s for s in placeable
-                if any(p in pages for p in range(s.addr // PAGE, (s.addr + s.size - 1) // PAGE + 1))]
-    all_bytes, hot_bytes = {}, {}
-    for group, secs in ((all_bytes, placeable), (hot_bytes, hot_secs)):
-        for s in secs:
-            key = (s.output, input_pattern(s.name, s.file))
-            group[key] = group.get(key, 0) + s.size
     entries = {}
-    for s in hot_secs:
+    for s in sections:
+        if not _placeable(s):
+            continue
+        if not any(p in pages for p in range(s.addr // PAGE, (s.addr + s.size - 1) // PAGE + 1)):
+            continue
         key = (s.output, input_pattern(s.name, s.file))
-        if all_bytes[key] - hot_bytes[key] > hot_bytes[key]:
-            key = (s.output, input_pattern(s.name, s.file, wildcard=False))
         if key in entries:
             entries[key].size += s.size
         else:
@@ -257,8 +244,7 @@ def compute_coverage(entries, map_text):
     """Compare a hot list with what the link placed in the hot output sections.
 
     Each list pattern counts up to the bytes it was traced at, so a function that
-    grew, or a wildcard that now matches two clones, never pushes coverage past
-    what the list asked for.
+    grew never pushes coverage past what the list asked for.
     """
     _, statements = parse_map(map_text, tuple(HOT_SECTION.values()))
     matched = {}
