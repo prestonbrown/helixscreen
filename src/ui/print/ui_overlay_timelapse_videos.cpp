@@ -3,9 +3,11 @@
 
 #include "ui_overlay_timelapse_videos.h"
 
+// Outside the gate: the overlay owns its phone share in every build.
 #include "helix_plugin_installer.h"
 #include "host_identity.h"
 #include "printer_print_state.h"
+#include "timelapse_stream_server.h"
 
 #if HELIX_HAS_TIMELAPSE_VIEWER
 
@@ -771,10 +773,31 @@ void TimelapseVideosOverlay::open_video(const std::string& filename) {
     }
 }
 
+std::string TimelapseVideosOverlay::phone_share_url(const std::string& filename) {
+    if (!api_ || lan_ipv4_.empty()) {
+        return phone_url_for(filename);
+    }
+    const std::string base_url = api_->get_http_base_url();
+    if (phone_share_ && phone_share_->filename() == filename && !phone_share_->expired() &&
+        phone_share_base_url_ == base_url) {
+        return phone_share_->url();
+    }
+    phone_share_.reset();
+    phone_share_ = helix::timelapse::LanVideoShare::start(
+        api_->transfers().open_range_reader("timelapse", filename), filename, lan_ipv4_);
+    if (!phone_share_) {
+        spdlog::info("[{}] Cannot relay {} to a phone; offering Moonraker's own URL", get_name(),
+                     filename);
+        return phone_url_for(filename);
+    }
+    phone_share_base_url_ = base_url;
+    return phone_share_->url();
+}
+
 void TimelapseVideosOverlay::show_phone_fallback(const std::string& filename,
                                                  const std::string& message,
                                                  const std::string& no_url_toast) {
-    const std::string url = phone_url_for(filename);
+    const std::string url = phone_share_url(filename);
     if (url.empty()) {
         ui_notification_warning(no_url_toast.c_str());
         return;

@@ -64,8 +64,9 @@ std::string empty_response(const char* status, const std::string& extra_headers 
 
 } // namespace
 
-StreamLoopbackServer::StreamLoopbackServer(StreamedVideo& video, LoopbackLimits limits)
-    : video_(video), limits_(limits) {}
+StreamLoopbackServer::StreamLoopbackServer(StreamedVideo& video, LoopbackLimits limits,
+                                           std::string bind_ipv4)
+    : video_(video), limits_(limits), bind_ipv4_(std::move(bind_ipv4)) {}
 
 StreamLoopbackServer::~StreamLoopbackServer() {
     stop();
@@ -78,7 +79,7 @@ bool StreamLoopbackServer::start() {
     if (!open_cloexec_pipe(stop_pipe_)) {
         return false;
     }
-    listen_fd_ = bind_tcp_listener("127.0.0.1", 0, &port_);
+    listen_fd_ = bind_tcp_listener(bind_ipv4_.c_str(), 0, &port_);
     if (listen_fd_ < 0) {
         stop();
         return false;
@@ -86,8 +87,9 @@ bool StreamLoopbackServer::start() {
     // The decoder child inherits nothing of the server.
     ::fcntl(listen_fd_, F_SETFD, FD_CLOEXEC);
     token_ = random_token();
+    touch();
     accept_thread_ = helix::make_thread([this] { accept_loop(); });
-    spdlog::debug("[TimelapseStream] Serving {} on 127.0.0.1:{}", video_.name(), port_);
+    spdlog::debug("[TimelapseStream] Serving {} on {}:{}", video_.name(), bind_ipv4_, port_);
     return true;
 }
 
@@ -122,7 +124,12 @@ void StreamLoopbackServer::stop() {
 }
 
 std::string StreamLoopbackServer::url() const {
-    return fmt::format("http://127.0.0.1:{}/{}/video.mp4", port_, token_);
+    return fmt::format("http://{}:{}/{}/video.mp4", bind_ipv4_, port_, token_);
+}
+
+bool StreamLoopbackServer::stop_requested() const {
+    pollfd p{stop_pipe_[0], POLLIN, 0};
+    return ::poll(&p, 1, 0) > 0;
 }
 
 bool StreamLoopbackServer::wait_fd(int fd, short events, int timeout_ms) const {
@@ -177,8 +184,47 @@ void StreamLoopbackServer::reap_locked() {
     }
 }
 
+void StreamLoopbackServer::touch() {
+    last_activity_ms_.store(std::chrono::duration_cast<std::chrono::milliseconds>(
+                                std::chrono::steady_clock::now().time_since_epoch())
+                                .count());
+}
+
+bool StreamLoopbackServer::idle_expired() {
+    if (limits_.idle_timeout_ms <= 0) {
+        return false;
+    }
+    std::lock_guard<std::mutex> lock(conns_mutex_);
+    reap_locked();
+    if (!conns_.empty()) {
+        return false;
+    }
+    const int64_t now = std::chrono::duration_cast<std::chrono::milliseconds>(
+                            std::chrono::steady_clock::now().time_since_epoch())
+                            .count();
+    return now - last_activity_ms_.load() >= limits_.idle_timeout_ms;
+}
+
 void StreamLoopbackServer::accept_loop() {
-    while (wait_fd(listen_fd_, POLLIN, -1)) {
+    // An idle timeout is checked at least this often.
+    const int check_ms =
+        limits_.idle_timeout_ms > 0 ? std::min(limits_.idle_timeout_ms, kIdleCheckMs) : -1;
+    while (true) {
+        if (!wait_fd(listen_fd_, POLLIN, check_ms)) {
+            if (stop_requested()) {
+                return;
+            }
+            if (idle_expired()) {
+                spdlog::info("[TimelapseStream] {} sat idle for {} s; no longer served",
+                             video_.name(), limits_.idle_timeout_ms / 1000);
+                // stop() reads listen_fd_ only after joining this thread.
+                ::close(listen_fd_);
+                listen_fd_ = -1;
+                expired_.store(true);
+                return;
+            }
+            continue;
+        }
         const int fd = helix::accept_cloexec(listen_fd_);
         if (fd < 0) {
             if (errno == EMFILE || errno == ENFILE || errno == ENOBUFS || errno == ENOMEM) {
@@ -199,6 +245,7 @@ void StreamLoopbackServer::accept_loop() {
             ::close(fd);
             continue;
         }
+        touch();
         auto conn = std::make_unique<Connection>();
         conn->fd = fd;
         Connection* raw = conn.get();
@@ -210,12 +257,14 @@ void StreamLoopbackServer::accept_loop() {
 void StreamLoopbackServer::serve(Connection& conn) {
     const int fd = conn.fd;
     struct Finish {
+        StreamLoopbackServer& server;
         Connection& c;
         ~Finish() {
             ::close(c.fd);
+            server.touch();
             c.done.store(true);
         }
-    } finish{conn};
+    } finish{*this, conn};
 
     // The request head, within its deadline and size cap.
     std::string head;
@@ -240,9 +289,10 @@ void StreamLoopbackServer::serve(Connection& conn) {
     }
     head.resize(head.find("\r\n\r\n") + 2);
 
-    const LoopbackVerdict verdict = judge_loopback_request(head, token_, port_);
+    const LoopbackVerdict verdict = judge_loopback_request(head, token_, bind_ipv4_, port_);
     if (verdict != LoopbackVerdict::Serve) {
-        spdlog::warn("[TimelapseStream] Refused a loopback request: {}", status_line_for(verdict));
+        spdlog::warn("[TimelapseStream] Refused a request on {}: {}", bind_ipv4_,
+                     status_line_for(verdict));
         const std::string resp = empty_response(status_line_for(verdict));
         send_all(fd, resp.data(), resp.size());
         return;
@@ -294,6 +344,39 @@ void StreamLoopbackServer::serve(Connection& conn) {
         }
         pos += static_cast<uint64_t>(n);
     }
+}
+
+// LanVideoShare
+
+LanVideoShare::LanVideoShare(std::unique_ptr<IFileRangeReader> reader, std::string name,
+                             const LoopbackLimits& limits, const std::string& lan_ipv4)
+    : video_(std::make_unique<StreamedVideo>(std::move(reader), std::move(name))),
+      server_(*video_, limits, lan_ipv4) {}
+
+LanVideoShare::~LanVideoShare() {
+    // A connection blocked on the printer returns at once, so stop() joins promptly.
+    video_->cancel();
+    server_.stop();
+}
+
+const std::string& LanVideoShare::filename() const {
+    return video_->name();
+}
+
+std::unique_ptr<LanVideoShare> LanVideoShare::start(std::unique_ptr<IFileRangeReader> reader,
+                                                    std::string name, const std::string& lan_ipv4,
+                                                    LoopbackLimits limits) {
+    if (!reader || lan_ipv4.empty()) {
+        return nullptr;
+    }
+    std::unique_ptr<LanVideoShare> share(
+        new LanVideoShare(std::move(reader), std::move(name), limits, lan_ipv4));
+    if (!share->server_.start()) {
+        spdlog::warn("[TimelapseStream] Could not serve {} on {}", share->filename(), lan_ipv4);
+        return nullptr;
+    }
+    spdlog::info("[TimelapseStream] Sharing {} with phones on {}", share->filename(), lan_ipv4);
+    return share;
 }
 
 } // namespace helix::timelapse
