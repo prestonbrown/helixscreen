@@ -12,7 +12,6 @@
 #if !defined(HELIX_PLATFORM_ESP32)
 #include "ui_overlay_first_layer_coach.h"
 #include "ui_overlay_pa_tuning.h"
-#include "ui_spoolman_overlay.h"
 #endif
 #include "ui_overlay_timelapse_install.h"
 #include "ui_overlay_timelapse_videos.h"
@@ -26,6 +25,7 @@
 #include "ui_panel_macros.h"
 #include "ui_panel_spoolman.h"
 #include "ui_plugin_overview_overlay.h"
+#include "ui_spoolman_overlay.h"
 #include "ui_toast_manager.h"
 
 #include "app_globals.h"
