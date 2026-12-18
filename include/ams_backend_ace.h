@@ -16,6 +16,7 @@
 #include "moonraker_types.h"
 #include "vendor_state_push.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -400,8 +401,9 @@ class AmsBackendAce : public AmsSubscriptionBackend, public helix::IDryer {
 
     /**
      * @brief The lowest-numbered `ace_instance_N` object whose value satisfies
-     *        ACEPRO driver's objects carry slot data (#1107). Walks
-     *        ace_instance_objects, so the same instances in the same order.
+     *        @p predicate. The ACEPRO driver's instance objects carry the slot
+     *        data (#1107). Walks ace_instance_objects, so the same instances in
+     *        the same order.
      *
      * @param status A query result.status object or one notify frame's status
      * @param predicate Object filter; defaults to any instance object.
@@ -431,16 +433,81 @@ class AmsBackendAce : public AmsSubscriptionBackend, public helix::IDryer {
      */
     static const nlohmann::json* manager_ace_object(const nlohmann::json& status);
 
+    /// `<verb> INSTANCE=<instance> INDEX=<unit-local slot>` for global slot
+    /// @p slot, or `<verb> INDEX=<slot>` on a driver that names no unit.
+    /// Takes mutex_.
     std::string slot_command(const std::string& verb, int slot) const;
+
+    /// Whether commands may be sent to unit @p unit: it exists and is no gap in
+    /// the instance chain. Caller holds mutex_.
+    [[nodiscard]] bool unit_addressable_locked(int unit) const;
+
+    /// The ` INSTANCE=<n>` argument a dryer command for unit @p unit carries
+    /// (empty when the driver names no unit), or nullopt when no unit answers
+    /// to it. Takes mutex_.
+    [[nodiscard]] std::optional<std::string> dryer_instance_argument(int unit) const;
 
     /// The `ace_instance_N` key for instance @p n.
     static std::string ace_instance_key(int n);
 
+    /// Every `ace_instance_N` member of @p status that is a non-empty object
+    /// numbered within [0, kMaxUnits), sorted by N.
+    static std::vector<std::pair<int, const nlohmann::json*>>
+    ace_instance_objects(const nlohmann::json& status);
+
+    /// Parse every instance object of a frame, ascending, then @p primary (a
+    /// slot-bearing object that is no instance) and the manager object when
+    /// there are any, so slots land before the seat stamps onto them.
+    /// @return the number of the highest instance parsed plus one (0 for none)
+    int parse_instances_then_manager(
+        const std::vector<std::pair<int, const nlohmann::json*>>& instances,
+        const nlohmann::json* primary, const nlohmann::json* manager);
+
+    /// Publish the manager's `rdm_sensor` / `toolhead_sensor` readings on every
+    /// unit: all units feed the one hub.
     void apply_path_sensors_locked(const helix::ace::PathSensors& sensors);
 
-    /// Publish every slot's mapped_tool as the tool map, in both directions;
-    /// with no slot naming a tool the map is empty. Caller holds mutex_.
+    /// Give @p unit the hub and toolhead sensor readings in hand. Caller holds mutex_.
+    void stamp_path_sensors_locked(AmsUnit& unit) const;
+
+    /// Apply one slot's delta (status, colour, material, tool, tag evidence, lane
+    /// layering) to @p slot, a live slot already numbered by index_units_locked().
+    /// @return true when the slot's tool number changed. Caller holds mutex_.
+    bool apply_slot_delta_locked(SlotInfo& slot, const helix::ace::SlotDelta& entry);
+
+    /// Publish every slot's mapped_tool as the tool map, in both directions, so
+    /// T badges show only where tool and spool numbers part; with no slot
+    /// naming a tool the map is empty. Caller holds mutex_.
     void publish_tool_map_locked();
+
+    /// Unit @p unit (negative reads as 0), creating the units up to it. A unit
+    /// created only to hold the places before a higher one is not connected and
+    /// holds kSlotsPerUnit placeholder slots, so later units keep their global
+    /// numbers when it reports. Caller holds mutex_.
+    AmsUnit& unit_locked(int unit);
+
+    /// Renumber every unit's slots in order (first index, count, local and
+    /// global index) and the system's total.
+    /// @return true when a unit that already had slots moved. Caller holds mutex_.
+    bool index_units_locked();
+
+    /// Publish a unit's own status word and resolve the system's action from
+    /// every unit's. Caller holds mutex_.
+    void set_unit_action_locked(int unit, AmsAction action);
+
+    /// The global slot carrying the driver's tool number @p tool (-1 for none);
+    /// drivers that publish no tool numbers number tools by slot.
+    /// Caller holds mutex_.
+    [[nodiscard]] int slot_for_tool_locked(int tool) const;
+
+    /// The tool the driver numbers global slot @p slot_index as, or -1 when it
+    /// has named none and cannot be guessed. Caller holds mutex_.
+    [[nodiscard]] int tool_for_slot_locked(int slot_index) const;
+
+    /// Seat the manager's `current_index` tool: the tool is stated even when
+    /// its unit has not reported yet, so current_slot is then -1.
+    /// @return true when current_tool, seat_loaded_ or current_slot changed
+    bool seat_from_tool_locked(int tool);
 
     /// Drop every unit at or past @p count, with its dryer, status word and
     /// link: the bootstrap answer names every unit there is, so one it does
@@ -454,11 +521,15 @@ class AmsBackendAce : public AmsSubscriptionBackend, public helix::IDryer {
     /// holds mutex_.
     [[nodiscard]] int ace_instance_for_unit_locked(int unit) const;
 
-    /// Apply what each unit says about itself (unit_identities_) to the
+    /// Apply what each unit says about itself (unit_states_) to the
     /// units: its model as the unit's name, its firmware, and on the ACEPRO
     /// driver a display name, the short product name for its protocol,
     /// numbering the second and later unit of one name. Caller holds mutex_.
     void apply_unit_identities_locked();
+
+    /// Apply the identity-independent half of a frame's slot array to unit
+    /// @p unit_index (see apply_ace_object_locked).
+    void apply_unit_slots_locked(const helix::ace::ObjectDelta& d, int unit_index);
 
     /// End a load or unload this backend sent, at its ack or error: a
     /// LOADING or UNLOADING reads IDLE, anything else (an ERROR a unit
@@ -479,38 +550,77 @@ class AmsBackendAce : public AmsSubscriptionBackend, public helix::IDryer {
     /// @return true when current_slot/current_tool/filament_loaded changed
     bool seat_from_local_index_locked(int slot_index);
 
-    // Members
+    // Per-unit state
 
-    std::vector<DryerInfo> dryers_;
+    /// What the backend keeps for each ACE unit, by unit index. Kept apart from
+    /// AmsUnit: a notify frame can name a unit before its slots arrive, and a
+    /// later frame restates only the fields that changed. Guarded by mutex_.
+    struct UnitState {
+        DryerInfo dryer = helix::ace::ace_pro_dryer_info();
+        AmsAction action = AmsAction::IDLE; ///< The unit's own status word
+        /// The unit's connection state; nullopt until a frame states one.
+        std::optional<bool> link;
+        /// The unit-local slot its driver is feed-assisting (-1 for none);
+        /// nullopt until the unit has said.
+        std::optional<int> feed_assist_slot;
+        // Identity: what the unit says about itself.
+        std::string model;     ///< `model`, e.g. "Anycubic Color Engine Pro"
+        std::string protocol;  ///< `protocol`: "ace1_json" (ACE Pro) or "ace2_proto" (ACE 2)
+        std::string firmware;  ///< `firmware`
+        bool reported = false; ///< The driver has published this instance
 
-    std::vector<AmsAction> unit_actions_;
+        /// Drop what the previous session stated; the dryer reading stays until
+        /// a frame restates it.
+        void forget_session() {
+            action = AmsAction::IDLE;
+            link.reset();
+            feed_assist_slot.reset();
+            model.clear();
+            protocol.clear();
+            firmware.clear();
+            reported = false;
+        }
+    };
+    std::vector<UnitState> unit_states_;
 
-    std::map<int, bool> unit_links_;
+    /// The state of unit @p unit (negative reads as 0), growing unit_states_
+    /// to hold it. Caller holds mutex_.
+    UnitState& unit_state_locked(int unit);
 
-    // The unit-local slot each unit's driver is feed-assisting
-    // (`feed_assist_slot`), -1 for none, by unit. A unit with no entry has not
-    // stated one. Guarded by mutex_.
-    std::map<int, int> feed_assist_slots_;
+    /// Unit @p unit's dryer, grown with the ACE Pro defaults. Caller holds mutex_.
+    DryerInfo& dryer_locked(int unit);
 
     /// The Feed Assist toggle for the loaded slot: on when its unit assists that
     /// slot, without a value until the unit has said, and disabled with nothing
     /// loaded.
     [[nodiscard]] helix::printer::DeviceAction feed_assist_action_locked() const;
 
-    // What each unit states about itself, by unit index. Kept apart from the
-    // units: a notify frame can name a unit before its slots arrive, and a
-    // later frame restates only the fields that changed. Guarded by mutex_.
-    struct UnitIdentity {
-        std::string model;     // `model`, e.g. "Anycubic Color Engine Pro"
-        std::string protocol;  // `protocol`: "ace1_json" (ACE Pro) or "ace2_proto" (ACE 2)
-        std::string firmware;  // `firmware`
-        bool reported = false; // the driver has published this instance
-    };
-    std::vector<UnitIdentity> unit_identities_;
-
     std::vector<std::string> discovered_instances_;
 
-    bool instance_objects_ = false;
+    /// Which driver surface is talking, from the weakest claim to the strongest.
+    /// Raised by what a frame or answer shows, reset by on_started().
+    enum class Surface {
+        SingleObject, ///< One `ace` / `filament_hub` object, or the plain REST bridge: one unit
+        AceProBridge, ///< ACEPRO driver seen (`ace_manager`, or instance objects) while its
+                      ///< slots arrive over the REST bridge: still one unit, INSTANCE= commands
+        AceProObjects ///< ACEPRO driver whose `ace_instance_N` objects carry the slots:
+                      ///< every instance is its own unit
+    };
+    Surface surface_ = Surface::SingleObject;
+
+    /// Slot and dryer commands carry INSTANCE= (the ACEPRO driver acts on every
+    /// unit it has when none is named).
+    [[nodiscard]] bool names_unit_in_commands() const {
+        return surface_ != Surface::SingleObject;
+    }
+    /// Each `ace_instance_N` object is unit N of the system.
+    [[nodiscard]] bool shows_each_instance_as_unit() const {
+        return surface_ == Surface::AceProObjects;
+    }
+    /// Move surface_ up to @p seen; a weaker claim never lowers it.
+    void raise_surface_locked(Surface seen) {
+        surface_ = std::max(surface_, seen);
+    }
 
     // Discovery listed native GoKlipper's `filament_hub`, which registers no
     // ACE_RESET or ACE_RECOVER. Guarded by mutex_.
@@ -529,9 +639,6 @@ class AmsBackendAce : public AmsSubscriptionBackend, public helix::IDryer {
     // still false.
     std::atomic<bool> rest_data_ok_{false};
     std::atomic<int> data_fetch_failures_{0};
-
-    // Set once the ACEPRO driver's surface is seen (`ace_instance_N` objects,
-    bool instance_commands_ = false;
 
     // The ACEPRO instance the REST bridge's /status serves (`instance_index`):
     // without ?instance= the bridge picks it from current_index, so it is read
@@ -606,6 +713,8 @@ class AmsBackendAce : public AmsSubscriptionBackend, public helix::IDryer {
     void judge_insert_locked(SlotInfo& slot, int slot_index,
                              const helix::ams::SpoolEvidence& inserted);
 
+    /// The live slot at global index @p slot_index on whichever unit holds it,
+    /// or nullptr. Caller holds mutex_.
     SlotInfo* mutable_slot_locked(int slot_index);
     SlotInfo* identity_slot_locked(int slot_index) override;
     [[nodiscard]] const SlotInfo* slot_info_locked(int slot_index) const override {

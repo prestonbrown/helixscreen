@@ -65,8 +65,9 @@ enum class TagRead {
 /// 3 identifying).
 [[nodiscard]] TagRead read_tag_state(const nlohmann::json& slot_json);
 
-/// empty/runout -> EMPTY; available/loaded/ready/preload/running -> AVAILABLE;
-/// anything else (including "unknown") -> UNKNOWN.
+/// empty/runout -> EMPTY; available/loaded/ready/preload/running and the ACEPRO
+/// motion words feeding/unwinding/shifting/identifying -> AVAILABLE (the spool is
+/// in the slot); anything else (including "unknown") -> UNKNOWN.
 [[nodiscard]] SlotStatus slot_status_from_string(const std::string& status_str);
 
 /// What one status-shaped object states about its dryer, under either

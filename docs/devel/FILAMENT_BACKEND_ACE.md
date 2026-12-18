@@ -108,11 +108,22 @@ is the only seat signal.
 
 | Field | Meaning |
 |-------|---------|
+| `ace_instances` | Unit count |
 | `current_index` | **The loaded-tool signal.** The driver's tool number across every unit (`tool = instance*4 + local_slot`; each slot also publishes its own `tool`); `-1` = nothing loaded. This is the fourth and last explicit seat signal `src/printer/ams_backend_ace.cpp#parse_ace_object` arbitrates, via `seat_from_tool_locked`, which finds the slot by the `tool` each slot publishes |
 | `target_index` | Tool number being changed *toward* mid-swap (`-1` when idle). While it names an unseated tool it is `pending_target_slot` and an idle hub reads as a driver-raised action: LOADING from an empty head; swapping out a seated tool, UNLOADING (path on the outgoing lane) until `rdm_sensor` clears, then LOADING on the target lane. The sensor is made again by the incoming strand, so a per-swap latch, not the sensor alone, holds the phase (`src/printer/ams_backend_ace.cpp#apply_target_index_locked`). |
 | `endless_spool_enabled`, `endless_spool_match_mode` | Endless-spool config (`false` / `"exact"` captured) |
 | `ace_pro_enabled` | Master switch; presence is the capability |
 | `toolhead_sensor`, `rdm_sensor` | Path sensors (toolhead, hub). With nothing seated, or during a driver-started swap, they place the strand: toolhead made = `TOOLHEAD`, hub only = `OUTPUT` (`#get_filament_segment`). A seated tool outside a swap answers `NOZZLE` once `target_index` is `-1` or the toolhead sensor is made; while the driver still targets it short of the toolhead (a retried feed keeps `target_index` on the current tool) the sensors place the strand. The driver persists `target_index` and can leave it latched on a loaded tool, which is why the toolhead sensor alone ends the retry. A seated tool with both sensors clear is a feed the driver paused on: `current_tool`/`current_slot` keep naming it, but it is published as not loaded and its slot is not stamped LOADED (`#path_empty_under_seat_locked`) |
+
+**How the backend reads it** (`src/printer/ams_backend_ace.cpp#on_started`): the bootstrap
+queries every `ace_instance_N` that discovery found (`ace_instance_0` to `3` when it found
+none) beside `ace` and `filament_hub`. It commits to the object path when an instance carries
+slots; every instance is then unit N, parsed in ascending N, and a manager-shaped `ace` in the
+same response or notify frame is parsed after the units
+(`#parse_instances_then_manager`), so the seat stamps onto populated slots. A manager-only
+frame clears or moves the seat and nothing else. Notify frames hold only the units that
+changed (`#handle_status`); a unit's frame may leave out slots, humidity or its link, and a
+field a frame does not restate keeps its last value.
 
 **Unit — `ace_instance_N.get_status()`** (the captured rig exposes `ace_instance_0`; an ACE 2 publishes the same keys plus the ones marked ACE 2):
 

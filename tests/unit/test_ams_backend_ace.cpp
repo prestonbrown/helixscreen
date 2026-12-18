@@ -102,11 +102,11 @@ json make_ace_slot_payload(const std::string& status_str, uint32_t color_rgb,
 // GET /server/ace/status result: instance 0's get_status() verbatim plus the
 // ACEPRO bridge's envelope keys (instance_index, instances[], ace_manager,
 // ace_instance_count).
-json make_kobra_rest_status_result() {
-    json result = make_kobra_instance_object();
+json make_acepro_rest_status_result() {
+    json result = make_acepro_instance_object();
     result["instance_index"] = 0;
-    result["instances"] = json::array({make_kobra_instance_object()});
-    result["ace_manager"] = make_kobra_manager_object(2);
+    result["instances"] = json::array({make_acepro_instance_object()});
+    result["ace_manager"] = make_acepro_manager_object(2);
     result["ace_instance_count"] = 1;
     return result;
 }
@@ -208,17 +208,17 @@ TEST_CASE("ACE bypass follows the driver's master switch", "[ams][ace][bypass][1
     helper.set_running(true);
     helper.set_bypass_macros(helix::BypassMacros{"ACE_BYPASS_ON", "ACE_BYPASS_OFF"});
 
-    AceTestAccess::parse_ace(helper, make_kobra_instance_object());
+    AceTestAccess::parse_ace(helper, make_acepro_instance_object());
 
     SECTION("switch on: the ACE feeds the toolhead, so bypass is not active") {
-        AceTestAccess::parse_ace(helper, make_kobra_manager_object(-1));
+        AceTestAccess::parse_ace(helper, make_acepro_manager_object(-1));
 
         CHECK(helper.get_test_system_info().supports_bypass);
         CHECK_FALSE(helper.is_bypass_active());
     }
 
     SECTION("switch off: the ACE path is disabled, so bypass is active") {
-        json mgr = make_kobra_manager_object(-1);
+        json mgr = make_acepro_manager_object(-1);
         mgr["ace_pro_enabled"] = false;
         AceTestAccess::parse_ace(helper, mgr);
 
@@ -227,7 +227,7 @@ TEST_CASE("ACE bypass follows the driver's master switch", "[ams][ace][bypass][1
     }
 
     SECTION("engaging bypass sends the configured macro") {
-        AceTestAccess::parse_ace(helper, make_kobra_manager_object(-1));
+        AceTestAccess::parse_ace(helper, make_acepro_manager_object(-1));
 
         REQUIRE(helper.enable_bypass().success());
         REQUIRE(helper.captured_gcodes.size() == 1);
@@ -239,7 +239,7 @@ TEST_CASE("ACE bypass follows the driver's master switch", "[ams][ace][bypass][1
     }
 
     SECTION("a seated tool refuses, rather than reporting a success the macro will reject") {
-        AceTestAccess::parse_ace(helper, make_kobra_manager_object(2));
+        AceTestAccess::parse_ace(helper, make_acepro_manager_object(2));
         REQUIRE(helper.get_test_system_info().filament_loaded);
 
         auto err = helper.enable_bypass();
@@ -348,8 +348,8 @@ TEST_CASE_METHOD(LVGLTestFixture, "ACE bypass macros are picked from device acti
     helper.set_discovery(discovery_with({"configfile", "ace", "gcode_macro ACE_BYPASS_ON",
                                          "gcode_macro ACE_BYPASS_OFF", "gcode_macro MY_BYPASS_ON",
                                          "gcode_macro MY_BYPASS_OFF"}));
-    AceTestAccess::parse_ace(helper, make_kobra_instance_object());
-    AceTestAccess::parse_ace(helper, make_kobra_manager_object(-1));
+    AceTestAccess::parse_ace(helper, make_acepro_instance_object());
+    AceTestAccess::parse_ace(helper, make_acepro_manager_object(-1));
 
     auto find = [&](const std::string& id) -> std::optional<helix::printer::DeviceAction> {
         for (auto& a : helper.get_device_actions()) {
@@ -407,8 +407,8 @@ TEST_CASE_METHOD(LVGLTestFixture, "ACE applies stored bypass macro choices on di
     AmsBackendAceTestHelper helper;
     helper.set_running(true);
     helper.set_discovery(discovery);
-    AceTestAccess::parse_ace(helper, make_kobra_instance_object());
-    AceTestAccess::parse_ace(helper, make_kobra_manager_object(-1));
+    AceTestAccess::parse_ace(helper, make_acepro_instance_object());
+    AceTestAccess::parse_ace(helper, make_acepro_manager_object(-1));
 
     REQUIRE(helper.enable_bypass().success());
     CHECK(helper.captured_gcodes.back() == (overridden ? "MY_BYPASS_ON" : "ACE_BYPASS_ON"));
@@ -424,8 +424,8 @@ TEST_CASE("ACE names no bypass macros, so it offers no bypass", "[ams][ace][bypa
     helper.set_running(true);
 
     // The switch exists, but nothing safe is configured to throw it.
-    AceTestAccess::parse_ace(helper, make_kobra_instance_object());
-    AceTestAccess::parse_ace(helper, make_kobra_manager_object(-1));
+    AceTestAccess::parse_ace(helper, make_acepro_instance_object());
+    AceTestAccess::parse_ace(helper, make_acepro_manager_object(-1));
 
     CHECK_FALSE(helper.get_test_system_info().supports_bypass);
     CHECK(helper.enable_bypass().result == helix::AmsResult::WRONG_STATE);
@@ -649,10 +649,10 @@ TEST_CASE("ACE filament segment when loaded", "[ams][ace][segment]") {
 TEST_CASE("ACE filament path follows the driver's sensors", "[ams][ace][segment][1678]") {
     AmsBackendAceTestHelper helper;
     helper.set_running(true);
-    AceTestAccess::parse_ace(helper, make_kobra_instance_object());
+    AceTestAccess::parse_ace(helper, make_acepro_instance_object());
 
     SECTION("nothing seated, neither sensor made: nothing on the path") {
-        json mgr = make_kobra_manager_object(-1);
+        json mgr = make_acepro_manager_object(-1);
         mgr["rdm_sensor"] = false;
         mgr["toolhead_sensor"] = false;
         AceTestAccess::parse_ace(helper, mgr);
@@ -661,7 +661,7 @@ TEST_CASE("ACE filament path follows the driver's sensors", "[ams][ace][segment]
     }
 
     SECTION("hub sensor only: the strand is between hub and toolhead") {
-        json mgr = make_kobra_manager_object(-1);
+        json mgr = make_acepro_manager_object(-1);
         mgr["rdm_sensor"] = true;
         mgr["toolhead_sensor"] = false;
         mgr["target_index"] = 2;
@@ -671,7 +671,7 @@ TEST_CASE("ACE filament path follows the driver's sensors", "[ams][ace][segment]
     }
 
     SECTION("toolhead sensor made but nothing seated yet: it has reached the toolhead") {
-        json mgr = make_kobra_manager_object(-1);
+        json mgr = make_acepro_manager_object(-1);
         mgr["rdm_sensor"] = true;
         mgr["toolhead_sensor"] = true;
         mgr["target_index"] = 2;
@@ -681,7 +681,7 @@ TEST_CASE("ACE filament path follows the driver's sensors", "[ams][ace][segment]
     }
 
     SECTION("a seated tool outranks the sensors") {
-        json mgr = make_kobra_manager_object(2);
+        json mgr = make_acepro_manager_object(2);
         mgr["rdm_sensor"] = true;
         mgr["toolhead_sensor"] = true;
         AceTestAccess::parse_ace(helper, mgr);
@@ -690,7 +690,7 @@ TEST_CASE("ACE filament path follows the driver's sensors", "[ams][ace][segment]
     }
 
     SECTION("the sensors the driver publishes reach the unit, for the path to draw") {
-        json mgr = make_kobra_manager_object(-1);
+        json mgr = make_acepro_manager_object(-1);
         mgr["rdm_sensor"] = true;
         mgr["toolhead_sensor"] = false;
         AceTestAccess::parse_ace(helper, mgr);
@@ -719,12 +719,12 @@ TEST_CASE("ACE driver-started toolchange shows its target lane before it seats",
           "[ams][ace][segment][1678]") {
     AmsBackendAceTestHelper helper;
     helper.set_running(true);
-    json idle = make_kobra_manager_object(-1);
+    json idle = make_acepro_manager_object(-1);
     idle["rdm_sensor"] = false;
     idle["toolhead_sensor"] = false;
     // Through the frame path, so the unit's own frames below reach its status.
     json bootstrap = json::object();
-    bootstrap["ace_instance_0"] = make_kobra_instance_object();
+    bootstrap["ace_instance_0"] = make_acepro_instance_object();
     bootstrap["ace"] = idle;
     helper.test_handle_status_update({{"params", json::array({bootstrap, 4241.0})}});
     REQUIRE(helper.get_test_system_info().action == AmsAction::IDLE);
@@ -774,8 +774,8 @@ TEST_CASE("ACE forgets a driver-started toolchange on a Klipper restart",
           "[ams][ace][klipper_restart_expiry]") {
     AmsBackendAceTestHelper helper;
     helper.set_running(true);
-    AceTestAccess::parse_ace(helper, make_kobra_instance_object());
-    json idle = make_kobra_manager_object(-1);
+    AceTestAccess::parse_ace(helper, make_acepro_instance_object());
+    json idle = make_acepro_manager_object(-1);
     idle["rdm_sensor"] = false;
     idle["toolhead_sensor"] = false;
     AceTestAccess::parse_ace(helper, idle);
@@ -800,8 +800,8 @@ TEST_CASE("ACE mid-print toolchange draws the old lane retracting, then the new 
           "[ams][ace][segment][1678]") {
     AmsBackendAceTestHelper helper;
     helper.set_running(true);
-    AceTestAccess::parse_ace(helper, make_kobra_instance_object());
-    json seated = make_kobra_manager_object(0);
+    AceTestAccess::parse_ace(helper, make_acepro_instance_object());
+    json seated = make_acepro_manager_object(0);
     seated["rdm_sensor"] = true;
     seated["toolhead_sensor"] = true;
     AceTestAccess::parse_ace(helper, seated);
@@ -857,8 +857,8 @@ TEST_CASE("ACE paused failed feed does not draw the named tool at the nozzle",
           "[ams][ace][segment][1678]") {
     AmsBackendAceTestHelper helper;
     helper.set_running(true);
-    AceTestAccess::parse_ace(helper, make_kobra_instance_object());
-    json seated = make_kobra_manager_object(0);
+    AceTestAccess::parse_ace(helper, make_acepro_instance_object());
+    json seated = make_acepro_manager_object(0);
     seated["target_index"] = 3;
     AceTestAccess::parse_ace(helper, seated); // 13:26:55 cur0 tgt3 rdm1 th1
     REQUIRE(helper.get_filament_segment() == PathSegment::TOOLHEAD);
@@ -904,8 +904,8 @@ TEST_CASE("ACE latched target_index on a seated tool still reads at the nozzle",
           "[ams][ace][segment][1678]") {
     AmsBackendAceTestHelper helper;
     helper.set_running(true);
-    AceTestAccess::parse_ace(helper, make_kobra_instance_object());
-    json latched = make_kobra_manager_object(3);
+    AceTestAccess::parse_ace(helper, make_acepro_instance_object());
+    json latched = make_acepro_manager_object(3);
     latched["target_index"] = 3;
     AceTestAccess::parse_ace(helper, latched); // cur3 tgt3 rdm1 th1
 
@@ -928,8 +928,8 @@ TEST_CASE("ACE REST bridge publishes a seat with an empty path as not loaded", "
                                         {{"index", 1}, {"status", "ready"}},
                                         {{"index", 2}, {"status", "ready"}},
                                         {{"index", 3}, {"status", "ready"}}}}});
-    json status = make_kobra_rest_status_result();
-    status["ace_manager"] = make_kobra_manager_object(3);
+    json status = make_acepro_rest_status_result();
+    status["ace_manager"] = make_acepro_manager_object(3);
     REQUIRE(helper.test_parse_status_response(status));
     REQUIRE(helper.get_test_system_info().filament_loaded);
 
@@ -945,8 +945,8 @@ TEST_CASE("ACE REST bridge publishes a seat with an empty path as not loaded", "
 TEST_CASE("ACE target_index leaves an error and a screen-started load alone", "[ams][ace][1678]") {
     AmsBackendAceTestHelper helper;
     helper.set_running(true);
-    AceTestAccess::parse_ace(helper, make_kobra_instance_object());
-    AceTestAccess::parse_ace(helper, make_kobra_manager_object(-1));
+    AceTestAccess::parse_ace(helper, make_acepro_instance_object());
+    AceTestAccess::parse_ace(helper, make_acepro_manager_object(-1));
 
     SECTION("an error is not overwritten by LOADING") {
         helper.set_test_action(AmsAction::ERROR);
@@ -976,8 +976,8 @@ TEST_CASE("ACE unload sent from the screen stays UNLOADING through a unit's read
     helper.set_running(true);
     // Through the frame path, so later unit frames reach the unit's status.
     json bootstrap = json::object();
-    bootstrap["ace_instance_0"] = make_kobra_instance_object();
-    bootstrap["ace"] = make_kobra_manager_object(-1);
+    bootstrap["ace_instance_0"] = make_acepro_instance_object();
+    bootstrap["ace"] = make_acepro_manager_object(-1);
     helper.test_handle_status_update({{"params", json::array({bootstrap, 4242.0})}});
 
     REQUIRE(helper.unload_filament(0).success());
@@ -999,8 +999,8 @@ TEST_CASE("ACE cancelled load leaves a later driver toolchange to end IDLE", "[a
     AmsBackendAceTestHelper helper;
     helper.set_running(true);
     json bootstrap = json::object();
-    bootstrap["ace_instance_0"] = make_kobra_instance_object();
-    bootstrap["ace"] = make_kobra_manager_object(-1);
+    bootstrap["ace_instance_0"] = make_acepro_instance_object();
+    bootstrap["ace"] = make_acepro_manager_object(-1);
     helper.test_handle_status_update({{"params", json::array({bootstrap, 4242.0})}});
 
     REQUIRE(helper.load_filament(2).success());
@@ -1022,15 +1022,15 @@ TEST_CASE("ACE REST bridge reads target_index from ace_manager", "[ams][ace][167
                                         {{"index", 2}, {"status", "ready"}},
                                         {{"index", 3}, {"status", "ready"}}}}});
 
-    json status = make_kobra_rest_status_result();
-    status["ace_manager"] = make_kobra_manager_object(-1);
+    json status = make_acepro_rest_status_result();
+    status["ace_manager"] = make_acepro_manager_object(-1);
     status["ace_manager"]["target_index"] = 1;
     CHECK(helper.test_parse_status_response(status));
     auto info = helper.get_test_system_info();
     CHECK(info.pending_target_slot == 1);
     CHECK(info.action == AmsAction::LOADING);
 
-    status["ace_manager"] = make_kobra_manager_object(1);
+    status["ace_manager"] = make_acepro_manager_object(1);
     CHECK(helper.test_parse_status_response(status));
     info = helper.get_test_system_info();
     CHECK(info.pending_target_slot == -1);
@@ -1170,7 +1170,7 @@ class AceLiveAckHelper : public AmsBackendAceTestHelper {
         api_ = &printer.api;
         dispatch_via_base = true;
         set_running(true);
-        AceTestAccess::parse_ace(*this, make_kobra_instance_object());
+        AceTestAccess::parse_ace(*this, make_acepro_instance_object());
     }
     ~AceLiveAckHelper() override {
         helix::ui::UpdateQueue::instance().drain_until_empty();
@@ -1214,8 +1214,8 @@ TEST_CASE("ACE load does not seat a slot the driver never moved to", "[ams][ace]
     helper.set_running(true);
 
     // ACEPRO rig with nothing loaded: four ready slots, manager seat -1.
-    AceTestAccess::parse_ace(helper, make_kobra_instance_object());
-    AceTestAccess::parse_ace(helper, make_kobra_manager_object(-1));
+    AceTestAccess::parse_ace(helper, make_acepro_instance_object());
+    AceTestAccess::parse_ace(helper, make_acepro_manager_object(-1));
     REQUIRE_FALSE(helper.get_test_system_info().filament_loaded);
 
     REQUIRE(helper.load_filament(2).success());
@@ -1991,7 +1991,7 @@ TEST_CASE("ACE maps native runout slot status to EMPTY", "[ams][ace][native][par
 // slots array falls through to the REST bridge.
 
 TEST_CASE("ACE subscribes to a slot-bearing object and otherwise falls back to REST",
-          "[ams][ace][rest_fallback][kobra]") {
+          "[ams][ace][rest_fallback][acepro]") {
     const json slots_pla = json::array({json{{"status", "available"}, {"type", "PLA"}}});
     const json slots_abs = json::array({json{{"status", "available"}, {"type", "ABS"}}});
     const json manager = json{{"ace_instances", 1}, {"current_index", 0}};
@@ -2040,7 +2040,7 @@ TEST_CASE("ACE subscribes to a slot-bearing object and otherwise falls back to R
 }
 
 TEST_CASE("ACE status-update path parses ace_instance_0 with slots",
-          "[ams][ace][native][parse][kobra]") {
+          "[ams][ace][native][parse][acepro]") {
     AmsBackendAceTestHelper helper;
 
     json inst = json{
@@ -2084,7 +2084,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     const auto& call = client.rpc_calls.back();
     REQUIRE(call.method == "printer.objects.query");
     REQUIRE(call.success_cb);
-    call.success_cb(make_kobra_objects_query_response(2));
+    call.success_cb(make_acepro_objects_query_response(2));
     helix::ui::UpdateQueue::instance().drain();
 
     auto info = helper.get_test_system_info();
@@ -2122,15 +2122,15 @@ TEST_CASE("ACE on_started without a client is a no-op, not a crash", "[ams][ace]
 
 TEST_CASE("ACE manager-only notify with current_index -1 clears the seat", "[ams][ace][1069]") {
     AmsBackendAceTestHelper helper;
-    AceTestAccess::parse_ace(helper, make_kobra_instance_object());
-    AceTestAccess::parse_ace(helper, make_kobra_manager_object(2));
+    AceTestAccess::parse_ace(helper, make_acepro_instance_object());
+    AceTestAccess::parse_ace(helper, make_acepro_manager_object(2));
 
     auto info = helper.get_test_system_info();
     REQUIRE(info.filament_loaded == true);
     REQUIRE(helper.get_slot_info(2).status == SlotStatus::LOADED);
 
     json frame = json::object();
-    frame["ace"] = make_kobra_manager_object(-1);
+    frame["ace"] = make_acepro_manager_object(-1);
     helper.test_handle_status_update({{"params", json::array({frame, 4242.0})}});
 
     info = helper.get_test_system_info();
@@ -2145,16 +2145,16 @@ TEST_CASE("ACE manager-only notify with current_index -1 clears the seat", "[ams
 
 TEST_CASE("ACE combined notify frame applies instance slots AND manager seat", "[ams][ace][1069]") {
     AmsBackendAceTestHelper helper;
-    AceTestAccess::parse_ace(helper, make_kobra_instance_object());
+    AceTestAccess::parse_ace(helper, make_acepro_instance_object());
 
     // Next frame carries both objects: slot 3's spool swapped (ABS, new
     // color) in ace_instance_0, and the manager still holding the T2 seat.
-    json changed_instance = make_kobra_instance_object();
+    json changed_instance = make_acepro_instance_object();
     changed_instance["slots"][3]["material"] = "ABS";
     changed_instance["slots"][3]["color"] = json::array({63, 81, 181});
 
     json frame = json::object();
-    frame["ace"] = make_kobra_manager_object(2);
+    frame["ace"] = make_acepro_manager_object(2);
     frame["ace_instance_0"] = changed_instance;
     helper.test_handle_status_update({{"params", json::array({frame, 4243.0})}});
 
@@ -2181,13 +2181,13 @@ TEST_CASE_METHOD(LVGLTestFixture, "ACE REST fallback seats from ace_manager curr
     RestResponse status_ok;
     status_ok.success = true;
     status_ok.status_code = 200;
-    status_ok.data = json{{"result", make_kobra_rest_status_result()}};
+    status_ok.data = json{{"result", make_acepro_rest_status_result()}};
     api.rest_mock().mock_set_get_response("/server/ace/status", status_ok);
 
     RestResponse slots_ok;
     slots_ok.success = true;
     slots_ok.status_code = 200;
-    slots_ok.data = json{{"result", json{{"slots", make_kobra_slots_array()}}}};
+    slots_ok.data = json{{"result", json{{"slots", make_acepro_slots_array()}}}};
     api.rest_mock().mock_set_get_response("/server/ace/slots", slots_ok);
 
     AmsBackendAce backend(&api, nullptr);
@@ -2219,12 +2219,12 @@ TEST_CASE_METHOD(LVGLTestFixture, "ACE REST fallback seats from ace_manager curr
 
 TEST_CASE("ACE manager delta without current_index keeps the instance delta", "[ams][ace][1069]") {
     AmsBackendAceTestHelper helper;
-    AceTestAccess::parse_ace(helper, make_kobra_instance_object());
+    AceTestAccess::parse_ace(helper, make_acepro_instance_object());
 
     // Toolchange starting: the manager moved only target_index (current_index
     // still holds the old tool, so it is not in the delta), and the instance
     // reports "loading" in the same status cycle.
-    json mgr = make_kobra_manager_object(2);
+    json mgr = make_acepro_manager_object(2);
     mgr.erase("current_index");
     mgr["target_index"] = 3;
 
@@ -2241,11 +2241,11 @@ TEST_CASE("ACE manager delta without current_index keeps the instance delta", "[
 
 TEST_CASE("ACE higher instance's slots do not overwrite the first unit's", "[ams][ace][1069]") {
     AmsBackendAceTestHelper helper;
-    AceTestAccess::parse_ace(helper, make_kobra_instance_object());
+    AceTestAccess::parse_ace(helper, make_acepro_instance_object());
 
     // Unit 1's delta carries a whole slots array; unit 0's carries only a
     // temp delta. Unit 0 keeps its own inventory and takes its own temp.
-    json unit1 = make_kobra_instance_object();
+    json unit1 = make_acepro_instance_object();
     unit1["instance"] = 1;
     unit1["slots"][0]["material"] = "ABS";
     unit1["slots"][0]["color"] = json::array({63, 81, 181});
@@ -2257,6 +2257,7 @@ TEST_CASE("ACE higher instance's slots do not overwrite the first unit's", "[ams
 
     CHECK(helper.get_slot_info(0).material == "PLA");
     CHECK(helper.get_slot_info(0).color_rgb == 0x00E676u);
+    CHECK(helper.get_slot_info(4).material == "ABS");
     CHECK(helper.get_test_dryer_info().current_temp_c == 35.2f);
 }
 
@@ -2268,7 +2269,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "ACE REST unit-status idle keeps an in-flight 
     RestResponse status_ok;
     status_ok.success = true;
     status_ok.status_code = 200;
-    status_ok.data = json{{"result", make_kobra_rest_status_result()}};
+    status_ok.data = json{{"result", make_acepro_rest_status_result()}};
     api.rest_mock().mock_set_get_response("/server/ace/status", status_ok);
 
     AmsBackendAce backend(&api, nullptr);
@@ -2296,7 +2297,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "ACE REST unit-status idle keeps an in-flight 
 
     // The same fallback still surfaces recognized words: an errored unit
     // shows ERROR.
-    json errored = make_kobra_rest_status_result();
+    json errored = make_acepro_rest_status_result();
     errored["status"] = "error";
     RestResponse status_err;
     status_err.success = true;
@@ -2319,7 +2320,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "ACE REST unit-status idle keeps an in-flight 
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "ACE missing /info does not surface an error when /status succeeds",
-                 "[ams][ace][rest_fallback][kobra]") {
+                 "[ams][ace][rest_fallback][acepro]") {
     MockPrinter mock_printer;
     auto& api = mock_printer.api;
 
@@ -2371,7 +2372,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
 // bridge serves the instance whose number equals current_index, so the second
 // unit; the backend pins instance 0 and takes each slot's tool from the slot.
 TEST_CASE_METHOD(LVGLTestFixture, "ACE REST bridge serves instance 0 with its own tool numbers",
-                 "[ams][ace][rest_fallback][kobra]") {
+                 "[ams][ace][rest_fallback][acepro]") {
     MockPrinter mock_printer;
     auto& api = mock_printer.api;
 
@@ -2433,7 +2434,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "ACE REST bridge serves instance 0 with its ow
 // That is a failed poll: it keeps the inventory and counts toward the
 // missing-bridge error, never an empty unit 0.
 TEST_CASE_METHOD(LVGLTestFixture, "ACE REST error result is a failed poll",
-                 "[ams][ace][rest_fallback][kobra]") {
+                 "[ams][ace][rest_fallback][acepro]") {
     MockPrinter mock_printer;
     auto& api = mock_printer.api;
     RestResponse error_result;
@@ -2479,7 +2480,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "ACE REST error result is a failed poll",
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "ACE surfaces an error when the data endpoints are all missing",
-                 "[ams][ace][rest_fallback][kobra]") {
+                 "[ams][ace][rest_fallback][acepro]") {
     // Genuinely-missing-bridge case: /info, /status AND /slots all 404. The
     // error must still surface — but now gated on the DATA endpoints failing,
     // not on /info.
@@ -2573,8 +2574,8 @@ TEST_CASE("Retargeting an ACE dryer keeps the time already served", "[ams][ace][
 // Endless spool (prestonbrown/helixscreen#1679)
 
 namespace {
-json kobra_manager_with_endless(bool on, const char* mode) {
-    json mgr = make_kobra_manager_object(-1);
+json acepro_manager_with_endless(bool on, const char* mode) {
+    json mgr = make_acepro_manager_object(-1);
     mgr["endless_spool_enabled"] = on;
     mgr["endless_spool_match_mode"] = mode;
     return mgr;
@@ -2583,8 +2584,8 @@ json kobra_manager_with_endless(bool on, const char* mode) {
 // Slots: 0 green PLA, 1 white PETG, 2 red PETG, 3 white PLA, all ready.
 void seed_endless(AmsBackendAceTestHelper& helper, bool on, const char* mode) {
     helper.set_running(true);
-    AceTestAccess::parse_ace(helper, make_kobra_instance_object());
-    AceTestAccess::parse_ace(helper, kobra_manager_with_endless(on, mode));
+    AceTestAccess::parse_ace(helper, make_acepro_instance_object());
+    AceTestAccess::parse_ace(helper, acepro_manager_with_endless(on, mode));
 }
 
 std::vector<std::vector<int>> endless_groups(const AmsBackendAceTestHelper& helper) {
@@ -2628,10 +2629,10 @@ TEST_CASE("ACE endless spool capabilities follow the driver", "[ams][ace][endles
 
     SECTION("on, but exact matching finds nothing: on without backup") {
         helper.set_running(true);
-        auto inst = make_kobra_instance_object();
+        auto inst = make_acepro_instance_object();
         inst["slots"][3]["color"] = json::array({1, 2, 3}); // white PLA -> unique PLA colour
         AceTestAccess::parse_ace(helper, inst);
-        AceTestAccess::parse_ace(helper, kobra_manager_with_endless(true, "exact"));
+        AceTestAccess::parse_ace(helper, acepro_manager_with_endless(true, "exact"));
         CHECK(helper.get_endless_spool_capabilities().enabled ==
               EndlessSpoolEnabled::OnWithoutBackup);
     }
@@ -2663,10 +2664,10 @@ TEST_CASE("ACE endless spool groups follow the match mode", "[ams][ace][endless]
 
     SECTION("an empty slot takes no part") {
         helper.set_running(true);
-        auto inst = make_kobra_instance_object();
+        auto inst = make_acepro_instance_object();
         inst["slots"][3]["status"] = "empty";
         AceTestAccess::parse_ace(helper, inst);
-        AceTestAccess::parse_ace(helper, kobra_manager_with_endless(true, "next"));
+        AceTestAccess::parse_ace(helper, acepro_manager_with_endless(true, "next"));
         auto groups = endless_groups(helper);
         REQUIRE(groups.size() == 1);
         CHECK(groups[0] == std::vector<int>{0, 1, 2});
@@ -2711,8 +2712,8 @@ TEST_CASE_METHOD(LVGLTestFixture, "ACE endless spool changes at runtime reach Am
             lv_subject_get_int(ams.get_endless_state_subject()));
     };
 
-    send({{"ace_instance_0", make_kobra_instance_object()},
-          {"ace", kobra_manager_with_endless(true, "exact")}});
+    send({{"ace_instance_0", make_acepro_instance_object()},
+          {"ace", acepro_manager_with_endless(true, "exact")}});
     REQUIRE(endless_kind() == EndlessSpoolStatusKind::OnWithoutBackup);
 
     SECTION("a match mode change beside an instance delta") {
@@ -2733,7 +2734,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "ACE endless spool changes at runtime reach Am
     }
 
     SECTION("a slot reloaded with a matching spool") {
-        json slots = make_kobra_slots_array();
+        json slots = make_acepro_slots_array();
         slots[3]["color"] = json::array({0, 230, 118}); // green PLA, as slot 0
         send({{"ace_instance_0", {{"slots", slots}}}});
         CHECK(endless_kind() == EndlessSpoolStatusKind::On);
@@ -2805,43 +2806,43 @@ TEST_CASE("ACE endless spool matches the driver's ready and material rules",
     helper.set_running(true);
 
     SECTION("a preload slot is not a swap target") {
-        auto inst = make_kobra_instance_object();
+        auto inst = make_acepro_instance_object();
         inst["slots"][3]["status"] = "preload";
         AceTestAccess::parse_ace(helper, inst);
-        AceTestAccess::parse_ace(helper, kobra_manager_with_endless(true, "next"));
+        AceTestAccess::parse_ace(helper, acepro_manager_with_endless(true, "next"));
         auto groups = endless_groups(helper);
         REQUIRE(groups.size() == 1);
         CHECK(groups[0] == std::vector<int>{0, 1, 2});
     }
 
     SECTION("material compares case- and edge-space-insensitively") {
-        auto inst = make_kobra_instance_object();
+        auto inst = make_acepro_instance_object();
         inst["slots"][3]["material"] = " pla ";
         AceTestAccess::parse_ace(helper, inst);
-        AceTestAccess::parse_ace(helper, kobra_manager_with_endless(true, "material"));
+        AceTestAccess::parse_ace(helper, acepro_manager_with_endless(true, "material"));
         auto groups = endless_groups(helper);
         REQUIRE(groups.size() == 2);
         CHECK(groups[0] == std::vector<int>{0, 3});
     }
 
     SECTION("unknown materials never group in material mode, but do in next") {
-        auto inst = make_kobra_instance_object();
+        auto inst = make_acepro_instance_object();
         inst["slots"][0]["material"] = "unknown";
         inst["slots"][3]["material"] = "";
         AceTestAccess::parse_ace(helper, inst);
-        AceTestAccess::parse_ace(helper, kobra_manager_with_endless(true, "material"));
+        AceTestAccess::parse_ace(helper, acepro_manager_with_endless(true, "material"));
         auto groups = endless_groups(helper);
         REQUIRE(groups.size() == 1);
         CHECK(groups[0] == std::vector<int>{1, 2});
 
-        AceTestAccess::parse_ace(helper, kobra_manager_with_endless(true, "next"));
+        AceTestAccess::parse_ace(helper, acepro_manager_with_endless(true, "next"));
         CHECK(endless_groups(helper)[0] == std::vector<int>{0, 1, 2, 3});
     }
 
     SECTION("a frame that omits the endless fields keeps the state") {
-        AceTestAccess::parse_ace(helper, make_kobra_instance_object());
-        AceTestAccess::parse_ace(helper, kobra_manager_with_endless(true, "material"));
-        AceTestAccess::parse_ace(helper, make_kobra_instance_object());
+        AceTestAccess::parse_ace(helper, make_acepro_instance_object());
+        AceTestAccess::parse_ace(helper, acepro_manager_with_endless(true, "material"));
+        AceTestAccess::parse_ace(helper, make_acepro_instance_object());
         json delta = {{"current_index", -1}};
         AceTestAccess::parse_ace(helper, delta);
         CHECK(helper.get_endless_spool_capabilities().available());
@@ -2860,7 +2861,7 @@ TEST_CASE("ACE endless spool matches the driver's ready and material rules",
 namespace {
 
 json kobra_instance_with_park_states(const std::vector<std::optional<std::string>>& states) {
-    json instance = make_kobra_instance_object();
+    json instance = make_acepro_instance_object();
     for (size_t i = 0; i < states.size(); ++i) {
         if (states[i]) {
             instance["slots"][i]["park_state"] = *states[i];
@@ -2870,7 +2871,7 @@ json kobra_instance_with_park_states(const std::vector<std::optional<std::string
 }
 
 json kobra_idle_manager() {
-    json mgr = make_kobra_manager_object(-1);
+    json mgr = make_acepro_manager_object(-1);
     mgr["rdm_sensor"] = false;
     mgr["toolhead_sensor"] = false;
     return mgr;
@@ -2911,7 +2912,7 @@ TEST_CASE("ACE park_state absent, unknown or unrecognised draws at the spool",
     helper.set_running(true);
 
     SECTION("older driver: no field anywhere") {
-        AceTestAccess::parse_ace(helper, make_kobra_instance_object());
+        AceTestAccess::parse_ace(helper, make_acepro_instance_object());
     }
     SECTION("restart: every slot unknown") {
         AceTestAccess::parse_ace(
@@ -2941,14 +2942,14 @@ TEST_CASE("ACE loaded park_state defers to the seat and the sensors",
     }
 
     SECTION("a seated slot answers NOZZLE even though the driver says parked") {
-        json seated = make_kobra_manager_object(0);
+        json seated = make_acepro_manager_object(0);
         AceTestAccess::parse_ace(helper, seated);
         CHECK(helper.get_slot_filament_segment(0) == PathSegment::NOZZLE);
         CHECK(helper.get_filament_segment() == PathSegment::NOZZLE);
     }
 
     SECTION("a seat with the path clear is not drawn at the hub by its park_state") {
-        json seated = make_kobra_manager_object(0);
+        json seated = make_acepro_manager_object(0);
         seated["rdm_sensor"] = false;
         seated["toolhead_sensor"] = false;
         AceTestAccess::parse_ace(helper, seated);
@@ -2989,7 +2990,7 @@ TEST_CASE("ACE parked slot that becomes a toolchange target follows the in-fligh
 
 TEST_CASE("ACE REST slots bridge carries park_state", "[ams][ace][segment][park][1678]") {
     AmsBackendAceTestHelper helper;
-    json slots = make_kobra_slots_array();
+    json slots = make_acepro_slots_array();
     slots[2]["park_state"] = "parked";
     slots[3]["park_state"] = "loaded";
     REQUIRE(helper.test_parse_slots_response({{"slots", slots}}));
@@ -3057,7 +3058,7 @@ TEST_CASE("ACE slot actions address the hub by INDEX= on single-hub drivers",
 }
 
 TEST_CASE("ACE slot actions name INSTANCE= and the local INDEX= on the ACEPRO driver",
-          "[ams][ace][device_actions][kobra]") {
+          "[ams][ace][device_actions][acepro]") {
     const std::string surface = GENERATE(as<std::string>{}, "ace_instance_0", "rest+ace_manager");
     CAPTURE(surface);
     AmsBackendAceTestHelper b;
@@ -3141,7 +3142,7 @@ void report_feed_assist(AmsBackendAceTestHelper& b, int instance, int local_slot
 // ace_instance_N.feed_assist_slot names the unit-local slot the driver is
 // assisting, -1 for none; the toggle is on only when that is the loaded slot.
 TEST_CASE("ACE Feed Assist shows the driver's feed_assist_slot for the loaded slot",
-          "[ams][ace][device_actions][kobra][1853]") {
+          "[ams][ace][device_actions][acepro][1853]") {
     AmsBackendAceTestHelper b;
     b.test_handle_status_update(status_notification(
         "ace_instance_0", json{{"slots", four_slot_array()}, {"feed_assist_slot", -1}}));
@@ -3235,7 +3236,7 @@ TEST_CASE("ACE Feed Assist execute refuses with nothing loaded",
 // A restart re-reads every unit from the bootstrap answer, so a
 // feed_assist_slot from the old session says nothing about the new one.
 TEST_CASE_METHOD(LVGLTestFixture, "ACE Feed Assist forgets the driver's report on a restart",
-                 "[ams][ace][device_actions][kobra][1853]") {
+                 "[ams][ace][device_actions][acepro][1853]") {
     helix::test::FakeMoonrakerClient client;
     AmsBackendAceTestHelper b(&client);
     b.test_on_started();
@@ -3254,7 +3255,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "ACE Feed Assist forgets the driver's report o
 // answer onto a REST rig) says nothing about slots, so it must not move the
 // backend onto the object path, where a slot with no published tool refuses a
 // load, nor write the unit the REST bridge owns.
-TEST_CASE("ACE slotless instance delta leaves a REST rig on the REST path", "[ams][ace][kobra]") {
+TEST_CASE("ACE slotless instance delta leaves a REST rig on the REST path", "[ams][ace][acepro]") {
     AmsBackendAceTestHelper b;
     b.set_running(true);
     present_driver_surface(b, "rest+ace_manager");
@@ -3276,7 +3277,7 @@ TEST_CASE("ACE slotless instance delta leaves a REST rig on the REST path", "[am
 // and dryer commands address that instance; a dryer command without INSTANCE=
 // would dry every unit on the chain.
 TEST_CASE("ACE REST bridge commands name the instance its /status serves",
-          "[ams][ace][device_actions][kobra]") {
+          "[ams][ace][device_actions][acepro]") {
     AmsBackendAceTestHelper b;
     b.set_running(true);
     b.test_parse_slots_response(json{{"slots", four_slot_array()}});
@@ -3522,7 +3523,7 @@ json slot_reading(const std::string& material, const std::string& color) {
 } // namespace
 
 TEST_CASE("ACE on the ACEPRO driver writes an edit and a clear to the hub's inventory",
-          "[ams][ace][kobra][filament_slot_override]") {
+          "[ams][ace][acepro][filament_slot_override]") {
     helix::test::RegisteredBackend<AmsBackendAceTestHelper> harness;
     AmsBackendAceTestHelper& b = *harness;
     b.test_handle_status_update(
@@ -3555,7 +3556,7 @@ TEST_CASE("ACE on the ACEPRO driver writes an edit and a clear to the hub's inve
 }
 
 TEST_CASE("ACE on the ACEPRO driver keeps a write the hub rejects out of the record",
-          "[ams][ace][kobra][filament_slot_override]") {
+          "[ams][ace][acepro][filament_slot_override]") {
     helix::test::RegisteredBackend<AmsBackendAceTestHelper> harness;
     AmsBackendAceTestHelper& b = *harness;
     b.test_handle_status_update(
@@ -3576,7 +3577,7 @@ TEST_CASE("ACE on the ACEPRO driver keeps a write the hub rejects out of the rec
 }
 
 TEST_CASE("ACE on the ACEPRO driver re-sends the temperature the hub holds",
-          "[ams][ace][kobra][filament_slot_override]") {
+          "[ams][ace][acepro][filament_slot_override]") {
     helix::test::RegisteredBackend<AmsBackendAceTestHelper> harness;
     AmsBackendAceTestHelper& b = *harness;
     json slots = slot_reading("PLA", "#FF5500");
@@ -3592,7 +3593,7 @@ TEST_CASE("ACE on the ACEPRO driver re-sends the temperature the hub holds",
 }
 
 TEST_CASE("ACE on the ACEPRO driver shows the hub's colour over a record from another client",
-          "[ams][ace][kobra][filament_slot_override]") {
+          "[ams][ace][acepro][filament_slot_override]") {
     helix::test::RegisteredBackend<AmsBackendAceTestHelper> harness;
     AmsBackendAceTestHelper& b = *harness;
     helix::ams::FilamentSlotOverride record;
@@ -3608,7 +3609,7 @@ TEST_CASE("ACE on the ACEPRO driver shows the hub's colour over a record from an
 }
 
 TEST_CASE("ACE a Clear while the hub write is out waits for the hub's answer",
-          "[ams][ace][kobra][filament_slot_override]") {
+          "[ams][ace][acepro][filament_slot_override]") {
     helix::test::RegisteredBackend<AmsBackendAceTestHelper> harness;
     AmsBackendAceTestHelper& b = *harness;
     b.test_handle_status_update(
@@ -3636,7 +3637,7 @@ TEST_CASE("ACE a Clear while the hub write is out waits for the hub's answer",
 }
 
 TEST_CASE("ACE on the ACEPRO driver refuses an edit the inventory cannot hold",
-          "[ams][ace][kobra][filament_slot_override]") {
+          "[ams][ace][acepro][filament_slot_override]") {
     helix::test::RegisteredBackend<AmsBackendAceTestHelper> harness;
     AmsBackendAceTestHelper& b = *harness;
     b.test_handle_status_update(
@@ -3658,7 +3659,7 @@ TEST_CASE("ACE on the ACEPRO driver refuses an edit the inventory cannot hold",
 // The driver saves its inventory through SAVE_VARIABLE, which shuts Klipper
 // down on a '%'. Other text, UTF-8 included, goes out quoted.
 TEST_CASE("ACE on the ACEPRO driver refuses a material name the inventory cannot save",
-          "[ams][ace][kobra][filament_slot_override][gcode_param]") {
+          "[ams][ace][acepro][filament_slot_override][gcode_param]") {
     helix::test::RegisteredBackend<AmsBackendAceTestHelper> harness;
     AmsBackendAceTestHelper& b = *harness;
     b.test_handle_status_update(
@@ -3732,4 +3733,261 @@ TEST_CASE("ACE on a driver that stores no edit shows the record over the hub's m
         status_notification("ace", json{{"slots", slot_reading("PLA", "#FF5500")}}));
     CHECK(b.get_slot_info(0).material == "PLA");
     CHECK(b.get_slot_info(0).color_rgb == 0xFF5500u);
+}
+
+// ACEPRO: each instance is its own unit
+
+namespace {
+json acepro_unit_object(int unit, const std::string& slot0_material) {
+    json object = unit == 0 ? make_acepro_instance_object() : make_acepro_second_unit_object();
+    object["slots"][0]["material"] = slot0_material;
+    return object;
+}
+
+json frame_of(const std::string& key, const json& object) {
+    json frame = json::object();
+    frame[key] = object;
+    return frame;
+}
+
+void send_status_frame(AmsBackendAceTestHelper& b, const json& frame) {
+    b.test_handle_status_update({{"params", json::array({frame, 5000.0})}});
+}
+
+void expect_slot_actions_refused(AmsBackendAceTestHelper& b) {
+    b.captured_gcodes.clear();
+    CHECK_FALSE(b.execute_device_action("ace_manual_feed", {}).success());
+    CHECK_FALSE(b.execute_device_action("ace_manual_retract", {}).success());
+    CHECK_FALSE(b.execute_device_action("ace_feed_assist_toggle", std::any(true)).success());
+    CHECK_FALSE(b.execute_device_action("ace_feed_assist_toggle", std::any(false)).success());
+    CHECK(b.captured_gcodes.empty());
+}
+} // namespace
+
+TEST_CASE("ACE instance delta updates only the unit it names", "[ams][ace][acepro][1835]") {
+    AmsBackendAceTestHelper b;
+
+    SECTION("a frame naming only instance 1 leaves unit 0's slots") {
+        send_status_frame(b, frame_of("ace_instance_0", make_acepro_instance_object()));
+        send_status_frame(b, frame_of("ace_instance_1", acepro_unit_object(1, "ABS")));
+        CHECK(b.get_slot_info(0).material == "PLA");
+        CHECK(b.get_slot_info(0).color_rgb == 0x00E676u);
+        CHECK(b.get_slot_info(4).material == "ABS");
+    }
+
+    SECTION("a later frame names both units") {
+        send_status_frame(b, frame_of("ace_instance_1", acepro_unit_object(1, "PLA")));
+        REQUIRE(b.get_slot_info(4).material == "PLA");
+
+        json frame = json::object();
+        frame["ace_instance_0"] = acepro_unit_object(0, "ABS");
+        frame["ace_instance_1"] = json{{"temp", 35.2}};
+        send_status_frame(b, frame);
+        CHECK(b.get_slot_info(0).material == "ABS");
+        CHECK(b.get_slot_info(4).material == "PLA");
+        CHECK(b.get_dryer_info(1).current_temp_c == 35.2f);
+    }
+}
+
+TEST_CASE("ACE slot actions take INSTANCE= from the driver's own instance number",
+          "[ams][ace][device_actions][acepro]") {
+    AmsBackendAceTestHelper b;
+    send_status_frame(b, frame_of("ace_instance_1", json{{"slots", four_slot_array()}}));
+    AceTestAccess::set_seat(b, 6, true);
+    CHECK(run_slot_actions(b) == std::vector<std::string>{
+                                     "ACE_FEED INSTANCE=1 INDEX=2 LENGTH=50 SPEED=50",
+                                     "ACE_RETRACT INSTANCE=1 INDEX=2 LENGTH=50 SPEED=50",
+                                     "ACE_ENABLE_FEED_ASSIST INSTANCE=1 INDEX=2",
+                                     "ACE_DISABLE_FEED_ASSIST INSTANCE=1 INDEX=2",
+                                 });
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "ACE delta for one instance after the startup query",
+                 "[ams][ace][acepro][1835]") {
+    helix::test::FakeMoonrakerClient client;
+    AmsBackendAceTestHelper b(&client);
+    b.test_on_started();
+
+    json status = json::object();
+    status["ace_instance_1"] = acepro_unit_object(1, "PLA");
+
+    SECTION("both instances answered in full") {
+        status["ace_instance_0"] = make_acepro_instance_object();
+        answer_initial_query(client, status);
+        send_status_frame(b, frame_of("ace_instance_1", acepro_unit_object(1, "ABS")));
+        CHECK(b.get_slot_info(0).material == "PLA");
+        CHECK(b.get_slot_info(4).material == "ABS");
+    }
+
+    SECTION("instance 0 answered without slots") {
+        status["ace_instance_0"] = json{{"status", "ready"}};
+        answer_initial_query(client, status);
+        send_status_frame(b, frame_of("ace_instance_0", acepro_unit_object(0, "ABS")));
+        CHECK(b.get_slot_info(0).material == "ABS");
+        CHECK(b.get_slot_info(4).material == "PLA");
+    }
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "ACE INSTANCE= follows the unit a slot belongs to, not a delta",
+                 "[ams][ace][device_actions][acepro][1835]") {
+    helix::test::FakeMoonrakerClient client;
+    AmsBackendAceTestHelper b(&client);
+    b.test_on_started();
+
+    SECTION("a status-only delta for instance 1 does not move slot 2 off unit 0") {
+        json status = json::object();
+        status["ace_instance_0"] = make_acepro_instance_object();
+        status["ace_instance_1"] = make_acepro_second_unit_object();
+        answer_initial_query(client, status);
+        send_status_frame(b, frame_of("ace_instance_1", json{{"status", "ready"}}));
+        AceTestAccess::set_seat(b, 2, true);
+        b.captured_gcodes.clear();
+        REQUIRE(b.execute_device_action("ace_manual_feed", {}).success());
+        CHECK(b.captured_gcodes ==
+              std::vector<std::string>{"ACE_FEED INSTANCE=0 INDEX=2 LENGTH=50 SPEED=50"});
+    }
+
+    SECTION("instance 0 answered without slots leaves slot 6 on unit 1") {
+        json status = json::object();
+        status["ace_instance_0"] = json{{"status", "ready"}};
+        status["ace_instance_1"] = make_acepro_second_unit_object();
+        answer_initial_query(client, status);
+        AceTestAccess::set_seat(b, 6, true);
+        b.captured_gcodes.clear();
+        REQUIRE(b.execute_device_action("ace_manual_feed", {}).success());
+        CHECK(b.captured_gcodes ==
+              std::vector<std::string>{"ACE_FEED INSTANCE=1 INDEX=2 LENGTH=50 SPEED=50"});
+    }
+
+    SECTION("a restart onto a driver with one object names no instance") {
+        answer_initial_query(client, json{{"ace_instance_1", json{{"slots", four_slot_array()}}}});
+        b.test_on_started();
+        answer_initial_query(client, json{{"ace", json{{"slots", four_slot_array()}}}});
+        const auto info = b.get_test_system_info();
+        REQUIRE(info.units.size() == 1);
+        CHECK(info.units[0].slots.size() == 4);
+        CHECK_FALSE(info.units[0].absent);
+        AceTestAccess::set_seat(b, 2, true);
+        b.captured_gcodes.clear();
+        REQUIRE(b.execute_device_action("ace_manual_feed", {}).success());
+        CHECK(b.captured_gcodes == std::vector<std::string>{"ACE_FEED INDEX=2 LENGTH=50 SPEED=50"});
+    }
+}
+
+TEST_CASE("ACE slot actions on the ACEPRO driver while no slot is current",
+          "[ams][ace][device_actions][acepro]") {
+    const std::string surface = GENERATE(as<std::string>{}, "ace_instance_0", "rest+ace_manager");
+    CAPTURE(surface);
+    AmsBackendAceTestHelper b;
+    present_driver_surface(b, surface);
+
+    SECTION("nothing loaded feeds the first unit's slot 0") {
+        REQUIRE(b.get_current_slot() == -1);
+        b.captured_gcodes.clear();
+        REQUIRE(b.execute_device_action("ace_manual_feed", {}).success());
+        CHECK(b.captured_gcodes ==
+              std::vector<std::string>{"ACE_FEED INSTANCE=0 INDEX=0 LENGTH=50 SPEED=50"});
+    }
+
+    if (surface == "rest+ace_manager") {
+        SECTION("a seated tool no unit holds refuses every slot action") {
+            b.test_parse_status_response(
+                json{{"model", "ACE Pro"}, {"ace_manager", json{{"current_index", 5}}}});
+            CHECK(b.get_current_slot() == -1);
+            CHECK(b.get_test_system_info().current_tool == 5);
+            expect_slot_actions_refused(b);
+        }
+    }
+}
+
+TEST_CASE("ACE Feed Assist says the loaded slot is unknown when a tool's unit has not reported",
+          "[ams][ace][device_actions][acepro][1853]") {
+    AmsBackendAceTestHelper b;
+    present_driver_surface(b, "rest+ace_manager");
+    b.test_parse_status_response(
+        json{{"model", "ACE Pro"}, {"ace_manager", json{{"current_index", 5}}}});
+    REQUIRE(b.get_current_slot() == -1);
+
+    const auto action = feed_assist_action(b);
+    CHECK_FALSE(action.enabled);
+    CHECK(action.disable_reason == "The loaded slot is not known yet");
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "ACE slot actions on a two-unit chain",
+                 "[ams][ace][device_actions][acepro]") {
+    helix::test::FakeMoonrakerClient client;
+    AmsBackendAceTestHelper b(&client);
+
+    SECTION("the seated tool's unit is addressed") {
+        start_two_unit_backend(b, client, 5);
+        REQUIRE(b.get_test_system_info().current_tool == 5);
+        CHECK(run_slot_actions(b) == std::vector<std::string>{
+                                         "ACE_FEED INSTANCE=1 INDEX=1 LENGTH=50 SPEED=50",
+                                         "ACE_RETRACT INSTANCE=1 INDEX=1 LENGTH=50 SPEED=50",
+                                         "ACE_ENABLE_FEED_ASSIST INSTANCE=1 INDEX=1",
+                                         "ACE_DISABLE_FEED_ASSIST INSTANCE=1 INDEX=1",
+                                     });
+    }
+
+    SECTION("nothing seated feeds unit 0") {
+        start_two_unit_backend(b, client, -1);
+        b.captured_gcodes.clear();
+        REQUIRE(b.execute_device_action("ace_manual_feed", {}).success());
+        CHECK(b.captured_gcodes ==
+              std::vector<std::string>{"ACE_FEED INSTANCE=0 INDEX=0 LENGTH=50 SPEED=50"});
+    }
+}
+
+TEST_CASE("ACE reads connection_state from the ACEPRO driver only", "[ams][ace][acepro]") {
+    AmsBackendAceTestHelper helper;
+    json payload = make_ace_slot_payload("ready", 0xFF5500, "PLA");
+    payload["connection_state"] = "reconnecting";
+    AceTestAccess::parse_ace(helper, payload);
+    REQUIRE(helper.get_test_system_info().units.size() == 1);
+    CHECK(helper.get_test_system_info().units[0].connected);
+}
+
+TEST_CASE("ACE REST slots take the tool each slot names", "[ams][ace][rest_fallback][acepro]") {
+    AmsBackendAceTestHelper b;
+
+    SECTION("slots naming tools 0..3") {
+        b.test_parse_slots_response(json{{"slots", make_acepro_slots_array()}});
+        const auto info = b.get_test_system_info();
+        REQUIRE(info.units.size() == 1);
+        for (int i = 0; i < 4; ++i) {
+            CHECK(info.units[0].slots[static_cast<size_t>(i)].mapped_tool == i);
+        }
+    }
+
+    SECTION("slots with no tool leave the seated tool without a slot") {
+        json slots = make_acepro_slots_array();
+        for (auto& slot : slots) {
+            slot.erase("tool");
+        }
+        b.test_parse_slots_response(json{{"slots", slots}});
+        b.test_parse_status_response(
+            json{{"model", "ACE Pro"}, {"ace_manager", json{{"current_index", 5}}}});
+        CHECK(b.get_test_system_info().current_slot == -1);
+
+        SECTION("until the slots name the tools") {
+            json named = make_acepro_slots_array();
+            const int tools[] = {6, 5, 4, 7};
+            for (size_t i = 0; i < 4; ++i) {
+                named[i]["tool"] = tools[i];
+            }
+            CHECK(b.test_parse_slots_response(json{{"slots", named}}));
+            const auto info = b.get_test_system_info();
+            CHECK(info.current_slot == 1);
+            REQUIRE(info.tool_to_slot_map.size() > 7);
+            CHECK(info.tool_to_slot_map[6] == 0);
+            CHECK(info.tool_to_slot_map[7] == 3);
+
+            b.test_parse_status_response(
+                json{{"model", "ACE Pro"}, {"ace_manager", json{{"current_index", -1}}}});
+            b.set_running(true);
+            b.captured_gcodes.clear();
+            REQUIRE(b.load_filament(0).success());
+            CHECK(b.captured_gcodes.back() == "ACE_CHANGE_TOOL TOOL=6");
+        }
+    }
 }

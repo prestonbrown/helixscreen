@@ -32,7 +32,13 @@ SlotStatus slot_status_from_string(const std::string& status_str) {
     if (status_str == "empty" || status_str == "runout") {
         return SlotStatus::EMPTY;
     }
-    if (status_str == "available" || status_str == "loaded" || status_str == "ready") {
+    // The ACEPRO driver's slot state machine adds the motion words (an ACE 2
+    // slot under feed assist reads "shifting" throughout, and the tag read is
+    // "identifying"). Each has the spool in the slot, so none may flip a bay
+    // to empty.
+    if (status_str == "available" || status_str == "loaded" || status_str == "ready" ||
+        status_str == "preload" || status_str == "running" || status_str == "feeding" ||
+        status_str == "unwinding" || status_str == "shifting" || status_str == "identifying") {
         return SlotStatus::AVAILABLE;
     }
     return SlotStatus::UNKNOWN;
