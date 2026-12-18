@@ -153,7 +153,7 @@ void register_lanetag_handlers(std::unordered_map<std::string, MethodHandler>& r
                     error_cb(MoonrakerError::json_rpc_error(method, reply.error));
                 }
             } else if (success_cb) {
-                success_cb(reply.result);
+                success_cb(json{{"jsonrpc", "2.0"}, {"result", reply.result}});
             }
             return true;
         };

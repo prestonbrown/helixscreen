@@ -50,6 +50,7 @@
 
 #include "active_print_render.h"
 #include "printer_network_state.h"
+#include "spool_tag_service.h"
 #include "standalone_dryer.h"
 #if !defined(HELIX_PLATFORM_ESP32)
 #include "ui_settings_firmware_update.h"
@@ -207,6 +208,9 @@ void SubjectInitializer::init_core_and_state() {
     }
 
     init_ams_subjects();
+
+    // Spool tag source: availability and a change counter the slot menu and picker read.
+    helix::spool_tags::init_subjects();
 
     // Z-offset save availability. Derived from PrinterState's strategy and
     // machine-wide offset plus ToolState's per-tool dirty flag, so it registers

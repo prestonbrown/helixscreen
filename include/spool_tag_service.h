@@ -1,0 +1,36 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+
+// The app's one SpoolTagController and what ties it to the session: its subjects, the
+// lease renewal timer, the RPC path through the api and the slot commit through AmsState.
+// Main thread only.
+
+#include "core/observer_guard.h"
+#include "spool_tag_controller.h"
+
+#include <lvgl.h>
+
+namespace helix {
+class IMoonrakerAPI;
+} // namespace helix
+
+namespace helix::spool_tags {
+
+[[nodiscard]] SpoolTagController& controller();
+
+/// spool_tags_available (1 while a source this build talks to is on the printer) and
+/// spool_tags_version (bumps once per update-queue drain after any change).
+void init_subjects();
+void deinit_subjects();
+[[nodiscard]] lv_subject_t* available_subject();
+[[nodiscard]] lv_subject_t* version_subject();
+[[nodiscard]] SubjectLifetime subjects_lifetime();
+
+/// A printer's discovery finished: talk to its source through @p api, and take the
+/// Sender role when this instance has it. The api outlives the session: detach_printer()
+/// runs before it is destroyed.
+void attach_printer(IMoonrakerAPI& api);
+/// A printer switch or shutdown: give the lease back and stop sending.
+void detach_printer();
+
+} // namespace helix::spool_tags

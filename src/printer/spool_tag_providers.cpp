@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <fmt/format.h>
 
 #include "hv/json.hpp"
 
@@ -360,6 +361,48 @@ nlohmann::json rescan_params(std::optional<int> slot) {
 
 nlohmann::json empty_params() {
     return nlohmann::json::object();
+}
+
+PickPlan plan_pick(const ScanState& state, const std::string& lane) {
+    if (lane.empty() || !state.choices) {
+        return {};
+    }
+    for (const auto& choice : state.choices->slots) {
+        if (choice.lane == lane) {
+            return {true, choice.slot};
+        }
+    }
+    return {};
+}
+
+ams::TagReading tag_reading_from(const Scan& scan) {
+    ams::TagReading r;
+    if (!scan.material.empty()) {
+        r.material = scan.material;
+    }
+    r.color_rgb = scan.color_rgb;
+    r.spoolman_id = scan.spoolman_id;
+    if (!scan.filament) {
+        return r;
+    }
+    const ScanFilament& f = *scan.filament;
+    if (!f.brand.empty()) {
+        r.brand = f.brand;
+    }
+    if (!f.name.empty()) {
+        r.product_name = f.name;
+    }
+    if (scan.color_rgb && !f.extra_colors.empty()) {
+        r.multi_color_hexes = fmt::format("#{:06X}", *scan.color_rgb);
+        for (const uint32_t c : f.extra_colors) {
+            r.multi_color_hexes += fmt::format(",#{:06X}", c);
+        }
+    }
+    r.nozzle_temp_min = f.nozzle_min_c;
+    r.nozzle_temp_max = f.nozzle_max_c;
+    r.bed_temp = f.bed_c;
+    r.total_weight_g = f.weight_g;
+    return r;
 }
 
 std::string clean_text(std::string_view text) {
