@@ -242,11 +242,16 @@ std::optional<InstallRecord> decode_record(std::string_view text) {
     return r;
 }
 
+bool offers_good_record(const std::optional<InstallRecord>& good, int good_failures, int good_tries,
+                        std::string_view failed_version) {
+    return good && !same_version(good->version, failed_version) &&
+           good_failures < kGoodRecordAttempts && good_tries < kGoodRecordTries;
+}
+
 ReinstallChoice choose_reinstall(const ReinstallFacts& facts) {
     ReinstallChoice out;
     const std::string_view failed = facts.failed_version;
-    if (facts.good && !same_version(facts.good->version, failed) &&
-        facts.good_failures < kGoodRecordAttempts && facts.good_tries < kGoodRecordTries) {
+    if (offers_good_record(facts.good, facts.good_failures, facts.good_tries, failed)) {
         out.source = ReinstallSource::GoodRecord;
         return out;
     }

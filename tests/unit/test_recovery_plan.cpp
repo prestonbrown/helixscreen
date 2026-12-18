@@ -421,6 +421,18 @@ TEST_CASE("Recovery plan: a good record that never installs falls through to the
     CHECK(next.channel == "stable");
 }
 
+TEST_CASE("Recovery plan: the good record is offered until it failed or was tried enough",
+          "[recovery_plan]") {
+    const auto good = std::optional<InstallRecord>(record("1.1.0"));
+    CHECK(offers_good_record(good, 0, 0, "v1.2.0"));
+    CHECK(offers_good_record(good, kGoodRecordAttempts - 1, kGoodRecordTries - 1, ""));
+    CHECK_FALSE(offers_good_record(good, kGoodRecordAttempts, 0, "v1.2.0"));
+    CHECK_FALSE(offers_good_record(good, 0, kGoodRecordTries, "v1.2.0"));
+    // The version that failed is not offered back.
+    CHECK_FALSE(offers_good_record(good, 0, 0, "v1.1.0"));
+    CHECK_FALSE(offers_good_record(std::nullopt, 0, 0, "v1.2.0"));
+}
+
 TEST_CASE("Recovery plan: attempts that keep dying with no app to boot stop the installs",
           "[recovery_plan]") {
     for (bool request : {false, true}) {

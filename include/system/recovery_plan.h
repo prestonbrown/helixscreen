@@ -208,6 +208,11 @@ struct ReinstallFacts {
     int same_version_retries = 0; ///< reinstalls of failed_version so far
 };
 
+/// Whether a reinstall offers @p good: it is recorded, is not @p failed_version, failed on content
+/// fewer than kGoodRecordAttempts times and was tried fewer than kGoodRecordTries times.
+bool offers_good_record(const std::optional<InstallRecord>& good, int good_failures, int good_tries,
+                        std::string_view failed_version);
+
 /// What to install after the version in ota_0 failed to start, or when ota_0 holds no image.
 /// The good record comes first unless it is the version that failed, its install failed on
 /// content kGoodRecordAttempts times, or it was tried kGoodRecordTries times, then the first

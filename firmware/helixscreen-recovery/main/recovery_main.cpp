@@ -335,6 +335,7 @@ void install_requested(const esp::handoff::Request& request, const esp_partition
     recovery::ReinstallFacts rf;
     rf.good = recovery_install::good_record();
     rf.good_failures = recovery_install::good_failures();
+    rf.good_tries = recovery_install::good_tries();
     rf.failed_version = failed;
     rf.floor_version = esp_app_get_description()->version;
     rf.heads = heads;
@@ -448,11 +449,9 @@ extern "C" void app_main(void) {
     facts.doing = recovery_install::take_doing();
     facts.reset = reset_cause(esp_reset_reason());
     facts.unconfirmed = recovery_install::unconfirmed();
-    const std::optional<recovery::InstallRecord> good = recovery_install::good_record();
-    facts.other_good_release =
-        good && recovery_install::good_failures() < recovery::kGoodRecordAttempts &&
-        recovery_install::good_tries() < recovery::kGoodRecordTries &&
-        !(facts.image_verifies && recovery::same_version(good->version, app_version(app)));
+    facts.other_good_release = recovery::offers_good_record(
+        recovery_install::good_record(), recovery_install::good_failures(),
+        recovery_install::good_tries(), facts.image_verifies ? app_version(app) : std::string());
     facts.store_failed = recovery_install::write_failed();
     recovery::Plan plan = recovery::plan(facts);
     recovery_install::store_unconfirmed(plan.unconfirmed);
