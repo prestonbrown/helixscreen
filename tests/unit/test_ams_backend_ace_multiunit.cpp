@@ -21,6 +21,7 @@
 #include "lvgl_ui_test_fixture.h"
 #include "print_start_inputs.h"
 #include "printer_discovery.h"
+#include "test_helpers/backend_user_edit.h"
 #include "test_helpers/registered_backend.h"
 #include "ui/ams_drawing_utils.h"
 
@@ -833,6 +834,15 @@ TEST_CASE_METHOD(LVGLTestFixture, "ACE gap in the instance chain takes no comman
         CHECK_FALSE(helper.execute_device_action("ace_manual_feed", {}).success());
         CHECK(helper.captured_gcodes.empty());
     }
+    SECTION("a filament edit on the gap is refused") {
+        SlotInfo edit = helper.get_slot_info(5);
+        edit.material = "PLA";
+        edit.color_rgb = 0xFF0000;
+        helper.captured_gcodes.clear();
+        CHECK_FALSE(helix::test::apply_edit(helper, 5, edit).success());
+        CHECK(helper.captured_gcodes.empty());
+    }
+
     SECTION("the instance reporting fills the gap") {
         json frame = json::object();
         frame["ace_instance_1"] = make_kobra_second_unit_object();
