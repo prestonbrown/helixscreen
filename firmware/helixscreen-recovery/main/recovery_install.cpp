@@ -178,6 +178,16 @@ bool fetch_channel(const std::string& channel, std::string& manifest, std::strin
            fetch_small(url + ".minisig", ota::kMaxSignatureBytes, signature, error);
 }
 
+// The manifest is parsed in internal RAM (recovery has no PSRAM); the lowest free heap since boot
+// is the parse's peak.
+void log_heap(const std::string& channel, std::size_t manifest_bytes) {
+    ESP_LOGI(kTag, "%s: %u-byte manifest parsed; heap %u free, %u largest, %u lowest",
+             channel.c_str(), static_cast<unsigned>(manifest_bytes),
+             static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_8BIT)),
+             static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)),
+             static_cast<unsigned>(heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT)));
+}
+
 void describe_refusal(const std::string& channel, const ota::Selection& sel, std::string& error) {
     if (sel.verdict == ota::Verdict::Available)
         return;
@@ -200,6 +210,7 @@ std::optional<ota::Selection> select_from_channel(const std::string& channel, st
     const ota::Selection sel =
         ota::select_release(manifest, signature, channel, esp::trusted_release_keys(), "0.0.0",
                             kBoardKey, slot->size, ota::DowngradePolicy::AllowConfirmed, kImageKey);
+    log_heap(channel, manifest.size());
     describe_refusal(channel, sel, error);
     return sel;
 }
@@ -217,6 +228,7 @@ select_requested(const std::string& channel, const recovery::RequestPin& pin, st
     recovery::RequestSelection sel =
         recovery::select_requested(manifest, signature, channel, esp::trusted_release_keys(),
                                    kBoardKey, slot->size, kImageKey, pin);
+    log_heap(channel, manifest.size());
     describe_refusal(channel, sel.selection, error);
     return sel;
 }
