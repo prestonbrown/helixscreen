@@ -293,7 +293,7 @@ Recovery talks to the network in two places: the download over plain HTTP, and t
     an older release on the device; that is a USB flash.
   - A stale request cannot fire later: the app clears any request once it confirms.
 - **Size and depth limits, before anything is written.** Recovery has no PSRAM, so it reads a
-  manifest of at most 64 KB (`ota::kMaxRecoveryManifestBytes`; `check-esp32-manifest.sh` holds
+  manifest of at most 32 KB (`ota::kMaxRecoveryManifestBytes`; `check-esp32-manifest.sh` holds
   every release to it), only with a declared length, and only when the heap holds three times that
   plus 32 KB; the buffer is reserved once. A larger reply is refused before it is read, so it
   cannot exhaust the heap. The signature is read to at most 1 KB. The image entry

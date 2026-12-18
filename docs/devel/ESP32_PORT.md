@@ -236,7 +236,7 @@ host tests (`[ota_update]`, `[recovery_plan]`); the board's side is `components/
   dim "power supply is too weak" notice that retries after 1, 4, then 24 hours; recovery's backlight is a fixed 40%; ota_0 is written header-last, so a cut or refused install never
   leaves a bootable image; the setup portal retries the saved network every 3 minutes and gives up
   after 20. A confirmed app clears any request left in NVS.
-- Recovery reads a manifest of at most 64 KB (`ota::kMaxRecoveryManifestBytes`, checked for every release by
+- Recovery reads a manifest of at most 32 KB (`ota::kMaxRecoveryManifestBytes`, checked for every release by
   `check-esp32-manifest.sh`), only with a declared length and when the heap can hold it while it is parsed.
 - Recovery joins the WiFi network the app saved (NVS `wifi`, `ssid`/`psk`). With none, it opens the
   `HelixScreen-XXXX` access point and a form at `http://192.168.4.1`, saves the network the board joins, and the app
