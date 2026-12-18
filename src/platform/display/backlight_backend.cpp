@@ -173,6 +173,10 @@ class BacklightBackendNone : public BacklightBackend {
         return simulate_;
     }
 
+    bool supports_smooth_fade() const override {
+        return simulate_;
+    }
+
   private:
     bool simulate_;
     int cached_brightness_;
@@ -266,6 +270,10 @@ class BacklightBackendSysfs : public BacklightBackend {
     }
 
     bool supports_dimming() const override {
+        return max_brightness_ > 1;
+    }
+
+    bool supports_smooth_fade() const override {
         return max_brightness_ > 1;
     }
 
