@@ -155,6 +155,9 @@ class AppSlot final : public ota::SlotWriter {
         writer_.abort();
     }
     bool activate(std::string& error) override {
+        // Before the selection, as boot_app() does: from it on, a reset starts the new app
+        // pending, and a start of it cut short must read as one.
+        set_doing(recovery::Doing::StartingApp);
         if (!select_app()) {
             error = "could not select the app slot";
             return false;
