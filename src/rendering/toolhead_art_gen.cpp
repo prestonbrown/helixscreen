@@ -30,7 +30,8 @@ const ToolheadArt kToolheadArt[] = {
     {ToolheadStyle::ANYCUBIC_KOBRA_S1, "anycubic_kobra_s1", 0.6230f, 0.4145f, 0.9937f, 0.9066f, 0.4894f, 0.0533f},
     {ToolheadStyle::EVA, "eva", 0.6661f, 0.3875f, 0.9941f, 1.0725f, 0.3875f, 0.1104f, 0x01, {0x70d912, 0x000000, 0x000000}},
     {ToolheadStyle::QIDI_X3, "qidi_x3", 0.6954f, 0.3926f, 0.9920f, 1.2844f, 0.4882f, 0.1126f},
+    {ToolheadStyle::DEFAULT, "generic", 0.5608f, 0.4245f, 0.9880f, 0.9172f, 0.3735f, 0.1345f},
 };
-const int kToolheadArtCount = 23;
+const int kToolheadArtCount = 24;
 
 } // namespace helix::ui
