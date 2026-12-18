@@ -283,7 +283,9 @@ reconcile_real_file() {
             ;;
     esac
 
-    if [ -f "${IDIR}/release_info.json" ] \
+    # Only into the recorded dir: a scanned one is a judgement from file ages,
+    # which a clock without an RTC or a restored backup can get wrong.
+    if [ -n "${HELIX_PD_HELIX_DIR:-}" ] && [ -f "${IDIR}/release_info.json" ] \
         && [ -z "$(find "$real" -newer "${IDIR}/release_info.json" 2>/dev/null)" ]; then
         restore_log "dropped packaged $name (older than the release)"
         return 0
