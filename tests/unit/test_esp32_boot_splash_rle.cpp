@@ -63,12 +63,12 @@ TEST_CASE("the committed splash draws back exactly and fits its internal-RAM bud
     const helix::DecodedThumbnail got =
         helix::decode_png_thumbnail<helix::TinflInflate<true>>(png.data(), png.size(), 800, 480);
     REQUIRE(got.failure == helix::ThumbnailDecodeFailure::None);
-    const auto* colour = reinterpret_cast<const uint16_t*>(got.pixels);
+    const auto* color = reinterpret_cast<const uint16_t*>(got.pixels);
 
     // The panel's frame, as boot_splash_draw lays it.
     std::vector<uint16_t> frame(800 * 480);
-    boot_splash_compose(frame.data(), 800, 480, colour[0], colour,
-                        static_cast<uint32_t>(got.dims.w), static_cast<uint32_t>(got.dims.h));
+    boot_splash_compose(frame.data(), 800, 480, color[0], color, static_cast<uint32_t>(got.dims.w),
+                        static_cast<uint32_t>(got.dims.h));
     helix::TinflInflate<true>::free(got.pixels);
 
     size_t bytes = 0;
@@ -103,11 +103,11 @@ TEST_CASE("a run longer than the long form holds splits and draws back",
     CHECK(mismatches(frame, round_trip(frame, w, h)) == 0);
 }
 
-TEST_CASE("the 32nd colour, which has no short form, draws back in short runs",
+TEST_CASE("the 32nd color, which has no short form, draws back in short runs",
           "[esp32][boot_splash_rle]") {
     const uint32_t w = 64, h = 1;
     std::vector<uint16_t> frame(w * h);
-    // Colours 0-31 one pixel each, then the last colour again in runs of 1 and 3.
+    // Colors 0-31 one pixel each, then the last color again in runs of 1 and 3.
     for (uint32_t i = 0; i < 32; i++)
         frame[i] = static_cast<uint16_t>(0x0100 + i);
     for (uint32_t i = 32; i < w; i++)
@@ -115,7 +115,7 @@ TEST_CASE("the 32nd colour, which has no short form, draws back in short runs",
     CHECK(mismatches(frame, round_trip(frame, w, h)) == 0);
 }
 
-TEST_CASE("a frame with more colours than the palette is refused", "[esp32][boot_splash_rle]") {
+TEST_CASE("a frame with more colors than the palette is refused", "[esp32][boot_splash_rle]") {
     const uint32_t w = 33, h = 1;
     std::vector<uint16_t> frame(w);
     for (uint32_t i = 0; i < w; i++)

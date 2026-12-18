@@ -32,9 +32,9 @@ extern "C" void boot_splash_draw(uint16_t* frame, uint32_t width, uint32_t heigh
         boot_splash_compose(frame, width, height, kFallbackBackground, nullptr, 0, 0);
         return;
     }
-    // RGB565A8: the colour plane comes first.
-    const auto* colour = reinterpret_cast<const uint16_t*>(decoded.pixels);
-    boot_splash_compose(frame, width, height, colour[0], colour,
+    // RGB565A8: the color plane comes first.
+    const auto* color = reinterpret_cast<const uint16_t*>(decoded.pixels);
+    boot_splash_compose(frame, width, height, color[0], color,
                         static_cast<uint32_t>(decoded.dims.w),
                         static_cast<uint32_t>(decoded.dims.h));
     Inflate::free(decoded.pixels);

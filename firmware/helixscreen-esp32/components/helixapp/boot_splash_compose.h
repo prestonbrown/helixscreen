@@ -2,7 +2,7 @@
 #pragma once
 
 // Lays the boot splash into an RGB565 frame, free of ESP-IDF so the host suite tests
-// it: the background colour everywhere, the image centred on top and clipped to the
+// it: the background color everywhere, the image centered on top and clipped to the
 // frame. The image is RGB565 rows with no padding; a 0x0 image leaves the plain
 // background.
 

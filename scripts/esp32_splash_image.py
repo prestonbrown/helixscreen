@@ -11,8 +11,8 @@ The app image sits within a few tens of KB of its budget (size_budget.json), so
 the encoding is chosen for size:
   - the logo at the 800x480 desktop splash size (400 px wide, PRE_RENDERED_IMAGES.md),
     composited on the background, so the PNG needs no alpha;
-  - k-means to PALETTE_COLORS colours with one entry pinned to the exact
-    background, so the firmware reads the fill colour from the corner pixel;
+  - k-means to PALETTE_COLORS colors with one entry pinned to the exact
+    background, so the firmware reads the fill color from the corner pixel;
   - filter 0 on every row (the sub/up filters only grow palette indices), zlib 9.
 The firmware's decoder takes 8-bit, non-interlaced PNGs of at most
 FIRMWARE_MAX_SIDE a side (kThumbnailMaxSide); --check holds the PNG to that.

@@ -46,7 +46,7 @@ flowchart TB
 |------|------|
 | [`firmware/helixscreen-esp32/main/app_main.c`](../../../firmware/helixscreen-esp32/main/app_main.c) | Entry point: start the UI pthread and return; its first build step checks the asset image and mounts storage |
 | [`firmware/helixscreen-esp32/main/lvgl_glue.c`](../../../firmware/helixscreen-esp32/main/lvgl_glue.c) | UI thread body, LVGL display and draw buffer, the PSRAM shadow and the vsync presenter, the render loop |
-| [`firmware/helixscreen-esp32/components/helixapp/boot_splash_esp.cpp`](../../../firmware/helixscreen-esp32/components/helixapp/boot_splash_esp.cpp), [`boot_splash.png`](../../../firmware/helixscreen-esp32/components/helixapp/boot_splash.png) | The boot splash, the first thing drawn: a 32-colour PNG `scripts/esp32_splash_image.py` makes from the logo, decoded by the app's thumbnail PNG decoder over the ROM inflater |
+| [`firmware/helixscreen-esp32/components/helixapp/boot_splash_esp.cpp`](../../../firmware/helixscreen-esp32/components/helixapp/boot_splash_esp.cpp), [`boot_splash.png`](../../../firmware/helixscreen-esp32/components/helixapp/boot_splash.png) | The boot splash, the first thing drawn: a 32-color PNG `scripts/esp32_splash_image.py` makes from the logo, decoded by the app's thumbnail PNG decoder over the ROM inflater |
 | [`firmware/helixscreen-esp32/main/board_display.c`](../../../firmware/helixscreen-esp32/main/board_display.c) | RGB panel config, bounce buffers, backlight; pins and timings in `boards/ktouch.h` |
 | [`firmware/helixscreen-esp32/main/storage_mount.c`](../../../firmware/helixscreen-esp32/main/storage_mount.c), [`ota_health.c`](../../../firmware/helixscreen-esp32/main/ota_health.c), [`serial_snapshot.c`](../../../firmware/helixscreen-esp32/main/serial_snapshot.c), [`touch_input.c`](../../../firmware/helixscreen-esp32/main/touch_input.c) | Mounts, OTA confirm, the serial console, GT911 touch with injected taps |
 | [`firmware/helixscreen-esp32/components/helixapp/app_boot.cpp`](../../../firmware/helixscreen-esp32/components/helixapp/app_boot.cpp) | The firmware's `Application`: boot phases, WiFi and connect thread, printer switch and crash fallbacks, the per-frame tick |
@@ -249,7 +249,7 @@ The panel scans out one RGB565 framebuffer in PSRAM through two internal bounce 
 owns it and refills the bounce buffers from an IRAM-safe ISR (`firmware/helixscreen-esp32/main/lvgl_glue.c#on_bounce_empty`),
 which skips the copy while flash is written and the cache is off. While an update screen is up (an OTA install or the
 asset recovery, `lvgl_glue_set_update_screen`), the refill reads a 2-bit band of it from internal RAM instead, so the
-panel holds steady through every flash write. The boot splash is drawn the same way, from runs of palette colours in
+panel holds steady through every flash write. The boot splash is drawn the same way, from runs of palette colors in
 internal RAM, until the first UI frame: the presenter fills the whole framebuffer while nothing reads it, and the
 refill switches to it at a frame top, so the panel goes from a whole splash frame to a whole UI frame. Two framebuffers with a pointer flip is
 ruled out on this hardware: with bounce buffers the driver loses track of which buffer feeds scan-out and the panel

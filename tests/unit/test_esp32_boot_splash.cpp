@@ -8,7 +8,7 @@
 /**
  * @file test_esp32_boot_splash.cpp
  * @brief The K-Touch boot splash: the committed PNG decodes through the firmware's PNG
- *        decoder to the pixels a reference decoder reads, and lands centred on the
+ *        decoder to the pixels a reference decoder reads, and lands centered on the
  *        background.
  */
 
@@ -69,18 +69,18 @@ TEST_CASE("the committed splash decodes through the firmware decoder to the refe
     REQUIRE(got.dims.w == w);
     REQUIRE(got.dims.h == h);
 
-    const auto* colour = reinterpret_cast<const uint16_t*>(got.pixels);
+    const auto* color = reinterpret_cast<const uint16_t*>(got.pixels);
     size_t mismatches = 0;
     for (int i = 0; i < w * h; i++) {
-        mismatches += colour[i] != rgb565(ref + static_cast<size_t>(i) * 3);
+        mismatches += color[i] != rgb565(ref + static_cast<size_t>(i) * 3);
     }
     CHECK(mismatches == 0);
-    CHECK(colour[0] == kBg);
+    CHECK(color[0] == kBg);
     stbi_image_free(ref);
     helix::TinflInflate<true>::free(got.pixels);
 }
 
-TEST_CASE("the logo sits centred on the background", "[esp32][boot_splash]") {
+TEST_CASE("the logo sits centered on the background", "[esp32][boot_splash]") {
     const uint32_t fw = 20, fh = 12, iw = 6, ih = 4;
     std::vector<uint16_t> frame(fw * fh, 0xFFFF);
     const std::vector<uint16_t> img = coordinate_image(iw, ih);

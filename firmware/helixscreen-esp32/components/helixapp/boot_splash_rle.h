@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
-// The boot splash as runs of palette colours, small enough for internal RAM, so the
+// The boot splash as runs of palette colors, small enough for internal RAM, so the
 // panel refill can draw it while the flash cache is off and the PSRAM framebuffer is
 // out of reach. Free of ESP-IDF so the host suite tests it. C: the refill is C.
 //
 // A row is a sequence of runs, each one or three bytes:
-//   0x00-0xF7  colour (byte >> 3), 0-30, for (byte & 7) + 1 pixels
-//   0xF8-0xFF  then a length byte and a colour byte: ((byte & 7) << 8 | length) + 1 pixels
+//   0x00-0xF7  color (byte >> 3), 0-30, for (byte & 7) + 1 pixels
+//   0xF8-0xFF  then a length byte and a color byte: ((byte & 7) << 8 | length) + 1 pixels
 // The encoded block is one allocation: the header, then a row offset per row, then
 // the runs.
 //
@@ -39,7 +39,7 @@ typedef struct {
 } boot_splash_rle_t;
 
 // Encodes (or, with block NULL, only measures) the frame's runs. Returns the bytes
-// the runs take, or 0 when the frame has more colours than the palette holds.
+// the runs take, or 0 when the frame has more colors than the palette holds.
 static inline size_t boot_splash_rle_runs(const uint16_t* frame, uint32_t w, uint32_t h,
                                           uint16_t* palette, uint32_t* row_offset, uint8_t* runs) {
     uint16_t local[BOOT_SPLASH_RLE_MAX_COLORS];
@@ -114,7 +114,7 @@ static inline const boot_splash_rle_t* boot_splash_rle_encode(const uint16_t* fr
 }
 
 // Draws row @p y (below height) into @p out, width pixels. Trusts the block: the
-// encoder never writes a run past the row's end or a colour past the palette.
+// encoder never writes a run past the row's end or a color past the palette.
 static inline BOOT_SPLASH_RLE_ROW_ATTR void boot_splash_rle_row(const boot_splash_rle_t* rle,
                                                                 uint32_t y, uint16_t* out) {
     const uint8_t* p = rle->runs + rle->row_offset[y];
