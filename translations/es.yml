@@ -4012,7 +4012,7 @@ translations:
   Phomemo (Bluetooth): Phomemo (Bluetooth)
   Phomemo M110: Phomemo M110
   Phone: Teléfono
-  Phone connected. Scan the code again to open the setup page.: ''
+  Phone connected. Scan the code again to open the setup page.: 'Teléfono conectado. Escanee el código de nuevo para abrir la página de configuración.'
   Phone puts 1 2 3 on the top row, calculator puts 7 8 9 there: Teléfono pone 1 2 3 en la fila superior; calculadora, 7 8 9
   Photo unavailable: 'Foto no disponible'
   Pick: Elegir
@@ -4897,7 +4897,7 @@ translations:
   Scan and select a Bluetooth printer first: Escanee y seleccione una impresora Bluetooth primero
   Scan for Printers: Buscar Impresoras
   ? Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
-  : ''
+  : 'Escanee el código con la cámara del teléfono para unirse a "{}", o únase desde cualquier teléfono u ordenador. La página de configuración se abre sola.'
   Scan the spool label with your barcode scanner: 'Escanee la etiqueta de la bobina con su escáner de código de barras'
   Scan with your phone to save these values: Escanee con su teléfono para guardar estos valores
   Scanner: Escáner
@@ -5033,7 +5033,7 @@ translations:
   Set %s to %s: 'Asignar %s a %s'
   Set Active: Establecer activo
   Set PIN: Establecer PIN
-  Set Up WiFi: ''
+  Set Up WiFi: 'Configurar WiFi'
   Set a drying temperature and a duration, then start again.: Configura una temperatura y una duración de secado, y vuelve a empezar.
   Set and watch the bed temperature: Ajustar y controlar la temperatura de cama
   Set and watch the chamber temperature: Ajustar y controlar la temperatura de cámara
@@ -6610,7 +6610,7 @@ translations:
   Use Hyperlapse: 'Usar Hyperlapse'
   Use Measured Color: 'Usar color medido'
   Use New Address: 'Usar nueva dirección'
-  Use Settings Instead: ''
+  Use Settings Instead: 'Usar Ajustes en su lugar'
   Use This Height: "Usar esta altura"
   Use Unload before Eject: 'Use Descargar antes de Expulsar'
   Use as bypass: "Usar como bypass"
@@ -7071,7 +7071,7 @@ translations:
   one look at each tower: "una mirada a cada torre"
   one restart: un reinicio
   optional: opcional
-  or open {} in a browser: ''
+  or open {} in a browser: 'o abra {} en un navegador'
   or type a macro name: o escriba un nombre de macro
   over memory budget: por encima del presupuesto de memoria
   paper test: 'prueba del papel'

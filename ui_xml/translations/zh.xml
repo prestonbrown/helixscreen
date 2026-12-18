@@ -3867,7 +3867,7 @@
   <translation tag="Phomemo (Bluetooth)" zh="Phomemo（蓝牙）"/>
   <translation tag="Phomemo M110" zh="Phomemo M110"/>
   <translation tag="Phone" zh="电话"/>
-  <translation tag="Phone connected. Scan the code again to open the setup page."/>
+  <translation tag="Phone connected. Scan the code again to open the setup page." zh="手机已连接。再次扫描二维码即可打开设置页面。"/>
   <translation tag="Phone puts 1 2 3 on the top row, calculator puts 7 8 9 there" zh="电话布局第一行为 1 2 3，计算器布局第一行为 7 8 9"/>
   <translation tag="Photo unavailable" zh="照片不可用"/>
   <translation tag="Pick" zh="选取"/>
@@ -4741,7 +4741,7 @@
   <translation tag="Scan Spool QR Code" zh="扫描料盘 QR 码"/>
   <translation tag="Scan and select a Bluetooth printer first" zh="请先扫描并选择蓝牙打印机"/>
   <translation tag="Scan for Printers" zh="扫描打印机"/>
-  <translation tag="Scan the code with your phone&apos;s camera to join &quot;{}&quot;, or join it from any phone or computer. The setup page opens by itself."/>
+  <translation tag="Scan the code with your phone&apos;s camera to join &quot;{}&quot;, or join it from any phone or computer. The setup page opens by itself." zh="用手机相机扫描二维码加入“{}”，或从任意手机或计算机加入。设置页面会自动打开。"/>
   <translation tag="Scan the spool label with your barcode scanner" zh="请用条码扫描器扫描料盘标签"/>
   <translation tag="Scan with your phone to save these values" zh="用手机扫描以保存这些数值"/>
   <translation tag="Scanner" zh="扫描器"/>
@@ -4874,7 +4874,7 @@
   <translation tag="Set %s to %s" zh="将 %s 设置为 %s"/>
   <translation tag="Set Active" zh="设为活动"/>
   <translation tag="Set PIN" zh="设置 PIN"/>
-  <translation tag="Set Up WiFi"/>
+  <translation tag="Set Up WiFi" zh="设置 WiFi"/>
   <translation tag="Set a drying temperature and a duration, then start again." zh="请设置烘干温度和时长，然后重新开始。"/>
   <translation tag="Set and watch the bed temperature" zh="设置并监控热床温度"/>
   <translation tag="Set and watch the chamber temperature" zh="设置并监控腔体温度"/>
@@ -6368,7 +6368,7 @@
   <translation tag="Use Measured Color" zh="使用实测颜色"/>
   <translation tag="Use New Address" zh="使用新地址"/>
   <translation tag="Use Scan" zh="使用扫描"/>
-  <translation tag="Use Settings Instead"/>
+  <translation tag="Use Settings Instead" zh="改用设置"/>
   <translation tag="Use This Height" zh="使用此高度"/>
   <translation tag="Use Unload before Eject" zh="请先使用“卸载”，再使用“弹出”"/>
   <translation tag="Use as bypass" zh="用作旁路"/>
@@ -6827,7 +6827,7 @@
   <translation tag="one look at each tower" zh="每个测试塔看一眼"/>
   <translation tag="one restart" zh="重启一次"/>
   <translation tag="optional" zh="可选"/>
-  <translation tag="or open {} in a browser"/>
+  <translation tag="or open {} in a browser" zh="或在浏览器中打开 {}"/>
   <translation tag="or type a macro name" zh="或输入宏名称"/>
   <translation tag="over memory budget" zh="超出内存预算"/>
   <translation tag="paper test" zh="纸张测试"/>

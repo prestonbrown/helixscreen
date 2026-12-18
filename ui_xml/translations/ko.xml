@@ -3867,7 +3867,7 @@
   <translation tag="Phomemo (Bluetooth)" ko="Phomemo (Bluetooth)"/>
   <translation tag="Phomemo M110" ko="Phomemo M110"/>
   <translation tag="Phone" ko="전화기 배열"/>
-  <translation tag="Phone connected. Scan the code again to open the setup page."/>
+  <translation tag="Phone connected. Scan the code again to open the setup page." ko="휴대폰이 연결되었습니다. 코드를 다시 스캔하면 설정 페이지가 열립니다."/>
   <translation tag="Phone puts 1 2 3 on the top row, calculator puts 7 8 9 there" ko="전화기 배열은 맨 윗줄에 1 2 3을, 계산기 배열은 7 8 9를 배치합니다"/>
   <translation tag="Photo unavailable" ko="사진을 사용할 수 없음"/>
   <translation tag="Pick" ko="선택"/>
@@ -4741,7 +4741,7 @@
   <translation tag="Scan Spool QR Code" ko="스풀 QR 코드 스캔"/>
   <translation tag="Scan and select a Bluetooth printer first" ko="먼저 Bluetooth 프린터를 스캔하고 선택하세요"/>
   <translation tag="Scan for Printers" ko="프린터 스캔"/>
-  <translation tag="Scan the code with your phone&apos;s camera to join &quot;{}&quot;, or join it from any phone or computer. The setup page opens by itself."/>
+  <translation tag="Scan the code with your phone&apos;s camera to join &quot;{}&quot;, or join it from any phone or computer. The setup page opens by itself." ko="휴대폰 카메라로 코드를 스캔해 &quot;{}&quot;에 연결하거나, 아무 휴대폰이나 컴퓨터에서 연결하세요. 설정 페이지가 자동으로 열립니다."/>
   <translation tag="Scan the spool label with your barcode scanner" ko="바코드 스캐너로 스풀 라벨을 스캔하세요"/>
   <translation tag="Scan with your phone to save these values" ko="이 값을 저장하려면 휴대폰으로 스캔하세요"/>
   <translation tag="Scanner" ko="스캐너"/>
@@ -4874,7 +4874,7 @@
   <translation tag="Set %s to %s" ko="%s을(를) %s(으)로 설정"/>
   <translation tag="Set Active" ko="활성으로 설정"/>
   <translation tag="Set PIN" ko="PIN 설정"/>
-  <translation tag="Set Up WiFi"/>
+  <translation tag="Set Up WiFi" ko="WiFi 설정"/>
   <translation tag="Set a drying temperature and a duration, then start again." ko="건조 온도와 시간을 설정한 후 다시 시작하세요."/>
   <translation tag="Set and watch the bed temperature" ko="베드 온도 설정 및 모니터링"/>
   <translation tag="Set and watch the chamber temperature" ko="챔버 온도 설정 및 모니터링"/>
@@ -6368,7 +6368,7 @@
   <translation tag="Use Measured Color" ko="측정한 색상 사용"/>
   <translation tag="Use New Address" ko="새 주소 사용"/>
   <translation tag="Use Scan" ko="스캔 사용"/>
-  <translation tag="Use Settings Instead"/>
+  <translation tag="Use Settings Instead" ko="대신 설정 사용"/>
   <translation tag="Use This Height" ko="이 높이 사용"/>
   <translation tag="Use Unload before Eject" ko="배출 전 언로드 사용"/>
   <translation tag="Use as bypass" ko="바이패스로 사용"/>
@@ -6827,7 +6827,7 @@
   <translation tag="one look at each tower" ko="각 타워 한 번씩 확인"/>
   <translation tag="one restart" ko="재시작 1회"/>
   <translation tag="optional" ko="선택 사항"/>
-  <translation tag="or open {} in a browser"/>
+  <translation tag="or open {} in a browser" ko="또는 브라우저에서 {} 열기"/>
   <translation tag="or type a macro name" ko="또는 매크로 이름 직접 입력"/>
   <translation tag="over memory budget" ko="메모리 한도 초과"/>
   <translation tag="paper test" ko="종이 테스트"/>
