@@ -6892,6 +6892,7 @@ translations:
   "just now": "az önce"
   "knock": "hafif vuruş"
   "last 60 s · LOOSE up, TIGHT down": "son 60 sn · GEVŞEK yukarıda, GERGİN aşağıda"
+  last 60 s · TENSION up, COMPRESSION down: 'son 60 sn · GERGİNLİK yukarıda, SIKIŞMA aşağıda'
   "last 60 s · pressure, target dashed": "son 60 sn · basınç, hedef kesikli çizgi"
   "last K {}": "son K {}"
   "last measured {}": "son ölçülen {}"

@@ -53,7 +53,7 @@ lv_color_t buffer_meter_fill(BufferMeterTone tone, const BufferMeterPalette& pal
 }
 
 int32_t buffer_meter_thumb_x(int32_t cx, int32_t len, float position) {
-    return cx - (int32_t)std::lround(position * (float)(len - 4) / 2.0f);
+    return cx + (int32_t)std::lround(buffer_display_position(position) * (float)(len - 4) / 2.0f);
 }
 
 int32_t buffer_meter_length(int32_t box_h) {

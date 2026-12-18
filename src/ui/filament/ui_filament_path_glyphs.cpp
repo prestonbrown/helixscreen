@@ -12,6 +12,7 @@
 #include "ui_fonts.h"
 #include "ui_icon_codepoints.h"
 
+#include "buffer_reading.h"
 #include "helix/ui/text_metrics.h"
 #include "hub_buffer_meter.h"
 #include "lv_draw_buf_guard.h"
@@ -699,7 +700,7 @@ void draw_buffer_tension(const RenderCtx& ctx, int32_t cx, int32_t cy, int32_t c
 
     // The thumb, a little taller than the capsule, ringed by a soft glow in its color.
     const int32_t travel = half - radius - 2 * gs - 4;
-    const int32_t tx = cx - static_cast<int32_t>(pos * travel);
+    const int32_t tx = cx + static_cast<int32_t>(helix::buffer_display_position(pos) * travel);
     const int32_t tw = geo.thumb_w;
     const int32_t th = geo.thumb_h;
     const lv_area_t thumb = {tx - tw / 2, cy - th / 2, tx + tw / 2, cy + th / 2};

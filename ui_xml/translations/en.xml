@@ -6766,6 +6766,7 @@
   <translation tag="just now" en="just now"/>
   <translation tag="knock" en="knock"/>
   <translation tag="last 60 s · LOOSE up, TIGHT down" en="last 60 s · LOOSE up, TIGHT down"/>
+  <translation tag="last 60 s · TENSION up, COMPRESSION down" en="last 60 s · TENSION up, COMPRESSION down"/>
   <translation tag="last 60 s · pressure, target dashed" en="last 60 s · pressure, target dashed"/>
   <translation tag="last K {}" en="last K {}"/>
   <translation tag="last measured {}" en="last measured {}"/>

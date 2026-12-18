@@ -6766,6 +6766,7 @@
   <translation tag="just now" ko="방금 전"/>
   <translation tag="knock" ko="두드리기"/>
   <translation tag="last 60 s · LOOSE up, TIGHT down" ko="최근 60초 · 위쪽: 느슨함, 아래쪽: 팽팽함"/>
+  <translation tag="last 60 s · TENSION up, COMPRESSION down" ko="최근 60초 · 위쪽: 장력, 아래쪽: 압축"/>
   <translation tag="last 60 s · pressure, target dashed" ko="최근 60초 · 압력(실선), 목표(점선)"/>
   <translation tag="last K {}" ko="이전 K {}"/>
   <translation tag="last measured {}" ko="마지막 측정 {}"/>

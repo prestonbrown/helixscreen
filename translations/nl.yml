@@ -7128,6 +7128,7 @@ translations:
   just now: zojuist
   knock: klop
   last 60 s · LOOSE up, TIGHT down: laatste 60 s · LOS boven, STRAK onder
+  last 60 s · TENSION up, COMPRESSION down: 'laatste 60 s · SPANNING boven, COMPRESSIE onder'
   last 60 s · pressure, target dashed: laatste 60 s · druk, doel gestippeld
   last K {}: laatste K {}
   last measured {}: laatst gemeten {}

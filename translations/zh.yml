@@ -7001,6 +7001,7 @@ translations:
   just now: 刚刚
   knock: '轻敲'
   last 60 s · LOOSE up, TIGHT down: '最近 60 秒 · 上松下紧'
+  last 60 s · TENSION up, COMPRESSION down: '最近 60 秒 · 上为张力，下为压缩'
   last 60 s · pressure, target dashed: 最近 60 秒 · 压力，目标为虚线
   last K {}: 上次 K {}
   last measured {}: 上次测量 {}
