@@ -4024,6 +4024,7 @@ translations:
   Phomemo (Bluetooth): Phomemo (Bluetooth)
   Phomemo M110: Phomemo M110
   Phone: Téléphone
+  Phone connected. Scan the code again to open the setup page.: ''
   Phone puts 1 2 3 on the top row, calculator puts 7 8 9 there: Téléphone place 1 2 3 en haut, calculatrice place 7 8 9
   Photo unavailable: 'Photo indisponible'
   Pick: Choisir
@@ -4900,6 +4901,8 @@ translations:
   Scan Spool QR Code: Scanner le QR code de la bobine
   Scan and select a Bluetooth printer first: Scannez et sélectionnez d'abord une imprimante Bluetooth
   Scan for Printers: Rechercher des imprimantes
+  ? Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
+  : ''
   Scan the spool label with your barcode scanner: 'Scannez l''étiquette de la bobine avec votre scanner de codes-barres'
   Scan with your phone to save these values: Scannez avec votre téléphone pour enregistrer ces valeurs
   Scanner: Scanner
@@ -5035,6 +5038,7 @@ translations:
   Set %s to %s: 'Définir %s sur %s'
   Set Active: Définir actif
   Set PIN: Définir le PIN
+  Set Up WiFi: ''
   Set a drying temperature and a duration, then start again.: Définissez une température et une durée de séchage, puis relancez.
   Set and watch the bed temperature: Régler et suivre la température du plateau
   Set and watch the chamber temperature: Régler et suivre la température de l'enceinte
@@ -6608,6 +6612,7 @@ translations:
   Use Hyperlapse: 'Utiliser Hyperlapse'
   Use Measured Color: 'Utiliser la couleur mesurée'
   Use New Address: 'Utiliser la nouvelle adresse'
+  Use Settings Instead: ''
   Use This Height: "Utiliser cette hauteur"
   Use Unload before Eject: 'Utilisez Décharger avant Éjecter'
   Use as bypass: "Utiliser comme bypass"
@@ -7066,6 +7071,7 @@ translations:
   one look at each tower: "un coup d'œil à chaque tour"
   one restart: un redémarrage
   optional: facultatif
+  or open {} in a browser: ''
   or type a macro name: ou saisissez un nom de macro
   over memory budget: au-delà du budget mémoire
   paper test: 'test du papier'

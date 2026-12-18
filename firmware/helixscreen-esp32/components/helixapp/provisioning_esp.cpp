@@ -32,6 +32,8 @@
 
 #include "provisioning_esp.h"
 
+#include "ui_wifi_setup_hint.h"
+
 #include "portal_common.h"
 #include "recovery_handoff.h"
 #include "sdkconfig.h"
@@ -149,6 +151,12 @@ httpd_handle_t s_httpd = nullptr;
 // exists.
 std::vector<std::string> s_scan_results;
 
+// Whether a phone is on the setup network, polled by the portal loop; the hint
+// shows the step that follows.
+std::atomic<bool> s_phone_joined{false};
+// The access point's address, written before the hint is first queued.
+std::string s_portal_ip;
+
 // Touched only on the LVGL/main thread (set when the modal is shown, cleared
 // when it is hidden or deleted) — every access is inside a
 // helix::ui::queue_update() lambda.
@@ -177,74 +185,70 @@ bool read_stored_ssid_present() {
 }
 
 // ---------------------------------------------------------------------------
-// UI (R1) — a plain info modal via the existing Modal system. No new XML,
-// subjects, or panel: the instructions are two lines of interpolated text
-// (SSID + IP), which modal_alert()'s title/message args already cover
-// (same shape as show_low_ram_resonance_warning's fmt::format(lv_tr(...))
-// pattern) — translated static copy, interpolated dynamic values.
+// UI (R1): the "Set Up WiFi" hint (helix::ui::show_wifi_setup_hint), whose code
+// joins a phone to the setup network and, once one has joined, opens the setup
+// page. Everything here runs on the LVGL thread, queued from the net thread.
 // ---------------------------------------------------------------------------
 
-// Fires on ANY close path. A re-shown hint's dialog replaces the handle before the
-// old one finishes its exit animation, so only the dialog the handle names clears it.
-void on_modal_deleted(lv_event_t* e) {
-    if (s_alert_dialog == static_cast<lv_obj_t*>(lv_event_get_target(e))) {
-        s_alert_dialog = nullptr;
-    }
-}
+void show_hint_now();
 
-void show_instructions_modal(std::string ssid, std::string ip);
-
-// The hint's callbacks, on the LVGL thread. setup_hint_policy.h decides.
-void on_hint_closed(helix::esp::SetupHintClose how, const std::string& ssid,
-                    const std::string& ip) {
+// The hint's closes, decided by setup_hint_policy.h.
+void on_hint_closed(helix::esp::SetupHintClose how) {
     switch (helix::esp::on_setup_hint_closed(how, s_portal_running.load())) {
     case helix::esp::SetupHintAction::EndPortal:
         s_dismiss_requested.store(true);
         break;
     case helix::esp::SetupHintAction::ShowAgain:
-        show_instructions_modal(ssid, ip);
+        helix::ui::queue_update("provisioning::show_modal_again", []() { show_hint_now(); });
         break;
     case helix::esp::SetupHintAction::Nothing:
         break;
     }
 }
 
-void show_instructions_modal(std::string ssid, std::string ip) {
-    helix::ui::queue_update("provisioning::show_modal", [ssid, ip]() {
-        // A portal that closed after this was queued queues its hide after it
-        // too, but one that closed first must not get its hint back.
-        if (!s_portal_running.load()) {
-            return;
-        }
-        std::string title = lv_tr("Set Up WiFi");
-        std::string message =
-            fmt::format(lv_tr("On your phone or computer, join the WiFi network \"{}\", then "
-                              "open http://{} in a browser to finish setup."),
-                        ssid, ip);
-        // The button carries on_ok; every other close (backdrop tap, ESC, a stack
-        // sweep) reaches on_dismiss. The DELETE hook below only tracks the handle.
-        helix::ui::AlertOptions options;
-        options.on_dismiss = [ssid, ip]() {
-            on_hint_closed(helix::esp::SetupHintClose::Dismissed, ssid, ip);
-        };
-        lv_obj_t* dialog = helix::ui::modal_alert(
-            title.c_str(), message.c_str(), ModalSeverity::Info, lv_tr("Use Settings Instead"),
-            [ssid, ip]() { on_hint_closed(helix::esp::SetupHintClose::SettingsButton, ssid, ip); },
-            options);
-        if (dialog) {
-            s_alert_dialog = dialog;
-            lv_obj_add_event_cb(dialog, on_modal_deleted, LV_EVENT_DELETE, nullptr);
-        }
-    });
+// Every close of the hint deletes its dialog. The button and provisioning's own
+// hides clear the handle first, so the delete of a dialog the handle still names
+// is a close by anything else: a backdrop tap, ESC, or a sweep of the modal stack.
+void on_modal_deleted(lv_event_t* e) {
+    if (s_alert_dialog != static_cast<lv_obj_t*>(lv_event_get_target(e))) {
+        return;
+    }
+    s_alert_dialog = nullptr;
+    on_hint_closed(helix::esp::SetupHintClose::Dismissed);
+}
+
+// Takes the hint down without it counting as the user's close.
+void drop_hint_now() {
+    if (lv_obj_t* dialog = s_alert_dialog) {
+        s_alert_dialog = nullptr;
+        Modal::hide(dialog);
+    }
+}
+
+void show_hint_now() {
+    // A portal that closed after this was queued queues its hide after it too,
+    // but one that closed first must not get its hint back.
+    if (!s_portal_running.load()) {
+        return;
+    }
+    drop_hint_now();
+    lv_obj_t* dialog =
+        helix::ui::show_wifi_setup_hint(s_ap_ssid, s_portal_ip, s_phone_joined.load(), []() {
+            s_alert_dialog = nullptr;
+            on_hint_closed(helix::esp::SetupHintClose::SettingsButton);
+        });
+    if (dialog) {
+        s_alert_dialog = dialog;
+        lv_obj_add_event_cb(dialog, on_modal_deleted, LV_EVENT_DELETE, nullptr);
+    }
+}
+
+void show_instructions_modal() {
+    helix::ui::queue_update("provisioning::show_modal", []() { show_hint_now(); });
 }
 
 void hide_instructions_modal() {
-    helix::ui::queue_update("provisioning::hide_modal", []() {
-        if (s_alert_dialog) {
-            Modal::hide(s_alert_dialog);
-            s_alert_dialog = nullptr;
-        }
-    });
+    helix::ui::queue_update("provisioning::hide_modal", []() { drop_hint_now(); });
 }
 
 // ---------------------------------------------------------------------------
@@ -662,8 +666,10 @@ bool provisioning_run_portal() {
     esp_ip4addr_ntoa(&ip_info.ip, ip_str, static_cast<int>(sizeof(ip_str)));
 
     ESP_LOGI(TAG, "portal: SoftAP '%s' up, portal at http://%s", s_ap_ssid.c_str(), ip_str);
+    s_portal_ip = ip_str;
+    s_phone_joined.store(false);
     s_portal_running.store(true);
-    show_instructions_modal(s_ap_ssid, ip_str);
+    show_instructions_modal();
 
     auto wifi = helix::get_wifi_manager();
     s_scan_results = scan_networks_bounded(wifi);
@@ -708,6 +714,12 @@ bool provisioning_run_portal() {
                 break;
             }
             portal_deadline_us += kPortalMaxUs;
+        }
+        wifi_sta_list_t stations{};
+        const bool phone = esp_wifi_ap_get_sta_list(&stations) == ESP_OK && stations.num > 0;
+        if (phone != s_phone_joined.load()) {
+            s_phone_joined.store(phone);
+            show_instructions_modal();
         }
         helix::esp::portal::dns_pump_once(dns_sock, ip_info.ip.addr);
     }

@@ -3988,6 +3988,7 @@ translations:
   Phomemo (Bluetooth): Phomemo (Bluetooth)
   Phomemo M110: Phomemo M110
   Phone: Phone
+  Phone connected. Scan the code again to open the setup page.: Phone connected. Scan the code again to open the setup page.
   Phone puts 1 2 3 on the top row, calculator puts 7 8 9 there: Phone puts 1 2 3 on the top row, calculator puts 7 8 9 there
   Photo unavailable: Photo unavailable
   Pick: Pick
@@ -4870,6 +4871,8 @@ translations:
   Scan Spool QR Code: Scan Spool QR Code
   Scan and select a Bluetooth printer first: Scan and select a Bluetooth printer first
   Scan for Printers: Scan for Printers
+  ? Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
+  : Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
   Scan the spool label with your barcode scanner: Scan the spool label with your barcode scanner
   Scan with your phone to save these values: Scan with your phone to save these values
   Scanner: Scanner
@@ -5005,6 +5008,7 @@ translations:
   Set %s to %s: Set %s to %s
   Set Active: Set Active
   Set PIN: Set PIN
+  Set Up WiFi: Set Up WiFi
   Set a drying temperature and a duration, then start again.: Set a drying temperature and a duration, then start again.
   Set and watch the bed temperature: Set and watch the bed temperature
   Set and watch the chamber temperature: Set and watch the chamber temperature
@@ -6573,6 +6577,7 @@ translations:
   Use Hyperlapse: Use Hyperlapse
   Use Measured Color: Use Measured Color
   Use New Address: Use New Address
+  Use Settings Instead: Use Settings Instead
   Use This Height: Use This Height
   Use Unload before Eject: Use Unload before Eject
   Use as bypass: Use as bypass
@@ -7027,6 +7032,7 @@ translations:
   one look at each tower: one look at each tower
   one restart: one restart
   optional: optional
+  or open {} in a browser: or open {} in a browser
   or type a macro name: or type a macro name
   over memory budget: over memory budget
   paper test: paper test

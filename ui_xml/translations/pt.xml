@@ -3867,6 +3867,7 @@
   <translation tag="Phomemo (Bluetooth)" pt="Phomemo (Bluetooth)"/>
   <translation tag="Phomemo M110" pt="Phomemo M110"/>
   <translation tag="Phone" pt="Telefone"/>
+  <translation tag="Phone connected. Scan the code again to open the setup page."/>
   <translation tag="Phone puts 1 2 3 on the top row, calculator puts 7 8 9 there" pt="Telefone põe 1 2 3 na linha de cima, calculadora põe 7 8 9"/>
   <translation tag="Photo unavailable" pt="Foto indisponível"/>
   <translation tag="Pick" pt="Escolher"/>
@@ -4740,6 +4741,7 @@
   <translation tag="Scan Spool QR Code" pt="Escanear Código QR da Bobina"/>
   <translation tag="Scan and select a Bluetooth printer first" pt="Escaneie e selecione uma impressora Bluetooth primeiro"/>
   <translation tag="Scan for Printers" pt="Buscar Impressoras"/>
+  <translation tag="Scan the code with your phone&apos;s camera to join &quot;{}&quot;, or join it from any phone or computer. The setup page opens by itself."/>
   <translation tag="Scan the spool label with your barcode scanner" pt="Escaneie a etiqueta do carretel com o leitor de código de barras"/>
   <translation tag="Scan with your phone to save these values" pt="Escaneie com o telefone para salvar estes valores"/>
   <translation tag="Scanner" pt="Leitor"/>
@@ -4872,6 +4874,7 @@
   <translation tag="Set %s to %s" pt="Definir %s como %s"/>
   <translation tag="Set Active" pt="Definir Ativo"/>
   <translation tag="Set PIN" pt="Definir PIN"/>
+  <translation tag="Set Up WiFi"/>
   <translation tag="Set a drying temperature and a duration, then start again." pt="Defina uma temperatura e uma duração de secagem e inicie novamente."/>
   <translation tag="Set and watch the bed temperature" pt="Ajustar e acompanhar a temperatura da mesa"/>
   <translation tag="Set and watch the chamber temperature" pt="Ajustar e acompanhar a temperatura da câmara"/>
@@ -6365,6 +6368,7 @@
   <translation tag="Use Measured Color" pt="Usar cor medida"/>
   <translation tag="Use New Address" pt="Usar novo endereço"/>
   <translation tag="Use Scan" pt="Usar leitura"/>
+  <translation tag="Use Settings Instead"/>
   <translation tag="Use This Height" pt="Usar esta altura"/>
   <translation tag="Use Unload before Eject" pt="Use Descarregar antes de Ejetar"/>
   <translation tag="Use as bypass" pt="Usar como bypass"/>
@@ -6823,6 +6827,7 @@
   <translation tag="one look at each tower" pt="uma olhada em cada torre"/>
   <translation tag="one restart" pt="um reinício"/>
   <translation tag="optional" pt="opcional"/>
+  <translation tag="or open {} in a browser"/>
   <translation tag="or type a macro name" pt="ou digite um nome de macro"/>
   <translation tag="over memory budget" pt="acima do orçamento de memória"/>
   <translation tag="paper test" pt="teste do papel"/>

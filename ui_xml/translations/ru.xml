@@ -3918,6 +3918,7 @@
   <translation tag="Phomemo (Bluetooth)" ru="Phomemo (Bluetooth)"/>
   <translation tag="Phomemo M110" ru="Phomemo M110"/>
   <translation tag="Phone" ru="Телефон"/>
+  <translation tag="Phone connected. Scan the code again to open the setup page."/>
   <translation tag="Phone puts 1 2 3 on the top row, calculator puts 7 8 9 there" ru="Телефон: 1 2 3 в верхнем ряду, калькулятор: 7 8 9"/>
   <translation tag="Photo unavailable" ru="Фото недоступно"/>
   <translation tag="Pick" ru="Выбрать"/>
@@ -4803,6 +4804,7 @@
   <translation tag="Scan Spool QR Code" ru="Сканировать QR-код катушки"/>
   <translation tag="Scan and select a Bluetooth printer first" ru="Сначала найдите и выберите Bluetooth-принтер"/>
   <translation tag="Scan for Printers" ru="Поиск принтеров"/>
+  <translation tag="Scan the code with your phone&apos;s camera to join &quot;{}&quot;, or join it from any phone or computer. The setup page opens by itself."/>
   <translation tag="Scan the spool label with your barcode scanner" ru="Отсканируйте этикетку катушки сканером штрих-кодов"/>
   <translation tag="Scan with your phone to save these values" ru="Отсканируйте телефоном, чтобы сохранить эти значения"/>
   <translation tag="Scanner" ru="Сканер"/>
@@ -4935,6 +4937,7 @@
   <translation tag="Set %s to %s" ru="Задать для %s материал %s"/>
   <translation tag="Set Active" ru="Сделать активной"/>
   <translation tag="Set PIN" ru="Установить PIN"/>
+  <translation tag="Set Up WiFi"/>
   <translation tag="Set a drying temperature and a duration, then start again." ru="Задайте температуру и длительность сушки, затем запустите снова."/>
   <translation tag="Set and watch the bed temperature" ru="Установка и контроль температуры стола"/>
   <translation tag="Set and watch the chamber temperature" ru="Установка и контроль температуры камеры"/>
@@ -6434,6 +6437,7 @@
   <translation tag="Use Measured Color" ru="Использовать измеренный цвет"/>
   <translation tag="Use New Address" ru="Использовать новый адрес"/>
   <translation tag="Use Scan" ru="Взять скан"/>
+  <translation tag="Use Settings Instead"/>
   <translation tag="Use This Height" ru="Использовать эту высоту"/>
   <translation tag="Use Unload before Eject" ru="Используйте «Выгрузить» перед «Извлечь»"/>
   <translation tag="Use as bypass" ru="Использовать как обход"/>
@@ -6895,6 +6899,7 @@
   <translation tag="one look at each tower" ru="один взгляд на каждую башню"/>
   <translation tag="one restart" ru="один перезапуск"/>
   <translation tag="optional" ru="необязательно"/>
+  <translation tag="or open {} in a browser"/>
   <translation tag="or type a macro name" ru="или введите название макроса"/>
   <translation tag="over memory budget" ru="превышен бюджет памяти"/>
   <translation tag="paper test" ru="проверка бумагой"/>

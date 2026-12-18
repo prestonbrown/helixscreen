@@ -25,6 +25,7 @@
 #include "ui_runout_other_head_modal.h"
 #include "ui_spaghetti_detection_modal.h"
 #include "ui_volume_hud.h"
+#include "ui_wifi_setup_hint.h"
 
 #include "action_prompt_manager.h"
 #include "action_prompt_modal.h"
@@ -209,6 +210,13 @@ bool show_demo_overlay(const std::string& name, std::string* error) {
         helix::ui::modal_confirm(lv_tr("Color Mismatch"), demo_message, ModalSeverity::Warning,
                                  lv_tr("Start Anyway"), nullptr);
         return true;
+    }
+
+    if (name == "wifi-setup" || name == "wifi-setup-joined") {
+        // The K-Touch's first-run hint while its setup access point is up; the
+        // address is the one the firmware's portal uses.
+        return helix::ui::show_wifi_setup_hint("HelixScreen-8CFD", "4.3.2.1",
+                                               name == "wifi-setup-joined", [] {}) != nullptr;
     }
 
     if (name == "leds") {

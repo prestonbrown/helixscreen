@@ -3867,6 +3867,7 @@
   <translation tag="Phomemo (Bluetooth)" nl="Phomemo (Bluetooth)"/>
   <translation tag="Phomemo M110" nl="Phomemo M110"/>
   <translation tag="Phone" nl="Telefoon"/>
+  <translation tag="Phone connected. Scan the code again to open the setup page."/>
   <translation tag="Phone puts 1 2 3 on the top row, calculator puts 7 8 9 there" nl="Telefoon zet 1 2 3 bovenaan, rekenmachine zet daar 7 8 9"/>
   <translation tag="Photo unavailable" nl="Foto niet beschikbaar"/>
   <translation tag="Pick" nl="Kiezen"/>
@@ -4740,6 +4741,7 @@
   <translation tag="Scan Spool QR Code" nl="QR-code spoel scannen"/>
   <translation tag="Scan and select a Bluetooth printer first" nl="Scan en kies eerst een Bluetooth-printer"/>
   <translation tag="Scan for Printers" nl="Printers zoeken"/>
+  <translation tag="Scan the code with your phone&apos;s camera to join &quot;{}&quot;, or join it from any phone or computer. The setup page opens by itself."/>
   <translation tag="Scan the spool label with your barcode scanner" nl="Scan het spoellabel met je barcodescanner"/>
   <translation tag="Scan with your phone to save these values" nl="Scan met je telefoon om deze waarden op te slaan"/>
   <translation tag="Scanner" nl="Scanner"/>
@@ -4872,6 +4874,7 @@
   <translation tag="Set %s to %s" nl="%s instellen op %s"/>
   <translation tag="Set Active" nl="Actief maken"/>
   <translation tag="Set PIN" nl="Pincode instellen"/>
+  <translation tag="Set Up WiFi"/>
   <translation tag="Set a drying temperature and a duration, then start again." nl="Stel een droogtemperatuur en -duur in en start opnieuw."/>
   <translation tag="Set and watch the bed temperature" nl="Bedtemperatuur instellen en volgen"/>
   <translation tag="Set and watch the chamber temperature" nl="Kamertemperatuur instellen en volgen"/>
@@ -6365,6 +6368,7 @@
   <translation tag="Use Measured Color" nl="Gemeten kleur gebruiken"/>
   <translation tag="Use New Address" nl="Nieuw adres gebruiken"/>
   <translation tag="Use Scan" nl="Scan gebruiken"/>
+  <translation tag="Use Settings Instead"/>
   <translation tag="Use This Height" nl="Deze hoogte gebruiken"/>
   <translation tag="Use Unload before Eject" nl="Ontladen vóór uitwerpen gebruiken"/>
   <translation tag="Use as bypass" nl="Als bypass gebruiken"/>
@@ -6823,6 +6827,7 @@
   <translation tag="one look at each tower" nl="één blik op elke toren"/>
   <translation tag="one restart" nl="één herstart"/>
   <translation tag="optional" nl="optioneel"/>
+  <translation tag="or open {} in a browser"/>
   <translation tag="or type a macro name" nl="of typ een macronaam"/>
   <translation tag="over memory budget" nl="boven geheugenbudget"/>
   <translation tag="paper test" nl="papiertest"/>

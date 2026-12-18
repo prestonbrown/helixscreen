@@ -4092,6 +4092,7 @@ translations:
   Phomemo (Bluetooth): Phomemo (Bluetooth)
   Phomemo M110: Phomemo M110
   Phone: Telefon
+  Phone connected. Scan the code again to open the setup page.: ''
   Phone puts 1 2 3 on the top row, calculator puts 7 8 9 there: Telefon ma 1 2 3 w górnym rzędzie, kalkulator ma tam 7 8 9
   Photo unavailable: Zdjęcie niedostępne
   Pick: Wybierz
@@ -4983,6 +4984,8 @@ translations:
   Scan Spool QR Code: Skanuj kod QR szpuli
   Scan and select a Bluetooth printer first: Najpierw wyszukaj i wybierz drukarkę Bluetooth
   Scan for Printers: Szukaj drukarek
+  ? Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
+  : ''
   Scan the spool label with your barcode scanner: Zeskanuj etykietę szpuli czytnikiem kodów
   Scan with your phone to save these values: Zeskanuj telefonem, aby zapisać te wartości
   Scanner: Skaner
@@ -5118,6 +5121,7 @@ translations:
   Set %s to %s: Ustaw %s na %s
   Set Active: Ustaw jako aktywne
   Set PIN: Ustaw PIN
+  Set Up WiFi: ''
   Set a drying temperature and a duration, then start again.: Ustaw temperaturę i czas suszenia, potem zacznij ponownie.
   Set and watch the bed temperature: Ustawiaj i obserwuj temperaturę stołu
   Set and watch the chamber temperature: Ustawiaj i obserwuj temperaturę komory
@@ -6711,6 +6715,7 @@ translations:
   Use Hyperlapse: Użyj Hyperlapse
   Use Measured Color: 'Użyj zmierzonego koloru'
   Use New Address: Użyj nowego adresu
+  Use Settings Instead: ''
   Use This Height: Użyj tej wysokości
   Use Unload before Eject: Rozładuj przed wysunięciem
   Use as bypass: Użyj jako obejście
@@ -7173,6 +7178,7 @@ translations:
   one look at each tower: jedno spojrzenie na każdą wieżę
   one restart: jeden restart
   optional: opcjonalnie
+  or open {} in a browser: ''
   or type a macro name: albo wpisz nazwę makra
   over memory budget: ponad budżet pamięci
   paper test: test z kartką

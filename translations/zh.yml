@@ -4012,6 +4012,7 @@ translations:
   Phomemo (Bluetooth): Phomemo（蓝牙）
   Phomemo M110: Phomemo M110
   Phone: 电话
+  Phone connected. Scan the code again to open the setup page.: ''
   Phone puts 1 2 3 on the top row, calculator puts 7 8 9 there: 电话布局第一行为 1 2 3，计算器布局第一行为 7 8 9
   Photo unavailable: '照片不可用'
   Pick: 选取
@@ -4895,6 +4896,8 @@ translations:
   Scan Spool QR Code: 扫描料盘 QR 码
   Scan and select a Bluetooth printer first: 请先扫描并选择蓝牙打印机
   Scan for Printers: 扫描打印机
+  ? Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
+  : ''
   Scan the spool label with your barcode scanner: '请用条码扫描器扫描料盘标签'
   Scan with your phone to save these values: 用手机扫描以保存这些数值
   Scanner: 扫描器
@@ -5030,6 +5033,7 @@ translations:
   Set %s to %s: '将 %s 设置为 %s'
   Set Active: 设为活动
   Set PIN: 设置 PIN
+  Set Up WiFi: ''
   Set a drying temperature and a duration, then start again.: 请设置烘干温度和时长，然后重新开始。
   Set and watch the bed temperature: 设置并监控热床温度
   Set and watch the chamber temperature: 设置并监控腔体温度
@@ -6606,6 +6610,7 @@ translations:
   Use Hyperlapse: '使用超延时'
   Use Measured Color: '使用实测颜色'
   Use New Address: '使用新地址'
+  Use Settings Instead: ''
   Use This Height: "使用此高度"
   Use Unload before Eject: '请先使用“卸载”，再使用“弹出”'
   Use as bypass: "用作旁路"
@@ -7066,6 +7071,7 @@ translations:
   one look at each tower: "每个测试塔看一眼"
   one restart: 重启一次
   optional: 可选
+  or open {} in a browser: ''
   or type a macro name: 或输入宏名称
   over memory budget: 超出内存预算
   paper test: '纸张测试'

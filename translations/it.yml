@@ -4012,6 +4012,7 @@ translations:
   Phomemo (Bluetooth): Phomemo (Bluetooth)
   Phomemo M110: Phomemo M110
   Phone: Telefono
+  Phone connected. Scan the code again to open the setup page.: ''
   Phone puts 1 2 3 on the top row, calculator puts 7 8 9 there: Telefono mette 1 2 3 nella riga in alto, calcolatrice 7 8 9
   Photo unavailable: 'Foto non disponibile'
   Pick: Scegli
@@ -4895,6 +4896,8 @@ translations:
   Scan Spool QR Code: Scansiona codice QR bobina
   Scan and select a Bluetooth printer first: Prima scansiona e seleziona una stampante Bluetooth
   Scan for Printers: Cerca stampanti
+  ? Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
+  : ''
   Scan the spool label with your barcode scanner: 'Scansiona l''etichetta della bobina con lo scanner codici a barre'
   Scan with your phone to save these values: Scansiona con il telefono per salvare questi valori
   Scanner: Scanner
@@ -5030,6 +5033,7 @@ translations:
   Set %s to %s: 'Imposta %s su %s'
   Set Active: Imposta attivo
   Set PIN: Imposta PIN
+  Set Up WiFi: ''
   Set a drying temperature and a duration, then start again.: Imposta una temperatura e una durata di essiccazione, poi avvia di nuovo.
   Set and watch the bed temperature: Imposta e monitora la temperatura piano
   Set and watch the chamber temperature: Imposta e monitora la temperatura camera
@@ -6606,6 +6610,7 @@ translations:
   Use Hyperlapse: 'Usa Hyperlapse'
   Use Measured Color: 'Usa colore misurato'
   Use New Address: 'Usa nuovo indirizzo'
+  Use Settings Instead: ''
   Use This Height: "Usa questa altezza"
   Use Unload before Eject: 'Usa Scarica prima di Espelli'
   Use as bypass: "Usa come bypass"
@@ -7066,6 +7071,7 @@ translations:
   one look at each tower: "uno sguardo a ogni torre"
   one restart: un riavvio
   optional: facoltativo
+  or open {} in a browser: ''
   or type a macro name: oppure digita un nome di macro
   over memory budget: oltre il budget di memoria
   paper test: 'test della carta'

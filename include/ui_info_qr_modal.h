@@ -3,6 +3,7 @@
 
 #include "ui_modal.h"
 
+#include <functional>
 #include <string>
 
 namespace helix::ui {
@@ -16,6 +17,14 @@ class InfoQrModal : public Modal {
         std::string message;
         std::string url;
         std::string url_text;
+        /// A light border around the code, for a code a camera must read off the
+        /// panel with nothing light around it.
+        bool quiet_zone = false;
+        /// The button's label; empty is "OK".
+        std::string ok_text;
+        /// Runs when the button is pressed, before the modal closes. A close by
+        /// any other route (backdrop tap, ESC, a sweep of the stack) skips it.
+        std::function<void()> on_ok;
     };
 
     explicit InfoQrModal(Config config);
@@ -36,6 +45,7 @@ class InfoQrModal : public Modal {
 
   protected:
     void on_show() override;
+    void on_ok() override;
 
   private:
     Config config_;

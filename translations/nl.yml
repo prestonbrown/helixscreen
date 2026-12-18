@@ -4098,6 +4098,7 @@ translations:
   Phomemo (Bluetooth): Phomemo (Bluetooth)
   Phomemo M110: Phomemo M110
   Phone: Telefoon
+  Phone connected. Scan the code again to open the setup page.: ''
   Phone puts 1 2 3 on the top row, calculator puts 7 8 9 there: Telefoon zet 1 2 3 bovenaan, rekenmachine zet daar 7 8 9
   Photo unavailable: Foto niet beschikbaar
   Pick: Kiezen
@@ -4989,6 +4990,8 @@ translations:
   Scan Spool QR Code: QR-code spoel scannen
   Scan and select a Bluetooth printer first: Scan en kies eerst een Bluetooth-printer
   Scan for Printers: Printers zoeken
+  ? Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
+  : ''
   Scan the spool label with your barcode scanner: Scan het spoellabel met je barcodescanner
   Scan with your phone to save these values: Scan met je telefoon om deze waarden op te slaan
   Scanner: Scanner
@@ -5124,6 +5127,7 @@ translations:
   Set %s to %s: '%s instellen op %s'
   Set Active: Actief maken
   Set PIN: Pincode instellen
+  Set Up WiFi: ''
   Set a drying temperature and a duration, then start again.: Stel een droogtemperatuur en -duur in en start opnieuw.
   Set and watch the bed temperature: Bedtemperatuur instellen en volgen
   Set and watch the chamber temperature: Kamertemperatuur instellen en volgen
@@ -6723,6 +6727,7 @@ translations:
   Use Hyperlapse: Hyperlapse gebruiken
   Use Measured Color: 'Gemeten kleur gebruiken'
   Use New Address: Nieuw adres gebruiken
+  Use Settings Instead: ''
   Use This Height: Deze hoogte gebruiken
   Use Unload before Eject: Ontladen vóór uitwerpen gebruiken
   Use as bypass: Als bypass gebruiken
@@ -7185,6 +7190,7 @@ translations:
   one look at each tower: één blik op elke toren
   one restart: één herstart
   optional: optioneel
+  or open {} in a browser: ''
   or type a macro name: of typ een macronaam
   over memory budget: boven geheugenbudget
   paper test: papiertest

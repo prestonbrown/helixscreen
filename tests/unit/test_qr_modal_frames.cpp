@@ -9,6 +9,7 @@
 #include "ui_info_qr_modal.h"
 #include "ui_modal.h"
 #include "ui_screws_tilt_share_modal.h"
+#include "ui_wifi_setup_hint.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "calibration_types.h"
@@ -205,4 +206,32 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     modal.hide();
     reporter.shutdown();
     fs::remove_all(dir);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "The WiFi setup hint's code joins the setup network, then opens the setup page",
+                 "[qr_modal][setup_qr]") {
+    bool settings_picked = false;
+    lv_obj_t* dialog = helix::ui::show_wifi_setup_hint("HelixScreen-8CFD", "4.3.2.1", false,
+                                                       [&] { settings_picked = true; });
+    REQUIRE(dialog != nullptr);
+    lv_obj_update_layout(dialog);
+    lv_obj_t* qr = only_qrcode(dialog);
+    CHECK(payload(qr) == "WIFI:T:nopass;S:HelixScreen-8CFD;;");
+    // A camera reads this code off a dark dialog, so it carries its own light border.
+    CHECK(reinterpret_cast<lv_qrcode_t*>(qr)->quiet_zone);
+    CHECK(shown_within(qr, dialog));
+    Modal::hide(dialog);
+    process_lvgl(400);
+    CHECK_FALSE(settings_picked);
+
+    dialog = helix::ui::show_wifi_setup_hint("HelixScreen-8CFD", "4.3.2.1", true,
+                                             [&] { settings_picked = true; });
+    REQUIRE(dialog != nullptr);
+    CHECK(payload(only_qrcode(dialog)) == "http://4.3.2.1/");
+    lv_obj_t* button = lv_obj_find_by_name(dialog, "btn_ok");
+    REQUIRE(button != nullptr);
+    lv_obj_send_event(button, LV_EVENT_CLICKED, nullptr);
+    process_lvgl(400);
+    CHECK(settings_picked);
 }
