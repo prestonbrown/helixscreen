@@ -6034,6 +6034,8 @@ translations:
   The unload finishes on its own, but the plate will not move.: '卸载会自行完成,但热床不会移动。'
   The update ended, but the printer still offers it. Check the printer before using it.: '更新已结束，但打印机仍提示有此更新。使用前请检查打印机。'
   The update failed: '更新失败'
+  The updater couldn't join WiFi. Try again when it's back.: ''
+  The updater stopped. Try the update again.: ''
   'The {0} motor was not measured: {1}.': '{0} 电机未测量：{1}。'
   'The update stopped reporting. Its result is unknown: check the printer before using it.': '更新已停止报告进度。结果未知：使用前请检查打印机。'
   The update's result is unknown: '更新结果未知'
@@ -6570,6 +6572,7 @@ translations:
   Update the HelixPrint plugin to 1.5.0 to hide old PRINT_START calls.: '将 HelixPrint 插件更新到 1.5.0 以隐藏 PRINT_START 中的旧调用。'
   'Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}.': 同时更新INDX加热器模型？{}现在装的是{}：密度 {:.2f}，热容 {:.2f}。
   Update the helper macros to save per material.: '更新帮助宏以按材料保存。'
+  Update to v{} didn't run: ''
   Update your security PIN: 更新您的安全 PIN
   Update {} from {} to {}?: '将 {} 从 {} 更新到 {}?'
   Update {} system packages?: '更新 {} 个系统软件包?'

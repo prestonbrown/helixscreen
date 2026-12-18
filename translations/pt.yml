@@ -6034,6 +6034,8 @@ translations:
   The unload finishes on its own, but the plate will not move.: 'A descarga termina sozinha, mas a mesa não vai se mover.'
   The update ended, but the printer still offers it. Check the printer before using it.: 'A atualização terminou, mas a impressora ainda a oferece. Verifique a impressora antes de usá-la.'
   The update failed: 'A atualização falhou'
+  The updater couldn't join WiFi. Try again when it's back.: ''
+  The updater stopped. Try the update again.: ''
   'The {0} motor was not measured: {1}.': 'O motor {0} não foi medido: {1}.'
   'The update stopped reporting. Its result is unknown: check the printer before using it.': 'A atualização parou de informar. O resultado é desconhecido: verifique a impressora antes de usá-la.'
   The update's result is unknown: 'O resultado da atualização é desconhecido'
@@ -6570,6 +6572,7 @@ translations:
   Update the HelixPrint plugin to 1.5.0 to hide old PRINT_START calls.: 'Atualize o plugin HelixPrint para 1.5.0 para ocultar as chamadas antigas do PRINT_START.'
   'Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}.': 'Atualizar também o modelo do aquecedor INDX? {} agora contém {}: densidade {:.2f}, capacidade térmica {:.2f}.'
   Update the helper macros to save per material.: 'Atualize as macros de ajuda para salvar por material.'
+  Update to v{} didn't run: ''
   Update your security PIN: Atualize seu PIN de segurança nesta instalação.
   Update {} from {} to {}?: 'Atualizar {} de {} para {}?'
   Update {} system packages?: 'Atualizar {} pacotes do sistema?'

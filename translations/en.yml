@@ -5999,6 +5999,8 @@ translations:
   The unload finishes on its own, but the plate will not move.: The unload finishes on its own, but the plate will not move.
   The update ended, but the printer still offers it. Check the printer before using it.: The update ended, but the printer still offers it. Check the printer before using it.
   The update failed: The update failed
+  The updater couldn't join WiFi. Try again when it's back.: The updater couldn't join WiFi. Try again when it's back.
+  The updater stopped. Try the update again.: The updater stopped. Try the update again.
   'The {0} motor was not measured: {1}.': 'The {0} motor was not measured: {1}.'
   'The update stopped reporting. Its result is unknown: check the printer before using it.': 'The update stopped reporting. Its result is unknown: check the printer before using it.'
   The update's result is unknown: The update's result is unknown
@@ -6537,6 +6539,7 @@ translations:
   Update the HelixPrint plugin to 1.5.0 to hide old PRINT_START calls.: Update the HelixPrint plugin to 1.5.0 to hide old PRINT_START calls.
   'Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}.': 'Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}.'
   Update the helper macros to save per material.: Update the helper macros to save per material.
+  Update to v{} didn't run: Update to v{} didn't run
   Update your security PIN: Update your security PIN
   Update {} from {} to {}?: Update {} from {} to {}?
   Update {} system packages?: Update {} system packages?

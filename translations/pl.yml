@@ -6117,6 +6117,8 @@ translations:
   The unload finishes on its own, but the plate will not move.: Rozładowanie zakończy się samo, ale płyta się nie ruszy.
   The update ended, but the printer still offers it. Check the printer before using it.: Aktualizacja się zakończyła, ale drukarka nadal ją proponuje. Sprawdź drukarkę przed użyciem.
   The update failed: Aktualizacja nieudana
+  The updater couldn't join WiFi. Try again when it's back.: ''
+  The updater stopped. Try the update again.: ''
   'The {0} motor was not measured: {1}.': 'Silnik {0} nie został zmierzony: {1}.'
   'The update stopped reporting. Its result is unknown: check the printer before using it.': 'Aktualizacja przestała raportować. Jej wynik jest nieznany: sprawdź drukarkę przed użyciem.'
   The update's result is unknown: Wynik aktualizacji jest nieznany
@@ -6675,6 +6677,7 @@ translations:
   Update the HelixPrint plugin to 1.5.0 to hide old PRINT_START calls.: Zaktualizuj wtyczkę HelixPrint do 1.5.0, aby ukryć stare wywołania PRINT_START.
   'Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}.': 'Zaktualizować też model grzałki INDX? {} ma teraz {}: gęstość {:.2f}, pojemność cieplna {:.2f}.'
   Update the helper macros to save per material.: Zaktualizuj makra pomocnicze, aby zapisywać według materiału.
+  Update to v{} didn't run: ''
   Update your security PIN: Zmień PIN zabezpieczający
   Update {} from {} to {}?: Zaktualizować {} z {} do {}?
   Update {} system packages?: 'Zaktualizować pakiety systemowe: {}?'

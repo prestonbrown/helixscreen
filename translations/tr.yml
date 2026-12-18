@@ -5940,6 +5940,8 @@ translations:
   "The unload finishes on its own, but the plate will not move.": "Boşaltma kendiliğinden tamamlanır ancak tabla hareket etmez."
   "The update ended, but the printer still offers it. Check the printer before using it.": "Güncelleme sona erdi ancak yazıcı hâlâ aynı güncellemeyi öneriyor. Kullanmadan önce yazıcıyı kontrol edin."
   "The update failed": "Güncelleme başarısız oldu"
+  The updater couldn't join WiFi. Try again when it's back.: ''
+  The updater stopped. Try the update again.: ''
   "The {0} motor was not measured: {1}.": "{0} motoru ölçülemedi: {1}."
   "The update stopped reporting. Its result is unknown: check the printer before using it.": "Güncellemenin durum bildirmesi durdu. Sonuç bilinmiyor; kullanmadan önce yazıcıyı kontrol edin."
   "The update's result is unknown": "Güncellemenin sonucu bilinmiyor"
@@ -6462,6 +6464,7 @@ translations:
   "Update the HelixPrint plugin to 1.5.0 to hide old PRINT_START calls.": "Eski PRINT_START çağrılarını gizlemek için HelixPrint eklentisini 1.5.0 sürümüne güncelleyin."
   "Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}.": "INDX ısıtıcı modeli de güncellensin mi? {} artık {} içeriyor: yoğunluk {:.2f}, ısı kapasitesi {:.2f}."
   "Update the helper macros to save per material.": "Malzeme başına kayıt yapmak için yardımcı makroları güncelleyin."
+  Update to v{} didn't run: ''
   "Update your security PIN": "Güvenlik PIN’inizi güncelleyin"
   "Update {} from {} to {}?": "{} güncellensin mi: {} → {}?"
   "Update {} system packages?": "{} sistem paketi güncellensin mi?"
