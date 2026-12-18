@@ -38,7 +38,23 @@ inline constexpr const char* kSpoolmanPaExtraKey = "pressure_advance";
 /// and AFC read, and the one the Lane Status Surface draft names (§6).
 inline constexpr const char* kSpoolmanOrcaIdExtraKey = "orca_filament_id";
 
-inline bool is_usable_orca_filament_id(const std::string& id) {}
+/// Whether @p id can go out as a lane's OrcaSlicer `filament_id`: one token of ASCII
+/// letters, digits, '_' and '-', with at least one letter, not starting with "GF".
+/// An id of only digits is a Spoolman record id typed into the field, a space marks
+/// a preset's display name, and "GF" is a Bambu catalog code only Orca's Bambu agent
+/// translates; none of them names an installed preset on the Moonraker path.
+inline bool is_usable_orca_filament_id(const std::string& id) {
+    bool has_letter = false;
+    for (const char c : id) {
+        const bool letter = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+        const bool digit = c >= '0' && c <= '9';
+        if (!letter && !digit && c != '_' && c != '-') {
+            return false;
+        }
+        has_letter = has_letter || letter;
+    }
+    return has_letter && id.compare(0, 2, "GF") != 0;
+}
 
 // apply_spool_to_slot() writes a slot, out of line: its callers include ams_types.h.
 struct SlotInfo;

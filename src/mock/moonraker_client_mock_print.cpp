@@ -187,6 +187,26 @@ void register_print_handlers(std::unordered_map<std::string, MethodHandler>& reg
         return true;
     };
 
+    // printer.control.nozzle_properties - the U1 firmware's per-head nozzle webhook,
+    // proxied by Moonraker. A refusal rides inside a successful reply. VENDOR_OK:
+    // the mock simulates that firmware; any other printer has no such method.
+    registry["printer.control.nozzle_properties"] =
+        [](MoonrakerClientMock* self, const json& params,
+           helix::SharedCallback<void(const json&)> success_cb,
+           helix::SharedCallback<void(const MoonrakerError&)> error_cb) -> bool {
+        if (self->impl().get_printer_type() != MoonrakerClientMock::PrinterType::SNAPMAKER_U1) {
+            if (error_cb) {
+                error_cb(MoonrakerError::json_rpc_error("printer.control.nozzle_properties",
+                                                        "Method not found"));
+            }
+            return true;
+        }
+        if (success_cb) {
+            success_cb(json{{"result", self->impl().set_nozzle_properties(params)}});
+        }
+        return true;
+    };
+
     // printer.emergency_stop - Execute emergency stop (M112)
     registry["printer.emergency_stop"] =
         [](MoonrakerClientMock* self, [[maybe_unused]] const json& params,

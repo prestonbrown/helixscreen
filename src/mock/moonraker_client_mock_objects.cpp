@@ -836,12 +836,18 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                             ? helix::snapmaker::nozzle_offset::kMainStateXyzOffsetCalibrate
                             : 0;
                 }
+                // The U1 reports each head's calibrated offset and fitted nozzle (kept
+                // outside the config; printer.control.nozzle_properties changes it) on
+                // its extruder, and the offset-calibration state on machine_state_manager.
                 for (int head = 0; head < 4; ++head) {
                     const std::string name =
                         head == 0 ? std::string("extruder") : "extruder" + std::to_string(head);
                     if (objects.contains(name)) {
                         const auto o = self->impl().nozzle_offset(head);
                         status_obj[name]["extruder_offset"] = {o[0], o[1], o[2]};
+                        const auto [diameter, volume_type] = self->impl().nozzle_properties(head);
+                        status_obj[name]["nozzle_diameter"] = diameter;
+                        status_obj[name]["nozzle_volume_type"] = volume_type;
                     }
                 }
             }
@@ -973,6 +979,20 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                     MoonrakerClientMock::PrinterType::CREALITY_K2_PLUS &&
                 objects.contains("extruder")) {
                 status_obj["extruder"]["nozzle_diameter"] = self->impl().nozzle_properties(0).first;
+            }
+
+            // The U1 reports each head's fitted nozzle on its extruder; the app reads
+            // it from this snapshot.
+            if (self->impl().get_printer_type() == MoonrakerClientMock::PrinterType::SNAPMAKER_U1) {
+                for (int head = 0; head < 4; ++head) {
+                    const std::string name =
+                        head == 0 ? std::string("extruder") : "extruder" + std::to_string(head);
+                    if (objects.contains(name)) {
+                        const auto [diameter, volume_type] = self->impl().nozzle_properties(head);
+                        status_obj[name]["nozzle_diameter"] = diameter;
+                        status_obj[name]["nozzle_volume_type"] = volume_type;
+                    }
+                }
             }
 
             // toolhead

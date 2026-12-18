@@ -725,13 +725,30 @@ void AmsDeviceSectionDetailOverlay::on_dropdown_changed(lv_event_t* e) {
         lv_dropdown_set_text(dropdown, nullptr);
         const uint32_t selected = lv_dropdown_get_selected(dropdown);
         if (selected < action->options.size()) {
-            spdlog::debug("[AmsDeviceSectionDetailOverlay] Dropdown changed: {} = '{}'", action->id,
+            // The cached action list may be rebuilt during the call.
+            const helix::printer::DeviceAction picked = *action;
+            const std::string choice = picked.options[selected];
+            spdlog::debug("[AmsDeviceSectionDetailOverlay] Dropdown changed: {} = '{}'", picked.id,
                           choice);
+            // A backend whose printer answers later reports once it has, even if
+            // this overlay has closed by then.
+            const std::string label = device_action_label(picked);
+            const AmsError sent =
+                overlay.execute(picked, std::any(choice), [label, choice](const AmsError& result) {
+                    if (result.success()) {
+                        NOTIFY_INFO(lv_tr("{} set to {}"), label, choice);
+                    } else {
+                        helix::ui::notify_ams_error(result);
+                    }
+                });
+            if (!sent.success()) {
+                // The backend kept its value; so does the row.
+                overlay.refresh();
+            }
         }
     }
-}
 
-LVGL_SAFE_EVENT_CB_END();
+    LVGL_SAFE_EVENT_CB_END();
 }
 
 } // namespace helix::ui

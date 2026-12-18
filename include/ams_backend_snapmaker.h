@@ -640,7 +640,7 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
     [[nodiscard]] std::optional<helix::runout_other_head::RunoutFacts>
     runout_other_head_facts(int runout_head) const override;
 
-    /// The Print Behavior section shown on the AMS device-operations
+    /// The Print Behavior section shown on the AMS device-operations overlay.
     [[nodiscard]] std::vector<helix::printer::DeviceSection> get_device_sections() const override;
 
     /// One DeviceAction per reported preference: toggles, a sensitivity
@@ -1496,10 +1496,8 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
     /// replace. Under mutex_.
     std::array<bool, snapmaker::kToolCount> nozzle_change_in_flight_{};
 
-    /// Ends the head's in-flight change. @p accepted carries the params the
-    /// firmware took, which the head reports from now on: the status frame saying
-    /// so can lag the reply, and the next pick is built from this.
-    void finish_nozzle_change(int head, const nlohmann::json* accepted);
+    /// Ends the head's in-flight change and re-announces the backend's state.
+    void finish_nozzle_change(int head);
 
     /// Sends a nozzle change (@p params from nozzle_size::plan_change()) and reads
     /// the firmware's reply, which @p on_done (may be empty) receives. A refusal,
@@ -1508,6 +1506,7 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
 
     /// Main thread: hands @p error to @p on_done, or shows it when there is none,
     /// then re-announces the backend's state, so a row showing the refused pick
+    /// redraws from the value the head reports.
     void nozzle_change_failed(const AmsError& error, const DeviceActionDone& on_done);
 
     /// Apply this frame's print_stats.state; a print that ends forgets the

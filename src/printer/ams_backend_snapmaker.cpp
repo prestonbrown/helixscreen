@@ -37,6 +37,7 @@
 #include "snapmaker_channel_state.h"
 #include "snapmaker_exceptions.h"
 #include "snapmaker_nozzle_offset.h"
+#include "snapmaker_nozzle_properties.h"
 #include "snapmaker_resume.h"
 #include "snapmaker_screws_tilt.h"
 #include "snapmaker_status_parse.h"
@@ -1754,6 +1755,10 @@ void AmsBackendSnapmaker::apply_extruders_locked(const snapmaker::StatusDelta& d
             continue;
         }
 
+        // The tool state (pins, activating move, offset, counters, fitted
+        // nozzle) feeds the toolchanger logic and the runout checks.
+        extruder_states_[static_cast<size_t>(i)].apply(*extruder);
+
         // A parked tool is not the loaded one. LOADED itself is written only by
         // the per-frame recompute after the sensor parse: an active pin says the
         // tool is on the carriage, not that it has filament at the nozzle.
@@ -2910,7 +2915,6 @@ void AmsBackendSnapmaker::handle_status(const nlohmann::json& status) {
             }
             if (const nlohmann::json* state = helix::json_util::find_member(*ps, "state");
                 state && state->is_string()) {
-                const bool was_in_progress = print_in_progress_locked();
                 apply_print_state_locked(state->get<std::string>());
                 frame_names_state = true;
             }
@@ -3893,17 +3897,6 @@ std::vector<bool> end_unload_list(const snapmaker::PrintPreferences& p,
 
 constexpr std::string_view kEndUnloadPrefix = "snapmaker_end_unload_t";
 
-/// The failure a nozzle change that was answered reports. @p reason is the
-/// firmware's or the transport's words, empty when neither gave any.
-AmsError nozzle_refusal(const std::string& reason) {
-    AmsError error = AmsErrorHelper::command_failed(snapmaker::nozzle::kMethod, reason);
-    error.user_msg = reason.empty()
-                         ? std::string(lv_tr("Nozzle not changed: the printer did not confirm it"))
-                         : fmt::format(fmt::runtime(lv_tr("Nozzle not changed: {}")), reason);
-    error.suggestion.clear();
-    return error;
-}
-
 /// The tool a per-tool action id (@p prefix, then the tool number) names, or
 /// nullopt for an id that is not one.
 std::optional<size_t> tool_from_action_id(std::string_view prefix, const std::string& action_id) {
@@ -4094,9 +4087,100 @@ AmsError AmsBackendSnapmaker::do_execute_device_action(const std::string& action
     return execute_gcode(gcode);
 }
 
+namespace {
+
+/// The failure a nozzle change that was answered reports. @p reason is the
+/// firmware's or the transport's words, empty when neither gave any.
+AmsError nozzle_refusal(const std::string& reason) {
+    AmsError error = AmsErrorHelper::command_failed(snapmaker::nozzle::kMethod, reason);
+    error.user_msg = reason.empty()
+                         ? std::string(lv_tr("Nozzle not changed: the printer did not confirm it"))
+                         : fmt::format(fmt::runtime(lv_tr("Nozzle not changed: {}")), reason);
+    error.suggestion.clear();
+    return error;
+}
+
+} // namespace
+
 AmsError AmsBackendSnapmaker::change_nozzle(const nlohmann::json& params,
                                             DeviceActionDone on_done) {
     return send_nozzle_change(params, std::move(on_done));
+}
+
+AmsError AmsBackendSnapmaker::send_nozzle_change(nlohmann::json params, DeviceActionDone on_done) {
+    namespace nozzle = snapmaker::nozzle;
+    if (!client_) {
+        return AmsErrorHelper::not_connected("No Moonraker client");
+    }
+    const int head = helix::json_util::safe_int(params, "extruder", -1);
+    if (head < 0 || static_cast<size_t>(head) >= nozzle_change_in_flight_.size()) {
+        return AmsErrorHelper::not_supported(nozzle::kMethod);
+    }
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (nozzle_change_in_flight_[static_cast<size_t>(head)]) {
+            return AmsErrorHelper::busy("a nozzle change");
+        }
+        nozzle_change_in_flight_[static_cast<size_t>(head)] = true;
+    }
+    emit_event(EVENT_STATE_CHANGED);
+    spdlog::info("[AMS Snapmaker] Changing T{}'s nozzle: {}", head, params.dump());
+
+    // Both callbacks run on the main thread, and not at all once the backend is gone.
+    client_->send_jsonrpc(
+        nozzle::kMethod, params,
+        lifetime_.bg_cb("AmsBackendSnapmaker::nozzle_change.reply",
+                        [this, head, params, on_done](const nlohmann::json& response) {
+                            const nozzle::Reply reply = nozzle::read_reply(response);
+                            finish_nozzle_change(head);
+                            switch (reply.kind) {
+                            case nozzle::ReplyKind::Accepted:
+                                spdlog::info("[AMS Snapmaker] Nozzle change accepted for T{}",
+                                             head);
+                                if (on_done) {
+                                    on_done(AmsErrorHelper::success());
+                                }
+                                break;
+                            case nozzle::ReplyKind::Refused:
+                                nozzle_change_failed(nozzle_refusal(reply.message), on_done);
+                                break;
+                            case nozzle::ReplyKind::Unexpected:
+                                spdlog::warn("[AMS Snapmaker] Unexpected nozzle change reply: {}",
+                                             response.dump());
+                                nozzle_change_failed(nozzle_refusal({}), on_done);
+                                break;
+                            }
+                        }),
+        lifetime_.bg_cb("AmsBackendSnapmaker::nozzle_change.error",
+                        [this, head, on_done](const MoonrakerError& err) {
+                            finish_nozzle_change(head);
+                            const bool no_answer = err.type == MoonrakerErrorType::TIMEOUT ||
+                                                   err.type == MoonrakerErrorType::CONNECTION_LOST;
+                            nozzle_change_failed(no_answer
+                                                     ? AmsErrorHelper::timeout(nozzle::kMethod)
+                                                     : nozzle_refusal(err.message),
+                                                 on_done);
+                        }),
+        nozzle::kTimeoutMs, /*silent=*/true);
+    return AmsErrorHelper::success();
+}
+
+void AmsBackendSnapmaker::finish_nozzle_change(int head) {
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        nozzle_change_in_flight_[static_cast<size_t>(head)] = false;
+    }
+    emit_event(EVENT_STATE_CHANGED);
+}
+
+void AmsBackendSnapmaker::nozzle_change_failed(const AmsError& error,
+                                               const DeviceActionDone& on_done) {
+    if (on_done) {
+        on_done(error);
+    } else {
+        helix::ui::notify_ams_error(error);
+    }
+    emit_event(EVENT_STATE_CHANGED);
 }
 
 helix::printer::EndlessSpoolCapabilities

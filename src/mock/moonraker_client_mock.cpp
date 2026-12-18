@@ -34,6 +34,7 @@
 #include "runtime_config.h"
 #include "shaper_response.h"
 #include "simulated_clock.h"
+#include "snapmaker_nozzle_properties.h"
 
 #include <spdlog/spdlog.h>
 
@@ -3092,6 +3093,73 @@ std::array<double, 3> MoonrakerClientMock::Impl::nozzle_offset(int head) const {
         return {0.0, 0.0, 0.0};
     }
     return nozzle_offsets_[static_cast<size_t>(head)];
+}
+
+std::pair<double, std::string> MoonrakerClientMock::Impl::nozzle_properties(int head) const {
+    std::lock_guard<std::mutex> lock(nozzle_cal_mutex_);
+    if (head < 0 || head >= static_cast<int>(nozzle_props_.size())) {
+        return {0.0, ""};
+    }
+    return nozzle_props_[static_cast<size_t>(head)];
+}
+
+json MoonrakerClientMock::Impl::set_nozzle_properties(const json& params) {
+    namespace nozzle = helix::snapmaker::nozzle;
+    const auto refuse = [](const std::string& message) {
+        return json{{"state", "error"}, {"message", message}};
+    };
+    // The firmware's checks, in its order.
+    const auto head = helix::json_util::read_integer_field(params, "extruder");
+    if (!head) {
+        return refuse("extruder must be specified!");
+    }
+    const json* diameter = helix::json_util::find_member(params, "diameter");
+    if (diameter == nullptr || diameter->is_null()) {
+        return refuse("float() argument must be a string or a real number, not 'NoneType'");
+    }
+    if (*head < 0 || *head >= static_cast<int>(nozzle_props_.size())) {
+        return refuse("extruder not found!");
+    }
+    if (const int state = print_state_.load(); state == 1 || state == 2) {
+        return refuse("Cannot change nozzle properties during printing!");
+    }
+
+    json changed = json::object();
+    {
+        std::lock_guard<std::mutex> lock(nozzle_cal_mutex_);
+        auto& props = nozzle_props_[static_cast<size_t>(*head)];
+        // The firmware compares exactly, and changes memory before it checks the
+        // flow type, so a good diameter with a bad flow type stays applied.
+        const bool listed =
+            diameter->is_number() && std::find(nozzle::kDiameters.begin(), nozzle::kDiameters.end(),
+                                               diameter->get<double>()) != nozzle::kDiameters.end();
+        if (!listed) {
+            return refuse("nozzle_diameter error: " + diameter->dump());
+        }
+        props.first = diameter->get<double>();
+        changed["nozzle_diameter"] = props.first;
+    }
+    std::string refusal;
+    if (const json* volume_type = helix::json_util::find_member(params, "volume_type");
+        volume_type != nullptr && !volume_type->is_null()) {
+        const bool valid =
+            volume_type->is_string() && (volume_type->get<std::string>() == nozzle::kStandard ||
+                                         volume_type->get<std::string>() == nozzle::kHighFlow);
+        if (valid) {
+            std::lock_guard<std::mutex> lock(nozzle_cal_mutex_);
+            nozzle_props_[static_cast<size_t>(*head)].second = volume_type->get<std::string>();
+            changed["nozzle_volume_type"] = volume_type->get<std::string>();
+        } else {
+            refusal =
+                "nozzle_volume_type error: " +
+                (volume_type->is_string() ? volume_type->get<std::string>() : volume_type->dump());
+        }
+    }
+
+    const std::string object = *head == 0 ? "extruder" : "extruder" + std::to_string(*head);
+    dispatch_status_update(json{{object, changed}});
+    spdlog::info("[MoonrakerClientMock] {} nozzle set: {}", object, changed.dump());
+    return refusal.empty() ? json{{"state", "success"}} : refuse(refusal);
 }
 
 bool MoonrakerClientMock::Impl::nozzle_calibration_active() const {
