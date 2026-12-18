@@ -3691,9 +3691,7 @@
   <translation tag="Nozzle changed" pl="Zmieniono dyszę"/>
   <translation tag="Nozzle clean complete" pl="Czyszczenie dyszy zakończone"/>
   <translation tag="Nozzle clog detected" pl="Wykryto zatkanie dyszy"/>
-  <translation tag="Nozzle diameter" pl="Średnica dyszy"/>
   <translation tag="Nozzle did not reach {} — {} canceled" pl="Dysza nie osiągnęła {} — {} anulowano"/>
-  <translation tag="Nozzle flow" pl="Przepływ dyszy"/>
   <translation tag="Nozzle heater tuned" pl="Grzałka dyszy dostrojona"/>
   <translation tag="Nozzle interval" pl="Interwał dyszy"/>
   <translation tag="Nozzle min cannot exceed max" pl="Minimum dyszy nie może przekraczać maksimum"/>
@@ -3707,7 +3705,6 @@
   <translation tag="Nozzle offset calibration started..." pl="Kalibracja offsetu dyszy rozpoczęta..."/>
   <translation tag="Nozzle offset calibration timed out" pl="Przekroczono czas kalibracji offsetu dyszy"/>
   <translation tag="Nozzle size" pl="Rozmiar dyszy"/>
-  <translation tag="Nozzle size and flow type per head" pl="Rozmiar i typ przepływu dyszy dla każdej głowicy"/>
   <translation tag="Nozzle target set to {}" pl="Cel dyszy ustawiony na {}"/>
   <translation tag="Nozzle temp must be %d-%s" pl="Temp. dyszy musi wynosić %d-%s"/>
   <translation tag="Nozzle tip to block top" pl="Czubek dyszy do góry bloku"/>

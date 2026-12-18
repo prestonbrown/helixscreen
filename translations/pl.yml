@@ -3860,9 +3860,7 @@ translations:
   Nozzle changed: "Zmieniono dyszę"
   Nozzle clean complete: Czyszczenie dyszy zakończone
   Nozzle clog detected: Wykryto zatkanie dyszy
-  Nozzle diameter: Średnica dyszy
   Nozzle did not reach {} — {} canceled: Dysza nie osiągnęła {} — {} anulowano
-  Nozzle flow: Przepływ dyszy
   Nozzle heater tuned: Grzałka dyszy dostrojona
   Nozzle interval: Interwał dyszy
   Nozzle min cannot exceed max: Minimum dyszy nie może przekraczać maksimum
@@ -3876,7 +3874,6 @@ translations:
   Nozzle offset calibration started...: Kalibracja offsetu dyszy rozpoczęta...
   Nozzle offset calibration timed out: Przekroczono czas kalibracji offsetu dyszy
   Nozzle size: "Rozmiar dyszy"
-  Nozzle size and flow type per head: Rozmiar i typ przepływu dyszy dla każdej głowicy
   Nozzle target set to {}: Cel dyszy ustawiony na {}
   Nozzle temp must be %d-%s: Temp. dyszy musi wynosić %d-%s
   Nozzle tip to block top: 'Czubek dyszy do góry bloku'

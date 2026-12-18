@@ -3640,9 +3640,7 @@
   <translation tag="Nozzle changed" tr="Nozul değiştirildi"/>
   <translation tag="Nozzle clean complete" tr="Nozul temizliği tamamlandı"/>
   <translation tag="Nozzle clog detected" tr="Nozul tıkanıklığı algılandı"/>
-  <translation tag="Nozzle diameter" tr="Nozul çapı"/>
   <translation tag="Nozzle did not reach {} — {} canceled" tr="Nozul {} sıcaklığına ulaşamadı — {} iptal edildi"/>
-  <translation tag="Nozzle flow" tr="Nozul akışı"/>
   <translation tag="Nozzle heater tuned" tr="Nozul ısıtıcısı ayarlandı"/>
   <translation tag="Nozzle interval" tr="Nozul bakım aralığı"/>
   <translation tag="Nozzle min cannot exceed max" tr="Minimum nozul değeri maksimumu aşamaz"/>
@@ -3656,7 +3654,6 @@
   <translation tag="Nozzle offset calibration started..." tr="Nozzle ofset kalibrasyonu başladı..."/>
   <translation tag="Nozzle offset calibration timed out" tr="Nozzle ofset kalibrasyonu zaman aşımına uğradı"/>
   <translation tag="Nozzle size" tr="Nozul boyutu"/>
-  <translation tag="Nozzle size and flow type per head" tr="Her kafa için nozul boyutu ve akış türü"/>
   <translation tag="Nozzle target set to {}" tr="Nozul hedefi {} olarak ayarlandı"/>
   <translation tag="Nozzle temp must be %d-%s" tr="Nozul sıcaklığı %d-%s aralığında olmalı"/>
   <translation tag="Nozzle tip to block top" tr="Nozzle ucundan ısıtıcı bloğunun üstüne"/>
