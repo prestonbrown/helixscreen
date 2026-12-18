@@ -67,11 +67,32 @@ translations:
   '%zu plugins failed to load': '%zu plugins n''ont pas pu se charger'
   ? 'A browser wants to save these G-code lines as LED macros. The printer runs them when its lights are switched or its state changes:'
   : 'Un navigateur veut enregistrer ces lignes de G-code comme macros LED. L''imprimante les exécute quand ses lumières sont commutées ou que son état change :'
+  Allow cold load/unload: Autoriser le chargement/déchargement à froid
+  AmsIdentify: "Identifier l'AMS"
+  Android logcat: Logcat Android
   "Auto Belt Tension": "Tension automatique des courroies"
   Both axes: Les deux axes
   "Both belts": "Les deux courroies"
+  BrightnessCLI: CLI de luminosité
+  CPU: CPU
+  CURRENT SELECTION: SÉLECTION ACTUELLE
+  Cache Dir: Dossier du cache
+  Chamber Cooling Fan: "Ventilateur de refroidissement de l'enceinte"
+  Chamber Heater Fan: "Ventilateur du chauffage de l'enceinte"
+  Check filament: Vérifier le filament
+  Checking filament...: Vérification du filament...
+  'Connected (system-managed network)': Connecté (réseau géré par le système)
   "Cutter Calibration": "Calibrage du coupeur"
+  EMPTY: VIDE
+  Eject Distance: "Distance d'éjection"
+  Eject Velocity: "Vitesse d'éjection"
+  'Failed to load filament: {}': 'Échec du chargement du filament : {}'
+  FanSelect: Choisir le ventilateur
+  Feed filament: Avancer le filament
   "Find the filament cutter's position": "Trouver la position du coupe-filament"
+  HOST: HÔTE
+  HeaterSelect: Choisir le chauffage
+  LedSelect: Choisir la LED
   Let it cool, lower run_current for {1} or improve the cooling over the drivers, then restart the firmware.: Laissez refroidir, réduisez run_current pour {1} ou améliorez le refroidissement des pilotes, puis redémarrez le firmware.
   "Let the printer's tensioners set the belts": "Laisser les tendeurs de l'imprimante régler les courroies"
   ? The printer homes X and Y if needed, then drives the toolhead into the cutter to find its position. Unload the filament and clear the bed first.
@@ -81,13 +102,34 @@ translations:
   ? "The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer."
   : "L'imprimante prend l'origine de X et Y, place la tête au centre du plateau et règle chaque courroie avec son tendeur. Les moteurs sont relâchés à la fin : prenez l'origine avant de déplacer l'imprimante."
   'Link to a {}': 'Lier à {}'
+  Logs: Journaux
+  MCU: MCU
+  Maintaining: Maintien
+  'Material Comfort:': 'Confort du matériau :'
+  Memory: Mémoire
+  Minutes: Minutes
+  Nothing to remap: Rien à réattribuer
+  Output Device: Périphérique de sortie
   'PRESETS: {}': 'PRÉRÉGLAGES : {}'
+  Performance: Performances
+  Press Abort to stop: Appuyez sur Abandonner pour arrêter
+  Print Anyway: Imprimer quand même
+  Print issue detected: "Problème d'impression détecté"
+  Print setup failed: "Échec de la préparation de l'impression"
+  PrinterIdentify: "Identifier l'imprimante"
   'Printing label on {}...': 'Impression de l''étiquette sur {}...'
+  Reduce Sensitivity: Réduire la sensibilité
+  'Refill the spool, then Resume.': Remplissez la bobine, puis reprenez.
   'Save LED macros from a browser?': 'Enregistrer des macros LED depuis un navigateur ?'
   'Spool {}': 'Bobine {}'
+  Summary: Résumé
+  Telemetry: Télémétrie
   'The dryer''s spools could not be saved': 'Les bobines du séchoir n''ont pas pu être enregistrées'
   The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting.: L'imprimante n'a pas encore indiqué comment prendre cette tête. Réessayez lorsque son système de filament aura fini de se connecter.
   'This address is not one the printer can use. Enter an IP address or a host name.': 'L''imprimante ne peut pas utiliser cette adresse. Saisissez une adresse IP ou un nom d''hôte.'
+  Toolhead jam: "Bourrage de la tête d'outil"
+  Where UI sounds play: "Où jouent les sons de l'interface"
+  Wifi: WiFi
   "X belt": "Courroie X"
   "Y belt": "Courroie Y"
   "'{}' already exists. Replace the stored mesh?": "'{}' existe déjà. Remplacer le maillage enregistré ?"
