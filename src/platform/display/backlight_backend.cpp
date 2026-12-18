@@ -17,6 +17,7 @@
 #ifdef __linux__
 #include <dirent.h>
 #include <fstream>
+#include <optional>
 #include <sys/ioctl.h>
 #include <sys/stat.h>
 
@@ -343,6 +344,9 @@ class BacklightBackendSysfs : public BacklightBackend {
      * Requires the udev rule to grant video group write access to bl_power.
      */
     void set_bl_power(bool off) {
+        if (bl_power_off_ == off) {
+            return;
+        }
         std::string bl_power_path = device_path_ + "/bl_power";
         int err = 0;
         // bl_power: 0 = FB_BLANK_UNBLANK (on); any other value blanks, and 1
@@ -359,6 +363,7 @@ class BacklightBackendSysfs : public BacklightBackend {
             break;
         case helix::backlight::detail::SysfsWrite::Ok:
             spdlog::debug("[Backlight-Sysfs] bl_power {} for {}", off ? "OFF" : "ON", device_name_);
+            bl_power_off_ = off;
             break;
         }
     }
@@ -367,6 +372,8 @@ class BacklightBackendSysfs : public BacklightBackend {
     std::string device_path_;
     std::string device_name_;
     int max_brightness_ = 0;
+    // The last bl_power state written; a fade's steps repeat the same one. Unknown until written.
+    std::optional<bool> bl_power_off_;
 };
 #endif // __linux__
 
