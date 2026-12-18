@@ -16,18 +16,18 @@ setup() {
     BUILD="$FW/build"
     OUT="$BATS_TEST_TMPDIR/out"
     mkdir -p "$BUILD/bootloader" "$BUILD/partition_table" "$BUILD/recovery"
-    printf -- '--flash_mode dout --flash_freq 80m --flash_size 16MB\n0x0 bootloader/bootloader.bin\n0x1a0000 app.bin\n0x8000 partition_table/partition-table.bin\n0x20000 recovery/helixscreen_recovery.bin\n' \
+    printf -- '--flash_mode dout --flash_freq 80m --flash_size 16MB\n0x0 bootloader/bootloader.bin\n0x1a0000 helixscreen_esp32.bin\n0x8000 partition_table/partition-table.bin\n0xf000 ota_data_initial.bin\n0x20000 recovery/helixscreen_recovery.bin\n' \
         > "$BUILD/flash_args"
     echo recovery > "$BUILD/recovery/helixscreen_recovery.bin"
     echo boot > "$BUILD/bootloader/bootloader.bin"
-    echo app > "$BUILD/app.bin"
+    echo blank > "$BUILD/ota_data_initial.bin"
     echo ota-storage > "$BUILD/storage_frogfs.bin"
     # The app image carries the hash of the storage image it was built with.
     printf 'ota-app\0%s\0' "$(sha256sum "$BUILD/storage_frogfs.bin" | cut -d' ' -f1)" \
         > "$BUILD/helixscreen_esp32.bin"
     echo table > "$BUILD/partition_table/partition-table.bin"
     echo '{"format": 1, "tokens": {"0": "boot {}"}}' > "$BUILD/helixscreen_esp32.logtok.json"
-    printf 'nvs,      data, nvs,     0x9000,   0x6000,\nfactory,  app,  factory, 0x20000,  0x180000,\ncfg,      data, spiffs,  0x1000,   0x20000,\n' \
+    printf 'nvs,      data, nvs,     0x9000,   0x6000,\notadata,  data, ota,     0xf000,   0x2000,\nfactory,  app,  factory, 0x20000,  0x180000,\nota_0,    app,  ota_0,   0x1a0000, 0xb80000,\ncfg,      data, spiffs,  0x1000,   0x20000,\n' \
         > "$FW/partitions.csv"
 
     FAKE_PY="$BATS_TEST_TMPDIR/fakepy"
@@ -50,7 +50,7 @@ EOF
     run unzip -Z1 "$OUT/helixscreen-esp32-ktouch-v1.2.3.zip"
     [ "$status" -eq 0 ] || fail "$output"
     local d=helixscreen-esp32-ktouch-v1.2.3 f
-    for f in helixscreen-esp32-ktouch-factory.bin flash_args README.txt app.bin \
+    for f in helixscreen-esp32-ktouch-factory.bin flash_args README.txt helixscreen_esp32.bin ota_data_initial.bin \
              recovery/helixscreen_recovery.bin bootloader/bootloader.bin partition_table/partition-table.bin \
              helixscreen-esp32-ktouch-logtok.json; do
         grep -qx "$d/$f" <<<"$output" || fail "missing $d/$f in:"$'\n'"$output"
@@ -104,10 +104,26 @@ EOF
 }
 
 @test "a flash set with two images at one offset is refused" {
-    echo '0x20000 app.bin' >> "$BUILD/flash_args"
+    echo '0x20000 helixscreen_esp32.bin' >> "$BUILD/flash_args"
     PYTHON="$FAKE_PY" FAKE_FACTORY_BYTES=4096 run bash "$SCRIPT" v1.2.3 "$BUILD" "$OUT"
     [ "$status" -ne 0 ] || fail "packaged two images at one offset: $output"
     [[ "$output" == *"two images at 0x20000"* ]] || fail "$output"
+}
+
+@test "a flash set without the app at ota_0 is refused" {
+    sed -i 's/^0x1a0000 helixscreen_esp32.bin$/0x110000 helixscreen_esp32.bin/' "$BUILD/flash_args"
+    PYTHON="$FAKE_PY" FAKE_FACTORY_BYTES=4096 run bash "$SCRIPT" v1.2.3 "$BUILD" "$OUT"
+    [ "$status" -ne 0 ] || fail "packaged an app outside ota_0: $output"
+    [[ "$output" == *"no HelixScreen app"*"ota_0 (0x1a0000)"* ]] || fail "$output"
+    [ ! -e "$OUT/helixscreen-esp32-ktouch-v1.2.3.zip" ] || fail "zip written anyway"
+}
+
+@test "a flash set that leaves otadata as it was is refused" {
+    sed -i '/ota_data_initial/d' "$BUILD/flash_args"
+    PYTHON="$FAKE_PY" FAKE_FACTORY_BYTES=4096 run bash "$SCRIPT" v1.2.3 "$BUILD" "$OUT"
+    [ "$status" -ne 0 ] || fail "packaged a set with no blank otadata: $output"
+    [[ "$output" == *"no blank otadata"* ]] || fail "$output"
+    [ ! -e "$OUT/helixscreen-esp32-ktouch-v1.2.3.zip" ] || fail "zip written anyway"
 }
 
 @test "a build without its token database is refused" {

@@ -56,13 +56,27 @@ fi
 dup_offset=$(tail -n +2 "$BUILD_DIR/flash_args" | awk 'NF { print $1 }' | sort | uniq -d | head -n1)
 [ -z "$dup_offset" ] ||
     { echo "error: $BUILD_DIR/flash_args writes two images at $dup_offset" >&2; exit 1; }
-# The board updates through the recovery app in the factory partition; a flash set without it
-# leaves a board that can never install an update over the air.
-recovery_offset=$(awk -F, '$3 ~ /factory/ { gsub(/ /, "", $4); print $4 }' "$PARTITIONS")
-[ -n "$recovery_offset" ] || { echo "error: no factory partition in $PARTITIONS" >&2; exit 1; }
-recovery_image=$(awk -v off="$recovery_offset" 'NR > 1 && $1 == off { print $2 }' "$BUILD_DIR/flash_args")
-[ -n "$recovery_image" ] && [ -s "$BUILD_DIR/$recovery_image" ] ||
-    { echo "error: $BUILD_DIR/flash_args writes no recovery app at $recovery_offset (build firmware/helixscreen-recovery first)" >&2; exit 1; }
+# The images the 1.2 layout depends on, each at its own partition: the recovery app in `factory`
+# (the board installs every update through it), the HelixScreen app in ota_0 (the IDF default
+# writes the app at `factory`), and a blank otadata, so the first start after the flash boots
+# recovery rather than a slot an older layout selected. Prints the image's path.
+partition_offset() {
+    awk -F, -v n="$1" '{ gsub(/ /, "") } $1 == n { print $4 }' "$PARTITIONS"
+}
+require_image() {
+    local part="$1" want="$2" what="$3" off img
+    off=$(partition_offset "$part")
+    [ -n "$off" ] || { echo "error: no $part partition in $PARTITIONS" >&2; return 1; }
+    img=$(awk -v off="$off" 'NR > 1 && $1 == off { print $2 }' "$BUILD_DIR/flash_args")
+    if [ -z "$img" ] || [ ! -s "$BUILD_DIR/$img" ] || { [ -n "$want" ] && [ "$img" != "$want" ]; }; then
+        echo "error: $BUILD_DIR/flash_args writes no $what at $part ($off)" >&2
+        return 1
+    fi
+    printf '%s\n' "$img"
+}
+recovery_image=$(require_image factory "" "recovery app (build firmware/helixscreen-recovery first)") || exit 1
+require_image ota_0 helixscreen_esp32.bin "HelixScreen app (helixscreen_esp32.bin)" >/dev/null || exit 1
+require_image otadata ota_data_initial.bin "blank otadata (ota_data_initial.bin)" >/dev/null || exit 1
 # The storage image published beside the app must be the one the app checks itself against.
 "$(dirname "$0")/esp32_check_asset_hash.sh" "$BUILD_DIR"
 
@@ -88,7 +102,7 @@ cp "$BUILD_DIR/helixscreen_esp32.logtok.json" "$PKG/$LOGTOK"
 # fresh install leaves saved settings alone.
 (cd "$PKG" && "$PYTHON" -m esptool --chip esp32s3 merge_bin -o "$FACTORY" @flash_args)
 
-cfg_offset=$(awk -F, '$1 == "cfg" { gsub(/ /, "", $4); print $4 }' "$PARTITIONS")
+cfg_offset=$(partition_offset cfg)
 [ -n "$cfg_offset" ] || { echo "error: no cfg partition in $PARTITIONS" >&2; exit 1; }
 size=$(wc -c < "$PKG/$FACTORY" | tr -d ' ')
 if [ "$size" -gt $((cfg_offset)) ]; then

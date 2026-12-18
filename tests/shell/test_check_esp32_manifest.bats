@@ -109,3 +109,17 @@ manifest() {
     [ "$status" -ne 0 ]
     [[ "$output" == *"built no matching zip"* ]]
 }
+
+@test "a manifest longer than the recovery app reads fails" {
+    local notes
+    notes=$(head -c 70000 /dev/zero | tr '\0' 'x')
+    printf '{"notes":"%s","assets":{%s}}' "$notes" "$(entry | cut -c2-)" > "$TEST_DIR/m.json"
+    run bash "$SCRIPT" "$TEST_DIR/m.json" "$TEST_DIR"
+    [ "$status" -ne 0 ] || fail "passed a manifest the recovery app cannot read"
+    [[ "$output" == *"reads at most 65536"* ]] || fail "$output"
+
+    notes=$(head -c 60000 /dev/zero | tr '\0' 'x')
+    printf '{"notes":"%s","assets":{%s}}' "$notes" "$(entry | cut -c2-)" > "$TEST_DIR/m.json"
+    run bash "$SCRIPT" "$TEST_DIR/m.json" "$TEST_DIR"
+    [ "$status" -eq 0 ] || fail "$output"
+}
