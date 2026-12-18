@@ -11,12 +11,30 @@
 #include <spdlog/spdlog.h>
 
 #include <limits>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
 
 namespace helix::ace {
 
 using json = nlohmann::json;
 
 namespace {
+/// Whether an ACEPRO unit's `connection_state` means connected. nullopt for a
+/// state this reader does not know, so the unit's existing value stays.
+std::optional<bool> ace_link_from_state(const std::string& state) {
+    static constexpr std::pair<std::string_view, bool> kStates[] = {
+        {"connected", true},     {"initializing", false}, {"connecting", false},
+        {"reconnecting", false}, {"disabled", false},
+    };
+    for (const auto& [name, linked] : kStates) {
+        if (state == name)
+            return linked;
+    }
+    return std::nullopt;
+}
+
 ParkState read_park_state(const json& slot_json) {
     if (const auto text = ams::read_field<std::string>(slot_json, "park_state")) {
         if (*text == "parked") {
@@ -132,7 +150,8 @@ ObjectDelta parse_ace_object(const json& data) {
     }
 
     if (auto v = ams::read_field<std::string>(data, "connection_state")) {
-        d.linked = ace_link_from_state(*v);
+        if (const auto link = ace_link_from_state(*v))
+            d.linked = link;
     }
     d.dryer = read_dryer_state(data);
     d.humidity = ams::read_field<float>(data, "humidity");

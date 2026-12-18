@@ -33,17 +33,57 @@ using namespace helix;
 using helix::theme::detail::runtime;
 using helix::theme::detail::scale_px_token;
 
+namespace helix::theme::detail {
+
+lv_display_t* display_or_default(lv_display_t* display) {
+    return display ? display : lv_display_get_default();
+}
+
+void trace_tier_registration(const char* kind, const char* tier_label, int32_t cramped_px,
+                             int registered) {
+    spdlog::trace(
+        "[Theme] Registered {} tokens for tier {} (cramped axis {}px): {} auto-registered", kind,
+        tier_label, cramped_px, registered);
+}
+
+} // namespace helix::theme::detail
+
+namespace {
+constexpr int32_t kFallbackDimension = 600; // mid-range tier, safe without a display
+} // namespace
+
+/**
+ * The scalar that picks the breakpoint tier: the shorter side of the panel,
+ * in layout pixels (physical pixels divided by the UI scale).
+ *
+ * Content has to fit the short side, so landscape and square panels classify
+ * by height and portrait panels by width. A null @p display means the default
+ * display; with no display, or a resolution that is not positive, the result
+ * is kFallbackDimension. Reads only, so a bufferless display works.
+ */
+int32_t responsive_dimension(lv_display_t* display) {
+    lv_display_t* d = helix::theme::detail::display_or_default(display);
+    if (!d)
+        return kFallbackDimension;
+    const int32_t hor = lv_display_get_horizontal_resolution(d);
+    const int32_t ver = lv_display_get_vertical_resolution(d);
+    if (hor <= 0 || ver <= 0)
+        return kFallbackDimension;
+    return helix::DisplayMetrics::layout_px(std::min(hor, ver),
+                                            helix::DisplayMetrics::active_scale());
+}
+
 // Returns the vertical resolution — the second responsive ladder (#1209).
 // responsive_dimension() answers "how much room does the cramped axis have";
 // this answers "how much room is there to stack things". Landscape and square
 // displays have min(w,h) == h, so the two only diverge in portrait.
 int32_t responsive_vertical_dimension(lv_display_t* display) {
-    lv_display_t* d = display ? display : lv_display_get_default();
+    lv_display_t* d = helix::theme::detail::display_or_default(display);
     if (!d)
-        return 600; // safe fallback when no display is available
+        return kFallbackDimension;
     int32_t ver = lv_display_get_vertical_resolution(d);
     return ver > 0 ? helix::DisplayMetrics::layout_px(ver, helix::DisplayMetrics::active_scale())
-                   : 600;
+                   : kFallbackDimension;
 }
 
 // Breakpoint classification lives in ui_breakpoint.h as breakpoint_for() — the
@@ -126,6 +166,9 @@ void helix::install_xml_px_scale() {
 
 /**
  * Get the breakpoint suffix for a given resolution
+ *
+ * @param resolution Screen dimension in px, normally responsive_dimension(display). The
+ *                   tier ranges are the UI_BREAKPOINT_*_MAX constants in include/core/breakpoint.h.
  *
  *   "_micro"    (≤ MICRO_MAX,   e.g. 272)
  *   "_tiny"     (≤ TINY_MAX,    e.g. 320)
@@ -280,7 +323,7 @@ helix::theme_manager_resolve_px_tables(const PxTierTables& t, lv_display_t* disp
     // nav_width is the one token with its own ladder: primarily horizontal, but
     // it uses the vertical resolution to separate 480x272 from 480x320 and to
     // keep the strip slim on ultrawide panels.
-    lv_display_t* d = display ? display : lv_display_get_default();
+    lv_display_t* d = helix::theme::detail::display_or_default(display);
     // In layout pixels, like every other tier choice: the strip's width is a
     // token the scale then multiplies.
     const double nav_scale = helix::DisplayMetrics::active_scale();
@@ -409,6 +452,7 @@ void theme_manager_register_responsive_spacing(lv_display_t* display) {
         lv_xml_register_const(scope, base_name.c_str(), value.c_str());
         registered++;
     }
+    helix::theme::detail::trace_tier_registration("spacing", size_label, resp_res, registered);
 
     // ========================================================================
     // Register computed overlay widths (derived from nav_width + gap)
