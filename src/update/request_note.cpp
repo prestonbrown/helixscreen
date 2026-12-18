@@ -2,6 +2,7 @@
 #include "system/request_note.h"
 
 #include "translation_loader.h"
+#include "version.h"
 
 namespace helix::recovery {
 
@@ -30,6 +31,13 @@ std::optional<UnservedRequest> decode(std::string_view note) {
     return out;
 }
 
+// version::parse_version reads "v1.2.0" (an app's git describe) and "1.2.0" (a request's) alike.
+bool is_running(const std::string& version, std::string_view running_version) {
+    const auto a = version::parse_version(version);
+    const auto b = version::parse_version(std::string(running_version));
+    return a && b ? *a == *b : version == running_version;
+}
+
 } // namespace
 
 std::string encode_request_note(UpdateNotice notice, std::string_view version) {
@@ -43,14 +51,15 @@ std::string encode_request_note(UpdateNotice notice, std::string_view version) {
 }
 
 UnservedRequest unserved_request(std::string_view note,
-                                 const std::optional<std::string>& request_version) {
-    if (auto decoded = decode(note))
-        return *decoded;
+                                 const std::optional<std::string>& request_version,
+                                 std::string_view running_version) {
     UnservedRequest out;
-    if (request_version && !request_version->empty()) {
-        out.notice = UpdateNotice::Stopped;
-        out.version = *request_version;
-    }
+    if (auto decoded = decode(note))
+        out = *decoded;
+    else if (request_version && !request_version->empty())
+        out = {UpdateNotice::Stopped, *request_version};
+    if (out.notice != UpdateNotice::None && is_running(out.version, running_version))
+        return {};
     return out;
 }
 

@@ -614,30 +614,43 @@ TEST_CASE("Recovery plan: an update recovery gave back is reported once, with it
     const std::string note = encode_request_note(UpdateNotice::NoWifi, "1.2.0-beta.2");
 
     // Recovery could not join WiFi and started the app again with the request still stored.
-    UnservedRequest r = unserved_request(note, std::string("1.2.0-beta.2"));
+    UnservedRequest r = unserved_request(note, std::string("1.2.0-beta.2"), "1.1.9");
     CHECK(r.notice == UpdateNotice::NoWifi);
     CHECK(r.version == "1.2.0-beta.2");
     // A request it dropped is gone; the note alone still names it.
-    r = unserved_request(note, none);
+    r = unserved_request(note, none, "1.1.9");
     CHECK(r.notice == UpdateNotice::NoWifi);
     CHECK(r.version == "1.2.0-beta.2");
-    r = unserved_request(encode_request_note(UpdateNotice::Stopped, "1.2.0"), none);
+    r = unserved_request(encode_request_note(UpdateNotice::Stopped, "1.2.0"), none, "1.1.9");
     CHECK(r.notice == UpdateNotice::Stopped);
     CHECK(r.version == "1.2.0");
 
     // A request still there with no note: recovery stopped without saying why.
-    r = unserved_request("", std::string("1.2.0"));
+    r = unserved_request("", std::string("1.2.0"), "1.1.9");
     CHECK(r.notice == UpdateNotice::Stopped);
     CHECK(r.version == "1.2.0");
-    r = unserved_request("garbage", std::string("1.2.0"));
+    r = unserved_request("garbage", std::string("1.2.0"), "1.1.9");
     CHECK(r.notice == UpdateNotice::Stopped);
     CHECK(r.version == "1.2.0");
 
     // Nothing to report.
-    CHECK(unserved_request("", none).notice == UpdateNotice::None);
-    CHECK(unserved_request("garbage", none).notice == UpdateNotice::None);
-    CHECK(unserved_request(encode_request_note(UpdateNotice::NoWifi, ""), none).notice ==
+    CHECK(unserved_request("", none, "1.1.9").notice == UpdateNotice::None);
+    CHECK(unserved_request("garbage", none, "1.1.9").notice == UpdateNotice::None);
+    CHECK(unserved_request(encode_request_note(UpdateNotice::NoWifi, ""), none, "1.1.9").notice ==
           UpdateNotice::None);
+}
+
+TEST_CASE("Recovery plan: an update that did install is never reported as unserved",
+          "[recovery_plan]") {
+    // The power cut between the install and recovery clearing the request: the new app starts
+    // with its own request still stored.
+    CHECK(unserved_request("", std::string("1.2.0"), "v1.2.0").notice == UpdateNotice::None);
+    CHECK(unserved_request(encode_request_note(UpdateNotice::NoWifi, "1.2.0-beta.2"), std::nullopt,
+                           "v1.2.0-beta.2")
+              .notice == UpdateNotice::None);
+    // A build between releases is not the release it asked for.
+    CHECK(unserved_request("", std::string("1.2.0"), "v1.1.9-4-gabc1234").notice ==
+          UpdateNotice::Stopped);
 }
 
 TEST_CASE("Recovery plan: each reason for an unserved update has its own explanation",

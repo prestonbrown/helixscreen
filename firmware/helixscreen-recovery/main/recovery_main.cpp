@@ -239,6 +239,7 @@ ota::ApplyResult install_release(const ota::Release& release, int& http_status) 
         recovery_install::install(release, show_progress, error, http_status);
     if (result == ota::ApplyResult::Activated) {
         recovery_install::store_unconfirmed(0);
+        esp::handoff::clear_request_note();
         return result;
     }
     ESP_LOGE(kTag, "install %s: %s", release.version.c_str(), error.c_str());

@@ -28,8 +28,10 @@ struct UnservedRequest {
 
 /// What the app reports at its confirm: the stored @p note when it is one, else Stopped for a
 /// request still stored (@p request_version) that recovery left without a note, else nothing.
+/// Nothing either when the version is @p running_version, the app's own: that update did run.
 UnservedRequest unserved_request(std::string_view note,
-                                 const std::optional<std::string>& request_version);
+                                 const std::optional<std::string>& request_version,
+                                 std::string_view running_version);
 
 /// What the app shows for @p notice, as translation keys: pass each through lv_tr(). @c message
 /// holds one `{}` for the version. Both null for UpdateNotice::None.

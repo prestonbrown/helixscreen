@@ -5,6 +5,7 @@
 #include "ui_notification.h"
 
 #include "app_globals.h"
+#include "esp_app_desc.h"
 #include "esp_http_lane.h"
 #include "esp_ota_ops.h"
 #include "esp_system.h"
@@ -262,7 +263,8 @@ extern "C" void ota_update_take_unserved(void) {
     const auto request = helix::esp::handoff::read_request();
     const helix::recovery::UnservedRequest unserved = helix::recovery::unserved_request(
         helix::esp::handoff::read_request_note(),
-        request ? std::optional<std::string>(request->version) : std::nullopt);
+        request ? std::optional<std::string>(request->version) : std::nullopt,
+        esp_app_get_description()->version);
     helix::esp::handoff::clear_request_note();
     if (unserved.notice == UpdateNotice::None)
         return;

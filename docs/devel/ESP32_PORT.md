@@ -246,7 +246,8 @@ host tests (`[ota_update]`, `[recovery_plan]`); the board's side is `components/
   leaves a bootable image; the setup portal retries the saved network every 3 minutes and gives up
   after 20. A request recovery gives up without installing (no WiFi, dropped after its attempts, or no longer
   served) leaves a note (`req_note`, `system/request_note.h`); the app shows "Update to vX didn't run" with the
-  reason once it confirms, then clears the note and any request left in NVS.
+  reason once it confirms, then clears the note and any request left in NVS. Recovery clears the note when an install
+  activates, and the app never reports its own version as unserved.
 - Every start recovery hands to the app must confirm (about 7 s in), or the bootloader marks it aborted. Recovery
   sets an NVS marker (`app_starting`) as it starts the app, so an aborted ota_0 is a cut start only when the marker
   is still set; a cut install attempt of recovery's own counts as an interrupted attempt. A start
