@@ -4885,6 +4885,7 @@
   <translation tag="Set and watch the chamber temperature" nl="Kamertemperatuur instellen en volgen"/>
   <translation tag="Set and watch the nozzle temperature" nl="Nozzletemperatuur instellen en volgen"/>
   <translation tag="Set both heights" nl="Beide hoogtes instellen"/>
+  <translation tag="Set by tag reader" nl="Ingesteld door taglezer"/>
   <translation tag="Set duration between 1 and {} minutes" nl="Stel een duur in tussen 1 en {} minuten"/>
   <translation tag="Set how bright the screen is and when it rests. You can change any of these later in Settings." nl="Stel de helderheid van het scherm in en wanneer het rust. Je kunt dit later wijzigen in Instellingen."/>
   <translation tag="Set local timezone for time display" nl="Lokale tijdzone instellen voor tijdweergave"/>

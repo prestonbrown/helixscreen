@@ -4885,6 +4885,7 @@
   <translation tag="Set and watch the chamber temperature" pt="Ajustar e acompanhar a temperatura da câmara"/>
   <translation tag="Set and watch the nozzle temperature" pt="Ajustar e acompanhar a temperatura do bico"/>
   <translation tag="Set both heights" pt="Defina as duas alturas"/>
+  <translation tag="Set by tag reader" pt="Definido pelo leitor de etiquetas"/>
   <translation tag="Set duration between 1 and {} minutes" pt="Defina uma duração entre 1 e {} minutos"/>
   <translation tag="Set how bright the screen is and when it rests. You can change any of these later in Settings." pt="Defina o brilho da tela e quando ela descansa. Você pode mudar tudo depois em Configurações."/>
   <translation tag="Set local timezone for time display" pt="Definir fuso horário local para exibição"/>

@@ -36,6 +36,7 @@ helix::Subject s_version{};
 helix::Subject s_reader{};
 char s_reader_buf[96] = {};
 helix::Subject s_slot_reader{};
+helix::Subject s_owns_pa{};
 ObserverGuard s_pick_here_observer;
 // The observer's owner argument; the handler uses no instance state.
 int s_anchor = 0;
@@ -54,6 +55,7 @@ void set_int_if_changed(helix::Subject& subject, int value) {
 void on_change() {
     set_int_if_changed(s_available, controller().available() ? 1 : 0);
     set_int_if_changed(s_slot_reader, controller().state().slot_reader ? 1 : 0);
+    set_int_if_changed(s_owns_pa, controller().owns_pressure_advance() ? 1 : 0);
     if (s_reader.is_live()) {
         const std::string text = reader_status_text(controller().state());
         if (text != lv_subject_get_string(&s_reader)) {
@@ -135,6 +137,7 @@ void init_subjects() {
             UI_MANAGED_SUBJECT_INT(s_version, 0, "spool_tags_version", s_subjects);
             UI_MANAGED_SUBJECT_STRING(s_reader, s_reader_buf, "", "spool_tags_reader", s_subjects);
             UI_MANAGED_SUBJECT_INT(s_slot_reader, 0, "spool_tags_slot_reader", s_subjects);
+            UI_MANAGED_SUBJECT_INT(s_owns_pa, 0, "spool_tags_owns_pa", s_subjects);
             controller().set_on_change(on_change);
             auto& settings = SettingsManager::instance();
             if (settings.are_subjects_initialized()) {

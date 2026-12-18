@@ -395,12 +395,14 @@ TEST_CASE("nudges and picks outside their state do nothing", "[pa_tuning][pa_ses
 
 TEST_CASE("a saved K applies on spool activation only while idle and on a classic model",
           "[pa_tuning]") {
-    CHECK(should_auto_apply_on_activation(false, false, 0.04f));
-    CHECK_FALSE(should_auto_apply_on_activation(true, false, 0.04f));
-    CHECK_FALSE(should_auto_apply_on_activation(false, false, std::nullopt));
-    CHECK_FALSE(should_auto_apply_on_activation(true, false, std::nullopt));
+    CHECK(should_auto_apply_on_activation(false, false, 0.04f, false));
+    CHECK_FALSE(should_auto_apply_on_activation(true, false, 0.04f, false));
+    CHECK_FALSE(should_auto_apply_on_activation(false, false, std::nullopt, false));
+    // A spool tag reader's PA override sets K for the spools it reads.
+    CHECK_FALSE(should_auto_apply_on_activation(false, false, 0.04f, true));
+    CHECK_FALSE(should_auto_apply_on_activation(true, false, std::nullopt, false));
     // A nonlinear model would take the classic K as its linear_advance.
-    CHECK_FALSE(should_auto_apply_on_activation(false, true, 0.04f));
+    CHECK_FALSE(should_auto_apply_on_activation(false, true, 0.04f, false));
 }
 
 TEST_CASE("the Moonraker record keeps every filament and extruder it has seen", "[pa_tuning]") {

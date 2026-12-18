@@ -15,6 +15,7 @@
 #include "printer_state.h"
 #include "printer_temperature_state.h"
 #include "replace_method_callback.h"
+#include "spool_tag_controller.h"
 #include "spoolman_manager.h"
 #include "spoolman_types.h"
 #include "tool_state.h"
@@ -142,11 +143,14 @@ void apply_saved_pressure_advance(const SpoolInfo& spool) {
         spool.id, mounted, state.temperature_state().active_extruder_name());
     const bool printing = job_holds_machine(state.print_state().get_print_lifecycle());
     const bool nonlinear = state.temperature_state().extruder_pa_model(extruder).nonlinear();
-    if (!helix::pa::should_auto_apply_on_activation(printing, nonlinear, spool.pressure_advance)) {
+    const bool tag_reader_owns = helix::spool_tags::controller().owns_pressure_advance();
+    if (!helix::pa::should_auto_apply_on_activation(printing, nonlinear, spool.pressure_advance,
+                                                    tag_reader_owns)) {
         spdlog::info("[Application] Spool {} has K={:.4f} saved; not applied ({})", spool.id,
                      *spool.pressure_advance,
-                     printing ? "during a print"
-                              : "nonlinear pressure-advance model on " + extruder);
+                     printing          ? std::string("during a print")
+                     : tag_reader_owns ? std::string("the spool tag reader sets PA")
+                                       : "nonlinear pressure-advance model on " + extruder);
         return;
     }
     spdlog::info("[Application] Applying spool {}'s saved pressure advance {:.4f} to {}", spool.id,

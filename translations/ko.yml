@@ -5015,6 +5015,7 @@ translations:
   Set and watch the chamber temperature: '챔버 온도 설정 및 모니터링'
   Set and watch the nozzle temperature: '노즐 온도 설정 및 모니터링'
   Set both heights: '두 높이 모두 설정'
+  Set by tag reader: '태그 리더가 설정'
   Set duration between 1 and {} minutes: '1분에서 {}분 사이의 시간을 설정하세요'
   Set how bright the screen is and when it rests. You can change any of these later in Settings.: '화면 밝기와 절전 전환 시간을 설정합니다. 나중에 설정에서 언제든지 변경할 수 있습니다.'
   Set local timezone for time display: '시간 표시용 현지 시간대 설정'

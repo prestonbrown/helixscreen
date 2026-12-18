@@ -64,6 +64,10 @@ class SpoolTagController {
     [[nodiscard]] bool available() const {
         return attached_ && active(state_);
     }
+    /// The source sets pressure advance for the spools it reads (its PA override is on).
+    [[nodiscard]] bool owns_pressure_advance() const {
+        return available() && state_.pa_override;
+    }
     /// This screen does the job of the source whose Klipper object is @p object.
     [[nodiscard]] bool handled_natively(std::string_view object) const {
         return attached_ && handles_object(state_, object);
