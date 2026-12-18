@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The multi-unit overview's route plan. Single-tool cases run on a 400x400
-// frame with unit stems at x = 100 and 300 and the default glyph at extruder
-// scale 10: entry 20, hub sensor 78, merge 117, hub 189 (h 48, bottom 213),
-// nozzle 346 (top 326, glyph bottom 372).
+// frame with unit stems at x = 100 and 300 and the default head at extruder
+// scale 10: entry 20, merge 32, hub 159 (h 41), nozzle 336 (art top 299, bottom
+// 372, inlet 304).
 
 #include "ui_system_path_canvas.h"
 #include "ui_toolhead_badge.h"
@@ -100,7 +100,7 @@ TEST_CASE("Overview plan: each unit's route is one plain line from its stem",
 
     // The active route runs on, unbroken, to the nozzle top.
     const Route& active = plan.routes[0];
-    CHECK(near(seg_end(active.path.segs[active.path.count - 1]), 200, 315, 0.5f));
+    CHECK(near(seg_end(active.path.segs[active.path.count - 1]), 200, 304, 0.5f));
     for (int i = 0; i < active.path.count; i++) {
         CAPTURE(i);
         if (!active.style[i].painted)
@@ -131,7 +131,7 @@ TEST_CASE("Overview layout: the toolheads stand on their glyph-bottom line",
           "[system_path][filament_path]") {
     auto d = multi();
     const SysLayout single = compute_sys_layout(*d, AREA);
-    CHECK(single.nozzle_y == 346);
+    CHECK(single.nozzle_y == 336);
     // One toolhead: the lines start converging just under the cards, and the hub stands nearer
     // the cards than the toolhead, leaving the long straight run to the head.
     CHECK(single.merge_y - single.entry_y < (single.nozzle_y - single.entry_y) / 10);
@@ -140,9 +140,9 @@ TEST_CASE("Overview layout: the toolheads stand on their glyph-bottom line",
     d->total_tools = 3;
     const SysLayout row = compute_sys_layout(*d, AREA);
     REQUIRE(row.multi_tool);
-    // The tool row's glyphs (scale 7, bottom 19 below center) stand on 320.
+    // The tool row's heads (scale 7: the art 52 px tall, bottom 25 below center) stand on 320.
     CHECK(small_tool_scale(*d) == 7);
-    CHECK(row.tools_y == 320 - 19);
+    CHECK(row.tools_y == 320 - 25);
 }
 
 TEST_CASE("Overview plan: the trunk ends at each toolhead style's own inlet",
@@ -198,7 +198,7 @@ TEST_CASE("Overview plan: an idle system keeps an idle trunk with its toolhead b
     CHECK(contiguous(trunk.path));
     const SysLayout L = compute_sys_layout(*d, AREA);
     CHECK(near(seg_start(trunk.path.segs[0]), 200, (float)(L.hub_y + L.hub_h / 2), 0.5f));
-    CHECK(near(seg_end(trunk.path.segs[trunk.path.count - 1]), 200, 315, 0.5f));
+    CHECK(near(seg_end(trunk.path.segs[trunk.path.count - 1]), 200, 304, 0.5f));
     REQUIRE(plan.band_count == 1);
     CHECK(plan.bands[0].state == BandState::Empty);
     CHECK(on_route(trunk, plan.bands[0].at));
@@ -223,7 +223,7 @@ TEST_CASE("Overview plan: an active bypass joins the trunk at the merge",
     const pg::PathPoint merge = seg_end(trunk.path.segs[trunk.path.count - 1]);
     CHECK(on_route(bypass, merge));
     CHECK(near(merge, (float)L.center_x, merge.y));
-    CHECK(near(seg_end(bypass.path.segs[bypass.path.count - 1]), (float)L.center_x, 315, 0.5f));
+    CHECK(near(seg_end(bypass.path.segs[bypass.path.count - 1]), (float)L.center_x, 304, 0.5f));
     CHECK(bypass.style[bypass.path.count - 1].filled);
     CHECK(lv_color_eq(bypass.style[bypass.path.count - 1].bore, lv_color_hex(kOwl)));
 }
@@ -646,7 +646,7 @@ TEST_CASE("Overview plan: a single route into a nozzle draws no hub box",
         REQUIRE(p->plan.active_route >= 0);
         const Route& r = p->plan.routes[p->plan.active_route];
         CHECK(contiguous(r.path));
-        CHECK(near(seg_end(r.path.segs[r.path.count - 1]), 200, 315, 0.5f));
+        CHECK(near(seg_end(r.path.segs[r.path.count - 1]), 200, 304, 0.5f));
         for (int k = 0; k < r.path.count; k++) {
             CAPTURE(k);
             CHECK(r.style[k].painted);
