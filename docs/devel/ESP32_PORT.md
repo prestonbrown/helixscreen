@@ -225,8 +225,15 @@ host tests (`[ota_update]`, `[recovery_plan]`); the board's side is `components/
   (`ota_health_confirm()`), an app that marked itself invalid, or an image that does not verify. Recovery then
   reinstalls: the last release it installed that confirmed, else the newest release of the saved channel, stable
   or beta other than the one that failed, else the failed one once more, else it waits an hour and asks again. A
-  channel's release older than the last good or the failed version is never taken, so a replayed old manifest
-  cannot roll the board back.
+  channel's release older than the last good, the failed or recovery's own version is never taken, so a replayed
+  old manifest cannot roll the board back. A release flashed over USB is recorded as the last good one before the
+  first update replaces it.
+- Recovery never holds an intact app hostage: a request that fails three times (no manifest, a failed download, no
+  network) is dropped and the app boots again; three recovery crashes in a row (panic or watchdog, counted in RTC
+  memory) boot an intact app untouched; the setup portal retries the saved network every 3 minutes and gives up
+  after 20. A confirmed app clears any request left in NVS.
+- Recovery reads a manifest of at most 64 KB (`ota::kMaxRecoveryManifestBytes`, checked for every release by
+  `check-esp32-manifest.sh`), only with a declared length and when the heap can hold it while it is parsed.
 - Recovery joins the WiFi network the app saved (NVS `wifi`, `ssid`/`psk`). With none, it opens the
   `HelixScreen-XXXX` access point and a form at `http://192.168.4.1`, saves the network the board joins, and the app
   then starts with it. It does this only before a download: a fresh install boots the app, whose own setup asks for

@@ -100,7 +100,9 @@ HelixScreen 1.2 lays out the K-Touch's memory differently: it adds a small recov
 
 From 1.2, when HelixScreen fails to start after an update, the panel starts its recovery program on its own. It shows **Recovery** at the top, downloads the last version that worked (or the newest release) over WiFi, installs it and restarts. Leave the panel on while it shows **Do not power off**; if the power goes off anyway, it starts over on the next power-on.
 
-When the recovery program has no WiFi network to download from, it shows a plain **WiFi setup** screen: join the `HelixScreen-XXXX` network from your phone, open `http://192.168.4.1`, pick your network, enter the password and tap **Join**.
+When the recovery program has no WiFi network to download from, it shows a plain **WiFi setup** screen: join the `HelixScreen-XXXX` network from your phone; the setup page usually opens by itself, or open `http://192.168.4.1`. Pick your network, enter the password and tap **Join**. It also keeps trying your saved network every few minutes, so a router that was simply slow to start needs nothing from you.
+
+If an update cannot be downloaded after three tries, for example because the download server is unreachable, the panel goes back to the version it was running.
 
 If the panel will not start at all, or keeps restarting, erase it completely and install fresh:
 

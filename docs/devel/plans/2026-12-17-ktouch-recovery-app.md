@@ -50,8 +50,10 @@ The main app confirms itself exactly as it does today: `ota_health_confirm()` ca
 `esp_ota_mark_app_valid_cancel_rollback()` once its assets are mounted, and
 `ota_health_assets_unusable()` rolls back, now to recovery.
 
-Recovery decides what to do from four facts (`helix::recovery::plan`, `include/system/recovery_plan.h`,
-host-tested):
+Recovery decides what to do from these facts (`helix::recovery::plan`, `include/system/recovery_plan.h`,
+host-tested). "Intact" below means the image verifies, did not fail to start, and no install has
+begun writing over it (NVS `recovery`/`written`, set before the first erase and cleared once
+`esp_ota_end` accepts the new image).
 
 | Install request in NVS | ota_0 image | ota_0 otadata state | Action |
 |---|---|---|---|
@@ -60,14 +62,40 @@ host-tested):
 | no | verifies | ABORTED or INVALID | Reinstall (the image failed to start) |
 | no | verifies | no entry (blank otadata) | First boot after USB: boot ota_0, whose own setup asks for WiFi and the printer |
 | no | verifies | NEW, PENDING_VERIFY or VALID | Boot ota_0 (recovery was started by hand) |
+| no | written over | any | Reinstall |
+
+Three rules sit above the table, so recovery never holds an intact app hostage:
+
+- **A request that keeps failing is dropped.** Every failed attempt (no manifest, a failed
+  download, no network) counts in NVS `recovery`/`req_fail`. After 3 the request is cleared: an
+  intact ota_0 boots again, a written-over one is reinstalled.
+- **Recovery crashing in a row boots an intact app.** A panic or watchdog reset counts in RTC
+  memory (cleared by any other reset and by every hand-off to the app). After 3 in a row recovery
+  selects an intact ota_0 and restarts into it, touching nothing else. The task watchdog panics
+  (`CONFIG_ESP_TASK_WDT_PANIC`), so a hang counts too.
+- **The setup portal has a deadline.** While it is up it tries the saved network every 3
+  minutes (a router slower to start than the screen comes back on its own); after 20 minutes
+  recovery restarts and decides again, the miss counted against any request.
+
+A confirmed app clears any install request it finds (`ota_health_confirm()`), so a request that
+outlived its install (a cut between writing it and restarting) never runs later over a release
+flashed since.
 
 WiFi comes before any download: with no saved network, recovery runs its WiFi-only setup portal first. It never runs it just to boot the app: a fresh install starts the app, whose combined setup asks for the WiFi network and the printer address (D4).
 
-**Reinstall** picks, in order: the last release recovery installed that the main app then
-confirmed (its signed-manifest entry is kept in NVS), unless that is the version that just failed;
-else the newest release on the saved channel, unless it is the version that failed; else the newest
-on `stable`. A channel's release is taken only at or above the floor, the newer of the last good
-and the failed version (see Threats). The version that just failed is retried once (a hash-checked rewrite repairs corrupt
+**Reinstall** picks, in order: the last good release (kept in NVS), unless that is the version
+that just failed or its install failed twice; else the newest release on the saved channel, unless
+it is the version that failed; else the newest on `stable`. A channel's release is taken only at or
+above the floor, the newest of the last good, the failed and recovery's own version (see Threats).
+Versions compare through `version::parse_version`, the updater's parser
+(`recovery::same_version`): the app reports `git describe` ("v1.2.0-beta.2"), a manifest the bare
+version.
+
+The last good release is the one recovery last installed, once the app that runs it asks for the
+next update (it handed off cleanly, so it confirmed). A release recovery did not install (one
+flashed over USB) is recorded the same way: recovery hashes the image in ota_0 and keeps its
+`helixscreen-esp32-ktouch-main-v<version>.bin` entry, which the mirror serves under the release's
+tag. A build between releases is not recorded; the mirror has no image for it. The version that just failed is retried once (a hash-checked rewrite repairs corrupt
 flash); after that recovery shows "Update failed. Reflash over USB" with the failed version and
 keeps retrying hourly.
 
@@ -117,7 +145,11 @@ table, board header and display driver:
   app's `WifiBackendEsp` reads and writes.
 - **Provisioning**: open SoftAP `HelixScreen-XXXX` (MAC-derived, like the main app's portal), an
   HTTP form at 192.168.4.1 that scans for networks and takes SSID and password, writes them to
-  `wifi`/`ssid`,`psk`, and tests the join; a failed join returns to the form with the error.
+  `wifi`/`ssid`,`psk`, and tests the join; a failed join returns to the form with the error. A DNS
+  catch-all answers every name with 192.168.4.1, so a phone opens the form on its own. The AP name,
+  the form-field decoding, the credential rules (SSID 1-32 bytes; password empty, 5 or 13 for WEP,
+  8-63, or 64 hex) and the DNS catch-all are shared with the main app's portal
+  (`components/recovery_handoff/portal_common.cpp`).
 - **Fetch**: plain HTTP from the same mirror the main app uses (`CONFIG_HELIX_OTA_MIRROR_URL`,
   `http://dl.helixscreen.org`), through `plain_tcp_transport` and `EspHttpSource`. Trust comes from
   the minisign-signed channel manifest (`release_signature::verify_channel_manifest`, the same keys)
@@ -187,12 +219,21 @@ can come over WiFi.
    version, and `OTA image confirmed valid` in the log.
 4. **Power cut mid-download**: pull power at about 50%. Expect recovery on the next boot to restart
    the download and finish.
-5. **Bad image falls back**: install a test build that aborts before `ota_health_confirm()`. Expect
-   one boot of it (the bootloader aborts a second start of a pending image), then recovery
-   reinstalling the previous good release.
+5. **Bad image falls back**: from a USB-flashed release, install a test build that aborts before
+   `ota_health_confirm()`. Expect one boot of it (the bootloader aborts a second start of a pending
+   image), then recovery reinstalling the USB-flashed release (its log says it recorded it before
+   the first install).
 6. **Recovery reinstall of the same version**: corrupt ota_0 (`esptool write_flash 0x1a0000` of 4 KB
    of zeros). Expect recovery to reinstall the same release.
 7. **Timing**: note the download and write time for an 11 MB-budget image (a full one is ~7 MB today).
+8. **Mirror down**: block `dl.helixscreen.org` at the router, then `ota <channel>`. Expect three
+   tries a minute apart, then the app starting again as it was.
+9. **Router slow to start**: power the router off, `ota <channel>`. Expect the WiFi setup screen;
+   power the router on and expect recovery to join it within about 3 minutes and install.
+10. **Captive portal**: with the setup screen up (step 9), join `HelixScreen-XXXX` from a phone and
+    expect the form to open without typing the address.
+11. **Heap**: note the `heap N free, M largest` figures from recovery's first log line, and again
+    after a manifest fetch; recovery has no PSRAM.
 
 ## Phases
 
@@ -207,7 +248,8 @@ Recovery talks to the network in two places: the download over plain HTTP, and t
 - **Who can reach it.** The download is outbound only; anyone on the LAN path (or the mirror) can
   answer it. The portal is an open SoftAP that exists only while recovery has no working network;
   anyone in WiFi range can open it then. It has no authentication, and none is possible on a
-  screen with no input: what it can do is set the network recovery joins.
+  screen with no input: what it can do is point recovery at a network of their choosing, from which
+  it still installs only signed releases at or above the floor.
 - **Tampering.** Every manifest must carry a valid minisign signature for its channel
   (`release_signature::verify_channel_manifest`, the main app's keys), and every image must match the
   manifest's sha256 and size before ota_0 becomes bootable. A forged image or manifest is refused.
@@ -219,15 +261,16 @@ Recovery talks to the network in two places: the download over plain HTTP, and t
   - The served release must also pass `select_release` against the version in ota_0 under the
     request's downgrade policy: older is refused unless the user confirmed a downgrade in the app.
   - An automatic reinstall takes an older release only from the last good record, whose sha256 is
-    pinned in NVS from a manifest that verified when it was installed. From a channel it takes only
-    a release at or above the floor, the newer of the last good and the failed version
-    (`recovery::choose_reinstall`). Recovery has no input, so there is no user-chosen reinstall of
+    pinned in NVS. From a channel it takes only a release at or above the floor: the newest of the
+    last good, the failed and recovery's own version (`recovery::choose_reinstall`). Recovery's own
+    version is the release last flashed over USB, so no replay goes below it. Recovery has no input, so there is no user-chosen reinstall of
     an older release on the device; that is a USB flash.
-  - Not covered: a board with no good record and no readable version in ota_0 (a USB-flashed app
-    whose image then broke) takes the newest release the channels serve, which a replay can make an
-    older signed one. The status screen shows the version it installs.
-- **Size and depth limits, before anything is written.** The manifest is read to at most 256 KB
-  and its signature to 1 KB, refused by declared length and again while reading. The image entry
+  - A stale request cannot fire later: the app clears any request once it confirms.
+- **Size and depth limits, before anything is written.** Recovery has no PSRAM, so it reads a
+  manifest of at most 64 KB (`ota::kMaxRecoveryManifestBytes`; `check-esp32-manifest.sh` holds
+  every release to it), only with a declared length, and only when the heap holds three times that
+  plus 32 KB; the buffer is reserved once. A larger reply is refused before it is read, so it
+  cannot exhaust the heap. The signature is read to at most 1 KB. The image entry
   must fit ota_0 (`Verdict::TooLarge`); the response must declare exactly the manifest's size
   (`require_declared_length`, `LengthMismatch`) before ota_0 is begun; a body running past it is
   `TooLong`. The portal's form body is at most 512 bytes; the SSID 32 and password 64 bytes; every
