@@ -15,7 +15,7 @@
 make t F='[tag]'               # build, then run ONE tag or case (the inner loop)
 make test                      # build tests only (does NOT run them)
 make unit-sweep                # build AND run the C++ unit suite, sharded (~50s)
-make full-test-run             # unit-sweep + bats shell suite (~2m) - the completion gate
+make full-test-run             # unit-sweep + bats shell suite (~2m) - local only, NOT a landing gate
 make land-gate                 # C++ in CI's 8-shard layout + bats + tests/ui + freshness - before landing
 ./build/bin/helix-tests "[tag]"  # one tag with NO dependency scan, 0.05-0.6s
 ```
@@ -171,7 +171,7 @@ Key the choice on the question you actually have, not on a phase of work:
 | Do my changed lines have detection? | `make mutate-diff MUTATE_ARGS="--base <origin/main before the series>"`, **once, when the series of work is done** | per hunk: one rebuild + that file's tests |
 | Did I break something elsewhere in C++? | `make unit-sweep` | ~50s idle, minutes loaded |
 | Will CI's unit job pass? | `make unit-sweep NPROCS=8`: CI runs 8 shards, split four apiece across two 4-core runners, so tests share a process with different neighbours than the local 96 | ~100s |
-| Am I finished - did I break anything, anywhere? | `make full-test-run` | ~2m, **once, at the end** |
+| Did I break anything elsewhere, C++ or bats, before handing in? | `make full-test-run` (skips tests/ui and CI's shard layout; the finish is `land-gate`) | ~2m |
 | **May this land on main?** - will CI go green on it | `make land-gate`: THE pre-landing gate (below) | prints its measured ETA at start, **once per landing** |
 | What does any of this actually cost? | `make dev-timing` | 5s, measured medians |
 
@@ -258,12 +258,12 @@ behavior, and says so in a one-line comment.
 ### A test case has a time budget
 
 A case runs in under 100 ms, or it is tagged `[slow]` with a comment saying why. The measure is
-the median of the timing ledger's sweeps on zeus when it is quiet, never a single run, a CI
-runner or a device. The fast tier
+the median of several runs on zeus when it is quiet (`./build/bin/helix-tests '<case>' --durations yes`),
+never a single run, a CI runner or a device. The fast tier
 runs on every landing, so a case over budget is paid on every change anyone makes. A case
 that goes over budget is fixed or tagged in the change that made it slow.
-`docs/devel/plans/2026-11-30-test-time-and-dev-flow.md` adds the per-case timing ledger that
-reports offenders.
+The per-case ledger that will report offenders is phase 3 of
+`docs/devel/plans/2026-11-30-test-time-and-dev-flow.md`, not built yet.
 
 ### Proving a test can fail
 
