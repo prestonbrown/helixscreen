@@ -1671,18 +1671,24 @@ void AmsBackendAfc::handle_status(const nlohmann::json& params) {
                     break;
                 }
             }
-            system_info_.filament_loaded = any_loaded;
-            // Only set current_slot as fallback when AFC state didn't provide
-            // an authoritative value (tool changers have ALL lanes loaded, so
-            // scanning for first loaded lane would pick the wrong one)
-            if (!current_slot_set_by_afc_state) {
-                system_info_.current_slot = any_loaded ? loaded_slot : -1;
-                spdlog::debug("[AMS AFC] Reconciliation: current_slot={} (from lane scan)",
-                              system_info_.current_slot);
-            } else {
-                spdlog::debug("[AMS AFC] Reconciliation: preserving current_slot={} (set by AFC "
-                              "state), scan found loaded_slot={}",
-                              system_info_.current_slot, loaded_slot);
+            // A machine with a carriage seats every lane in its own head, so the
+            // first LOADED lane says nothing about which head is mounted:
+            // apply_mount_state() alone decides current_slot and filament_loaded.
+            const bool carriage_machine = num_extruders_ > 1 || has_toolchanger_unit_locked() ||
+                                          system_info_.mount_state != MountState::UNKNOWN;
+            if (!carriage_machine) {
+                system_info_.filament_loaded = any_loaded;
+                // Only set current_slot as fallback when AFC state didn't provide
+                // an authoritative value.
+                if (!current_slot_set_by_afc_state) {
+                    const int scanned = any_loaded ? loaded_slot : -1;
+                    if (scanned != system_info_.current_slot) {
+                        spdlog::debug("[AMS AFC] Reconciliation: current_slot={} (from lane scan, "
+                                      "was {})",
+                                      scanned, system_info_.current_slot);
+                    }
+                    system_info_.current_slot = scanned;
+                }
             }
         }
 
@@ -1705,12 +1711,22 @@ void AmsBackendAfc::handle_status(const nlohmann::json& params) {
         // tool's lane_loaded updated current_slot (more authoritative than the
         // default tool_to_slot_map used by reconciliation below).
         int slot_before_extruder = system_info_.current_slot;
+        // The toolchanger block below runs after the extruders, so this frame's
+        // swap state is read from the frame itself. "error" says nothing about a
+        // swap, so the previous reading stands.
+        bool swap_in_flight = system_info_.mount_state == MountState::CHANGING;
+        if (params.contains("toolchanger") && params["toolchanger"].is_object()) {
+            if (auto st = ams::read_field<std::string>(params["toolchanger"], "status");
+                st && !st->empty() && *st != "error") {
+                swap_in_flight = *st == "changing";
+            }
+        }
         bool extruder_set_active_slot = false;
         if (!extruder_names_.empty()) {
             for (const auto& ext_name : extruder_names_) {
                 std::string key = "AFC_extruder " + ext_name;
                 if (params.contains(key) && params[key].is_object()) {
-                    parse_afc_extruder(ext_name, params[key]);
+                    parse_afc_extruder(ext_name, swap_in_flight, params[key]);
                     state_changed = true;
                 }
             }
@@ -1718,7 +1734,7 @@ void AmsBackendAfc::handle_status(const nlohmann::json& params) {
             // Backward compat: single extruder fallback
             if (params.contains("AFC_extruder extruder") &&
                 params["AFC_extruder extruder"].is_object()) {
-                parse_afc_extruder("extruder", params["AFC_extruder extruder"]);
+                parse_afc_extruder("extruder", swap_in_flight, params["AFC_extruder extruder"]);
                 state_changed = true;
             }
         }
@@ -1802,9 +1818,15 @@ void AmsBackendAfc::handle_status(const nlohmann::json& params) {
                 toolchanger_error_ = tc_status == "error";
             }
 
-            if (!tc_status.empty() && tc_status != "ready") {
+            // Only "changing" is a swap in flight. "uninitialized" and "initializing"
+            // follow every Klipper restart with the carriage in whatever state it
+            // was left, so they read the carriage like "ready" does. "error" says
+            // nothing about what is mounted, so the previous reading stands.
+            if (tc_status == "changing") {
                 system_info_.mount_state = MountState::CHANGING;
                 system_info_.mounted_tool = -1;
+            } else if (tc_status == "error") {
+                // keep mount_state and mounted_tool as they were
             } else if (system_info_.current_tool >= 0) {
                 system_info_.mount_state = MountState::MOUNTED;
                 system_info_.mounted_tool = system_info_.current_tool;
@@ -1829,8 +1851,11 @@ void AmsBackendAfc::handle_status(const nlohmann::json& params) {
         // Skip if AFC_extruder already set the slot for the active tool —
         // lane_loaded is more authoritative than the tool-to-slot map.
         // Uses the registry's live mapping (updated from lane "map" fields).
+        // current_tool is the outgoing tool until the swap lands, so no pass
+        // during one.
         if (!extruder_set_active_slot && !current_slot_set_by_afc_state &&
-            slots_.is_initialized() && system_info_.current_tool >= 0) {
+            system_info_.mount_state != MountState::CHANGING && slots_.is_initialized() &&
+            system_info_.current_tool >= 0) {
             int tool = system_info_.current_tool;
             int slot = slots_.slot_for_tool(tool);
             if (slot >= 0 && slot < slots_.slot_count()) {
@@ -3960,7 +3985,8 @@ void AmsBackendAfc::apply_buffer_health_to_units() {
     }
 }
 
-void AmsBackendAfc::parse_afc_extruder(const std::string& ext_name, const nlohmann::json& data) {
+void AmsBackendAfc::parse_afc_extruder(const std::string& ext_name, bool swap_in_flight,
+                                       const nlohmann::json& data) {
     // Parse AFC_extruder object for toolhead sensors
     // {
     //   "tool_start_status": true,   // Toolhead entry sensor
@@ -4046,6 +4072,10 @@ void AmsBackendAfc::parse_afc_extruder(const std::string& ext_name, const nlohma
                 if (ext_tool < 0) {
                     spdlog::trace("[AMS AFC] Extruder {}: lane_loaded={} ignored (tool number "
                                   "unresolved)",
+                                  ext_name, lane);
+                } else if (swap_in_flight) {
+                    // Mid-swap no head is on the carriage yet, so no lane is current.
+                    spdlog::trace("[AMS AFC] Extruder {}: lane_loaded={} ignored (swap in flight)",
                                   ext_name, lane);
                 } else if (system_info_.current_slot < 0 || is_active_tool) {
                     current_lane_name_ = lane;
