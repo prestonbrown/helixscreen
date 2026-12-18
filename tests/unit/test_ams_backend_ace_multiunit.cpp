@@ -584,6 +584,20 @@ TEST_CASE_METHOD(UnitsFixture, "ACE tool change finds the driver's tool",
     CHECK(helper.captured_gcodes.back() == "ACE_CHANGE_TOOL TOOL=11");
 }
 
+TEST_CASE_METHOD(UnitsFixture, "ACE refuses a tool no slot carries",
+                 "[ams][ace][multiunit][acepro]") {
+    // Slot 5 exists, but it carries tool 11: tool 5 names no slot at all.
+    start(2, -1, 1, [](json& status) {
+        for (int i = 0; i < 4; ++i) {
+            status["ace_instance_1"]["slots"][static_cast<size_t>(i)]["tool"] = 10 + i;
+        }
+    });
+    helper.set_running(true);
+    helper.captured_gcodes.clear();
+    CHECK_FALSE(helper.change_tool(5).success());
+    CHECK(helper.captured_gcodes.empty());
+}
+
 TEST_CASE_METHOD(UnitsFixture, "ACE load from here ends with its ack or its error",
                  "[ams][ace][multiunit][acepro]") {
     start(2, -1);

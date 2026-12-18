@@ -512,6 +512,21 @@ TEST_CASE("ACE parse_info_response: valid response", "[ams][ace][parse]") {
     REQUIRE(info.units[0].slots.size() == 4);
 }
 
+TEST_CASE("ACE parse_info_response: a repeat keeps the slots it already knows",
+          "[ams][ace][parse]") {
+    AmsBackendAceTestHelper helper;
+    helper.test_parse_info_response(json{{"slot_count", 4}});
+    helper.test_parse_slots_response(json{
+        {"slots",
+         {{{"index", 0}, {"color", "#FF0000"}, {"material", "PLA"}, {"status", "available"}}}}});
+    REQUIRE(helper.get_test_system_info().units[0].slots[0].status == SlotStatus::AVAILABLE);
+
+    helper.test_parse_info_response(json{{"slot_count", 4}});
+    const auto info = helper.get_test_system_info();
+    CHECK(info.units[0].slots[0].status == SlotStatus::AVAILABLE);
+    CHECK(info.units[0].slots[1].status == SlotStatus::UNKNOWN);
+}
+
 // Status Response Parsing Tests
 
 TEST_CASE("ACE parse_status_response: loaded slot", "[ams][ace][parse]") {
