@@ -16,8 +16,9 @@ namespace helix::recovery_install {
 /// Reads @p channel's signed manifest and selects its release for this board's single-slot
 /// layout, as the HelixScreen app does: against @p installed_version under @p policy. A reinstall
 /// passes "0.0.0" and AllowConfirmed to learn what each channel serves, and
-/// recovery::choose_reinstall() refuses a release below the last good or failed one. Nothing, with
-/// @p error, when the manifest or its signature could not be fetched.
+/// recovery::choose_reinstall() refuses a release below its floor. The manifest is read only
+/// when it is at most ota::kMaxRecoveryManifestBytes and the heap can hold it while it is parsed.
+/// Nothing, with @p error, when the manifest or its signature could not be fetched.
 std::optional<ota::Selection> select_from_channel(const std::string& channel,
                                                   const std::string& installed_version,
                                                   ota::DowngradePolicy policy, std::string& error);
@@ -35,6 +36,15 @@ std::optional<recovery::InstallRecord> installed_record();
 std::optional<recovery::InstallRecord> good_record();
 /// Marks the installed record good: the app now in ota_0 is that release and confirmed itself.
 void promote_installed();
+/// Records the app in ota_0, which recovery did not install, as the last good release: its
+/// image is hashed where it lies. False when it is no published release or does not verify.
+bool record_running(const std::string& running_version);
+/// Failed installs of the good record since it was recorded.
+int good_failures();
+void note_good_failure();
+
+/// An install began writing ota_0 and has not finished, so the app there is not whole.
+bool slot_written();
 
 /// How many times @p version has been reinstalled after failing to start.
 int retries_for(const std::string& version);

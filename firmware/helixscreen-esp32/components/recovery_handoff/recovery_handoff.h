@@ -9,12 +9,27 @@
 // another release.
 
 #include "esp_partition.h"
+#include "nvs.h"
 
 #include <cstdint>
 #include <optional>
 #include <string>
 
 namespace helix::esp::handoff {
+
+/// The manifest entry both apps read: `assets.esp32-ktouch.main`.
+inline constexpr const char* kBoardKey = "esp32-ktouch";
+inline constexpr const char* kImageKey = "main";
+
+/// The network the HelixScreen app saved (WifiBackendEsp, the provisioning portal) and recovery
+/// joins.
+inline constexpr char kWifiNamespace[] = "wifi";
+inline constexpr char kWifiKeySsid[] = "ssid";
+inline constexpr char kWifiKeyPsk[] = "psk";
+
+/// Reads string @p key from the open @p handle into @p out, which is untouched unless this
+/// returns ESP_OK.
+esp_err_t nvs_read_string(nvs_handle_t handle, const char* key, std::string& out);
 
 struct Request {
     std::string channel; ///< "stable", "beta" or "dev"
@@ -35,9 +50,14 @@ const esp_partition_t* app_partition();
 bool single_slot_layout();
 
 /// Stores @p request and the channel it names (the one a later reinstall asks first).
+/// A new request starts with no failures counted.
 bool write_request(const Request& request);
 std::optional<Request> read_request();
 void clear_request();
+
+/// Failed attempts at the current request (recovery::kRequestAttempts drops it).
+int request_failures();
+void note_request_failure();
 
 /// The channel the last request named, or empty.
 std::string saved_channel();

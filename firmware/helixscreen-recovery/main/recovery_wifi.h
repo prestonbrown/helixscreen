@@ -29,8 +29,11 @@ struct PortalStatus {
 };
 
 /// Opens access point "HelixScreen-XXXX" with a form at http://192.168.4.1 that takes a network
-/// and password. Each submission is tried as a station join; the first that joins is saved to NVS
-/// and the portal closes. Blocks until then. @p show is called whenever the status changes.
-void run_portal(const std::function<void(const PortalStatus&)>& show);
+/// and password, and answers every DNS name with that address so a phone opens the form itself.
+/// Each submission is tried as a station join; the first that joins is saved to NVS. Every
+/// @p saved_retry_ms the saved network, if any, is tried as well. True once a network is joined;
+/// false after @p timeout_ms with none. @p show is called whenever the status changes.
+bool run_portal(const std::function<void(const PortalStatus&)>& show, int timeout_ms,
+                int saved_retry_ms);
 
 } // namespace helix::recovery_wifi

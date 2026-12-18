@@ -22,8 +22,10 @@ CONFIG_ESP_HTTP_CLIENT_ENABLE_HTTPS=n
 CONFIG_ESP_PHY_REDUCE_TX_POWER=y
 # The panel's refill runs with the cache off while flash is written (main/recovery_display.c).
 CONFIG_LCD_RGB_ISR_IRAM_SAFE=y
-# Verifying an 11 MB slot's image hashes it in one call.
+# Verifying an 11 MB slot's image hashes it in one call. A hang resets the board instead of
+# leaving it stuck; main/recovery_main.cpp counts those resets and boots an intact app after a few.
 CONFIG_ESP_TASK_WDT_TIMEOUT_S=15
+CONFIG_ESP_TASK_WDT_PANIC=y
 CONFIG_ESP_ERR_TO_NAME_LOOKUP=n
 CONFIG_ESP_PANIC_HANDLER_IRAM=y
 CONFIG_HTTPD_MAX_REQ_HDR_LEN=1024

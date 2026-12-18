@@ -47,6 +47,7 @@
 #include "nvs.h"
 #include "nvs_flash.h"
 #include "nvs_init.h"
+#include "recovery_handoff.h"
 #include "sdkconfig.h"
 #include "wall_clock_esp.h"
 #include "wifi_ap_steering.h"
@@ -67,9 +68,10 @@
 
 namespace {
 
-constexpr char kNvsNamespace[] = "wifi";
-constexpr char kNvsKeySsid[] = "ssid";
-constexpr char kNvsKeyPsk[] = "psk";
+using helix::esp::handoff::nvs_read_string;
+constexpr const char* kNvsNamespace = helix::esp::handoff::kWifiNamespace;
+constexpr const char* kNvsKeySsid = helix::esp::handoff::kWifiKeySsid;
+constexpr const char* kNvsKeyPsk = helix::esp::handoff::kWifiKeyPsk;
 // Access points steering abandoned (helix::ApAvoidRecord). A namespace of its
 // own keeps "wifi" written only by the credential paths.
 constexpr char kNvsApNamespace[] = "wifi_ap";
@@ -155,22 +157,6 @@ void auth_mode_to_security(wifi_auth_mode_t mode, bool& secured, std::string& ty
         type = "Unknown";
         break;
     }
-}
-
-// Best-effort NVS string read. Returns ESP_ERR_NVS_NOT_FOUND if the key was
-// never written (distinguishes "never seeded" from "seeded empty").
-esp_err_t nvs_read_string(nvs_handle_t h, const char* key, std::string& out) {
-    size_t len = 0;
-    esp_err_t err = nvs_get_str(h, key, nullptr, &len);
-    if (err != ESP_OK) {
-        return err;
-    }
-    std::vector<char> buf(len);
-    err = nvs_get_str(h, key, buf.data(), &len);
-    if (err == ESP_OK) {
-        out.assign(buf.data());
-    }
-    return err;
 }
 
 } // namespace

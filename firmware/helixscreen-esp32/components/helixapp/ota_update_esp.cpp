@@ -36,10 +36,10 @@ namespace {
 
 using namespace helix::ota;
 
-// The release manifests list this board's images under this key, and the single-slot layout's app
-// image under `main` (an `app` image is built for the two-slot layout).
-constexpr const char* kBoardKey = "esp32-ktouch";
-constexpr const char* kImageKey = "main";
+// The manifest entry is the one recovery installs from (recovery_handoff.h): `main`, the
+// single-slot layout's image (an `app` image is built for the two-slot layout).
+using helix::esp::handoff::kBoardKey;
+using helix::esp::handoff::kImageKey;
 constexpr const char* kChannels[] = {"stable", "beta", "dev"};
 
 // The worker parses the manifest and writes NVS. Flash writes disable the cache, so its stack

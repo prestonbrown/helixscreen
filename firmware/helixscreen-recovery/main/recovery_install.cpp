@@ -1,15 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "recovery_install.h"
 
+#include "esp_heap_caps.h"
 #include "esp_http_image_source.h"
+#include "esp_image_format.h"
 #include "esp_log.h"
 #include "esp_ota_ops.h"
 #include "nvs.h"
 #include "recovery_handoff.h"
 #include "sdkconfig.h"
 #include "system/release_signature.h"
+#include "system/sha256_util.h"
 #include "trusted_release_keys.h"
 
+#include <algorithm>
 #include <memory>
 #include <vector>
 
@@ -19,26 +23,45 @@ namespace {
 
 const char* const kTag = "recovery_install";
 
-constexpr const char* kBoardKey = "esp32-ktouch";
-constexpr const char* kImageKey = "main";
+using esp::handoff::kBoardKey;
+using esp::handoff::kImageKey;
 constexpr std::size_t kChunkBytes = 4096;
+// A manifest is parsed in internal RAM: its text, a JSON tree about as large again, and slack.
+// A read that would leave less than this much free per byte, plus kHeapFloor, is refused before
+// it starts, so a large reply from the network cannot exhaust the heap.
+constexpr std::size_t kParseBytesPerByte = 3;
+constexpr std::size_t kHeapFloor = 32 * 1024;
 
 constexpr char kNamespace[] = "recovery";
 constexpr char kKeyInstalled[] = "installed";
 constexpr char kKeyGood[] = "good";
 constexpr char kKeyRetryVersion[] = "retry_ver";
 constexpr char kKeyRetries[] = "retries";
+constexpr char kKeyWritten[] = "written";
+constexpr char kKeyGoodFailures[] = "good_fail";
 
 bool fetch_small(const std::string& url, std::size_t cap, std::string& body, std::string& error) {
     esp::EspHttpSource source;
     std::int64_t length = -1;
     if (!source.open(url, length, error))
         return false;
+    // The mirror always declares a length; reading an undeclared one could not be sized first.
+    if (length < 0) {
+        error = url + " declared no length";
+        return false;
+    }
     if (length > static_cast<std::int64_t>(cap)) {
         error = url + " is larger than " + std::to_string(cap) + " bytes";
         return false;
     }
+    const std::size_t want = static_cast<std::size_t>(length);
+    if (heap_caps_get_free_size(MALLOC_CAP_8BIT) < want * kParseBytesPerByte + kHeapFloor ||
+        heap_caps_get_largest_free_block(MALLOC_CAP_8BIT) <= want) {
+        error = "not enough memory to read " + url;
+        return false;
+    }
     body.clear();
+    body.reserve(want);
     char buf[1024];
     while (true) {
         const int n = source.read(reinterpret_cast<std::uint8_t*>(buf), sizeof(buf));
@@ -48,12 +71,43 @@ bool fetch_small(const std::string& url, std::size_t cap, std::string& body, std
         }
         if (n == 0)
             return true;
-        if (body.size() + static_cast<std::size_t>(n) > cap) {
-            error = url + " is larger than " + std::to_string(cap) + " bytes";
+        if (body.size() + static_cast<std::size_t>(n) > want) {
+            error = url + " is longer than " + std::to_string(want) + " bytes";
             return false;
         }
         body.append(buf, static_cast<std::size_t>(n));
     }
+}
+
+void set_flag(const char* key, bool on) {
+    nvs_handle_t h;
+    if (nvs_open(kNamespace, NVS_READWRITE, &h) != ESP_OK)
+        return;
+    if (on)
+        nvs_set_u8(h, key, 1);
+    else
+        nvs_erase_key(h, key);
+    nvs_commit(h);
+    nvs_close(h);
+}
+
+uint8_t read_u8(const char* key) {
+    nvs_handle_t h;
+    uint8_t n = 0;
+    if (nvs_open(kNamespace, NVS_READONLY, &h) == ESP_OK) {
+        nvs_get_u8(h, key, &n);
+        nvs_close(h);
+    }
+    return n;
+}
+
+void write_u8(const char* key, int n) {
+    nvs_handle_t h;
+    if (nvs_open(kNamespace, NVS_READWRITE, &h) != ESP_OK)
+        return;
+    nvs_set_u8(h, key, static_cast<uint8_t>(n > 255 ? 255 : n));
+    nvs_commit(h);
+    nvs_close(h);
 }
 
 class AppSlot final : public ota::SlotWriter {
@@ -93,6 +147,8 @@ class AppSlot final : public ota::SlotWriter {
             error = std::string("esp_ota_end: ") + esp_err_to_name(err);
             return false;
         }
+        // ota_0 holds a whole image again, one that hashed right and verifies.
+        set_flag(kKeyWritten, false);
         return true;
     }
 
@@ -121,14 +177,7 @@ bool read_string(const char* key, std::string& out) {
     nvs_handle_t h;
     if (nvs_open(kNamespace, NVS_READONLY, &h) != ESP_OK)
         return false;
-    size_t len = 0;
-    bool ok = nvs_get_str(h, key, nullptr, &len) == ESP_OK && len > 0;
-    if (ok) {
-        std::vector<char> buf(len);
-        ok = nvs_get_str(h, key, buf.data(), &len) == ESP_OK;
-        if (ok)
-            out.assign(buf.data());
-    }
+    const bool ok = esp::handoff::nvs_read_string(h, key, out) == ESP_OK && !out.empty();
     nvs_close(h);
     return ok;
 }
@@ -161,7 +210,7 @@ std::optional<ota::Selection> select_from_channel(const std::string& channel,
     }
     const std::string url = ota::channel_manifest_url(CONFIG_HELIX_OTA_MIRROR_URL, channel);
     std::string manifest, signature;
-    if (!fetch_small(url, ota::kMaxManifestBytes, manifest, error) ||
+    if (!fetch_small(url, ota::kMaxRecoveryManifestBytes, manifest, error) ||
         !fetch_small(url + ".minisig", ota::kMaxSignatureBytes, signature, error)) {
         return std::nullopt;
     }
@@ -197,6 +246,8 @@ bool install(const ota::Release& release, const std::function<void(int)>& progre
     const ota::ApplyOptions options = [&] {
         ota::ApplyOptions o;
         o.require_declared_length = true;
+        // From the first erase until finish() the app in ota_0 is not the one that was there.
+        o.before_begin = [] { set_flag(kKeyWritten, true); };
         return o;
     }();
     esp::EspHttpSource source;
@@ -244,32 +295,63 @@ std::optional<recovery::InstallRecord> good_record() {
 
 void promote_installed() {
     std::string text;
-    if (read_string(kKeyInstalled, text))
+    if (read_string(kKeyInstalled, text)) {
         write_string(kKeyGood, text);
+        write_u8(kKeyGoodFailures, 0);
+    }
+}
+
+bool record_running(const std::string& running_version) {
+    const esp_partition_t* app = esp::handoff::app_partition();
+    if (!app)
+        return false;
+    const esp_partition_pos_t pos = {app->address, app->size};
+    esp_image_metadata_t data = {};
+    if (esp_image_verify(ESP_IMAGE_VERIFY_SILENT, &pos, &data) != ESP_OK)
+        return false;
+    Sha256Hasher hasher;
+    std::unique_ptr<std::uint8_t[]> buf(new std::uint8_t[kChunkBytes]);
+    for (std::uint32_t off = 0; off < data.image_len;) {
+        const std::uint32_t n = std::min<std::uint32_t>(kChunkBytes, data.image_len - off);
+        if (esp_partition_read(app, off, buf.get(), n) != ESP_OK)
+            return false;
+        hasher.update(buf.get(), n);
+        off += n;
+    }
+    const auto record =
+        recovery::record_for_running(running_version, hasher.hex_digest(), data.image_len);
+    if (!record)
+        return false;
+    ESP_LOGI(kTag, "recorded the running app %s (%lu bytes) as the last good release",
+             record->version.c_str(), static_cast<unsigned long>(data.image_len));
+    write_string(kKeyGood, recovery::encode_record(*record));
+    write_u8(kKeyGoodFailures, 0);
+    return true;
+}
+
+int good_failures() {
+    return read_u8(kKeyGoodFailures);
+}
+
+void note_good_failure() {
+    write_u8(kKeyGoodFailures, good_failures() + 1);
+}
+
+bool slot_written() {
+    return read_u8(kKeyWritten) != 0;
 }
 
 int retries_for(const std::string& version) {
     std::string v;
-    if (!read_string(kKeyRetryVersion, v) || v != version)
+    if (!read_string(kKeyRetryVersion, v) || !recovery::same_version(v, version))
         return 0;
-    nvs_handle_t h;
-    uint8_t n = 0;
-    if (nvs_open(kNamespace, NVS_READONLY, &h) == ESP_OK) {
-        nvs_get_u8(h, kKeyRetries, &n);
-        nvs_close(h);
-    }
-    return n;
+    return read_u8(kKeyRetries);
 }
 
 void note_retry(const std::string& version) {
     const int n = retries_for(version) + 1;
     write_string(kKeyRetryVersion, version);
-    nvs_handle_t h;
-    if (nvs_open(kNamespace, NVS_READWRITE, &h) == ESP_OK) {
-        nvs_set_u8(h, kKeyRetries, static_cast<uint8_t>(n > 255 ? 255 : n));
-        nvs_commit(h);
-        nvs_close(h);
-    }
+    write_u8(kKeyRetries, n);
 }
 
 void clear_retries() {

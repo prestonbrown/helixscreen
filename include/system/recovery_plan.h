@@ -27,12 +27,27 @@ enum class SlotState {
     Aborted, ///< a start that never confirmed
 };
 
+/// Failed attempts at one install request before recovery drops it: an intact app is booted
+/// again, a damaged one reinstalled.
+inline constexpr int kRequestAttempts = 3;
+/// Recovery's own crash restarts in a row before it boots an intact app without doing anything.
+inline constexpr int kCrashLimit = 3;
+/// Failed installs of the last good release before a reinstall stops offering it.
+inline constexpr int kGoodRecordAttempts = 2;
+
 struct BootFacts {
     bool request_present = false; ///< the main app asked for an install
+    int request_failures = 0;     ///< failed attempts at the current request
+    bool slot_written = false;    ///< an install began writing ota_0 and did not finish
     bool image_verifies = false;  ///< ota_0 holds an app image that passes esp_image_verify
     SlotState state = SlotState::NoEntry;
     bool wifi_saved = false; ///< NVS holds a network to join
+    int crashes = 0;         ///< recovery's own crash restarts in a row
 };
+
+/// ota_0 holds the app it held before recovery started: a whole image, no failed start, and no
+/// install has begun writing over it.
+bool slot_intact(const BootFacts& facts);
 
 enum class Action {
     InstallRequested, ///< install the release the main app asked for
@@ -45,9 +60,22 @@ struct Plan {
     /// Run the WiFi setup portal before anything else: there is a download to make and no network
     /// to make it on. Never when booting the app, which has its own setup.
     bool provision_first = false;
+    /// Clear the install request: it failed kRequestAttempts times.
+    bool drop_request = false;
 };
 
 Plan plan(const BootFacts& facts);
+
+/// Whether two version strings name the same release. An app's own version is `git describe`
+/// ("v1.2.0-beta.2") and a manifest's is bare ("1.2.0-beta.2"); both parse through
+/// version::parse_version, the updater's own parser. Strings that do not parse match only byte
+/// for byte.
+bool same_version(std::string_view a, std::string_view b);
+
+/// The published release an app's own version names: "1.2.0-beta.2" for "v1.2.0-beta.2". None
+/// for a build between releases ("v1.2.0-beta.2-5-gabc1234"), a dirty tree, or a version that
+/// does not parse: the mirror has no image for those.
+std::optional<std::string> release_version(std::string_view app_version);
 
 /// A release recovery installed: enough to install it again without its manifest, whose sha256
 /// and size were checked against a signed manifest when it was first installed.
@@ -56,6 +84,26 @@ struct InstallRecord {
     std::string tag;     ///< "v1.2.0"
     ota::ImageEntry image;
 };
+
+/// A record for a running app recovery did not install (one flashed over USB), so a failed update
+/// can return to it: the mirror keeps every release's image under its tag. @p sha256 and @p size
+/// are the image in ota_0. None when @p app_version is not a published release.
+std::optional<InstallRecord> record_for_running(std::string_view app_version, std::string sha256,
+                                                std::uint64_t size);
+
+/// What becomes of the good record when the app that is running asks for an install.
+enum class GoodUpdate {
+    Keep,             ///< the good record stands
+    PromoteInstalled, ///< the release recovery installed is running and confirmed: it is good
+    RecordRunning,    ///< a release recovery did not install is running: record it
+                      ///< (record_for_running)
+};
+
+/// The app in ota_0 is @p running_version. Only an app that handed off cleanly is vouched for:
+/// its image intact and otadata blank (the handoff) or VALID. A start that failed is never good.
+GoodUpdate good_update(const BootFacts& facts, std::string_view running_version,
+                       const std::optional<InstallRecord>& installed,
+                       const std::optional<InstallRecord>& good);
 
 /// One line per field; empty when @p record has no version.
 std::string encode_record(const InstallRecord& record);
@@ -79,18 +127,26 @@ struct ReinstallChoice {
     std::string channel;
 };
 
-/// What to install after @p failed_version failed to start (empty when ota_0 holds no image).
-/// A known-good release other than the failed one comes first, then the first channel in
-/// @p heads serving another version. With nothing else to offer, the failed version itself is
-/// installed once more (a hash-checked rewrite repairs flash that went bad), and only while
-/// @p same_version_retries is 0.
+struct ReinstallFacts {
+    std::optional<InstallRecord> good;
+    int good_failures = 0;      ///< failed installs of @p good since it was recorded
+    std::string failed_version; ///< the version in ota_0 that failed to start; empty when none
+    std::string floor_version;  ///< recovery's own version: a channel release below it is refused
+    std::vector<ChannelHead> heads;
+    int same_version_retries = 0; ///< reinstalls of failed_version so far
+};
+
+/// What to install after the version in ota_0 failed to start, or when ota_0 holds no image.
+/// The good record comes first unless it is the version that failed or its install failed
+/// kGoodRecordAttempts times, then the first channel serving another version. With nothing else
+/// to offer, the failed version itself is installed once more (a hash-checked rewrite repairs
+/// flash that went bad), and only while same_version_retries is 0.
 ///
-/// A channel's release is taken only at or above the floor: the newer of @p good's version and
-/// @p failed_version, where each parses. Over plain HTTP a replayed old manifest still verifies,
-/// so an older release comes back only from @p good, whose sha256 is pinned in NVS.
-ReinstallChoice choose_reinstall(const std::optional<InstallRecord>& good,
-                                 std::string_view failed_version,
-                                 const std::vector<ChannelHead>& heads, int same_version_retries);
+/// A channel's release is taken only at or above the floor: the newest of the good record's
+/// version, the failed version and floor_version, where each parses. Over plain HTTP a replayed
+/// old manifest still verifies, so an older release comes back only from the good record, whose
+/// sha256 is pinned in NVS.
+ReinstallChoice choose_reinstall(const ReinstallFacts& facts);
 
 /// Whether @p served, from a manifest that verified, is exactly the image the HelixScreen app
 /// asked for: @p version, with @p sha256 and @p size. Anything else served in its place (a

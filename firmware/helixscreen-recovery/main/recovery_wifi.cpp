@@ -4,18 +4,19 @@
 #include "esp_event.h"
 #include "esp_http_server.h"
 #include "esp_log.h"
-#include "esp_mac.h"
 #include "esp_netif.h"
+#include "esp_timer.h"
 #include "esp_wifi.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/event_groups.h"
 #include "freertos/semphr.h"
+#include "lwip/sockets.h"
 #include "nvs.h"
+#include "portal_common.h"
+#include "recovery_handoff.h"
 
 #include <algorithm>
-#include <cctype>
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
 #include <mutex>
 #include <vector>
@@ -26,9 +27,10 @@ namespace {
 
 const char* const kTag = "recovery_wifi";
 
-constexpr char kNamespace[] = "wifi";
-constexpr char kKeySsid[] = "ssid";
-constexpr char kKeyPsk[] = "psk";
+using esp::handoff::kWifiKeyPsk;
+using esp::handoff::kWifiKeySsid;
+using esp::handoff::kWifiNamespace;
+using esp::handoff::nvs_read_string;
 
 constexpr EventBits_t kGotIp = BIT0;
 constexpr EventBits_t kFailed = BIT1;
@@ -36,8 +38,13 @@ constexpr EventBits_t kFailed = BIT1;
 // The form's body: an SSID (32) and a password (64), URL-encoded at most three bytes a character.
 constexpr int kMaxFormBody = 512;
 constexpr int kScanMax = 16;
+// How long a submitted network gets to join.
+constexpr int kFormJoinTimeoutMs = 20000;
+// The DNS catch-all's read timeout: how often the portal loop looks at the form and the clock.
+constexpr int kDnsPollMs = 200;
 
 EventGroupHandle_t s_events;
+esp_netif_t* s_ap_netif = nullptr;
 uint8_t s_last_reason = 0;
 
 // Written by the HTTP server task, taken by run_portal().
@@ -49,42 +56,36 @@ std::vector<std::string> s_scanned;
 
 void on_event(void*, esp_event_base_t base, int32_t id, void* data) {
     if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
-        s_last_reason = static_cast<const wifi_event_sta_disconnected_t*>(data)->reason;
+        const uint8_t reason = static_cast<const wifi_event_sta_disconnected_t*>(data)->reason;
+        // Our own esp_wifi_disconnect() before a join reports ASSOC_LEAVE, and may do so after
+        // the join has cleared the bits: it says nothing about the network being joined.
+        if (reason == WIFI_REASON_ASSOC_LEAVE)
+            return;
+        s_last_reason = reason;
         xEventGroupSetBits(s_events, kFailed);
     } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
         xEventGroupSetBits(s_events, kGotIp);
     }
 }
 
-bool read_string(nvs_handle_t h, const char* key, std::string& out) {
-    size_t len = 0;
-    if (nvs_get_str(h, key, nullptr, &len) != ESP_OK || len == 0)
-        return false;
-    std::vector<char> buf(len);
-    if (nvs_get_str(h, key, buf.data(), &len) != ESP_OK)
-        return false;
-    out.assign(buf.data());
-    return true;
-}
-
 bool read_saved(std::string& ssid, std::string& psk) {
     nvs_handle_t h;
-    if (nvs_open(kNamespace, NVS_READONLY, &h) != ESP_OK)
+    if (nvs_open(kWifiNamespace, NVS_READONLY, &h) != ESP_OK)
         return false;
-    const bool ok = read_string(h, kKeySsid, ssid) && !ssid.empty();
+    const bool ok = nvs_read_string(h, kWifiKeySsid, ssid) == ESP_OK && !ssid.empty();
     if (ok)
-        read_string(h, kKeyPsk, psk);
+        nvs_read_string(h, kWifiKeyPsk, psk);
     nvs_close(h);
     return ok;
 }
 
 bool write_saved(const std::string& ssid, const std::string& psk) {
     nvs_handle_t h;
-    if (nvs_open(kNamespace, NVS_READWRITE, &h) != ESP_OK)
+    if (nvs_open(kWifiNamespace, NVS_READWRITE, &h) != ESP_OK)
         return false;
-    esp_err_t err = nvs_set_str(h, kKeySsid, ssid.c_str());
+    esp_err_t err = nvs_set_str(h, kWifiKeySsid, ssid.c_str());
     if (err == ESP_OK)
-        err = nvs_set_str(h, kKeyPsk, psk.c_str());
+        err = nvs_set_str(h, kWifiKeyPsk, psk.c_str());
     if (err == ESP_OK)
         err = nvs_commit(h);
     nvs_close(h);
@@ -92,8 +93,8 @@ bool write_saved(const std::string& ssid, const std::string& psk) {
 }
 
 bool join(const std::string& ssid, const std::string& psk, int timeout_ms, std::string& error) {
-    if (ssid.empty() || ssid.size() > 32 || psk.size() > 64) {
-        error = "that network name or password is too long";
+    if (const char* why = esp::portal::credentials_error(ssid, psk)) {
+        error = why;
         return false;
     }
     wifi_config_t cfg = {};
@@ -148,23 +149,6 @@ std::string html_escape(const std::string& s) {
     return out;
 }
 
-std::string url_decode(const char* in) {
-    std::string out;
-    for (const char* p = in; *p; ++p) {
-        if (*p == '+') {
-            out += ' ';
-        } else if (*p == '%' && std::isxdigit(static_cast<unsigned char>(p[1])) &&
-                   std::isxdigit(static_cast<unsigned char>(p[2]))) {
-            const char hex[3] = {p[1], p[2], 0};
-            out += static_cast<char>(std::strtol(hex, nullptr, 16));
-            p += 2;
-        } else {
-            out += *p;
-        }
-    }
-    return out;
-}
-
 std::string form_page() {
     std::lock_guard<std::mutex> lock(s_form_mutex);
     std::string page =
@@ -204,13 +188,16 @@ esp_err_t on_save(httpd_req_t* req) {
         got += n;
     }
     body[got] = '\0';
-    char ssid[3 * 32 + 1] = {}, psk[3 * 64 + 1] = {};
-    httpd_query_key_value(body, "ssid", ssid, sizeof(ssid));
-    httpd_query_key_value(body, "psk", psk, sizeof(psk));
-    const std::string s = url_decode(ssid), p = url_decode(psk);
-    if (s.empty() || s.size() > 32 || p.size() > 64 || (!p.empty() && p.size() < 8)) {
-        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST,
-                            "A network name of 1-32 characters and a password of 8-64");
+    const std::string fields(body, static_cast<std::size_t>(got));
+    std::string s, p;
+    // The form always sends both fields; one missing, cut short or holding a control character
+    // is refused rather than read as empty.
+    const char* why = !esp::portal::extract_field(fields, "ssid", s) ||
+                              !esp::portal::extract_field(fields, "psk", p)
+                          ? "The network name or password is not valid."
+                          : esp::portal::credentials_error(s, p);
+    if (why) {
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, why);
         return ESP_FAIL;
     }
     {
@@ -251,7 +238,7 @@ void init() {
     ESP_ERROR_CHECK(esp_netif_init());
     ESP_ERROR_CHECK(esp_event_loop_create_default());
     esp_netif_create_default_wifi_sta();
-    esp_netif_create_default_wifi_ap();
+    s_ap_netif = esp_netif_create_default_wifi_ap();
     wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
     ESP_ERROR_CHECK(esp_wifi_init(&cfg));
     // The app keeps the credentials in its own NVS keys; the driver keeps none of its own.
@@ -276,17 +263,14 @@ bool connect_saved(int timeout_ms, std::string& error) {
     return join(ssid, psk, timeout_ms, error);
 }
 
-void run_portal(const std::function<void(const PortalStatus&)>& show) {
-    uint8_t mac[6] = {};
-    esp_read_mac(mac, ESP_MAC_WIFI_SOFTAP);
-    char ap_ssid[24];
-    std::snprintf(ap_ssid, sizeof(ap_ssid), "HelixScreen-%02X%02X", mac[4], mac[5]);
-
+bool run_portal(const std::function<void(const PortalStatus&)>& show, int timeout_ms,
+                int saved_retry_ms) {
+    const std::string ap_ssid = esp::portal::ap_ssid();
     esp_wifi_set_mode(WIFI_MODE_APSTA);
     scan();
     wifi_config_t ap = {};
-    std::memcpy(ap.ap.ssid, ap_ssid, std::strlen(ap_ssid));
-    ap.ap.ssid_len = static_cast<uint8_t>(std::strlen(ap_ssid));
+    std::memcpy(ap.ap.ssid, ap_ssid.data(), ap_ssid.size());
+    ap.ap.ssid_len = static_cast<uint8_t>(ap_ssid.size());
     ap.ap.channel = 1;
     ap.ap.max_connection = 2;
     ap.ap.authmode = WIFI_AUTH_OPEN;
@@ -301,6 +285,7 @@ void run_portal(const std::function<void(const PortalStatus&)>& show) {
         save.method = HTTP_POST;
         save.handler = on_save;
         httpd_register_uri_handler(server, &save);
+        // Every other GET, the phones' captive-portal probes included, gets the form.
         httpd_uri_t root = {};
         root.uri = "/*";
         root.method = HTTP_GET;
@@ -309,10 +294,16 @@ void run_portal(const std::function<void(const PortalStatus&)>& show) {
     } else {
         ESP_LOGE(kTag, "httpd_start failed");
     }
+    const int dns = esp::portal::open_dns_socket(kDnsPollMs);
+    esp_netif_ip_info_t ip = {};
+    esp_netif_get_ip_info(s_ap_netif, &ip);
 
     PortalStatus status{ap_ssid, "http://192.168.4.1", {}};
     show(status);
-    while (true) {
+    const int64_t start_us = esp_timer_get_time();
+    int64_t next_saved_us = start_us + static_cast<int64_t>(saved_retry_ms) * 1000;
+    bool joined = false;
+    while (!joined && esp_timer_get_time() - start_us < static_cast<int64_t>(timeout_ms) * 1000) {
         std::string ssid, psk;
         {
             std::lock_guard<std::mutex> lock(s_form_mutex);
@@ -322,28 +313,44 @@ void run_portal(const std::function<void(const PortalStatus&)>& show) {
                 s_form_pending = false;
             }
         }
-        if (ssid.empty()) {
-            vTaskDelay(pdMS_TO_TICKS(200));
+        if (!ssid.empty()) {
+            status.error = "Joining " + ssid + "...";
+            show(status);
+            std::string error;
+            if (join(ssid, psk, kFormJoinTimeoutMs, error)) {
+                if (!write_saved(ssid, psk))
+                    ESP_LOGE(kTag, "joined %s but could not save it", ssid.c_str());
+                joined = true;
+                break;
+            }
+            {
+                std::lock_guard<std::mutex> lock(s_form_mutex);
+                s_last_error = error;
+            }
+            status.error = error;
+            show(status);
             continue;
         }
-        status.error = "Joining " + ssid + "...";
-        show(status);
-        std::string error;
-        if (join(ssid, psk, 20000, error)) {
-            if (!write_saved(ssid, psk))
-                ESP_LOGE(kTag, "joined %s but could not save it", ssid.c_str());
-            break;
+        // A router slower to start than the screen after a power cut comes back on its own.
+        if (esp_timer_get_time() >= next_saved_us && saved()) {
+            std::string error;
+            joined = connect_saved(kFormJoinTimeoutMs, error);
+            if (!joined)
+                ESP_LOGW(kTag, "saved network: %s", error.c_str());
+            next_saved_us = esp_timer_get_time() + static_cast<int64_t>(saved_retry_ms) * 1000;
+            continue;
         }
-        {
-            std::lock_guard<std::mutex> lock(s_form_mutex);
-            s_last_error = error;
-        }
-        status.error = error;
-        show(status);
+        if (dns >= 0)
+            esp::portal::dns_pump_once(dns, ip.ip.addr);
+        else
+            vTaskDelay(pdMS_TO_TICKS(kDnsPollMs));
     }
+    if (dns >= 0)
+        close(dns);
     if (server)
         httpd_stop(server);
     esp_wifi_set_mode(WIFI_MODE_STA);
+    return joined;
 }
 
 } // namespace helix::recovery_wifi

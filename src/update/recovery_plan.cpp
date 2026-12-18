@@ -9,20 +9,107 @@
 
 namespace helix::recovery {
 
+namespace {
+
+std::optional<version::Version> parsed(std::string_view v) {
+    return v.empty() ? std::nullopt : version::parse_version(std::string(v));
+}
+
+bool failed_start(SlotState state) {
+    return state == SlotState::Aborted || state == SlotState::Invalid;
+}
+
+bool all_of(std::string_view s, bool (*pred)(char)) {
+    return !s.empty() && std::all_of(s.begin(), s.end(), pred);
+}
+
+bool is_digit(char c) {
+    return c >= '0' && c <= '9';
+}
+
+bool is_hex(char c) {
+    return is_digit(c) || (c >= 'a' && c <= 'f');
+}
+
+// `git describe` past a tag appends "-<commits>-g<abbreviated sha>".
+bool has_describe_suffix(std::string_view v) {
+    const auto g = v.rfind("-g");
+    if (g == std::string_view::npos || g == 0 || !all_of(v.substr(g + 2), is_hex))
+        return false;
+    const auto dash = v.rfind('-', g - 1);
+    return dash != std::string_view::npos && dash < g &&
+           all_of(v.substr(dash + 1, g - dash - 1), is_digit);
+}
+
+constexpr std::string_view kMainImagePrefix = "helixscreen-esp32-ktouch-main-v";
+
+} // namespace
+
+bool slot_intact(const BootFacts& facts) {
+    return facts.image_verifies && !failed_start(facts.state) && !facts.slot_written;
+}
+
 Plan plan(const BootFacts& facts) {
     Plan out;
-    if (facts.request_present) {
-        out.action = Action::InstallRequested;
-    } else if (!facts.image_verifies || facts.state == SlotState::Invalid ||
-               facts.state == SlotState::Aborted) {
-        out.action = Action::Reinstall;
-    } else {
+    const bool intact = slot_intact(facts);
+    if (facts.crashes >= kCrashLimit && intact) {
         out.action = Action::BootMain;
+        return out;
+    }
+    if (facts.request_present && facts.request_failures < kRequestAttempts) {
+        out.action = Action::InstallRequested;
+    } else {
+        out.drop_request = facts.request_present;
+        out.action = intact ? Action::BootMain : Action::Reinstall;
     }
     // Only a download needs recovery's WiFi setup. Booting the app needs none: on a fresh install
     // the app runs its own setup, which asks for the printer's address as well.
     out.provision_first = !facts.wifi_saved && out.action != Action::BootMain;
     return out;
+}
+
+bool same_version(std::string_view a, std::string_view b) {
+    const auto pa = parsed(a), pb = parsed(b);
+    if (pa && pb)
+        return *pa == *pb;
+    return a == b;
+}
+
+std::optional<std::string> release_version(std::string_view app_version) {
+    const auto v = parsed(app_version);
+    if (!v || app_version.find('+') != std::string_view::npos ||
+        (app_version.size() >= 6 && app_version.substr(app_version.size() - 6) == "-dirty") ||
+        has_describe_suffix(app_version)) {
+        return std::nullopt;
+    }
+    return version::to_string(*v);
+}
+
+std::optional<InstallRecord> record_for_running(std::string_view app_version, std::string sha256,
+                                                std::uint64_t size) {
+    const auto v = release_version(app_version);
+    if (!v || sha256.empty() || size == 0)
+        return std::nullopt;
+    InstallRecord r;
+    r.version = *v;
+    r.tag = "v" + *v;
+    r.image.file_name = std::string(kMainImagePrefix) + *v + ".bin";
+    r.image.sha256 = std::move(sha256);
+    r.image.size = size;
+    return r;
+}
+
+GoodUpdate good_update(const BootFacts& facts, std::string_view running_version,
+                       const std::optional<InstallRecord>& installed,
+                       const std::optional<InstallRecord>& good) {
+    const bool handed_off = facts.state == SlotState::NoEntry || facts.state == SlotState::Valid;
+    if (!slot_intact(facts) || !handed_off || running_version.empty())
+        return GoodUpdate::Keep;
+    if (installed && same_version(installed->version, running_version))
+        return GoodUpdate::PromoteInstalled;
+    if (good && same_version(good->version, running_version))
+        return GoodUpdate::Keep;
+    return release_version(running_version) ? GoodUpdate::RecordRunning : GoodUpdate::Keep;
 }
 
 namespace {
@@ -78,25 +165,21 @@ std::optional<InstallRecord> decode_record(std::string_view text) {
     return r;
 }
 
-namespace {
-
-std::optional<version::Version> parsed(std::string_view v) {
-    return v.empty() ? std::nullopt : version::parse_version(std::string(v));
-}
-
-} // namespace
-
-ReinstallChoice choose_reinstall(const std::optional<InstallRecord>& good,
-                                 std::string_view failed_version,
-                                 const std::vector<ChannelHead>& heads, int same_version_retries) {
+ReinstallChoice choose_reinstall(const ReinstallFacts& facts) {
     ReinstallChoice out;
-    if (good && good->version != failed_version) {
+    const std::string_view failed = facts.failed_version;
+    if (facts.good && !same_version(facts.good->version, failed) &&
+        facts.good_failures < kGoodRecordAttempts) {
         out.source = ReinstallSource::GoodRecord;
         return out;
     }
-    std::optional<version::Version> floor = good ? parsed(good->version) : std::nullopt;
-    if (const auto failed = parsed(failed_version); failed && (!floor || *floor < *failed))
-        floor = failed;
+    const std::string_view good_version =
+        facts.good ? std::string_view(facts.good->version) : std::string_view();
+    std::optional<version::Version> floor;
+    for (std::string_view v : {good_version, failed, std::string_view(facts.floor_version)}) {
+        if (const auto p = parsed(v); p && (!floor || *floor < *p))
+            floor = p;
+    }
     const auto eligible = [&](const ChannelHead& head) {
         if (!head.version)
             return false;
@@ -105,16 +188,16 @@ ReinstallChoice choose_reinstall(const std::optional<InstallRecord>& good,
         const auto v = parsed(*head.version);
         return v && *v >= *floor;
     };
-    for (const ChannelHead& head : heads) {
-        if (eligible(head) && *head.version != failed_version) {
+    for (const ChannelHead& head : facts.heads) {
+        if (eligible(head) && !same_version(*head.version, failed)) {
             out.source = ReinstallSource::Channel;
             out.channel = head.channel;
             return out;
         }
     }
-    if (same_version_retries > 0)
+    if (facts.same_version_retries > 0)
         return out;
-    for (const ChannelHead& head : heads) {
+    for (const ChannelHead& head : facts.heads) {
         if (eligible(head)) {
             out.source = ReinstallSource::Channel;
             out.channel = head.channel;
@@ -126,8 +209,8 @@ ReinstallChoice choose_reinstall(const std::optional<InstallRecord>& good,
 
 bool served_is_requested(const ota::Release& served, std::string_view version,
                          std::string_view sha256, std::uint64_t size) {
-    return !version.empty() && served.version == version && served.app.sha256 == sha256 &&
-           served.app.size == size;
+    return !version.empty() && same_version(served.version, version) &&
+           served.app.sha256 == sha256 && served.app.size == size;
 }
 
 std::vector<std::string> reinstall_channels(std::string_view saved) {

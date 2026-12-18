@@ -29,6 +29,9 @@ namespace helix::ota {
 /// The largest channel manifest and signature a check reads.
 inline constexpr std::size_t kMaxManifestBytes = 256u * 1024u;
 inline constexpr std::size_t kMaxSignatureBytes = 1024;
+/// The largest channel manifest the K-Touch's recovery app reads. It has no PSRAM and parses
+/// the manifest in internal RAM; scripts/check-esp32-manifest.sh holds every release to it.
+inline constexpr std::size_t kMaxRecoveryManifestBytes = 64u * 1024u;
 
 /// One image a release publishes for a board.
 struct ImageEntry {

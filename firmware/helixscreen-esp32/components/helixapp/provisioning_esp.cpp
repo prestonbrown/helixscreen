@@ -32,6 +32,8 @@
 
 #include "provisioning_esp.h"
 
+#include "portal_common.h"
+#include "recovery_handoff.h"
 #include "sdkconfig.h"
 
 #if CONFIG_HELIX_MOCK_PRINTER
@@ -90,12 +92,12 @@ namespace {
 
 const char* TAG = "provisioning";
 
-constexpr char kWifiNvsNamespace[] = "wifi"; // Task 13's namespace — read-only here
-constexpr char kWifiNvsKeySsid[] = "ssid";
+using helix::esp::handoff::kWifiKeySsid;
+using helix::esp::handoff::kWifiNamespace;
+using helix::esp::portal::extract_field;
 
 constexpr int kApChannel = 1;
 constexpr uint8_t kApMaxConnections = 4;
-constexpr int DNS_PORT = 53;
 constexpr int kDnsRecvTimeoutMs = 250; // bounds how often the poll loop re-checks exit flags
 // The /save handler's join poll must outlast the backend's own real assoc
 // envelope (wifi_backend_esp.cpp): kAssocTimeoutUs=15s, then a bounded-backoff
@@ -152,7 +154,7 @@ lv_obj_t* s_alert_dialog = nullptr;
 
 bool read_stored_ssid_present() {
     nvs_handle_t h;
-    esp_err_t rc = nvs_open(kWifiNvsNamespace, NVS_READONLY, &h);
+    esp_err_t rc = nvs_open(kWifiNamespace, NVS_READONLY, &h);
     if (rc == ESP_ERR_NVS_NOT_FOUND) {
         return false; // namespace never created — never seeded, never user-set
     }
@@ -163,17 +165,9 @@ bool read_stored_ssid_present() {
         return false;
     }
     size_t len = 0;
-    esp_err_t ssid_rc = nvs_get_str(h, kWifiNvsKeySsid, nullptr, &len);
+    esp_err_t ssid_rc = nvs_get_str(h, kWifiKeySsid, nullptr, &len);
     nvs_close(h);
     return ssid_rc == ESP_OK;
-}
-
-std::string make_ap_ssid() {
-    uint8_t mac[6] = {};
-    esp_read_mac(mac, ESP_MAC_WIFI_SOFTAP);
-    char buf[24];
-    std::snprintf(buf, sizeof(buf), "HelixScreen-%02X%02X", mac[4], mac[5]);
-    return buf;
 }
 
 // ---------------------------------------------------------------------------
@@ -384,45 +378,6 @@ constexpr const char kSuccessPage[] =
     "<h1>Connected!</h1><p>HelixScreen is joining your network. You can close this page.</p>"
     "</body></html>";
 
-std::string url_decode(const std::string& in) {
-    std::string out;
-    out.reserve(in.size());
-    auto hex_val = [](char c) -> int {
-        if (c >= '0' && c <= '9') {
-            return c - '0';
-        }
-        if (c >= 'a' && c <= 'f') {
-            return c - 'a' + 10;
-        }
-        if (c >= 'A' && c <= 'F') {
-            return c - 'A' + 10;
-        }
-        return -1;
-    };
-    for (size_t i = 0; i < in.size(); ++i) {
-        if (in[i] == '%' && i + 2 < in.size()) {
-            int hi = hex_val(in[i + 1]);
-            int lo = hex_val(in[i + 2]);
-            if (hi >= 0 && lo >= 0) {
-                out += static_cast<char>((hi << 4) | lo);
-                i += 2;
-                continue;
-            }
-        }
-        out += (in[i] == '+') ? ' ' : in[i];
-    }
-    return out;
-}
-
-bool extract_field(const std::string& body, const char* key, std::string& out) {
-    char buf[192];
-    if (httpd_query_key_value(body.c_str(), key, buf, sizeof(buf)) != ESP_OK) {
-        return false;
-    }
-    out = url_decode(buf);
-    return true;
-}
-
 std::string current_moonraker_host() {
     helix::Config* config = helix::Config::get_instance();
     return config->get<std::string>(config->df() + "moonraker_host", "");
@@ -500,8 +455,8 @@ esp_err_t save_post_handler(httpd_req_t* req) {
         httpd_resp_send(req, page.c_str(), static_cast<ssize_t>(page.size()));
     };
 
-    if (ssid.empty()) {
-        respond_with_error("Network name is required.", current_moonraker_host());
+    if (const char* why = helix::esp::portal::credentials_error(ssid, password)) {
+        respond_with_error(why, current_moonraker_host());
         return ESP_OK;
     }
     if (!host.empty() && !is_valid_ip_or_hostname(host)) {
@@ -616,123 +571,6 @@ void stop_httpd() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// DNS catch-all (R2) — answers every A-record query with the AP's own IP so
-// any domain the phone probes lands on the portal. Trimmed single-rule
-// version of ESP-IDF's captive_portal example (examples/protocols/http_server/
-// captive_portal/components/dns_server, Unlicense/CC0): no rule table, no
-// separate task — runs as a bounded recv-timeout poll on the caller's own
-// thread so one loop (below) can watch both DNS traffic and the dismiss/join
-// flags without a second thread.
-// ---------------------------------------------------------------------------
-
-#pragma pack(push, 1)
-struct DnsHeader {
-    uint16_t id;
-    uint16_t flags;
-    uint16_t qd_count;
-    uint16_t an_count;
-    uint16_t ns_count;
-    uint16_t ar_count;
-};
-struct DnsAnswer {
-    uint16_t name_ptr;
-    uint16_t type;
-    uint16_t klass;
-    uint32_t ttl;
-    uint16_t addr_len;
-    uint32_t ip_addr;
-};
-#pragma pack(pop)
-
-constexpr uint16_t kDnsOpcodeMask = 0x7800;
-constexpr uint16_t kDnsQrFlag = 1 << 7;
-constexpr uint16_t DNS_TYPE_A = 0x0001;
-constexpr uint32_t kDnsAnswerTtlSec = 300;
-
-int open_dns_socket() {
-    int sock = socket(AF_INET, SOCK_DGRAM, IPPROTO_IP);
-    if (sock < 0) {
-        ESP_LOGE(TAG, "dns: socket() failed: errno %d", errno);
-        return -1;
-    }
-    struct timeval tv {};
-    tv.tv_sec = 0;
-    tv.tv_usec = kDnsRecvTimeoutMs * 1000;
-    setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
-    struct sockaddr_in addr {};
-    addr.sin_family = AF_INET;
-    addr.sin_addr.s_addr = htonl(INADDR_ANY);
-    addr.sin_port = htons(DNS_PORT);
-    if (bind(sock, reinterpret_cast<struct sockaddr*>(&addr), sizeof(addr)) != 0) {
-        ESP_LOGE(TAG, "dns: bind() failed: errno %d", errno);
-        close(sock);
-        return -1;
-    }
-    return sock;
-}
-
-// One recv-with-timeout cycle: replies if a query arrived, returns immediately
-// (timeout) otherwise so the caller's loop can re-check exit flags.
-void dns_pump_once(int sock, uint32_t ap_ip_be) {
-    char rx[256];
-    // IPv4 only (the socket is AF_INET/SOCK_DGRAM) — this build's lwIP config
-    // doesn't compile in IPv6 support, so sockaddr_in6 is an incomplete type
-    // here; sockaddr_in is the correct (and sufficient) peer-address type.
-    struct sockaddr_in from {};
-    socklen_t fromlen = sizeof(from);
-    int len =
-        recvfrom(sock, rx, sizeof(rx) - 1, 0, reinterpret_cast<struct sockaddr*>(&from), &fromlen);
-    if (len <= static_cast<int>(sizeof(DnsHeader))) {
-        return; // timeout, error, or too short to be a real query
-    }
-
-    auto* header = reinterpret_cast<DnsHeader*>(rx);
-    if ((header->flags & htons(kDnsOpcodeMask)) != 0) {
-        return; // not a standard query — ignore
-    }
-
-    uint16_t qd_count = ntohs(header->qd_count);
-    if (qd_count == 0) {
-        return;
-    }
-
-    // Skip past the (possibly multi-label) question name to find its end —
-    // we don't need the decoded name since every query gets the same answer.
-    char* q = rx + sizeof(DnsHeader);
-    char* end = rx + len;
-    while (q < end && *q != 0) {
-        q += static_cast<unsigned char>(*q) + 1;
-    }
-    if (q >= end) {
-        return; // malformed
-    }
-    q += 1 + 4; // skip the terminating zero-length label + QTYPE/QCLASS
-
-    char reply[256];
-    if (len > static_cast<int>(sizeof(reply)) ||
-        static_cast<size_t>(len) + sizeof(DnsAnswer) > sizeof(reply)) {
-        return; // question section too large for our fixed reply buffer — drop
-    }
-    std::memcpy(reply, rx, len);
-    header = reinterpret_cast<DnsHeader*>(reply);
-    header->flags |= htons(kDnsQrFlag);
-    header->an_count = htons(1);
-    header->ns_count = 0;
-    header->ar_count = 0;
-
-    auto* answer = reinterpret_cast<DnsAnswer*>(reply + len);
-    answer->name_ptr = htons(static_cast<uint16_t>(0xC000 | sizeof(DnsHeader)));
-    answer->type = htons(DNS_TYPE_A);
-    answer->klass = htons(1); // IN
-    answer->ttl = htonl(kDnsAnswerTtlSec);
-    answer->addr_len = htons(static_cast<uint16_t>(sizeof(uint32_t)));
-    answer->ip_addr = ap_ip_be;
-
-    int reply_len = len + static_cast<int>(sizeof(DnsAnswer));
-    sendto(sock, reply, reply_len, 0, reinterpret_cast<struct sockaddr*>(&from), fromlen);
-}
-
 } // namespace
 
 namespace helix {
@@ -744,7 +582,7 @@ bool provisioning_needed() {
 bool provisioning_run_portal() {
     s_dismiss_requested.store(false);
     s_join_succeeded.store(false);
-    s_ap_ssid = make_ap_ssid();
+    s_ap_ssid = helix::esp::portal::ap_ssid();
 
     if (!s_ap_netif) {
         s_ap_netif = esp_netif_create_default_wifi_ap();
@@ -791,7 +629,7 @@ bool provisioning_run_portal() {
     s_scan_results = scan_networks_bounded(wifi);
 
     bool httpd_up = start_httpd();
-    int dns_sock = open_dns_socket();
+    int dns_sock = helix::esp::portal::open_dns_socket(kDnsRecvTimeoutMs);
     if (!httpd_up || dns_sock < 0) {
         ESP_LOGE(TAG, "portal: httpd or DNS failed to start — tearing down");
         if (httpd_up) {
@@ -826,7 +664,7 @@ bool provisioning_run_portal() {
             portal_expired = true;
             break;
         }
-        dns_pump_once(dns_sock, ip_info.ip.addr);
+        helix::esp::portal::dns_pump_once(dns_sock, ip_info.ip.addr);
     }
     if (portal_expired) {
         ESP_LOGI(TAG, "portal: no one provisioned within %llu s — closing",

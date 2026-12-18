@@ -19,20 +19,22 @@ constexpr char kKeyVersion[] = "req_ver";
 constexpr char kKeySha256[] = "req_sha";
 constexpr char kKeySize[] = "req_size";
 constexpr char kKeyDowngrade[] = "req_down";
+constexpr char kKeyFailures[] = "req_fail";
 constexpr char kKeySavedChannel[] = "channel";
 
-bool read_string(nvs_handle_t h, const char* key, std::string& out) {
-    size_t len = 0;
-    if (nvs_get_str(h, key, nullptr, &len) != ESP_OK || len == 0)
-        return false;
-    std::vector<char> buf(len);
-    if (nvs_get_str(h, key, buf.data(), &len) != ESP_OK)
-        return false;
-    out.assign(buf.data());
-    return true;
-}
-
 } // namespace
+
+esp_err_t nvs_read_string(nvs_handle_t h, const char* key, std::string& out) {
+    size_t len = 0;
+    esp_err_t err = nvs_get_str(h, key, nullptr, &len);
+    if (err != ESP_OK)
+        return err;
+    std::vector<char> buf(len);
+    err = nvs_get_str(h, key, buf.data(), &len);
+    if (err == ESP_OK)
+        out.assign(buf.data());
+    return err;
+}
 
 const esp_partition_t* recovery_partition() {
     return esp_partition_find_first(ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_APP_FACTORY,
@@ -68,6 +70,10 @@ bool write_request(const Request& request) {
         err = nvs_set_u8(h, kKeyDowngrade, request.allow_downgrade ? 1 : 0);
     if (err == ESP_OK)
         err = nvs_set_str(h, kKeySavedChannel, request.channel.c_str());
+    if (err == ESP_OK) {
+        const esp_err_t erased = nvs_erase_key(h, kKeyFailures);
+        err = erased == ESP_ERR_NVS_NOT_FOUND ? ESP_OK : erased;
+    }
     if (err == ESP_OK)
         err = nvs_commit(h);
     nvs_close(h);
@@ -82,9 +88,9 @@ std::optional<Request> read_request() {
         return std::nullopt;
     Request r;
     uint8_t down = 0;
-    const bool ok = read_string(h, kKeyChannel, r.channel) &&
-                    read_string(h, kKeyVersion, r.version) &&
-                    read_string(h, kKeySha256, r.sha256) &&
+    const bool ok = nvs_read_string(h, kKeyChannel, r.channel) == ESP_OK &&
+                    nvs_read_string(h, kKeyVersion, r.version) == ESP_OK &&
+                    nvs_read_string(h, kKeySha256, r.sha256) == ESP_OK && !r.sha256.empty() &&
                     nvs_get_u64(h, kKeySize, &r.size) == ESP_OK && r.size > 0;
     nvs_get_u8(h, kKeyDowngrade, &down);
     nvs_close(h);
@@ -103,6 +109,27 @@ void clear_request() {
     nvs_erase_key(h, kKeySha256);
     nvs_erase_key(h, kKeySize);
     nvs_erase_key(h, kKeyDowngrade);
+    nvs_erase_key(h, kKeyFailures);
+    nvs_commit(h);
+    nvs_close(h);
+}
+
+int request_failures() {
+    nvs_handle_t h;
+    uint8_t n = 0;
+    if (nvs_open(kNamespace, NVS_READONLY, &h) == ESP_OK) {
+        nvs_get_u8(h, kKeyFailures, &n);
+        nvs_close(h);
+    }
+    return n;
+}
+
+void note_request_failure() {
+    const int n = request_failures() + 1;
+    nvs_handle_t h;
+    if (nvs_open(kNamespace, NVS_READWRITE, &h) != ESP_OK)
+        return;
+    nvs_set_u8(h, kKeyFailures, static_cast<uint8_t>(n > 255 ? 255 : n));
     nvs_commit(h);
     nvs_close(h);
 }
@@ -112,7 +139,7 @@ std::string saved_channel() {
     std::string out;
     if (nvs_open(kNamespace, NVS_READONLY, &h) != ESP_OK)
         return out;
-    read_string(h, kKeySavedChannel, out);
+    nvs_read_string(h, kKeySavedChannel, out);
     nvs_close(h);
     return out;
 }
@@ -130,3 +157,7 @@ bool select_recovery() {
 }
 
 } // namespace helix::esp::handoff
+
+extern "C" void recovery_handoff_clear_request(void) {
+    helix::esp::handoff::clear_request();
+}

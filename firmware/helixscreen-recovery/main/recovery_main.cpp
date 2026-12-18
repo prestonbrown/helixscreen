@@ -7,7 +7,9 @@
 // a release into ota_0 from the signed channel manifest, and restarts into it.
 
 #include "esp_app_desc.h"
+#include "esp_attr.h"
 #include "esp_flash_partitions.h"
+#include "esp_heap_caps.h"
 #include "esp_image_format.h"
 #include "esp_log.h"
 #include "esp_ota_ops.h"
@@ -38,6 +40,36 @@ constexpr int kJoinTimeoutMs = 30000;
 constexpr int kJoinAttempts = 3;
 constexpr int kRetryMs = 60 * 1000;
 constexpr int kGiveUpRetryMs = 60 * 60 * 1000;
+// The setup portal stays up this long, trying the saved network every kSavedRetryMs, before
+// recovery restarts and decides again.
+constexpr int kPortalTimeoutMs = 20 * 60 * 1000;
+constexpr int kSavedRetryMs = 3 * 60 * 1000;
+
+// Recovery's own crash restarts in a row. RTC memory outlives a panic or watchdog reset but not a
+// power cut, so the magic word tells a count from the garbage a cold start leaves.
+constexpr uint32_t kCrashMagic = 0x52435659;
+RTC_NOINIT_ATTR uint32_t s_crash_magic;
+RTC_NOINIT_ATTR uint32_t s_crash_count;
+
+int count_crashes() {
+    switch (esp_reset_reason()) {
+    case ESP_RST_PANIC:
+    case ESP_RST_INT_WDT:
+    case ESP_RST_TASK_WDT:
+    case ESP_RST_WDT:
+        if (s_crash_magic != kCrashMagic) {
+            s_crash_magic = kCrashMagic;
+            s_crash_count = 0;
+        }
+        if (s_crash_count < 255)
+            ++s_crash_count;
+        break;
+    default:
+        s_crash_magic = kCrashMagic;
+        s_crash_count = 0;
+    }
+    return static_cast<int>(s_crash_count);
+}
 
 // The screen: a title, up to kBodyLines lines of text and a progress bar.
 constexpr int kTitleY = 70;
@@ -97,6 +129,7 @@ void show_progress(int percent) {
 }
 
 [[noreturn]] void boot_app() {
+    s_crash_count = 0;
     if (!recovery_install::select_app()) {
         show("Recovery", "Could not select the HelixScreen app. Retrying in a minute.",
              RECOVERY_INK_ERROR);
@@ -147,20 +180,21 @@ void show_portal(const recovery_wifi::PortalStatus& status) {
     show("WiFi setup", body);
 }
 
-// Returns once the board is on a network. A saved network that will not answer is retried, then
-// the setup portal opens, so a changed password can be fixed from the screen's side.
-void ensure_network(bool provision_first) {
+// True once the board is on a network. A saved network that will not answer is retried, then
+// the setup portal opens, so a changed password can be fixed from the screen's side; the portal
+// keeps trying the saved network and gives up after kPortalTimeoutMs.
+bool ensure_network(bool provision_first) {
     recovery_wifi::init();
     if (!provision_first) {
         for (int attempt = 1; attempt <= kJoinAttempts; ++attempt) {
             show("Recovery", "Joining WiFi...");
             std::string error;
             if (recovery_wifi::connect_saved(kJoinTimeoutMs, error))
-                return;
+                return true;
             ESP_LOGW(kTag, "join %d/%d: %s", attempt, kJoinAttempts, error.c_str());
         }
     }
-    recovery_wifi::run_portal(show_portal);
+    return recovery_wifi::run_portal(show_portal, kPortalTimeoutMs, kSavedRetryMs);
 }
 
 bool install_release(const ota::Release& release) {
@@ -178,15 +212,24 @@ bool install_release(const ota::Release& release) {
 
 // The release the HelixScreen app asked for, and only that image: the channel must still serve the
 // version, sha256 and size the request pins. Returns when the request is void (the channel serves
-// something else, or no update), so the caller decides what ota_0 needs.
+// something else, or no update), so the caller decides what ota_0 needs. A failed attempt is
+// counted, and recovery::plan() drops the request after kRequestAttempts.
 void install_requested(const esp::handoff::Request& request, const esp_partition_t* app,
-                       bool app_verifies) {
-    const std::string running = app_verifies ? app_version(app) : std::string("0.0.0");
-    // The app that asked was running and confirmed: the release recovery last installed is good.
-    const auto installed = recovery_install::installed_record();
-    if (installed && installed->version == running) {
+                       const recovery::BootFacts& facts) {
+    const std::string running = facts.image_verifies ? app_version(app) : std::string("0.0.0");
+    // Before anything is written: the app that asked is the release to come back to.
+    switch (recovery::good_update(facts, running, recovery_install::installed_record(),
+                                  recovery_install::good_record())) {
+    case recovery::GoodUpdate::PromoteInstalled:
         recovery_install::promote_installed();
         recovery_install::clear_retries();
+        break;
+    case recovery::GoodUpdate::RecordRunning:
+        show("Updating HelixScreen", "Recording the installed version...");
+        recovery_install::record_running(running);
+        break;
+    case recovery::GoodUpdate::Keep:
+        break;
     }
     show("Updating HelixScreen", "Checking the " + request.channel + " channel...");
     std::string error;
@@ -196,7 +239,7 @@ void install_requested(const esp::handoff::Request& request, const esp_partition
                                 : ota::DowngradePolicy::Refuse,
         error);
     if (!sel) {
-        // The manifest never arrived: keep the request and try again.
+        esp::handoff::note_request_failure();
         show("Updating HelixScreen", error + "\n\nRetrying in a minute.", RECOVERY_INK_ERROR);
         restart_after(kRetryMs);
     }
@@ -211,20 +254,23 @@ void install_requested(const esp::handoff::Request& request, const esp_partition
             esp::handoff::clear_request();
             boot_app();
         }
+        esp::handoff::note_request_failure();
         restart_after(kRetryMs);
     }
     ESP_LOGW(kTag, "request for %s void: %s", request.version.c_str(), error.c_str());
     esp::handoff::clear_request();
 }
 
-[[noreturn]] void reinstall(const esp_partition_t* app, bool app_verifies, SlotState state) {
+[[noreturn]] void reinstall(const esp_partition_t* app, const recovery::BootFacts& facts) {
     // A version that started and failed is not offered again unless nothing else is. An image
     // that does not verify (a cut mid-install, or bad flash) failed nothing.
-    const bool failed_start = state == SlotState::Aborted || state == SlotState::Invalid;
-    const std::string failed = app_verifies && failed_start ? app_version(app) : std::string();
+    const bool failed_start =
+        facts.state == SlotState::Aborted || facts.state == SlotState::Invalid;
+    const std::string failed =
+        facts.image_verifies && failed_start ? app_version(app) : std::string();
     if (!failed.empty())
         show("Recovery",
-             "HelixScreen v" + failed + " did not start. Finding a release to install...");
+             "HelixScreen " + failed + " did not start. Finding a release to install...");
     else
         show("Recovery", "Finding a release to install...");
 
@@ -246,9 +292,15 @@ void install_requested(const esp::handoff::Request& request, const esp_partition
         heads.push_back(head);
     }
 
-    const auto good = recovery_install::good_record();
-    const recovery::ReinstallChoice choice =
-        recovery::choose_reinstall(good, failed, heads, recovery_install::retries_for(failed));
+    recovery::ReinstallFacts rf;
+    rf.good = recovery_install::good_record();
+    rf.good_failures = recovery_install::good_failures();
+    rf.failed_version = failed;
+    rf.floor_version = esp_app_get_description()->version;
+    rf.heads = heads;
+    rf.same_version_retries = recovery_install::retries_for(failed);
+    const recovery::ReinstallChoice choice = recovery::choose_reinstall(rf);
+    const auto& good = rf.good;
     ota::Release release;
     switch (choice.source) {
     case recovery::ReinstallSource::GoodRecord:
@@ -268,21 +320,24 @@ void install_requested(const esp::handoff::Request& request, const esp_partition
         show("Recovery",
              failed.empty()
                  ? std::string("No release is available for this screen.")
-                 : "HelixScreen v" + failed + " did not start, and no other release is available." +
+                 : "HelixScreen " + failed + " did not start, and no other release is available." +
                        "\n\nRetrying in an hour, or reinstall over USB.",
              RECOVERY_INK_ERROR);
         restart_after(kGiveUpRetryMs);
     }
-    if (!failed.empty() && release.version == failed)
+    if (!failed.empty() && recovery::same_version(release.version, failed))
         recovery_install::note_retry(failed);
     if (install_release(release))
         boot_app();
+    if (choice.source == recovery::ReinstallSource::GoodRecord)
+        recovery_install::note_good_failure();
     restart_after(kRetryMs);
 }
 
 } // namespace
 
 extern "C" void app_main(void) {
+    const int crashes = count_crashes();
     esp::start_nvs();
     recovery_display_init();
     show("HelixScreen recovery", "Starting...");
@@ -298,23 +353,39 @@ extern "C" void app_main(void) {
     const std::optional<esp::handoff::Request> request = esp::handoff::read_request();
     recovery::BootFacts facts;
     facts.request_present = request.has_value();
+    facts.request_failures = request ? esp::handoff::request_failures() : 0;
+    facts.slot_written = recovery_install::slot_written();
     facts.image_verifies = image_verifies(app);
     facts.state = slot_state(app);
     facts.wifi_saved = recovery_wifi::saved();
+    facts.crashes = crashes;
     const recovery::Plan plan = recovery::plan(facts);
-    ESP_LOGI(kTag, "request %d, image %s, state %d, wifi %d: action %d%s", facts.request_present,
-             facts.image_verifies ? "verifies" : "does not verify", static_cast<int>(facts.state),
-             facts.wifi_saved, static_cast<int>(plan.action),
-             plan.provision_first ? ", WiFi setup first" : "");
+    ESP_LOGI(kTag,
+             "request %d (failures %d), image %s%s, state %d, wifi %d, crashes %d: action %d%s%s; "
+             "heap %u free, %u largest",
+             facts.request_present, facts.request_failures,
+             facts.image_verifies ? "verifies" : "does not verify",
+             facts.slot_written ? " (written over)" : "", static_cast<int>(facts.state),
+             facts.wifi_saved, facts.crashes, static_cast<int>(plan.action),
+             plan.provision_first ? ", WiFi setup first" : "",
+             plan.drop_request ? ", request dropped" : "",
+             static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_8BIT)),
+             static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)));
 
+    if (plan.drop_request)
+        esp::handoff::clear_request();
     if (plan.action == Action::BootMain)
         boot_app();
-    ensure_network(plan.provision_first);
+    if (!ensure_network(plan.provision_first)) {
+        if (plan.action == Action::InstallRequested)
+            esp::handoff::note_request_failure();
+        show("Recovery", "No WiFi network joined. Restarting...", RECOVERY_INK_ERROR);
+        restart_after(5000);
+    }
     if (plan.action == Action::InstallRequested) {
-        install_requested(*request, app, facts.image_verifies);
-        if (facts.image_verifies && facts.state != SlotState::Aborted &&
-            facts.state != SlotState::Invalid)
+        install_requested(*request, app, facts);
+        if (recovery::slot_intact(facts))
             boot_app();
     }
-    reinstall(app, facts.image_verifies, facts.state);
+    reinstall(app, facts);
 }
