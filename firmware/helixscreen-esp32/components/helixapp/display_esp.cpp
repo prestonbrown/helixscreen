@@ -75,10 +75,10 @@ void DisplayManager::adopt_board_display(lv_display_t* display, lv_indev_t* poin
 
 namespace helix::esp {
 
-void start_display_manager() {
+void start_display_manager(int max_brightness_pct) {
     auto* dm = new (s_display_storage) DisplayManager();
     dm->adopt_board_display(lv_display_get_default(), first_pointer(),
-                            std::make_unique<LedcBacklight>(s_board_backlight));
+                            std::make_unique<LedcBacklight>(s_board_backlight, max_brightness_pct));
     if (!dm->pointer_input()) {
         spdlog::warn("[DisplayManager] No touch input: dim and sleep stay off, since nothing "
                      "could wake the panel");

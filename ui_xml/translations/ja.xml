@@ -3947,6 +3947,7 @@
   <translation tag="Power off the printer." ja="プリンターの電源を切ります。"/>
   <translation tag="Power off, let the printer cool, check that nothing blocks the axis, then restart." ja="電源を切ってプリンターを冷まし、軸を妨げるものがないか確認してから再起動してください。"/>
   <translation tag="Power off, seat the toolhead again and check its connector. If it happens again, the hotend sensor needs replacing." ja="電源を切り、ツールヘッドを装着し直してコネクターを確認してください。再発する場合はホットエンドのセンサーの交換が必要です。"/>
+  <translation tag="Power supply too weak for full brightness" ja="電源が弱すぎるため、最大の明るさにできません"/>
   <translation tag="Power the printer off and on and reseat the IFS cable. IFS_F15 resets the driver." ja="プリンターの電源を入れ直し、IFS ケーブルを差し直してください。IFS_F15 でドライバーをリセットできます。"/>
   <translation tag="Power the printer off and on, and check the toolhead cables and their connectors." ja="プリンターの電源を入れ直し、ツールヘッドのケーブルとコネクターを確認してください。"/>
   <translation tag="Power the printer off and on. Check that every toolhead is seated and its cable is connected." ja="プリンターの電源を入れ直してください。すべてのツールヘッドが装着され、ケーブルが接続されているか確認してください。"/>

@@ -4183,6 +4183,7 @@ translations:
   Power off the printer.: Schakel de printer uit.
   Power off, let the printer cool, check that nothing blocks the axis, then restart.: Schakel uit, laat de printer afkoelen, controleer dat niets de as blokkeert en start dan opnieuw.
   Power off, seat the toolhead again and check its connector. If it happens again, the hotend sensor needs replacing.: Schakel uit, plaats de printkop opnieuw en controleer de connector. Gebeurt het weer, dan moet de hotendsensor vervangen worden.
+  Power supply too weak for full brightness: Voeding te zwak voor volledige helderheid
   Power the printer off and on and reseat the IFS cable. IFS_F15 resets the driver.: Zet de printer uit en weer aan en sluit de IFS-kabel opnieuw aan. IFS_F15 reset de driver.
   Power the printer off and on, and check the toolhead cables and their connectors.: Zet de printer uit en weer aan en controleer de printkopkabels en hun connectors.
   Power the printer off and on. Check that every toolhead is seated and its cable is connected.: Zet de printer uit en weer aan. Controleer dat elke printkop goed zit en de kabel aangesloten is.

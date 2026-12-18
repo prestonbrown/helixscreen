@@ -4069,6 +4069,7 @@ translations:
   Power off the printer.: Power off the printer.
   Power off, let the printer cool, check that nothing blocks the axis, then restart.: Power off, let the printer cool, check that nothing blocks the axis, then restart.
   Power off, seat the toolhead again and check its connector. If it happens again, the hotend sensor needs replacing.: Power off, seat the toolhead again and check its connector. If it happens again, the hotend sensor needs replacing.
+  Power supply too weak for full brightness: Power supply too weak for full brightness
   Power the printer off and on and reseat the IFS cable. IFS_F15 resets the driver.: Power the printer off and on and reseat the IFS cable. IFS_F15 resets the driver.
   Power the printer off and on, and check the toolhead cables and their connectors.: Power the printer off and on, and check the toolhead cables and their connectors.
   Power the printer off and on. Check that every toolhead is seated and its cable is connected.: Power the printer off and on. Check that every toolhead is seated and its cable is connected.

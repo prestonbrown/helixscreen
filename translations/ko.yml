@@ -4066,6 +4066,7 @@ translations:
   Power off the printer.: '프린터 전원을 끄세요.'
   Power off, let the printer cool, check that nothing blocks the axis, then restart.: '전원을 끄고 프린터를 식힌 다음 축 이동을 방해하는 요소가 없는지 확인하고 다시 시작하세요.'
   Power off, seat the toolhead again and check its connector. If it happens again, the hotend sensor needs replacing.: '전원을 끄고 툴헤드를 다시 장착한 뒤 커넥터를 확인하세요. 증상이 반복되면 핫엔드 센서를 교체해야 합니다.'
+  Power supply too weak for full brightness: 전원 공급이 약해 최대 밝기를 사용할 수 없습니다
   Power the printer off and on and reseat the IFS cable. IFS_F15 resets the driver.: '프린터 전원을 껐다 켜고 IFS 케이블을 다시 연결하세요. IFS_F15 명령으로 드라이버를 초기화할 수 있습니다.'
   Power the printer off and on, and check the toolhead cables and their connectors.: '프린터 전원을 껐다 켜고 툴헤드 케이블과 커넥터를 확인하세요.'
   Power the printer off and on. Check that every toolhead is seated and its cable is connected.: '프린터 전원을 껐다 켜고 모든 툴헤드가 제대로 장착되었는지와 케이블 연결 상태를 확인하세요.'

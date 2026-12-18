@@ -4094,6 +4094,7 @@ translations:
   Power off the printer.: "Drucker ausschalten."
   Power off, let the printer cool, check that nothing blocks the axis, then restart.: 'Ausschalten, den Drucker abkühlen lassen, prüfen, dass nichts die Achse blockiert, dann neu starten.'
   Power off, seat the toolhead again and check its connector. If it happens again, the hotend sensor needs replacing.: 'Ausschalten, den Werkzeugkopf neu einsetzen und seinen Stecker prüfen. Tritt es wieder auf, muss der Hotend-Sensor ersetzt werden.'
+  Power supply too weak for full brightness: Netzteil zu schwach für volle Helligkeit
   Power the printer off and on and reseat the IFS cable. IFS_F15 resets the driver.: Drucker aus- und wieder einschalten und das IFS-Kabel neu einstecken. IFS_F15 setzt den Treiber zurück.
   Power the printer off and on, and check the toolhead cables and their connectors.: 'Drucker aus- und wieder einschalten und die Werkzeugkopfkabel samt Steckern prüfen.'
   Power the printer off and on. Check that every toolhead is seated and its cable is connected.: 'Drucker aus- und wieder einschalten. Prüfen, dass jeder Werkzeugkopf richtig sitzt und sein Kabel angeschlossen ist.'

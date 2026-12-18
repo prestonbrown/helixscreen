@@ -3947,6 +3947,7 @@
   <translation tag="Power off the printer." zh="关闭打印机。"/>
   <translation tag="Power off, let the printer cool, check that nothing blocks the axis, then restart." zh="请断电，待打印机冷却，检查轴没有被阻挡，然后重启。"/>
   <translation tag="Power off, seat the toolhead again and check its connector. If it happens again, the hotend sensor needs replacing." zh="请断电，重新安装工具头并检查其接口。如再次出现，需要更换热端传感器。"/>
+  <translation tag="Power supply too weak for full brightness" zh="电源太弱，无法使用最高亮度"/>
   <translation tag="Power the printer off and on and reseat the IFS cable. IFS_F15 resets the driver." zh="请将打印机断电重启并重新插好 IFS 线缆。IFS_F15 可重置驱动。"/>
   <translation tag="Power the printer off and on, and check the toolhead cables and their connectors." zh="请重新为打印机上电，并检查工具头线缆及接口。"/>
   <translation tag="Power the printer off and on. Check that every toolhead is seated and its cable is connected." zh="请重新为打印机上电。检查每个工具头都已安装到位且线缆已连接。"/>

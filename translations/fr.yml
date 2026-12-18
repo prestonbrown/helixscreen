@@ -4094,6 +4094,7 @@ translations:
   Power off the printer.: "Éteignez l'imprimante."
   Power off, let the printer cool, check that nothing blocks the axis, then restart.: 'Éteignez, laissez l''imprimante refroidir, vérifiez que rien ne bloque l''axe, puis redémarrez.'
   Power off, seat the toolhead again and check its connector. If it happens again, the hotend sensor needs replacing.: 'Éteignez, remettez la tête d''outil en place et vérifiez son connecteur. Si cela se reproduit, le capteur de la hotend doit être remplacé.'
+  Power supply too weak for full brightness: Alimentation trop faible pour la luminosité maximale
   Power the printer off and on and reseat the IFS cable. IFS_F15 resets the driver.: Éteignez et rallumez l'imprimante et rebranchez le câble de l'IFS. IFS_F15 réinitialise le pilote.
   Power the printer off and on, and check the toolhead cables and their connectors.: 'Éteignez puis rallumez l''imprimante, et vérifiez les câbles des têtes d''outil et leurs connecteurs.'
   Power the printer off and on. Check that every toolhead is seated and its cable is connected.: 'Éteignez puis rallumez l''imprimante. Vérifiez que chaque tête d''outil est en place et que son câble est branché.'

@@ -20,18 +20,24 @@ using BoardBacklightFn = void (*)(uint8_t percent);
  * main/, which owns the LEDC channel; a null setter means the channel failed to
  * come up and the panel stays at its power-on level.
  *
+ * Every level is held to max_percent, the ceiling the supply-reset guard sets for
+ * the session (supply_reset_guard.h), so no path (dim, wake, a fade, the brightness
+ * setting) can light the panel past what the supply carries.
+ *
  * Header-only and IDF-free, so the desktop suite runs it against the real
  * controller (tests/unit/test_esp32_ledc_backlight.cpp).
  */
 class LedcBacklight : public BacklightBackend {
   public:
-    explicit LedcBacklight(BoardBacklightFn set_percent) : m_set_percent(set_percent) {}
+    explicit LedcBacklight(BoardBacklightFn set_percent, int max_percent = 100)
+        : m_set_percent(set_percent), m_max_percent(std::clamp(max_percent, 0, 100)),
+          m_percent(m_max_percent) {}
 
     bool set_brightness(int percent) override {
         if (!m_set_percent) {
             return false;
         }
-        m_percent = std::clamp(percent, 0, 100);
+        m_percent = std::clamp(percent, 0, m_max_percent);
         m_set_percent(static_cast<uint8_t>(m_percent));
         return true;
     }
@@ -50,8 +56,9 @@ class LedcBacklight : public BacklightBackend {
 
   private:
     BoardBacklightFn m_set_percent;
-    // board_display_init() starts the channel at full duty.
-    int m_percent = 100;
+    int m_max_percent;
+    // The level last handed to the board; the ceiling before the first set.
+    int m_percent;
 };
 
 } // namespace helix

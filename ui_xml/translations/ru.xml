@@ -3998,6 +3998,7 @@
   <translation tag="Power off the printer." ru="Выключите принтер."/>
   <translation tag="Power off, let the printer cool, check that nothing blocks the axis, then restart." ru="Выключите питание, дайте принтеру остыть, убедитесь, что ничто не мешает оси, затем перезапустите."/>
   <translation tag="Power off, seat the toolhead again and check its connector. If it happens again, the hotend sensor needs replacing." ru="Выключите питание, заново установите печатающую головку и проверьте её разъём. Если повторится, датчик хотэнда нужно заменить."/>
+  <translation tag="Power supply too weak for full brightness" ru="Блок питания слишком слаб для полной яркости"/>
   <translation tag="Power the printer off and on and reseat the IFS cable. IFS_F15 resets the driver." ru="Выключите и включите принтер и переподключите кабель IFS. IFS_F15 сбрасывает драйвер."/>
   <translation tag="Power the printer off and on, and check the toolhead cables and their connectors." ru="Выключите и включите принтер, проверьте кабели печатающих головок и их разъёмы."/>
   <translation tag="Power the printer off and on. Check that every toolhead is seated and its cable is connected." ru="Выключите и включите принтер. Убедитесь, что все печатающие головки установлены и их кабели подключены."/>

@@ -3947,6 +3947,7 @@
   <translation tag="Power off the printer." tr="Yazıcıyı kapatın."/>
   <translation tag="Power off, let the printer cool, check that nothing blocks the axis, then restart." tr="Yazıcıyı kapatıp soğumasını bekleyin, ekseni engelleyen bir şey olmadığını kontrol edin ve yeniden başlatın."/>
   <translation tag="Power off, seat the toolhead again and check its connector. If it happens again, the hotend sensor needs replacing." tr="Gücü kapatın, baskı kafasını yeniden oturtup bağlantısını kontrol edin. Sorun tekrarlanırsa hotend sensörünün değiştirilmesi gerekir."/>
+  <translation tag="Power supply too weak for full brightness" tr="Güç kaynağı tam parlaklık için çok zayıf"/>
   <translation tag="Power the printer off and on and reseat the IFS cable. IFS_F15 resets the driver." tr="Yazıcıyı kapatıp açın ve IFS kablosunu yeniden takın. IFS_F15 sürücüyü sıfırlar."/>
   <translation tag="Power the printer off and on, and check the toolhead cables and their connectors." tr="Yazıcıyı kapatıp açın; baskı kafası kablolarını ve konnektörlerini kontrol edin."/>
   <translation tag="Power the printer off and on. Check that every toolhead is seated and its cable is connected." tr="Yazıcıyı kapatıp açın. Her baskı kafasının tam oturduğunu ve kablosunun bağlı olduğunu kontrol edin."/>
