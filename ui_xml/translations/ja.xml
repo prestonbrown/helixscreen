@@ -6766,6 +6766,7 @@
   <translation tag="just now" ja="たった今"/>
   <translation tag="knock" ja="ノック"/>
   <translation tag="last 60 s · LOOSE up, TIGHT down" ja="直近60秒 · 上が緩み、下が張り"/>
+  <translation tag="last 60 s · TENSION up, COMPRESSION down" ja="直近60秒 · 上が張力、下が圧縮"/>
   <translation tag="last 60 s · pressure, target dashed" ja="直近60秒 · 圧力、目標は破線"/>
   <translation tag="last K {}" ja="前回のK {}"/>
   <translation tag="last measured {}" ja="前回の測定 {}"/>

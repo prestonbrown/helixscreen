@@ -6766,6 +6766,7 @@
   <translation tag="just now" nl="zojuist"/>
   <translation tag="knock" nl="klop"/>
   <translation tag="last 60 s · LOOSE up, TIGHT down" nl="laatste 60 s · LOS boven, STRAK onder"/>
+  <translation tag="last 60 s · TENSION up, COMPRESSION down" nl="laatste 60 s · SPANNING boven, COMPRESSIE onder"/>
   <translation tag="last 60 s · pressure, target dashed" nl="laatste 60 s · druk, doel gestippeld"/>
   <translation tag="last K {}" nl="laatste K {}"/>
   <translation tag="last measured {}" nl="laatst gemeten {}"/>

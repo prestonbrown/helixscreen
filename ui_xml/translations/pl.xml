@@ -6838,6 +6838,7 @@
   <translation tag="just now" pl="przed chwilą"/>
   <translation tag="knock" pl="stuk"/>
   <translation tag="last 60 s · LOOSE up, TIGHT down" pl="ostatnie 60 s · LUŹNO w górę, CIASNO w dół"/>
+  <translation tag="last 60 s · TENSION up, COMPRESSION down" pl="ostatnie 60 s · NAPRĘŻENIE u góry, ŚCISKANIE na dole"/>
   <translation tag="last 60 s · pressure, target dashed" pl="ostatnie 60 s · nacisk, cel przerywaną linią"/>
   <translation tag="last K {}" pl="ostatnie K {}"/>
   <translation tag="last measured {}" pl="ostatni pomiar {}"/>

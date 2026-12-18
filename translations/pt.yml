@@ -7001,6 +7001,7 @@ translations:
   just now: agora mesmo
   knock: 'batida'
   last 60 s · LOOSE up, TIGHT down: 'últimos 60 s · SOLTO em cima, TENSO em baixo'
+  last 60 s · TENSION up, COMPRESSION down: 'últimos 60 s · TENSÃO em cima, COMPRESSÃO em baixo'
   last 60 s · pressure, target dashed: últimos 60 s · pressão, alvo tracejado
   last K {}: último K {}
   last measured {}: última medição {}

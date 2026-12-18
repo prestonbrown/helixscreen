@@ -52,6 +52,10 @@ lv_color_t buffer_meter_fill(BufferMeterTone tone, const BufferMeterPalette& pal
     return palette.success;
 }
 
+int32_t buffer_meter_thumb_x(int32_t cx, int32_t len, float position) {
+    return cx + (int32_t)std::lround(buffer_display_position(position) * (float)(len - 4) / 2.0f);
+}
+
 int32_t buffer_meter_length(int32_t box_h) {
     return LV_MAX(16, box_h * 6 / 5);
 }
@@ -70,7 +74,7 @@ void draw_buffer_meter(lv_layer_t* layer, const lv_area_t& slot, float position,
     const int32_t cx = (slot.x1 + slot.x2) / 2;
     const int32_t cy = (slot.y1 + slot.y2) / 2;
     const lv_area_t track = {cx - len / 2, cy - t / 2, cx - len / 2 + len - 1, cy - t / 2 + t - 1};
-    const int32_t thumb_x = cx + (int32_t)std::lround(position * (float)(len - 4) / 2.0f);
+    const int32_t thumb_x = buffer_meter_thumb_x(cx, len, position);
     const lv_color_t tone_fill = buffer_meter_fill(
         buffer_meter_tone(buffer_meter_faulted(fault_severity), position), palette);
     fill(layer, track, palette.track, 2);

@@ -6766,6 +6766,7 @@
   <translation tag="just now" zh="刚刚"/>
   <translation tag="knock" zh="轻敲"/>
   <translation tag="last 60 s · LOOSE up, TIGHT down" zh="最近 60 秒 · 上松下紧"/>
+  <translation tag="last 60 s · TENSION up, COMPRESSION down" zh="最近 60 秒 · 上为张力，下为压缩"/>
   <translation tag="last 60 s · pressure, target dashed" zh="最近 60 秒 · 压力，目标为虚线"/>
   <translation tag="last K {}" zh="上次 K {}"/>
   <translation tag="last measured {}" zh="上次测量 {}"/>

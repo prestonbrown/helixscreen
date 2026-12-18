@@ -7001,6 +7001,7 @@ translations:
   just now: たった今
   knock: 'ノック'
   last 60 s · LOOSE up, TIGHT down: '直近60秒 · 上が緩み、下が張り'
+  last 60 s · TENSION up, COMPRESSION down: '直近60秒 · 上が張力、下が圧縮'
   last 60 s · pressure, target dashed: 直近60秒 · 圧力、目標は破線
   last K {}: 前回のK {}
   last measured {}: 前回の測定 {}

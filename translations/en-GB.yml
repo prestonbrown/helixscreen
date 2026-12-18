@@ -6973,6 +6973,7 @@ translations:
   just now: ''
   knock: ''
   last 60 s · LOOSE up, TIGHT down: ''
+  last 60 s · TENSION up, COMPRESSION down: ''
   last 60 s · pressure, target dashed: ''
   last K {}: ''
   last measured {}: ''

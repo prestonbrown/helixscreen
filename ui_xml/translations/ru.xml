@@ -6838,6 +6838,7 @@
   <translation tag="just now" ru="только что"/>
   <translation tag="knock" ru="стук"/>
   <translation tag="last 60 s · LOOSE up, TIGHT down" ru="последние 60 с · вверху ОСЛАБЛЕН, внизу НАТЯНУТ"/>
+  <translation tag="last 60 s · TENSION up, COMPRESSION down" ru="последние 60 с · вверху НАТЯЖЕНИЕ, внизу СЖАТИЕ"/>
   <translation tag="last 60 s · pressure, target dashed" ru="последние 60 с · давление, цель пунктиром"/>
   <translation tag="last K {}" ru="последний K {}"/>
   <translation tag="last measured {}" ru="последнее измерение {}"/>

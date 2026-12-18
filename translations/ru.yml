@@ -7001,6 +7001,7 @@ translations:
   just now: только что
   knock: 'стук'
   last 60 s · LOOSE up, TIGHT down: 'последние 60 с · вверху ОСЛАБЛЕН, внизу НАТЯНУТ'
+  last 60 s · TENSION up, COMPRESSION down: 'последние 60 с · вверху НАТЯЖЕНИЕ, внизу СЖАТИЕ'
   last 60 s · pressure, target dashed: последние 60 с · давление, цель пунктиром
   last K {}: последний K {}
   last measured {}: последнее измерение {}

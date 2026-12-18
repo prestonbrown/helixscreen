@@ -6766,6 +6766,7 @@
   <translation tag="just now" tr="az önce"/>
   <translation tag="knock" tr="hafif vuruş"/>
   <translation tag="last 60 s · LOOSE up, TIGHT down" tr="son 60 sn · GEVŞEK yukarıda, GERGİN aşağıda"/>
+  <translation tag="last 60 s · TENSION up, COMPRESSION down" tr="son 60 sn · GERGİNLİK yukarıda, SIKIŞMA aşağıda"/>
   <translation tag="last 60 s · pressure, target dashed" tr="son 60 sn · basınç, hedef kesikli çizgi"/>
   <translation tag="last K {}" tr="son K {}"/>
   <translation tag="last measured {}" tr="son ölçülen {}"/>

@@ -6969,6 +6969,7 @@ translations:
   just now: '방금 전'
   knock: '두드리기'
   last 60 s · LOOSE up, TIGHT down: '최근 60초 · 위쪽: 느슨함, 아래쪽: 팽팽함'
+  last 60 s · TENSION up, COMPRESSION down: '최근 60초 · 위쪽: 장력, 아래쪽: 압축'
   last 60 s · pressure, target dashed: '최근 60초 · 압력(실선), 목표(점선)'
   last K {}: '이전 K {}'
   last measured {}: '마지막 측정 {}'

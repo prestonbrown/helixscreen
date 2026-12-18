@@ -22,6 +22,14 @@ enum class BufferSource : int {
     Switch = 3, ///< A switched buffer (TurtleNeck): three positions, snapped on the scale
 };
 
+/// Where a buffer reading is drawn: expanded positive (up, right), compressed negative (down,
+/// left). The reading's own bias is the other way round (+1 compressed, as the firmware
+/// reports it); drawings go through this. Printed numbers keep the bias sign, as Happy Hare's
+/// console, Mainsail and Fluidd show them.
+[[nodiscard]] inline float buffer_display_position(float bias) {
+    return -bias;
+}
+
 /// Where a switched buffer's compressed (+) and expanded (-) positions sit on the bias scale:
 /// short of the end stops, which a switch cannot tell apart from its position.
 inline constexpr float kSwitchedBufferBias = 0.8f;
@@ -52,7 +60,8 @@ struct BufferReading {
     int value_pct = 0;
     /// Fps with a set point: the set point, 0..100. -1 otherwise.
     int target_pct = -1;
-    /// Bias gauge: -1 tight .. +1 loose around the set point; 0 without one.
+    /// Bias gauge: -1 expanded .. +1 compressed around the set point (shown the other way up,
+    /// buffer_display_position()); 0 without one.
     /// Always 0 for a Fill reading, which has no tight or loose.
     float bias = 0.0f;
     /// Bias gauge: ui::pressure_status() of the bias; Ok without a set point.
@@ -113,8 +122,8 @@ struct BufferReading {
 /// readings use ("Compressed", "Expanded", "Neutral"); "" for None.
 [[nodiscard]] const char* buffer_feedback_text(BufferFeedback feedback);
 
-/// The line under the trace that says what its axis is: "last 60 s · LOOSE up,
-/// TIGHT down" for a Bias reading, "last 60 s · pressure, target dashed" for a
+/// The line under the trace that says what its axis is: "last 60 s · TENSION up,
+/// COMPRESSION down" for a Bias reading, "last 60 s · pressure, target dashed" for a
 /// Fill reading.
 [[nodiscard]] const char* buffer_trace_caption(const BufferReading& r);
 
