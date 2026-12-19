@@ -2749,6 +2749,7 @@ translations:
   Sliced for a {:g} mm nozzle; the printer has {:g} mm.: '按 {:g} mm 喷嘴切片；打印机为 {:g} mm。'
   If a {:g} mm nozzle is fitted, set it in Settings > Printing > Toolhead.: '如果实际安装的是 {:g} mm 喷嘴，请在 设置 > 打印 > 工具头 中设置。'
   If the nozzles are fitted as the file says, set them in Settings > Printing > Toolhead.: '如果实际安装的喷嘴与文件一致，请在 设置 > 打印 > 工具头 中设置。'
+  The size is saved and takes effect at the next Klipper restart.: '尺寸已保存，将在 Klipper 下次重启时生效。'
   If the extruder has no tension lever, see your printer's manual.: "如果挤出机没有张紧杆,请参阅打印机手册。"
   Ignore: 忽略
   Ignore the click that fires when you lift after scrolling: 忽略滚动后抬起手指时触发的点击

@@ -2749,6 +2749,7 @@ translations:
   Sliced for a {:g} mm nozzle; the printer has {:g} mm.: 'Fatiado para um bico de {:g} mm; a impressora tem {:g} mm.'
   If a {:g} mm nozzle is fitted, set it in Settings > Printing > Toolhead.: 'Se um bico de {:g} mm estiver instalado, defina-o em Configurações > Impressão > Cabeçote.'
   If the nozzles are fitted as the file says, set them in Settings > Printing > Toolhead.: 'Se os bicos instalados forem os do arquivo, defina-os em Configurações > Impressão > Cabeçote.'
+  The size is saved and takes effect at the next Klipper restart.: 'O tamanho foi salvo e passa a valer na próxima reinicialização do Klipper.'
   If the extruder has no tension lever, see your printer's manual.: "Se a extrusora não tiver alavanca de tensão, consulte o manual da impressora."
   Ignore: Ignorar
   Ignore the click that fires when you lift after scrolling: Ignora o clique que ocorre ao soltar após rolagem

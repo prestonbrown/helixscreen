@@ -5821,6 +5821,7 @@
   <translation tag="The shell could not start: {}" zh="无法启动 Shell：{}"/>
   <translation tag="The shell exited. Tap the terminal to start a new one." zh="Shell 已退出。点击终端以启动新的 Shell。"/>
   <translation tag="The sides should converge at the same height. Apart means the {} is a little off." zh="两侧应在同一高度交会。相距较远说明 {} 略有偏差。"/>
+  <translation tag="The size is saved and takes effect at the next Klipper restart." zh="尺寸已保存，将在 Klipper 下次重启时生效。"/>
   <translation tag="The slot asked to eject still has its filament loaded in the toolhead." zh="要弹出的槽位的耗材仍加载在工具头中。"/>
   <translation tag="The slot chosen for this tool change has no filament at its inlet." zh="此次换料选择的槽位入口处没有耗材。"/>
   <translation tag="The speed of one fan you choose" zh="所选风扇的转速"/>

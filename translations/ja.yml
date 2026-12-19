@@ -2749,6 +2749,7 @@ translations:
   Sliced for a {:g} mm nozzle; the printer has {:g} mm.: '{:g} mmノズル用にスライスされています。プリンターは{:g} mmです。'
   If a {:g} mm nozzle is fitted, set it in Settings > Printing > Toolhead.: '{:g} mmのノズルが取り付けられている場合は、設定 > 印刷 > ツールヘッドで設定してください。'
   If the nozzles are fitted as the file says, set them in Settings > Printing > Toolhead.: 'ファイルの指定どおりのノズルが取り付けられている場合は、設定 > 印刷 > ツールヘッドで設定してください。'
+  The size is saved and takes effect at the next Klipper restart.: 'サイズは保存されました。次回のKlipper再起動時に反映されます。'
   If the extruder has no tension lever, see your printer's manual.: "エクストルーダーにテンションレバーがない場合は、プリンターのマニュアルを参照してください。"
   Ignore: 無視
   Ignore the click that fires when you lift after scrolling: スクロール後に指を離したときに発生するクリックを無視

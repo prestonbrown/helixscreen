@@ -5821,6 +5821,7 @@
   <translation tag="The shell could not start: {}" en="The shell could not start: {}"/>
   <translation tag="The shell exited. Tap the terminal to start a new one." en="The shell exited. Tap the terminal to start a new one."/>
   <translation tag="The sides should converge at the same height. Apart means the {} is a little off." en="The sides should converge at the same height. Apart means the {} is a little off."/>
+  <translation tag="The size is saved and takes effect at the next Klipper restart." en="The size is saved and takes effect at the next Klipper restart."/>
   <translation tag="The slot asked to eject still has its filament loaded in the toolhead." en="The slot asked to eject still has its filament loaded in the toolhead."/>
   <translation tag="The slot chosen for this tool change has no filament at its inlet." en="The slot chosen for this tool change has no filament at its inlet."/>
   <translation tag="The speed of one fan you choose" en="The speed of one fan you choose"/>

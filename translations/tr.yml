@@ -2716,6 +2716,7 @@ translations:
   Sliced for a {:g} mm nozzle; the printer has {:g} mm.: '{:g} mm nozul için dilimlenmiş; yazıcıda {:g} mm nozul takılı.'
   If a {:g} mm nozzle is fitted, set it in Settings > Printing > Toolhead.: '{:g} mm nozul takılıysa, bunu Ayarlar > Yazdırılıyor > Baskı Kafası bölümünde ayarlayın.'
   If the nozzles are fitted as the file says, set them in Settings > Printing > Toolhead.: 'Dosyada belirtilen nozullar takılıysa, bunları Ayarlar > Yazdırılıyor > Baskı Kafası bölümünde ayarlayın.'
+  The size is saved and takes effect at the next Klipper restart.: 'Boyut kaydedildi ve Klipper''ın bir sonraki yeniden başlatılmasında geçerli olur.'
   "If the extruder has no tension lever, see your printer's manual.": "Ekstrüderde gerginlik kolu yoksa yazıcının kılavuzuna bakın."
   "Ignore": "Yoksay"
   "Ignore the click that fires when you lift after scrolling": "Kaydırmadan sonra parmağınızı kaldırırken oluşan tıklamayı yok say"

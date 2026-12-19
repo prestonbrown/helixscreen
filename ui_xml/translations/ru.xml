@@ -5893,6 +5893,7 @@
   <translation tag="The shell could not start: {}" ru="Не удалось запустить оболочку: {}"/>
   <translation tag="The shell exited. Tap the terminal to start a new one." ru="Оболочка завершилась. Коснитесь терминала, чтобы запустить новую."/>
   <translation tag="The sides should converge at the same height. Apart means the {} is a little off." ru="Стороны должны сходиться на одной высоте. Расхождение значит, что {} немного не тот."/>
+  <translation tag="The size is saved and takes effect at the next Klipper restart." ru="Размер сохранён и вступит в силу при следующем перезапуске Klipper."/>
   <translation tag="The slot asked to eject still has its filament loaded in the toolhead." ru="В слоте, который нужно извлечь, филамент всё ещё загружен в печатающую головку."/>
   <translation tag="The slot chosen for this tool change has no filament at its inlet." ru="У слота, выбранного для этой смены инструмента, нет филамента на входе."/>
   <translation tag="The speed of one fan you choose" ru="Скорость выбранного вентилятора"/>

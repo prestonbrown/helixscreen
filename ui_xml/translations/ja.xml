@@ -5821,6 +5821,7 @@
   <translation tag="The shell could not start: {}" ja="シェルを起動できませんでした: {}"/>
   <translation tag="The shell exited. Tap the terminal to start a new one." ja="シェルが終了しました。ターミナルをタップすると新しいシェルを開始します。"/>
   <translation tag="The sides should converge at the same height. Apart means the {} is a little off." ja="両側は同じ高さで収束するはずです。ずれている場合、{} が少しずれています。"/>
+  <translation tag="The size is saved and takes effect at the next Klipper restart." ja="サイズは保存されました。次回のKlipper再起動時に反映されます。"/>
   <translation tag="The slot asked to eject still has its filament loaded in the toolhead." ja="取り出しを要求されたスロットのフィラメントが、まだツールヘッドに装填されています。"/>
   <translation tag="The slot chosen for this tool change has no filament at its inlet." ja="このツール交換で選ばれたスロットの入口にフィラメントがありません。"/>
   <translation tag="The speed of one fan you choose" ja="選んだファン1つの速度"/>

@@ -475,7 +475,8 @@ TEST_CASE_METHOD(LVGLTestFixture, "safe_multi_edit writes through the plugin whe
 TEST_CASE_METHOD(LVGLTestFixture,
                  "safe_multi_edit sends the restart it is asked for, FIRMWARE_RESTART by default",
                  "[plugin_config_edit][config][editor][restart_kind]") {
-    const RestartKind kind = GENERATE(RestartKind::Firmware, RestartKind::Klipper);
+    const RestartKind kind =
+        GENERATE(RestartKind::Firmware, RestartKind::Klipper, RestartKind::None);
     const PluginFeatureState route =
         GENERATE(PluginFeatureState::Absent, PluginFeatureState::Ready);
     CAPTURE(static_cast<int>(kind), route);
@@ -495,8 +496,19 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(run.error.empty());
     REQUIRE(run.succeeded);
     const bool firmware = kind == RestartKind::Firmware;
+    const bool plain = kind == RestartKind::Klipper;
     CHECK(client.params_of("printer.firmware_restart").size() == (firmware ? 1u : 0u));
-    CHECK(client.params_of("printer.restart").size() == (firmware ? 0u : 1u));
+    CHECK(client.params_of("printer.restart").size() == (plain ? 1u : 0u));
+    if (kind == RestartKind::None) {
+        // The edit still went out, and nothing undid it.
+        if (route == PluginFeatureState::Ready) {
+            CHECK(client.params_of("server.helix.config_edit").size() == 1u);
+        } else {
+            const auto written = api.get_uploaded_config("printer.cfg");
+            REQUIRE(written.has_value());
+            CHECK(written->find("shaper_freq_x: 41.6") != std::string::npos);
+        }
+    }
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "safe_multi_edit keeps the file API when the plugin is not ready",

@@ -2762,6 +2762,7 @@ translations:
   Sliced for a {:g} mm nozzle; the printer has {:g} mm.: 'Geslicet voor een {:g} mm-nozzle; de printer heeft {:g} mm.'
   If a {:g} mm nozzle is fitted, set it in Settings > Printing > Toolhead.: 'Is een {:g} mm-nozzle gemonteerd, stel die dan in bij Instellingen > Printen > Printkop.'
   If the nozzles are fitted as the file says, set them in Settings > Printing > Toolhead.: 'Zijn de nozzles gemonteerd zoals het bestand aangeeft, stel ze dan in bij Instellingen > Printen > Printkop.'
+  The size is saved and takes effect at the next Klipper restart.: 'De maat is opgeslagen en gaat in bij de volgende herstart van Klipper.'
   If the extruder has no tension lever, see your printer's manual.: Heeft de extruder geen spanhendel, zie dan de handleiding van je printer.
   Ignore: Negeren
   Ignore the click that fires when you lift after scrolling: Negeer de klik die volgt als je na het scrollen loslaat

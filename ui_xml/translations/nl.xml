@@ -5821,6 +5821,7 @@
   <translation tag="The shell could not start: {}" nl="De shell kon niet starten: {}"/>
   <translation tag="The shell exited. Tap the terminal to start a new one." nl="De shell is afgesloten. Tik op de terminal om een nieuwe te starten."/>
   <translation tag="The sides should converge at the same height. Apart means the {} is a little off." nl="De zijden moeten op dezelfde hoogte samenkomen. Uit elkaar betekent dat de {} iets afwijkt."/>
+  <translation tag="The size is saved and takes effect at the next Klipper restart." nl="De maat is opgeslagen en gaat in bij de volgende herstart van Klipper."/>
   <translation tag="The slot asked to eject still has its filament loaded in the toolhead." nl="Het slot dat moet worden uitgeworpen heeft zijn filament nog geladen in de printkop."/>
   <translation tag="The slot chosen for this tool change has no filament at its inlet." nl="Het slot dat voor deze toolwissel is gekozen heeft geen filament bij de inlaat."/>
   <translation tag="The speed of one fan you choose" nl="Het toerental van één gekozen ventilator"/>

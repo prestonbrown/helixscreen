@@ -5821,6 +5821,7 @@
   <translation tag="The shell could not start: {}" tr="Kabuk başlatılamadı: {}"/>
   <translation tag="The shell exited. Tap the terminal to start a new one." tr="Kabuk oturumu kapandı. Yeni oturum başlatmak için terminale dokunun."/>
   <translation tag="The sides should converge at the same height. Apart means the {} is a little off." tr="İki taraf aynı yükseklikte birleşmelidir. Ayrı kalmaları {} ayarının biraz hatalı olduğunu gösterir."/>
+  <translation tag="The size is saved and takes effect at the next Klipper restart." tr="Boyut kaydedildi ve Klipper&apos;ın bir sonraki yeniden başlatılmasında geçerli olur."/>
   <translation tag="The slot asked to eject still has its filament loaded in the toolhead." tr="Çıkarılması istenen yuvanın filamenti hâlâ baskı kafasında yüklü."/>
   <translation tag="The slot chosen for this tool change has no filament at its inlet." tr="Bu kafa değişimi için seçilen yuvanın girişinde filament yok."/>
   <translation tag="The speed of one fan you choose" tr="Seçtiğiniz tek bir fanın hızı"/>

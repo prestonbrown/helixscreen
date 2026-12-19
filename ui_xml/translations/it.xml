@@ -5821,6 +5821,7 @@
   <translation tag="The shell could not start: {}" it="Impossibile avviare la shell: {}"/>
   <translation tag="The shell exited. Tap the terminal to start a new one." it="La shell è terminata. Tocca il terminale per avviarne una nuova."/>
   <translation tag="The sides should converge at the same height. Apart means the {} is a little off." it="I lati dovrebbero convergere alla stessa altezza. Se divergono, {} è un po&apos; fuori."/>
+  <translation tag="The size is saved and takes effect at the next Klipper restart." it="La dimensione è salvata e avrà effetto al prossimo riavvio di Klipper."/>
   <translation tag="The slot asked to eject still has its filament loaded in the toolhead." it="Lo slot da espellere ha ancora il suo filamento caricato nella testina."/>
   <translation tag="The slot chosen for this tool change has no filament at its inlet." it="Lo slot scelto per questo cambio utensile non ha filamento all&apos;ingresso."/>
   <translation tag="The speed of one fan you choose" it="La velocità di una ventola a scelta"/>

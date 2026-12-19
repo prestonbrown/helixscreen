@@ -2766,6 +2766,7 @@ translations:
   Sliced for a {:g} mm nozzle; the printer has {:g} mm.: 'Pokrojony dla dyszy {:g} mm; drukarka ma {:g} mm.'
   If a {:g} mm nozzle is fitted, set it in Settings > Printing > Toolhead.: 'Jeśli zamontowana jest dysza {:g} mm, ustaw ją w Ustawienia > Drukuje > Głowica.'
   If the nozzles are fitted as the file says, set them in Settings > Printing > Toolhead.: 'Jeśli zamontowane dysze są takie, jak w pliku, ustaw je w Ustawienia > Drukuje > Głowica.'
+  The size is saved and takes effect at the next Klipper restart.: 'Rozmiar został zapisany i zacznie obowiązywać po następnym restarcie Klippera.'
   If the extruder has no tension lever, see your printer's manual.: Jeśli ekstruder nie ma dźwigni docisku, zajrzyj do instrukcji drukarki.
   Ignore: Ignoruj
   Ignore the click that fires when you lift after scrolling: Ignoruj kliknięcie po podniesieniu palca przy przewijaniu

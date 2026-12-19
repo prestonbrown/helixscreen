@@ -5893,6 +5893,7 @@
   <translation tag="The shell could not start: {}" pl="Nie udało się uruchomić powłoki: {}"/>
   <translation tag="The shell exited. Tap the terminal to start a new one." pl="Powłoka zakończyła działanie. Dotknij terminala, aby uruchomić nową."/>
   <translation tag="The sides should converge at the same height. Apart means the {} is a little off." pl="Strony powinny zbiegać się na tej samej wysokości. Rozbieżność oznacza, że {} jest trochę niedokładny."/>
+  <translation tag="The size is saved and takes effect at the next Klipper restart." pl="Rozmiar został zapisany i zacznie obowiązywać po następnym restarcie Klippera."/>
   <translation tag="The slot asked to eject still has its filament loaded in the toolhead." pl="Slot, który ma zostać wysunięty, wciąż ma filament załadowany w głowicy."/>
   <translation tag="The slot chosen for this tool change has no filament at its inlet." pl="Slot wybrany do tej zmiany narzędzia nie ma filamentu na wejściu."/>
   <translation tag="The speed of one fan you choose" pl="Prędkość wybranego wentylatora"/>

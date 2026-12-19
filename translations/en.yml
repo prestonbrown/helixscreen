@@ -2738,6 +2738,7 @@ translations:
   Sliced for a {:g} mm nozzle; the printer has {:g} mm.: Sliced for a {:g} mm nozzle; the printer has {:g} mm.
   If a {:g} mm nozzle is fitted, set it in Settings > Printing > Toolhead.: If a {:g} mm nozzle is fitted, set it in Settings > Printing > Toolhead.
   If the nozzles are fitted as the file says, set them in Settings > Printing > Toolhead.: If the nozzles are fitted as the file says, set them in Settings > Printing > Toolhead.
+  The size is saved and takes effect at the next Klipper restart.: The size is saved and takes effect at the next Klipper restart.
   If the extruder has no tension lever, see your printer's manual.: If the extruder has no tension lever, see your printer's manual.
   Ignore: Ignore
   Ignore the click that fires when you lift after scrolling: Ignore the click that fires when you lift after scrolling

@@ -2771,6 +2771,7 @@ translations:
   Sliced for a {:g} mm nozzle; the printer has {:g} mm.: 'Tranché pour une buse de {:g} mm ; l''imprimante a {:g} mm.'
   If a {:g} mm nozzle is fitted, set it in Settings > Printing > Toolhead.: 'Si une buse de {:g} mm est montée, indiquez-la dans Paramètres > Impression > Tête d''outil.'
   If the nozzles are fitted as the file says, set them in Settings > Printing > Toolhead.: 'Si les buses montées sont celles du fichier, indiquez-les dans Paramètres > Impression > Tête d''outil.'
+  The size is saved and takes effect at the next Klipper restart.: 'La taille est enregistrée et prendra effet au prochain redémarrage de Klipper.'
   If the extruder has no tension lever, see your printer's manual.: "Si l'extrudeur n'a pas de levier de tension, consultez le manuel de votre imprimante."
   Ignore: Ignorer
   Ignore the click that fires when you lift after scrolling: Ignorer le clic déclenché au relâchement après un défilement

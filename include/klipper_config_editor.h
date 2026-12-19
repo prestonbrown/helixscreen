@@ -120,15 +120,25 @@ inline constexpr int kSafeEditRestartTimeoutMs = 15000;
 /// The restart a safe edit sends once the file is written. A value only the
 /// host reads needs RESTART; FIRMWARE_RESTART also resets the MCUs, which some
 /// printers do not survive cleanly. The restart that undoes a failed edit is
-/// always a FIRMWARE_RESTART.
+/// always a FIRMWARE_RESTART. None saves the file and sends no restart; the backup
+/// is kept.
 enum class RestartKind {
     Firmware, ///< FIRMWARE_RESTART: host and MCUs
     Klipper,  ///< RESTART: the host reloads its config
+    None,     ///< no restart: the file is saved and Klipper runs on until its next one
 };
 
 /// The command @p restart sends, for logs and error text.
 [[nodiscard]] inline const char* restart_command_name(RestartKind restart) {
-    return restart == RestartKind::Klipper ? "RESTART" : "FIRMWARE_RESTART";
+    switch (restart) {
+    case RestartKind::Klipper:
+        return "RESTART";
+    case RestartKind::None:
+        return "none";
+    case RestartKind::Firmware:
+        break;
+    }
+    return "FIRMWARE_RESTART";
 }
 
 /// What the restart monitor makes of one printer.info poll.

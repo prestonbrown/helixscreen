@@ -2749,6 +2749,7 @@ translations:
   Sliced for a {:g} mm nozzle; the printer has {:g} mm.: 'Für eine {:g}-mm-Düse gesliced; der Drucker hat {:g} mm.'
   If a {:g} mm nozzle is fitted, set it in Settings > Printing > Toolhead.: 'Ist eine {:g}-mm-Düse montiert, stellen Sie sie unter Einstellungen > Drucken > Werkzeugkopf ein.'
   If the nozzles are fitted as the file says, set them in Settings > Printing > Toolhead.: 'Sind die Düsen so montiert, wie die Datei es angibt, stellen Sie sie unter Einstellungen > Drucken > Werkzeugkopf ein.'
+  The size is saved and takes effect at the next Klipper restart.: 'Die Größe ist gespeichert und gilt ab dem nächsten Klipper-Neustart.'
   If the extruder has no tension lever, see your printer's manual.: "Hat der Extruder keinen Spannhebel, siehe Druckerhandbuch."
   Ignore: Ignorieren
   Ignore the click that fires when you lift after scrolling: Klick ignorieren, der nach dem Scrollen beim Loslassen ausgelöst wird

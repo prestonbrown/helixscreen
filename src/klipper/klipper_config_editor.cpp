@@ -1402,7 +1402,7 @@ void KlipperConfigEditor::plugin_multi_edit(IMoonrakerAPI& api, const std::strin
                         helix::json_util::find_member(edit_response, "result");
                     auto backups = plugin_config_edit_backups(
                         edit_result ? *edit_result : nlohmann::json::object());
-                    spdlog::info("[ConfigEditor] Plugin wrote {} file(s), sending {}",
+                    spdlog::info("[ConfigEditor] Plugin wrote {} file(s), restart: {}",
                                  backups.size(), restart_command_name(restart));
                     RestartRecovery recovery;
                     recovery.restore = [backups](IMoonrakerAPI& a, SuccessCallback done,
@@ -1490,7 +1490,7 @@ void KlipperConfigEditor::file_api_multi_edit(IMoonrakerAPI& api, const std::str
                                 std::lock_guard<std::mutex> lock(cache_mutex_);
                                 file_cache_[file_path] = *modified;
                             }
-                            spdlog::info("[ConfigEditor] Multi-edit written, sending {}",
+                            spdlog::info("[ConfigEditor] Multi-edit written, restart: {}",
                                          restart_command_name(restart));
                             restart_and_monitor(api, file_api_recovery(), on_success, on_error,
                                                 restart_timeout_ms, expected, restart);
@@ -1556,6 +1556,12 @@ void KlipperConfigEditor::restart_and_monitor(IMoonrakerAPI& api, RestartRecover
                                               int restart_timeout_ms,
                                               std::vector<ExpectedSetting> expected,
                                               RestartKind restart) {
+    if (restart == RestartKind::None) {
+        // The edit is the whole job; the backup stays where it was written.
+        if (on_success)
+            on_success();
+        return;
+    }
     // The write callbacks run on a worker thread; PrinterState and lv_tr belong to
     // the main thread. The last check before the restart is made there, so a print
     // that started since the entry check puts the edit back instead of being killed.
