@@ -11724,3 +11724,59 @@ TEST_CASE("AD5X IFS with AFC off takes the print's map but sends no SET_MAP",
     REQUIRE(backend.set_tool_mapping(0, 2).success());
     CHECK(backend.captured_gcodes.empty());
 }
+
+TEST_CASE("AD5X IFS lane truth: an edit to a new color keeps its color list through the echo",
+          "[ams][ad5x_ifs][filament_slot_override][multi_color]") {
+    // Whether the lane's record already holds a color when the edit is made.
+    const bool color_recorded = GENERATE(false, true);
+    CAPTURE(color_recorded);
+    IfsLaneTruth h("color_list_echo");
+    if (color_recorded) {
+        h.firmware("#F98D33", "PLA");
+        IfsLaneTruth::drain();
+        REQUIRE(h.record()["color"] == "#F98D33");
+    }
+    SlotInfo edit = h.backend.get_slot_info(0);
+    edit.material = "SILK";
+    edit.color_rgb = 0xF2C200;
+    edit.multi_color_hexes = "#F2C200,#1E88E5";
+    edit.color_mode = "coaxial";
+    helix::test::edit_slot_as_user(h.backend, 0, edit);
+    IfsLaneTruth::drain();
+    REQUIRE(h.pending());
+
+    h.firmware("#F2C200", "SILK");
+    IfsLaneTruth::drain();
+    CHECK_FALSE(h.pending());
+    CHECK(h.record()["colors"] == nlohmann::json({"#F2C200", "#1E88E5"}));
+
+    // A color set on the printer's screen is another filament, with no list.
+    h.firmware("#0055FF", "SILK");
+    IfsLaneTruth::drain();
+    CHECK(h.record()["colors"].is_null());
+}
+
+TEST_CASE(
+    "AD5X IFS lane truth: an edit the printer never echoed leaves nothing on the next filament",
+    "[ams][ad5x_ifs][filament_slot_override][multi_color]") {
+    const bool cleared = GENERATE(false, true);
+    CAPTURE(cleared);
+    IfsLaneTruth h("unechoed_edit");
+    SlotInfo edit = h.backend.get_slot_info(0);
+    edit.color_rgb = 0xF2C200;
+    edit.multi_color_hexes = "#F2C200,#1E88E5";
+    edit.color_mode = "coaxial";
+    helix::test::edit_slot_as_user(h.backend, 0, edit);
+    IfsLaneTruth::drain();
+
+    if (cleared) {
+        // Even a filament of the edit's own color is another one after a clear.
+        h.backend.clear_slot_override(0);
+        IfsLaneTruth::drain();
+    }
+    h.firmware(cleared ? "#F2C200" : "#0055FF", "PLA");
+    IfsLaneTruth::drain();
+    const auto record = Ad5xIfsTestAccess::get_override(h.backend, 0);
+    REQUIRE(record.has_value());
+    CHECK(record->multi_color_hexes.empty());
+}

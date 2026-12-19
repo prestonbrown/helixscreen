@@ -811,7 +811,8 @@ bool mirror_firmware_to_lane_data(FilamentSlotOverrideStore* store,
                                   std::unordered_map<int, FilamentSlotOverride>& overrides,
                                   int slot_index, uint32_t firmware_color,
                                   const std::string& firmware_material, bool slot_has_filament,
-                                  MirrorPolicy policy, const std::string& log_tag) {
+                                  MirrorPolicy policy, const std::string& log_tag,
+                                  bool keeps_color_list) {
     // No filament = no signal. Don't establish a phantom lane_data entry for
     // an empty slot; clear_override paths handle ejection.
     //
@@ -845,7 +846,7 @@ bool mirror_firmware_to_lane_data(FilamentSlotOverrideStore* store,
             // Another color is another filament: a list the record held is
             // stale, so it states one color in its place. A record that named
             // no list stays silent, leaving a tag's or Spoolman's list standing.
-            if (!ovr.multi_color_hexes.empty()) {
+            if (!keeps_color_list && !ovr.multi_color_hexes.empty()) {
                 ovr.multi_color_hexes.clear();
                 ovr.color_mode.clear();
                 ovr.colors_stated = true;

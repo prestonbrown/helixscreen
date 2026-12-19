@@ -302,13 +302,15 @@ enum class MirrorPolicy {
 /// save the resulting record. Caller MUST hold the backend's mutex protecting
 /// `overrides`. No-op (false) for an empty slot or when the policy leaves
 /// nothing to change. Pure black is a colour, not "no signal". `store` may be
-/// null, leaving only the in-memory record to move. Returns true iff the
-/// record changed.
+/// null, leaving only the in-memory record to move. @p keeps_color_list: this
+/// color is the echo of an edit, so the record's color list is that edit's and
+/// stays. Returns true iff the record changed.
 bool mirror_firmware_to_lane_data(FilamentSlotOverrideStore* store,
                                   std::unordered_map<int, FilamentSlotOverride>& overrides,
                                   int slot_index, uint32_t firmware_color,
                                   const std::string& firmware_material, bool slot_has_filament,
-                                  MirrorPolicy policy, const std::string& log_tag);
+                                  MirrorPolicy policy, const std::string& log_tag,
+                                  bool keeps_color_list = false);
 
 /// Discard a slot's stored record, in memory and on the printer. No-op when
 /// the slot has no entry. Caller MUST hold the backend's mutex protecting

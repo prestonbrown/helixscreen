@@ -588,7 +588,8 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// the firmware will store them (@p material normalized, @p color snapped,
     /// @p remaining_weight_g rounded), so the edit stands until those echo
     /// rather than for the whole pending timeout. Only a field the pending edit
-    /// holds, and holds differently, is restated.
+    /// holds, and holds differently, is restated. Takes mutex_ when @p color is
+    /// given.
     void restate_pending_as_stored(int slot_index, std::optional<uint32_t> color,
                                    const std::string& material,
                                    std::optional<float> remaining_weight_g = std::nullopt);
@@ -710,6 +711,21 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// since sources filed before it (a Spoolman fetch) were never painted.
     /// Main thread.
     bool lane_records_unread_ = false;
+    /// What an edit that moved the color said beside it.
+    struct EditAwaitingEcho {
+        /// The color the firmware will state for the edit (0xRRGGBB): the
+        /// edit's own, or where the firmware snaps colors, the snapped one.
+        uint32_t color_rgb = 0;
+        /// The color list and its mode. Held here because a record states no
+        /// list before it has a color, so a read of it back drops them.
+        std::string multi_color_hexes;
+        std::string color_mode;
+    };
+    /// Per slot, the edit whose color the firmware has yet to echo. Only that
+    /// color is the echo, and it keeps the edit's color list; any other color
+    /// is another filament's, or a reading from before the edit, and clears
+    /// it. Guarded by mutex_.
+    std::unordered_map<int, EditAwaitingEcho> edit_awaiting_echo_;
     /// One firmware write from record_once_written(): whether a Clear waits on it.
     struct FirmwareEditFate {
         bool clear_after = false;

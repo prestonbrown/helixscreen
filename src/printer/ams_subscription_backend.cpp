@@ -147,6 +147,7 @@ void AmsSubscriptionBackend::stop() {
 }
 
 void AmsSubscriptionBackend::clear_override_locked(int slot_index, SlotInfo* slot) {
+    edit_awaiting_echo_.erase(slot_index);
     overrides_.erase(slot_index);
     // The next read counts as a change, so a clear that did not land repaints
     // the record it left.
@@ -520,6 +521,16 @@ void AmsSubscriptionBackend::persist_record_beside_firmware_locked(int slot_inde
 
     helix::ams::FilamentSlotOverride& staged =
         helix::ams::stage_user_override(overrides_, slot_index, info);
+    // The firmware's echo of a new color carries no color list. The mirror
+    // clears the record's on a color change it does not know to be an edit's
+    // echo.
+    if (helix::ams::is_declarable_color(info.color_rgb) &&
+        (!color_set || (color & 0xFFFFFFu) != (info.color_rgb & 0xFFFFFFu))) {
+        edit_awaiting_echo_[slot_index] = {info.color_rgb & 0xFFFFFFu, staged.multi_color_hexes,
+                                           staged.color_mode};
+    } else {
+        edit_awaiting_echo_.erase(slot_index);
+    }
     staged.color_rgb = color;
     staged.color_set = color_set;
     staged.material = material;
@@ -531,6 +542,8 @@ void AmsSubscriptionBackend::persist_record_beside_firmware_locked(int slot_inde
 
 void AmsSubscriptionBackend::lane_emptied(int slot_index, bool keep_identity) {
     std::lock_guard<std::mutex> lock(mutex_);
+    // A spool that left takes any edit still waiting for its echo with it.
+    edit_awaiting_echo_.erase(slot_index);
     const auto it = overrides_.find(slot_index);
     if (it == overrides_.end()) {
         return;
@@ -562,15 +575,40 @@ bool AmsSubscriptionBackend::mirror_firmware_identity_locked(int slot_index, uin
         (override_store_ && override_store_->written_by_another(slot_index))) {
         return false;
     }
+    bool edit_echo = false;
+    if (const auto awaiting = edit_awaiting_echo_.find(slot_index);
+        awaiting != edit_awaiting_echo_.end() &&
+        awaiting->second.color_rgb == (color & 0xFFFFFFu)) {
+        const auto record = overrides_.find(slot_index);
+        edit_echo = record == overrides_.end() || !record->second.color_set ||
+                    (record->second.color_rgb & 0xFFFFFFu) != (color & 0xFFFFFFu);
+        if (edit_echo) {
+            if (!awaiting->second.multi_color_hexes.empty()) {
+                helix::ams::FilamentSlotOverride& ovr = overrides_[slot_index];
+                ovr.multi_color_hexes = awaiting->second.multi_color_hexes;
+                ovr.color_mode = awaiting->second.color_mode;
+                ovr.colors_stated = true;
+            }
+            edit_awaiting_echo_.erase(awaiting);
+        }
+    }
     return helix::ams::mirror_firmware_to_lane_data(
         override_store_.get(), overrides_, slot_index, color, material,
-        /*slot_has_filament=*/true, helix::ams::MirrorPolicy::OverwriteAlways, backend_log_tag());
+        /*slot_has_filament=*/true, helix::ams::MirrorPolicy::OverwriteAlways, backend_log_tag(),
+        /*keeps_color_list=*/edit_echo);
 }
 
 void AmsSubscriptionBackend::restate_pending_as_stored(int slot_index,
                                                        std::optional<uint32_t> color,
                                                        const std::string& material,
                                                        std::optional<float> remaining_weight_g) {
+    if (color) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (const auto awaiting = edit_awaiting_echo_.find(slot_index);
+            awaiting != edit_awaiting_echo_.end()) {
+            awaiting->second.color_rgb = *color & 0xFFFFFFu;
+        }
+    }
     const helix::ams::LaneId lane = lane_id(slot_index);
     const auto pending = helix::ams::lane_sources(lane).pending;
     if (!pending.has_value()) {
