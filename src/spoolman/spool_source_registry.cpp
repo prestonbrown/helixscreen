@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "spool_source_registry.h"
 
+#include "filament_database.h"
+#include "json_utils.h"
+
 #include <spdlog/spdlog.h>
 
 #include <cmath>
@@ -50,6 +53,46 @@ nlohmann::json registry_edit_fields(const SpoolInfo& original, const SpoolInfo& 
     return set;
 }
 
+nlohmann::json registry_create_fields(const SpoolInfo& draft) {
+    constexpr double kDefaultDensity = 1.24;
+    constexpr double kDiameterMm = 1.75;
+    nlohmann::json filament = nlohmann::json::object();
+    double density = kDefaultDensity;
+    if (!draft.material.empty()) {
+        filament["material"] = draft.material;
+        if (const auto material = filament::find_material(draft.material);
+            material && material->density_g_cm3 > 0.0f) {
+            density = material->density_g_cm3;
+        }
+    }
+    filament["density"] = density;
+    filament["diameter"] = kDiameterMm;
+    if (!draft.color_hex.empty()) {
+        filament["color_hex"] = registry_color(draft.color_hex);
+    }
+    if (!draft.filament_name.empty()) {
+        filament["name"] = draft.filament_name;
+    }
+    if (!draft.vendor.empty()) {
+        filament["vendor"] = {{"name", draft.vendor}};
+    }
+    nlohmann::json set = nlohmann::json::object();
+    if (draft.initial_weight_g > 0.0) {
+        filament["weight"] = draft.initial_weight_g;
+        set["initial_weight"] = draft.initial_weight_g;
+    }
+    if (draft.spool_weight_g > 0.0) {
+        set["spool_weight"] = draft.spool_weight_g;
+    }
+    // The record states the full weight; what is left is the owner's to work out.
+    if (draft.initial_weight_g > 0.0 && draft.remaining_known() &&
+        draft.remaining_weight_g < draft.initial_weight_g - 0.5) {
+        set["remaining_weight"] = draft.remaining_weight_g;
+    }
+    set["filament"] = std::move(filament);
+    return set;
+}
+
 RegistrySpoolSource::RegistrySpoolSource(Send send) : send_(std::move(send)) {}
 
 RegistrySpoolSource::~RegistrySpoolSource() = default;
@@ -57,7 +100,11 @@ RegistrySpoolSource::~RegistrySpoolSource() = default;
 const SpoolSourceCaps& RegistrySpoolSource::caps() const {
     // A record has no catalog, price, label or active spool; lanes take a spool from the
     // lane editor.
-    static const SpoolSourceCaps kCaps{};
+    static const SpoolSourceCaps kCaps = [] {
+        SpoolSourceCaps caps;
+        caps.create = true;
+        return caps;
+    }();
     return kCaps;
 }
 
@@ -168,6 +215,29 @@ void RegistrySpoolSource::edit(const SpoolInfo& original, const SpoolInfo& edite
             if (!alive.expired()) {
                 changed_by_call(ok);
             }
+        },
+        std::move(fail));
+}
+
+void RegistrySpoolSource::create(const SpoolInfo& draft, CreateDone ok, Fail fail) {
+    const std::weak_ptr<int> alive = alive_;
+    send_(
+        spool_tags::Call::SpoolSet,
+        spool_tags::spool_set_params(std::nullopt, registry_create_fields(draft)),
+        [this, alive, ok, fail](const nlohmann::json& reply) {
+            if (alive.expired()) {
+                return;
+            }
+            // A reply that is no record is no spool made.
+            const nlohmann::json* record = json_util::find_member(reply, "spool");
+            const std::optional<spool_registry::Record> made =
+                record != nullptr ? spool_registry::parse_record(*record) : std::nullopt;
+            if (!made) {
+                fail("The registry sent a spool this screen does not read");
+                return;
+            }
+            const SpoolInfo created = made->info;
+            changed_by_call([ok, created] { ok(created); });
         },
         std::move(fail));
 }

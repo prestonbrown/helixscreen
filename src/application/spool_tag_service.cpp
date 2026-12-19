@@ -12,9 +12,11 @@
 #include "core/timer_guard.h"
 #include "core/update_queue.h"
 #include "fallback_sender.h"
+#include "i18n_plural.h"
 #include "i_moonraker_api.h"
 #include "i_moonraker_client.h"
 #include "json_utils.h"
+#include "local_spool_export.h"
 #include "local_spool_links.h"
 #include "local_spool_ref.h"
 #include "printer_capabilities_state.h"
@@ -44,6 +46,9 @@ char s_reader_buf[96] = {};
 helix::Subject s_slot_reader{};
 helix::Subject s_owns_pa{};
 helix::Subject s_source_available{};
+helix::Subject s_export_shown{};
+helix::Subject s_export_text{};
+char s_export_buf[160] = {};
 ObserverGuard s_pick_here_observer;
 ObserverGuard s_spoolman_observer;
 // The observer's owner argument; the handler uses no instance state.
@@ -60,12 +65,25 @@ void set_int_if_changed(helix::Subject& subject, int value) {
     }
 }
 
+/// Show the copy to Spoolman as the export module now stands.
+void export_changed() {
+    const LocalSpoolExportView view = current_local_spool_export();
+    set_int_if_changed(s_export_shown, view.phase != LocalSpoolExportView::Phase::Hidden ? 1 : 0);
+    if (s_export_text.is_live()) {
+        const std::string text = export_row_text(view);
+        if (text != lv_subject_get_string(&s_export_text)) {
+            lv_subject_set_string(&s_export_text, text.c_str());
+        }
+    }
+}
+
 void on_change() {
     set_int_if_changed(s_available, controller().available() ? 1 : 0);
     set_int_if_changed(s_slot_reader, controller().state().slot_reader ? 1 : 0);
     set_int_if_changed(s_owns_pa, controller().owns_pressure_advance() ? 1 : 0);
     set_int_if_changed(s_source_available, spool_source_kind() != SpoolSourceKind::None ? 1 : 0);
     registry_state_changed(controller().state());
+    local_spool_export_state_changed(controller().state());
     if (s_reader.is_live()) {
         const std::string text = reader_status_text(controller().state());
         if (text != lv_subject_get_string(&s_reader)) {
@@ -174,6 +192,10 @@ void init_subjects() {
             UI_MANAGED_SUBJECT_INT(s_slot_reader, 0, "spool_tags_slot_reader", s_subjects);
             UI_MANAGED_SUBJECT_INT(s_owns_pa, 0, "spool_tags_owns_pa", s_subjects);
             UI_MANAGED_SUBJECT_INT(s_source_available, 0, "spool_source_available", s_subjects);
+            UI_MANAGED_SUBJECT_INT(s_export_shown, 0, "spool_export_shown", s_subjects);
+            UI_MANAGED_SUBJECT_STRING(s_export_text, s_export_buf, "", "spool_export_text",
+                                      s_subjects);
+            set_local_spool_export_listener(export_changed);
             controller().set_on_change(on_change);
             s_spoolman_observer = ui::observe<int>(
                 get_printer_state().capabilities_state().subject(helix::Capability::HasSpoolman),
@@ -192,6 +214,31 @@ void init_subjects() {
 
 void deinit_subjects() {
     s_bump_pending = false;
+}
+
+std::string export_row_text(const LocalSpoolExportView& view) {
+    using Phase = LocalSpoolExportView::Phase;
+    switch (view.phase) {
+    case Phase::Hidden:
+        return {};
+    case Phase::Offer:
+        return fmt::format(fmt::runtime(ui::tr_plural("1 local spool is not in Spoolman yet",
+                                                      "{} local spools are not in Spoolman yet",
+                                                      static_cast<uint64_t>(view.pending))),
+                           view.pending);
+    case Phase::Running:
+        return fmt::format(fmt::runtime(lv_tr("Copying {} of {}")), view.done, view.total);
+    case Phase::Done:
+        return fmt::format(
+            fmt::runtime(ui::tr_plural("Copied 1 spool to Spoolman", "Copied {} spools to Spoolman",
+                                       static_cast<uint64_t>(view.done))),
+            view.done);
+    case Phase::Failed:
+        return view.message.empty()
+                   ? std::string(lv_tr("The copy did not finish"))
+                   : fmt::format(fmt::runtime(lv_tr("The copy did not finish: {}")), view.message);
+    }
+    return {};
 }
 
 std::string reader_status_text(const ScanState& state) {
@@ -233,6 +280,7 @@ void attach_printer(IMoonrakerAPI& api) {
     };
     attach_registry_source(request);
     attach_local_spool_links(request);
+    attach_local_spool_export(request);
     controller().attach(
         [a](const std::string& method, const nlohmann::json& params,
             std::function<void(const nlohmann::json&)> ok,
@@ -271,6 +319,7 @@ void attach_printer(IMoonrakerAPI& api) {
 void detach_printer() {
     s_tick_timer.reset();
     controller().detach();
+    detach_local_spool_export();
     detach_local_spool_links();
     detach_registry_source();
     s_session.invalidate();

@@ -427,3 +427,93 @@ TEST_CASE("Spool source: a call answered after the printer switched does nothing
     CHECK_FALSE(refusal.empty());
     CHECK(answered == 0);
 }
+
+TEST_CASE("Spool source: only the registry makes a spool from its fields", "[spool_source]") {
+    CHECK(helix::full_spool_source_caps().create == false);
+    Rig rig;
+    CHECK(rig.source->caps().create);
+}
+
+TEST_CASE("Spool source: a new spool sends its filament, the material's density and 1.75 mm",
+          "[spool_source]") {
+    SpoolInfo draft;
+    draft.material = "PETG";
+    draft.color_hex = "#2E7BE6";
+    draft.vendor = "Prusament";
+    draft.filament_name = "Galaxy Blue";
+    draft.initial_weight_g = 1000;
+    draft.remaining_weight_g = 1000;
+    draft.spool_weight_g = 190;
+
+    const json set = helix::registry_create_fields(draft);
+    CHECK(set.at("filament").at("material") == "PETG");
+    CHECK(set.at("filament").at("color_hex") == "2E7BE6");
+    CHECK(set.at("filament").at("vendor") == json{{"name", "Prusament"}});
+    CHECK(set.at("filament").at("name") == "Galaxy Blue");
+    CHECK(set.at("filament").at("diameter") == 1.75);
+    CHECK(set.at("filament").at("density").get<double>() > 1.0);
+    CHECK(set.at("filament").at("weight") == 1000.0);
+    CHECK(set.at("initial_weight") == 1000.0);
+    CHECK(set.at("spool_weight") == 190.0);
+    // A full spool states no remaining weight: the owner starts it unused.
+    CHECK_FALSE(set.contains("remaining_weight"));
+
+    draft.remaining_weight_g = 400;
+    CHECK(helix::registry_create_fields(draft).at("remaining_weight") == 400.0);
+
+    // Brand, name and weights are optional.
+    SpoolInfo bare;
+    bare.material = "PLA";
+    bare.color_hex = "FF0000";
+    const json minimal = helix::registry_create_fields(bare);
+    CHECK_FALSE(minimal.at("filament").contains("vendor"));
+    CHECK_FALSE(minimal.contains("initial_weight"));
+}
+
+TEST_CASE("Spool source: a spool made by hand lands in the list the next read returns",
+          "[spool_source]") {
+    Rig rig;
+    rig.read();
+    SpoolInfo draft;
+    draft.material = "ASA";
+    draft.color_hex = "00AA55";
+    draft.initial_weight_g = 750;
+    draft.remaining_weight_g = 750;
+
+    SpoolInfo created;
+    bool done = false;
+    rig.source->create(
+        draft,
+        [&](const SpoolInfo& made) {
+            created = made;
+            done = true;
+        },
+        [](const std::string& m) { FAIL("the create should succeed: " << m); });
+    REQUIRE(done);
+    CHECK(created.id >= 6);
+    CHECK(created.local_registry);
+    CHECK(created.material == "ASA");
+    CHECK(created.remaining_weight_g == 750.0);
+
+    const SpoolListing after = rig.read();
+    CHECK(find(after, created.id).color_hex == "00AA55");
+    // The call carries no id: that is what makes a record.
+    const auto sets = rig.calls_to("spool_set");
+    REQUIRE(sets.size() == 1);
+    CHECK_FALSE(sets[0].contains("id"));
+}
+
+TEST_CASE("Spool source: a refused create says so and adds nothing", "[spool_source]") {
+    Rig rig;
+    rig.producer.seed({{"registry", "other_owner"}, {"contract", "1.1"}});
+    rig.refresh_state();
+    SpoolInfo draft;
+    draft.material = "PLA";
+    draft.color_hex = "FF0000";
+    std::string refusal;
+    bool done = false;
+    rig.source->create(
+        draft, [&](const SpoolInfo&) { done = true; }, [&](const std::string& m) { refusal = m; });
+    CHECK_FALSE(done);
+    CHECK_FALSE(refusal.empty());
+}

@@ -23,6 +23,11 @@ namespace helix {
 [[nodiscard]] nlohmann::json registry_edit_fields(const SpoolInfo& original,
                                                   const SpoolInfo& edited);
 
+/// The `set` of a spool_set call that makes @p draft a new record: its filament (material,
+/// color, vendor, name, weight), the density the material database states and a diameter of
+/// 1.75 mm, the weights, and `remaining_weight` when the spool is partly used.
+[[nodiscard]] nlohmann::json registry_create_fields(const SpoolInfo& draft);
+
 class RegistrySpoolSource final : public ISpoolSource {
   public:
     using Reply = std::function<void(const nlohmann::json& result)>;
@@ -36,6 +41,7 @@ class RegistrySpoolSource final : public ISpoolSource {
     [[nodiscard]] const SpoolSourceCaps& caps() const override;
     void list(ListDone ok, Fail fail) override;
     void edit(const SpoolInfo& original, const SpoolInfo& edited, Done ok, Fail fail) override;
+    void create(const SpoolInfo& draft, CreateDone ok, Fail fail) override;
     void archive(int spool_id, Done ok, Fail fail) override;
     void remove(int spool_id, Done ok, Fail fail) override;
     void set_on_change(std::function<void()> on_change) override;

@@ -147,6 +147,33 @@ RegistryState read_registry_state(const nlohmann::json& v) {
     return RegistryState::Unavailable;
 }
 
+std::optional<RegistryExport> read_registry_export(const nlohmann::json& v) {
+    if (!v.is_object()) {
+        return std::nullopt;
+    }
+    const auto* state = json_util::find_member(v, "state");
+    if (state == nullptr || !state->is_string()) {
+        return std::nullopt;
+    }
+    RegistryExport out;
+    const std::string& s = state->get_ref<const std::string&>();
+    if (s == "running") {
+        out.phase = RegistryExport::Phase::Running;
+    } else if (s == "done") {
+        out.phase = RegistryExport::Phase::Done;
+    } else if (s == "failed") {
+        out.phase = RegistryExport::Phase::Failed;
+    } else {
+        return std::nullopt;
+    }
+    constexpr int kMostSpools = 100000;
+    out.total = int_in(json_util::find_member(v, "total"), 0, kMostSpools).value_or(0);
+    out.done =
+        std::min(int_in(json_util::find_member(v, "done"), 0, kMostSpools).value_or(0), out.total);
+    out.message = tag_text(json_util::find_member(v, "message"));
+    return out;
+}
+
 ScanFilament read_filament(const nlohmann::json& f) {
     using settings::kMaterialBedMaxC;
     using settings::kMaterialNozzleMaxC;
@@ -315,6 +342,9 @@ void fold(ScanState& s, const nlohmann::json& d) {
     }
     if (const auto* v = json_util::find_member(d, "registry_revision")) {
         s.registry_revision = int_in(v, 0, INT32_MAX);
+    }
+    if (const auto* v = json_util::find_member(d, "registry_export")) {
+        s.registry_export = read_registry_export(*v);
     }
 }
 

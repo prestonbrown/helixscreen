@@ -478,3 +478,4 @@ src/spoolman/spool_source.cpp  # picks the source for the spool panel, which thi
 src/spoolman/spool_source_spoolman.cpp  # the Spoolman source for the spool panel, which this image drops; reaches the dropped spoolman_slot_saver.cpp
 src/spoolman/spool_source_registry.cpp  # the registry source for the spool panel, which this image drops; reads records through spool_registry.cpp (excluded above); helixapp_platform_stubs2.cpp supplies the session hooks the tag service calls
 src/spoolman/local_spool_links.cpp  # lanes linked to the registry's spools; reads them through spool_source_registry.cpp (excluded above); helixapp_platform_stubs2.cpp says this image links none
+src/spoolman/local_spool_export.cpp  # the copy of local spools to Spoolman; reads them through spool_source_registry.cpp (excluded above); helixapp_platform_stubs2.cpp says this image offers none

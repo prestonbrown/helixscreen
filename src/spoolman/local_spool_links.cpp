@@ -406,6 +406,36 @@ void LocalSpoolLinks::read_spool(int id, std::function<void(std::optional<SpoolI
         });
 }
 
+bool LocalSpoolLinks::holds_local_spool() const {
+    for (int i = 0, n = slot_count(); i < n; ++i) {
+        if (local_spool_in(lane(i)) > 0) {
+            return true;
+        }
+    }
+    return local_spool_in(lane(kBypassSlotIndex)) > 0;
+}
+
+void LocalSpoolLinks::repoint(const std::map<int, int>& to_spoolman) {
+    const auto repoint_slot = [&](int slot_index) {
+        const std::optional<SlotInfo> held = lane(slot_index);
+        const int local = local_spool_in(held);
+        const auto became = to_spoolman.find(local);
+        if (local == 0 || became == to_spoolman.end()) {
+            return;
+        }
+        SlotInfo after = *held;
+        set_spool_link(after, LinkedSpool::spoolman(became->second));
+        spdlog::info("[LocalSpools] Slot {} holds Spoolman spool {}: its local spool {} was "
+                     "copied there",
+                     slot_index, became->second, local);
+        commit(slot_index, *held, after);
+    };
+    for (int i = 0, n = slot_count(); i < n; ++i) {
+        repoint_slot(i);
+    }
+    repoint_slot(kBypassSlotIndex);
+}
+
 void attach_local_spool_links(RegistrySpoolSource::Send send) {
     detach_local_spool_links();
     if (auto source = registry_spool_source()) {
@@ -435,6 +465,16 @@ void read_registry_spool(int id, std::function<void(std::optional<SpoolInfo>)> d
         return;
     }
     s_links->read_spool(id, std::move(done));
+}
+
+bool lanes_hold_local_spools() {
+    return s_links && s_links->holds_local_spool();
+}
+
+void repoint_exported_lanes(const std::map<int, int>& to_spoolman) {
+    if (s_links) {
+        s_links->repoint(to_spoolman);
+    }
 }
 
 } // namespace helix

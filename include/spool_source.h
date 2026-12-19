@@ -32,6 +32,8 @@ struct SpoolSourceCaps {
     /// The source has a server with settings of its own and a web UI that restores archived
     /// spools.
     bool server = false;
+    /// A spool can be made from its fields alone: material, color, brand, weights.
+    bool create = false;
 };
 
 /// The capabilities of a source that does everything.
@@ -59,6 +61,8 @@ class ISpoolSource {
     /// @p message is the reason, for the log; the screen shows its own wording.
     using Fail = std::function<void(const std::string& message)>;
     using ListDone = std::function<void(SpoolListing)>;
+    /// The spool as the source now holds it, with its id.
+    using CreateDone = std::function<void(const SpoolInfo& created)>;
 
     virtual ~ISpoolSource() = default;
 
@@ -72,6 +76,14 @@ class ISpoolSource {
     }
     /// Save what differs between @p original and @p edited. Callbacks may run on any thread.
     virtual void edit(const SpoolInfo& original, const SpoolInfo& edited, Done ok, Fail fail) = 0;
+    /// Make a spool from @p draft: material, color, vendor, filament name, the full weight
+    /// (`initial_weight_g`), the empty spool's weight and what is left. Only a source whose
+    /// caps().create is set takes this; any other fails.
+    virtual void create(const SpoolInfo& draft, CreateDone ok, Fail fail) {
+        (void)draft;
+        (void)ok;
+        fail("This source cannot add spools by hand");
+    }
     virtual void archive(int spool_id, Done ok, Fail fail) = 0;
     virtual void remove(int spool_id, Done ok, Fail fail) = 0;
 

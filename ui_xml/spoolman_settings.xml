@@ -98,6 +98,16 @@
         </lv_obj>
       </setting_group>
       <!-- ================================================================== -->
+      <!-- Local spools: copied into Spoolman once it is configured            -->
+      <!-- ================================================================== -->
+      <setting_group name="group_local_spools">
+        <bind_flag_if_eq subject="spool_export_shown" flag="hidden" ref_value="0"/>
+        <setting_group_header title="LOCAL SPOOLS"/>
+        <setting_action_row name="row_copy_local_spools"
+                            label="Copy local spools to Spoolman" icon="content_copy"
+                            bind_description="spool_export_text" callback="on_spool_export_clicked"/>
+      </setting_group>
+      <!-- ================================================================== -->
       <!-- Sync Settings                                                       -->
       <!-- ================================================================== -->
       <setting_group name="group_weight_sync">

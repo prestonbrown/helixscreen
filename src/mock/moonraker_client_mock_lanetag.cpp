@@ -74,6 +74,11 @@ void MoonrakerClientMock::Impl::init_lanetag_from_env() {
         lanetag_.seed_registry(helix::mock::LanetagMockProducer::demo_registry());
         mock_spoolman_enabled_ = false;
     }
+    if (value == "registry-spoolman") {
+        // Spoolman is configured, so the registry is read-only and can be copied into it.
+        lanetag_.set_registry_mode(helix::mock::LanetagMockProducer::RegistryMode::Spoolman);
+        lanetag_.seed_registry(helix::mock::LanetagMockProducer::demo_registry());
+    }
     if (value == "scan") {
         lanetag_.scan(test_tag(""));
     }

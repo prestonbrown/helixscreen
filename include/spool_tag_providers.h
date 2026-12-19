@@ -134,6 +134,20 @@ enum class RegistryState {
     Unavailable, ///< Not read yet, or in a format this source does not know
 };
 
+/// Progress of the registry's copy to Spoolman (`registry_export`).
+struct RegistryExport {
+    enum class Phase { Running, Done, Failed };
+    Phase phase = Phase::Running;
+    int done = 0;
+    int total = 0;
+    /// The source's words for a failure; cleaned like any tag text. Never shown as is.
+    std::string message;
+
+    bool operator==(const RegistryExport& o) const {
+        return phase == o.phase && done == o.done && total == o.total && message == o.message;
+    }
+};
+
 /// A source's state, folded frame by frame. A field the source has not sent reads as its
 /// empty value.
 struct ScanState {
@@ -162,6 +176,8 @@ struct ScanState {
     /// `meta.revision` of the registry: it changes whenever a record or the lane map does.
     /// Unset until the source has read the registry.
     std::optional<int> registry_revision;
+    /// The last copy to Spoolman; unset before the first one.
+    std::optional<RegistryExport> registry_export;
 };
 
 /// The calls a screen makes. Each source names them its own way.

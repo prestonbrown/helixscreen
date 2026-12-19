@@ -38,6 +38,13 @@ class LocalSpoolLinks {
     /// read fails, nullopt when neither has a spool that is not archived.
     void read_spool(int id, std::function<void(std::optional<SpoolInfo>)> done);
 
+    /// Whether any lane (the external spool too) is linked to a registry spool.
+    [[nodiscard]] bool holds_local_spool() const;
+    /// Link each lane still linked to a registry spool (the key) to the Spoolman spool it
+    /// became (the value). A lane a person has since linked to a Spoolman spool, or cleared,
+    /// holds no registry spool and stays as it is.
+    void repoint(const std::map<int, int>& to_spoolman);
+
   private:
     /// What the owner has yet to hear about one lane.
     struct Tell {
@@ -97,6 +104,10 @@ void detach_local_spool_links();
 void tick_local_spool_links();
 /// Whether this build and session can link a lane to a registry spool.
 [[nodiscard]] bool links_registry_spools();
+/// LocalSpoolLinks::holds_local_spool() on the session's links; false with none.
+[[nodiscard]] bool lanes_hold_local_spools();
+/// LocalSpoolLinks::repoint() on the session's links.
+void repoint_exported_lanes(const std::map<int, int>& to_spoolman);
 /// LocalSpoolLinks::read_spool() on the session's links; @p done gets nullopt with none.
 void read_registry_spool(int id, std::function<void(std::optional<SpoolInfo>)> done);
 

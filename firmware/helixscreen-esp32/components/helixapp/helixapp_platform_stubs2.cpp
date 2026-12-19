@@ -21,6 +21,7 @@
 #include "host_identity.h"
 #include "hv/WebSocketClient.h"
 #include "ipp_printer.h"
+#include "local_spool_export.h"
 #include "local_spool_links.h"
 #include "logging_init.h"
 #include "makeid_bt_printer.h"
@@ -233,6 +234,17 @@ void read_registry_spool(int, std::function<void(std::optional<SpoolInfo>)> done
 std::string registry_lane_name(int) {
     return {};
 }
+
+// src/spoolman/local_spool_export.cpp: the copy of local spools to Spoolman. This image has no
+// registry, so it never offers one.
+void attach_local_spool_export(RegistrySpoolSource::Send) {}
+void detach_local_spool_export() {}
+void local_spool_export_state_changed(const spool_tags::ScanState&) {}
+LocalSpoolExportView current_local_spool_export() {
+    return {};
+}
+void start_local_spool_export(std::function<void(const std::string&)>) {}
+void set_local_spool_export_listener(std::function<void()>) {}
 } // namespace helix
 
 SpoolmanPanel& get_global_spoolman_panel() {

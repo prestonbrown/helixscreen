@@ -639,3 +639,33 @@ TEST_CASE_METHOD(SessionRig, "a scanned tag's spool is remembered, weight and al
     CHECK(slot(2).remaining_weight_g == Catch::Approx(412.0f));
     CHECK(slot(0).local_spool_id == 0);
 }
+
+TEST_CASE_METHOD(ChangerRig,
+                 "a lane on a spool copied to Spoolman follows it, once, and only if "
+                 "it still holds the local spool",
+                 "[spool_tags][local_spools][lane]") {
+    connect();
+    auto& ams = helix::AmsState::instance();
+    pick(0, kRed);
+    pick(1, kBlue);
+    // A person links lane 1 to a Spoolman spool before the copy is read.
+    REQUIRE(ams.link_spool_to_slot(1, spoolman_spool(12), SlotEditOrigin::User).error.success());
+    settle();
+    const std::size_t told_before = told().size();
+    CHECK(links->holds_local_spool());
+
+    links->repoint({{kRed, 55}, {kBlue, 56}});
+    settle();
+    CHECK(slot(0).spoolman_id == 55);
+    CHECK(slot(0).local_spool_id == 0);
+    // Lane 1's newer Spoolman link stands.
+    CHECK(slot(1).spoolman_id == 12);
+    // The lane keeps what it showed, and the owner is not told: it archived the spool itself.
+    CHECK(slot(0).material == "PLA");
+    CHECK(told().size() == told_before);
+    CHECK_FALSE(links->holds_local_spool());
+
+    // A second pass has nothing left to change.
+    links->repoint({{kRed, 99}});
+    CHECK(slot(0).spoolman_id == 55);
+}

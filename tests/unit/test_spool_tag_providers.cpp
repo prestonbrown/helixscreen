@@ -552,3 +552,36 @@ TEST_CASE("Spool tags: the mock producer answers every contract vector as laneta
     CHECK(registry_cases >= 12);
     samples.done(checks);
 }
+
+TEST_CASE("Spool tags: the registry's copy to Spoolman reads as stated, its text cleaned",
+          "[spool_tags]") {
+    using Phase = st::RegistryExport::Phase;
+    const auto export_of = [](json v) {
+        return state_of({{"contract", "1.1"}, {"registry_export", std::move(v)}}).registry_export;
+    };
+    CHECK_FALSE(export_of(nullptr));
+
+    const auto running = export_of({{"state", "running"}, {"done", 2}, {"total", 5}});
+    REQUIRE(running);
+    CHECK(running->phase == Phase::Running);
+    CHECK(running->done == 2);
+    CHECK(running->total == 5);
+
+    // Done never counts past the total, and a count that is no number reads as 0.
+    const auto skewed = export_of({{"state", "running"}, {"done", 9}, {"total", 5}});
+    CHECK(skewed->done == 5);
+    const auto strange = export_of({{"state", "done"}, {"done", "many"}, {"total", -3}});
+    CHECK(strange->done == 0);
+    CHECK(strange->total == 0);
+
+    const auto failed = export_of(
+        {{"state", "failed"}, {"done", 1}, {"total", 3}, {"message", "Spoolman said\nno"}});
+    REQUIRE(failed);
+    CHECK(failed->phase == Phase::Failed);
+    CHECK(failed->message == "Spoolman saidno");
+
+    // A state this build does not know is no export at all.
+    CHECK_FALSE(export_of({{"state", "paused"}}));
+    CHECK_FALSE(export_of({{"done", 1}}));
+    CHECK_FALSE(export_of("running"));
+}
