@@ -7,6 +7,7 @@
 
 #include "ams_backend.h"
 #include "ams_lane_nouns.h"
+#include "ams_one_lane_per_spool.h"
 #include "ams_state.h"
 #include "app_globals.h"
 #include "color_recents.h"
@@ -493,19 +494,21 @@ bool SpoolSaveQueue::start_move(const std::shared_ptr<Run>& run) {
         fail(run, refusal);
         return false;
     }
-    if (change.slot_index >= 0 && link.spoolman_id > 0) {
-        if (const std::string refusal = backend->link_spool_refusal(); !refusal.empty()) {
-            fail(run, not_saved_message(PendingOutcome::Failed, refusal));
-            return false;
-        }
+    // Firmware that refuses a spool another lane holds needs that lane empty first, so a link
+    // that cannot work is found out before it is emptied.
+    const auto* one_lane = change.slot_index >= 0 && link.spoolman_id > 0
+                               ? backend->as<helix::IOneLanePerSpool>()
+                               : nullptr;
+    if (const std::string refusal = one_lane ? one_lane->link_spool_refusal() : "";
+        !refusal.empty()) {
+        fail(run, not_saved_message(PendingOutcome::Failed, refusal));
+        return false;
     }
     run->from = from;
     run->from_held = backend->get_slot_info(from);
     spdlog::info("[SpoolSaveQueue] Moving a spool from slot {} to slot {}", from,
                  change.slot_index);
-    // Firmware that refuses a spool another lane holds needs that lane empty first.
-    if (change.slot_index >= 0 && link.spoolman_id > 0 &&
-        backend->traits().refuses_spool_on_two_lanes && !clear_slot_spool(from)) {
+    if (one_lane && !clear_slot_spool(from)) {
         run->report.already_told = true;
         fail(run, "");
         return false;

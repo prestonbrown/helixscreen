@@ -296,18 +296,6 @@ TEST_CASE("only CFS firmware owns a lane's identity", "[ams][traits][box_wins]")
     CHECK_FALSE(AmsBackendSnapmaker::kTraits.firmware_owns_lane_identity);
 }
 
-// A move onto such a backend empties the old lane before the new one has the spool, so the
-// trait belongs only to firmware that refuses the link otherwise.
-TEST_CASE("only AFC refuses a spool another lane holds", "[ams][traits]") {
-    CHECK(AmsBackendAfc::kTraits.refuses_spool_on_two_lanes);
-    CHECK_FALSE(AmsBackendHappyHare::kTraits.refuses_spool_on_two_lanes);
-    CHECK_FALSE(helix::printer::AmsBackendCfs::kTraits.refuses_spool_on_two_lanes);
-    CHECK_FALSE(AmsBackendAd5xIfs::kTraits.refuses_spool_on_two_lanes);
-    CHECK_FALSE(AmsBackendAce::kTraits.refuses_spool_on_two_lanes);
-    CHECK_FALSE(AmsBackendToolChanger::kTraits.refuses_spool_on_two_lanes);
-    CHECK_FALSE(AmsBackendSnapmaker::kTraits.refuses_spool_on_two_lanes);
-}
-
 TEST_CASE("runout ownership traits match the table", "[ams][traits][runout_traits]") {
     struct Row {
         const char* name;

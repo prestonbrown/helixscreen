@@ -115,7 +115,6 @@ struct BackendTraits {
     uint8_t runout_fault_grace_s = 30;
     bool parks_filament_off_toolhead_when_idle = false;
     bool sets_active_spool_on_link = false;
-    bool refuses_spool_on_two_lanes = false;
     bool print_routing_resets_to_identity = false;
     bool remap_swaps_lanes = false;
     bool heads_share_heater = false;
@@ -957,12 +956,6 @@ class AmsBackend : public AmsCapabilityHost {
      * here; the menu greys Clear with the reason and the dispatch refuses it.
      */
     [[nodiscard]] virtual std::string clear_spool_refusal(int /*slot_index*/) const {
-        return {};
-    }
-
-    /// Why no Spoolman spool can be linked to a lane here, or empty. The edit itself is
-    /// refused with the same words; a move asks first, before it empties the old lane.
-    [[nodiscard]] virtual std::string link_spool_refusal() const {
         return {};
     }
 

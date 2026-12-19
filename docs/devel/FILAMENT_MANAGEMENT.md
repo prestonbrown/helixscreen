@@ -1846,7 +1846,7 @@ one queue, which outlives the editor:
    did not touch keep what the lane reads now (`lane_write()`).
 4. The lane a taken spool came from is cleared, once the new one has confirmed. A clear that
    fails is said with that lane's name. Firmware that refuses a spool another lane holds
-   (`refuses_spool_on_two_lanes`, AFC) gets the old lane cleared before step 3, after
+   (`IOneLanePerSpool`, AFC) gets the old lane cleared before step 3, after
    `link_spool_refusal()` has said a link can work at all, and the spool is put back when
    step 3 fails.
 
@@ -4437,6 +4437,9 @@ A caller spells out what a backend without the interface means: the sidebar's bu
 - `ISharedSpoolLanes` (`include/ams_shared_spool_lanes.h`) -- A lane showing another lane's spool, and the badge
   number that counts each spool once. MultiACE implements it. Generic code calls the free `helix::upstream_slot()`
   and `helix::spool_display_number()`, which answer nullopt and the lane's global number without it.
+- `IOneLanePerSpool` (`include/ams_one_lane_per_spool.h`) -- Firmware that refuses a spool another lane holds,
+  and why it would refuse any link now. AFC implements it. A moved spool's old lane is cleared first there
+  (§ "Saving"), and last without it.
 - `ILaneFaults` (`include/ams_lane_faults.h`) -- Faults that name a lane: the standing fault read with its cause,
   whether the current ERROR is the carriage's, and the lane menu's latched "Clear error". AFC implements it.
   Without it `AmsState::standing_fault()` uses `current_error()` with the cause as its detail, and the tool

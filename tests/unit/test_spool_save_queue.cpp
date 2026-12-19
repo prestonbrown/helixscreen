@@ -11,6 +11,7 @@
 #include "ams_backend_mock.h"
 #include "ams_error.h"
 #include "ams_lane_nouns.h"
+#include "ams_one_lane_per_spool.h"
 #include "ams_state.h"
 #include "app_globals.h"
 #include "display_numbering.h"
@@ -36,7 +37,7 @@ namespace {
 
 constexpr const char* kProxy = "server.spoolman.proxy";
 
-struct RefusableLanes : AmsBackendMock {
+struct RefusableLanes : AmsBackendMock, IOneLanePerSpool {
     using AmsBackendMock::AmsBackendMock;
     bool refuse = false;
     int refuse_lane = -1;       ///< only this one refuses
@@ -58,10 +59,11 @@ struct RefusableLanes : AmsBackendMock {
         writes.emplace_back(slot_index, info.spoolman_id);
         return AmsBackendMock::apply_user_edit(slot_index, info);
     }
-    BackendTraits traits() const override {
-        BackendTraits t = AmsBackendMock::traits();
-        t.refuses_spool_on_two_lanes = one_lane_only;
-        return t;
+    void* capability(TypeTag tag) override {
+        if (one_lane_only && tag == type_tag<IOneLanePerSpool>()) {
+            return static_cast<IOneLanePerSpool*>(this);
+        }
+        return AmsBackendMock::capability(tag);
     }
     bool lane_records_ready() const override {
         return records_ready;

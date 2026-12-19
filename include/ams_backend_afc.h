@@ -16,6 +16,7 @@
 #include "ams_load_sensor_place.h"
 #include "ams_narration_matcher.h"
 #include "ams_next_spool.h"
+#include "ams_one_lane_per_spool.h"
 #include "ams_path_sensors.h"
 #include "ams_spool_retention.h"
 #include "ams_statistics_source.h"
@@ -193,6 +194,7 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
                       public helix::INarrationMatcher,
                       public helix::IDryer,
                       public helix::ISpoolRetention,
+                      public helix::IOneLanePerSpool,
                       public helix::ILaneFaults,
                       public helix::IToolPark,
                       public helix::ILoadSensorPlace,
@@ -238,6 +240,9 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
         }
         if (tag == helix::type_tag<helix::ISpoolRetention>()) {
             return static_cast<helix::ISpoolRetention*>(this);
+        }
+        if (tag == helix::type_tag<helix::IOneLanePerSpool>()) {
+            return static_cast<helix::IOneLanePerSpool*>(this);
         }
         if (tag == helix::type_tag<helix::ILaneFaults>()) {
             return static_cast<helix::ILaneFaults*>(this);
@@ -460,8 +465,6 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
         // SET_SPOOL_ID on the lane loaded to the toolhead calls its own
         // set_active_spool (AFC_spool.py#cmd_SET_SPOOL_ID).
         t.sets_active_spool_on_link = true;
-        // SET_SPOOL_ID for a spool another lane holds is logged as an error and dropped.
-        t.refuses_spool_on_two_lanes = true;
         return t;
     }();
     [[nodiscard]] BackendTraits traits() const override {
