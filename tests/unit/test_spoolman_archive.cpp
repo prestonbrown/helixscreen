@@ -22,6 +22,7 @@
 #include "moonraker_client_mock.h"
 #include "moonraker_client_mock_spoolman.h"
 #include "printer_state.h"
+#include "spool_source_spoolman.h"
 #include "spoolman_types.h"
 
 #include <algorithm>
@@ -290,4 +291,40 @@ TEST_CASE("the spool menu prices a spool in the currency Spoolman reports", "[sp
                       nullptr);
     f.process_lvgl(50);
     CHECK(lv_obj_find_by_name(lv_screen_active(), "spool_price_label") == nullptr);
+}
+
+TEST_CASE("the Spoolman source lists its spools with the server's active one",
+          "[spoolman][spool_source]") {
+    SpoolmanArchiveFixture f;
+    f.client.spoolman_mock().set_active_spool_id(42);
+    helix::SpoolListing listing;
+    helix::SpoolmanSpoolSource().list([&](const helix::SpoolListing& l) { listing = l; },
+                                      [](const std::string& m) { FAIL(m); });
+    CHECK(listing.spools.size() == 2);
+    CHECK(listing.active_id == 42);
+}
+
+TEST_CASE("a Spoolman spool edit patches the spool, and its filament only when that changed",
+          "[spoolman][spool_source]") {
+    SpoolmanArchiveFixture f;
+    SpoolInfo original = make_spool(41, "Ambrosia Pink");
+    original.filament_id = 7;
+    SpoolInfo edited = original;
+    edited.comment = "dried";
+    const bool recolored = GENERATE(false, true);
+    if (recolored) {
+        edited.color_hex = "112233";
+    }
+    int saved = 0;
+    helix::SpoolmanSpoolSource().edit(
+        original, edited, [&] { ++saved; }, [](const std::string& m) { FAIL(m); });
+    CHECK(saved == 1);
+    auto& server = f.client.spoolman_mock();
+    REQUIRE(server.spool_updates.size() == 1);
+    CHECK(server.spool_updates[0].patch == nlohmann::json{{"comment", "dried"}});
+    REQUIRE(server.filament_updates.size() == (recolored ? 1u : 0u));
+    if (recolored) {
+        CHECK(server.filament_updates[0].filament_id == 7);
+        CHECK(server.filament_updates[0].data == nlohmann::json{{"color_hex", "112233"}});
+    }
 }

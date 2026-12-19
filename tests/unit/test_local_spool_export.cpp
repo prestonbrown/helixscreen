@@ -362,6 +362,35 @@ TEST_CASE("Local spool export: a lane that refused its new spool is asked again 
     CHECK(rig.repointed.empty());
 }
 
+TEST_CASE("Local spool export: lanes follow only what the latest read says was copied",
+          "[local_spools]") {
+    Rig rig;
+    rig.lanes_refuse = true;
+    rig.producer.call("export_spoolman", json::object());
+    rig.owner_runs(10.0);
+    REQUIRE(rig.lanes["T0"] == 1);
+
+    SECTION("the registry was put back to before the copy") {
+        rig.producer.seed_registry(LanetagMockProducer::demo_registry());
+        rig.refresh();
+        rig.copy->state_changed(rig.state);
+        REQUIRE(rig.copy->view().phase == Phase::Offer);
+    }
+    SECTION("Spoolman went away and came back, and the read failed") {
+        rig.producer.set_registry_mode(LanetagMockProducer::RegistryMode::Active);
+        rig.refresh();
+        rig.copy->state_changed(rig.state);
+        rig.reads_fail = true;
+        rig.producer.set_registry_mode(LanetagMockProducer::RegistryMode::Spoolman);
+        rig.refresh();
+        rig.copy->state_changed(rig.state);
+    }
+    rig.lanes_refuse = false;
+    rig.copy->tick();
+    CHECK(rig.lanes["T0"] == 1);
+    CHECK(rig.repointed.empty());
+}
+
 TEST_CASE("Local spool export: closing the screen while a call is out does nothing later",
           "[local_spools]") {
     Rig rig;
