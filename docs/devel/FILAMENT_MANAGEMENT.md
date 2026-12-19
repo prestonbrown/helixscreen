@@ -1842,15 +1842,19 @@ one queue, which outlives the editor:
 
 1. The lane must still hold the spool the user saw. Checked again before every later write.
 2. The Details fields, then the spool's record in Spoolman or the registry, or a new spool.
-3. The lane that held a spool being taken is cleared.
-4. The lane is written through the opener's callback and its echo awaited. Fields the user
+3. The lane is written through the opener's callback and its echo awaited. Fields the user
    did not touch keep what the lane reads now (`lane_write()`).
+4. The lane a taken spool came from is cleared, once the new one has confirmed. A clear that
+   fails is said with that lane's name. Firmware that refuses a spool another lane holds
+   (`refuses_spool_on_two_lanes`, AFC) gets the old lane cleared before step 3, after
+   `link_spool_refusal()` has said a link can work at all, and the spool is put back when
+   step 3 fails.
 
 `settle()` is the one way out, and every change ends saved or with a message: in the editor
 that confirmed it (`show_outcome()`), else as a toast that names the lane. A failure drops
 the changes waiting behind it, each with its own message. A printer switch settles
-everything as not saved, said once the new printer's screen is up
-(`abandon_all()` / `show_abandoned()`).
+everything as not saved, said once the new printer's screen is up (`abandon_all()` and
+`show_abandoned()`, both called by `PrinterSwitchFlow`).
 
 In the editor a failed edit keeps the user's values for another try; a failed link change,
 or any change whose spool is gone, shows the lane again. A spool that was created but did
@@ -1901,10 +1905,9 @@ spool another lane holds, or "in Lane 2, feeding the print".
 
 **Use** (`handle_row_use()`) writes the lane's staged settings first, then:
 
-- A spool another lane links moves here. That lane is cleared first through
-  `clear_slot_spool()`, and the spool links here only when that clear took, so it never
-  sits in two lanes at once. `clear_slot_spool()` refuses a lane a print draws from, and
-  the row's **Use** is disabled for that spool before the user can ask.
+- A spool another lane links moves here, and that lane is cleared once this one holds it
+  (§ "Saving"). A lane a print draws from, or whose clear is refused, stops the move before
+  anything is written, and the row's **Use** is disabled for a spool the print draws from.
 - A Spoolman spool links the lane (`apply_spool_to_slot()`); a lane-history entry
   describes the lane with no link, at the size staged for it, and a catalog id it carries
   brings its product's temperatures back.

@@ -59,8 +59,9 @@ operation (`SpoolOp`: Edit, Unlink, Take, Untracked, CreateSpoolman, CreateRegis
 patch of the record's own fields; and the closures that write the lane and show the outcome.
 
 **The states**, one change at a time per lane:
-`waiting -> link as seen? -> details -> record -> link as seen? -> clear the lane the spool was in
--> lane write -> echo -> settled`. A swapped link or another printer settles at either check.
+`waiting -> link as seen? -> details -> record -> link as seen? -> lane write -> echo
+-> clear the lane the spool was in -> settled`. AFC refuses a spool another lane holds, so there the
+old lane is cleared before the write and gets its spool back when the write fails. A swapped link or another printer settles at either check.
 `settle()` is the only end. It rebases the next waiting change on the lane as it settled; a failure
 drops the waiting ones, each with a message.
 
@@ -71,7 +72,7 @@ drops the waiting ones, each with a message.
 | `spool_change` (pure) | what differs, rebasing, what a lane write contains, the record's view of an edit, when to ask "Different filament?", the offline lock |
 | `SpoolSaveQueue` (process, no widgets) | order, trackers, lane write, echo, recents, usage count, messages when no editor shows the outcome |
 | `AmsEditOverlay` | the form; filling the object; asking the question before it submits; showing the outcome; following a clean lane |
-| `PrinterSession` | `abandon_all()` at teardown, `show_abandoned()` once the next screen is up |
+| `PrinterSwitchFlow` | `abandon_all()` at teardown, `show_abandoned()` once the next screen is up |
 
 The editor treats a confirmed change as its new starting point, so a second confirm holds only its
 own difference. A failure puts the lane back as the starting point: an edit stays staged, a link
