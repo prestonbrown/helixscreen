@@ -422,81 +422,115 @@ TEST_CASE("PA sweep reports a typical run as three sweeps of seven", "[pa_sweep]
 
 namespace {
 
+/// A status taken while the sweep's own values are still on the printer: its limits
+/// and a candidate K, not what the printer held before.
 nlohmann::json latch_status(float pin, std::vector<double> position, const char* idle) {
     return {{"output_pin enable_pin_tmc_x", {{"value", pin}}},
             {"output_pin enable_pin_tmc_y", {{"value", pin}}},
             {"toolhead",
-             {{"position", position}, {"max_accel", 20000.0}, {"square_corner_velocity", 9.0}}},
+             {{"position", position},
+              {"extruder", "extruder"},
+              {"max_accel", 5000.0},
+              {"square_corner_velocity", 9.0}}},
             {"idle_timeout", {{"state", idle}}},
-            {"extruder", {{"pressure_advance", 0.03}, {"smooth_time", 0.04}}},
-            {"extruder1", {{"pressure_advance", 0.025}, {"smooth_time", 0.04}}},
-            {"extruder_stepper belt", {{"pressure_advance", 0.5}, {"smooth_time", 0.04}}}};
+            {"extruder", {{"pressure_advance", 0.0925}, {"smooth_time", 0.04}}}};
+}
+
+SavedRunState saved_state() {
+    SavedRunState state;
+    state.extruder = "extruder1";
+    state.snap.max_accel = 20000.f;
+    state.snap.square_corner_velocity = 7.f;
+    state.snap.pressure_advance = 0.025f;
+    state.snap.smooth_time = 0.03f;
+    return state;
 }
 
 } // namespace
 
 TEST_CASE("PA sweep recovery acts only on a latch that stayed still and idle", "[pa_sweep]") {
     const auto still = latch_status(1.f, {200, 80, 8, 0}, "Idle");
-    const std::string fix = stale_latch_recovery_gcode(still, still);
+    const std::string fix = stale_latch_recovery_gcode(still, still, saved_state());
     REQUIRE(pos_of(fix, "SET_PIN PIN=enable_pin_tmc_x VALUE=0.00") == 0);
     const size_t m84 = pos_of(fix, "M84");
-    const size_t limits = pos_of(fix, "SET_VELOCITY_LIMIT ACCEL=20000 SQUARE_CORNER_VELOCITY=9");
     REQUIRE(m84 != std::string::npos);
-    REQUIRE(limits > m84);
-    REQUIRE(fix.find("SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.030000") !=
-            std::string::npos);
-    REQUIRE(fix.find("SET_PRESSURE_ADVANCE EXTRUDER=extruder1 ADVANCE=0.025000") !=
-            std::string::npos);
-    REQUIRE(fix.find("extruder_stepper") == std::string::npos);
+    REQUIRE(pos_of(fix, "SET_VELOCITY_LIMIT") > m84);
     REQUIRE(fix.substr(fix.rfind('\n') + 1) == "RESTORE_GCODE_STATE NAME=helix_pa_sweep");
 
-    SECTION("a value applied live is restored, not the config file's older one") {
-        auto live = latch_status(1.f, {200, 80, 8, 0}, "Idle");
-        live["extruder"]["pressure_advance"] = 0.055;
-        live["configfile"] = {{"settings", {{"extruder", {{"pressure_advance", 0.03}}}}}};
-        const std::string live_fix = stale_latch_recovery_gcode(still, live);
-        CHECK(live_fix.find("SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.055000") !=
-              std::string::npos);
-        CHECK(live_fix.find("ADVANCE=0.030000") == std::string::npos);
-    }
     SECTION("a sweep still drawing lines moves the planned position") {
-        CHECK(
-            stale_latch_recovery_gcode(still, latch_status(1.f, {200, 85, 8, 0}, "Idle")).empty());
+        CHECK(stale_latch_recovery_gcode(still, latch_status(1.f, {200, 85, 8, 0}, "Idle"),
+                                         saved_state())
+                  .empty());
     }
     SECTION("a busy Klipper is not proof the latch is abandoned") {
-        CHECK(stale_latch_recovery_gcode(still, latch_status(1.f, {200, 80, 8, 0}, "Printing"))
+        CHECK(stale_latch_recovery_gcode(still, latch_status(1.f, {200, 80, 8, 0}, "Printing"),
+                                         saved_state())
                   .empty());
     }
     SECTION("a print start waiting on heat reads idle but owns the machine") {
         auto starting = latch_status(1.f, {200, 80, 8, 0}, "Ready");
         starting["print_stats"] = {{"state", "printing"}};
-        CHECK(stale_latch_recovery_gcode(still, starting).empty());
+        CHECK(stale_latch_recovery_gcode(still, starting, saved_state()).empty());
     }
     SECTION("a latch released between the looks needs nothing") {
-        CHECK(
-            stale_latch_recovery_gcode(still, latch_status(0.f, {200, 80, 8, 0}, "Idle")).empty());
+        CHECK(stale_latch_recovery_gcode(still, latch_status(0.f, {200, 80, 8, 0}, "Idle"),
+                                         saved_state())
+                  .empty());
     }
     SECTION("a printer with the latch off needs nothing") {
         const auto clear = latch_status(0.f, {200, 80, 8, 0}, "Idle");
-        CHECK(stale_latch_recovery_gcode(clear, clear).empty());
+        CHECK(stale_latch_recovery_gcode(clear, clear, saved_state()).empty());
     }
 }
 
-TEST_CASE("PA sweep recovery restores every extruder the printer has", "[pa_sweep]") {
-    const nlohmann::json listed = {
-        {"objects",
-         {"toolhead", "extruder", "extruder1", "extruder2", "extruder3", "extruder4", "extruder5",
-          "extruder_stepper belt", "heater_bed", "extruderless"}}};
-    const auto names = extruder_names(listed);
-    REQUIRE(names.size() == 6);
-    CHECK(names.front() == "extruder");
-    CHECK(names.back() == "extruder5");
-    CHECK(extruder_names(nlohmann::json::object()).empty());
-
-    auto status = latch_status(1.f, {200, 80, 8, 0}, "Idle");
-    status["extruder5"] = {{"pressure_advance", 0.011}, {"smooth_time", 0.04}};
+TEST_CASE("PA sweep recovery restores what the run saved, not what the sweep left live",
+          "[pa_sweep]") {
     const auto still = latch_status(1.f, {200, 80, 8, 0}, "Idle");
-    CHECK(stale_latch_recovery_gcode(still, status)
-              .find("SET_PRESSURE_ADVANCE EXTRUDER=extruder5 ADVANCE=0.011000") !=
-          std::string::npos);
+    const std::string fix = stale_latch_recovery_gcode(still, still, saved_state());
+    CHECK(fix.find("SET_VELOCITY_LIMIT ACCEL=20000 SQUARE_CORNER_VELOCITY=7") != std::string::npos);
+    CHECK(
+        fix.find("SET_PRESSURE_ADVANCE EXTRUDER=extruder1 ADVANCE=0.025000 SMOOTH_TIME=0.030000") !=
+        std::string::npos);
+    // The sweep's values are on the printer right now; none of them is put back.
+    CHECK(fix.find("ACCEL=5000") == std::string::npos);
+    CHECK(fix.find("0.0925") == std::string::npos);
+    CHECK(fix.find("EXTRUDER=extruder ") == std::string::npos);
+}
+
+TEST_CASE("PA sweep recovery without a record uses the config for the mounted extruder",
+          "[pa_sweep]") {
+    auto status = latch_status(1.f, {200, 80, 8, 0}, "Idle");
+    status["toolhead"]["extruder"] = "extruder1";
+    status["configfile"] = {
+        {"settings",
+         {{"printer", {{"max_accel", 12000}, {"square_corner_velocity", 6.0}}},
+          {"extruder", {{"pressure_advance", 0.01}}},
+          {"extruder1", {{"pressure_advance", 0.04}, {"pressure_advance_smooth_time", 0.02}}}}}};
+    const auto still = latch_status(1.f, {200, 80, 8, 0}, "Idle");
+
+    const std::string fix = stale_latch_recovery_gcode(still, status, std::nullopt);
+    CHECK(fix.find("SET_VELOCITY_LIMIT ACCEL=12000 SQUARE_CORNER_VELOCITY=6") != std::string::npos);
+    CHECK(
+        fix.find("SET_PRESSURE_ADVANCE EXTRUDER=extruder1 ADVANCE=0.040000 SMOOTH_TIME=0.020000") !=
+        std::string::npos);
+    CHECK(fix.find("EXTRUDER=extruder ") == std::string::npos);
+    CHECK(fix.find("ACCEL=5000") == std::string::npos);
+}
+
+TEST_CASE("PA sweep recovery with no record and no config still frees the latch", "[pa_sweep]") {
+    const auto still = latch_status(1.f, {200, 80, 8, 0}, "Idle");
+    const std::string fix = stale_latch_recovery_gcode(still, still, std::nullopt);
+    CHECK(pos_of(fix, "SET_PIN PIN=enable_pin_tmc_x VALUE=0.00") == 0);
+    CHECK(fix.find("SET_VELOCITY_LIMIT") == std::string::npos);
+    CHECK(fix.find("SET_PRESSURE_ADVANCE") == std::string::npos);
+}
+
+TEST_CASE("PA sweep saved state round-trips and refuses a malformed record", "[pa_sweep]") {
+    const auto back = saved_run_state_from_json(saved_run_state_to_json(saved_state()));
+    REQUIRE(back);
+    CHECK(back->extruder == "extruder1");
+    CHECK(back->snap.max_accel == 20000.f);
+    CHECK(back->snap.pressure_advance == 0.025f);
+    CHECK_FALSE(saved_run_state_from_json(nlohmann::json::object()));
+    CHECK_FALSE(saved_run_state_from_json(nlohmann::json::array()));
 }

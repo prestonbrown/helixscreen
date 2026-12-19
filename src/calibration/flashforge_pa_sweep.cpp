@@ -426,38 +426,35 @@ json planned_position(const json& status) {
     return position ? *position : json::array();
 }
 
-/// "extruder", "extruder1", ...: the sections a candidate K could have been
-/// installed on.
-bool is_extruder_section(const std::string& name) {
-    constexpr std::string_view kPrefix = "extruder";
-    if (name.compare(0, kPrefix.size(), kPrefix) != 0) {
-        return false;
-    }
-    for (size_t i = kPrefix.size(); i < name.size(); ++i) {
-        if (name[i] < '0' || name[i] > '9') {
-            return false;
-        }
-    }
-    return true;
-}
-
 } // namespace
 
-std::vector<std::string> extruder_names(const json& objects_list_result) {
-    std::vector<std::string> names;
-    const json* list = json_util::find_array(objects_list_result, "objects");
-    if (!list) {
-        return names;
-    }
-    for (const auto& item : *list) {
-        if (item.is_string() && is_extruder_section(item.get<std::string>())) {
-            names.push_back(item.get<std::string>());
-        }
-    }
-    return names;
+json saved_run_state_to_json(const SavedRunState& state) {
+    return {{"extruder", state.extruder},
+            {"max_accel", state.snap.max_accel},
+            {"square_corner_velocity", state.snap.square_corner_velocity},
+            {"pressure_advance", state.snap.pressure_advance},
+            {"smooth_time", state.snap.smooth_time}};
 }
 
-std::string stale_latch_recovery_gcode(const json& first, const json& second) {
+std::optional<SavedRunState> saved_run_state_from_json(const json& value) {
+    if (!value.is_object()) {
+        return std::nullopt;
+    }
+    SavedRunState state;
+    state.extruder = json_util::safe_string(value, "extruder");
+    state.snap.max_accel = json_util::safe_float(value, "max_accel", 0.f);
+    state.snap.square_corner_velocity = json_util::safe_float(value, "square_corner_velocity", 0.f);
+    state.snap.pressure_advance = json_util::safe_float(value, "pressure_advance", 0.f);
+    state.snap.smooth_time = json_util::safe_float(value, "smooth_time", 0.04f);
+    if (state.extruder.empty() || state.snap.max_accel <= 0.f ||
+        state.snap.square_corner_velocity <= 0.f) {
+        return std::nullopt;
+    }
+    return state;
+}
+
+std::string stale_latch_recovery_gcode(const json& first, const json& second,
+                                       const std::optional<SavedRunState>& saved) {
     const bool latched_both = (pin_latched(first, kPinX) || pin_latched(first, kPinY)) &&
                               (pin_latched(second, kPinX) || pin_latched(second, kPinY));
     if (!latched_both) {
@@ -480,25 +477,46 @@ std::string stale_latch_recovery_gcode(const json& first, const json& second) {
         }
     }
 
-    // The running values, not configfile.settings: a setting applied live since the last
-    // restart is what the printer holds, and the file still says the old one.
+    // Never the live values: an interrupted sweep left its own there (its limits, a
+    // candidate K). The record the run saved before touching anything is the truth;
+    // without one the config is, for the mounted extruder only.
     std::string s = latch_recovery_gcode(1.f, 1.f);
-    if (const json* head = status_member(second, "toolhead")) {
-        const float accel = json_util::safe_float(*head, "max_accel", 0.f);
-        const float scv = json_util::safe_float(*head, "square_corner_velocity", 5.f);
-        if (accel > 0.f) {
-            s += fmt::format("\nSET_VELOCITY_LIMIT ACCEL={:.0f} SQUARE_CORNER_VELOCITY={:.0f}",
-                             accel, scv);
+    float accel = 0.f;
+    float scv = 0.f;
+    float advance = 0.f;
+    float smooth = 0.04f;
+    std::string extruder;
+    if (saved) {
+        accel = saved->snap.max_accel;
+        scv = saved->snap.square_corner_velocity;
+        extruder = saved->extruder;
+        advance = saved->snap.pressure_advance;
+        smooth = saved->snap.smooth_time;
+    } else if (const json* cfg = status_member(second, "configfile")) {
+        const json* settings = json_util::find_object(*cfg, "settings");
+        const json* head = status_member(second, "toolhead");
+        extruder = head ? json_util::safe_string(*head, "extruder") : std::string();
+        if (const json* printer =
+                settings ? json_util::find_object(*settings, "printer") : nullptr) {
+            accel = json_util::safe_float(*printer, "max_accel", 0.f);
+            scv = json_util::safe_float(*printer, "square_corner_velocity", 5.f);
+        }
+        if (const json* section = settings && !extruder.empty()
+                                      ? json_util::find_object(*settings, extruder)
+                                      : nullptr) {
+            advance = json_util::safe_float(*section, "pressure_advance", 0.f);
+            smooth = json_util::safe_float(*section, "pressure_advance_smooth_time", 0.04f);
+        } else {
+            extruder.clear();
         }
     }
-    for (const auto& [name, extruder] : second.items()) {
-        if (!is_extruder_section(name) || !extruder.is_object() ||
-            !extruder.contains("pressure_advance")) {
-            continue;
-        }
+    if (accel > 0.f) {
+        s += fmt::format("\nSET_VELOCITY_LIMIT ACCEL={:.0f} SQUARE_CORNER_VELOCITY={:.0f}", accel,
+                         scv);
+    }
+    if (!extruder.empty()) {
         s += fmt::format("\nSET_PRESSURE_ADVANCE EXTRUDER={} ADVANCE={:.6f} SMOOTH_TIME={:.6f}",
-                         name, json_util::safe_float(extruder, "pressure_advance", 0.f),
-                         json_util::safe_float(extruder, "smooth_time", 0.04f));
+                         extruder, advance, smooth);
     }
     // Last: the saved state is gone if Klipper restarted, and an unknown name
     // ends the script.

@@ -225,22 +225,34 @@ class Sweep {
 /// again. Empty when both pins read released.
 [[nodiscard]] std::string latch_recovery_gcode(float pin_x_value, float pin_y_value);
 
+/// What a run saves before it changes anything, kept in the Moonraker database so a
+/// run that died can still put the printer back. The live values are the sweep's by
+/// then (limits 5000/9, a candidate K), so they cannot be the source.
+struct SavedRunState {
+    std::string extruder; ///< the section the sweep changed
+    Snapshot snap;        ///< only the limits and the extruder's PA are read
+};
+
+[[nodiscard]] nlohmann::json saved_run_state_to_json(const SavedRunState& state);
+/// nullopt when @p value is not a record of this shape.
+[[nodiscard]] std::optional<SavedRunState> saved_run_state_from_json(const nlohmann::json& value);
+
+inline constexpr const char* kSavedStateNamespace = "helix-screen";
+inline constexpr const char* kSavedStateKey = "pa_sweep_state";
+
 /// The connect-time fix for a run that died with the latch set, judged from two
 /// printer.objects.query results taken kStaleCheckMs apart (each the response's
-/// result.status: the two pins, toolhead.position, idle_timeout.state,
-/// print_stats.state, toolhead.max_accel and square_corner_velocity, and each extruder's
-/// pressure_advance and smooth_time). A live sweep moves the planned position every few
-/// seconds and keeps Klipper busy, so only a latch that stayed set while
-/// nothing moved and Klipper sat idle is stale. Then: release the latch and
-/// unhome (latch_recovery_gcode), put the motion limits and every extruder's
-/// pressure advance back to the values the printer held before the run, and restore the gcode state
-/// the run saved. Empty when the latch is not stale.
+/// result.status: the two pins, toolhead.position and extruder, idle_timeout.state,
+/// print_stats.state, and, for the no-record case, configfile.settings). A live
+/// sweep moves the planned position every few seconds and keeps Klipper busy, so only
+/// a latch that stayed set while nothing moved and Klipper sat idle is stale. Then:
+/// release the latch and unhome (latch_recovery_gcode), put the motion limits and the
+/// changed extruder's pressure advance back, and restore the gcode state the run saved.
+/// The values come from @p saved; without a record, from the config (limits, and the
+/// mounted extruder only). Empty when the latch is not stale.
 [[nodiscard]] std::string stale_latch_recovery_gcode(const nlohmann::json& first,
-                                                     const nlohmann::json& second);
-
-/// The extruder sections ("extruder", "extruder1", ...) in a printer.objects.list result,
-/// whatever their number. The recovery restores every one of them.
-[[nodiscard]] std::vector<std::string> extruder_names(const nlohmann::json& objects_list_result);
+                                                     const nlohmann::json& second,
+                                                     const std::optional<SavedRunState>& saved);
 
 /// Gap between the two looks: longer than two test lines.
 inline constexpr uint32_t kStaleCheckMs = 12000;
