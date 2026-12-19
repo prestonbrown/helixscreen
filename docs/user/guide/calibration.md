@@ -243,7 +243,7 @@ Tune vibration compensation for smoother, faster prints:
 6. View the **frequency response chart**; tap a shaper's chip to select it - the chart highlights what that shaper would leave behind
 7. Review the **comparison table** showing recommended shaper and alternatives (frequency, vibration reduction, smoothing)
 8. Check the **change summary** under the table: it shows what was active before the run ("ei @ 69.8 Hz -> mzv @ 53.8 Hz") and, when the chart has data, how much vibration the old setting would leave on today's measurements versus the new one ("Old setting on today's data: 8.4% residual - now: 7.8%")
-9. Tap **Save**. One button does both jobs: it writes your selected shaper for each axis to the Klipper config and restarts the printer's firmware, so the new setting is active immediately and persists across reboots.
+9. Tap **Save**. One button does both jobs: it writes your selected shaper for each axis to the Klipper config and applies it at once, without restarting. If the config had no input shaper section yet, Klipper restarts once to load it.
 
 ![Mid-sweep: the compact header shows progress and Stop, and the live chart draws the vibration as the frequencies climb (step 5)](../../images/screenshot-shaper-sweep.png)
 ![After the sweep: the header counts analysis seconds while the finished live chart stays on screen (step 5)](../../images/screenshot-shaper-analysis.png)
@@ -294,7 +294,7 @@ View and control your Z probe from **Advanced > Probe Management**. HelixScreen 
 | **Z-Offset Cal** | Opens the interactive Z-offset calibration panel |
 | **Bed Mesh** | Opens the bed mesh calibration panel |
 
-**Configuration:** Tap any config row (X/Y offset, samples, speed, retract distance, tolerance) to edit probe settings directly — changes are saved to your Klipper config with a firmware restart.
+**Configuration:** Tap any config row (X/Y offset, samples, speed, retract distance, tolerance) to edit probe settings directly — changes are saved to your Klipper config and Klipper restarts.
 
 ---
 
@@ -713,7 +713,7 @@ The values come from what the printer reported while each band printed, so if yo
 
 **The result screen** shows the value you chose, with the value from before. A warning card reminds you to clear pressure advance in your slicer's filament profile, because a slicer that sets it overwrites this value at every print. The buttons are:
 
-- **Save to Config** writes **Pressure advance** into the extruder's section of `printer.cfg` (with a backup) and restarts Klipper.
+- **Save to Config** writes **Pressure advance** into the extruder's section of `printer.cfg` (with a backup) and applies it at once. Klipper does not restart.
 - **Save for <material>** stores it for that material only (see below).
 - **Save to Spool** appears when Spoolman is connected and a spool is active. It stores the value on that spool's filament. See [Pressure advance per filament](filament-tracking.md#pressure-advance-per-filament).
 - **Keep for Now** leaves the value live until Klipper restarts. Klipper forgets an applied value at the next restart unless you save it or enter it as **Pressure advance** in your slicer's filament profile.
@@ -758,7 +758,7 @@ While a tower prints, the tower on the left fills in and the screen shows **Pass
 
 The tuner switches the extruder to the nonlinear model for the session; nothing is written to `printer.cfg` until the end, where the result screen lists each tuned value with what it was, and you choose:
 
-- **Save to Config** writes the values to the extruder's section of `printer.cfg` (with a backup), comments out `pressure_advance`, and restarts Klipper.
+- **Save to Config** writes the values to the extruder's section of `printer.cfg` (with a backup), comments out `pressure_advance`, and applies them at once. Klipper does not restart.
 - **Save for <material>** stores them for that material only (above).
 - **Keep for Now** keeps them until the next restart.
 - **Discard** puts back the model and values the extruder had before.
