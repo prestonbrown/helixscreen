@@ -493,8 +493,10 @@ worker is still writing. Analysis starts, and so prunes, only after PLR has load
 `ionice -c 3`, killed on shutdown): a pure-Python pass in Moonraker's own process would hold the
 GIL its event loop needs. The timeout, `worker_timeout()` in `helix_gcode_reader.py`, is 600 s +
 60 s/MB, sized for a nice-19 worker on a MIPS or Cortex-A7 host; `print_edited`'s worker uses the
-same rule. While printing it runs only on a multi-core host; a print starting on a one-core host
-kills the worker and requeues the file. A file deleted while its worker ran is forgotten, sidecar
+same rule. While printing it runs only on a multi-core host with at least 256 MB
+(`LOW_MEMORY_HOST_KB`: below it the worker pushes Klipper's pages into swap, and the faults can
+stall its reactor past the 100 ms of steps queued while homing); a print starting on any other
+host kills the worker and requeues the file. A file deleted while its worker ran is forgotten, sidecar
 included; one changed meanwhile loses the sidecar just written and is queued again. An embedded
 thumbnail block is dropped once it passes its cap or meets a line that is not base64, and the
 comments after it are read as usual; an extruding move far off the footprint grid is clipped to

@@ -593,8 +593,9 @@ one analysis record, written in the background after it is uploaded, changed or
 found at startup. Each file is read by a worker process (`helix_analysis.py`
 run as a script under Moonraker's own Python), one at a time, at nice 19 and
 idle I/O priority where `ionice` exists, so the scan never stalls Moonraker.
-While a print runs, analysis continues only on a multi-core host; on a one-core
-host the worker is stopped and the file waits for the print to end. A worker
+While a print runs, analysis continues only on a multi-core host with at least
+256 MB of memory; on any other the worker is stopped and the file waits for the
+print to end. A worker
 that crashes or runs past its timeout (10 minutes plus 60 s per MB) is retried
 once; after that the file reads `failed` until it changes, across Moonraker restarts too
 (the `helix_analysis_failures` namespace keeps the failed version's size and mtime).
