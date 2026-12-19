@@ -3,7 +3,7 @@
 
 #include "spool_source_registry.h"
 #include "spool_source_spoolman.h"
-#include "spool_tag_service.h"
+#include "spool_tag_controller.h"
 
 namespace helix {
 

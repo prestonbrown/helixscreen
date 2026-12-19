@@ -180,12 +180,6 @@ std::string reader_status_text(const ScanState& state) {
     return lv_tr("No reader found");
 }
 
-SpoolSourceKind spool_source_kind() {
-    return select_spool_source(get_printer_state().is_spoolman_available(),
-                               controller().available() ? controller().state().registry
-                                                        : RegistryState::Off);
-}
-
 lv_subject_t* spool_source_available_subject() {
     return s_source_available.is_live() ? &s_source_available : nullptr;
 }

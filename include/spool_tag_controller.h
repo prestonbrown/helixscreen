@@ -6,6 +6,7 @@
 // person's pick to whoever applies it. Main thread only; RPC answers come back through
 // the update queue.
 
+#include "spool_source.h"
 #include "spool_tag_providers.h"
 
 #include <functional>
@@ -143,5 +144,8 @@ class SpoolTagController {
 
 /// The app's one controller, on a steady clock.
 [[nodiscard]] SpoolTagController& controller();
+
+/// Where this printer's spools live now: Spoolman, the local registry or nowhere.
+[[nodiscard]] SpoolSourceKind spool_source_kind();
 
 } // namespace helix::spool_tags

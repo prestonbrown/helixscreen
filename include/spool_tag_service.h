@@ -6,7 +6,6 @@
 // Main thread only.
 
 #include "core/observer_guard.h"
-#include "spool_source.h"
 #include "spool_tag_controller.h"
 
 #include <lvgl.h>
@@ -21,8 +20,6 @@ namespace helix::spool_tags {
 /// spool_tags_version (bumps once per update-queue drain after any change).
 void init_subjects();
 
-/// Where this printer's spools live now: Spoolman, the local registry or nowhere.
-[[nodiscard]] SpoolSourceKind spool_source_kind();
 /// spool_source_available: 1 while spool_source_kind() is not None. The spool panel's
 /// openers bind to it.
 [[nodiscard]] lv_subject_t* spool_source_available_subject();

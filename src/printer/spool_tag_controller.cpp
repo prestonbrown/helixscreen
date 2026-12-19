@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "spool_tag_controller.h"
 
+#include "app_globals.h"
+#include "printer_state.h"
+
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
 
@@ -24,6 +27,12 @@ std::string scan_key(const ScanState& state) {
     }
     const Scan& s = *state.last;
     return fmt::format("{}|{}|{}", s.uid, s.time, s.spoolman_id.value_or(0));
+}
+
+SpoolSourceKind spool_source_kind() {
+    return select_spool_source(get_printer_state().is_spoolman_available(),
+                               controller().available() ? controller().state().registry
+                                                        : RegistryState::Off);
 }
 
 SpoolTagController::SpoolTagController(Clock clock) : clock_(std::move(clock)) {}
