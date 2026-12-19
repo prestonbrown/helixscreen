@@ -154,6 +154,7 @@ class SaveConfigFixture : public LVGLTestFixture {
     SaveConfigFixture() : api_(client_, state_), panel_(get_global_input_shaper_panel()) {
         MoonrakerClientTestAccess::force_connection_state(client_, ConnectionState::CONNECTED);
         client_.set_simulation_speedup(1000.0);
+        get_printer_state().set_klippy_state_sync(helix::KlippyState::READY);
 
         seed_config({{kRootPath, kRootCfg}, {kOptionsPath, kOptionsCfg}});
 
