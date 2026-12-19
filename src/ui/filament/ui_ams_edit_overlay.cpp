@@ -3346,6 +3346,23 @@ void AmsEditOverlay::set_draft_colors(const std::vector<uint32_t>& picked) {
     update_summary();
 }
 
+void AmsEditOverlay::restore_color_draft() {
+    if (!color_snapshot_) {
+        return;
+    }
+    const ColorDraftSnapshot& snap = *color_snapshot_;
+    details_color_ = snap.details_color;
+    details_color_set_ = snap.details_color_set;
+    multi_set_ = snap.multi_set;
+    draft_multi_ = snap.multi;
+    draft_mode_ = snap.mode;
+    selected_seg_ = snap.selected_seg;
+    lv_subject_set_int(&translucent_subject_, snap.translucent);
+    lv_subject_set_int(&color_mode_subject_, snap.color_mode);
+    update_color_row();
+    update_summary();
+}
+
 void AmsEditOverlay::apply_color(uint32_t rgb) {
     std::vector<uint32_t> colors = draft_colors();
     if (colors.size() >= 2) {
@@ -3514,6 +3531,16 @@ void AmsEditOverlay::open_color_page() {
     // One draft: the page edits the editor's pending color (the selected one
     // of several) live, Back keeps it, and only Save commits it. A lane that
     // can store several colors gets the color options row on the page.
+    color_snapshot_ = ColorDraftSnapshot{details_color_,
+                                         details_color_set_,
+                                         multi_set_,
+                                         draft_multi_,
+                                         draft_mode_,
+                                         selected_seg_,
+                                         lv_subject_get_int(&translucent_subject_),
+                                         lv_subject_get_int(&color_mode_subject_)};
+    color_page_confirmed_ = false;
+    cfg.confirm = true;
     color_page_open_ = true;
     helix::ui::get_color_picker_page().open(
         lv_obj_get_parent(overlay_root_), editing, cfg,
@@ -3521,10 +3548,21 @@ void AmsEditOverlay::open_color_page() {
         [] {
             auto& editor = get_ams_edit_overlay();
             editor.color_page_open_ = false;
-            editor.update_color_row();
-            editor.commit_live_if_dirty();
+            // Back drops the pick; only Confirm keeps it.
+            if (editor.color_page_confirmed_) {
+                editor.update_color_row();
+                editor.commit_live_if_dirty();
+            } else {
+                editor.restore_color_draft();
+            }
+            editor.color_snapshot_.reset();
+            editor.color_page_confirmed_ = false;
         },
-        multi_color_capable() ? "ams_edit_multi_color" : "");
+        multi_color_capable() ? "ams_edit_multi_color" : "",
+        [](uint32_t rgb) {
+            get_ams_edit_overlay().apply_color(rgb);
+            get_ams_edit_overlay().color_page_confirmed_ = true;
+        });
     // The readout shows the draft as every swatch does, its translucency included.
     helix::ui::get_color_picker_page().view().set_translucent(draft_translucent());
 }

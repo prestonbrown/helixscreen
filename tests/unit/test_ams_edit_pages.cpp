@@ -859,8 +859,8 @@ TEST_CASE_METHOD(PagesFixture,
     REQUIRE(colors.size() == (pick == AmsEditOverlay::kColorModeSingle ? 1u : 2u));
     CHECK(colors.front() == 0x2050C0);
     client.spoolman_mock().next_created_filament_id = 117;
-    // Closing the color page sends the colors.
-    NavigationManager::instance().go_back();
+    // Confirm on the color page sends the colors.
+    page.confirm();
     settle();
     process_lvgl(400);
     settle();
@@ -1004,7 +1004,7 @@ TEST_CASE_METHOD(PagesFixture,
 }
 
 TEST_CASE_METHOD(PagesFixture,
-                 "the color page's Translucent checkbox is staged, and closing the page commits it",
+                 "the color page's Translucent checkbox is staged, and Confirm commits it",
                  "[ams_edit_overlay][pages][translucent]") {
     open(0, describe_lane(*backend, 0, "PETG"));
     REQUIRE_FALSE(backend->get_slot_info(0).translucent);
@@ -1024,7 +1024,7 @@ TEST_CASE_METHOD(PagesFixture,
     CHECK_FALSE(backend->get_slot_info(0).translucent);
     CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "ams_edit_translucent")) == 1);
 
-    NavigationManager::instance().go_back();
+    page.confirm();
     settle();
     process_lvgl(400);
     settle();

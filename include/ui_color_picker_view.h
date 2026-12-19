@@ -60,6 +60,9 @@ struct ColorPickerConfig {
     bool tabs_in_body = false;
     /// A thin strip of small chips, leaving the grid the height (the theme editor).
     bool compact_strip = false;
+    /// ColorPickerPage only: a primary Confirm in the header. A pick is shown at once
+    /// through on_change, but only Confirm commits it; Back leaves it to the host to drop.
+    bool confirm = false;
 };
 
 class ColorPickerView {

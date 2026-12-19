@@ -741,6 +741,20 @@ class AmsEditOverlay : public OverlayBase {
     void confirm_brand_panel();
     void drop_brand_panel_pick();
     void scroll_brand_panel_to_pick();
+    /// The color draft as it was when the color page opened: Back puts it back.
+    struct ColorDraftSnapshot {
+        uint32_t details_color = 0;
+        bool details_color_set = false;
+        bool multi_set = false;
+        std::string multi;
+        std::string mode;
+        int selected_seg = 0;
+        int translucent = 0;
+        int color_mode = 0;
+    };
+    std::optional<ColorDraftSnapshot> color_snapshot_;
+    bool color_page_confirmed_ = false;
+    void restore_color_draft();
     bool brand_panel_open_ = false;
     bool brand_panel_confirmed_ = false;
     helix::Subject pick_no_detail_subject_{}; ///< always empty: a pick row with no detail

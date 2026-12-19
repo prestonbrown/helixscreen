@@ -365,8 +365,10 @@ void ColorPickerView::publish_all() {
     for (size_t i = 0; i < palette.size() && i < kMaxCells; ++i) {
         s_cells.set_color(i, palette[i]);
     }
-    const std::string caption =
-        config_.strip_caption.empty() ? std::string(lv_tr("Recent")) : config_.strip_caption;
+    // Lane colors lead a strip that one caption cannot name both halves of: it has none.
+    const std::string caption = config_.lead_colors             ? std::string()
+                                : config_.strip_caption.empty() ? std::string(lv_tr("Recent"))
+                                                                : config_.strip_caption;
     lv_subject_set_string(&s_subjects->strip_caption, caption.c_str());
     lv_subject_set_int(&s_subjects->tab, static_cast<int>(tab_));
     lv_subject_set_int(&s_subjects->strip_editing, strip_editing_ ? 1 : 0);

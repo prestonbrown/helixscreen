@@ -5923,11 +5923,12 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(std::string(lv_subject_get_string(lv_xml_get_subject(nullptr, "ams_edit_color_name"))) ==
           helix::get_color_name_from_hex(picked));
 
+    // Back drops the pick.
     NavigationManager::instance().go_back();
     UpdateQueue::instance().drain();
     process_lvgl(400);
     CHECK_FALSE(page.view().attached());
-    CHECK(access.details_color() == picked);
+    CHECK(access.details_color() == before);
     CHECK(access.view() == AmsEditOverlay::kViewEditor);
 
     close_editor_overlay();
@@ -6481,7 +6482,7 @@ TEST_CASE_METHOD(OverlayConsumerCommitFixture, "closing the color page saves the
         ColorPickerView* page = ColorPickerView::active();
         REQUIRE(page != nullptr);
         page->pick_cell(cell);
-        NavigationManager::instance().go_back();
+        helix::ui::get_color_picker_page().confirm();
         UpdateQueue::instance().drain();
         process_lvgl(400);
         return helix::color_palette(helix::ColorPalette::Filament)[static_cast<size_t>(cell)];
@@ -6492,6 +6493,39 @@ TEST_CASE_METHOD(OverlayConsumerCommitFixture, "closing the color page saves the
     UpdateQueue::instance().drain();
     process_lvgl(10);
     CHECK(backend->get_slot_info(0).color_rgb == picked);
+    close_editor_overlay();
+}
+
+TEST_CASE_METHOD(SaveAckFixture, "the color page saves nothing on Back and saves once on Confirm",
+                 "[ams_edit_overlay][color_picker][save_ack]") {
+    AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());
+    save_petg(access);
+    settle();
+    const uint32_t before = backend->get_slot_info(1).color_rgb;
+    const uint32_t picked = helix::color_palette(helix::ColorPalette::Filament)[31];
+    REQUIRE(picked != before);
+
+    access.call_open_color_page();
+    settle();
+    auto& page = helix::ui::get_color_picker_page();
+    REQUIRE(page.view().attached());
+    page.view().pick_cell(31);
+    NavigationManager::instance().go_back();
+    settle();
+    process_lvgl(400);
+    settle();
+    CHECK(backend->get_slot_info(1).color_rgb == before);
+    CHECK_FALSE(access.dirty());
+
+    access.call_open_color_page();
+    settle();
+    REQUIRE(page.view().attached());
+    page.view().pick_cell(31);
+    page.confirm();
+    settle();
+    process_lvgl(400);
+    settle();
+    CHECK(backend->get_slot_info(1).color_rgb == picked);
     close_editor_overlay();
 }
 

@@ -4,7 +4,8 @@
 <!-- The color picker as an overlay page (helix::ui::ColorPickerPage): back, the
      readout and the Grid | Sliders switch in the header, the picker body under
      it (color_picker_view, attached into cpp_body by C++). The page edits its
-     host's draft live; Back returns, and the host's own Save commits. -->
+     host's draft live; Back returns, and the host's own Save commits (or, with
+     ColorPickerConfig::confirm, its Confirm). -->
 <component>
   <view name="color_picker_page" extends="overlay_panel" z_offset_save_subject="" title="" title_transform="none">
     <!-- The readout takes the header and goes back like the arrow beside it,
@@ -18,6 +19,13 @@
       </lv_obj>
       <color_picker_tabs/>
     </header_bar-header_content>
+    <!-- The host's Confirm (ColorPickerConfig::confirm): the only way a pick is kept. -->
+    <overlay_panel-actions>
+      <header_action name="btn_cpp_confirm"
+                     icon="check" text="Confirm" role="primary" callback="color_picker_page_confirm_cb" hidden="true">
+        <bind_flag_if cond="color_picker_confirm_shown eq 0" flag="hidden"/>
+      </header_action>
+    </overlay_panel-actions>
     <overlay_panel-overlay_content style_pad_left="#space_md"
                                    style_pad_right="#space_md" style_pad_top="0" style_pad_bottom="#space_sm"
                                    flex_flow="column" style_pad_gap="0" scrollable="false">
