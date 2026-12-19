@@ -850,6 +850,50 @@ TEST_CASE_METHOD(LVGLTestFixture, "a failed edit puts back and forgets only the 
                     "config/.helix_backups/other.cfg.helix_backup") == deleted.end());
 }
 
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "the file that only loses a key is written before the one that gains",
+                 "[settings_apply][backups]") {
+    Bench bench;
+    bench.api.set_config_files({{"printer.cfg", "[include zz.cfg]\n[extruder]\nstep_pin: PA1\n"},
+                                {"zz.cfg", "[extruder]\npressure_advance: 0.04\n"}});
+    // The first write fails: printer.cfg, with the new model, must not have been written yet.
+    bench.api.transfers_mock().set_config_upload_error(
+        "zz.cfg", MoonrakerError::unknown("disk full", "upload"));
+    SettingApplier applier;
+    REQUIRE(applier.apply(bench.api, nonlinear_change(), bench.recorder()));
+    REQUIRE(wait_for_result(*this, bench));
+
+    CHECK(bench.seen.results[0].outcome == Outcome::Failed);
+    CHECK_FALSE(bench.client.copied_over("config/printer.cfg"));
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "a file that cannot be put back keeps its backup and the error names it",
+                 "[settings_apply][backups]") {
+    Bench bench;
+    bench.api.set_config_files({{"printer.cfg", "[include early.cfg]\n[extruder]\nstep_pin: PA1\n"},
+                                {"early.cfg", "[extruder]\npressure_advance: 0.04\n"}});
+    bench.api.transfers_mock().set_config_upload_error(
+        "printer.cfg", MoonrakerError::unknown("disk full", "upload"));
+    // Copies: two backups, then the restores. The restore of early.cfg fails.
+    std::atomic<int> copies{0};
+    bench.client.on_call = [&bench, &copies](const std::string& method) {
+        if (method == "server.files.copy" && ++copies == 3)
+            bench.client.fail_next("server.files.copy");
+    };
+    SettingApplier applier;
+    REQUIRE(applier.apply(bench.api, nonlinear_change(), bench.recorder()));
+    REQUIRE(wait_for_result(*this, bench));
+
+    CHECK(bench.seen.results[0].outcome == Outcome::Failed);
+    CHECK(bench.seen.results[0].error.find("early.cfg") != std::string::npos);
+    const auto deleted = bench.api.files_mock().deleted_files();
+    CHECK(std::find(deleted.begin(), deleted.end(),
+                    "config/.helix_backups/early.cfg.helix_backup") == deleted.end());
+    CHECK(std::find(deleted.begin(), deleted.end(),
+                    "config/.helix_backups/printer.cfg.helix_backup") != deleted.end());
+}
+
 namespace {
 
 SettingChange restart_change() {

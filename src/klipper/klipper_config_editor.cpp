@@ -624,37 +624,68 @@ std::optional<std::string> config_backup_original(const std::string& path) {
 
 namespace {
 
-void restore_config_backups(IMoonrakerAPI& api, std::vector<std::string> files,
-                            helix::SharedCallback<void()> done,
-                            helix::SharedCallback<void(const std::string&)> fail) {
+/// Copies each file's backup over it and reports the files that could not be put back.
+void restore_config_backups_each(
+    IMoonrakerAPI& api, std::vector<std::string> files,
+    helix::SharedCallback<void(const std::vector<std::string>& failed)> done) {
     if (files.empty()) {
         if (done)
-            done();
+            done({});
         return;
     }
-    auto pending = std::make_shared<std::atomic<size_t>>(files.size());
-    auto had_error = std::make_shared<std::atomic<bool>>(false);
-    auto settle = [pending, had_error, done, fail]() {
-        if (pending->fetch_sub(1) - 1 != 0)
-            return;
-        if (had_error->load()) {
-            if (fail)
-                fail("Failed to restore one or more backup files");
-        } else if (done) {
-            done();
+    struct Tally {
+        std::mutex mutex;
+        std::vector<std::string> failed;
+        size_t pending;
+    };
+    auto tally = std::make_shared<Tally>();
+    tally->pending = files.size();
+    auto settle = [tally, done]() {
+        std::vector<std::string> failed;
+        {
+            std::lock_guard<std::mutex> lock(tally->mutex);
+            if (--tally->pending != 0)
+                return;
+            failed = tally->failed;
         }
+        if (done)
+            done(failed);
     };
     for (const auto& file : files) {
         const std::string source = "config/" + config_backup_path(file);
         spdlog::info("[ConfigEditor] Restoring {} -> {}", source, file);
         api.files().copy_file(
             source, "config/" + file, [settle]() { settle(); },
-            [settle, had_error, source](const MoonrakerError& err) {
+            [settle, tally, source, file](const MoonrakerError& err) {
                 spdlog::error("[ConfigEditor] Failed to restore {}: {}", source, err.message);
-                had_error->store(true);
+                {
+                    std::lock_guard<std::mutex> lock(tally->mutex);
+                    tally->failed.push_back(file);
+                }
                 settle();
             });
     }
+}
+
+std::string restore_failure_text(const std::vector<std::string>& failed) {
+    std::string names;
+    for (const auto& file : failed)
+        names += (names.empty() ? "" : ", ") + file;
+    return "Failed to restore " + names + "; its backup is kept in " + kConfigBackupDir;
+}
+
+void restore_config_backups(IMoonrakerAPI& api, std::vector<std::string> files,
+                            helix::SharedCallback<void()> done,
+                            helix::SharedCallback<void(const std::string&)> fail) {
+    restore_config_backups_each(api, std::move(files),
+                                [done, fail](const std::vector<std::string>& failed) {
+                                    if (!failed.empty()) {
+                                        if (fail)
+                                            fail(restore_failure_text(failed));
+                                    } else if (done) {
+                                        done();
+                                    }
+                                });
 }
 
 void delete_config_backups(IMoonrakerAPI& api, std::vector<std::string> files,
@@ -964,6 +995,11 @@ KlipperConfigEditor::plan_edit(const std::map<std::string, std::string>& content
     // the new value in whichever file holds it.
     constexpr int kMaxPasses = 64;
     bool settled = false;
+    std::set<std::string> gains; // files that gain a value, written after the ones that lose
+    for (const auto& edit : edits) {
+        if (edit.type == ConfigEdit::Type::ADD_KEY || edit.type == ConfigEdit::Type::SET_VALUE)
+            gains.insert(target_file);
+    }
     for (int pass = 0; pass < kMaxPasses && !settled; ++pass) {
         std::vector<ConfigSegment> read_order;
         (void)resolve_active_files(work, kRootConfigFile, 5, &read_order);
@@ -1001,6 +1037,7 @@ KlipperConfigEditor::plan_edit(const std::map<std::string, std::string>& content
                 return plan;
             }
             work[defs.back().file] = *fixed;
+            gains.insert(defs.back().file);
             settled = false;
         }
     }
@@ -1008,9 +1045,13 @@ KlipperConfigEditor::plan_edit(const std::map<std::string, std::string>& content
         plan.error = "[" + section + "] could not be made to read as the edit asks";
         return plan;
     }
-    for (const auto& [path, content] : work) {
-        if (content != contents.at(path))
-            plan.files.emplace_back(path, content);
+    // A file that only loses a key is written first: a cut between two writes then leaves the
+    // value where Klipper reads it, never a model with its old linear key still set.
+    for (const bool gaining : {false, true}) {
+        for (const auto& [path, content] : work) {
+            if (content != contents.at(path) && (gains.count(path) != 0) == gaining)
+                plan.files.emplace_back(path, content);
+        }
     }
     return plan;
 }
@@ -1840,15 +1881,23 @@ void KlipperConfigEditor::write_files(IMoonrakerAPI& api,
     // and nothing else: a backup an earlier failed edit left is not this edit's to restore.
     const auto abandon = [&api, names](const std::shared_ptr<Job>& j, size_t backed_up,
                                        size_t uploaded, const std::string& why) {
-        auto fail = [j, why]() {
-            if (j->on_error)
-                j->on_error(why);
-        };
-        auto drop = [&api, j, names, backed_up, fail]() {
-            delete_config_backups(api, names(*j, backed_up), fail);
-        };
-        restore_config_backups(api, names(*j, uploaded), drop,
-                               [drop](const std::string&) { drop(); });
+        // A file that could not be put back keeps its backup, which is then the only good
+        // copy; every other backup of this edit is dropped.
+        restore_config_backups_each(
+            api, names(*j, uploaded),
+            [&api, j, names, backed_up, why](const std::vector<std::string>& failed) {
+                std::vector<std::string> drop_these;
+                for (const auto& file : names(*j, backed_up)) {
+                    if (std::find(failed.begin(), failed.end(), file) == failed.end())
+                        drop_these.push_back(file);
+                }
+                const std::string message =
+                    failed.empty() ? why : why + ", AND " + restore_failure_text(failed);
+                delete_config_backups(api, drop_these, [j, message]() {
+                    if (j->on_error)
+                        j->on_error(message);
+                });
+            });
     };
 
     job->upload_step = [this, &api, abandon](const std::shared_ptr<Job>& j, size_t index) {
