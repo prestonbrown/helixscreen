@@ -9,6 +9,7 @@
 #include "ams_state.h"
 #include "spool_source_registry.h"
 
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <memory>
@@ -56,6 +57,16 @@ class LocalSpoolLinks {
         std::optional<std::uint64_t> settles_at;
     };
 
+    /// A lane's link and how much of the registry had been asked for when it was first seen.
+    struct Seen {
+        int spool = 0;
+        /// RegistrySpoolSource::reads_sent() then: a read with a higher number was sent
+        /// with the link in place, and only such a read can say its spool is gone.
+        std::uint64_t reads_sent = 0;
+        /// The list held lacks the spool and was asked for too early to say so.
+        bool doubted = false;
+    };
+
     void on_lane_edit(int slot_index, const SlotInfo& before, const SlotInfo& after,
                       SlotEditOrigin origin);
     void tell(int slot_index, std::optional<int> spool);
@@ -71,6 +82,8 @@ class LocalSpoolLinks {
     void follow(int slot_index);
     /// Leave @p spool in no lane but @p kept.
     void keep_in_one_lane(int spool, int kept);
+    /// Slot @p slot_index holds @p spool, nullptr for no registry spool.
+    Seen* see(int slot_index, int spool);
     /// Commit @p after to @p slot_index as the registry's doing.
     bool commit(int slot_index, const SlotInfo& before, const SlotInfo& after);
     /// What @p slot_index (kBypassSlotIndex: the external spool) holds; nullopt for nothing.
@@ -86,9 +99,12 @@ class LocalSpoolLinks {
     /// none. Only a change from it moves a link, so a lane another screen just edited is not
     /// put back.
     std::map<std::string, int> map_seen_;
+    std::map<int, Seen> seen_;
     /// Links the backend refused to drop, by slot: tried once per link.
     std::map<int, int> drop_refused_;
     bool syncing_ = false;
+    /// A list was read during a pass, which may have judged by the one before it.
+    bool sync_again_ = false;
     /// Ends with this object, so an answer that lands after it does nothing.
     std::shared_ptr<int> alive_ = std::make_shared<int>(0);
 };

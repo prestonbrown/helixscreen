@@ -13,6 +13,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -61,6 +62,8 @@ struct Rig {
     /// Replies held back until deliver() when hold is set.
     std::vector<std::function<void()>> held;
     bool hold = false;
+    /// The next reply to land is a failure.
+    bool fail_held = false;
     std::unique_ptr<RegistrySpoolSource> source;
 
     Rig() {
@@ -72,9 +75,12 @@ struct Rig {
                    std::function<void(const std::string&)> fail) {
                 const std::string method = st::method(state, call);
                 calls.push_back({{"method", method}, {"params", params}});
-                auto run = [this, method, params, ok, fail] {
-                    const auto reply = producer.call(method.substr(method.rfind('.') + 1), params);
-                    if (reply.ok) {
+                // Answered as the registry stands now, whenever the reply lands.
+                const auto reply = producer.call(method.substr(method.rfind('.') + 1), params);
+                auto run = [this, reply, ok, fail] {
+                    if (std::exchange(fail_held, false)) {
+                        fail("timed out");
+                    } else if (reply.ok) {
                         ok(reply.result);
                     } else {
                         fail(reply.error);
@@ -282,6 +288,29 @@ TEST_CASE("Spool source: a revision change refetches what changed and tells the 
     // The same revision again fetches nothing.
     rig.publish();
     CHECK(rig.calls_to("spools").size() == 2);
+}
+
+TEST_CASE("Spool source: a change made while a read is out is read even when that read fails",
+          "[spool_source]") {
+    Rig rig;
+    rig.read();
+    const SpoolInfo was = listed(rig.read(), 3);
+    rig.source->set_on_change([] {});
+    rig.hold = true;
+    rig.source->refresh();
+    REQUIRE(rig.held.size() == 1);
+    rig.hold = false;
+    SpoolInfo edited = was;
+    edited.location = "Shelf 9";
+    rig.source->edit(was, edited, [] {}, [](const std::string& m) { FAIL(m); });
+    SECTION("it lands") {
+        rig.deliver();
+    }
+    SECTION("it fails") {
+        rig.fail_held = true;
+        rig.deliver();
+    }
+    CHECK(rig.source->held().find(3)->info.location == "Shelf 9");
 }
 
 TEST_CASE("Spool source: a revision change with nobody listening fetches nothing",

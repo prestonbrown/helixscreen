@@ -63,6 +63,10 @@ class RegistrySpoolSource final : public ISpoolSource {
     [[nodiscard]] std::uint64_t reads_done() const {
         return reads_done_;
     }
+    /// The number of the last read sent: one sent from now on has a higher number.
+    [[nodiscard]] std::uint64_t reads_sent() const {
+        return reads_sent_;
+    }
 
     [[nodiscard]] const spool_registry::SpoolList& held() const {
         return list_;
@@ -87,6 +91,7 @@ class RegistrySpoolSource final : public ISpoolSource {
     std::function<void()> on_change_;
     std::function<void()> on_read_;
     bool fetching_ = false;
+    /// A read is owed once the one out has answered or failed.
     bool fetch_again_ = false;
     std::uint64_t reads_sent_ = 0;
     /// The number of the last read that succeeded.

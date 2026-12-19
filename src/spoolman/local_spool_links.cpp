@@ -103,6 +103,18 @@ bool LocalSpoolLinks::commit(int slot_index, const SlotInfo& before, const SlotI
     return true;
 }
 
+LocalSpoolLinks::Seen* LocalSpoolLinks::see(int slot_index, int spool) {
+    if (spool == 0) {
+        seen_.erase(slot_index);
+        return nullptr;
+    }
+    Seen& seen = seen_[slot_index];
+    if (seen.spool != spool) {
+        seen = {spool, source_->reads_sent(), false};
+    }
+    return &seen;
+}
+
 void LocalSpoolLinks::keep_in_one_lane(int spool, int kept) {
     const auto clear = [&](int slot_index) {
         const std::optional<SlotInfo> held = lane(slot_index);
@@ -133,6 +145,8 @@ void LocalSpoolLinks::on_lane_edit(int slot_index, const SlotInfo& before, const
     // The lane's own answer: a commit may keep less than it was asked for.
     const int now = local_spool_in(lane(slot_index));
     if (was != now) {
+        seen_.erase(slot_index);
+        see(slot_index, now);
         if (now > 0) {
             keep_in_one_lane(now, slot_index);
         }
@@ -316,7 +330,8 @@ void LocalSpoolLinks::adopt_lane_map() {
 void LocalSpoolLinks::follow(int slot_index) {
     const std::optional<SlotInfo> held = lane(slot_index);
     const int spool = local_spool_in(held);
-    if (spool == 0) {
+    Seen* seen = see(slot_index, spool);
+    if (seen == nullptr) {
         drop_refused_.erase(slot_index);
         return;
     }
@@ -326,6 +341,15 @@ void LocalSpoolLinks::follow(int slot_index) {
         return;
     }
     if (!list.proves_gone(spool)) {
+        return;
+    }
+    if (source_->reads_done() <= seen->reads_sent) {
+        // The spool may be newer than the list. A read that answers comes back here; one
+        // that fails is asked for again on the tick.
+        seen->doubted = true;
+        if (source_->reads_sent() <= seen->reads_sent) {
+            source_->refresh();
+        }
         return;
     }
     if (const auto refused = drop_refused_.find(slot_index);
@@ -343,12 +367,19 @@ void LocalSpoolLinks::follow(int slot_index) {
 }
 
 void LocalSpoolLinks::sync() {
-    // A commit below can reach back here through a read that answers at once.
-    if (syncing_ || !active_() || !source_->held().since()) {
+    // A commit or a read below can reach back here through a read that answers at once.
+    if (syncing_) {
+        sync_again_ = true;
+        return;
+    }
+    if (!active_() || !source_->held().since()) {
         return;
     }
     const AmsBackend* backend = AmsState::instance().get_backend();
     syncing_ = true;
+    for (auto& [slot, seen] : seen_) {
+        seen.doubted = false;
+    }
     if (backend == nullptr || backend->lane_records_ready()) {
         adopt_lane_map();
         for (int i = 0, n = slot_count(); i < n; ++i) {
@@ -358,6 +389,9 @@ void LocalSpoolLinks::sync() {
     }
     follow(kBypassSlotIndex);
     syncing_ = false;
+    if (std::exchange(sync_again_, false)) {
+        sync();
+    }
 }
 
 void LocalSpoolLinks::tick() {
@@ -367,6 +401,9 @@ void LocalSpoolLinks::tick() {
     bool awaiting_read = !source_->held().since();
     for (const auto& [lane, t] : tells_) {
         awaiting_read = awaiting_read || t.settles_at.has_value();
+    }
+    for (const auto& [slot, seen] : seen_) {
+        awaiting_read = awaiting_read || seen.doubted;
     }
     if (awaiting_read) {
         source_->refresh();

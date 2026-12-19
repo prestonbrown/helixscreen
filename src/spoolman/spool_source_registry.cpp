@@ -185,6 +185,10 @@ void RegistrySpoolSource::fetch_failed(const std::string& message) {
     spdlog::warn("[SpoolRegistry] Reading the spools failed: {}", message);
     std::vector<Waiter> waiters;
     waiters.swap(waiters_);
+    // Once: a second failure in a row clears the debt.
+    if (fetch_again_) {
+        fetch();
+    }
     for (Waiter& w : waiters) {
         w.fail(message);
     }
@@ -209,7 +213,7 @@ void RegistrySpoolSource::list(ListDone ok, Fail fail) {
 }
 
 void RegistrySpoolSource::changed_by_call(Done ok) {
-    fetch();
+    refresh();
     ok();
 }
 

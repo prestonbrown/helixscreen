@@ -29,6 +29,8 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -140,6 +142,15 @@ template <typename BackendT> struct Rig : LVGLTestFixture {
     bool active = true;
     /// Endpoints that fail while named here.
     std::string failing;
+    /// A call the registry has answered, its reply still on the way here.
+    struct Held {
+        std::string endpoint;
+        std::function<void()> arrive;
+        std::function<void()> fail;
+    };
+    /// Endpoints whose replies wait in `held` while named here.
+    std::set<std::string> holding;
+    std::vector<Held> held;
     std::vector<json> calls;
     std::shared_ptr<RegistrySpoolSource> source;
     std::unique_ptr<LocalSpoolLinks> links;
@@ -174,13 +185,55 @@ template <typename BackendT> struct Rig : LVGLTestFixture {
                 fail("refused");
                 return;
             }
+            // Answered as the registry stands now, whenever the reply lands.
             const auto reply = producer.call(endpoint, params);
-            if (reply.ok) {
-                ok(reply.result);
+            auto arrive = [reply, ok, fail] { reply.ok ? ok(reply.result) : fail(reply.error); };
+            if (holding.count(endpoint) != 0) {
+                held.push_back({endpoint, arrive, [fail] { fail("timed out"); }});
             } else {
-                fail(reply.error);
+                arrive();
             }
         };
+    }
+    /// The oldest held reply of @p endpoint lands, or the call times out.
+    void deliver(const std::string& endpoint, bool timed_out = false) {
+        for (auto it = held.begin(); it != held.end(); ++it) {
+            if (it->endpoint == endpoint) {
+                const Held h = *it;
+                held.erase(it);
+                timed_out ? h.fail() : h.arrive();
+                settle();
+                return;
+            }
+        }
+        FAIL("no held reply of " << endpoint);
+    }
+    [[nodiscard]] int count(const std::string& endpoint) const {
+        int n = 0;
+        for (const auto& c : calls) {
+            n += c["call"] == endpoint;
+        }
+        return n;
+    }
+    /// Make a spool from its fields, and link slot @p i to it as Add and assign does.
+    int add_and_assign(int i) {
+        SpoolInfo draft;
+        draft.material = "ABS";
+        draft.color_hex = "101010";
+        draft.initial_weight_g = 1000.0;
+        draft.remaining_weight_g = 1000.0;
+        int made_id = 0;
+        source->create(
+            draft,
+            [&](const SpoolInfo& made) {
+                made_id = made.id;
+                helix::AmsState::instance().link_spool_to_slot(i, made, SlotEditOrigin::User);
+            },
+            [](const std::string& m) { FAIL(m); });
+        settle();
+        REQUIRE(made_id > 0);
+        REQUIRE(slot(i).local_spool_id == made_id);
+        return made_id;
     }
     /// The printer connects: the backend reads its records, then the registry is read.
     void connect() {
@@ -393,6 +446,106 @@ TEST_CASE_METHOD(ChangerRig, "only a full list without the spool drops a lane's 
         owner("spool_archive", {{"id", "371"}, {"archived", true}});
         CHECK(slot(1).local_spool_id == 0);
         CHECK(slot(1).material == "PLA");
+    }
+}
+
+TEST_CASE_METHOD(ChangerRig, "a spool made while a list read is out keeps its lane",
+                 "[spool_tags][local_spools][lane]") {
+    connect();
+    holding = {"spools"};
+    // Another client's edit starts a read, answered before the new spool exists.
+    owner("spool_set", {{"id", "372"}, {"set", {{"remaining_weight", 10.0}}}});
+    const int made = add_and_assign(1);
+
+    deliver("spools");
+    CHECK(slot(1).local_spool_id == made);
+
+    SECTION("the read that follows lands") {
+        while (!held.empty()) {
+            deliver("spools");
+        }
+        REQUIRE(source->held().find(made) != nullptr);
+        CHECK(slot(1).local_spool_id == made);
+        // Once a list has shown the spool, a list without it drops the link.
+        holding.clear();
+        owner("spool_delete", {{"id", std::to_string(made)}});
+        CHECK(slot(1).local_spool_id == 0);
+    }
+    SECTION("the read that follows is slow") {
+        links->tick();
+        links->tick();
+        settle();
+        CHECK(slot(1).local_spool_id == made);
+    }
+    SECTION("the read that follows fails") {
+        deliver("spools", /*timed_out=*/true);
+        CHECK(slot(1).local_spool_id == made);
+        holding.clear();
+        links->tick();
+        settle();
+        REQUIRE(source->held().find(made) != nullptr);
+        CHECK(slot(1).local_spool_id == made);
+    }
+}
+
+TEST_CASE_METHOD(ChangerRig, "a spool made while the registry's list cannot be read keeps its lane",
+                 "[spool_tags][local_spools][lane]") {
+    connect();
+    failing = "spools";
+    const int made = add_and_assign(1);
+    for (int i = 0; i < 3; ++i) {
+        links->tick();
+        settle();
+        CHECK(slot(1).local_spool_id == made);
+    }
+    failing.clear();
+    links->tick();
+    settle();
+    REQUIRE(source->held().find(made) != nullptr);
+    CHECK(slot(1).local_spool_id == made);
+}
+
+TEST_CASE_METHOD(ChangerRig, "a lane another screen links to a spool not listed here yet keeps it",
+                 "[spool_tags][local_spools][lane]") {
+    connect();
+    pick(1, kRed);
+    const auto record_of = [this](const std::string& id) {
+        json record = client.mock_db_get("lane_data", "T1");
+        record["spool"]["id"] = id;
+        return record;
+    };
+    SECTION("the spool is new") {
+        const auto made = producer.call(
+            "spool_set",
+            {{"set",
+              {{"filament",
+                {{"material", "ABS"}, {"density", 1.04}, {"diameter", 1.75}, {"weight", 1000}}}}}});
+        INFO(made.error);
+        REQUIRE(made.ok);
+        const std::string id = made.result["spool"]["id"];
+        client.mock_db_set("lane_data", "T1", record_of(id));
+        (*backend)->reread();
+        REQUIRE(slot(1).local_spool_id == std::stoi(id));
+
+        holding = {"spools"};
+        links->tick();
+        settle();
+        CHECK(slot(1).local_spool_id == std::stoi(id));
+        CHECK(client.mock_db_get("lane_data", "T1")["spool"]["id"] == id);
+        deliver("spools");
+        CHECK(slot(1).local_spool_id == std::stoi(id));
+        CHECK(client.mock_db_get("lane_data", "T1")["spool"]["id"] == id);
+    }
+    SECTION("the registry has no such spool") {
+        client.mock_db_set("lane_data", "T1", record_of("399"));
+        (*backend)->reread();
+        REQUIRE(slot(1).local_spool_id == 399);
+        const int reads = count("spools");
+        links->tick();
+        settle();
+        CHECK(slot(1).local_spool_id == 0);
+        // One read settled it.
+        CHECK(count("spools") == reads + 1);
     }
 }
 
