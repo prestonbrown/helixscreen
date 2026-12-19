@@ -96,7 +96,7 @@ instead.
 
 | Host | Shape | Palette, strip | Commits |
 |------|-------|----------------|---------|
-| Slot editor (`AmsEditOverlay`) | `ColorPickerPage`, an overlay page: back arrow, readout and switch in the header, the picker filling the body | Filament, filament recents | The editor's own Save; the page edits its draft live and Back keeps it |
+| Slot editor (`AmsEditOverlay`) | `ColorPickerPage`, an overlay page: back arrow, readout and switch in the header, the picker filling the body | Filament, filament recents led by the printer's lane colors | The page edits the editor's draft live; closing it saves the pick at once |
 | LED control (`ui_led_control_overlay.cpp`) | `ColorPickerModal`: Cancel, readout, switch and Done over the body | Led, LED recents | Done (`set_remember_on_done(true)`) |
 | Spoolman edit modal, spool wizard | `ColorPickerModal` | Filament, filament recents | The host's save, or the wizard's new filament |
 | Theme editor (`ThemeEditorOverlay`) | Inline beside (or, at micro, below) the role bars, `compact_strip` | Theme, `Custom` strip of the theme's own colors | The header's Save |
@@ -105,7 +105,7 @@ instead.
 |------|------------|
 | Grid | The caller's palette (`color_palette()`, `include/color_picker_model.h`) as touching cells: Filament 10 x 6 (a gray ramp, then ten hues at five tones), Led 10 x 3 (white temperatures, full hues, pastels), Theme 6 x 5 (a surface ramp, then six hue families at three tones). A cell is a `swatch_paint` rectangle with no contrast edge (it sits on its neighbors, not on a surface); the selected one has a double ring, white inside black, which reads on any cell. Cells touch, so a missed tap lands on a near-identical shade. |
 | Sliders | Hue, Saturation and Brightness rows (`[-]` track `[+]` value) and a Hex button that opens a 16-key keypad over the body (`HexKeypad`). `ColorPickerModel` keeps the hue while saturation or brightness is 0. |
-| Strip | One row of `color_swatch` chips: the filament or LED recents (`ColorStrip::FilamentRecents` / `LedRecents`), or the caller's fixed list (`ColorStrip::Custom`, `custom_strip`). A recents strip shows only the chips that fit whole (`fit_strip_to_row()`, measured after the strip builds, after each reload and when Done takes room); a custom strip keeps every color and scrolls, since each must stay reachable. A long press on a recents chip puts the strip in removal mode: each tap removes a chip, and Done (or an empty strip) ends it. |
+| Strip | One row of `color_swatch` chips: the filament or LED recents (`ColorStrip::FilamentRecents` / `LedRecents`), or the caller's fixed list (`ColorStrip::Custom`, `custom_strip`). A recents strip may lead with `lead_colors`: the slot editor passes the printer's lane colors in lane order, then the recents follow, with no color repeated. A long press removes recents only; a lane color is not a recent. A recents strip shows only the chips that fit whole (`fit_strip_to_row()`, measured after the strip builds, after each reload and when Done takes room); a custom strip keeps every color and scrolls, since each must stay reachable. A long press on a recents chip puts the strip in removal mode: each tap removes a chip, and Done (or an empty strip) ends it. |
 | Readout | The color's nearest name and hex, or the host's label (`set_label()`, the theme role being edited). On `ColorPickerPage` the readout is part of the back target, so the header's whole left side goes back. |
 
 **One live view.** The XML binds process-wide `color_picker_*` subjects, so one view is live at a
@@ -123,8 +123,8 @@ slot editor passes `ams_edit_multi_color` for a lane that can store several colo
 **Recents.** `helix::ColorRecents` (`include/color_recents.h`) keeps two lists, `Kind::Filament`
 and `Kind::Led`, in the order colors joined, newest first, de-duplicated and capped at `kCap` (12), in global settings (not
 per printer). A list never written reads as its seed, so a fresh install's strip is not empty. A
-color already listed keeps its place, so swatches never move because of a pick. A new color joins its list when the host commits it, never while browsing: the slot editor's Save once
-the lane holds the save (every color of a multi-color spool, in one settings write through
+color already listed keeps its place, so swatches never move because of a pick. A new color joins its list when the host commits it, never while browsing: the slot editor's save once
+the lane holds it (every color of a multi-color spool, in one settings write through
 `remember_all()`), the Spoolman edit's save, the wizard's new filament, the LED picker's Done.
 
 **The theme editor.** Edit Theme Colors (`ThemeEditorOverlay`,

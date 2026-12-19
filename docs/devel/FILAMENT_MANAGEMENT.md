@@ -1748,16 +1748,20 @@ constants), and every page is a child of `overlay_content` in
 page switch is a subject write and nothing is rebuilt. A second subject,
 `ams_edit_mode`, says whose spool the pages describe: `kModeEdit` while it is the one in
 the lane, `kModeAssign` while it is one going in. Colors open `ColorPickerPage` over the
-overlay (`COLOR_SWATCHES.md` § "The color picker").
+overlay (`COLOR_SWATCHES.md` § "The color picker"). The overlay is a destination
+(`is_destination()`): full width, never a modal. There is no Save button: each confirmed
+change writes to the printer at once and the editor stays open (§ "Saving"). The save
+rule for the whole app is in `UI_CONTRIBUTOR_GUIDE.md` § "When a change saves".
 
 | Page | `kPage*` | What it holds | Reached from |
 |------|----------|---------------|--------------|
-| Summary | `kPageSummary` (0) | The spool card, the weight, Lane Settings and Add to Spoolman rows, Clear Lane and Save | Opening a lane that holds a spool; Back from Filament or Lane Settings |
+| Summary | `kPageSummary` (0) | The lane strip, the Filament, Color and Remaining fields, the temperatures, Slot Settings and Add to Spoolman rows, Clear and My Spools | Opening a lane that holds a spool; Back from a panel or Lane Settings |
 | Empty lane | `kPageEmpty` (1) | What the lane last held, **Same Filament, New Spool**, **Choose a Different Spool**, Clear Lane | Opening an empty lane; a clear that took |
-| New Spool list | `kPageList` (2) | The user's spools with **Use**, then **Not Listed? Add New Spool** | The summary's **New Spool** header button, **Choose a Different Spool**, the lane menu's **Select Spool** |
-| Filament | `kPageFilament` (3) | Brand, Product or Material, Color, Temps, and while adding the spool tiles and the Add to Spoolman checkbox | A tap on the summary's spool card; **Not Listed? Add New Spool** |
+| New Spool list | `kPageList` (2) | The user's spools with **Use**, then **Not Listed? Add New Spool** | The summary's **My Spools**, **Choose a Different Spool**, the lane menu's **Select Spool** |
+| Filament form | `kPageFilament` (3) | Brand, Product or Material, Color, Temps, and while adding the spool tiles and the Add to Spoolman checkbox | **Not Listed? Add New Spool** |
 | Lane Settings | `kPageLane` (4) | **Feeds Tool**, **Runout Backup**, the runout sentence | The summary's Lane Settings row |
-| Spoolman Details | `kPageDetails` (5) | Price, Location, Lot/Batch Nr, Notes, Print Label | The Filament page's **Spoolman Details** row, on a linked lane |
+| Spoolman Details | `kPageDetails` (5) | Price, Location, Lot/Batch Nr, Notes, Print Label | The summary's **Spoolman Details** row, on a linked lane |
+| Filament panel | `kPageBrands` (6) | Brands on the left (brands on the printer's lanes and in the favorites first, then the rest), the chosen brand's products on the right, **Other** last; **Confirm** in the header | A tap on the summary's Filament field |
 
 **Which page opens.** `show_for_slot()` resets every per-session field, then asks
 `helix::spool_assign::screen_for_lane()` (`include/spool_assign.h#screen_for_lane`): a
@@ -1776,48 +1780,71 @@ noun on the summary and the empty page, with its unit when there is more than on
 Details** on the others. The external spool's editor runs with `slot_index_ == -2`,
 titled "External Filament", with no lane settings.
 
-The header's actions are `header_action`s: **New Spool** on the summary, and **Scan
+The header's actions are `header_action`s: **Confirm** on the Filament panel, and **Scan
 Label** on the first three pages where Spoolman is set up (never on the ESP32 build,
 which has no camera). On the New Spool list the header also carries the search field.
 
 #### The summary
 
-The spool card (`ui_xml/components/ams_edit_spool_card.xml`) draws the spool
-isometric, in the draft's colors and filled to the percent left, over three lines: the
-product line ("Polymaker PolyTerra", else the material), the material and color
-("PLA · Charcoal Black", the material dropped when
-`spool_assign::product_names_material()` finds the product already names it), and the
-temperatures with their from-tag badge. A tap on the card opens the Filament page.
+A lane of a printer with more than one lane starts with the **lane strip**: a chip per
+lane (its number and a color dot), the edited one lit, scrolling sideways
+(`refresh_lane_strip()`, the `ams_edit_lane_*` subjects). A tap on a chip moves the editor
+to that lane in place (`switch_lane()`); a save still running for the lane left behind
+finishes from its capture, and a change still waiting behind it holds the strip until the
+save settles. A spool in no lane (the dryer, the external spool, Add) has no strip.
 
-Under the card, **−** / the weight / **+** and a drag bar edit what is left. The weight
-reads "850 g of 1 kg · 85%": grams left, the spool's size as people say it
-(`format_spool_size()`: "1 kg", "2.5 kg", "750 g") and the percent from
-`helix::spool_remaining_percent()`. All four controls start from one answer,
-`shown_spool_weight()`: a spool going in reads the size staged for it, a spool in the
-lane reads its own weights, a size the lane never recorded is
-`spool_assign::kDefaultSpoolGrams` (1 kg) and an unknown remaining weight is a full
-spool of that size. The steps are 10 g (`spool_assign::step_remaining()`, kept between
-0 and the size), the bar sets a percent of the size, and a tap on the weight opens the
-keypad; a typed weight above the size raises the size with it (`apply_weight()`).
+Under it, three fields in one row: **Filament** (brand and product, "Not set" for a lane
+nobody has described, never a generic PLA), **Color** (the swatch and its name; the
+swatch alone at the tiny and micro tiers) and **Remaining** ("850 g"). Each opens its own
+panel: Filament the two-column panel below, Color `ColorPickerPage`, Remaining the shared
+numeric keypad. Under the fields the product's temperatures read, read-only
+(`ams_edit_temp_text`, with the from-tag badge).
 
-Two rows open more. The Lane Settings row ("Lane Settings" in the backend's noun, over
-what the lane does now: "Feeds T0 · Pauses on runout", "Continues from Lane 4 on
-runout") shows only where a Feeds Tool or Runout Backup row would be both shown and
-editable (`update_lane_line()`, and the `bind_flag_if` on `lane_line`). **Add to
-Spoolman** ("Track this spool's weight there") shows where Spoolman is set up and the
-lane is not linked; see [Add to Spoolman](#add-to-spoolman) below. When both show they
-share one line, so the page still fits.
+The Remaining keypad carries four preset buttons, 250, 500, 750 and 1000 g
+(`ui_keypad_config_t::presets`): a tap types the weight and confirms it, so the pick saves
+at once, with or without Spoolman. Every weight comes from one answer,
+`shown_spool_weight()`: a spool going in reads the size staged for it, a spool in the lane
+reads its own weights, a size the lane never recorded is `spool_assign::kDefaultSpoolGrams`
+(1 kg) and an unknown remaining weight is a full spool of that size. A typed weight above
+the size raises the size with it (`stage_weight()`).
 
-At the bottom, **Clear Lane** (outlined in the danger color) shows when the lane carries
+Rows open more. The **Slot Settings** row (over what the lane does now: "Feeds T0 ·
+Pauses on runout", "Continues from Lane 4 on runout") shows only where a Feeds Tool or
+Runout Backup row would be both shown and editable (`update_lane_line()`, and the
+`bind_flag_if` on `lane_line`). **Add to Spoolman** ("Track this spool's weight there")
+shows where Spoolman is set up and the lane is not linked; see [Add to
+Spoolman](#add-to-spoolman) below. A linked lane shows **Spoolman Details** in the same
+place. When both show they share one line, so the page still fits.
+
+At the bottom, **Clear** (outlined in the danger color) shows when the lane carries
 something to clear (`AmsContextMenu::should_show_clear_spool()`) and the backend does
-not refuse the clear (`AmsBackend::clear_spool_refusal()`). On the lane a print draws
-from (`lane_feeds_print()`, the lane menu's rule,
-`include/filament_op_slot_resolver.h#clear_spool_blocked_by_print`) it is disabled, with
+not refuse the clear (`AmsBackend::clear_spool_refusal()`); **My Spools** opens the New
+Spool list. On the lane a print draws from (`lane_feeds_print()`, the lane menu's rule,
+`include/filament_op_slot_resolver.h#clear_spool_blocked_by_print`) Clear is disabled, with
 the reason beside it: "Lane 2 is feeding the current print. Clear it after the print
-ends." **Save** is dirty-gated and stays disabled until the lane records have loaded
-(`ams_lane_records_ready`). Above the card, one line at a time says "Loading lane
-details…", why a save is waiting ("Saves when the load on Lane 2 finishes.",
-`save_wait_reason()`, else "Saving..."), or why it failed.
+ends." One line at a time says "Loading lane details…", why a save is waiting ("Saves when
+the load on Lane 2 finishes.", `save_wait_reason()`, else "Saving..."), or why it failed.
+
+#### Saving
+
+Each confirmed change writes at once (`commit_live()`): a panel's Confirm, a keypad's Set
+or preset, the color page closing, Slot Settings closing. A save already running holds the
+next one back, which is resent against what the first settled (`rebase_edits()`), so two
+quick changes both land. A save the printer refuses keeps the panel that sent it open
+with the reason; Back on that panel drops its pick only (`drop_brand_panel_pick()`) and
+restores what the lane showed. A save that is only waiting reads as Saving on the summary.
+Failures after the write started show on the summary line. There is no Save button and no
+unsaved-changes prompt.
+
+#### The Filament panel
+
+Brands in the left column, the chosen brand's catalog products in the right one, **Other**
+last (the brand with no catalog product, keeping the material). Brands on the printer's
+lanes and in the favorites lead; the rest follow alphabetically. A lane nobody described
+starts with nothing picked, a described one with its brand and product marked.
+**Confirm** is disabled until a product (or Other) is picked, then saves and returns to
+the summary (`confirm_brand_panel()`). Each tap logs the lane, brand, product and
+material at info level.
 
 #### The empty page
 
@@ -2160,7 +2187,7 @@ are pure functions with their own tests:
 |----------|----------|
 | Which page a lane opens on | `spool_assign::screen_for_lane()` |
 | The size a spool going in starts from | `spool_assign::size_for_reading()`, `kDefaultSpoolGrams` |
-| The weight step, kept within the size | `spool_assign::step_remaining()` |
+| The keypad's preset weights | `AmsEditOverlay::handle_weight_tap()` (`ui_keypad_config_t::presets`) |
 | When Clear pre-checks the archive | `spool_assign::kArchiveBelowGrams` |
 | The list's order and close-match notes | `spool_assign::rank_spools()`, `close_note()` |
 | The spool tiles: favorites first, then the common spools, and their labels | `spool_assign::spool_tiles()`, `spool_tile_label()`, `common_spools()` |
