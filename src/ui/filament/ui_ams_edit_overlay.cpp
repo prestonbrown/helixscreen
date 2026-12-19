@@ -3514,6 +3514,8 @@ void AmsEditOverlay::handle_weight_tap() {
                                              value);
                                      },
                                  .user_data = this};
+    // A spool's usual remaining weights: one tap sets one.
+    config.presets = {250.0f, 500.0f, 750.0f, 1000.0f};
     ui_keypad_show(&config);
 }
 
