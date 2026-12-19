@@ -19,8 +19,8 @@
 #include "core/subject.h"
 #include "i_moonraker_api.h"
 #include "lvgl.h"
+#include "spool_source_spoolman.h"
 #include "spoolman_catalog_search.h"
-#include "spoolman_slot_saver.h"
 #include "theme_manager.h"
 
 #include <spdlog/fmt/fmt.h>
@@ -59,12 +59,24 @@ void SpoolEditModal::set_completion_callback(CompletionCallback callback) {
 }
 
 bool SpoolEditModal::show_for_spool(lv_obj_t* parent, const SpoolInfo& spool, IMoonrakerAPI* api) {
+    return show_for_source(parent, spool,
+                           api != nullptr ? std::make_shared<SpoolmanSpoolSource>(api) : nullptr);
+}
+
+bool SpoolEditModal::show_for_source(lv_obj_t* parent, const SpoolInfo& spool,
+                                     std::shared_ptr<helix::ISpoolSource> source) {
     register_callbacks();
     init_subjects();
 
     original_spool_ = spool;
     working_spool_ = spool;
-    api_ = api;
+    source_ = std::move(source);
+    SpoolSourceCaps caps = full_spool_source_caps();
+    if (source_) {
+        caps = source_->caps();
+    }
+    lv_subject_set_int(&price_shown_subject_, caps.price ? 1 : 0);
+    lv_subject_set_int(&labels_shown_subject_, caps.labels ? 1 : 0);
 
     if (!Modal::show(parent)) {
         return false;
@@ -109,6 +121,10 @@ void SpoolEditModal::init_subjects() {
     save_button_text_subject_.init_string(save_button_text_buf_, nullptr,
                                           sizeof(save_button_text_buf_), lv_tr("Close"));
     subjects_.publish("spoolman_edit_save_text", &save_button_text_subject_);
+    price_shown_subject_.init_int(1);
+    subjects_.publish("spoolman_edit_price_shown", &price_shown_subject_);
+    labels_shown_subject_.init_int(1);
+    subjects_.publish("spoolman_edit_labels_shown", &labels_shown_subject_);
     for (auto [subject, buf, size, name] :
          {std::make_tuple(std::addressof(title_subject_), title_buf_, sizeof(title_buf_),
                           "spoolman_edit_title"),
@@ -167,9 +183,15 @@ void SpoolEditModal::populate_fields() {
     // Editable fields
     lv_obj_t* remaining_field = find_widget("field_remaining");
     if (remaining_field) {
-        char buf[16];
-        snprintf(buf, sizeof(buf), "%.0f", working_spool_.remaining_weight_g);
+        // A weight the record does not state is an empty field that says so, never a number.
+        char buf[16] = "";
+        if (working_spool_.remaining_known()) {
+            snprintf(buf, sizeof(buf), "%.0f", working_spool_.remaining_weight_g);
+        }
         lv_textarea_set_text(remaining_field, buf);
+        // DECLARATIVE_OK: the hint depends on this spool, which is data
+        lv_textarea_set_placeholder_text(
+            remaining_field, working_spool_.remaining_known() ? "1000" : lv_tr("Unknown"));
     }
 
     lv_obj_t* spool_weight_field = find_widget("field_spool_weight");
@@ -208,7 +230,9 @@ void SpoolEditModal::read_fields_into(SpoolInfo& spool) {
     lv_obj_t* field = find_widget("field_remaining");
     if (field) {
         const char* text = lv_textarea_get_text(field);
-        spool.remaining_weight_g = (text && text[0]) ? std::atof(text) : 0;
+        // An empty field of a spool whose weight is unknown stays unknown.
+        const double none = original_spool_.remaining_known() ? 0 : SpoolInfo::kRemainingUnknown;
+        spool.remaining_weight_g = (text && text[0]) ? std::atof(text) : none;
     }
 
     field = find_widget("field_spool_weight");
@@ -303,7 +327,7 @@ void SpoolEditModal::update_spool_preview() {
     // Set fill level from remaining weight; an unweighed spool draws full, the
     // same answer SlotInfo::display_fill_level() gives for a lane with no weights.
     float fill_level = 1.0f;
-    if (working_spool_.initial_weight_g > 0) {
+    if (working_spool_.initial_weight_g > 0 && working_spool_.remaining_known()) {
         fill_level = static_cast<float>(working_spool_.remaining_weight_g) /
                      static_cast<float>(working_spool_.initial_weight_g);
         fill_level = std::max(0.0f, std::min(1.0f, fill_level));
@@ -425,74 +449,42 @@ void SpoolEditModal::handle_save() {
         return;
     }
 
-    if (!api_) {
-        spdlog::warn("[SpoolEditModal] No API, cannot save");
+    if (!source_) {
+        spdlog::warn("[SpoolEditModal] No spool source, cannot save");
         ToastManager::instance().show(ToastSeverity::ERROR, lv_tr("API not available"), 3000);
         return;
     }
 
     spdlog::info("[SpoolEditModal] Saving spool {} edits", working_spool_.id);
 
-    // Split changes into spool-level and filament-level PATCHes (shared with
-    // the AMS edit overlay's spool-edit save).
-    nlohmann::json spool_patch;
-    nlohmann::json filament_patch;
-    SpoolmanSlotSaver::build_spool_patches(original_spool_, working_spool_, spool_patch,
-                                           filament_patch);
-
-    int spool_id = working_spool_.id;
-    int filament_id = working_spool_.filament_id;
+    const int spool_id = working_spool_.id;
     auto token = lifetime_.token();
 
-    // Completion handler — called after all PATCHes succeed
-    auto on_all_saved = [this, token, spool_id]() {
-        spdlog::info("[SpoolEditModal] All changes saved for spool {}", spool_id);
-        token.defer("SpoolEditModal::on_all_saved", [this]() {
-            // A saved color change commits the color: it joins the filament recents.
-            if (working_spool_.color_hex != original_spool_.color_hex) {
-                if (const auto rgb = helix::parse_hex_color(working_spool_.color_hex)) {
-                    helix::ColorRecents::remember(helix::ColorRecents::Kind::Filament, *rgb);
+    source_->edit(
+        original_spool_, working_spool_,
+        [this, token, spool_id]() {
+            spdlog::info("[SpoolEditModal] All changes saved for spool {}", spool_id);
+            token.defer("SpoolEditModal::on_all_saved", [this]() {
+                // A saved color change commits the color: it joins the filament recents.
+                if (working_spool_.color_hex != original_spool_.color_hex) {
+                    if (const auto rgb = helix::parse_hex_color(working_spool_.color_hex)) {
+                        helix::ColorRecents::remember(helix::ColorRecents::Kind::Filament, *rgb);
+                    }
                 }
-            }
-            ToastManager::instance().show(ToastSeverity::SUCCESS, lv_tr("Spool saved"), 2000);
-            if (completion_callback_) {
-                completion_callback_(true);
-            }
-            hide();
+                ToastManager::instance().show(ToastSeverity::SUCCESS, lv_tr("Spool saved"), 2000);
+                if (completion_callback_) {
+                    completion_callback_(true);
+                }
+                hide();
+            });
+        },
+        [spool_id](const std::string& message) {
+            spdlog::error("[SpoolEditModal] Failed to save spool {}: {}", spool_id, message);
+            helix::ui::queue_update("SpoolEditModal::save_failed", []() {
+                ToastManager::instance().show(ToastSeverity::ERROR, lv_tr("Failed to save spool"),
+                                              3000);
+            });
         });
-    };
-
-    auto on_error = [spool_id](const MoonrakerError& err) {
-        spdlog::error("[SpoolEditModal] Failed to save spool {}: {}", spool_id, err.message);
-        helix::ui::queue_update("SpoolEditModal::save_failed", []() {
-            ToastManager::instance().show(ToastSeverity::ERROR, lv_tr("Failed to save spool"),
-                                          3000);
-        });
-    };
-
-    // Send spool PATCH first, then filament PATCH if needed
-    if (!spool_patch.empty()) {
-        api_->spoolman().update_spoolman_spool(
-            spool_id, spool_patch,
-            [this, token, filament_id, filament_patch, on_all_saved, on_error]() {
-                token.defer("SpoolEditModal::after_spool_patch",
-                            [this, token, filament_id, filament_patch, on_all_saved, on_error]() {
-                                if (!filament_patch.empty() && filament_id > 0) {
-                                    api_->spoolman().update_spoolman_filament(
-                                        filament_id, filament_patch, on_all_saved, on_error);
-                                } else {
-                                    on_all_saved();
-                                }
-                            });
-            },
-            on_error);
-    } else if (!filament_patch.empty() && filament_id > 0) {
-        api_->spoolman().update_spoolman_filament(filament_id, filament_patch, on_all_saved,
-                                                  on_error);
-    } else {
-        // Nothing to save (shouldn't happen since is_dirty() was true)
-        handle_close();
-    }
 }
 
 void SpoolEditModal::handle_color_clicked() {

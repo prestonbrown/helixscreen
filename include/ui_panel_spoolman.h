@@ -12,6 +12,7 @@
 #include "core/static_panel_registry.h"
 #include "core/subject.h"
 #include "overlay_base.h"
+#include "spool_source.h"
 #include "spoolman_types.h" // For SpoolInfo
 #include "subject_managed_panel.h"
 
@@ -29,9 +30,9 @@ enum class SpoolmanPanelState : int32_t {
 };
 
 /**
- * @brief Spoolman filament inventory panel
+ * @brief Filament tracking panel: the printer's spools, from Spoolman or the local registry
  *
- * Displays all spools from Spoolman server with 3D visualization,
+ * Displays all spools of the printer's spool source (helix::ISpoolSource) with 3D visualization,
  * weight tracking, and low-stock warnings. Allows setting active spool
  * for filament usage tracking.
  *
@@ -42,7 +43,7 @@ enum class SpoolmanPanelState : int32_t {
  * - Click to set active spool
  * - Refresh button to reload from server
  *
- * Capability-gated: Only accessible when printer_has_spoolman=1
+ * Capability-gated: Only accessible while spool_source_available=1
  */
 class SpoolmanPanel : public OverlayBase {
   public:
@@ -88,6 +89,7 @@ class SpoolmanPanel : public OverlayBase {
     void on_ui_destroyed() override;
 
     // State
+    std::shared_ptr<helix::ISpoolSource> source_;
     std::vector<SpoolInfo> cached_spools_;
     std::vector<SpoolInfo> filtered_spools_; ///< Filtered view of cached_spools_
     int active_spool_id_ = -1;
@@ -105,6 +107,10 @@ class SpoolmanPanel : public OverlayBase {
     SubjectManager subjects_;              ///< RAII subject manager
     helix::Subject panel_state_subject_{}; ///< Panel display state (loading/empty/spools)
     helix::Subject header_title_subject_{};
+    /// 1 = the source can create spools (the add wizard), else the Add action is hidden.
+    helix::Subject can_add_subject_{};
+    /// 1 = the source has a server whose settings the header's cog opens.
+    helix::Subject has_server_subject_{};
     /// 1 = the location filter is offered: at least one spool names a location.
     helix::Subject location_filter_shown_subject_{};
     char header_title_buf_[64];
@@ -113,6 +119,12 @@ class SpoolmanPanel : public OverlayBase {
     friend class SpoolmanPanelTestAccess;
 
     [[nodiscard]] const SpoolInfo* find_cached_spool(int spool_id) const;
+
+    /// The source the printer's spools come from now; remembered for the actions that follow.
+    std::shared_ptr<helix::ISpoolSource> select_source();
+    /// Read the spools. @p quiet keeps the list on screen while it reads, for a change the
+    /// source reports.
+    void load_spools(bool quiet);
 
     void populate_spool_list();
     void apply_filter();

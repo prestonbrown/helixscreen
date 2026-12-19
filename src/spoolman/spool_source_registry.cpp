@@ -5,6 +5,8 @@
 
 #include <cmath>
 
+#include "hv/json.hpp"
+
 namespace helix {
 namespace {
 

@@ -27,6 +27,7 @@
 #include "i_moonraker_api.h"
 #include "lvgl.h"
 #include "printer_state.h"
+#include "spool_source_spoolman.h"
 #include "spoolman_manager.h"
 #include "spoolman_types.h" // apply_spool_to_slot
 #include "theme_manager.h"
@@ -36,6 +37,10 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+
+namespace {
+constexpr const char* kPanelTitle = "Filament Tracking";
+} // namespace
 
 // Constructor
 
@@ -56,8 +61,10 @@ void SpoolmanPanel::init_subjects() {
                                static_cast<int32_t>(SpoolmanPanelState::LOADING),
                                "spoolman_panel_state", subjects_);
 
-        UI_MANAGED_SUBJECT_STRING(header_title_subject_, header_title_buf_, "Spoolman",
+        UI_MANAGED_SUBJECT_STRING(header_title_subject_, header_title_buf_, kPanelTitle,
                                   "spoolman_header_title", subjects_);
+        UI_MANAGED_SUBJECT_INT(can_add_subject_, 1, "spoolman_panel_can_add", subjects_);
+        UI_MANAGED_SUBJECT_INT(has_server_subject_, 1, "spoolman_panel_has_server", subjects_);
         UI_MANAGED_SUBJECT_INT(location_filter_shown_subject_, 0, "spoolman_location_filter_shown",
                                subjects_);
     });
@@ -220,6 +227,9 @@ void SpoolmanPanel::on_ui_destroyed() {
 
 void SpoolmanPanel::on_deactivating(DeactivateReason) {
     SpoolmanManager::instance().stop_spoolman_polling();
+    if (source_) {
+        source_->set_on_change({});
+    }
 
     search_debounce_.cancel();
 
@@ -232,6 +242,26 @@ void SpoolmanPanel::on_deactivating(DeactivateReason) {
 // Data Loading
 
 void SpoolmanPanel::refresh_spools() {
+    load_spools(/*quiet=*/false);
+}
+
+std::shared_ptr<helix::ISpoolSource> SpoolmanPanel::select_source() {
+    if (source_) {
+        source_->set_on_change({});
+    }
+    // The panel opens only while a source is selected; one that went away mid-session
+    // answers as the panel always did, from Spoolman.
+    source_ = helix::current_spool_source();
+    if (!source_) {
+        source_ = std::make_shared<helix::SpoolmanSpoolSource>();
+    }
+    const helix::SpoolSourceCaps& caps = source_->caps();
+    lv_subject_set_int(&can_add_subject_, caps.catalog ? 1 : 0);
+    lv_subject_set_int(&has_server_subject_, caps.server ? 1 : 0);
+    return source_;
+}
+
+void SpoolmanPanel::load_spools(bool quiet) {
     // A queued archive/delete/duplicate completion refetches the GLOBAL panel
     // and calls this; when that drain lands after fixture teardown ran
     // StaticPanelRegistry::destroy_all(), the getter has lazily resurrected a
@@ -245,63 +275,38 @@ void SpoolmanPanel::refresh_spools() {
         return;
     }
 
-    helix::IMoonrakerAPI* api = get_moonraker_api();
-    if (!api) {
-        spdlog::warn("[{}] No API available, cannot refresh", get_name());
-        show_empty_state();
-        return;
+    const std::shared_ptr<helix::ISpoolSource> source = select_source();
+    const auto tok = lifetime_.token();
+    // The source tells the panel when the spools changed elsewhere; the list is rebuilt
+    // where it stands.
+    source->set_on_change([this, tok]() {
+        tok.defer("SpoolmanPanel::source_changed", [this]() {
+            preserve_scroll_ = true;
+            load_spools(/*quiet=*/true);
+        });
+    });
+
+    if (!quiet) {
+        show_loading_state();
     }
 
-    show_loading_state();
+    const std::string name = get_name();
 
-    auto tok = lifetime_.token();
+    source->currency([this, tok](const std::string& currency) {
+        tok.defer([this, currency]() { currency_ = currency; });
+    });
 
-    // Shared handler: update cached spools and active ID, then repopulate
-    auto apply_spools = [this, tok](std::vector<SpoolInfo> spools, int active_id) {
-        tok.defer([this, spools = std::move(spools), active_id]() {
-            cached_spools_ = spools;
-            active_spool_id_ = active_id;
-            populate_spool_list();
-        });
-    };
-
-    std::string name = get_name();
-
-    api->spoolman().get_spoolman_currency(
-        [this, tok](const std::string& currency) {
-            tok.defer([this, currency]() { currency_ = currency; });
+    source->list(
+        [this, tok, name](helix::SpoolListing listing) {
+            spdlog::info("[{}] Received {} spools", name, listing.spools.size());
+            tok.defer([this, listing = std::move(listing)]() {
+                cached_spools_ = listing.spools;
+                active_spool_id_ = listing.active_id;
+                populate_spool_list();
+            });
         },
-        [name](const MoonrakerError& err) {
-            spdlog::debug("[{}] No Spoolman currency: {}", name, err.message);
-        });
-
-    api->spoolman().get_spoolman_spools(
-        [name, apply_spools, tok](const std::vector<SpoolInfo>& spools) {
-            // L081_OK: skips the active-spool RPC for a dead panel; apply_spools defers.
-            if (tok.expired_no_lvgl())
-                return;
-            spdlog::info("[{}] Received {} spools from Spoolman", name, spools.size());
-
-            // Also get active spool ID before updating UI
-            helix::IMoonrakerAPI* api_inner = get_moonraker_api();
-            if (!api_inner) {
-                spdlog::warn("[{}] API unavailable for status check", name);
-                apply_spools(spools, -1);
-                return;
-            }
-
-            api_inner->spoolman().get_spoolman_status(
-                [name, apply_spools, spools](bool /*connected*/, int active_id) {
-                    spdlog::debug("[{}] Active spool ID: {}", name, active_id);
-                    apply_spools(spools, active_id);
-                },
-                [name, apply_spools, spools](const MoonrakerError& err) {
-                    spdlog::warn("[{}] Failed to get active spool: {}", name, err.message);
-                    apply_spools(spools, -1);
-                });
-        },
-        [this, name, tok](const MoonrakerError& err) {
-            spdlog::error("[{}] Failed to fetch spools: {}", name, err.message);
+        [this, name, tok](const std::string& message) {
+            spdlog::error("[{}] Failed to fetch spools: {}", name, message);
             tok.defer([this]() {
                 cached_spools_.clear();
                 show_empty_state();
@@ -329,20 +334,20 @@ void SpoolmanPanel::show_spool_list() {
 
 void SpoolmanPanel::update_spool_count() {
     if (cached_spools_.empty()) {
-        lv_subject_set_string(&header_title_subject_, "Spoolman");
+        lv_subject_set_string(&header_title_subject_, lv_tr("Filament Tracking"));
     } else if (filtered_spools_.size() != cached_spools_.size()) {
-        // Show filtered count: "Spoolman: 5/19 Spools"
+        // Show filtered count: "Filament Tracking: 5/19 Spools"
         char buf[64];
         snprintf(buf, sizeof(buf),
-                 helix::ui::tr_plural("Spoolman: %zu/%zu Spool", "Spoolman: %zu/%zu Spools",
-                                      cached_spools_.size()),
+                 helix::ui::tr_plural("Filament Tracking: %zu/%zu Spool",
+                                      "Filament Tracking: %zu/%zu Spools", cached_spools_.size()),
                  filtered_spools_.size(), cached_spools_.size());
         lv_subject_set_string(&header_title_subject_, buf);
     } else {
         char buf[64];
         snprintf(buf, sizeof(buf),
-                 helix::ui::tr_plural("Spoolman: %zu Spool", "Spoolman: %zu Spools",
-                                      cached_spools_.size()),
+                 helix::ui::tr_plural("Filament Tracking: %zu Spool",
+                                      "Filament Tracking: %zu Spools", cached_spools_.size()),
                  cached_spools_.size());
         lv_subject_set_string(&header_title_subject_, buf);
     }
@@ -504,7 +509,7 @@ void SpoolmanPanel::handle_spool_clicked(lv_obj_t* row) {
     // Show the context menu around the row. Archive is withheld for the
     // active spool — it is feeding the printer.
     context_menu_.show_for_spool(lv_screen_active(), *spool, row, spool_id != active_spool_id_,
-                                 currency_);
+                                 currency_, select_source()->caps());
 }
 
 void SpoolmanPanel::handle_context_action(helix::ui::SpoolmanContextMenu::MenuAction action,
@@ -608,8 +613,6 @@ void SpoolmanPanel::show_edit_modal(int spool_id) {
         return;
     }
 
-    helix::IMoonrakerAPI* api = get_moonraker_api();
-
     edit_modal_.set_completion_callback([this](bool saved) {
         if (saved) {
             preserve_scroll_ = true;
@@ -617,7 +620,7 @@ void SpoolmanPanel::show_edit_modal(int spool_id) {
         }
     });
 
-    edit_modal_.show_for_spool(lv_screen_active(), *spool, api);
+    edit_modal_.show_for_source(lv_screen_active(), *spool, select_source());
 }
 
 // Delete Spool
@@ -681,27 +684,19 @@ std::string SpoolmanPanel::confirmation_spool_desc(int spool_id) const {
 }
 
 void SpoolmanPanel::archive_spool(int spool_id) {
-    std::string message = confirmation_spool_desc(spool_id) + "\n" +
-                          lv_tr("It can be un-archived in Spoolman's web UI.");
+    const std::shared_ptr<helix::ISpoolSource> source = select_source();
+    std::string message = confirmation_spool_desc(spool_id) + "\n";
+    message += source->caps().server ? lv_tr("It can be un-archived in Spoolman's web UI.")
+                                     : lv_tr("It will be hidden from this list.");
 
     // Reversible (unlike delete), so Info severity. Dismissal = no action, and
     // there is no caller state to clean up, so no cancel/dismiss callbacks.
     helix::ui::modal_confirm(
         lv_tr("Archive Spool?"), message.c_str(), ModalSeverity::Info, lv_tr("Archive"),
-        [spool_id] {
+        [spool_id, source] {
             spdlog::info("[Spoolman] Confirmed archive of spool {}", spool_id);
-
-            helix::IMoonrakerAPI* api = get_moonraker_api();
-            if (!api) {
-                ToastManager::instance().show(ToastSeverity::ERROR, lv_tr("API not available"),
-                                              3000);
-                return;
-            }
-
-            nlohmann::json body;
-            body["archived"] = true;
-            api->spoolman().update_spoolman_spool(
-                spool_id, body,
+            source->archive(
+                spool_id,
                 [spool_id]() {
                     spdlog::info("[Spoolman] Spool {} archived successfully", spool_id);
                     helix::ui::queue_update("SpoolmanPanel::archive_spool", [spool_id]() {
@@ -712,9 +707,8 @@ void SpoolmanPanel::archive_spool(int spool_id) {
                         panel.refresh_spools();
                     });
                 },
-                [spool_id](const MoonrakerError& err) {
-                    spdlog::error("[Spoolman] Failed to archive spool {}: {}", spool_id,
-                                  err.message);
+                [spool_id](const std::string& message) {
+                    spdlog::error("[Spoolman] Failed to archive spool {}: {}", spool_id, message);
                     helix::ui::queue_update("SpoolmanPanel::archive_spool", []() {
                         ToastManager::instance().show(ToastSeverity::ERROR,
                                                       lv_tr("Failed to archive spool"), 3000);
@@ -724,22 +718,15 @@ void SpoolmanPanel::archive_spool(int spool_id) {
 }
 
 void SpoolmanPanel::delete_spool(int spool_id) {
+    const std::shared_ptr<helix::ISpoolSource> source = select_source();
     std::string message =
         confirmation_spool_desc(spool_id) + "\n" + lv_tr("This cannot be undone.");
 
     helix::ui::modal_confirm(
         lv_tr("Delete Spool?"), message.c_str(), ModalSeverity::Warning, lv_tr("Delete"),
-        [spool_id] {
+        [spool_id, source] {
             spdlog::info("[Spoolman] Confirmed delete of spool {}", spool_id);
-
-            helix::IMoonrakerAPI* api = get_moonraker_api();
-            if (!api) {
-                ToastManager::instance().show(ToastSeverity::ERROR, lv_tr("API not available"),
-                                              3000);
-                return;
-            }
-
-            api->spoolman().delete_spoolman_spool(
+            source->remove(
                 spool_id,
                 [spool_id]() {
                     spdlog::info("[Spoolman] Spool {} deleted successfully", spool_id);
@@ -751,9 +738,8 @@ void SpoolmanPanel::delete_spool(int spool_id) {
                         panel.refresh_spools();
                     });
                 },
-                [spool_id](const MoonrakerError& err) {
-                    spdlog::error("[Spoolman] Failed to delete spool {}: {}", spool_id,
-                                  err.message);
+                [spool_id](const std::string& message) {
+                    spdlog::error("[Spoolman] Failed to delete spool {}: {}", spool_id, message);
                     helix::ui::queue_update("SpoolmanPanel::delete_spool", []() {
                         ToastManager::instance().show(ToastSeverity::ERROR,
                                                       lv_tr("Failed to delete spool"), 3000);

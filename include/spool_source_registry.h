@@ -6,14 +6,13 @@
 // the printer's session and kept up to date with `since` fetches; every record in it passed
 // spool_registry::parse_record().
 
+#include "json_fwd.h"
 #include "spool_registry.h"
 #include "spool_source.h"
 
 #include <memory>
 #include <optional>
 #include <vector>
-
-#include "hv/json.hpp"
 
 namespace helix {
 
