@@ -240,9 +240,13 @@ void SpoolTagController::send_lease(int seconds) {
 }
 
 void SpoolTagController::send(Call call, nlohmann::json params,
-                              std::function<void(const nlohmann::json&)> ok) {
+                              std::function<void(const nlohmann::json&)> ok,
+                              std::function<void(const std::string&)> fail) {
     const std::string m = method(state_, call);
     if (!rpc_ || m.empty()) {
+        if (fail) {
+            fail("The spool source is not available");
+        }
         return;
     }
     spdlog::debug("[SpoolTags] {} {}", m, params.dump());
@@ -254,7 +258,18 @@ void SpoolTagController::send(Call call, nlohmann::json params,
                 ok(result);
             }
         },
-        [m](const std::string& message) { spdlog::warn("[SpoolTags] {} failed: {}", m, message); });
+        [m, session, fail = std::move(fail)](const std::string& message) {
+            spdlog::warn("[SpoolTags] {} failed: {}", m, message);
+            if (!session.expired() && fail) {
+                fail(message);
+            }
+        });
+}
+
+void SpoolTagController::request(Call call, nlohmann::json params,
+                                 std::function<void(const nlohmann::json&)> ok,
+                                 std::function<void(const std::string&)> fail) {
+    send(call, std::move(params), std::move(ok), std::move(fail));
 }
 
 void SpoolTagController::changed() {

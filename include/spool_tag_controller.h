@@ -95,6 +95,12 @@ class SpoolTagController {
     void create_spool();
     void rescan(std::optional<int> source_slot = std::nullopt);
 
+    /// Send @p call with @p params to the source. Exactly one of @p ok and @p fail runs, on
+    /// the main thread, and neither once the session has ended; @p fail runs at once when
+    /// there is no source to send to.
+    void request(Call call, nlohmann::json params, std::function<void(const nlohmann::json&)> ok,
+                 std::function<void(const std::string& message)> fail);
+
     /// Runs after every change a surface shows (state, lease, availability).
     void set_on_change(std::function<void()> on_change) {
         on_change_ = std::move(on_change);
@@ -106,7 +112,8 @@ class SpoolTagController {
     void sync_lease();
     void send_lease(int seconds);
     void send(Call call, nlohmann::json params,
-              std::function<void(const nlohmann::json&)> ok = nullptr);
+              std::function<void(const nlohmann::json&)> ok = nullptr,
+              std::function<void(const std::string&)> fail = nullptr);
     void changed();
 
     Clock clock_;

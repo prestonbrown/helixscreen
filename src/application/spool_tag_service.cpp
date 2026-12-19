@@ -5,6 +5,7 @@
 
 #include "ams_error.h"
 #include "ams_state.h"
+#include "app_globals.h"
 #include "async_lifetime_guard.h"
 #include "core/observer_factory.h"
 #include "core/subject.h"
@@ -14,7 +15,10 @@
 #include "i_moonraker_api.h"
 #include "i_moonraker_client.h"
 #include "json_utils.h"
+#include "printer_capabilities_state.h"
+#include "printer_state.h"
 #include "settings_manager.h"
+#include "spool_source_registry.h"
 #include "state/subject_macros.h"
 #include "widget_subjects.h"
 
@@ -37,7 +41,9 @@ helix::Subject s_reader{};
 char s_reader_buf[96] = {};
 helix::Subject s_slot_reader{};
 helix::Subject s_owns_pa{};
+helix::Subject s_source_available{};
 ObserverGuard s_pick_here_observer;
+ObserverGuard s_spoolman_observer;
 // The observer's owner argument; the handler uses no instance state.
 int s_anchor = 0;
 helix::WidgetSubjects s_subjects{"SpoolTagSubjects"};
@@ -56,6 +62,8 @@ void on_change() {
     set_int_if_changed(s_available, controller().available() ? 1 : 0);
     set_int_if_changed(s_slot_reader, controller().state().slot_reader ? 1 : 0);
     set_int_if_changed(s_owns_pa, controller().owns_pressure_advance() ? 1 : 0);
+    set_int_if_changed(s_source_available, spool_source_kind() != SpoolSourceKind::None ? 1 : 0);
+    registry_state_changed(controller().state());
     if (s_reader.is_live()) {
         const std::string text = reader_status_text(controller().state());
         if (text != lv_subject_get_string(&s_reader)) {
@@ -138,7 +146,12 @@ void init_subjects() {
             UI_MANAGED_SUBJECT_STRING(s_reader, s_reader_buf, "", "spool_tags_reader", s_subjects);
             UI_MANAGED_SUBJECT_INT(s_slot_reader, 0, "spool_tags_slot_reader", s_subjects);
             UI_MANAGED_SUBJECT_INT(s_owns_pa, 0, "spool_tags_owns_pa", s_subjects);
+            UI_MANAGED_SUBJECT_INT(s_source_available, 0, "spool_source_available", s_subjects);
             controller().set_on_change(on_change);
+            s_spoolman_observer = ui::observe<int>(
+                get_printer_state().capabilities_state().subject(helix::Capability::HasSpoolman),
+                &s_anchor, [](int*, int) { on_change(); },
+                get_printer_state().get_subjects_lifetime(), ui::Dispatch::Immediate);
             auto& settings = SettingsManager::instance();
             if (settings.are_subjects_initialized()) {
                 s_pick_here_observer = ui::observe<int>(
@@ -165,6 +178,16 @@ std::string reader_status_text(const ScanState& state) {
         return fmt::format(fmt::runtime(lv_tr("Reader error: {}")), state.reader_error);
     }
     return lv_tr("No reader found");
+}
+
+SpoolSourceKind spool_source_kind() {
+    return select_spool_source(get_printer_state().is_spoolman_available(),
+                               controller().available() ? controller().state().registry
+                                                        : RegistryState::Off);
+}
+
+lv_subject_t* spool_source_available_subject() {
+    return s_source_available.is_live() ? &s_source_available : nullptr;
 }
 
 lv_subject_t* available_subject() {
@@ -205,6 +228,11 @@ void attach_printer(IMoonrakerAPI& api) {
             std::function<void(std::optional<lane_tags::SpoolRef>)> done) {
             apply_scan(a, slot_index, scan, std::move(done));
         });
+    attach_registry_source([](Call call, nlohmann::json params,
+                              std::function<void(const nlohmann::json&)> ok,
+                              std::function<void(const std::string&)> fail) {
+        controller().request(call, std::move(params), std::move(ok), std::move(fail));
+    });
     resolve_fallback_sender_role(s_session.token(), [](FallbackSenderRole role) {
         controller().set_may_lease(role == FallbackSenderRole::Sender);
     });
@@ -214,6 +242,7 @@ void attach_printer(IMoonrakerAPI& api) {
 void detach_printer() {
     s_tick_timer.reset();
     controller().detach();
+    detach_registry_source();
     s_session.invalidate();
 }
 
