@@ -23,6 +23,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -590,4 +591,52 @@ TEST_CASE("active_spool_describes_bypass: true when the AMS is feeding from its 
     CHECK(AmsState::instance().active_spool_describes_bypass());
 
     AmsState::instance().clear_backends();
+}
+
+TEST_CASE("moving the bypass to another registry spool retires the meter's count",
+          "[external_spool][local_spools]") {
+    ExternalSpoolCommitFixture fixture;
+
+    SlotInfo first;
+    first.material = "PLA";
+    helix::set_spool_link(first, helix::LinkedSpool::local(7));
+    first.remaining_weight_g = 500.0f;
+    first.total_weight_g = 1000.0f;
+    AmsState::instance().commit_external_spool_edit(first);
+    settle_queue();
+
+    helix::ams::Observation metered(helix::ams::ObservationSource::Metered);
+    metered.remaining_weight_g = 490.0f;
+    metered.total_weight_g = 1000.0f;
+    helix::ams::ingest(helix::ams::kBypassLaneId, metered);
+    REQUIRE(helix::ams::lane_sources(helix::ams::kBypassLaneId).metered.has_value());
+
+    // The same weight, so only the spool changed.
+    SlotInfo second = first;
+    helix::set_spool_link(second, helix::LinkedSpool::local(8));
+    AmsState::instance().commit_external_spool_edit(second);
+    settle_queue();
+
+    CHECK_FALSE(helix::ams::lane_sources(helix::ams::kBypassLaneId).metered.has_value());
+}
+
+TEST_CASE("a bypass edit reaches the lane edit listener with the origin it was made with",
+          "[external_spool][local_spools]") {
+    ExternalSpoolCommitFixture fixture;
+
+    std::vector<helix::SlotEditOrigin> origins;
+    AmsState::instance().set_lane_edit_listener(
+        [&origins](int, const SlotInfo&, const SlotInfo&, helix::SlotEditOrigin origin) {
+            origins.push_back(origin);
+        });
+
+    SlotInfo spool;
+    spool.material = "PLA";
+    helix::set_spool_link(spool, helix::LinkedSpool::local(7));
+    AmsState::instance().commit_external_spool_edit(spool, helix::SlotEditOrigin::Registry);
+    settle_queue();
+    AmsState::instance().set_lane_edit_listener(nullptr);
+
+    REQUIRE(origins.size() == 1);
+    CHECK(origins.front() == helix::SlotEditOrigin::Registry);
 }
