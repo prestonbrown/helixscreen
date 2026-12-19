@@ -681,7 +681,8 @@ std::string restore_failure_text(const std::vector<std::string>& failed) {
     std::string names;
     for (const auto& file : failed)
         names += (names.empty() ? "" : ", ") + file;
-    return "Failed to restore " + names + "; its backup is kept in " + kConfigBackupDir;
+    return fmt::format(fmt::runtime(lv_tr("Failed to restore {}; its backup is kept in {}")), names,
+                       kConfigBackupDir);
 }
 
 void restore_config_backups(IMoonrakerAPI& api, std::vector<std::string> files,

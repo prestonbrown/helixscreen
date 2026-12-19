@@ -1484,6 +1484,7 @@ translations:
   '{} could not be checked from Home - review it and tap Print': ''
   Could not apply the new IPv4 settings.: ''
   Could not change printer.cfg: ''
+  Could not check for unsaved calibration results. Try again.: ''
   ? "Could not check webcam status.\nCheck printer connection."
   : ""
   Could not confirm cancel: ''
@@ -2083,6 +2084,7 @@ translations:
   Failed to restart Klipper: ''
   Failed to restart Moonraker.: ''
   'Failed to restart: {}': ''
+  Failed to restore {}; its backup is kept in {}: ''
   'Failed to resume: {}': ''
   'Failed to rewrite G-code for Filament Mapping: {}': ''
   Failed to save LED configuration: ''

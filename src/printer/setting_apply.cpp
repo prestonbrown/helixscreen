@@ -179,12 +179,13 @@ bool SettingApplier::apply(IMoonrakerAPI& api, SettingChange change, Done done) 
                 continue_live(api, shared, done, staged_clash(*shared, items));
             });
         },
-        [this, &api, token, shared, done](const MoonrakerError& err) {
-            token.defer("SettingApplier::staged_unknown", [this, &api, shared, done,
-                                                           message = err.message]() {
+        [this, token, done](const MoonrakerError& err) {
+            token.defer("SettingApplier::staged_unknown", [this, done, message = err.message]() {
                 // Not knowing what is staged is not a reason to save over it.
                 spdlog::warn("[SettingApply] Could not read the staged values: {}", message);
-                continue_live(api, shared, done, true);
+                finish(done, result_of(Outcome::Failed, Route::Live,
+                                       lv_tr(TR_NOOP("Could not check for unsaved calibration "
+                                                     "results. Try again."))));
             });
         });
     return true;

@@ -628,12 +628,16 @@ TEST_CASE_METHOD(LVGLTestFixture,
         CHECK(bench.seen.results[0].outcome == Outcome::Failed);
         CHECK(bench.client.count("printer.restart") == 0);
     }
-    SECTION("staged values it cannot read count as staged") {
+    SECTION("staged values it cannot read fail without claiming any are waiting") {
         bench.client.pending_reply = nullptr;
         bench.client.fail_pending_query = true;
+        const std::string original = bench.config_now();
         REQUIRE(applier.apply(bench.api, shaper_change(), bench.recorder()));
         REQUIRE(wait_for_result(*this, bench));
-        CHECK(bench.seen.results[0].outcome == Outcome::NeedsRestart);
+        CHECK(bench.seen.results[0].outcome == Outcome::Failed);
+        CHECK(bench.seen.results[0].error.find("waiting") == std::string::npos);
+        CHECK(bench.client.scripts().empty());
+        CHECK(bench.config_now() == original);
     }
 }
 

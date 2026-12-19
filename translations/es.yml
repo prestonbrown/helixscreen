@@ -1478,6 +1478,7 @@ translations:
   '{} could not be checked from Home - review it and tap Print': 'No se pudo comprobar {} desde Inicio: revísalo y toca Imprimir'
   Could not apply the new IPv4 settings.: 'No se pudo aplicar la nueva configuración IPv4.'
   Could not change printer.cfg: No se pudo cambiar printer.cfg
+  Could not check for unsaved calibration results. Try again.: "No se pudo comprobar si hay resultados de calibración sin guardar. Inténtalo de nuevo."
   ? "Could not check webcam status.\nCheck printer connection."
   : "No se pudo verificar la webcam.\nCompruebe la conexión."
   Could not confirm cancel: No se pudo confirmar la cancelación
@@ -2087,6 +2088,7 @@ translations:
   Failed to restart Klipper: 'No se pudo reiniciar Klipper'
   Failed to restart Moonraker.: Error al reiniciar Moonraker.
   'Failed to restart: {}': 'Error al reiniciar: {}'
+  Failed to restore {}; its backup is kept in {}: "No se pudo restaurar {}; su copia de seguridad se conserva en {}"
   'Failed to resume: {}': 'Error al reanudar: {}'
   'Failed to rewrite G-code for Filament Mapping: {}': 'Error al reescribir G-code para el mapeo de filamento: {}'
   Failed to save LED configuration: Error al guardar configuración de LED

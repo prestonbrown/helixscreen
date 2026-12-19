@@ -1379,6 +1379,7 @@
   <translation tag="Could not answer the connection request" it="Impossibile rispondere alla richiesta di connessione"/>
   <translation tag="Could not apply the new IPv4 settings." it="Impossibile applicare le nuove impostazioni IPv4."/>
   <translation tag="Could not change printer.cfg" it="Impossibile modificare printer.cfg"/>
+  <translation tag="Could not check for unsaved calibration results. Try again." it="Impossibile verificare i risultati di calibrazione non salvati. Riprova."/>
   <translation tag="Could not check webcam status.&#10;Check printer connection." it="Impossibile verificare stato webcam.&#10;Controllare la connessione della stampante."/>
   <translation tag="Could not check {} - it stays in the queue" it="Impossibile verificare {} – resta in coda"/>
   <translation tag="Could not confirm cancel" it="Impossibile confermare l&apos;annullamento"/>
@@ -1980,6 +1981,7 @@
   <translation tag="Failed to restart Klipper" it="Riavvio di Klipper non riuscito"/>
   <translation tag="Failed to restart Moonraker." it="Riavvio Moonraker fallito."/>
   <translation tag="Failed to restart: {}" it="Riavvio non riuscito: {}"/>
+  <translation tag="Failed to restore {}; its backup is kept in {}" it="Impossibile ripristinare {}; il backup resta in {}"/>
   <translation tag="Failed to resume: {}" it="Impossibile riprendere: {}"/>
   <translation tag="Failed to rewrite G-code for Filament Mapping: {}" it="Riscrittura G-code per la mappatura filamento fallita: {}"/>
   <translation tag="Failed to save LED configuration" it="Impossibile salvare configurazione LED"/>

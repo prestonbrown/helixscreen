@@ -1436,6 +1436,7 @@
   <translation tag="Could not answer the connection request" ru="Не удалось ответить на запрос подключения"/>
   <translation tag="Could not apply the new IPv4 settings." ru="Не удалось применить новые настройки IPv4."/>
   <translation tag="Could not change printer.cfg" ru="Не удалось изменить printer.cfg"/>
+  <translation tag="Could not check for unsaved calibration results. Try again." ru="Не удалось проверить несохранённые результаты калибровки. Повторите попытку."/>
   <translation tag="Could not check webcam status.&#10;Check printer connection." ru="Не удалось проверить статус веб-камеры.&#10;Проверьте подключение принтера."/>
   <translation tag="Could not check {} - it stays in the queue" ru="Не удалось проверить {} – остаётся в очереди"/>
   <translation tag="Could not confirm cancel" ru="Не удалось подтвердить отмену"/>
@@ -2037,6 +2038,7 @@
   <translation tag="Failed to restart Klipper" ru="Не удалось перезапустить Klipper"/>
   <translation tag="Failed to restart Moonraker." ru="Не удалось перезапустить Moonraker."/>
   <translation tag="Failed to restart: {}" ru="Не удалось перезапустить: {}"/>
+  <translation tag="Failed to restore {}; its backup is kept in {}" ru="Не удалось восстановить {}; резервная копия сохранена в {}"/>
   <translation tag="Failed to resume: {}" ru="Не удалось возобновить: {}"/>
   <translation tag="Failed to rewrite G-code for Filament Mapping: {}" ru="Не удалось переписать G-code для сопоставления филамента: {}"/>
   <translation tag="Failed to save LED configuration" ru="Не удалось сохранить настройки LED"/>

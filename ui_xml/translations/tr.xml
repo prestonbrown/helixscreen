@@ -1379,6 +1379,7 @@
   <translation tag="Could not answer the connection request" tr="Bağlantı isteğine yanıt verilemedi"/>
   <translation tag="Could not apply the new IPv4 settings." tr="Yeni IPv4 ayarları uygulanamadı."/>
   <translation tag="Could not change printer.cfg" tr="printer.cfg değiştirilemedi"/>
+  <translation tag="Could not check for unsaved calibration results. Try again." tr="Kaydedilmemiş kalibrasyon sonuçları denetlenemedi. Tekrar deneyin."/>
   <translation tag="Could not check webcam status.&#10;Check printer connection." tr="Web kamerasının durumu kontrol edilemedi.&#10;Yazıcı bağlantısını kontrol edin."/>
   <translation tag="Could not check {} - it stays in the queue" tr="{} kontrol edilemedi — sırada kalacak"/>
   <translation tag="Could not confirm cancel" tr="İptal doğrulanamadı"/>
@@ -1980,6 +1981,7 @@
   <translation tag="Failed to restart Klipper" tr="Klipper yeniden başlatılamadı"/>
   <translation tag="Failed to restart Moonraker." tr="Moonraker yeniden başlatılamadı."/>
   <translation tag="Failed to restart: {}" tr="Yeniden başlatılamadı: {}"/>
+  <translation tag="Failed to restore {}; its backup is kept in {}" tr="{} geri yüklenemedi; yedeği {} içinde duruyor"/>
   <translation tag="Failed to resume: {}" tr="Baskıya devam edilemedi: {}"/>
   <translation tag="Failed to rewrite G-code for Filament Mapping: {}" tr="Filament Eşleştirme için G-code yeniden yazılamadı: {}"/>
   <translation tag="Failed to save LED configuration" tr="LED yapılandırması kaydedilemedi"/>

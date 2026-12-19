@@ -1478,6 +1478,7 @@ translations:
   '{} could not be checked from Home - review it and tap Print': '无法从主页检查 {} – 请查看后点按打印'
   Could not apply the new IPv4 settings.: '无法应用新的 IPv4 设置。'
   Could not change printer.cfg: 无法更改 printer.cfg
+  Could not check for unsaved calibration results. Try again.: "无法检查未保存的校准结果。请重试。"
   ? "Could not check webcam status.\nCheck printer connection."
   : "无法检查摄像头状态。\n请检查打印机连接。"
   Could not confirm cancel: 无法确认取消
@@ -2087,6 +2088,7 @@ translations:
   Failed to restart Klipper: '重启 Klipper 失败'
   Failed to restart Moonraker.: 重启 Moonraker 失败。
   'Failed to restart: {}': 重启失败：{}
+  Failed to restore {}; its backup is kept in {}: "无法恢复 {}；其备份保留在 {}"
   'Failed to resume: {}': '恢复失败: {}'
   'Failed to rewrite G-code for Filament Mapping: {}': 为耗材映射改写 G-code 失败：{}
   Failed to save LED configuration: 保存 LED 配置失败

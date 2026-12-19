@@ -1477,6 +1477,7 @@ translations:
   '{} could not be checked from Home - review it and tap Print': '{} kon niet vanaf Home worden gecontroleerd - controleer het en tik op Printen'
   Could not apply the new IPv4 settings.: Kon de nieuwe IPv4-instellingen niet toepassen.
   Could not change printer.cfg: Kon printer.cfg niet wijzigen
+  Could not check for unsaved calibration results. Try again.: "Kon niet controleren op niet-opgeslagen kalibratieresultaten. Probeer het opnieuw."
   ? 'Could not check webcam status.
 
     Check printer connection.'
@@ -2088,6 +2089,7 @@ translations:
   Failed to restart Klipper: Klipper herstarten mislukt
   Failed to restart Moonraker.: Moonraker herstarten mislukt.
   'Failed to restart: {}': 'Herstarten mislukt: {}'
+  Failed to restore {}; its backup is kept in {}: "{} kon niet worden hersteld; de back-up blijft staan in {}"
   'Failed to resume: {}': 'Hervatten mislukt: {}'
   'Failed to rewrite G-code for Filament Mapping: {}': 'G-code herschrijven voor filamenttoewijzing mislukt: {}'
   Failed to save LED configuration: LED-configuratie opslaan mislukt

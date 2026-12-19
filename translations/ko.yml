@@ -1477,6 +1477,7 @@ translations:
   '{} could not be checked from Home - review it and tap Print': '홈에서 {}을(를) 확인할 수 없습니다 - 내용을 확인한 후 출력을 누르세요'
   Could not apply the new IPv4 settings.: '새 IPv4 설정을 적용할 수 없습니다.'
   Could not change printer.cfg: 'printer.cfg를 변경할 수 없습니다'
+  Could not check for unsaved calibration results. Try again.: "저장되지 않은 보정 결과를 확인하지 못했습니다. 다시 시도하세요."
   ? "Could not check webcam status.\nCheck printer connection."
   : "웹캠 상태를 확인할 수 없습니다.\n프린터 연결을 확인하세요."
   Could not confirm cancel: '취소를 확인할 수 없음'
@@ -2076,6 +2077,7 @@ translations:
   Failed to restart Klipper: 'Klipper 재시작 실패'
   Failed to restart Moonraker.: 'Moonraker를 재시작하지 못했습니다.'
   'Failed to restart: {}': '재시작 실패: {}'
+  Failed to restore {}; its backup is kept in {}: "{}을(를) 복원하지 못했습니다. 백업은 {}에 남아 있습니다"
   'Failed to resume: {}': '재개 실패: {}'
   'Failed to rewrite G-code for Filament Mapping: {}': '필라멘트 매핑용 G-code 다시 쓰기 실패: {}'
   Failed to save LED configuration: 'LED 구성 저장 실패'

@@ -1379,6 +1379,7 @@
   <translation tag="Could not answer the connection request" zh="无法响应连接请求"/>
   <translation tag="Could not apply the new IPv4 settings." zh="无法应用新的 IPv4 设置。"/>
   <translation tag="Could not change printer.cfg" zh="无法更改 printer.cfg"/>
+  <translation tag="Could not check for unsaved calibration results. Try again." zh="无法检查未保存的校准结果。请重试。"/>
   <translation tag="Could not check webcam status.&#10;Check printer connection." zh="无法检查摄像头状态。&#10;请检查打印机连接。"/>
   <translation tag="Could not check {} - it stays in the queue" zh="无法检查 {} – 保留在队列中"/>
   <translation tag="Could not confirm cancel" zh="无法确认取消"/>
@@ -1980,6 +1981,7 @@
   <translation tag="Failed to restart Klipper" zh="重启 Klipper 失败"/>
   <translation tag="Failed to restart Moonraker." zh="重启 Moonraker 失败。"/>
   <translation tag="Failed to restart: {}" zh="重启失败：{}"/>
+  <translation tag="Failed to restore {}; its backup is kept in {}" zh="无法恢复 {}；其备份保留在 {}"/>
   <translation tag="Failed to resume: {}" zh="恢复失败: {}"/>
   <translation tag="Failed to rewrite G-code for Filament Mapping: {}" zh="为耗材映射改写 G-code 失败：{}"/>
   <translation tag="Failed to save LED configuration" zh="保存 LED 配置失败"/>

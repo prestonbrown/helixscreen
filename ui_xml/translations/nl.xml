@@ -1379,6 +1379,7 @@
   <translation tag="Could not answer the connection request" nl="Kon het verbindingsverzoek niet beantwoorden"/>
   <translation tag="Could not apply the new IPv4 settings." nl="Kon de nieuwe IPv4-instellingen niet toepassen."/>
   <translation tag="Could not change printer.cfg" nl="Kon printer.cfg niet wijzigen"/>
+  <translation tag="Could not check for unsaved calibration results. Try again." nl="Kon niet controleren op niet-opgeslagen kalibratieresultaten. Probeer het opnieuw."/>
   <translation tag="Could not check webcam status.&#10;Check printer connection." nl="Kon webcamstatus niet controleren.&#10;Controleer printerverbinding."/>
   <translation tag="Could not check {} - it stays in the queue" nl="Kon {} niet controleren - blijft in de wachtrij"/>
   <translation tag="Could not confirm cancel" nl="Kon annuleren niet bevestigen"/>
@@ -1980,6 +1981,7 @@
   <translation tag="Failed to restart Klipper" nl="Klipper herstarten mislukt"/>
   <translation tag="Failed to restart Moonraker." nl="Moonraker herstarten mislukt."/>
   <translation tag="Failed to restart: {}" nl="Herstarten mislukt: {}"/>
+  <translation tag="Failed to restore {}; its backup is kept in {}" nl="{} kon niet worden hersteld; de back-up blijft staan in {}"/>
   <translation tag="Failed to resume: {}" nl="Hervatten mislukt: {}"/>
   <translation tag="Failed to rewrite G-code for Filament Mapping: {}" nl="G-code herschrijven voor filamenttoewijzing mislukt: {}"/>
   <translation tag="Failed to save LED configuration" nl="LED-configuratie opslaan mislukt"/>

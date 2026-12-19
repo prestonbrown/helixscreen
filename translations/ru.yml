@@ -1478,6 +1478,7 @@ translations:
   '{} could not be checked from Home - review it and tap Print': 'Не удалось проверить {} с главного экрана – проверьте файл и нажмите «Печать»'
   Could not apply the new IPv4 settings.: 'Не удалось применить новые настройки IPv4.'
   Could not change printer.cfg: Не удалось изменить printer.cfg
+  Could not check for unsaved calibration results. Try again.: "Не удалось проверить несохранённые результаты калибровки. Повторите попытку."
   ? "Could not check webcam status.\nCheck printer connection."
   : "Не удалось проверить статус веб-камеры.\nПроверьте подключение принтера."
   Could not confirm cancel: Не удалось подтвердить отмену
@@ -2087,6 +2088,7 @@ translations:
   Failed to restart Klipper: 'Не удалось перезапустить Klipper'
   Failed to restart Moonraker.: Не удалось перезапустить Moonraker.
   'Failed to restart: {}': 'Не удалось перезапустить: {}'
+  Failed to restore {}; its backup is kept in {}: "Не удалось восстановить {}; резервная копия сохранена в {}"
   'Failed to resume: {}': 'Не удалось возобновить: {}'
   'Failed to rewrite G-code for Filament Mapping: {}': 'Не удалось переписать G-code для сопоставления филамента: {}'
   Failed to save LED configuration: Не удалось сохранить настройки LED
