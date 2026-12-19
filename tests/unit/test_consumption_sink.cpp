@@ -229,6 +229,45 @@ TEST_CASE_METHOD(ExternalSpoolSinkFixture, "ExternalSpoolSink: linking mid-print
     CHECK(shown->remaining_weight_g == 1000.0f);
 }
 
+// A printer's own registry meters a spool it owns; the screen counting it too would count
+// every gram twice.
+TEST_CASE_METHOD(ExternalSpoolSinkFixture,
+                 "ExternalSpoolSink: a spool of the printer's registry is not metered",
+                 "[consumption_sink][external][local_spool]") {
+    helix::SlotInfo info;
+    info.material = "PLA";
+    info.local_spool_id = 7;
+    info.remaining_weight_g = 1000.0f;
+    info.total_weight_g = 1000.0f;
+    helix::AmsStateTestAccess::seed_external_spool(info);
+
+    ExternalSpoolSink sink;
+    sink.snapshot(0.0f);
+    REQUIRE_FALSE(sink.is_trackable());
+}
+
+TEST_CASE_METHOD(ExternalSpoolSinkFixture,
+                 "ExternalSpoolSink: linking a registry spool mid-print pauses the meter",
+                 "[consumption_sink][external][local_spool]") {
+    ExternalSpoolSink sink;
+    sink.snapshot(0.0f);
+    REQUIRE(sink.is_trackable());
+
+    helix::SlotInfo linked;
+    linked.material = "PLA";
+    linked.local_spool_id = 7;
+    linked.remaining_weight_g = 1000.0f;
+    linked.total_weight_g = 1000.0f;
+    helix::AmsStateTestAccess::seed_external_spool(linked);
+
+    sink.apply_delta(1000.0f);
+
+    CHECK_FALSE(helix::ams::lane_sources(helix::ams::kBypassLaneId).metered.has_value());
+    auto shown = helix::AmsState::instance().get_external_spool_info();
+    REQUIRE(shown.has_value());
+    CHECK(shown->remaining_weight_g == 1000.0f);
+}
+
 // A printer switch disconnects the client, and the external spool's sink lives
 // on past it: grams metered since its last throttled persist go to this
 // printer's bypass record before the disconnect, or nowhere.
