@@ -138,6 +138,16 @@ namespace {
 
 /// The editor's name for the slot it edits: "External Filament", or the lane
 /// in the active backend's noun and tool style ("Gate 3", "T2").
+/// Whether two reads of one lane hold different spool contents: another spool, or filament
+/// used since (weights within a tenth of a gram are one reading).
+bool lane_contents_differ(const SlotInfo& a, const SlotInfo& b) {
+    return a.spoolman_id != b.spoolman_id || a.material != b.material || a.brand != b.brand ||
+           a.color_rgb != b.color_rgb || a.multi_color_hexes != b.multi_color_hexes ||
+           a.product_name != b.product_name || a.spool_name != b.spool_name ||
+           std::abs(a.remaining_weight_g - b.remaining_weight_g) > 0.1f ||
+           std::abs(a.total_weight_g - b.total_weight_g) > 0.1f;
+}
+
 std::string editor_lane_label(int slot_index) {
     if (slot_index == -2) {
         return lv_tr("External Filament");
@@ -508,10 +518,26 @@ void AmsEditOverlay::follow_lane() {
         return;
     }
     if (now == lane_screen_seen_) {
+        const SlotInfo fresh = AmsState::instance().get_backend()->get_slot_info(slot_index_);
 #if HELIX_HAS_AMS_DEVICE_EXTRAS
         // Same spool in the lane: a scan can still land on it while it is open.
-        update_measured_row(AmsState::instance().get_backend()->get_slot_info(slot_index_));
+        update_measured_row(fresh);
 #endif
+        // A spool swapped or filament used while nothing was being edited: show the lane
+        // as it is, so the next confirm writes against it.
+        if (!editing_lane() && lane_contents_differ(fresh, original_info_)) {
+            spdlog::info("[AmsEditOverlay] Slot {} changed under a clean editor: refreshing",
+                         slot_index_);
+            original_info_ = fresh;
+            working_info_ = fresh;
+            sel_ = selection_from_slot(working_info_);
+            selection_moved_ = false;
+            reset_color_draft();
+            reseed_details_for_spool();
+            update_ui();
+            update_summary();
+            fetch_linked_spool();
+        }
         return;
     }
     const int page = lv_subject_get_int(&page_subject_);
@@ -4770,7 +4796,25 @@ void AmsEditOverlay::remember_saved_colors(const SaveCapture& cap) {
     helix::ColorRecents::remember_all(helix::ColorRecents::Kind::Filament, cap.picked_colors);
 }
 
-void AmsEditOverlay::deliver_commit(const SaveCapture& cap, const SlotInfo& committed) {
+SlotInfo AmsEditOverlay::on_lane_as_it_is_now(const SaveCapture& cap, const SlotInfo& committed) {
+    // The edit was made against cap.original. When the lane has moved since (a spool
+    // swapped, filament used), only the fields the user changed go onto it as it is now.
+    const AmsBackend* backend = AmsState::instance().get_backend();
+    if (!backend || cap.slot_index < 0 || committed.spoolman_id != cap.original.spoolman_id) {
+        return committed;
+    }
+    const SlotInfo now = backend->get_slot_info(cap.slot_index);
+    if (!lane_contents_differ(now, cap.original)) {
+        return committed;
+    }
+    spdlog::info("[AmsEditOverlay] Slot {} changed since the edit began: sending only the edited "
+                 "fields",
+                 cap.slot_index);
+    return rebase_edits(cap.original, committed, now);
+}
+
+void AmsEditOverlay::deliver_commit(const SaveCapture& cap, const SlotInfo& committed_edit) {
+    const SlotInfo committed = on_lane_as_it_is_now(cap, committed_edit);
     // Every save that reaches the slot passes here once, whether the editor
     // stays open, closes after it, or closed before it finished.
     helix::usage::count(helix::usage::Action::SlotEditSaved);

@@ -918,6 +918,8 @@ class AmsEditOverlay : public OverlayBase {
     static void remember_saved_colors(const SaveCapture& cap);
     /// Close that editor with @p committed, or hand it to @p cap's callback.
     void deliver_commit(const SaveCapture& cap, const SlotInfo& committed);
+    /// @p committed with only its edited fields on the lane as it reads now.
+    static SlotInfo on_lane_as_it_is_now(const SaveCapture& cap, const SlotInfo& committed);
     /// Hand @p committed to the live editor's callback, then wait for the lane
     /// to hold it: the editor closes on the echo and stays open with an inline
     /// error, keeping the user's values, when the commit is refused or its

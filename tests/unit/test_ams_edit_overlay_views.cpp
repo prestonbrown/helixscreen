@@ -4863,6 +4863,52 @@ TEST_CASE_METHOD(SaveAckFixture, "a scanned label is saved to the lane, not only
     close_editor_overlay();
 }
 
+TEST_CASE_METHOD(SaveAckFixture, "a clean editor shows the lane's filament as a print uses it up",
+                 "[ams_edit_overlay][save_ack][live_save]") {
+    AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());
+    save_petg(access);
+    settle();
+    SlotInfo used = backend->get_slot_info(1);
+    used.remaining_weight_g = 123.0f;
+    REQUIRE(helix::test::apply_edit(*backend, 1, used).success());
+    AmsState::instance().bump_slots_version();
+    settle();
+    CHECK(access.working_info().remaining_weight_g == Catch::Approx(123.0f));
+    CHECK_FALSE(access.dirty());
+    close_editor_overlay();
+}
+
+TEST_CASE_METHOD(SaveAckFixture,
+                 "a confirm writes only what the user changed over a lane that moved on",
+                 "[ams_edit_overlay][save_ack][live_save]") {
+    AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());
+    SlotInfo start = backend->get_slot_info(1);
+    start.remaining_weight_g = 800.0f;
+    start.total_weight_g = 1000.0f;
+    REQUIRE(helix::test::apply_edit(*backend, 1, start).success());
+    save_petg(access);
+    settle();
+    const uint32_t picked = helix::color_palette(helix::ColorPalette::Filament)[31];
+    access.call_open_color_page();
+    settle();
+    auto& page = helix::ui::get_color_picker_page();
+    REQUIRE(page.view().attached());
+    page.view().pick_cell(31);
+    // While the color page is open the lane's filament is used up.
+    SlotInfo used = backend->get_slot_info(1);
+    used.remaining_weight_g = 123.0f;
+    REQUIRE(helix::test::apply_edit(*backend, 1, used).success());
+    AmsState::instance().bump_slots_version();
+    settle();
+    page.confirm();
+    settle();
+    process_lvgl(400);
+    settle();
+    CHECK(backend->get_slot_info(1).color_rgb == picked);
+    CHECK(backend->get_slot_info(1).remaining_weight_g == Catch::Approx(123.0f));
+    close_editor_overlay();
+}
+
 TEST_CASE_METHOD(EditorFixture, "a lane nobody described reads Not set, not Generic PLA",
                  "[ams_edit_overlay][lane_strip]") {
     AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());
