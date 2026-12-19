@@ -370,6 +370,11 @@ class Ad5xIfsTestAccess {
             return std::nullopt;
         return it->second;
     }
+    // Moves the clock past the timeout of the edit waiting for its echo.
+    static void time_out_edit(AmsBackendAd5xIfs& b, int slot_index) {
+        std::lock_guard<std::mutex> lock(b.mutex_);
+        b.edit_awaiting_echo_.at(slot_index).deadline -= helix::ams::kPendingWriteTimeout;
+    }
     // Inject an override store so apply_user_edit has somewhere to
     // write. Production creates the store inside on_started(); tests that
     // build the backend with a concrete MoonrakerAPIMock but never call
