@@ -1873,6 +1873,7 @@ translations:
   Endless Spool change failed: Zmiana Nieskończonej szpuli nieudana
   Endless Spool is configured in its package, not from here: Nieskończona szpula jest konfigurowana w swoim pakiecie, nie tutaj
   Endless Spool is on but no two slots hold matching filament, so nothing will switch on runout: Nieskończona szpula jest włączona, ale żadne dwa sloty nie mają pasującego filamentu, więc po skończeniu filamentu nic się nie przełączy
+  Endless Spool is on, loaded spool has no backup: 'Nieskończona szpula jest włączona, załadowana szpula nie ma zapasowej'
   Endless Spool is turned off: "Nieskończona szpula jest wyłączona"
   Endless Spool is turned off on this MMU: Nieskończona szpula jest wyłączona w tym MMU
   Endless Spool state unknown: Nieznany stan Nieskończonej szpuli

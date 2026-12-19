@@ -199,6 +199,13 @@ void AmsState::init_subjects(bool register_xml) {
     subjects_.register_subject(&ams_endless_text_, register_xml ? "ams_endless_text" : nullptr);
     if (register_xml)
         helix::xml::register_subject_in_current_scope("ams_endless_text", &ams_endless_text_);
+    ams_endless_headline_.init_string(ams_endless_headline_buf_, nullptr,
+                                      sizeof(ams_endless_headline_buf_), "");
+    subjects_.register_subject(&ams_endless_headline_,
+                               register_xml ? "ams_endless_headline" : nullptr);
+    if (register_xml)
+        helix::xml::register_subject_in_current_scope("ams_endless_headline",
+                                                      &ams_endless_headline_);
     INIT_SUBJECT_INT(ams_endless_spool_switchable, 0, subjects_, register_xml);
     INIT_SUBJECT_INT(ams_endless_spool_on, 0, subjects_, register_xml);
     INIT_SUBJECT_INT(ams_has_device_ops, 0, subjects_, register_xml);

@@ -1869,6 +1869,7 @@ translations:
   Endless Spool change failed: Wijzigen eindeloze spoel mislukt
   Endless Spool is configured in its package, not from here: Eindeloze spoel wordt in het eigen pakket geconfigureerd, niet hier
   Endless Spool is on but no two slots hold matching filament, so nothing will switch on runout: Eindeloze spoel staat aan, maar geen twee slots bevatten passend filament, dus bij runout wordt niets gewisseld
+  Endless Spool is on, loaded spool has no backup: 'Eindeloze spoel staat aan, de geladen spoel heeft geen reserve'
   Endless Spool is turned off: "Eindeloze spoel staat uit"
   Endless Spool is turned off on this MMU: Eindeloze spoel staat uit op deze MMU
   Endless Spool state unknown: Status eindeloze spoel onbekend

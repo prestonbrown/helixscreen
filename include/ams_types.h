@@ -2397,6 +2397,10 @@ struct EndlessSpoolCapabilities {
     /// refused then rather than lost (Happy Hare 3's GROUPS=).
     bool edits_need_enabled = false;
 
+    /// The firmware names a backup for the loaded spool only. An empty answer
+    /// then says that spool has none, not that no lanes match one another.
+    bool backup_loaded_only = false;
+
     /// Proper noun of the package implementing the feature ("lessWaste",
     /// "bambufy"); empty when the backend or firmware implements it natively.
     /// A product name is never translated, which is why this is the one
@@ -2543,6 +2547,8 @@ enum class EndlessSpoolStatusKind : int {
 struct EndlessSpoolStatus {
     EndlessSpoolStatusKind kind = EndlessSpoolStatusKind::Hidden;
     std::string text; ///< Empty iff kind == Hidden.
+    /// `text` up to its newline: the sentence without the restriction reason.
+    std::string headline;
 };
 
 /**

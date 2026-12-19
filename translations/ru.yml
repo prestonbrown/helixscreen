@@ -1876,6 +1876,7 @@ translations:
   Endless Spool change failed: 'Не удалось изменить бесконечную катушку'
   Endless Spool is configured in its package, not from here: Бесконечная катушка настраивается в своём плагине, не здесь
   Endless Spool is on but no two slots hold matching filament, so nothing will switch on runout: Бесконечная катушка включена, но нет двух слотов с совпадающим филаментом, поэтому переключение при обрыве не сработает
+  Endless Spool is on, loaded spool has no backup: 'Бесконечная катушка включена, у загруженной катушки нет резервной'
   Endless Spool is turned off: "Бесконечная катушка выключена"
   Endless Spool is turned off on this MMU: 'Бесконечная катушка отключена на этом MMU'
   Endless Spool state unknown: 'Бесконечная катушка: состояние неизвестно'

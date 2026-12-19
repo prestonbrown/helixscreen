@@ -1903,6 +1903,7 @@ translations:
   Endless Spool change failed: 'Échec de la modification de la bobine infinie'
   Endless Spool is configured in its package, not from here: La bobine infinie se configure dans son plugin, pas ici
   Endless Spool is on but no two slots hold matching filament, so nothing will switch on runout: 'La bobine infinie est activée, mais aucune paire de slots ne contient le même filament : rien ne changera en fin de filament'
+  Endless Spool is on, loaded spool has no backup: 'La bobine infinie est activée, la bobine chargée n''a pas de secours'
   Endless Spool is turned off: "La bobine infinie est désactivée"
   Endless Spool is turned off on this MMU: 'La bobine infinie est désactivée sur ce MMU'
   Endless Spool state unknown: État de la bobine infinie inconnu

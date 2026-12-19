@@ -1771,6 +1771,7 @@
   <translation tag="Endless Spool change failed" nl="Wijzigen eindeloze spoel mislukt"/>
   <translation tag="Endless Spool is configured in its package, not from here" nl="Eindeloze spoel wordt in het eigen pakket geconfigureerd, niet hier"/>
   <translation tag="Endless Spool is on but no two slots hold matching filament, so nothing will switch on runout" nl="Eindeloze spoel staat aan, maar geen twee slots bevatten passend filament, dus bij runout wordt niets gewisseld"/>
+  <translation tag="Endless Spool is on, loaded spool has no backup" nl="Eindeloze spoel staat aan, de geladen spoel heeft geen reserve"/>
   <translation tag="Endless Spool is turned off" nl="Eindeloze spoel staat uit"/>
   <translation tag="Endless Spool is turned off on this MMU" nl="Eindeloze spoel staat uit op deze MMU"/>
   <translation tag="Endless Spool state unknown" nl="Status eindeloze spoel onbekend"/>

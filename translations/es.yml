@@ -1876,6 +1876,7 @@ translations:
   Endless Spool change failed: 'No se pudo cambiar la bobina infinita'
   Endless Spool is configured in its package, not from here: La bobina infinita se configura en su plugin, no aquí
   Endless Spool is on but no two slots hold matching filament, so nothing will switch on runout: La bobina infinita está activada, pero no hay dos ranuras con el mismo filamento, así que no se activará ningún cambio al agotarse
+  Endless Spool is on, loaded spool has no backup: 'La bobina infinita está activa, la bobina cargada no tiene respaldo'
   Endless Spool is turned off: "La bobina infinita está desactivada"
   Endless Spool is turned off on this MMU: 'La bobina infinita está desactivada en este MMU'
   Endless Spool state unknown: Estado de la bobina infinita desconocido

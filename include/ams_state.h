@@ -972,6 +972,14 @@ class AmsState {
     }
 
     /**
+     * @brief `ams_endless_text` up to its newline: the sentence without the
+     * restriction reason, for a panel with room for one line.
+     */
+    lv_subject_t* get_endless_headline_subject() {
+        return &ams_endless_headline_;
+    }
+
+    /**
      * @brief 1 while the active backend lets the user switch Endless Spool on
      * and off (EndlessSpoolCapabilities::switchable), else 0.
      *
@@ -3032,6 +3040,8 @@ class AmsState {
     helix::Subject ams_endless_state_{};
     helix::Subject ams_endless_text_{};
     char ams_endless_text_buf_[384];
+    helix::Subject ams_endless_headline_{};
+    char ams_endless_headline_buf_[384];
     helix::Subject ams_endless_spool_switchable_{};
     helix::Subject ams_endless_spool_on_{};
 
