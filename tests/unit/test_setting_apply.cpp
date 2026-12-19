@@ -764,21 +764,47 @@ TEST_CASE_METHOD(LVGLTestFixture, "a commented copy in a later include saves, co
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
-                 "a removed key the SAVE_CONFIG block holds is refused before anything is written",
+                 "a removed key the SAVE_CONFIG block also holds is removed and the model stays",
                  "[settings_apply][merged]") {
-    Bench bench("[extruder]\npressure_advance: 0.04\n\n"
-                "#*# <---------------------- SAVE_CONFIG ---------------------->\n"
-                "#*# DO NOT EDIT THIS BLOCK OR BELOW.  The contents are auto-generated.\n"
-                "#*#\n#*# [extruder]\n#*# pressure_advance = 0.05\n");
-    const std::string original = bench.config_now();
+    const std::string block =
+        "\n#*# <---------------------- SAVE_CONFIG ---------------------->\n"
+        "#*# DO NOT EDIT THIS BLOCK OR BELOW.  The contents are auto-generated.\n"
+        "#*#\n#*# [extruder]\n#*# pressure_advance = 0.05\n";
+    Bench bench("[extruder]\npressure_advance: 0.04\n" + block);
     SettingApplier applier;
     REQUIRE(applier.apply(bench.api, nonlinear_change(), bench.recorder()));
     REQUIRE(wait_for_result(*this, bench));
 
-    CHECK(bench.seen.results[0].outcome == Outcome::Failed);
-    CHECK(bench.seen.results[0].error.find("SAVE_CONFIG") != std::string::npos);
-    CHECK(bench.config_now() == original);
-    CHECK(bench.client.scripts().empty());
+    CHECK(bench.seen.results[0].outcome == Outcome::Applied);
+    const std::string written = bench.config_now();
+    CHECK(written.find("#pressure_advance: 0.04") != std::string::npos);
+    CHECK(written.find("pressure_advance_model: tanh") != std::string::npos);
+    // Klipper's block is left alone.
+    CHECK(written.substr(written.find("#*# <---")) == block.substr(1));
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "MPC to PID drops the model keys MPC_CALIBRATE saved",
+                 "[settings_apply][merged]") {
+    Bench bench("[extruder]\ncontrol: mpc\nheater_power: 40\nblock_heat_capacity: 8\n"
+                "sensor_responsiveness: 0.1\n\n"
+                "#*# <---------------------- SAVE_CONFIG ---------------------->\n"
+                "#*# DO NOT EDIT THIS BLOCK OR BELOW.  The contents are auto-generated.\n"
+                "#*#\n#*# [extruder]\n#*# block_heat_capacity = 9\n"
+                "#*# sensor_responsiveness = 0.2\n");
+    SettingChange change;
+    change.section = "extruder";
+    change.edits = {{ConfigEdit::Type::ADD_KEY, "control", "pid"},
+                    {ConfigEdit::Type::REMOVE_KEY, "block_heat_capacity", ""},
+                    {ConfigEdit::Type::REMOVE_KEY, "sensor_responsiveness", ""}};
+    SettingApplier applier;
+    REQUIRE(applier.apply(bench.api, change, bench.recorder()));
+    REQUIRE(wait_for_result(*this, bench));
+
+    CHECK(bench.seen.results[0].error.empty());
+    const std::string written = bench.config_now();
+    CHECK(written.find("control: pid") != std::string::npos);
+    CHECK(written.find("\nblock_heat_capacity") == std::string::npos);
+    CHECK(written.find("\nsensor_responsiveness: 0.1") == std::string::npos);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "a written key that a later include redefines is set there too",

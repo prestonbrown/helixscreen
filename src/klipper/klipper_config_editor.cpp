@@ -959,20 +959,6 @@ KlipperConfigEditor::plan_edit(const std::map<std::string, std::string>& content
     std::map<std::string, std::string> work = contents;
     work[target_file] = *applied;
 
-    // A removed key must stay gone: the SAVE_CONFIG block is Klipper's, and a value it holds
-    // comes back as soon as the regular line that hid it is commented out.
-    if (const auto root = work.find(kRootConfigFile); root != work.end()) {
-        const ConfigStructure autosave = autosave_structure(root->second);
-        for (const auto& edit : edits) {
-            if (edit.type == ConfigEdit::Type::REMOVE_KEY && autosave.find_key(section, edit.key)) {
-                plan.error = "[" + section + "] " + edit.key +
-                             " is also saved in the SAVE_CONFIG block of printer.cfg, which would "
-                             "bring it back";
-                return plan;
-            }
-        }
-    }
-
     // Klipper reads every active file in order and the last definition of a key wins. Every
     // copy a removed key has is commented out, and a written key's last definition is made
     // the new value in whichever file holds it.

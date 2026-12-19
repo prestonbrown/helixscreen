@@ -1333,7 +1333,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "the plugin route comments out every repeat of
     CHECK(written.find("#pressure_advance: 0.05") != std::string::npos);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "the plugin route refuses a removal the SAVE_CONFIG block undoes",
+TEST_CASE_METHOD(LVGLTestFixture, "the plugin route removes a key the SAVE_CONFIG block also holds",
                  "[plugin_config_edit][config][editor][merged]") {
     const std::string root = "[extruder]\npressure_advance: 0.04\n\n"
                              "#*# <---------------------- SAVE_CONFIG ---------------------->\n"
@@ -1344,10 +1344,11 @@ TEST_CASE_METHOD(LVGLTestFixture, "the plugin route refuses a removal the SAVE_C
     EditorRun run;
     run_multi_edit(*this, bench.editor, bench.api, "extruder", kNonlinearEdits, run);
 
-    CHECK_FALSE(run.succeeded);
-    CHECK(run.error.find("SAVE_CONFIG") != std::string::npos);
-    CHECK(bench.client.params_of("server.helix.config_edit").empty());
-    CHECK(bench.client.params_of("printer.restart").empty());
+    CHECK(run.error.empty());
+    CHECK(run.succeeded);
+    const auto edits = bench.client.params_of("server.helix.config_edit");
+    REQUIRE(edits.size() == 1);
+    CHECK(edits[0].dump().find("pressure_advance_model") != std::string::npos);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "a plugin edit whose RESTART is refused is saved, not failed",

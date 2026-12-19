@@ -355,8 +355,9 @@ class KlipperConfigEditor {
     /// Apply @p edits to @p target_file and then check the merged config in the order Klipper
     /// reads it over @p contents (every active file): no removed key may remain anywhere, and
     /// the last definition of each written key is the new value. Another copy is commented
-    /// out or set in its own file; a copy that cannot be reached, or a removed key the
-    /// SAVE_CONFIG block would bring back, is an error and nothing is to be written.
+    /// out or set in its own file; a copy that cannot be reached is an error and nothing is
+    /// to be written. The SAVE_CONFIG block is Klipper's and is never edited: a removed key it
+    /// also holds stays there and takes effect again.
     [[nodiscard]] MergedEditPlan plan_edit(const std::map<std::string, std::string>& contents,
                                            const std::string& target_file,
                                            const std::string& section,
