@@ -601,7 +601,10 @@ void ToolheadSettingsOverlay::run(const nozzle_size::ChangePlan& plan) {
             [token, this]() { token.defer("Toolhead::saved", [this]() { finish({}); }); },
             [token, this](const std::string& err) {
                 token.defer("Toolhead::save_failed", [this, err]() { finish(err); });
-            });
+            },
+            // nozzle_diameter is read by the host alone, so Klipper reloads without resetting
+            // the MCUs.
+            helix::system::kSafeEditRestartTimeoutMs, {}, helix::system::RestartKind::Klipper);
         return;
     case Kind::VendorRpc: {
         AmsBackend* backend = AmsState::instance().get_backend();
