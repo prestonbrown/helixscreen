@@ -327,10 +327,11 @@ class UpdateChecker {
     /// so it can be unit-tested directly.
     static std::vector<std::string> download_dir_candidates(const helix::ChildEnvironment& env);
 
-    /// Compute the disk-space threshold for an in-app download.
-    /// Returns 1.2x download_bytes + a small buffer when known, else a fixed
-    /// default sized for current release archives. Always honors a 50 MB
-    /// safety floor.
+    /// Free space an in-app download needs before it starts: the archive, plus
+    /// what install.sh then needs beside it to extract (twice the archive
+    /// plus 20 MB, in scripts/lib/installer/release.sh) and 8 MB more for the
+    /// installer's rounding and the script it extracts first. An unknown size
+    /// takes the largest archive a release ships. Never under 50 MB.
     static uint64_t required_download_space_bytes(uint64_t download_bytes);
 
     /**

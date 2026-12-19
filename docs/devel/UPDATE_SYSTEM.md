@@ -509,7 +509,7 @@ itself to that thread via `queue_update()`, with a 5s backstop in case no main l
 ### Download Steps
 
 1. **Safety check**: Refuses to download if a print is active or paused.
-2. **Directory selection**: Scans candidate directories (`$TMPDIR`, `/tmp`, `/data`, `$HOME`, etc.) and picks the one with the **most free space** (minimum 50 MB required).
+2. **Directory selection**: Scans candidate directories (`$TMPDIR`, `/tmp`, `/data`, `$HOME`, etc.) and picks the one with the **most free space** (at least 50 MB required, and for a known size three times the archive plus 28 MB: what `install.sh` needs beside the download to extract, and 8 MB for its rounding and the script it extracts first).
 3. **HTTP download**: Uses `libhv requests::downloadFile()` with progress callback. UI updates throttled to every 2%.
 4. **Size validation**: Rejects files < 1 MB or > 50 MB.
 5. **Archive verification**: Validates archive integrity (`unzip -t` for zip, `gunzip -t` for a tar.gz from an older release) via `safe_exec()` (fork/exec, no shell).
