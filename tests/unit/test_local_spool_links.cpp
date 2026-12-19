@@ -10,6 +10,7 @@
 #include "../test_helpers/gcode_recording_api.h"
 #include "../test_helpers/mock_client_subclass.h"
 #include "../test_helpers/toolchanger_test_access.h"
+#include "../ui_test_utils.h"
 #include "ams_backend_afc.h"
 #include "ams_backend_toolchanger.h"
 #include "ams_state.h"
@@ -1022,6 +1023,10 @@ TEST_CASE_METHOD(SessionRig, "a scanned tag's spool is remembered, weight and al
     REQUIRE(id > 0);
     CHECK(slot(0).material == "PETG");
     CHECK(slot(0).remaining_weight_g == Catch::Approx(1000.0f));
+    // The source hears the tag was used, and the lane shows it as its tag.
+    CHECK_FALSE(st::controller().state().pending);
+    REQUIRE(st::controller().assigned_scan(0));
+    CHECK(st::controller().assigned_scan(0)->uid == "04AABBCCDDEEFF");
 
     const SlotInfo before = slot(0);
     SlotInfo after = before;
@@ -1036,6 +1041,52 @@ TEST_CASE_METHOD(SessionRig, "a scanned tag's spool is remembered, weight and al
     CHECK(slot(2).local_spool_id == id);
     CHECK(slot(2).remaining_weight_g == Catch::Approx(412.0f));
     CHECK(slot(0).local_spool_id == 0);
+}
+
+TEST_CASE_METHOD(SessionRig, "a scanned tag whose registry spool cannot be read goes on unlinked",
+                 "[spool_tags][local_spools]") {
+    // Its own record and the list both.
+    client.failing = "lanetag_klipper.spool";
+    scan_onto(0, "04AABBCCDDEEFF");
+    CHECK(slot(0).material == "PETG");
+    CHECK(slot(0).local_spool_id == 0);
+}
+
+TEST_CASE_METHOD(AfcSessionRig, "a scanned tag the lane refuses says so and stays waiting",
+                 "[spool_tags][local_spools][afc]") {
+    // With and without a registry spool made for it.
+    const bool linked = GENERATE(true, false);
+    if (!linked) {
+        client.failing = "create_spool";
+    }
+    (*backend)->refusal = helix::AmsError(helix::AmsResult::COMMAND_FAILED, "not here", "Refused");
+    client.gcode_script("NFC_TEST_SCAN UID=04AABBCCDDEEFF MATERIAL=PETG COLOR=1E88E5");
+    frames();
+    std::vector<std::string> errors;
+    helix::ui::set_test_notification_error_hook(
+        [&errors](const std::string& message) { errors.push_back(message); });
+    // A lane the reader does not offer, so this screen places the spool itself.
+    REQUIRE(st::controller().pick(0, "lane9"));
+    frames();
+    helix::ui::clear_test_hooks();
+    CHECK((*backend)->edits_asked > 0);
+    CHECK(slot(0).material != "PETG");
+    CHECK_FALSE(st::controller().assigned_scan(0));
+    CHECK(st::controller().state().pending);
+    CHECK(errors.size() == 1);
+}
+
+TEST_CASE_METHOD(SessionRig, "a reader in the lanes themselves hides the arm-a-slot entries",
+                 "[spool_tags]") {
+    // The slot menu and the settings page bind to this subject by name.
+    lv_subject_t* slot_reader = lv_xml_get_subject(nullptr, "spool_tags_slot_reader");
+    REQUIRE(slot_reader != nullptr);
+    CHECK(lv_subject_get_int(slot_reader) == 0);
+    helix::mock::LanetagMockProducer producer;
+    producer.seed({{"contract", "1.1"}, {"slot_reader", true}});
+    st::controller().update_from_status({{"lanetag_klipper", producer.status()}});
+    settle();
+    CHECK(lv_subject_get_int(slot_reader) == 1);
 }
 
 TEST_CASE_METHOD(ChangerRig,
