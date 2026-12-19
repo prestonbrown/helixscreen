@@ -1375,7 +1375,8 @@ int elapsed_ms_since(std::chrono::steady_clock::time_point start) {
 }
 
 struct PolledKlippy {
-    std::optional<KlippyState> state; ///< nullopt: no Klippy, or no answer
+    bool answered = true;             ///< false: Moonraker itself gave no answer
+    std::optional<KlippyState> state; ///< nullopt: Klippy not connected, or no answer
     std::string state_text;
     std::string message;
 };
@@ -1395,9 +1396,20 @@ PolledKlippy poll_klippy(IMoonrakerAPI& api) {
                 answer->set_value(KlippyStatus{"unreachable", err.message});
         });
     if (future.wait_for(kPollAnswerTimeout) != std::future_status::ready)
-        return {std::nullopt, "no answer", ""};
+        return {false, std::nullopt, "no answer", ""};
     const KlippyStatus status = future.get();
-    return {parse_klippy_state(status.state), status.state, status.state_message};
+    return {status.state != "unreachable", parse_klippy_state(status.state), status.state,
+            status.state_message};
+}
+
+/// judge_restart_poll() over one poll. A Moonraker that does not answer says nothing about
+/// Klipper: it is not a restart seen, and the wait runs on until the longest allowance.
+RestartVerdict judge_polled(RestartWatch& watch, const PolledKlippy& polled, int elapsed_ms) {
+    if (!polled.answered) {
+        return elapsed_ms < watch.timeout_ms + watch.startup_allowance_ms ? RestartVerdict::Waiting
+                                                                          : RestartVerdict::Failed;
+    }
+    return judge_restart_poll(watch, polled.state, elapsed_ms);
 }
 
 /// configfile.settings, waited for on the calling (monitor) thread; nullopt
@@ -1541,11 +1553,12 @@ void KlipperConfigEditor::revert_after_failed_restart(
         const auto send_error = wait_for_answer(sent_future, *cancel, std::chrono::seconds(30));
         if (cancel->load())
             return;
-        if (!send_error || !send_error->empty()) {
-            const std::string why = send_error ? *send_error : "no answer";
-            spdlog::error("[ConfigEditor] Recovery {} failed: {}", command, why);
-            report(problem + ". Backups restored but restart failed: " + why);
-            return;
+        // A lost reply may still have restarted Klipper, so the watch runs either way; READY
+        // with no restart seen then means the send never took.
+        const bool unconfirmed = !send_error || !send_error->empty();
+        if (unconfirmed) {
+            spdlog::warn("[ConfigEditor] Recovery {} not confirmed ({}); watching anyway", command,
+                         send_error ? *send_error : "no answer");
         }
 
         const auto start = std::chrono::steady_clock::now();
@@ -1560,7 +1573,13 @@ void KlipperConfigEditor::revert_after_failed_restart(
             const int elapsed = elapsed_ms_since(start);
             last_state = polled.state_text;
             needs_firmware = klippy_needs_firmware_restart(polled.state, polled.message);
-            const RestartVerdict verdict = judge_restart_poll(watch, polled.state, elapsed);
+            const RestartVerdict verdict = judge_polled(watch, polled, elapsed);
+            if (verdict == RestartVerdict::Ready && unconfirmed && !watch.saw_restart) {
+                spdlog::error("[ConfigEditor] Recovery {} never took", command);
+                report(problem + ". Backups restored but the restart did not go through; "
+                                 "restart Klipper from the printer.");
+                return;
+            }
             if (verdict == RestartVerdict::Ready) {
                 spdlog::info("[ConfigEditor] Klippy ready {}ms after the recovery {}", elapsed,
                              command);
@@ -2105,7 +2124,7 @@ void KlipperConfigEditor::send_restart_and_monitor(IMoonrakerAPI& api, RestartRe
                     last_state = polled.state_text;
                     needs_firmware = needs_firmware ||
                                      klippy_needs_firmware_restart(polled.state, polled.message);
-                    RestartVerdict verdict = judge_restart_poll(watch, polled.state, elapsed);
+                    RestartVerdict verdict = judge_polled(watch, polled, elapsed);
                     if (polled.state == KlippyState::ERROR && !polled.message.empty())
                         problem = "Klipper reported: " + polled.message;
 

@@ -119,6 +119,8 @@ class ConfigPluginMockClient : public helix::testing::MockClientSubclass {
     json settings_reply;
     /// When set, printer.info answers this Klippy state (with a state message).
     std::string klippy_state_reply;
+    /// The next this many printer.info requests get no answer from Moonraker (an error reply).
+    std::atomic<int> info_errors{0};
 
     std::vector<std::pair<std::string, json>> calls() const {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -171,6 +173,12 @@ class ConfigPluginMockClient : public helix::testing::MockClientSubclass {
         if (method == "server.helix.config_edit") {
             if (success_cb)
                 success_cb({{"result", edit_reply}});
+            return 0;
+        }
+        if (method == "printer.info" && info_errors.load() > 0) {
+            info_errors.fetch_sub(1);
+            if (error_cb)
+                error_cb(MoonrakerError::unknown("link lost", method));
             return 0;
         }
         if (method == "printer.info" && !klippy_state_reply.empty()) {
@@ -585,6 +593,79 @@ TEST_CASE_METHOD(
     CHECK(run.error.find("Original config restored") != std::string::npos);
     CHECK(client.params_of("printer.firmware_restart").size() == (shutdown ? 1u : 0u));
     CHECK(client.params_of("printer.restart").size() == (shutdown ? 1u : 2u));
+}
+
+TEST_CASE_METHOD(
+    LVGLTestFixture,
+    "a RESTART that never went out is not read as a restart because Moonraker was silent",
+    "[plugin_config_edit][config][editor][restart_watch]") {
+    PrinterState state;
+    helix::testing::ShutdownFirst<ConfigPluginMockClient> client;
+    MoonrakerAPIMock api(client, state);
+    api.set_config_files({{"printer.cfg", kShaperRoot}});
+    MoonrakerClientTestAccess::force_connection_state(client, ConnectionState::CONNECTED);
+    // The link dropped around the send: the RESTART failed and Moonraker went quiet. Klipper
+    // is READY again afterwards, still on the old value.
+    client.fail_next("printer.restart");
+    client.info_errors = 2;
+    client.settings_reply = {{"input_shaper", {{"shaper_freq_x", 40}}}};
+
+    KlipperConfigEditor editor;
+    editor.set_feature_state_source([]() { return PluginFeatureState::Absent; });
+    editor.set_restart_poll_interval(std::chrono::milliseconds(1));
+    EditorRun run;
+    editor.safe_multi_edit(
+        api, "input_shaper", {{ConfigEdit::Type::ADD_KEY, "shaper_freq_x", "41.6"}},
+        [&run]() { run.succeeded = true; }, [&run](const std::string& err) { run.error = err; },
+        300, {{"input_shaper", "shaper_freq_x", "41.6"}});
+    REQUIRE(wait_until(
+        [&]() {
+            helix::ui::UpdateQueue::instance().drain();
+            return !run.error.empty() || run.succeeded;
+        },
+        15000));
+
+    CHECK_FALSE(run.succeeded);
+    CHECK(run.error == kSavedWithoutRestartError);
+    CHECK(client.params_of("printer.restart").size() == 1);
+}
+
+TEST_CASE_METHOD(
+    LVGLTestFixture,
+    "an undo RESTART whose reply is lost is watched, and one that never took is said so",
+    "[plugin_config_edit][config][editor][restart_watch]") {
+    PrinterState state;
+    helix::testing::ShutdownFirst<ConfigPluginMockClient> client;
+    MoonrakerAPIMock api(client, state);
+    api.set_config_files({{"printer.cfg", kShaperRoot}});
+    MoonrakerClientTestAccess::force_connection_state(client, ConnectionState::CONNECTED);
+    // Klipper restarts but keeps the old value, so the edit is undone; the undo's RESTART fails.
+    client.settings_reply = {{"input_shaper", {{"shaper_freq_x", 40}}}};
+    std::atomic<int> restarts{0};
+    ConfigPluginMockClient* raw = &client;
+    client.on_restart = [&restarts, raw]() {
+        if (++restarts == 2)
+            raw->fail_next("printer.restart");
+    };
+
+    KlipperConfigEditor editor;
+    editor.set_feature_state_source([]() { return PluginFeatureState::Absent; });
+    editor.set_restart_poll_interval(std::chrono::milliseconds(1));
+    EditorRun run;
+    editor.safe_multi_edit(
+        api, "input_shaper", {{ConfigEdit::Type::ADD_KEY, "shaper_freq_x", "41.6"}},
+        [&run]() { run.succeeded = true; }, [&run](const std::string& err) { run.error = err; },
+        300, {{"input_shaper", "shaper_freq_x", "41.6"}});
+    REQUIRE(wait_until(
+        [&]() {
+            helix::ui::UpdateQueue::instance().drain();
+            return !run.error.empty() || run.succeeded;
+        },
+        15000));
+
+    CHECK_FALSE(run.succeeded);
+    CHECK(run.error.find("did not go through") != std::string::npos);
+    CHECK(run.error.find("restart failed") == std::string::npos);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "safe_multi_edit keeps the file API when the plugin is not ready",
