@@ -2627,6 +2627,7 @@
   <translation tag="Idle timeout in {}" nl="Inactiviteitstime-out over {}"/>
   <translation tag="If Moonraker is local or your screen is attached to the printer directly, we&apos;ll connect automatically" nl="Als Moonraker lokaal draait of je scherm direct op de printer is aangesloten, maken we automatisch verbinding"/>
   <translation tag="If Moonraker is local or your screen is attached to the printer, we&apos;ll connect automatically" nl="Als Moonraker lokaal draait of je scherm op de printer is aangesloten, maken we automatisch verbinding"/>
+  <translation tag="If that nozzle is what is fitted, change the nozzle size in Settings &gt; Printing &gt; Toolhead." nl="Als die nozzle is gemonteerd, wijzig dan de nozzlemaat bij Instellingen &gt; Printen &gt; Printkop."/>
   <translation tag="If the extruder has no tension lever, see your printer&apos;s manual." nl="Heeft de extruder geen spanhendel, zie dan de handleiding van je printer."/>
   <translation tag="Ignore" nl="Negeren"/>
   <translation tag="Ignore the click that fires when you lift after scrolling" nl="Negeer de klik die volgt als je na het scrollen loslaat"/>

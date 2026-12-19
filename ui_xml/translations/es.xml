@@ -2627,6 +2627,7 @@
   <translation tag="Idle timeout in {}" es="Tiempo de espera inactivo en {}"/>
   <translation tag="If Moonraker is local or your screen is attached to the printer directly, we&apos;ll connect automatically" es="Si Moonraker es local o tu pantalla está conectada directamente a la impresora, nos conectaremos automáticamente"/>
   <translation tag="If Moonraker is local or your screen is attached to the printer, we&apos;ll connect automatically" es="Si Moonraker es local o tu pantalla está conectada a la impresora, nos conectaremos automáticamente"/>
+  <translation tag="If that nozzle is what is fitted, change the nozzle size in Settings &gt; Printing &gt; Toolhead." es="Si esa boquilla es la instalada, cambie el tamaño de boquilla en Ajustes &gt; Impresión &gt; Cabezal."/>
   <translation tag="If the extruder has no tension lever, see your printer&apos;s manual." es="Si el extrusor no tiene palanca de tensión, consulte el manual de su impresora."/>
   <translation tag="Ignore" es="Ignorar"/>
   <translation tag="Ignore the click that fires when you lift after scrolling" es="Ignora el clic que se dispara al levantar el dedo después de desplazarte"/>

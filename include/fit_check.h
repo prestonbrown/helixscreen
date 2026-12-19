@@ -181,6 +181,15 @@ struct FitLiveNozzle {
 [[nodiscard]] std::string fit_findings_text(const std::vector<FitFinding>& findings,
                                             FitSeverity at_least);
 
+/// The first nozzle-size finding check_fit() gives @p file on @p machine; nullopt
+/// when every judged nozzle fits or the file or the printer names none.
+[[nodiscard]] std::optional<FitFinding> fit_nozzle_mismatch(const FitMachine& machine,
+                                                            const FitFile& file);
+
+/// What to tell a user whose print started with @p finding (a NozzleMismatch):
+/// the finding's sentence, then where the printer's nozzle size is set.
+[[nodiscard]] std::string fit_nozzle_mismatch_text(const FitFinding& finding);
+
 /// What the first kPrinterStopScanBytes of a file declare without the
 /// plugin: its slicer's printer and nozzles, and the hottest targets its
 /// start G-code sets.

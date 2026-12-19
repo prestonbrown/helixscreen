@@ -2746,6 +2746,7 @@ translations:
   Idle timeout in {}: '{} 后空闲超时'
   If Moonraker is local or your screen is attached to the printer directly, we'll connect automatically: 如果 Moonraker 在本地或屏幕直接连接到打印机，将自动连接
   If Moonraker is local or your screen is attached to the printer, we'll connect automatically: 如果 Moonraker 在本地或屏幕连接到打印机，将自动连接
+  If that nozzle is what is fitted, change the nozzle size in Settings > Printing > Toolhead.: '如果实际安装的是该喷嘴，请在 设置 > 打印 > 工具头 中修改喷嘴尺寸。'
   If the extruder has no tension lever, see your printer's manual.: "如果挤出机没有张紧杆,请参阅打印机手册。"
   Ignore: 忽略
   Ignore the click that fires when you lift after scrolling: 忽略滚动后抬起手指时触发的点击

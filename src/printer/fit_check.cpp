@@ -653,6 +653,21 @@ std::string fit_findings_text(const std::vector<FitFinding>& findings, FitSeveri
     return lines;
 }
 
+std::optional<FitFinding> fit_nozzle_mismatch(const FitMachine& machine, const FitFile& file) {
+    for (FitFinding& f : check_fit(machine, file)) {
+        if (f.kind == FitKind::NozzleMismatch) {
+            return std::move(f);
+        }
+    }
+    return std::nullopt;
+}
+
+std::string fit_nozzle_mismatch_text(const FitFinding& finding) {
+    return fit_finding_text(finding) + "\n\n" +
+           lv_tr("If that nozzle is what is fitted, change the nozzle size in Settings > Printing "
+                 "> Toolhead.");
+}
+
 FitHeadFacts fit_head_facts(std::string_view head) {
     FitHeadFacts facts;
     // Last value wins per key, as a slicer that repeats a key means its last.

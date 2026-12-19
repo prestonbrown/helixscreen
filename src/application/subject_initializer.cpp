@@ -72,6 +72,7 @@
 #endif
 #include "companion_status_publisher.h"
 #include "core/update_queue.h"
+#include "external_print_nozzle_warning.h"
 #include "filament_accounting_controller.h"
 #include "filament_catalog.h"
 #include "filament_database.h"
@@ -576,6 +577,18 @@ void SubjectInitializer::init_observers(helix::IMoonrakerAPI* api) {
     // Standing print options: kept in Moonraker for the plugin's print hooks,
     // and sent by this screen at a foreign job start when the plugin cannot.
     m_standing_print_options = std::make_unique<helix::StandingPrintOptionsController>(api);
+
+    // A print another client started skips the start checks; its nozzle size is
+    // asked about here.
+    m_external_print_nozzle_warning = std::make_unique<helix::ExternalPrintNozzleWarning>(
+        api, [] { helix::AbortManager::instance().start_abort(); });
+    m_standing_print_options->set_external_job_handlers(
+        [warning = m_external_print_nozzle_warning.get()](const helix::HistoryJobEvent& event) {
+            warning->on_external_job(event.job_id, event.filename);
+        },
+        [warning = m_external_print_nozzle_warning.get()](const helix::HistoryJobEvent& event) {
+            warning->on_job_finished(event.job_id);
+        });
 
     // The theme palette in Moonraker, for a companion display matching this screen.
     m_theme_palette_publisher = std::make_unique<helix::ThemePalettePublisher>(api);

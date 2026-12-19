@@ -515,6 +515,7 @@ src/ui/components/helix_sparkline.cpp
 src/ui/print/job_queue_state.cpp
 src/ui/print/job_queue_start.cpp
 src/ui/print/queued_job_start.cpp
+src/ui/print/external_print_nozzle_warning.cpp
 src/ui/components/keyboard_layout_provider.cpp
 src/layout/layout_port.cpp
 src/ui/home/light_button_config.cpp

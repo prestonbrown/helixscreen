@@ -2627,6 +2627,7 @@
   <translation tag="Idle timeout in {}" tr="Boşta zaman aşımı {} içinde"/>
   <translation tag="If Moonraker is local or your screen is attached to the printer directly, we&apos;ll connect automatically" tr="Moonraker yerelse veya ekran doğrudan yazıcıya bağlıysa otomatik bağlanacağız"/>
   <translation tag="If Moonraker is local or your screen is attached to the printer, we&apos;ll connect automatically" tr="Moonraker yerelse veya ekran yazıcıya bağlıysa otomatik bağlanacağız"/>
+  <translation tag="If that nozzle is what is fitted, change the nozzle size in Settings &gt; Printing &gt; Toolhead." tr="Takılı olan nozul buysa, nozul boyutunu Ayarlar &gt; Yazdırılıyor &gt; Baskı Kafası bölümünden değiştirin."/>
   <translation tag="If the extruder has no tension lever, see your printer&apos;s manual." tr="Ekstrüderde gerginlik kolu yoksa yazıcının kılavuzuna bakın."/>
   <translation tag="Ignore" tr="Yoksay"/>
   <translation tag="Ignore the click that fires when you lift after scrolling" tr="Kaydırmadan sonra parmağınızı kaldırırken oluşan tıklamayı yok say"/>

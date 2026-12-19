@@ -2738,6 +2738,7 @@ translations:
   Idle timeout in {}: ''
   If Moonraker is local or your screen is attached to the printer directly, we'll connect automatically: ''
   If Moonraker is local or your screen is attached to the printer, we'll connect automatically: ''
+  If that nozzle is what is fitted, change the nozzle size in Settings > Printing > Toolhead.: ''
   If the extruder has no tension lever, see your printer's manual.: ''
   Ignore: ''
   Ignore the click that fires when you lift after scrolling: ''

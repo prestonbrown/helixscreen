@@ -2759,6 +2759,7 @@ translations:
   Idle timeout in {}: 'Inactiviteitstime-out over {}'
   If Moonraker is local or your screen is attached to the printer directly, we'll connect automatically: Als Moonraker lokaal draait of je scherm direct op de printer is aangesloten, maken we automatisch verbinding
   If Moonraker is local or your screen is attached to the printer, we'll connect automatically: Als Moonraker lokaal draait of je scherm op de printer is aangesloten, maken we automatisch verbinding
+  If that nozzle is what is fitted, change the nozzle size in Settings > Printing > Toolhead.: 'Als die nozzle is gemonteerd, wijzig dan de nozzlemaat bij Instellingen > Printen > Printkop.'
   If the extruder has no tension lever, see your printer's manual.: Heeft de extruder geen spanhendel, zie dan de handleiding van je printer.
   Ignore: Negeren
   Ignore the click that fires when you lift after scrolling: Negeer de klik die volgt als je na het scrollen loslaat

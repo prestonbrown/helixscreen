@@ -2746,6 +2746,7 @@ translations:
   Idle timeout in {}: 'Тайм-аут простоя через {}'
   If Moonraker is local or your screen is attached to the printer directly, we'll connect automatically: Если Moonraker локальный или экран подключён к принтеру напрямую, подключение произойдёт автоматически
   If Moonraker is local or your screen is attached to the printer, we'll connect automatically: Если Moonraker локальный или экран подключён к принтеру, подключение произойдёт автоматически
+  If that nozzle is what is fitted, change the nozzle size in Settings > Printing > Toolhead.: 'Если установлено именно это сопло, измените размер сопла в Настройки > Печать > Печатающая головка.'
   If the extruder has no tension lever, see your printer's manual.: "Если у экструдера нет рычага прижима, см. руководство к принтеру."
   Ignore: Игнорировать
   Ignore the click that fires when you lift after scrolling: Игнорировать клик, возникающий при отпускании после прокрутки

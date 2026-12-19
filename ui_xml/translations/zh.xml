@@ -2627,6 +2627,7 @@
   <translation tag="Idle timeout in {}" zh="{} 后空闲超时"/>
   <translation tag="If Moonraker is local or your screen is attached to the printer directly, we&apos;ll connect automatically" zh="如果 Moonraker 在本地或屏幕直接连接到打印机，将自动连接"/>
   <translation tag="If Moonraker is local or your screen is attached to the printer, we&apos;ll connect automatically" zh="如果 Moonraker 在本地或屏幕连接到打印机，将自动连接"/>
+  <translation tag="If that nozzle is what is fitted, change the nozzle size in Settings &gt; Printing &gt; Toolhead." zh="如果实际安装的是该喷嘴，请在 设置 &gt; 打印 &gt; 工具头 中修改喷嘴尺寸。"/>
   <translation tag="If the extruder has no tension lever, see your printer&apos;s manual." zh="如果挤出机没有张紧杆,请参阅打印机手册。"/>
   <translation tag="Ignore" zh="忽略"/>
   <translation tag="Ignore the click that fires when you lift after scrolling" zh="忽略滚动后抬起手指时触发的点击"/>

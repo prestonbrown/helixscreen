@@ -2746,6 +2746,7 @@ translations:
   Idle timeout in {}: 'Tiempo de espera inactivo en {}'
   If Moonraker is local or your screen is attached to the printer directly, we'll connect automatically: Si Moonraker es local o tu pantalla está conectada directamente a la impresora, nos conectaremos automáticamente
   If Moonraker is local or your screen is attached to the printer, we'll connect automatically: Si Moonraker es local o tu pantalla está conectada a la impresora, nos conectaremos automáticamente
+  If that nozzle is what is fitted, change the nozzle size in Settings > Printing > Toolhead.: 'Si esa boquilla es la instalada, cambie el tamaño de boquilla en Ajustes > Impresión > Cabezal.'
   If the extruder has no tension lever, see your printer's manual.: "Si el extrusor no tiene palanca de tensión, consulte el manual de su impresora."
   Ignore: Ignorar
   Ignore the click that fires when you lift after scrolling: Ignora el clic que se dispara al levantar el dedo después de desplazarte

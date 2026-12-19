@@ -2627,6 +2627,7 @@
   <translation tag="Idle timeout in {}" ko="{} 후 유휴 시간 초과"/>
   <translation tag="If Moonraker is local or your screen is attached to the printer directly, we&apos;ll connect automatically" ko="Moonraker가 로컬에서 실행 중이거나 화면이 프린터에 직접 연결되어 있으면 자동으로 연결됩니다"/>
   <translation tag="If Moonraker is local or your screen is attached to the printer, we&apos;ll connect automatically" ko="If Moonraker is local or your screen is attached to the printer, we&apos;ll connect automatically"/>
+  <translation tag="If that nozzle is what is fitted, change the nozzle size in Settings &gt; Printing &gt; Toolhead." ko="해당 노즐이 실제로 장착되어 있다면 설정 &gt; 출력 중 &gt; 툴헤드에서 노즐 크기를 변경하세요."/>
   <translation tag="If the extruder has no tension lever, see your printer&apos;s manual." ko="익스트루더에 장력 레버가 없는 경우 프린터 설명서를 참조하세요."/>
   <translation tag="Ignore" ko="무시"/>
   <translation tag="Ignore the click that fires when you lift after scrolling" ko="스크롤 후 손을 뗄 때 발생하는 클릭 입력 무시"/>
