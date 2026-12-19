@@ -4736,6 +4736,7 @@
   <translation tag="Saved {} mm for {}" tr="{} için {} mm kaydedildi"/>
   <translation tag="Saved {} mm, {} mm after Save" tr="{} mm kaydedildi, Kaydet&apos;ten sonra {} mm"/>
   <translation tag="Saved, but Spoolman is offline, so price, location, lot and notes weren&apos;t." tr="Kaydedildi, ancak Spoolman çevrimdışı olduğundan fiyat, konum, parti numarası ve notlar kaydedilmedi."/>
+  <translation tag="Saved, but {} could not be cleared and still shows this spool." tr="Kaydedildi, ancak {} temizlenemedi ve hâlâ bu makarayı gösteriyor."/>
   <translation tag="Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved." tr="Kaydedildi. Spoolman çevrimdışı olduğundan fiyat, konum, parti numarası ve notlar burada kaydedilmeden kaldı."/>
   <translation tag="Saved. The Calibration screen shows the new results." tr="Kaydedildi. Yeni sonuçlar Kalibrasyon ekranında gösterilir."/>
   <translation tag="Saves a camera photo after layer 2 and when each print ends, shown in print history." tr="2. katmandan sonra ve her baskının sonunda kamera fotoğrafı kaydeder; baskı geçmişinde gösterilir."/>
@@ -5826,6 +5827,7 @@
   <translation tag="The slot asked to eject still has its filament loaded in the toolhead." tr="Çıkarılması istenen yuvanın filamenti hâlâ baskı kafasında yüklü."/>
   <translation tag="The slot chosen for this tool change has no filament at its inlet." tr="Bu kafa değişimi için seçilen yuvanın girişinde filament yok."/>
   <translation tag="The speed of one fan you choose" tr="Seçtiğiniz tek bir fanın hızı"/>
+  <translation tag="The spool could not be put back on {}." tr="Makara {} konumuna geri konulamadı."/>
   <translation tag="The spool&apos;s record was saved, but a different spool is here now." tr="Makaranın kaydı saklandı, ancak burada artık başka bir makara var."/>
   <translation tag="The step didn&apos;t finish" tr="Adım tamamlanmadı"/>
   <translation tag="The subnet mask is not valid. Use a form such as 255.255.255.0 or 24." tr="Alt ağ maskesi geçersiz. 255.255.255.0 veya 24 gibi bir biçim kullanın."/>

@@ -460,6 +460,8 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
         // SET_SPOOL_ID on the lane loaded to the toolhead calls its own
         // set_active_spool (AFC_spool.py#cmd_SET_SPOOL_ID).
         t.sets_active_spool_on_link = true;
+        // SET_SPOOL_ID for a spool another lane holds is logged as an error and dropped.
+        t.refuses_spool_on_two_lanes = true;
         return t;
     }();
     [[nodiscard]] BackendTraits traits() const override {

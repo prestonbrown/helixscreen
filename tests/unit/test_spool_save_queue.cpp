@@ -3,6 +3,8 @@
 // SpoolSaveQueue without an editor: a confirmed change reaches the spool and lane it was
 // made for, or ends in one message that names the lane.
 
+#include "ui_ams_edit_overlay.h"
+
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/backend_user_edit.h"
 #include "../test_helpers/toast_log.h"
@@ -35,9 +37,28 @@ constexpr const char* kProxy = "server.spoolman.proxy";
 struct RefusableLanes : AmsBackendMock {
     using AmsBackendMock::AmsBackendMock;
     bool refuse = false;
+    int refuse_lane = -1;       ///< only this one refuses
+    bool one_lane_only = false; ///< refuses a spool another lane holds, as AFC does
+    bool records_ready = true;
+    std::vector<std::pair<int, int>> writes; ///< lane and the spool written to it
     AmsError apply_user_edit(int slot_index, const SlotInfo& info) override {
-        return refuse ? AmsError(AmsResult::WRONG_STATE, "jammed", "jammed", "", slot_index)
-                      : AmsBackendMock::apply_user_edit(slot_index, info);
+        bool held_elsewhere = false;
+        for (int i = 0; one_lane_only && info.spoolman_id > 0 && i < 4; ++i) {
+            held_elsewhere |= i != slot_index && get_slot_info(i).spoolman_id == info.spoolman_id;
+        }
+        if (refuse || refuse_lane == slot_index || held_elsewhere) {
+            return AmsError(AmsResult::WRONG_STATE, "jammed", "jammed", "", slot_index);
+        }
+        writes.emplace_back(slot_index, info.spoolman_id);
+        return AmsBackendMock::apply_user_edit(slot_index, info);
+    }
+    BackendTraits traits() const override {
+        BackendTraits t = AmsBackendMock::traits();
+        t.refuses_spool_on_two_lanes = one_lane_only;
+        return t;
+    }
+    bool lane_records_ready() const override {
+        return records_ready;
     }
 };
 
@@ -288,8 +309,146 @@ TEST_CASE_METHOD(QueueFixture, "a spool taken into a lane leaves the one that he
     settle();
     REQUIRE(reports.size() == 1);
     CHECK(reports[0].saved);
+    CHECK(reports[0].message.empty());
     CHECK(lane(0).spoolman_id == 9);
     CHECK(lane(2).spoolman_id == 0);
+    CHECK(lane(2).material.empty());
+}
+
+TEST_CASE_METHOD(QueueFixture, "a spool moves only once its new lane holds it",
+                 "[live_save][ams]") {
+    put_in_lane(2, 9, 640.0f);
+    toasts.shown.clear();
+    SpoolChange change = change_for(0, SpoolOp::Take);
+    change.wanted.spoolman_id = 9;
+    lanes->writes.clear();
+    using Writes = std::vector<std::pair<int, int>>;
+
+    SECTION("the new lane is written first") {
+        submit(change);
+        settle();
+        CHECK(lanes->writes == Writes{{0, 9}, {2, 0}});
+    }
+    SECTION("the new lane refuses: the old one was never touched") {
+        lanes->refuse_lane = 0;
+        submit(change);
+        settle();
+        CHECK(lanes->writes.empty());
+        CHECK(lane(0).spoolman_id == 7);
+        CHECK(lane(2).spoolman_id == 9);
+        CHECK(messages() == std::vector<std::string>{"Gate 1: Not saved: jammed. Try again."});
+    }
+    SECTION("the old lane cannot be cleared: it is named") {
+        lanes->refuse_lane = 2;
+        submit(change);
+        settle();
+        CHECK(lane(0).spoolman_id == 9);
+        CHECK(lane(2).spoolman_id == 9);
+        REQUIRE_FALSE(messages().empty());
+        CHECK(messages().back() ==
+              "Gate 1: Saved, but Gate 3 could not be cleared and still shows this spool.");
+    }
+}
+
+TEST_CASE_METHOD(QueueFixture,
+                 "firmware that refuses one spool on two lanes gets the old one "
+                 "cleared first",
+                 "[live_save][ams]") {
+    put_in_lane(2, 9, 640.0f);
+    toasts.shown.clear();
+    lanes->one_lane_only = true;
+    SpoolChange change = change_for(0, SpoolOp::Take);
+    change.wanted.spoolman_id = 9;
+
+    SECTION("moved") {
+        submit_watched(change);
+        settle();
+        REQUIRE(reports.size() == 1);
+        CHECK(reports[0].saved);
+        CHECK(lane(0).spoolman_id == 9);
+        CHECK(lane(2).spoolman_id == 0);
+    }
+    SECTION("refused: the spool is back where it was") {
+        lanes->refuse_lane = 0;
+        submit_watched(change);
+        settle();
+        REQUIRE(reports.size() == 1);
+        CHECK_FALSE(reports[0].saved);
+        CHECK(reports[0].message == "Not saved: jammed. Try again.");
+        CHECK(lane(0).spoolman_id == 7);
+        CHECK(lane(2).spoolman_id == 9);
+        CHECK(lane(2).material == "ASA");
+        CHECK(lane(2).remaining_weight_g == Catch::Approx(640.0f));
+    }
+    SECTION("refused, and it cannot be put back: the old lane is named") {
+        change.commit = [this](const SlotInfo& info) {
+            lanes->refuse = true; // the filament system stops taking writes
+            AmsState::instance().commit_slot_edit(0, lane(0), info);
+        };
+        submit_watched(change);
+        settle();
+        REQUIRE(reports.size() == 1);
+        CHECK_FALSE(reports[0].saved);
+        CHECK(reports[0].message ==
+              "Not saved: jammed. Try again. The spool could not be put back on Gate 3.");
+    }
+}
+
+TEST_CASE_METHOD(QueueFixture, "a write refused before anything is filed is not taken as saved",
+                 "[live_save][ams]") {
+    SpoolChange change = change_for(0, SpoolOp::Unlink);
+    change.wanted.clear_spoolman_link();
+    lanes->records_ready = false;
+    submit_watched(change);
+    settle();
+    REQUIRE(reports.size() == 1);
+    CHECK_FALSE(reports[0].saved);
+    CHECK(lane(0).spoolman_id == 7);
+}
+
+TEST_CASE_METHOD(QueueFixture, "a spool swapped on a dryer or filament list place is left alone",
+                 "[live_save][ams]") {
+    // A place outside the lanes reads through its owner, not the filament system.
+    SlotInfo place = lane(0);
+    int commits = 0;
+    SpoolChange change = change_for(0);
+    change.slot_index = AmsEditOverlay::kSpoolTargetSlot;
+    change.lane_label = "Dryer 1";
+    change.read_target = [&place] { return place; };
+    change.commit = [&](const SlotInfo& info) {
+        ++commits;
+        place = info;
+    };
+    change.seen = change.base = change.wanted = place;
+    change.wanted.remaining_weight_g = 400.0f;
+
+    SECTION("same spool: saved to the place, no lane written") {
+        lanes->writes.clear();
+        submit(change);
+        settle();
+        CHECK(commits == 1);
+        CHECK(place.remaining_weight_g == Catch::Approx(400.0f));
+        CHECK(lanes->writes.empty());
+        CHECK(messages().empty());
+    }
+    SECTION("swapped: nothing written, and the place is named") {
+        place.spoolman_id = 9;
+        submit(change);
+        settle();
+        CHECK(commits == 0);
+        CHECK(client.spoolman_mock().weight_updates.empty());
+        CHECK(messages() ==
+              std::vector<std::string>{"Dryer 1: Not saved: a different spool is here now."});
+    }
+    SECTION("a spool a lane holds stays in that lane when put in the place") {
+        put_in_lane(2, 9);
+        change.op = SpoolOp::Take;
+        change.wanted.spoolman_id = 9;
+        submit(change);
+        settle();
+        CHECK(place.spoolman_id == 9);
+        CHECK(lane(2).spoolman_id == 9);
+    }
 }
 
 TEST_CASE_METHOD(QueueFixture, "a weight confirmed behind a pick goes to the spool picked",

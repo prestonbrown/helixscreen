@@ -4736,6 +4736,7 @@
   <translation tag="Saved {} mm for {}" zh="已将 {} mm 保存到 {}"/>
   <translation tag="Saved {} mm, {} mm after Save" zh="已保存 {} mm，保存后 {} mm"/>
   <translation tag="Saved, but Spoolman is offline, so price, location, lot and notes weren&apos;t." zh="已保存，但 Spoolman 离线，因此价格、位置、批次和备注未保存。"/>
+  <translation tag="Saved, but {} could not be cleared and still shows this spool." zh="已保存，但无法清除 {}，它仍显示此料盘。"/>
   <translation tag="Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved." zh="已保存。Spoolman 离线，因此价格、位置、批次和备注暂留在此处，尚未保存。"/>
   <translation tag="Saved. The Calibration screen shows the new results." zh="已保存。校准界面会显示新的结果。"/>
   <translation tag="Saves a camera photo after layer 2 and when each print ends, shown in print history." zh="在第 2 层之后和每次打印结束时保存一张摄像头照片，显示在打印历史中。"/>
@@ -5826,6 +5827,7 @@
   <translation tag="The slot asked to eject still has its filament loaded in the toolhead." zh="要弹出的槽位的耗材仍加载在工具头中。"/>
   <translation tag="The slot chosen for this tool change has no filament at its inlet." zh="此次换料选择的槽位入口处没有耗材。"/>
   <translation tag="The speed of one fan you choose" zh="所选风扇的转速"/>
+  <translation tag="The spool could not be put back on {}." zh="无法将料盘放回 {}。"/>
   <translation tag="The spool&apos;s record was saved, but a different spool is here now." zh="料盘记录已保存，但此处现在是另一个料盘。"/>
   <translation tag="The step didn&apos;t finish" zh="该步骤未完成"/>
   <translation tag="The subnet mask is not valid. Use a form such as 255.255.255.0 or 24." zh="子网掩码无效。请使用 255.255.255.0 或 24 这样的格式。"/>

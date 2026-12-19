@@ -4736,6 +4736,7 @@
   <translation tag="Saved {} mm for {}" en="Saved {} mm for {}"/>
   <translation tag="Saved {} mm, {} mm after Save" en="Saved {} mm, {} mm after Save"/>
   <translation tag="Saved, but Spoolman is offline, so price, location, lot and notes weren&apos;t." en="Saved, but Spoolman is offline, so price, location, lot and notes weren&apos;t."/>
+  <translation tag="Saved, but {} could not be cleared and still shows this spool." en="Saved, but {} could not be cleared and still shows this spool."/>
   <translation tag="Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved." en="Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved."/>
   <translation tag="Saved. The Calibration screen shows the new results." en="Saved. The Calibration screen shows the new results."/>
   <translation tag="Saves a camera photo after layer 2 and when each print ends, shown in print history." en="Saves a camera photo after layer 2 and when each print ends, shown in print history."/>
@@ -5826,6 +5827,7 @@
   <translation tag="The slot asked to eject still has its filament loaded in the toolhead." en="The slot asked to eject still has its filament loaded in the toolhead."/>
   <translation tag="The slot chosen for this tool change has no filament at its inlet." en="The slot chosen for this tool change has no filament at its inlet."/>
   <translation tag="The speed of one fan you choose" en="The speed of one fan you choose"/>
+  <translation tag="The spool could not be put back on {}." en="The spool could not be put back on {}."/>
   <translation tag="The spool&apos;s record was saved, but a different spool is here now." en="The spool&apos;s record was saved, but a different spool is here now."/>
   <translation tag="The step didn&apos;t finish" en="The step didn&apos;t finish"/>
   <translation tag="The subnet mask is not valid. Use a form such as 255.255.255.0 or 24." en="The subnet mask is not valid. Use a form such as 255.255.255.0 or 24."/>

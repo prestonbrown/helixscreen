@@ -4887,6 +4887,7 @@ translations:
   Saved to {}. It applies whenever this filament becomes active.: Salvo em {}. É aplicado sempre que este filamento ficar ativo.
   Saved values, and whether to ask before running: 'Valores salvos e se deve perguntar antes de executar'
   Saved, but Spoolman is offline, so price, location, lot and notes weren't.: 'Salvo, mas o Spoolman está offline, então o preço, a localização, o lote e as notas não foram salvos.'
+  Saved, but {} could not be cleared and still shows this spool.: 'Salvo, mas não foi possível limpar {}, que ainda mostra este carretel.'
   Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved.: 'Salvo. O Spoolman está offline, então o preço, a localização, o lote e as notas ficam aqui sem salvar.'
   Saved. The Calibration screen shows the new results.: 'Salvo. A tela de calibração mostra os novos resultados.'
   Saves a camera photo after layer 2 and when each print ends, shown in print history.: 'Salva uma foto da câmera após a camada 2 e ao fim de cada impressão, exibida no histórico de impressão.'
@@ -6020,6 +6021,7 @@ translations:
   The slot asked to eject still has its filament loaded in the toolhead.: O slot que deve ser ejetado ainda tem o filamento carregado no cabeçote.
   The slot chosen for this tool change has no filament at its inlet.: O slot escolhido para esta troca de ferramenta não tem filamento na entrada.
   The speed of one fan you choose: A velocidade de uma ventoinha escolhida
+  The spool could not be put back on {}.: 'Não foi possível devolver o carretel para {}.'
   The spool's record was saved, but a different spool is here now.: 'O registro do carretel foi salvo, mas agora há outro carretel aqui.'
   The step didn't finish: "A etapa não terminou"
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: 'A máscara de sub-rede não é válida. Use um formato como 255.255.255.0 ou 24.'

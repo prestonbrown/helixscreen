@@ -3,7 +3,7 @@
 
 #include "ui_color_picker_page.h"
 
-#include "ui_nav_manager.h"
+#include "ui_nav.h"
 
 #include "core/static_panel_registry.h"
 

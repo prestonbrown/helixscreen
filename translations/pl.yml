@@ -4976,6 +4976,7 @@ translations:
   Saved to {}. It applies whenever this filament becomes active.: Zapisano w {}. Obowiązuje zawsze, gdy ten filament jest aktywny.
   Saved values, and whether to ask before running: Zapisane wartości i czy pytać przed uruchomieniem
   Saved, but Spoolman is offline, so price, location, lot and notes weren't.: 'Zapisano, ale Spoolman jest offline, więc cena, lokalizacja, partia i notatki nie zostały zapisane.'
+  Saved, but {} could not be cleared and still shows this spool.: 'Zapisano, ale nie udało się wyczyścić {} i nadal pokazuje tę szpulę.'
   Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved.: Zapisano. Spoolman jest offline, więc cena, lokalizacja, partia i notatki zostają tutaj niezapisane.
   Saved. The Calibration screen shows the new results.: Zapisano. Ekran Kalibracja pokazuje nowe wyniki.
   Saves a camera photo after layer 2 and when each print ends, shown in print history.: Zapisuje zdjęcie z kamery po 2. warstwie i na końcu każdego wydruku, widoczne w historii wydruków.
@@ -6103,6 +6104,7 @@ translations:
   The slot asked to eject still has its filament loaded in the toolhead.: Slot, który ma zostać wysunięty, wciąż ma filament załadowany w głowicy.
   The slot chosen for this tool change has no filament at its inlet.: Slot wybrany do tej zmiany narzędzia nie ma filamentu na wejściu.
   The speed of one fan you choose: Prędkość wybranego wentylatora
+  The spool could not be put back on {}.: 'Nie udało się przywrócić szpuli na {}.'
   The spool's record was saved, but a different spool is here now.: 'Zapisano dane szpuli, ale jest tu teraz inna szpula.'
   The step didn't finish: Krok się nie zakończył
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: Maska podsieci jest nieprawidłowa. Użyj formy 255.255.255.0 lub 24.

@@ -4887,6 +4887,7 @@ translations:
   Saved to {}. It applies whenever this filament becomes active.: Auf {} gespeichert. Der Wert wird angewendet, sobald dieses Filament aktiv wird.
   Saved values, and whether to ask before running: 'Gespeicherte Werte und ob vor dem Ausführen gefragt wird'
   Saved, but Spoolman is offline, so price, location, lot and notes weren't.: 'Gespeichert, aber Spoolman ist offline, daher Preis, Standort, Los und Notizen nicht.'
+  Saved, but {} could not be cleared and still shows this spool.: 'Gespeichert, aber {} konnte nicht geleert werden und zeigt diese Spule noch an.'
   Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved.: 'Gespeichert. Spoolman ist offline, daher bleiben Preis, Standort, Los und Notizen hier ungespeichert.'
   Saved. The Calibration screen shows the new results.: 'Gespeichert. Der Kalibrierungsbildschirm zeigt die neuen Ergebnisse.'
   Saves a camera photo after layer 2 and when each print ends, shown in print history.: 'Speichert nach Schicht 2 und am Ende jedes Drucks ein Kamerafoto, das im Druckverlauf angezeigt wird.'
@@ -6020,6 +6021,7 @@ translations:
   The slot asked to eject still has its filament loaded in the toolhead.: Der Slot, der ausgeworfen werden soll, hat sein Filament noch im Werkzeugkopf geladen.
   The slot chosen for this tool change has no filament at its inlet.: Der für diesen Werkzeugwechsel gewählte Slot hat kein Filament am Einlass.
   The speed of one fan you choose: Drehzahl eines gewählten Lüfters
+  The spool could not be put back on {}.: 'Die Spule konnte nicht auf {} zurückgesetzt werden.'
   The spool's record was saved, but a different spool is here now.: 'Der Eintrag der Spule wurde gespeichert, aber hier ist jetzt eine andere Spule.'
   The step didn't finish: "Der Schritt wurde nicht abgeschlossen"
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: 'Die Subnetzmaske ist ungültig. Verwende eine Form wie 255.255.255.0 oder 24.'

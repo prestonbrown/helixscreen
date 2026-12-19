@@ -115,6 +115,7 @@ struct BackendTraits {
     uint8_t runout_fault_grace_s = 30;
     bool parks_filament_off_toolhead_when_idle = false;
     bool sets_active_spool_on_link = false;
+    bool refuses_spool_on_two_lanes = false;
     bool print_routing_resets_to_identity = false;
     bool remap_swaps_lanes = false;
     bool heads_share_heater = false;

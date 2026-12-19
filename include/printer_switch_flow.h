@@ -173,6 +173,9 @@ class PrinterSwitchFlow {
     /// logs an error in release builds, where the teardown still runs.
     void tear_down();
 
+    /// The rebuild hook, then word of any spool change the teardown left unsaved.
+    bool rebuild();
+
     /// The restart cancel_add_printer_wizard() leaves for the tick.
     void restart_onto_restored_printer();
 

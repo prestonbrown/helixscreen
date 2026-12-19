@@ -4823,6 +4823,7 @@ translations:
   "Saved to {}. It applies whenever this filament becomes active.": "{} konumuna kaydedildi. Bu filament etkin olduğunda uygulanır."
   "Saved values, and whether to ask before running": "Kaydedilen değerler ve çalıştırmadan önce onay istenip istenmeyeceği"
   Saved, but Spoolman is offline, so price, location, lot and notes weren't.: 'Kaydedildi, ancak Spoolman çevrimdışı olduğundan fiyat, konum, parti numarası ve notlar kaydedilmedi.'
+  Saved, but {} could not be cleared and still shows this spool.: 'Kaydedildi, ancak {} temizlenemedi ve hâlâ bu makarayı gösteriyor.'
   "Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved.": "Kaydedildi. Spoolman çevrimdışı olduğundan fiyat, konum, parti numarası ve notlar burada kaydedilmeden kaldı."
   "Saved. The Calibration screen shows the new results.": "Kaydedildi. Yeni sonuçlar Kalibrasyon ekranında gösterilir."
   "Saves a camera photo after layer 2 and when each print ends, shown in print history.": "2. katmandan sonra ve her baskının sonunda kamera fotoğrafı kaydeder; baskı geçmişinde gösterilir."
@@ -5926,6 +5927,7 @@ translations:
   "The slot asked to eject still has its filament loaded in the toolhead.": "Çıkarılması istenen yuvanın filamenti hâlâ baskı kafasında yüklü."
   "The slot chosen for this tool change has no filament at its inlet.": "Bu kafa değişimi için seçilen yuvanın girişinde filament yok."
   "The speed of one fan you choose": "Seçtiğiniz tek bir fanın hızı"
+  The spool could not be put back on {}.: 'Makara {} konumuna geri konulamadı.'
   The spool's record was saved, but a different spool is here now.: 'Makaranın kaydı saklandı, ancak burada artık başka bir makara var.'
   "The step didn't finish": "Adım tamamlanmadı"
   "The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.": "Alt ağ maskesi geçersiz. 255.255.255.0 veya 24 gibi bir biçim kullanın."

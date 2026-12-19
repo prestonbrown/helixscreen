@@ -4887,6 +4887,7 @@ translations:
   Saved to {}. It applies whenever this filament becomes active.: '{}に保存しました。このフィラメントが使用中になるたびに適用されます。'
   Saved values, and whether to ask before running: '保存した値と、実行前に確認するかどうか'
   Saved, but Spoolman is offline, so price, location, lot and notes weren't.: '保存しましたが、Spoolmanがオフラインのため、価格、場所、ロット、メモは保存されていません。'
+  Saved, but {} could not be cleared and still shows this spool.: '保存しましたが、{} をクリアできず、このスプールが表示されたままです。'
   Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved.: '保存しました。Spoolmanがオフラインのため、価格、場所、ロット、メモは未保存のままここに残ります。'
   Saved. The Calibration screen shows the new results.: '保存しました。キャリブレーション画面に新しい結果が表示されます。'
   Saves a camera photo after layer 2 and when each print ends, shown in print history.: 'レイヤー2の後と各印刷の終了時にカメラの写真を保存し、印刷履歴に表示します。'
@@ -6020,6 +6021,7 @@ translations:
   The slot asked to eject still has its filament loaded in the toolhead.: 取り出しを要求されたスロットのフィラメントが、まだツールヘッドに装填されています。
   The slot chosen for this tool change has no filament at its inlet.: このツール交換で選ばれたスロットの入口にフィラメントがありません。
   The speed of one fan you choose: 選んだファン1つの速度
+  The spool could not be put back on {}.: 'スプールを {} に戻せませんでした。'
   The spool's record was saved, but a different spool is here now.: 'スプールの記録は保存されましたが、現在は別のスプールが入っています。'
   The step didn't finish: "ステップは完了しませんでした"
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: 'サブネットマスクが無効です。255.255.255.0 や 24 のような形式で入力してください。'

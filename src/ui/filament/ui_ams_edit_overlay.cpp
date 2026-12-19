@@ -16,7 +16,6 @@
 #include "ui_error_reporting.h"
 #include "ui_filament_catalog_picker.h"
 #include "ui_nav.h"
-#include "ui_nav_manager.h"
 #include "ui_row_text.h"
 #include "ui_swatch.h"
 #include "ui_utils.h"
@@ -4783,7 +4782,7 @@ void AmsEditOverlay::restore_original_values() {
 void AmsEditOverlay::show_save_problem(const std::string& message) {
     set_save_state(kSaveFailed, message);
     // A panel, the color page or the keypad covers the summary's line: say it there too.
-    lv_obj_t* top = NavigationManager::instance().top_overlay();
+    lv_obj_t* top = helix::nav::top_overlay();
     if (top != nullptr && top != overlay_root_) {
         ToastManager::instance().show(ToastSeverity::WARNING, message.c_str(), 4000);
     }

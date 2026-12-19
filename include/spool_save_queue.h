@@ -21,7 +21,7 @@ namespace helix::ui {
  * One queue per lane, outliving the editor. A change runs alone:
  *
  *   link still as seen -> More fields -> spool record (edit or create) -> link still as seen
- *   -> clear the lane that held the spool -> lane write -> echo -> settled
+ *   -> lane write -> echo -> clear the lane that held the spool -> settled
  *
  * settle() is the only way out, for a save, a refusal, a timeout, a lost connection and a
  * printer switch. It tells the editor that confirmed the change, or else the user. A change
@@ -66,6 +66,14 @@ class SpoolSaveQueue {
 #endif
     void clear_lane(const std::shared_ptr<Run>& run);
     void write_lane(const std::shared_ptr<Run>& run);
+    /// A spool another lane holds moves: note that lane, and clear it now only where the
+    /// firmware refuses one spool on two lanes. False, with @p run settled, when the spool
+    /// cannot leave it.
+    bool start_move(const std::shared_ptr<Run>& run);
+    /// The lane holds the spool: clear the one it came from.
+    void finish_move(const std::shared_ptr<Run>& run);
+    /// The lane did not take the spool: the one it came from has it again, then @p message.
+    void undo_move(const std::shared_ptr<Run>& run, const std::string& message);
     /// A reply for @p run, run on the main thread unless the queue was abandoned meanwhile.
     template <typename F> auto reply(const char* tag, F fn);
     void fail(const std::shared_ptr<Run>& run, const std::string& message);

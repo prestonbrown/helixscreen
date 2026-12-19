@@ -71,7 +71,6 @@
 #include "session_wiring.h"
 #include "settings_manager.h"
 #include "sound_manager.h"
-#include "spool_save_queue.h"
 #include "spool_tag_service.h"
 #include "spoolman_active_spool_sync.h"
 #include "spoolman_catalog_search.h"
@@ -621,8 +620,6 @@ bool PrinterSession::rebuild() {
     helix::ui::invalidate_all_recursive(m_screen);
     lv_refr_now(nullptr);
 
-    helix::ui::SpoolSaveQueue::instance().show_abandoned();
-
     spdlog::info("[Application] Printer state initialized");
     return connecting;
 }
@@ -665,10 +662,6 @@ void PrinterSession::teardown_printer_scope(TeardownScope scope, DisplayManager*
     if (!exiting) {
         queue_freeze.emplace(helix::ui::UpdateQueue::instance(), "teardown_printer_scope");
     }
-
-    // A spool change still on its way belongs to this printer alone. The user is told once the
-    // next screen is up.
-    helix::ui::SpoolSaveQueue::instance().abandon_all();
 
     // Backends speak last while the client can still send: an operation left running
     // (a calibration holding the heaters) is ended on the printer, not abandoned there.

@@ -6,15 +6,18 @@
 #include "ui_toast_manager.h"
 
 #include "ams_backend.h"
+#include "ams_lane_nouns.h"
 #include "ams_state.h"
 #include "app_globals.h"
 #include "color_recents.h"
 #include "color_utils.h"
 #include "display_numbering.h"
 #include "external_spool_slot.h"
+#include "filament_op_slot_resolver.h"
 #include "i_moonraker_api.h"
 #include "lvgl.h"
 #include "printer_discovery.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "spool_assign.h"
 #include "spool_source_registry.h"
@@ -47,6 +50,40 @@ std::string about_lane(const std::string& lane, const std::string& message) {
 std::string clear_refusal(int slot) {
     const AmsBackend* backend = AmsState::instance().get_backend();
     return slot >= 0 && backend ? backend->clear_spool_refusal(slot) : std::string();
+}
+
+/// Why the spool in @p slot cannot leave it now, "" when it can: a print draws from the lane,
+/// or the filament system refuses the clear.
+std::string move_refusal(const AmsBackend& backend, int slot) {
+    if (clear_spool_blocked_by_print(get_printer_state().print_state().get_print_lifecycle(),
+                                     backend.slot_is_actively_loaded(slot))) {
+        return clear_spool_blocked_hint(helix::lane_noun_for(backend, slot), slot);
+    }
+    return backend.clear_spool_refusal(slot);
+}
+
+/// Write @p slot through @p write and call @p settled once with how it ended: refused at once,
+/// or as its echo says. @p settled may run on another thread.
+void write_and_await(int slot, const std::function<void()>& write,
+                     const helix::ams::PendingSettled& settled) {
+    const AmsBackend* backend = AmsState::instance().get_backend();
+    const helix::ams::LaneId lane =
+        backend && slot >= 0 ? backend->lane_id(slot) : helix::ams::kInvalidLaneId;
+    const std::uint64_t filed_before = helix::ams::pending_filings(lane);
+    // Only a result this write leaves is its own: one an earlier caller left on the slot and
+    // never took says nothing about it.
+    (void)AmsState::instance().take_slot_edit_result(slot);
+    write();
+    // A commit refused before it files anything (no connection, records not read yet) leaves
+    // only this result: nothing is pending, which reads as echoed.
+    if (const std::optional<AmsError> err = AmsState::instance().take_slot_edit_result(slot);
+        err && !err->success() && !err->partially_applied) {
+        settled(PendingOutcome::Failed, err->user_msg);
+        return;
+    }
+    // A write that fails at once has ended before this waits; filed_before lets the store
+    // report it.
+    helix::ams::await_pending(lane, filed_before, settled);
 }
 
 /// Ask whether the save for @p slot_index should use @p similar, an existing Spoolman filament
@@ -93,6 +130,9 @@ struct SpoolSaveQueue::Run {
     std::optional<SpoolInfo> repointed;
     bool spoolman_written = false;
     bool settled = false;
+    /// The lane a spool being taken comes from, and what it held; -1 for none.
+    int from = -1;
+    SlotInfo from_held;
 
     /// Part of the change is already in a tracker.
     [[nodiscard]] bool record_written() const {
@@ -400,19 +440,9 @@ void SpoolSaveQueue::write_lane(const std::shared_ptr<Run>& run) {
     const int slot = change.slot_index;
     AmsBackend* backend = AmsState::instance().get_backend();
 
-    // A spool another lane holds moves: that lane is cleared first, so the spool is never in
-    // two. A target holds no lane's spool, so it takes nothing away from one.
-    if (change.op == SpoolOp::Take && slot >= kExternalSpoolSlot) {
-        const int from = spool_change::lane_holding_spool(spool_link_of(change.wanted), slot);
-        if (from >= 0) {
-            spdlog::info("[SpoolSaveQueue] Moving a spool from slot {} to slot {}", from, slot);
-            const std::string refusal = clear_refusal(from);
-            if (!refusal.empty() || !clear_slot_spool(from)) {
-                run->report.already_told = refusal.empty();
-                fail(run, refusal);
-                return;
-            }
-        }
+    // A target holds no lane's spool, so it takes nothing away from one.
+    if (change.op == SpoolOp::Take && slot >= kExternalSpoolSlot && !start_move(run)) {
+        return;
     }
 
     const SlotInfo write =
@@ -424,37 +454,104 @@ void SpoolSaveQueue::write_lane(const std::shared_ptr<Run>& run) {
         SpoolmanManager::apply_fetched_spool(*backend, slot, *run->repointed);
     }
 #endif
-    // Only a result this commit leaves is this save's: one an earlier caller left on the slot
-    // and never took says nothing about it.
-    const helix::ams::LaneId lane =
-        backend && slot >= 0 ? backend->lane_id(slot) : helix::ams::kInvalidLaneId;
-    const std::uint64_t filed_before = helix::ams::pending_filings(lane);
-    (void)AmsState::instance().take_slot_edit_result(slot);
     helix::usage::count(helix::usage::Action::SlotEditSaved);
     run->report.wanted = write;
-    if (change.commit) {
-        change.commit(write);
-    }
-    if (const std::optional<AmsError> err = AmsState::instance().take_slot_edit_result(slot);
-        err && !err->success() && !err->partially_applied) {
-        fail(run, not_saved_message(PendingOutcome::Failed, err->user_msg));
-        return;
-    }
-    // A write that fails at once has ended before this waits; filed_before lets the store
-    // report it.
-    helix::ams::await_pending(lane, filed_before,
-                              reply("SpoolSaveQueue::lane_settled",
-                                    [this, run](PendingOutcome outcome, const std::string& reason) {
-                                        if (outcome != PendingOutcome::Echoed) {
-                                            fail(run, not_saved_message(outcome, reason));
-                                            return;
-                                        }
-                                        run->report.saved = true;
-                                        settle(run);
-                                    }));
+    write_and_await(
+        slot,
+        [&change, &write] {
+            if (change.commit) {
+                change.commit(write);
+            }
+        },
+        reply("SpoolSaveQueue::lane_settled",
+              [this, run](PendingOutcome outcome, const std::string& reason) {
+                  if (outcome == PendingOutcome::Echoed) {
+                      finish_move(run);
+                  } else {
+                      undo_move(run, not_saved_message(outcome, reason));
+                  }
+              }));
     if (run->spoolman_written) {
         SpoolmanManager::refresh_spool(change.wanted.spoolman_id);
     }
+}
+
+bool SpoolSaveQueue::start_move(const std::shared_ptr<Run>& run) {
+    const SpoolChange& change = run->change;
+    const AmsBackend* backend = AmsState::instance().get_backend();
+    const LinkedSpool link = spool_link_of(change.wanted);
+    const int from = spool_change::lane_holding_spool(link, change.slot_index);
+    if (from < 0 || !backend) {
+        return true;
+    }
+    if (const std::string refusal = move_refusal(*backend, from); !refusal.empty()) {
+        fail(run, refusal);
+        return false;
+    }
+    run->from = from;
+    run->from_held = backend->get_slot_info(from);
+    spdlog::info("[SpoolSaveQueue] Moving a spool from slot {} to slot {}", from,
+                 change.slot_index);
+    // Firmware that refuses a spool another lane holds needs that lane empty first.
+    if (change.slot_index >= 0 && link.spoolman_id > 0 &&
+        backend->traits().refuses_spool_on_two_lanes && !clear_slot_spool(from)) {
+        run->report.already_told = true;
+        fail(run, "");
+        return false;
+    }
+    return true;
+}
+
+void SpoolSaveQueue::finish_move(const std::shared_ptr<Run>& run) {
+    run->report.saved = true;
+    const AmsBackend* backend = AmsState::instance().get_backend();
+    if (run->from >= 0 && backend &&
+        run->change.backend_generation == AmsState::instance().backend_generation()) {
+        const SlotInfo now = backend->get_slot_info(run->from);
+        // Firmware or the registry may have dropped the link already, leaving the filament
+        // described. Anything else there is another spool's.
+        SlotInfo unlinked = run->from_held;
+        unlinked.clear_spoolman_link();
+        const bool still_there = spool_link_of(now) == spool_link_of(run->from_held);
+        const bool described = !has_tracked_spool(now) && !now.material.empty() &&
+                               now.material == unlinked.material && now.brand == unlinked.brand &&
+                               now.color_rgb == unlinked.color_rgb;
+        if ((still_there || described) && !clear_slot_spool(run->from)) {
+            run->report.message =
+                fmt::format(fmt::runtime(lv_tr("Saved, but {} could not be cleared and still "
+                                               "shows this spool.")),
+                            helix::ui::backend_lane_label(*backend, run->from));
+        }
+        // Clearing the old lane forgets what is known of the spool, which the new one shows.
+        SpoolmanManager::refresh_spool(spool_link_of(run->from_held).spoolman_id);
+    }
+    settle(run);
+}
+
+void SpoolSaveQueue::undo_move(const std::shared_ptr<Run>& run, const std::string& message) {
+    const AmsBackend* backend = AmsState::instance().get_backend();
+    const int from = run->from;
+    if (from < 0 || !backend ||
+        run->change.backend_generation != AmsState::instance().backend_generation() ||
+        has_tracked_spool(backend->get_slot_info(from))) {
+        fail(run, message);
+        return;
+    }
+    write_and_await(
+        from,
+        [from, &held = run->from_held, now = backend->get_slot_info(from)] {
+            AmsState::instance().commit_slot_edit(from, now, held);
+        },
+        reply("SpoolSaveQueue::spool_put_back",
+              [this, run, message, lane = helix::ui::backend_lane_label(*backend, from)](
+                  PendingOutcome outcome, const std::string&) {
+                  fail(run, outcome == PendingOutcome::Echoed
+                                ? message
+                                : message + " " +
+                                      fmt::format(fmt::runtime(lv_tr("The spool could not be put "
+                                                                     "back on {}.")),
+                                                  lane));
+              }));
 }
 
 void SpoolSaveQueue::fail(const std::shared_ptr<Run>& run, const std::string& message) {

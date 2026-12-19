@@ -429,7 +429,12 @@ constexpr const char* kNoMachineControlFiles[] = {
     "ui_xml/ams_clear_lane_modal.xml",
     // A service counter's Reset zeroes a count the firmware keeps; nothing moves.
     "ui_xml/ams_counter_row.xml",
+    // Describing the spool in a lane: the Filament panel picks a brand and product, the strip
+    // moves the editor to another lane. Nothing they save heats or moves the printer.
+    "ui_xml/ams_edit_filament_panel.xml",
+    "ui_xml/components/ams_edit_lane_chip.xml",
     "ui_xml/components/ams_edit_multi_color.xml",
+    "ui_xml/components/ams_edit_pick_row.xml",
     "ui_xml/ams_context_menu.xml",
     "ui_xml/ams_current_tool.xml",
     "ui_xml/ams_edit_overlay.xml",
