@@ -4886,6 +4886,25 @@ TEST_CASE_METHOD(SaveAckFixture, "a confirmed weight saves at once and keeps the
     close_editor_overlay();
 }
 
+TEST_CASE_METHOD(SaveAckFixture, "Back from the Remaining keypad saves nothing",
+                 "[ams_edit_overlay][save_ack][live_save][keypad]") {
+    AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());
+    save_petg(access);
+    settle();
+    const float before = backend->get_slot_info(1).remaining_weight_g;
+    ui_keypad_init(lv_screen_active());
+    access.call_handle_weight_tap();
+    UpdateQueue::instance().drain();
+    REQUIRE(ui_keypad_is_visible());
+    ui_keypad_hide();
+    UpdateQueue::instance().drain();
+    process_lvgl(400);
+    settle();
+    CHECK(backend->get_slot_info(1).remaining_weight_g == Catch::Approx(before));
+    CHECK_FALSE(access.dirty());
+    close_editor_overlay();
+}
+
 TEST_CASE_METHOD(SaveAckFixture,
                  "a second confirm while a save is in flight is resent and keeps both edits",
                  "[ams_edit_overlay][save_ack][live_save]") {

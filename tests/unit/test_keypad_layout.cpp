@@ -338,6 +338,18 @@ TEST_CASE_METHOD(KeypadLayoutFixture, "A preset button sets its value and confir
     lv_obj_t* row = key(keypad, "keypad_presets");
     REQUIRE(shown(keypad, "keypad_presets"));
     REQUIRE(lv_obj_get_child_count(row) == 4);
+    // The presets share the row evenly and fill it.
+    lv_obj_update_layout(row);
+    const int w0 = lv_obj_get_width(lv_obj_get_child(row, 0));
+    int total = 0;
+    int widest_gap = 0;
+    for (uint32_t i = 0; i < 4; ++i) {
+        const int w = lv_obj_get_width(lv_obj_get_child(row, i));
+        widest_gap = std::max(widest_gap, std::abs(w - w0));
+        total += w;
+    }
+    CHECK(widest_gap <= 1);
+    CHECK(total >= lv_obj_get_content_width(row) - 3 * 16);
 
     lv_obj_send_event(lv_obj_get_child(row, 2), LV_EVENT_CLICKED, nullptr);
     helix::ui::UpdateQueue::instance().drain();

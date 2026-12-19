@@ -87,10 +87,10 @@
               style_margin_bottom="#space_md" hidden="true">
         <bind_flag_if cond="keypad_preset_count eq 0" flag="hidden"/>
         <repeat count="keypad_preset_count">
-          <choice_chip height="#button_height"
-                       index="${i}" label_subject="keypad_preset_label_${i}" callback="on_keypad_preset"
-                       radius="#border_radius" idle_style="outline_idle" selected_style="outline_selected" min_width="0"
-                       pad_hor="#space_sm"/>
+          <choice_chip width="1"
+                       height="#button_height" grow="1" index="${i}" label_subject="keypad_preset_label_${i}"
+                       callback="on_keypad_preset" radius="#border_radius" idle_style="outline_idle"
+                       selected_style="outline_selected" min_width="0" pad_hor="#space_sm"/>
         </repeat>
       </lv_obj>
 
