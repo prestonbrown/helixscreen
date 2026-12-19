@@ -383,6 +383,14 @@ TEST_CASE("Spool tag controller: with no registry spool made the tag alone goes 
     CHECK(rig.calls.back()["params"]["spool"].is_null());
 }
 
+TEST_CASE("Spool tag controller: a spool made on request is made for the tag shown",
+          "[spool_tags][local_spools]") {
+    RegistryRig rig;
+    rig.controller.create_spool();
+    REQUIRE(rig.endpoints() == Endpoints{"create_spool"});
+    CHECK(rig.calls.back()["params"] == json{{"uid", "04A1B2C3D4E5F6"}});
+}
+
 TEST_CASE("Spool tag controller: a pick for a tag that another has replaced makes no spool and "
           "leaves the new tag waiting",
           "[spool_tags][local_spools]") {

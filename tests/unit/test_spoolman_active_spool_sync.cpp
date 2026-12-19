@@ -288,6 +288,30 @@ TEST_CASE_METHOD(SyncFixture,
     // A changer never reads as bypass, so the bypass gate cannot be what admits this link.
     REQUIRE_FALSE(AmsState::instance().active_spool_describes_bypass());
 
+    SECTION("a lane linked to a registry spool keeps it") {
+        const auto lane = AmsState::instance().lane_feeding_tool(0);
+        REQUIRE(lane.has_value());
+        SlotInfo registry = lane->info;
+        helix::set_spool_link(registry, helix::LinkedSpool::local(7));
+        REQUIRE(AmsState::instance().commit_slot_edit(lane->slot, lane->info, registry).success());
+        REQUIRE(AmsState::instance().lane_feeding_tool(0)->info.local_spool_id == 7);
+        // The edit re-reads the topology; the tool is mounted again before Spoolman speaks.
+        tools.set_ams_topology(mounted);
+        REQUIRE(tools.active_tool_index() == 0);
+
+        notify_active_spool(42);
+        REQUIRE(spoolman.spool_requests.size() == 1);
+        spoolman.answer_with_spool(0, 42);
+        pump();
+
+        const auto after = AmsState::instance().lane_feeding_tool(0);
+        REQUIRE(after.has_value());
+        CHECK(after->info.local_spool_id == 7);
+        CHECK(after->info.spoolman_id == 0);
+        tools.deinit_subjects();
+        return;
+    }
+
     notify_active_spool(42);
     REQUIRE(spoolman.spool_requests.size() == 1);
     spoolman.answer_with_spool(0, 42);
@@ -353,6 +377,19 @@ TEST_CASE_METHOD(SyncFixture, "a status that already matches the external slot c
         REQUIRE(spoolman.spool_requests.size() == 1);
         CHECK(spoolman.spool_requests[0].id == 8);
     }
+}
+
+TEST_CASE_METHOD(SyncFixture, "a bypass linked to a registry spool is not replaced by Spoolman's",
+                 "[spoolman_sync][local_spools]") {
+    SlotInfo bypass;
+    helix::set_spool_link(bypass, helix::LinkedSpool::local(7));
+    bypass.material = "PLA";
+    AmsState::instance().set_external_spool_info(bypass);
+    REQUIRE(AmsState::instance().get_external_spool_info()->local_spool_id == 7);
+
+    spool_sync::sync_from_status(spoolman, true, 8);
+    CHECK(spoolman.spool_requests.empty());
+    CHECK(AmsState::instance().get_external_spool_info()->local_spool_id == 7);
 }
 
 // Moonraker answers server.spoolman.status on the WebSocket thread, and the
