@@ -399,4 +399,4 @@ HelixScreen adds no listener; it calls Moonraker as an authenticated client. Not
   field go in lanetag's REFERENCE.md section.
 
 **Preston, 2026-12-12**
-- **P2, spool panel:** registry spools may appear in the spool panel, but only once that panel is renamed to something tracker-neutral ("Filament Tracking" or "Filament Management"); it is not Spoolman-only any more. Phase 2 includes the rename (title, nav entry, settings label, docs, every locale).
+- **P2, spool panel:** registry spools may appear in the spool panel, but only once that panel is renamed to the tracker-neutral "Filament Management"; it is not Spoolman-only any more. Phase 2 includes the rename (title, nav entry, settings label, docs, every locale).

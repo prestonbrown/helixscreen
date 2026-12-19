@@ -2171,6 +2171,7 @@ translations:
   Filament Humidity: '필라멘트 습도'
   Filament In The Toolhead: '툴헤드 내 필라멘트'
   Filament Jam: '필라멘트 걸림'
+  Filament Management: '필라멘트 관리'
   Filament Mapping: '필라멘트 매핑'
   Filament Mapping is not available on this device.: '이 기기에서는 필라멘트 매핑을 사용할 수 없습니다.'
   Filament Mapping is unavailable: '필라멘트 매핑 사용 불가'
@@ -2181,7 +2182,6 @@ translations:
   Filament Sensor: '필라멘트 센서'
   Filament Sensors: '필라멘트 센서'
   Filament System Error: '필라멘트 시스템 오류'
-  Filament Tracking: '필라멘트 추적'
   Filament Used: '사용된 필라멘트'
   Filament already exists: '필라멘트가 이미 존재합니다'
   Filament buffer failure during feed: '공급 중 필라멘트 버퍼 오류 발생'
@@ -3387,8 +3387,8 @@ translations:
   ? Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it.
   : '이 프린터에서 Moonraker가 중지되었으며 HelixScreen에서 재시작할 방법이 없습니다. 프린터 전원을 껐다가 다시 켜서 재시작하세요.'
   Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect.: '이 프린터에서 Moonraker가 중지되어 HelixScreen이 Klipper에 연결할 수 없습니다. 다시 연결하려면 재시작하세요.'
-  ? Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Filament Tracking screen.
-  : 'Moonraker가 스풀과 필라멘트 잔량을 추적하는 Spoolman에 연결되어 있습니다. 필라멘트 추적 화면에서 목록을 확인하세요.'
+  ? Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Filament Management screen.
+  : 'Moonraker가 스풀과 필라멘트 잔량을 추적하는 Spoolman에 연결되어 있습니다. 필라멘트 관리 화면에서 목록을 확인하세요.'
   Moonraker is not responding at {}. It runs on this printer, so check that the Klipper and Moonraker services started.: '{}에서 Moonraker가 응답하지 않습니다. 이 프린터에서 실행되는 서비스이므로 Klipper 및 Moonraker 서비스가 시작되었는지 확인하세요.'
   Moonraker isn't running on {}. Restart it on that machine, or turn the printer off and on again.: '{}에서 Moonraker가 실행 중이 아닙니다. 해당 기기에서 재시작하거나 프린터 전원을 껐다가 다시 켜세요.'
   Moonraker keeps a queue of prints to run one after another. View it in the job queue.: 'Moonraker는 순차적으로 실행할 출력 대기열을 관리합니다. 작업 대기열에서 확인하세요.'

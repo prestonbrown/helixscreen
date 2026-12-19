@@ -2178,6 +2178,7 @@ translations:
   Filament Humidity: ''
   Filament In The Toolhead: ''
   Filament Jam: ''
+  Filament Management: ''
   Filament Mapping: ''
   Filament Mapping is not available on this device.: ''
   Filament Mapping is unavailable: ''
@@ -2188,7 +2189,6 @@ translations:
   Filament Sensor: ''
   Filament Sensors: ''
   Filament System Error: ''
-  Filament Tracking: ''
   Filament Used: ''
   Filament already exists: ''
   Filament buffer failure during feed: ''
@@ -3393,7 +3393,7 @@ translations:
   ? Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it.
   : ''
   Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect.: ''
-  ? Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Filament Tracking screen.
+  ? Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Filament Management screen.
   : ''
   Moonraker is not responding at {}. It runs on this printer, so check that the Klipper and Moonraker services started.: ''
   Moonraker isn't running on {}. Restart it on that machine, or turn the printer off and on again.: ''

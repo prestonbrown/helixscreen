@@ -95,7 +95,7 @@ Tap **Test Print**. It prints a sample label (a Hatchbox PLA spool) whose QR cod
 
 Once a printer is set up, **Print Label** appears in three places:
 
-- The menu you get when you tap a spool in the Filament Tracking list (reached from **Advanced > Filament Tracking**).
+- The menu you get when you tap a spool in the Filament Management list (reached from **Advanced > Filament Management**).
 - The spool editor for a Spoolman spool.
 - The slot editor on the filament system screen, for a slot linked to a Spoolman spool: on its **Spoolman Details** page, and on the message that appears after you save the slot.
 

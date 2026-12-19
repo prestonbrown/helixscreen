@@ -2074,6 +2074,7 @@
   <translation tag="Filament Humidity" zh="耗材湿度"/>
   <translation tag="Filament In The Toolhead" zh="工具头处有耗材"/>
   <translation tag="Filament Jam" zh="耗材堵塞"/>
+  <translation tag="Filament Management" zh="耗材管理"/>
   <translation tag="Filament Mapping" zh="耗材映射"/>
   <translation tag="Filament Mapping at print start" zh="打印开始时的耗材映射"/>
   <translation tag="Filament Mapping cannot rewrite this .3mf. Print it without remapping." zh="耗材映射无法改写此 .3mf。请不重新映射直接打印。"/>
@@ -2086,7 +2087,6 @@
   <translation tag="Filament Sensor" zh="耗材传感器"/>
   <translation tag="Filament Sensors" zh="耗材传感器"/>
   <translation tag="Filament System Error" zh="耗材系统错误"/>
-  <translation tag="Filament Tracking" zh="耗材跟踪"/>
   <translation tag="Filament Used" zh="已用耗材"/>
   <translation tag="Filament already exists" zh="耗材已存在"/>
   <translation tag="Filament buffer failure during feed" zh="送料时耗材缓冲器故障"/>
@@ -3279,7 +3279,7 @@
   <translation tag="Moonraker has no G-code folder." zh="Moonraker 没有 G-code 文件夹。"/>
   <translation tag="Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it." zh="此打印机上的 Moonraker 已停止，HelixScreen 无法在此重启它。请关闭打印机电源后重新开启以重启它。"/>
   <translation tag="Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect." zh="此打印机上的 Moonraker 已停止，因此 HelixScreen 无法连接 Klipper。重启它以重新连接。"/>
-  <translation tag="Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Filament Tracking screen." zh="Moonraker 已连接 Spoolman,它会记录你的料盘和剩余耗材量。在耗材跟踪界面浏览。"/>
+  <translation tag="Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Filament Management screen." zh="Moonraker 已连接 Spoolman,它会记录你的料盘和剩余耗材量。在耗材管理界面浏览。"/>
   <translation tag="Moonraker is not responding at {}. It runs on this printer, so check that the Klipper and Moonraker services started." zh="Moonraker 在 {} 无响应。它运行在这台打印机上，请检查 Klipper 和 Moonraker 服务是否已启动。"/>
   <translation tag="Moonraker isn&apos;t running on {}. Restart it on that machine, or turn the printer off and on again." zh="{} 上的 Moonraker 未运行。请在该机器上重启它，或关闭打印机电源后重新开启。"/>
   <translation tag="Moonraker keeps a queue of prints to run one after another. View it in the job queue." zh="Moonraker 维护一个依次执行的打印队列。在任务队列中查看。"/>

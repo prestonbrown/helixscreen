@@ -153,7 +153,7 @@ See [Filament: When Bypass Doesn't Appear](../filament.md#when-bypass-doesnt-app
 
 Connects HelixScreen to your [Spoolman](https://github.com/Donkie/Spoolman) server for spool tracking, weight updates, label printing and barcode scanning. For the bigger picture, see [Filament Tracking & Spoolman](../filament-tracking.md).
 
-Open it from **Settings > Printing > Spoolman**, in the Filament group, or from the gear in the header of the Filament Tracking list (**Advanced > Filament Tracking**). Both open the same page.
+Open it from **Settings > Printing > Spoolman**, in the Filament group, or from the gear in the header of the Filament Management list (**Advanced > Filament Management**). Both open the same page.
 
 ### Server Setup
 

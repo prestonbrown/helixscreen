@@ -2074,6 +2074,7 @@
   <translation tag="Filament Humidity" ko="필라멘트 습도"/>
   <translation tag="Filament In The Toolhead" ko="툴헤드 내 필라멘트"/>
   <translation tag="Filament Jam" ko="필라멘트 걸림"/>
+  <translation tag="Filament Management" ko="필라멘트 관리"/>
   <translation tag="Filament Mapping" ko="필라멘트 매핑"/>
   <translation tag="Filament Mapping at print start" ko="출력 시작 시 필라멘트 매핑"/>
   <translation tag="Filament Mapping cannot rewrite this .3mf. Print it without remapping." ko="필라멘트 매핑으로 이 .3mf 파일을 다시 쓸 수 없습니다. 매핑 없이 출력하세요."/>
@@ -2086,7 +2087,6 @@
   <translation tag="Filament Sensor" ko="필라멘트 센서"/>
   <translation tag="Filament Sensors" ko="필라멘트 센서"/>
   <translation tag="Filament System Error" ko="필라멘트 시스템 오류"/>
-  <translation tag="Filament Tracking" ko="필라멘트 추적"/>
   <translation tag="Filament Used" ko="사용된 필라멘트"/>
   <translation tag="Filament already exists" ko="필라멘트가 이미 존재합니다"/>
   <translation tag="Filament buffer failure during feed" ko="공급 중 필라멘트 버퍼 오류 발생"/>
@@ -3279,7 +3279,7 @@
   <translation tag="Moonraker has no G-code folder." ko="Moonraker에 G-code 폴더가 없습니다."/>
   <translation tag="Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it." ko="이 프린터에서 Moonraker가 중지되었으며 HelixScreen에서 재시작할 방법이 없습니다. 프린터 전원을 껐다가 다시 켜서 재시작하세요."/>
   <translation tag="Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect." ko="이 프린터에서 Moonraker가 중지되어 HelixScreen이 Klipper에 연결할 수 없습니다. 다시 연결하려면 재시작하세요."/>
-  <translation tag="Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Filament Tracking screen." ko="Moonraker가 스풀과 필라멘트 잔량을 추적하는 Spoolman에 연결되어 있습니다. 필라멘트 추적 화면에서 목록을 확인하세요."/>
+  <translation tag="Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Filament Management screen." ko="Moonraker가 스풀과 필라멘트 잔량을 추적하는 Spoolman에 연결되어 있습니다. 필라멘트 관리 화면에서 목록을 확인하세요."/>
   <translation tag="Moonraker is not responding at {}. It runs on this printer, so check that the Klipper and Moonraker services started." ko="{}에서 Moonraker가 응답하지 않습니다. 이 프린터에서 실행되는 서비스이므로 Klipper 및 Moonraker 서비스가 시작되었는지 확인하세요."/>
   <translation tag="Moonraker isn&apos;t running on {}. Restart it on that machine, or turn the printer off and on again." ko="{}에서 Moonraker가 실행 중이 아닙니다. 해당 기기에서 재시작하거나 프린터 전원을 껐다가 다시 켜세요."/>
   <translation tag="Moonraker keeps a queue of prints to run one after another. View it in the job queue." ko="Moonraker는 순차적으로 실행할 출력 대기열을 관리합니다. 작업 대기열에서 확인하세요."/>

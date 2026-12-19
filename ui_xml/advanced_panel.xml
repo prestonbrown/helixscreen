@@ -78,7 +78,7 @@
         <lv_obj name="container_spoolman" width="100%" style_pad_all="0" scrollable="false">
           <bind_flag_if_eq subject="spool_source_available" flag="hidden" ref_value="0"/>
           <setting_action_row name="row_spoolman"
-                              label="Filament Tracking" icon="spoolman" description="Filament tracking and inventory">
+                              label="Filament Management" icon="spoolman" description="Filament tracking and inventory">
             <event_cb trigger="clicked" callback="on_advanced_spoolman"/>
           </setting_action_row>
         </lv_obj>
