@@ -870,6 +870,7 @@ void AmsState::register_xml_subject_names() {
     helix::xml::register_subject_in_current_scope("ams_system_logo_color", &ams_system_logo_color_);
     helix::xml::register_subject_in_current_scope("ams_endless_state", &ams_endless_state_);
     helix::xml::register_subject_in_current_scope("ams_endless_text", &ams_endless_text_);
+    helix::xml::register_subject_in_current_scope("ams_endless_headline", &ams_endless_headline_);
     helix::xml::register_subject_in_current_scope("ams_endless_spool_switchable",
                                                   &ams_endless_spool_switchable_);
     helix::xml::register_subject_in_current_scope("ams_endless_spool_on", &ams_endless_spool_on_);
