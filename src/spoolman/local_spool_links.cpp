@@ -31,6 +31,22 @@ int slot_count() {
     return backend != nullptr ? backend->get_system_info().total_slots : 0;
 }
 
+/// Whether a backend refused an edit for what is going on now, and takes the same edit later.
+/// WRONG_STATE is how one says a print holds the printer, or that it is not ready.
+bool refused_only_for_now(const AmsError& err) {
+    switch (err.result) {
+    case AmsResult::NOT_CONNECTED:
+    case AmsResult::TIMEOUT:
+    case AmsResult::CONNECTION_LOST:
+    case AmsResult::NOT_INITIALIZED:
+    case AmsResult::WRONG_STATE:
+    case AmsResult::BUSY:
+        return true;
+    default:
+        return false;
+    }
+}
+
 int local_spool_in(const std::optional<SlotInfo>& lane) {
     return lane ? spool_link_of(*lane).local_spool_id : 0;
 }
@@ -119,9 +135,11 @@ bool LocalSpoolLinks::commit(int slot_index, const SlotInfo& before, const SlotI
     }
     const AmsError err = ams.commit_slot_edit(slot_index, before, after, SlotEditOrigin::Registry);
     if (!err.success() && !err.partially_applied) {
-        spdlog::info("[LocalSpools] Slot {} not changed: {}", slot_index, err.technical_msg);
-        // A backend that is busy or not there yet takes the same change later.
-        if (err.result != AmsResult::BUSY && err.result != AmsResult::NOT_CONNECTED) {
+        if (refused_only_for_now(err)) {
+            spdlog::debug("[LocalSpools] Slot {} not changed yet: {}", slot_index,
+                          err.technical_msg);
+        } else {
+            spdlog::info("[LocalSpools] Slot {} not changed: {}", slot_index, err.technical_msg);
             refused_[slot_index] = change;
         }
         return false;

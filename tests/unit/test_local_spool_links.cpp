@@ -729,8 +729,20 @@ TEST_CASE_METHOD(AfcRig, "a lane map link the backend refuses is not asked for a
         owner("spool_lane", {{"lane", "lane2"}, {"id", "372"}});
         CHECK(afc.edits_asked == 2);
     }
-    SECTION("unless it was only busy") {
-        afc.refusal = helix::AmsError(helix::AmsResult::BUSY, "not yet", "");
+    SECTION("unless it was only for now") {
+        using helix::AmsResult;
+        SECTION("busy") {
+            afc.refusal = helix::AmsError(AmsResult::BUSY, "not yet", "");
+        }
+        SECTION("a print holds the printer") {
+            afc.refusal = helix::AmsErrorHelper::busy_with_print();
+        }
+        SECTION("not ready") {
+            afc.refusal = helix::AmsError(AmsResult::NOT_INITIALIZED, "not yet", "");
+        }
+        SECTION("the connection dropped") {
+            afc.refusal = helix::AmsError(AmsResult::CONNECTION_LOST, "not yet", "");
+        }
         attach();
         CHECK(slot(1).local_spool_id == 0);
         afc.refusal.reset();
