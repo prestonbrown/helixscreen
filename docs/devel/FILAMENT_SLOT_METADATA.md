@@ -476,7 +476,8 @@ local id never goes to Spoolman or to firmware.
   drops nothing. A `meta.revision` that goes down means a restored registry, read whole.
 - **What the owner hears.** Each link or unlink not made by the registry goes out as
   `spool_lane`, and a weight typed on a lane as `spool_set`. A refused `spool_lane`
-  goes again on the registry's next change, if the lane still holds that spool.
+  goes again on the registry's next change, if the lane still holds that spool. One not
+  yet heard survives a reconnect to the same printer, and never reaches another.
 - **AFC, Happy Hare and AD5X IFS on a firmware that writes `lane_data`.** The
   firmware's record cannot hold the link, so it lives in the extras record and in the
   registry's `lanes` map. A change in that map moves the lane's link, which is also how

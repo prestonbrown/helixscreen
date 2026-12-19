@@ -181,6 +181,15 @@ void apply_scan(IMoonrakerAPI* api, int slot_index, const Scan& scan,
     apply_tag(slot_index, scan, done);
 }
 
+void end_session() {
+    s_tick_timer.reset();
+    controller().detach();
+    detach_local_spool_export();
+    detach_local_spool_links();
+    detach_registry_source();
+    s_session.invalidate();
+}
+
 } // namespace
 
 void init_subjects() {
@@ -271,7 +280,7 @@ SubjectLifetime subjects_lifetime() {
 }
 
 void attach_printer(IMoonrakerAPI& api) {
-    detach_printer();
+    end_session();
     IMoonrakerAPI* a = &api;
     const auto request = [](Call call, nlohmann::json params,
                             std::function<void(const nlohmann::json&)> ok,
@@ -317,12 +326,8 @@ void attach_printer(IMoonrakerAPI& api) {
 }
 
 void detach_printer() {
-    s_tick_timer.reset();
-    controller().detach();
-    detach_local_spool_export();
-    detach_local_spool_links();
-    detach_registry_source();
-    s_session.invalidate();
+    end_session();
+    forget_local_spool_links();
 }
 
 } // namespace helix::spool_tags

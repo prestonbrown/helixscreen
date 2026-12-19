@@ -759,15 +759,38 @@ TEST_CASE_METHOD(AfcRig, "an AFC lane linked to a Spoolman spool keeps it over t
 
 namespace {
 
+/// A mock client whose calls of one name fail while it is set.
+class FailingClient : public helix::testing::MockClientSubclass {
+  public:
+    using MockClientSubclass::MockClientSubclass;
+    using MoonrakerClientMock::send_jsonrpc;
+    std::string failing;
+
+    helix::RequestId send_jsonrpc(
+        const std::string& method, const json& params, helix::SharedCallback<void(const json&)> ok,
+        helix::SharedCallback<void(const MoonrakerError&)> fail, uint32_t timeout_ms = 0,
+        bool silent = false,
+        std::optional<helix::rpc_error_policy::CallerIntent> intent = std::nullopt) override {
+        if (!failing.empty() && method.find(failing) != std::string::npos) {
+            MoonrakerError err;
+            err.message = "connection lost";
+            fail(err);
+            return helix::RequestId{};
+        }
+        return MoonrakerClientMock::send_jsonrpc(method, params, std::move(ok), std::move(fail),
+                                                 timeout_ms, silent, intent);
+    }
+};
+
 /// The app's own tag session on the mock printer serving a registry.
-struct SessionRig : LVGLTestFixture {
+template <typename BackendT> struct Session : LVGLTestFixture {
     helix::ScopedEnv registry{"HELIX_MOCK_LANETAG", "registry"};
     helix::ScopedEnv spoolman{"HELIX_MOCK_SPOOLMAN", nullptr};
-    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
+    helix::testing::ShutdownFirst<FailingClient> client{MoonrakerClientMock::PrinterType::VORON_24};
     MoonrakerAPIMock api{client, get_printer_state()};
-    std::unique_ptr<helix::test::RegisteredBackend<Changer>> backend;
+    std::unique_ptr<helix::test::RegisteredBackend<BackendT>> backend;
 
-    SessionRig() {
+    Session() {
         auto& ams = helix::AmsState::instance();
         ams.clear_backends();
         ams.deinit_subjects();
@@ -776,12 +799,12 @@ struct SessionRig : LVGLTestFixture {
         ams.set_moonraker_api(&api);
         get_printer_state().capabilities_state().set_spoolman_available(false);
         st::init_subjects();
-        backend = std::make_unique<helix::test::RegisteredBackend<Changer>>(&api);
+        backend = std::make_unique<helix::test::RegisteredBackend<BackendT>>(&api);
         (*backend)->begin();
         st::attach_printer(api);
         frames();
     }
-    ~SessionRig() override {
+    ~Session() override {
         st::detach_printer();
         settle();
         helix::AmsState::instance().set_moonraker_api(nullptr);
@@ -809,9 +832,81 @@ struct SessionRig : LVGLTestFixture {
     [[nodiscard]] SlotInfo slot(int i) const {
         return (*backend)->get_slot_info(i);
     }
+    void pick(int i, int id) {
+        const auto* spool = helix::registry_spool_source()->held().find(id);
+        REQUIRE(spool != nullptr);
+        REQUIRE(helix::AmsState::instance()
+                    .link_spool_to_slot(i, spool->info, SlotEditOrigin::User)
+                    .error.success());
+        frames();
+    }
+    /// The spool the registry's lane map puts in @p lane, 0 for none.
+    [[nodiscard]] static int mapped(const std::string& lane) {
+        const auto lanes = helix::registry_spool_source()->held().lanes();
+        const auto it = lanes.find(lane);
+        return it == lanes.end() ? 0 : it->second;
+    }
 };
 
+using SessionRig = Session<Changer>;
+using AfcSessionRig = Session<Afc>;
+
 } // namespace
+
+TEST_CASE_METHOD(AfcSessionRig, "a link change the registry did not hear survives a reconnect",
+                 "[spool_tags][local_spools][afc]") {
+    std::vector<int> ids;
+    for (const auto& [id, record] : helix::registry_spool_source()->held().spools()) {
+        if (!record.archived) {
+            ids.push_back(id);
+        }
+    }
+    REQUIRE(ids.size() >= 2);
+    pick(0, ids[0]);
+    REQUIRE(mapped("lane1") == ids[0]);
+
+    client.failing = "spool_lane";
+    int want = 0;
+    SECTION("another spool picked") {
+        want = ids[1];
+        pick(0, want);
+    }
+    SECTION("the spool unlinked") {
+        const SlotInfo before = slot(0);
+        SlotInfo after = before;
+        after.clear_spoolman_link();
+        REQUIRE(helix::AmsState::instance()
+                    .commit_slot_edit(0, before, after, SlotEditOrigin::User)
+                    .success());
+        frames();
+    }
+    REQUIRE(slot(0).local_spool_id == want);
+    client.failing.clear();
+
+    // The connection comes back and the printer is discovered again.
+    st::attach_printer(api);
+    frames();
+    CHECK(slot(0).local_spool_id == want);
+    CHECK(mapped("lane1") == want);
+}
+
+TEST_CASE_METHOD(AfcSessionRig, "what one printer's registry did not hear is not told to the next",
+                 "[spool_tags][local_spools][afc]") {
+    const auto& spools = helix::registry_spool_source()->held().spools();
+    REQUIRE(spools.size() >= 2);
+    const int first = spools.begin()->first;
+    const int second = std::next(spools.begin())->first;
+    pick(0, first);
+    client.failing = "spool_lane";
+    pick(0, second);
+    client.failing.clear();
+
+    st::detach_printer();
+    st::attach_printer(api);
+    frames();
+    CHECK(mapped("lane1") == first);
+    CHECK(slot(0).local_spool_id == first);
+}
 
 TEST_CASE_METHOD(SessionRig, "a scanned tag's spool is remembered, weight and all",
                  "[spool_tags][local_spools]") {

@@ -38,7 +38,8 @@ void deinit_subjects();
 [[nodiscard]] SubjectLifetime subjects_lifetime();
 
 /// A printer's discovery finished: talk to its source through @p api, and take the
-/// Sender role when this instance has it. The api outlives the session: detach_printer()
+/// Sender role when this instance has it. Run again after a reconnect to the same printer,
+/// it keeps what the spool registry had yet to hear. The api outlives the session: detach_printer()
 /// runs before it is destroyed.
 void attach_printer(IMoonrakerAPI& api);
 /// A printer switch or shutdown: give the lease back and stop sending.

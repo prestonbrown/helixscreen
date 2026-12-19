@@ -224,6 +224,7 @@ void registry_state_changed(const spool_tags::ScanState&) {}
 // pick puts the tag's own data on the lane.
 void attach_local_spool_links(RegistrySpoolSource::Send) {}
 void detach_local_spool_links() {}
+void forget_local_spool_links() {}
 void tick_local_spool_links() {}
 bool links_registry_spools() {
     return false;

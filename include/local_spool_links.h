@@ -22,11 +22,20 @@ namespace helix {
 
 class LocalSpoolLinks {
   public:
+    /// What the next session with the same printer starts from.
+    struct Unsettled {
+        /// Links and unlinks the owner has yet to hear of, by lane; nullopt for no spool.
+        std::map<std::string, std::optional<int>> tells;
+        /// The lane map as last acted on.
+        std::map<std::string, int> map_seen;
+    };
+
     /// @p send reaches the registry; @p source holds its list; @p active says whether the
     /// registry is this printer's spool tracker now. While it is not, links stay as they are
     /// and nothing is sent.
+    /// @p unsettled is what the session before it with this printer left.
     LocalSpoolLinks(RegistrySpoolSource::Send send, std::shared_ptr<RegistrySpoolSource> source,
-                    std::function<bool()> active);
+                    std::function<bool()> active, Unsettled unsettled = {});
     ~LocalSpoolLinks();
     LocalSpoolLinks(const LocalSpoolLinks&) = delete;
     LocalSpoolLinks& operator=(const LocalSpoolLinks&) = delete;
@@ -47,6 +56,8 @@ class LocalSpoolLinks {
     /// became (the value). A lane a person has since linked to a Spoolman spool, or cleared,
     /// holds no registry spool and stays as it is.
     void repoint(const std::map<int, int>& to_spoolman);
+
+    [[nodiscard]] Unsettled unsettled() const;
 
   private:
     /// What the owner has yet to hear about one lane.
@@ -116,10 +127,13 @@ class LocalSpoolLinks {
 /// else the `lane_name` its record carries.
 [[nodiscard]] std::string registry_lane_name(int slot_index);
 
-/// A printer's session starts, after attach_registry_source(); calls go through @p send.
+/// A printer's session starts, after attach_registry_source(); calls go through @p send. It
+/// takes up what the session before it left unsettled.
 void attach_local_spool_links(RegistrySpoolSource::Send send);
-/// The session ends: what the owner had yet to hear is dropped with it.
+/// The session ends. What the owner had yet to hear waits for the next session.
 void detach_local_spool_links();
+/// The next session is another printer's: nothing of the last one carries over.
+void forget_local_spool_links();
 void tick_local_spool_links();
 /// Whether this build and session can link a lane to a registry spool.
 [[nodiscard]] bool links_registry_spools();

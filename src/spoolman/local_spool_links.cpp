@@ -24,6 +24,7 @@ using ams::kBypassSlotIndex;
 constexpr float kWeightEpsilonG = 0.1f;
 
 std::unique_ptr<LocalSpoolLinks> s_links;
+LocalSpoolLinks::Unsettled s_unsettled;
 
 int slot_count() {
     AmsBackend* backend = AmsState::instance().get_backend();
@@ -52,8 +53,12 @@ std::string registry_lane_name(int slot_index) {
 
 LocalSpoolLinks::LocalSpoolLinks(RegistrySpoolSource::Send send,
                                  std::shared_ptr<RegistrySpoolSource> source,
-                                 std::function<bool()> active)
-    : send_(std::move(send)), source_(std::move(source)), active_(std::move(active)) {
+                                 std::function<bool()> active, Unsettled unsettled)
+    : send_(std::move(send)), source_(std::move(source)), active_(std::move(active)),
+      map_seen_(std::move(unsettled.map_seen)) {
+    for (const auto& [lane, spool] : unsettled.tells) {
+        tells_[lane].spool = spool;
+    }
     source_->set_on_read([this] { sync(); });
     AmsState::instance().set_lane_edit_listener(
         [this](int slot_index, const SlotInfo& before, const SlotInfo& after,
@@ -63,6 +68,18 @@ LocalSpoolLinks::LocalSpoolLinks(RegistrySpoolSource::Send send,
 LocalSpoolLinks::~LocalSpoolLinks() {
     source_->set_on_read(nullptr);
     AmsState::instance().set_lane_edit_listener(nullptr);
+}
+
+LocalSpoolLinks::Unsettled LocalSpoolLinks::unsettled() const {
+    Unsettled out;
+    out.map_seen = map_seen_;
+    for (const auto& [lane, t] : tells_) {
+        // One the owner has heard shows in the next session's first read.
+        if (!t.settles_at) {
+            out.tells[lane] = t.spool;
+        }
+    }
+    return out;
 }
 
 std::optional<SlotInfo> LocalSpoolLinks::lane(int slot_index) const {
@@ -482,14 +499,22 @@ void LocalSpoolLinks::repoint(const std::map<int, int>& to_spoolman) {
 void attach_local_spool_links(RegistrySpoolSource::Send send) {
     detach_local_spool_links();
     if (auto source = registry_spool_source()) {
-        s_links = std::make_unique<LocalSpoolLinks>(std::move(send), std::move(source), [] {
-            return spool_tags::spool_source_kind() == SpoolSourceKind::Registry;
-        });
+        s_links = std::make_unique<LocalSpoolLinks>(
+            std::move(send), std::move(source),
+            [] { return spool_tags::spool_source_kind() == SpoolSourceKind::Registry; },
+            std::exchange(s_unsettled, {}));
     }
 }
 
 void detach_local_spool_links() {
+    if (s_links) {
+        s_unsettled = s_links->unsettled();
+    }
     s_links.reset();
+}
+
+void forget_local_spool_links() {
+    s_unsettled = {};
 }
 
 void tick_local_spool_links() {
