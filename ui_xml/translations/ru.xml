@@ -2895,6 +2895,7 @@
   <translation tag="Klipper ready" ru="Klipper готов"/>
   <translation tag="Klipper reserves &apos;default&apos; for new calibrations. Choose another name." ru="Klipper резервирует &apos;default&apos; для новых калибровок. Выберите другое имя."/>
   <translation tag="Klipper restarting - macros activating" ru="Перезапуск Klipper - активация макросов"/>
+  <translation tag="Klipper restarting..." ru="Перезапуск Klipper..."/>
   <translation tag="Klipper restarts before calibrating." ru="Klipper перезапустится перед калибровкой."/>
   <translation tag="Klipper restarts, about 20 s" ru="Klipper перезапускается, около 20 с"/>
   <translation tag="Klipper shut down" ru="Klipper остановлен"/>
@@ -5098,7 +5099,9 @@
   <translation tag="Sliced colors" ru="Цвета из слайсера"/>
   <translation tag="Sliced for a Different Setup" ru="Нарезано для другой конфигурации"/>
   <translation tag="Sliced for a High Flow nozzle on T{}; the printer has a standard one." ru="Нарезано для сопла High Flow на T{}; в принтере стандартное сопло."/>
+  <translation tag="Sliced for a High Flow nozzle; the printer has a standard one." ru="Нарезано для сопла High Flow; в принтере стандартное сопло."/>
   <translation tag="Sliced for a standard nozzle on T{}; the printer has High Flow." ru="Нарезано для стандартного сопла на T{}; в принтере сопло High Flow."/>
+  <translation tag="Sliced for a standard nozzle; the printer has High Flow." ru="Нарезано для стандартного сопла; в принтере сопло High Flow."/>
   <translation tag="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm." ru="Нарезано для сопла {:g} мм на T{}; у принтера {:g} мм."/>
   <translation tag="Sliced for a {:g} mm nozzle; the printer has {:g} mm." ru="Нарезано для сопла {:g} мм; у принтера {:g} мм."/>
   <translation tag="Sliced for {}, not {}." ru="Нарезано для {}, а не для {}."/>

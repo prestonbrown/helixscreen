@@ -5275,6 +5275,9 @@ translations:
   Sliced for a Different Setup: Pokrojony dla innej konfiguracji
   Sliced for a High Flow nozzle on T{}; the printer has a standard one.: Pokrojony dla dyszy High Flow na T{}; drukarka ma standardową.
   Sliced for a standard nozzle on T{}; the printer has High Flow.: Pokrojony dla standardowej dyszy na T{}; drukarka ma High Flow.
+  Sliced for a High Flow nozzle; the printer has a standard one.: 'Pokrojony dla dyszy High Flow; drukarka ma standardową.'
+  Sliced for a standard nozzle; the printer has High Flow.: 'Pokrojony dla standardowej dyszy; drukarka ma High Flow.'
+  Klipper restarting...: 'Restart Klippera...'
   Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.: Pokrojony dla dyszy {:g} mm na T{}; drukarka ma {:g} mm.
   Sliced for {}, not {}.: Pokrojony dla {}, nie {}.
   Slicer: Slicer

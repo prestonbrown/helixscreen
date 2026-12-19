@@ -2835,6 +2835,7 @@
   <translation tag="Klipper ready" zh="Klipper就绪"/>
   <translation tag="Klipper reserves &apos;default&apos; for new calibrations. Choose another name." zh="Klipper 将 &apos;default&apos; 保留用于新的校准。请选择其他名称。"/>
   <translation tag="Klipper restarting - macros activating" zh="正在重启 Klipper - 正在启用宏"/>
+  <translation tag="Klipper restarting..." zh="Klipper 重启中..."/>
   <translation tag="Klipper restarts before calibrating." zh="校准前 Klipper 将重启。"/>
   <translation tag="Klipper restarts, about 20 s" zh="Klipper 重启，约 20 秒"/>
   <translation tag="Klipper shut down" zh="Klipper已关闭"/>
@@ -5026,7 +5027,9 @@
   <translation tag="Sliced colors" zh="切片颜色"/>
   <translation tag="Sliced for a Different Setup" zh="为不同配置切片"/>
   <translation tag="Sliced for a High Flow nozzle on T{}; the printer has a standard one." zh="已按 T{} 的 High Flow 喷嘴切片；打印机装的是标准喷嘴。"/>
+  <translation tag="Sliced for a High Flow nozzle; the printer has a standard one." zh="已按 High Flow 喷嘴切片；打印机装的是标准喷嘴。"/>
   <translation tag="Sliced for a standard nozzle on T{}; the printer has High Flow." zh="已按 T{} 的标准喷嘴切片；打印机装的是 High Flow 喷嘴。"/>
+  <translation tag="Sliced for a standard nozzle; the printer has High Flow." zh="已按标准喷嘴切片；打印机装的是 High Flow 喷嘴。"/>
   <translation tag="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm." zh="按 {:g} mm 喷嘴（T{}）切片；打印机为 {:g} mm。"/>
   <translation tag="Sliced for a {:g} mm nozzle; the printer has {:g} mm." zh="按 {:g} mm 喷嘴切片；打印机为 {:g} mm。"/>
   <translation tag="Sliced for {}, not {}." zh="为 {} 切片，而不是 {}。"/>

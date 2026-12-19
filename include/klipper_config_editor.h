@@ -320,7 +320,8 @@ class KlipperConfigEditor {
     }
 
     /// The toast that announces the editor's restart, untranslated
-    /// English. Empty, the default, shows the generic "Firmware restarting...".
+    /// English. Empty, the default, shows "Firmware restarting..." (or "Klipper restarting..."
+    /// for a plain RESTART).
     void set_restart_announcement(std::string message) {
         restart_announcement_ = std::move(message);
     }

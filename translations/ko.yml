@@ -5159,6 +5159,9 @@ translations:
   Sliced for a Different Setup: '다른 하드웨어 구성용으로 슬라이싱됨'
   Sliced for a High Flow nozzle on T{}; the printer has a standard one.: 'T{}의 고유량(High Flow) 노즐용으로 슬라이싱되었으나 프린터에는 표준 노즐이 장착되어 있습니다.'
   Sliced for a standard nozzle on T{}; the printer has High Flow.: 'T{}의 표준 노즐용으로 슬라이싱되었으나 프린터에는 고유량(High Flow) 노즐이 장착되어 있습니다.'
+  Sliced for a High Flow nozzle; the printer has a standard one.: '고유량(High Flow) 노즐용으로 슬라이싱되었으나 프린터에는 표준 노즐이 장착되어 있습니다.'
+  Sliced for a standard nozzle; the printer has High Flow.: '표준 노즐용으로 슬라이싱되었으나 프린터에는 고유량(High Flow) 노즐이 장착되어 있습니다.'
+  Klipper restarting...: 'Klipper 재시작 중...'
   Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.: Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.
   Sliced for {}, not {}.: '{1}이(가) 아닌 {0}용으로 슬라이싱되었습니다.'
   Slicer: '슬라이서'

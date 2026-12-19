@@ -1602,7 +1602,10 @@ void KlipperConfigEditor::send_restart_and_monitor(IMoonrakerAPI& api, RestartRe
                                                    ErrorCallback on_error, int restart_timeout_ms,
                                                    std::vector<ExpectedSetting> expected,
                                                    RestartKind restart) {
-    announce_expected_restart(api, restart_announcement_);
+    // A plain RESTART does not reset the firmware: the toast must not say so.
+    announce_expected_restart(api, restart_announcement_.empty() && restart == RestartKind::Klipper
+                                       ? std::string(TR_NOOP("Klipper restarting..."))
+                                       : restart_announcement_);
     const char* command = restart_command_name(restart);
     auto on_sent = [this, &api, recovery, on_success, on_error, restart_timeout_ms, expected,
                     command, poll_interval = restart_poll_interval_]() {

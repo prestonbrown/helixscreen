@@ -2835,6 +2835,7 @@
   <translation tag="Klipper ready" en="Klipper ready"/>
   <translation tag="Klipper reserves &apos;default&apos; for new calibrations. Choose another name." en="Klipper reserves &apos;default&apos; for new calibrations. Choose another name."/>
   <translation tag="Klipper restarting - macros activating" en="Klipper restarting - macros activating"/>
+  <translation tag="Klipper restarting..." en="Klipper restarting..."/>
   <translation tag="Klipper restarts before calibrating." en="Klipper restarts before calibrating."/>
   <translation tag="Klipper restarts, about 20 s" en="Klipper restarts, about 20 s"/>
   <translation tag="Klipper shut down" en="Klipper shut down"/>
@@ -5026,7 +5027,9 @@
   <translation tag="Sliced colors" en="Sliced colors"/>
   <translation tag="Sliced for a Different Setup" en="Sliced for a Different Setup"/>
   <translation tag="Sliced for a High Flow nozzle on T{}; the printer has a standard one." en="Sliced for a High Flow nozzle on T{}; the printer has a standard one."/>
+  <translation tag="Sliced for a High Flow nozzle; the printer has a standard one." en="Sliced for a High Flow nozzle; the printer has a standard one."/>
   <translation tag="Sliced for a standard nozzle on T{}; the printer has High Flow." en="Sliced for a standard nozzle on T{}; the printer has High Flow."/>
+  <translation tag="Sliced for a standard nozzle; the printer has High Flow." en="Sliced for a standard nozzle; the printer has High Flow."/>
   <translation tag="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm." en="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm."/>
   <translation tag="Sliced for a {:g} mm nozzle; the printer has {:g} mm." en="Sliced for a {:g} mm nozzle; the printer has {:g} mm."/>
   <translation tag="Sliced for {}, not {}." en="Sliced for {}, not {}."/>

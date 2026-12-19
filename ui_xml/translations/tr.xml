@@ -2835,6 +2835,7 @@
   <translation tag="Klipper ready" tr="Klipper hazır"/>
   <translation tag="Klipper reserves &apos;default&apos; for new calibrations. Choose another name." tr="Klipper yeni kalibrasyonlar için &apos;default&apos; adını ayırır. Başka bir ad seçin."/>
   <translation tag="Klipper restarting - macros activating" tr="Klipper yeniden başlıyor — makrolar etkinleştiriliyor"/>
+  <translation tag="Klipper restarting..." tr="Klipper yeniden başlatılıyor..."/>
   <translation tag="Klipper restarts before calibrating." tr="Klipper kalibrasyondan önce yeniden başlar."/>
   <translation tag="Klipper restarts, about 20 s" tr="Klipper yeniden başlıyor, yaklaşık 20 sn"/>
   <translation tag="Klipper shut down" tr="Klipper kapatıldı"/>
@@ -5026,7 +5027,9 @@
   <translation tag="Sliced colors" tr="Dilimlenen renkler"/>
   <translation tag="Sliced for a Different Setup" tr="Farklı bir yapılandırma için dilimlenmiş"/>
   <translation tag="Sliced for a High Flow nozzle on T{}; the printer has a standard one." tr="T{} üzerinde Yüksek Akışlı nozul için dilimlenmiş; yazıcıda standart nozul takılı."/>
+  <translation tag="Sliced for a High Flow nozzle; the printer has a standard one." tr="Yüksek Akışlı nozul için dilimlenmiş; yazıcıda standart nozul takılı."/>
   <translation tag="Sliced for a standard nozzle on T{}; the printer has High Flow." tr="T{} üzerinde standart nozul için dilimlenmiş; yazıcıda Yüksek Akışlı nozul takılı."/>
+  <translation tag="Sliced for a standard nozzle; the printer has High Flow." tr="Standart nozul için dilimlenmiş; yazıcıda Yüksek Akışlı nozul takılı."/>
   <translation tag="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm." tr="{:g} mm nozul için T{} üzerinde dilimlenmiş; yazıcıda {:g} mm nozul takılı."/>
   <translation tag="Sliced for a {:g} mm nozzle; the printer has {:g} mm." tr="{:g} mm nozul için dilimlenmiş; yazıcıda {:g} mm nozul takılı."/>
   <translation tag="Sliced for {}, not {}." tr="{} için dilimlenmiş; {} için değil."/>

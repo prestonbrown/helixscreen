@@ -468,6 +468,8 @@ std::vector<FitFinding> check_fit(const FitMachine& machine, const FitFile& file
         if (!want.empty() && !have.empty() && want != have) {
             FitFinding f = finding(FitKind::NozzleFlowMismatch, FitSeverity::Warn);
             f.tool = static_cast<int>(head.tool);
+            f.several_tools =
+                std::max(machine.nozzle_diameters.size(), machine.nozzle_volume_types.size()) > 1;
             f.file_volume_type = std::move(want);
             f.printer_volume_type = std::move(have);
             out.push_back(std::move(f));
@@ -631,13 +633,21 @@ std::string fit_finding_text(const FitFinding& f) {
         return fmt::format(fmt::runtime(lv_tr("Sliced for a {:g} mm nozzle on T{}; the printer "
                                               "has {:g} mm.")),
                            f.value, f.tool, f.limit);
-    case FitKind::NozzleFlowMismatch:
-        return fmt::format(fmt::runtime(f.file_volume_type == kVolumeHighFlow
+    case FitKind::NozzleFlowMismatch: {
+        const bool high_flow_file = f.file_volume_type == kVolumeHighFlow;
+        if (!f.several_tools) {
+            return high_flow_file ? lv_tr("Sliced for a High Flow nozzle; the printer has a "
+                                          "standard one.")
+                                  : lv_tr("Sliced for a standard nozzle; the printer has High "
+                                          "Flow.");
+        }
+        return fmt::format(fmt::runtime(high_flow_file
                                             ? lv_tr("Sliced for a High Flow nozzle on T{}; the "
                                                     "printer has a standard one.")
                                             : lv_tr("Sliced for a standard nozzle on T{}; the "
                                                     "printer has High Flow.")),
                            f.tool);
+    }
     case FitKind::PrinterModelMismatch:
         return fmt::format(fmt::runtime(lv_tr("Sliced for {}, not {}.")), f.file_model,
                            f.printer_model);

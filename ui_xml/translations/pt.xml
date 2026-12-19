@@ -2835,6 +2835,7 @@
   <translation tag="Klipper ready" pt="Klipper pronto"/>
   <translation tag="Klipper reserves &apos;default&apos; for new calibrations. Choose another name." pt="O Klipper reserva &apos;default&apos; para novas calibrações. Escolha outro nome."/>
   <translation tag="Klipper restarting - macros activating" pt="Reiniciando o Klipper - ativando macros"/>
+  <translation tag="Klipper restarting..." pt="Reiniciando o Klipper..."/>
   <translation tag="Klipper restarts before calibrating." pt="O Klipper reinicia antes de calibrar."/>
   <translation tag="Klipper restarts, about 20 s" pt="O Klipper reinicia, cerca de 20 s"/>
   <translation tag="Klipper shut down" pt="Klipper desligou"/>
@@ -5026,7 +5027,9 @@
   <translation tag="Sliced colors" pt="Cores fatiadas"/>
   <translation tag="Sliced for a Different Setup" pt="Fatiado para outra configuração"/>
   <translation tag="Sliced for a High Flow nozzle on T{}; the printer has a standard one." pt="Fatiado para um bico High Flow em T{}; a impressora tem um bico padrão."/>
+  <translation tag="Sliced for a High Flow nozzle; the printer has a standard one." pt="Fatiado para um bico High Flow; a impressora tem um bico padrão."/>
   <translation tag="Sliced for a standard nozzle on T{}; the printer has High Flow." pt="Fatiado para um bico padrão em T{}; a impressora tem High Flow."/>
+  <translation tag="Sliced for a standard nozzle; the printer has High Flow." pt="Fatiado para um bico padrão; a impressora tem High Flow."/>
   <translation tag="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm." pt="Fatiado para um bico de {:g} mm em T{}; a impressora tem {:g} mm."/>
   <translation tag="Sliced for a {:g} mm nozzle; the printer has {:g} mm." pt="Fatiado para um bico de {:g} mm; a impressora tem {:g} mm."/>
   <translation tag="Sliced for {}, not {}." pt="Fatiado para {}, não para {}."/>

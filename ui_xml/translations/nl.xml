@@ -2835,6 +2835,7 @@
   <translation tag="Klipper ready" nl="Klipper gereed"/>
   <translation tag="Klipper reserves &apos;default&apos; for new calibrations. Choose another name." nl="Klipper reserveert &apos;default&apos; voor nieuwe kalibraties. Kies een andere naam."/>
   <translation tag="Klipper restarting - macros activating" nl="Klipper herstart - macro&apos;s worden geactiveerd"/>
+  <translation tag="Klipper restarting..." nl="Klipper herstart..."/>
   <translation tag="Klipper restarts before calibrating." nl="Klipper herstart voor het kalibreren."/>
   <translation tag="Klipper restarts, about 20 s" nl="Klipper herstart, ongeveer 20 s"/>
   <translation tag="Klipper shut down" nl="Klipper uitgeschakeld"/>
@@ -5026,7 +5027,9 @@
   <translation tag="Sliced colors" nl="Geslicede kleuren"/>
   <translation tag="Sliced for a Different Setup" nl="Geslicet voor andere opstelling"/>
   <translation tag="Sliced for a High Flow nozzle on T{}; the printer has a standard one." nl="Geslicet voor een High Flow-nozzle op T{}; de printer heeft een standaard nozzle."/>
+  <translation tag="Sliced for a High Flow nozzle; the printer has a standard one." nl="Geslicet voor een High Flow-nozzle; de printer heeft een standaard nozzle."/>
   <translation tag="Sliced for a standard nozzle on T{}; the printer has High Flow." nl="Geslicet voor een standaard nozzle op T{}; de printer heeft High Flow."/>
+  <translation tag="Sliced for a standard nozzle; the printer has High Flow." nl="Geslicet voor een standaard nozzle; de printer heeft High Flow."/>
   <translation tag="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm." nl="Geslicet voor een {:g} mm-nozzle op T{}; de printer heeft {:g} mm."/>
   <translation tag="Sliced for a {:g} mm nozzle; the printer has {:g} mm." nl="Geslicet voor een {:g} mm-nozzle; de printer heeft {:g} mm."/>
   <translation tag="Sliced for {}, not {}." nl="Geslicet voor {}, niet {}."/>

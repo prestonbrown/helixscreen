@@ -2835,6 +2835,7 @@
   <translation tag="Klipper ready" it="Klipper pronto"/>
   <translation tag="Klipper reserves &apos;default&apos; for new calibrations. Choose another name." it="Klipper riserva &apos;default&apos; alle nuove calibrazioni. Scegli un altro nome."/>
   <translation tag="Klipper restarting - macros activating" it="Riavvio di Klipper - attivazione delle macro"/>
+  <translation tag="Klipper restarting..." it="Riavvio di Klipper..."/>
   <translation tag="Klipper restarts before calibrating." it="Klipper si riavvia prima della calibrazione."/>
   <translation tag="Klipper restarts, about 20 s" it="Klipper si riavvia, circa 20 s"/>
   <translation tag="Klipper shut down" it="Klipper arrestato"/>
@@ -5026,7 +5027,9 @@
   <translation tag="Sliced colors" it="Colori sezionati"/>
   <translation tag="Sliced for a Different Setup" it="Preparato per un&apos;altra configurazione"/>
   <translation tag="Sliced for a High Flow nozzle on T{}; the printer has a standard one." it="Elaborato per un ugello High Flow su T{}; la stampante ha un ugello standard."/>
+  <translation tag="Sliced for a High Flow nozzle; the printer has a standard one." it="Elaborato per un ugello High Flow; la stampante ha un ugello standard."/>
   <translation tag="Sliced for a standard nozzle on T{}; the printer has High Flow." it="Elaborato per un ugello standard su T{}; la stampante ha High Flow."/>
+  <translation tag="Sliced for a standard nozzle; the printer has High Flow." it="Elaborato per un ugello standard; la stampante ha High Flow."/>
   <translation tag="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm." it="Preparato per un ugello da {:g} mm su T{}; la stampante ha {:g} mm."/>
   <translation tag="Sliced for a {:g} mm nozzle; the printer has {:g} mm." it="Preparato per un ugello da {:g} mm; la stampante ha {:g} mm."/>
   <translation tag="Sliced for {}, not {}." it="Preparato per {}, non per {}."/>

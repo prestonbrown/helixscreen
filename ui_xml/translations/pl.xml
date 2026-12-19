@@ -2895,6 +2895,7 @@
   <translation tag="Klipper ready" pl="Klipper gotowy"/>
   <translation tag="Klipper reserves &apos;default&apos; for new calibrations. Choose another name." pl="Klipper rezerwuje nazwę „default” dla nowych kalibracji. Wybierz inną nazwę."/>
   <translation tag="Klipper restarting - macros activating" pl="Restart Klippera - aktywacja makr"/>
+  <translation tag="Klipper restarting..." pl="Restart Klippera..."/>
   <translation tag="Klipper restarts before calibrating." pl="Klipper zrestartuje się przed kalibracją."/>
   <translation tag="Klipper restarts, about 20 s" pl="Klipper się restartuje, ok. 20 s"/>
   <translation tag="Klipper shut down" pl="Klipper wyłączony"/>
@@ -5098,7 +5099,9 @@
   <translation tag="Sliced colors" pl="Kolory z slicera"/>
   <translation tag="Sliced for a Different Setup" pl="Pokrojony dla innej konfiguracji"/>
   <translation tag="Sliced for a High Flow nozzle on T{}; the printer has a standard one." pl="Pokrojony dla dyszy High Flow na T{}; drukarka ma standardową."/>
+  <translation tag="Sliced for a High Flow nozzle; the printer has a standard one." pl="Pokrojony dla dyszy High Flow; drukarka ma standardową."/>
   <translation tag="Sliced for a standard nozzle on T{}; the printer has High Flow." pl="Pokrojony dla standardowej dyszy na T{}; drukarka ma High Flow."/>
+  <translation tag="Sliced for a standard nozzle; the printer has High Flow." pl="Pokrojony dla standardowej dyszy; drukarka ma High Flow."/>
   <translation tag="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm." pl="Pokrojony dla dyszy {:g} mm na T{}; drukarka ma {:g} mm."/>
   <translation tag="Sliced for a {:g} mm nozzle; the printer has {:g} mm." pl="Pokrojony dla dyszy {:g} mm; drukarka ma {:g} mm."/>
   <translation tag="Sliced for {}, not {}." pl="Pokrojony dla {}, nie {}."/>

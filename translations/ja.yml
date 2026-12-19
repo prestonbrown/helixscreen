@@ -5187,6 +5187,9 @@ translations:
   Sliced for a Different Setup: '別の構成用にスライスされています'
   Sliced for a High Flow nozzle on T{}; the printer has a standard one.: 'T{}のHigh Flowノズル用にスライスされています。プリンターにはスタンダードノズルが付いています。'
   Sliced for a standard nozzle on T{}; the printer has High Flow.: 'T{}のスタンダードノズル用にスライスされています。プリンターにはHigh Flowノズルが付いています。'
+  Sliced for a High Flow nozzle; the printer has a standard one.: 'High Flowノズル用にスライスされています。プリンターにはスタンダードノズルが付いています。'
+  Sliced for a standard nozzle; the printer has High Flow.: 'スタンダードノズル用にスライスされています。プリンターにはHigh Flowノズルが付いています。'
+  Klipper restarting...: 'Klipper再起動中...'
   Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.: '{:g} mmノズル（T{}）用にスライスされています。プリンターは{:g} mmです。'
   Sliced for {}, not {}.: '{}用にスライスされています。{}用ではありません。'
   Slicer: スライサー

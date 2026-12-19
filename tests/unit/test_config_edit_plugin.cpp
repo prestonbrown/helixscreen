@@ -472,6 +472,17 @@ TEST_CASE_METHOD(LVGLTestFixture, "safe_multi_edit writes through the plugin whe
     CHECK(client.params_of("server.files.copy").empty());
 }
 
+namespace {
+
+int g_expected_restarts = 0;
+std::string g_expected_restart_text;
+void count_expected_restart(const UiRequest& request) {
+    ++g_expected_restarts;
+    g_expected_restart_text = request.text;
+}
+
+} // namespace
+
 TEST_CASE_METHOD(LVGLTestFixture,
                  "safe_multi_edit sends the restart it is asked for, FIRMWARE_RESTART by default",
                  "[plugin_config_edit][config][editor][restart_kind]") {
@@ -487,11 +498,25 @@ TEST_CASE_METHOD(LVGLTestFixture,
     MoonrakerClientTestAccess::force_connection_state(client, ConnectionState::CONNECTED);
     client.config_reply = read_result("input_shaper", {{"shaper_freq_x", option("40")}});
 
+    g_expected_restarts = 0;
+    g_expected_restart_text.clear();
+    auto* previous_handler =
+        set_ui_request_handler(UiRequestKind::ExpectKlippyRestart, &count_expected_restart);
+
     KlipperConfigEditor editor;
     editor.set_feature_state_source([route]() { return route; });
     EditorRun run;
     run_multi_edit(*this, editor, api, "input_shaper",
                    {{ConfigEdit::Type::ADD_KEY, "shaper_freq_x", "41.6"}}, run, 300, kind);
+    set_ui_request_handler(UiRequestKind::ExpectKlippyRestart, previous_handler);
+
+    // The toast names the restart that is sent; with none sent there is none.
+    CHECK(g_expected_restarts == (kind == RestartKind::None ? 0 : 1));
+    if (kind == RestartKind::Klipper) {
+        CHECK(g_expected_restart_text == "Klipper restarting...");
+    } else {
+        CHECK(g_expected_restart_text.empty());
+    }
 
     CHECK(run.error.empty());
     REQUIRE(run.succeeded);
@@ -639,14 +664,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     PrinterStateTestAccess::reset(ps);
 }
 
-namespace {
-
-int g_expected_restarts = 0;
-void count_expected_restart(const UiRequest&) {
-    ++g_expected_restarts;
-}
-
-} // namespace
+namespace {} // namespace
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "a print that starts after the write refuses the restart, puts the edit back and "

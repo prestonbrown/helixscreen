@@ -2835,6 +2835,7 @@
   <translation tag="Klipper ready" ko="Klipper 준비됨"/>
   <translation tag="Klipper reserves &apos;default&apos; for new calibrations. Choose another name." ko="Klipper에서는 새 보정용으로 &apos;default&apos; 이름을 예약해 두고 있습니다. 다른 이름을 선택하세요."/>
   <translation tag="Klipper restarting - macros activating" ko="Klipper 재시작 중 - 매크로 활성화 중"/>
+  <translation tag="Klipper restarting..." ko="Klipper 재시작 중..."/>
   <translation tag="Klipper restarts before calibrating." ko="보정 전에 Klipper가 재시작됩니다."/>
   <translation tag="Klipper restarts, about 20 s" ko="Klipper 재시작 중, 약 20초 소요"/>
   <translation tag="Klipper shut down" ko="Klipper 셧다운됨"/>
@@ -5026,7 +5027,9 @@
   <translation tag="Sliced colors" ko="슬라이싱된 색상"/>
   <translation tag="Sliced for a Different Setup" ko="다른 하드웨어 구성용으로 슬라이싱됨"/>
   <translation tag="Sliced for a High Flow nozzle on T{}; the printer has a standard one." ko="T{}의 고유량(High Flow) 노즐용으로 슬라이싱되었으나 프린터에는 표준 노즐이 장착되어 있습니다."/>
+  <translation tag="Sliced for a High Flow nozzle; the printer has a standard one." ko="고유량(High Flow) 노즐용으로 슬라이싱되었으나 프린터에는 표준 노즐이 장착되어 있습니다."/>
   <translation tag="Sliced for a standard nozzle on T{}; the printer has High Flow." ko="T{}의 표준 노즐용으로 슬라이싱되었으나 프린터에는 고유량(High Flow) 노즐이 장착되어 있습니다."/>
+  <translation tag="Sliced for a standard nozzle; the printer has High Flow." ko="표준 노즐용으로 슬라이싱되었으나 프린터에는 고유량(High Flow) 노즐이 장착되어 있습니다."/>
   <translation tag="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm." ko="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm."/>
   <translation tag="Sliced for a {:g} mm nozzle; the printer has {:g} mm." ko="{:g} mm 노즐용으로 슬라이싱되었으나 프린터는 {:g} mm입니다."/>
   <translation tag="Sliced for {}, not {}." ko="{1}이(가) 아닌 {0}용으로 슬라이싱되었습니다."/>

@@ -5281,6 +5281,9 @@ translations:
   Sliced for a Different Setup: Geslicet voor andere opstelling
   Sliced for a High Flow nozzle on T{}; the printer has a standard one.: Geslicet voor een High Flow-nozzle op T{}; de printer heeft een standaard nozzle.
   Sliced for a standard nozzle on T{}; the printer has High Flow.: Geslicet voor een standaard nozzle op T{}; de printer heeft High Flow.
+  Sliced for a High Flow nozzle; the printer has a standard one.: 'Geslicet voor een High Flow-nozzle; de printer heeft een standaard nozzle.'
+  Sliced for a standard nozzle; the printer has High Flow.: 'Geslicet voor een standaard nozzle; de printer heeft High Flow.'
+  Klipper restarting...: 'Klipper herstart...'
   Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.: Geslicet voor een {:g} mm-nozzle op T{}; de printer heeft {:g} mm.
   Sliced for {}, not {}.: Geslicet voor {}, niet {}.
   Slicer: Slicer
