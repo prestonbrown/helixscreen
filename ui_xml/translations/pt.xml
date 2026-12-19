@@ -113,6 +113,7 @@
   <translation tag="1 hour ago" pt="há 1 hora"/>
   <translation tag="1 layer" pt="1 camada"/>
   <translation tag="1 line in helixscreen.env was ignored" pt="1 linha do helixscreen.env foi ignorada"/>
+  <translation tag="1 local spool is not in Spoolman yet" pt="1 carretel local ainda não está no Spoolman"/>
   <translation tag="1 min" pt="1 min"/>
   <translation tag="1 min ago" pt="há 1 min"/>
   <translation tag="1 minute" pt="1 minuto"/>
@@ -272,6 +273,8 @@
   <translation tag="A sheet of printer paper" pt="Uma folha de papel de impressora"/>
   <translation tag="A shell on the machine running this screen" pt="Um shell na máquina que executa esta tela"/>
   <translation tag="A spool may be tangled or the drive gear is jammed" pt="Um carretel pode estar embaraçado ou a engrenagem de tração travada"/>
+  <translation tag="A spool needs a color." pt="Um carretel precisa de uma cor."/>
+  <translation tag="A spool needs a material." pt="Um carretel precisa de um material."/>
   <translation tag="A spool&apos;s own price in Spoolman is used when it has one. These prices cover every other spool." pt="O preço próprio de um carretel no Spoolman é usado quando ele tem um. Estes preços valem para qualquer outro carretel."/>
   <translation tag="A steady hum at {:.0f} Hz sits on the belts&apos; note (a fan?). Turn fans off for the clearest reading." pt="Um zumbido constante em {:.0f} Hz coincide com a nota das correias (um ventilador?). Desligue os ventiladores para uma leitura mais clara."/>
   <translation tag="A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen." pt="Um sistema que alimenta vários filamentos ao cabeçote, mostrado com o número de slots. Gerencie os slots na tela do sistema de filamento."/>
@@ -1347,17 +1350,22 @@
   <translation tag="Cooling the nozzle to standby while you check the print" pt="Resfriando o bico para espera enquanto você confere a impressão"/>
   <translation tag="Cooling without a fan; this takes longer." pt="Resfriando sem ventoinha; isso leva mais tempo."/>
   <translation tag="Cooling {}..." pt="Resfriando {}..."/>
+  <translation tag="Copied 1 spool to Spoolman" pt="1 carretel copiado para o Spoolman"/>
   <translation tag="Copied to clipboard!" pt="Copiado para a área de transferência!"/>
+  <translation tag="Copied {} spools to Spoolman" pt="{} carretéis copiados para o Spoolman"/>
   <translation tag="Copy" pt="Copiar"/>
   <translation tag="Copy Command" pt="Copiar Comando"/>
   <translation tag="Copy Layout From Printer?" pt="Copiar o layout da impressora?"/>
   <translation tag="Copy failed - use SSH manually" pt="Falha ao copiar - use SSH manualmente"/>
   <translation tag="Copy it into this filament&apos;s slicer profile. The printer keeps nothing." pt="Copie-o para o perfil do fatiador deste filamento. A impressora não guarda nada."/>
   <translation tag="Copy layout from printer" pt="Copiar layout da impressora"/>
+  <translation tag="Copy local spools to Spoolman" pt="Copiar carretéis locais para o Spoolman"/>
+  <translation tag="Copy local spools?" pt="Copiar carretéis locais?"/>
   <translation tag="Copy the pin name from the board&apos;s sample configuration, then restart Klipper." pt="Copie o nome do pino da configuração de exemplo da placa e reinicie o Klipper."/>
   <translation tag="Copying from USB" pt="Copiando do USB"/>
   <translation tag="Copying from USB stopped responding" pt="A cópia do USB parou de responder"/>
   <translation tag="Copying from USB..." pt="Copiando do USB..."/>
+  <translation tag="Copying {} of {}" pt="Copiando {} de {}"/>
   <translation tag="Corner roundness" pt="Arredondamento dos cantos"/>
   <translation tag="Corners differ by {} mm" pt="Os cantos diferem {} mm"/>
   <translation tag="Correct and Reprint" pt="Corrigir e reimprimir"/>
@@ -1418,6 +1426,9 @@
   <translation tag="Could not turn the heaters off" pt="Não foi possível desligar os aquecedores"/>
   <translation tag="Could not update filaments" pt="Não foi possível atualizar os filamentos"/>
   <translation tag="Could not verify Spoolman status. Moonraker may still be restarting." pt="Não foi possível verificar o status do Spoolman. O Moonraker pode ainda estar reiniciando."/>
+  <translation tag="Couldn&apos;t add the spool." pt="Não foi possível adicionar o carretel."/>
+  <translation tag="Couldn&apos;t add the spool. Nothing changed on this printer." pt="Não foi possível adicionar o carretel. Nada mudou nesta impressora."/>
+  <translation tag="Couldn&apos;t archive the spool" pt="Não foi possível arquivar o carretel"/>
   <translation tag="Couldn&apos;t archive the spool in Spoolman" pt="Não foi possível arquivar o carretel no Spoolman"/>
   <translation tag="Couldn&apos;t assign the tool" pt="Não foi possível atribuir a ferramenta"/>
   <translation tag="Couldn&apos;t clear the printer&apos;s gate map" pt="Não foi possível limpar o mapa de gates da impressora"/>
@@ -1427,8 +1438,10 @@
   <translation tag="Couldn&apos;t reach the release server, so v%s can&apos;t be verified or installed here." pt="Não foi possível acessar o servidor de versões, então a v%s não pode ser verificada nem instalada aqui."/>
   <translation tag="Couldn&apos;t save the material name" pt="Não foi possível salvar o nome do material"/>
   <translation tag="Couldn&apos;t save the printer&apos;s gate map" pt="Não foi possível salvar o mapa de gates da impressora"/>
+  <translation tag="Couldn&apos;t save the spool. Nothing changed on this printer." pt="Não foi possível salvar o carretel. Nada mudou nesta impressora."/>
   <translation tag="Couldn&apos;t save to Spoolman. Nothing changed on this printer." pt="Não foi possível salvar no Spoolman. Nada foi alterado nesta impressora."/>
   <translation tag="Couldn&apos;t set the backup" pt="Não foi possível definir a reserva"/>
+  <translation tag="Couldn&apos;t start the copy to Spoolman" pt="Não foi possível iniciar a cópia para o Spoolman"/>
   <translation tag="Country: {}" pt="País: {}"/>
   <translation tag="Cover open" pt="Tampa aberta"/>
   <translation tag="Crash Report" pt="Relatório de Falha"/>
@@ -1821,6 +1834,7 @@
   <translation tag="Every browser needs a new code to control this screen" pt="Cada navegador precisará de um novo código para controlar esta tela"/>
   <translation tag="Every browser that can control this screen will need the new pairing code." pt="Cada navegador que pode controlar esta tela precisará do novo código de pareamento."/>
   <translation tag="Every extruder&apos;s temperature at once" pt="A temperatura de todos os extrusores"/>
+  <translation tag="Every local spool is added to Spoolman, and lanes that hold one switch to its Spoolman spool. Each local spool is archived once it is copied." pt="Cada carretel local é adicionado ao Spoolman, e as lanes que têm um passam a usar o carretel dele no Spoolman. Cada carretel local é arquivado depois de copiado."/>
   <translation tag="Every object is set to skip, so there is nothing to print" pt="Todos os objetos estão marcados para pular, não há nada para imprimir"/>
   <translation tag="Every screen and setting explained" pt="Cada tela e configuração explicada"/>
   <translation tag="Every tool is picked up and parked in turn. The head ends empty. This takes a few minutes." pt="Cada ferramenta é pega e estacionada por vez. O cabeçote termina vazio. Isso leva alguns minutos."/>
@@ -2846,6 +2860,7 @@
   <translation tag="LOAD CELLS" pt="CÉLULAS DE CARGA"/>
   <translation tag="LOADED" pt="CARREGADO"/>
   <translation tag="LOADING HEALTH" pt="QUALIDADE DE CARREGAMENTO"/>
+  <translation tag="LOCAL SPOOLS" pt="CARRETÉIS LOCAIS"/>
   <translation tag="LOCKED" pt="BLOQUEADO"/>
   <translation tag="LOT-2024-001" pt="LOT-2024-001"/>
   <translation tag="LOUD" pt="BARULHENTO"/>
@@ -5075,6 +5090,7 @@
   <translation tag="Spool created successfully" pt="Bobina criada com sucesso"/>
   <translation tag="Spool deleted" pt="Carretel excluído"/>
   <translation tag="Spool detected: {}" pt="Carretel detectado: {}"/>
+  <translation tag="Spool is empty, archive it" pt="O carretel está vazio, arquivá-lo"/>
   <translation tag="Spool is empty, archive it in Spoolman" pt="O carretel está vazio, arquivá-lo no Spoolman"/>
   <translation tag="Spool menu" pt="Menu do carretel"/>
   <translation tag="Spool motor" pt="Motor da bobina"/>
@@ -5399,6 +5415,7 @@
   <translation tag="That setting cannot be changed while a print is running" pt="Essa configuração não pode ser alterada durante uma impressão"/>
   <translation tag="That size is already set" pt="Esse tamanho já está definido"/>
   <translation tag="That slot cannot stand in for this one" pt="Esse slot não pode substituir este"/>
+  <translation tag="That spool is no longer in the registry." pt="Esse carretel não está mais no registro."/>
   <translation tag="That tool is already loaded" pt="Essa ferramenta já está carregada"/>
   <translation tag="That toolhead can no longer take over the print" pt="Esse cabeçote não pode mais continuar a impressão"/>
   <translation tag="That turn didn&apos;t register yet. Loosen {0} a little more." pt="Esse giro ainda não apareceu. Afrouxe {0} um pouco mais."/>
@@ -5491,6 +5508,8 @@
   <translation tag="The controller board could not keep up with the step rate it was asked for, usually because high microsteps meet a high speed, or the host stalled." pt="A placa controladora não conseguiu acompanhar a taxa de passos pedida, geralmente porque micropassos altos se somam a uma velocidade alta, ou o host travou."/>
   <translation tag="The controller boards Klipper runs on. See their load in the system settings." pt="As placas controladoras em que o Klipper roda. Veja a carga delas nas configurações do sistema."/>
   <translation tag="The cooling strokes run in the blue band. It belongs inside the heatsink." pt="Os cursos de resfriamento ocorrem na faixa azul. Ela deve ficar dentro do dissipador."/>
+  <translation tag="The copy did not finish" pt="A cópia não terminou"/>
+  <translation tag="The copy did not finish: {}" pt="A cópia não terminou: {}"/>
   <translation tag="The corners, from above and the side. Measure up from the plate." pt="Os cantos, vistos de cima e de lado. Meça para cima a partir da mesa."/>
   <translation tag="The curve draws in as the axis sweeps" pt="A curva é desenhada durante a varredura do eixo"/>
   <translation tag="The cutter blade didn&apos;t return — check for filament wrapped around the cutting mechanism" pt="A lâmina não retornou. Verifique se há filamento enrolado no mecanismo de corte"/>
@@ -5902,6 +5921,7 @@
   <translation tag="This display is too slow to listen to belts live: one pluck takes {:.0f} ms here, and it has {:.0f} ms." pt="Esta tela é lenta demais para ouvir as correias ao vivo: um dedilhado leva aqui {:.0f} ms, e há {:.0f} ms disponíveis."/>
   <translation tag="This doesn&apos;t match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?" pt="Isto não corresponde ao carretel do Spoolman vinculado. Adicionar como um novo carretel ou atualizar o vinculado para corresponder?"/>
   <translation tag="This doesn&apos;t match the linked Spoolman spool. Update it in Spoolman, or unlink and keep it on this slot?" pt="Não corresponde ao carrete vinculado do Spoolman. Atualizar no Spoolman ou desvincular e manter neste slot?"/>
+  <translation tag="This doesn&apos;t match the linked spool. Update it, or unlink and keep it on this slot?" pt="Não corresponde ao carretel vinculado. Atualizá-lo ou desvinculá-lo e mantê-lo neste slot?"/>
   <translation tag="This dryer cannot change a running cycle. It stops, then starts again at {} for {} h." pt="Este secador não pode alterar um ciclo em andamento. Ele para e começa de novo a {} por {} h."/>
   <translation tag="This dryer cannot run while filament from the unit is loaded" pt="Este secador não pode funcionar enquanto houver filamento da unidade carregado"/>
   <translation tag="This extruder runs the nonlinear model, so the tower sweeps its linear advance, not a classic K." pt="Este extrusor usa o modelo não linear, então a torre varia o seu linear advance, não um K clássico."/>
@@ -6344,6 +6364,7 @@
   <translation tag="Update in Spoolman" pt="Atualizar no Spoolman"/>
   <translation tag="Update installed!" pt="Atualização instalada!"/>
   <translation tag="Update printer software and firmware" pt="Atualize o software e o firmware da impressora"/>
+  <translation tag="Update spool" pt="Atualizar carretel"/>
   <translation tag="Update the HelixPrint plugin to 1.5.0 to hide old PRINT_START calls." pt="Atualize o plugin HelixPrint para 1.5.0 para ocultar as chamadas antigas do PRINT_START."/>
   <translation tag="Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}." pt="Atualizar também o modelo do aquecedor INDX? {} agora contém {}: densidade {:.2f}, capacidade térmica {:.2f}."/>
   <translation tag="Update the helper macros to save per material." pt="Atualize as macros de ajuda para salvar por material."/>
@@ -7061,6 +7082,7 @@
   <translation tag="{} lines in helixscreen.env were ignored" pt="{} linhas do helixscreen.env foram ignoradas"/>
   <translation tag="{} linked to Spoolman spool #{} from its tag" pt="Vinculação de {} ao carretel #{} do Spoolman pela etiqueta"/>
   <translation tag="{} loads" pt="{} carregamentos"/>
+  <translation tag="{} local spools are not in Spoolman yet" pt="{} carretéis locais ainda não estão no Spoolman"/>
   <translation tag="{} m" pt="{} m"/>
   <translation tag="{} macro not configured" pt="Macro {} não configurado"/>
   <translation tag="{} maintenance tasks are due" pt="{} tarefas de manutenção pendentes"/>

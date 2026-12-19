@@ -113,6 +113,7 @@
   <translation tag="1 hour ago" zh="1小时前"/>
   <translation tag="1 layer" zh="1 层"/>
   <translation tag="1 line in helixscreen.env was ignored" zh="helixscreen.env 中有 1 行被忽略"/>
+  <translation tag="1 local spool is not in Spoolman yet" zh="有 1 个本地料盘尚未在 Spoolman 中"/>
   <translation tag="1 min" zh="1分钟"/>
   <translation tag="1 min ago" zh="1分钟前"/>
   <translation tag="1 minute" zh="1 分钟"/>
@@ -272,6 +273,8 @@
   <translation tag="A sheet of printer paper" zh="一张打印纸"/>
   <translation tag="A shell on the machine running this screen" zh="运行此屏幕的机器上的 Shell"/>
   <translation tag="A spool may be tangled or the drive gear is jammed" zh="料盘可能缠绕，或驱动齿轮卡住"/>
+  <translation tag="A spool needs a color." zh="料盘需要指定颜色。"/>
+  <translation tag="A spool needs a material." zh="料盘需要指定材料。"/>
   <translation tag="A spool&apos;s own price in Spoolman is used when it has one. These prices cover every other spool." zh="Spoolman 中的料盘有自己的价格时使用该价格。其他料盘使用这些价格。"/>
   <translation tag="A steady hum at {:.0f} Hz sits on the belts&apos; note (a fan?). Turn fans off for the clearest reading." zh="{:.0f} Hz 的持续嗡鸣与皮带的音调重合（风扇？）。关闭风扇可获得最清晰的读数。"/>
   <translation tag="A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen." zh="向工具头供应多种耗材的系统,显示槽位数量。在耗材系统界面管理槽位。"/>
@@ -1347,17 +1350,22 @@
   <translation tag="Cooling the nozzle to standby while you check the print" zh="检查打印件期间，喷嘴正降温至待机温度"/>
   <translation tag="Cooling without a fan; this takes longer." zh="无风扇冷却,耗时更长。"/>
   <translation tag="Cooling {}..." zh="正在冷却{}..."/>
+  <translation tag="Copied 1 spool to Spoolman" zh="已将 1 个料盘复制到 Spoolman"/>
   <translation tag="Copied to clipboard!" zh="已复制到剪贴板！"/>
+  <translation tag="Copied {} spools to Spoolman" zh="已将 {} 个料盘复制到 Spoolman"/>
   <translation tag="Copy" zh="复制"/>
   <translation tag="Copy Command" zh="复制命令"/>
   <translation tag="Copy Layout From Printer?" zh="从打印机复制布局？"/>
   <translation tag="Copy failed - use SSH manually" zh="复制失败 - 请手动使用 SSH"/>
   <translation tag="Copy it into this filament&apos;s slicer profile. The printer keeps nothing." zh="请把它复制到该耗材的切片软件配置中。打印机不会保存任何内容。"/>
   <translation tag="Copy layout from printer" zh="从打印机复制布局"/>
+  <translation tag="Copy local spools to Spoolman" zh="将本地料盘复制到 Spoolman"/>
+  <translation tag="Copy local spools?" zh="复制本地料盘？"/>
   <translation tag="Copy the pin name from the board&apos;s sample configuration, then restart Klipper." zh="请从主板的示例配置中复制引脚名称，然后重启 Klipper。"/>
   <translation tag="Copying from USB" zh="正在从 USB 复制"/>
   <translation tag="Copying from USB stopped responding" zh="从 USB 复制已停止响应"/>
   <translation tag="Copying from USB..." zh="正在从 USB 复制..."/>
+  <translation tag="Copying {} of {}" zh="正在复制 {} / {}"/>
   <translation tag="Corner roundness" zh="圆角程度"/>
   <translation tag="Corners differ by {} mm" zh="四角相差 {} mm"/>
   <translation tag="Correct and Reprint" zh="修正并重新打印"/>
@@ -1418,6 +1426,9 @@
   <translation tag="Could not turn the heaters off" zh="无法关闭加热"/>
   <translation tag="Could not update filaments" zh="无法更新耗材"/>
   <translation tag="Could not verify Spoolman status. Moonraker may still be restarting." zh="无法验证 Spoolman 状态。Moonraker 可能仍在重启中。"/>
+  <translation tag="Couldn&apos;t add the spool." zh="无法添加料盘。"/>
+  <translation tag="Couldn&apos;t add the spool. Nothing changed on this printer." zh="无法添加料盘。此打印机未发生任何更改。"/>
+  <translation tag="Couldn&apos;t archive the spool" zh="无法归档料盘"/>
   <translation tag="Couldn&apos;t archive the spool in Spoolman" zh="无法在 Spoolman 中归档料盘"/>
   <translation tag="Couldn&apos;t assign the tool" zh="无法分配工具"/>
   <translation tag="Couldn&apos;t clear the printer&apos;s gate map" zh="无法清空打印机的通道映射"/>
@@ -1427,8 +1438,10 @@
   <translation tag="Couldn&apos;t reach the release server, so v%s can&apos;t be verified or installed here." zh="无法连接发布服务器，因此无法在此验证或安装 v%s。"/>
   <translation tag="Couldn&apos;t save the material name" zh="无法保存材料名称"/>
   <translation tag="Couldn&apos;t save the printer&apos;s gate map" zh="无法保存打印机的通道映射"/>
+  <translation tag="Couldn&apos;t save the spool. Nothing changed on this printer." zh="无法保存料盘。此打印机未发生任何更改。"/>
   <translation tag="Couldn&apos;t save to Spoolman. Nothing changed on this printer." zh="无法保存到 Spoolman。此打印机上未做任何更改。"/>
   <translation tag="Couldn&apos;t set the backup" zh="无法设置备用"/>
+  <translation tag="Couldn&apos;t start the copy to Spoolman" zh="无法开始复制到 Spoolman"/>
   <translation tag="Country: {}" zh="地区：{}"/>
   <translation tag="Cover open" zh="盖子未关闭"/>
   <translation tag="Crash Report" zh="崩溃报告"/>
@@ -1821,6 +1834,7 @@
   <translation tag="Every browser needs a new code to control this screen" zh="每个浏览器都需要新代码才能控制此屏幕"/>
   <translation tag="Every browser that can control this screen will need the new pairing code." zh="所有可以控制此屏幕的浏览器都需要新的配对码。"/>
   <translation tag="Every extruder&apos;s temperature at once" zh="同时查看所有挤出机温度"/>
+  <translation tag="Every local spool is added to Spoolman, and lanes that hold one switch to its Spoolman spool. Each local spool is archived once it is copied." zh="每个本地料盘都会添加到 Spoolman，使用本地料盘的耗材通道会切换到其 Spoolman 料盘。复制后的本地料盘会被归档。"/>
   <translation tag="Every object is set to skip, so there is nothing to print" zh="所有对象都已设为跳过，没有可打印的内容"/>
   <translation tag="Every screen and setting explained" zh="每个界面和设置的说明"/>
   <translation tag="Every tool is picked up and parked in turn. The head ends empty. This takes a few minutes." zh="每个工具依次被装上并停放。结束时打印头为空。这需要几分钟。"/>
@@ -2846,6 +2860,7 @@
   <translation tag="LOAD CELLS" zh="称重传感器"/>
   <translation tag="LOADED" zh="已加载"/>
   <translation tag="LOADING HEALTH" zh="加载质量"/>
+  <translation tag="LOCAL SPOOLS" zh="本地料盘"/>
   <translation tag="LOCKED" zh="已锁定"/>
   <translation tag="LOT-2024-001" zh="LOT-2024-001"/>
   <translation tag="LOUD" zh="噪音大"/>
@@ -5075,6 +5090,7 @@
   <translation tag="Spool created successfully" zh="料盘创建成功"/>
   <translation tag="Spool deleted" zh="料盘已删除"/>
   <translation tag="Spool detected: {}" zh="检测到料盘：{}"/>
+  <translation tag="Spool is empty, archive it" zh="料盘已空，归档"/>
   <translation tag="Spool is empty, archive it in Spoolman" zh="料盘已空，在 Spoolman 中归档"/>
   <translation tag="Spool menu" zh="料盘操作"/>
   <translation tag="Spool motor" zh="料盘电机"/>
@@ -5399,6 +5415,7 @@
   <translation tag="That setting cannot be changed while a print is running" zh="打印进行中无法更改该设置"/>
   <translation tag="That size is already set" zh="该尺寸已设置"/>
   <translation tag="That slot cannot stand in for this one" zh="该槽位无法替代当前槽位"/>
+  <translation tag="That spool is no longer in the registry." zh="该料盘已不在注册表中。"/>
   <translation tag="That tool is already loaded" zh="该工具已加载耗材"/>
   <translation tag="That toolhead can no longer take over the print" zh="该工具头已无法接替此次打印"/>
   <translation tag="That turn didn&apos;t register yet. Loosen {0} a little more." zh="这次转动还没有体现出来。请将 {0} 再放松一点。"/>
@@ -5491,6 +5508,8 @@
   <translation tag="The controller board could not keep up with the step rate it was asked for, usually because high microsteps meet a high speed, or the host stalled." zh="控制板跟不上所要求的步进速率，通常是高细分配合高速度，或主机卡顿。"/>
   <translation tag="The controller boards Klipper runs on. See their load in the system settings." zh="运行 Klipper 的控制板。在系统设置中查看其负载。"/>
   <translation tag="The cooling strokes run in the blue band. It belongs inside the heatsink." zh="冷却行程在蓝色区间内进行，该区间应位于散热器内部。"/>
+  <translation tag="The copy did not finish" zh="复制未完成"/>
+  <translation tag="The copy did not finish: {}" zh="复制未完成：{}"/>
   <translation tag="The corners, from above and the side. Measure up from the plate." zh="从上方和侧面观察拐角。从热床向上测量。"/>
   <translation tag="The curve draws in as the axis sweeps" zh="曲线随轴扫描绘制"/>
   <translation tag="The cutter blade didn&apos;t return — check for filament wrapped around the cutting mechanism" zh="切刀未复位。请检查切刀机构上是否缠绕耗材"/>
@@ -5902,6 +5921,7 @@
   <translation tag="This display is too slow to listen to belts live: one pluck takes {:.0f} ms here, and it has {:.0f} ms." zh="此屏幕太慢，无法实时聆听皮带：这里一次拨弦需要 {:.0f} ms，而可用时间为 {:.0f} ms。"/>
   <translation tag="This doesn&apos;t match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?" zh="这与关联的 Spoolman 料盘不匹配。是否添加为新料盘，或更新关联料盘以匹配？"/>
   <translation tag="This doesn&apos;t match the linked Spoolman spool. Update it in Spoolman, or unlink and keep it on this slot?" zh="与关联的 Spoolman 料盘不匹配。在 Spoolman 中更新，还是取消关联并保留在此料位？"/>
+  <translation tag="This doesn&apos;t match the linked spool. Update it, or unlink and keep it on this slot?" zh="与关联的料盘不匹配。是更新它，还是取消关联并保留在此料位？"/>
   <translation tag="This dryer cannot change a running cycle. It stops, then starts again at {} for {} h." zh="此烘干器无法更改正在运行的周期。它会停止，然后以 {} 重新开始 {} 小时。"/>
   <translation tag="This dryer cannot run while filament from the unit is loaded" zh="此单元的耗材处于装载状态时，烘干机无法运行"/>
   <translation tag="This extruder runs the nonlinear model, so the tower sweeps its linear advance, not a classic K." zh="此挤出机使用非线性模型，因此测试塔扫描的是其线性提前，而不是经典的 K 值。"/>
@@ -6344,6 +6364,7 @@
   <translation tag="Update in Spoolman" zh="在 Spoolman 中更新"/>
   <translation tag="Update installed!" zh="更新已安装！"/>
   <translation tag="Update printer software and firmware" zh="更新打印机软件和固件"/>
+  <translation tag="Update spool" zh="更新料盘"/>
   <translation tag="Update the HelixPrint plugin to 1.5.0 to hide old PRINT_START calls." zh="将 HelixPrint 插件更新到 1.5.0 以隐藏 PRINT_START 中的旧调用。"/>
   <translation tag="Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}." zh="同时更新INDX加热器模型？{}现在装的是{}：密度 {:.2f}，热容 {:.2f}。"/>
   <translation tag="Update the helper macros to save per material." zh="更新帮助宏以按材料保存。"/>
@@ -7061,6 +7082,7 @@
   <translation tag="{} lines in helixscreen.env were ignored" zh="helixscreen.env 中有 {} 行被忽略"/>
   <translation tag="{} linked to Spoolman spool #{} from its tag" zh="已通过标签将 {} 关联到 Spoolman 料盘 #{}"/>
   <translation tag="{} loads" zh="加载 {} 次"/>
+  <translation tag="{} local spools are not in Spoolman yet" zh="有 {} 个本地料盘尚未在 Spoolman 中"/>
   <translation tag="{} m" zh="{} 米"/>
   <translation tag="{} macro not configured" zh="{} 宏未配置"/>
   <translation tag="{} maintenance tasks are due" zh="{} 项维护任务已到期"/>

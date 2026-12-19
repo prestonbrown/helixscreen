@@ -134,6 +134,7 @@ translations:
   1 hour ago: 1 hour ago
   1 layer: 1 layer
   1 line in helixscreen.env was ignored: 1 line in helixscreen.env was ignored
+  1 local spool is not in Spoolman yet: 1 local spool is not in Spoolman yet
   1 min: 1 min
   1 min ago: 1 min ago
   1 minute: 1 minute
@@ -301,6 +302,8 @@ translations:
   A sheet of printer paper: A sheet of printer paper
   A shell on the machine running this screen: A shell on the machine running this screen
   A spool may be tangled or the drive gear is jammed: A spool may be tangled or the drive gear is jammed
+  A spool needs a color.: A spool needs a color.
+  A spool needs a material.: A spool needs a material.
   A spool's own price in Spoolman is used when it has one. These prices cover every other spool.: A spool's own price in Spoolman is used when it has one. These prices cover every other spool.
   A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the clearest reading.: A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the clearest reading.
   ? A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen.
@@ -1404,17 +1407,22 @@ translations:
   Cooling the nozzle to standby while you check the print: Cooling the nozzle to standby while you check the print
   Cooling without a fan; this takes longer.: Cooling without a fan; this takes longer.
   Cooling {}...: Cooling {}...
+  Copied 1 spool to Spoolman: Copied 1 spool to Spoolman
   Copied to clipboard!: Copied to clipboard!
+  Copied {} spools to Spoolman: Copied {} spools to Spoolman
   Copy: Copy
   Copy Command: Copy Command
   Copy Layout From Printer?: Copy Layout From Printer?
   Copy failed - use SSH manually: Copy failed - use SSH manually
   Copy it into this filament's slicer profile. The printer keeps nothing.: 'Copy it into this filament''s slicer profile. The printer keeps nothing.'
   Copy layout from printer: Copy layout from printer
+  Copy local spools to Spoolman: Copy local spools to Spoolman
+  Copy local spools?: Copy local spools?
   Copy the pin name from the board's sample configuration, then restart Klipper.: Copy the pin name from the board's sample configuration, then restart Klipper.
   Copying from USB: Copying from USB
   Copying from USB stopped responding: Copying from USB stopped responding
   Copying from USB...: Copying from USB...
+  Copying {} of {}: Copying {} of {}
   Corner roundness: Corner roundness
   Corners differ by {} mm: Corners differ by {} mm
   Correct and Reprint: Correct and Reprint
@@ -1518,6 +1526,9 @@ translations:
   Could not start Bluetooth discovery: Could not start Bluetooth discovery
   Could not update filaments: Could not update filaments
   Could not verify Spoolman status. Moonraker may still be restarting.: Could not verify Spoolman status. Moonraker may still be restarting.
+  Couldn't add the spool.: Couldn't add the spool.
+  Couldn't add the spool. Nothing changed on this printer.: Couldn't add the spool. Nothing changed on this printer.
+  Couldn't archive the spool: Couldn't archive the spool
   Couldn't archive the spool in Spoolman: Couldn't archive the spool in Spoolman
   Couldn't assign the tool: Couldn't assign the tool
   Couldn't clear the printer's gate map: Couldn't clear the printer's gate map
@@ -1527,8 +1538,10 @@ translations:
   Couldn't reach the release server, so v%s can't be verified or installed here.: Couldn't reach the release server, so v%s can't be verified or installed here.
   Couldn't save the material name: Couldn't save the material name
   Couldn't save the printer's gate map: Couldn't save the printer's gate map
+  Couldn't save the spool. Nothing changed on this printer.: Couldn't save the spool. Nothing changed on this printer.
   Couldn't save to Spoolman. Nothing changed on this printer.: Couldn't save to Spoolman. Nothing changed on this printer.
   Couldn't set the backup: Couldn't set the backup
+  Couldn't start the copy to Spoolman: Couldn't start the copy to Spoolman
   'Country: {}': 'Country: {}'
   Cover open: Cover open
   Crash Report: Crash Report
@@ -1925,6 +1938,8 @@ translations:
   Everything else was saved. Change them in Spoolman.: Everything else was saved. Change them in Spoolman.
   Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /: Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /
   Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /: Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /
+  ? Every local spool is added to Spoolman, and lanes that hold one switch to its Spoolman spool. Each local spool is archived once it is copied.
+  : Every local spool is added to Spoolman, and lanes that hold one switch to its Spoolman spool. Each local spool is archived once it is copied.
   Every object is set to skip, so there is nothing to print: Every object is set to skip, so there is nothing to print
   Every tool is picked up and parked in turn. The head ends empty. This takes a few minutes.: Every tool is picked up and parked in turn. The head ends empty. This takes a few minutes.
   Every tool's offsets are measured again and replace the current ones. Save afterwards to keep the result.: Every tool's offsets are measured again and replace the current ones. Save afterwards to keep the result.
@@ -2959,6 +2974,7 @@ translations:
   LOAD CELLS: LOAD CELLS
   LOADED: LOADED
   LOADING HEALTH: LOADING HEALTH
+  LOCAL SPOOLS: LOCAL SPOOLS
   LOCKED: LOCKED
   LOT-2024-001: LOT-2024-001
   LOUD: LOUD
@@ -5208,6 +5224,7 @@ translations:
   Spool created successfully: Spool created successfully
   Spool deleted: Spool deleted
   'Spool detected: {}': 'Spool detected: {}'
+  Spool is empty, archive it: Spool is empty, archive it
   Spool is empty, archive it in Spoolman: Spool is empty, archive it in Spoolman
   Spool menu: Spool menu
   Spool motor: Spool motor
@@ -5538,6 +5555,7 @@ translations:
   'That setting cannot be changed while a print is running': 'That setting cannot be changed while a print is running'
   That size is already set: That size is already set
   That slot cannot stand in for this one: That slot cannot stand in for this one
+  That spool is no longer in the registry.: That spool is no longer in the registry.
   That tool is already loaded: That tool is already loaded
   That toolhead can no longer take over the print: That toolhead can no longer take over the print
   That turn didn't register yet. Loosen {0} a little more.: That turn didn't register yet. Loosen {0} a little more.
@@ -5643,6 +5661,8 @@ translations:
   : The controller board could not keep up with the step rate it was asked for, usually because high microsteps meet a high speed, or the host stalled.
   The controller boards Klipper runs on. See their load in the system settings.: The controller boards Klipper runs on. See their load in the system settings.
   The cooling strokes run in the blue band. It belongs inside the heatsink.: The cooling strokes run in the blue band. It belongs inside the heatsink.
+  The copy did not finish: The copy did not finish
+  'The copy did not finish: {}': 'The copy did not finish: {}'
   The corners, from above and the side. Measure up from the plate.: The corners, from above and the side. Measure up from the plate.
   The curve draws in as the axis sweeps: The curve draws in as the axis sweeps
   The cutter blade didn't return — check for filament wrapped around the cutting mechanism: The cutter blade didn't return — check for filament wrapped around the cutting mechanism
@@ -6094,6 +6114,7 @@ translations:
   'This display is too slow to listen to belts live: one pluck takes {:.0f} ms here, and it has {:.0f} ms.': 'This display is too slow to listen to belts live: one pluck takes {:.0f} ms here, and it has {:.0f} ms.'
   This doesn't match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?: This doesn't match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?
   This doesn't match the linked Spoolman spool. Update it in Spoolman, or unlink and keep it on this slot?: This doesn't match the linked Spoolman spool. Update it in Spoolman, or unlink and keep it on this slot?
+  This doesn't match the linked spool. Update it, or unlink and keep it on this slot?: This doesn't match the linked spool. Update it, or unlink and keep it on this slot?
   This dryer cannot change a running cycle. It stops, then starts again at {} for {} h.: This dryer cannot change a running cycle. It stops, then starts again at {} for {} h.
   This dryer cannot run while filament from the unit is loaded: This dryer cannot run while filament from the unit is loaded
   Failed to start. See the Moonraker log.: "Failed to start. See the Moonraker log."
@@ -6554,6 +6575,7 @@ translations:
   Update in Spoolman: Update in Spoolman
   Update installed!: Update installed!
   Update printer software and firmware: Update printer software and firmware
+  Update spool: Update spool
   Update the HelixPrint plugin to 1.5.0 to hide old PRINT_START calls.: Update the HelixPrint plugin to 1.5.0 to hide old PRINT_START calls.
   'Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}.': 'Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}.'
   Update the helper macros to save per material.: Update the helper macros to save per material.
@@ -7268,6 +7290,7 @@ translations:
   '{} kept crashing the panel; pick a printer to connect': '{} kept crashing the panel; pick a printer to connect'
   '{} linked to Spoolman spool #{} from its tag': '{} linked to Spoolman spool #{} from its tag'
   '{} loads': '{} loads'
+  '{} local spools are not in Spoolman yet': '{} local spools are not in Spoolman yet'
   '{} m': '{} m'
   '{} macro not configured': '{} macro not configured'
   '{} maintenance tasks are due': '{} maintenance tasks are due'

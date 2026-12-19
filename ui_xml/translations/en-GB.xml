@@ -2,6 +2,7 @@
 <translations languages="en-GB">
   <translation tag="2. Jog X and Y until the nozzle is centered over the chute opening" en-GB="2. Jog X and Y until the nozzle is centred over the chute opening"/>
   <translation tag="2. Jog Y until the nozzle is centered over the chute opening" en-GB="2. Jog Y until the nozzle is centred over the chute opening"/>
+  <translation tag="A spool needs a color." en-GB="A spool needs a colour."/>
   <translation tag="A spool&apos;s own price in Spoolman is used when it has one. These prices cover every other spool." en-GB="A spool&apos;s own price in Spoolman is used when it has one. These prices cover every other spool."/>
   <translation tag="ASA" en-GB="ASA"/>
   <translation tag="Add PNG, JPG or BMP files to the icons folder in HelixScreen&apos;s config, or upload them in Web Setup." en-GB="Add PNG, JPG or BMP files to the icons folder in HelixScreen&apos;s config, or upload them in Web Setup."/>

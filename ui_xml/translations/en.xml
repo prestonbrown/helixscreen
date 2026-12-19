@@ -113,6 +113,7 @@
   <translation tag="1 hour ago" en="1 hour ago"/>
   <translation tag="1 layer" en="1 layer"/>
   <translation tag="1 line in helixscreen.env was ignored" en="1 line in helixscreen.env was ignored"/>
+  <translation tag="1 local spool is not in Spoolman yet" en="1 local spool is not in Spoolman yet"/>
   <translation tag="1 min" en="1 min"/>
   <translation tag="1 min ago" en="1 min ago"/>
   <translation tag="1 minute" en="1 minute"/>
@@ -272,6 +273,8 @@
   <translation tag="A sheet of printer paper" en="A sheet of printer paper"/>
   <translation tag="A shell on the machine running this screen" en="A shell on the machine running this screen"/>
   <translation tag="A spool may be tangled or the drive gear is jammed" en="A spool may be tangled or the drive gear is jammed"/>
+  <translation tag="A spool needs a color." en="A spool needs a color."/>
+  <translation tag="A spool needs a material." en="A spool needs a material."/>
   <translation tag="A spool&apos;s own price in Spoolman is used when it has one. These prices cover every other spool." en="A spool&apos;s own price in Spoolman is used when it has one. These prices cover every other spool."/>
   <translation tag="A steady hum at {:.0f} Hz sits on the belts&apos; note (a fan?). Turn fans off for the clearest reading." en="A steady hum at {:.0f} Hz sits on the belts&apos; note (a fan?). Turn fans off for the clearest reading."/>
   <translation tag="A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen." en="A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen."/>
@@ -1347,17 +1350,22 @@
   <translation tag="Cooling the nozzle to standby while you check the print" en="Cooling the nozzle to standby while you check the print"/>
   <translation tag="Cooling without a fan; this takes longer." en="Cooling without a fan; this takes longer."/>
   <translation tag="Cooling {}..." en="Cooling {}..."/>
+  <translation tag="Copied 1 spool to Spoolman" en="Copied 1 spool to Spoolman"/>
   <translation tag="Copied to clipboard!" en="Copied to clipboard!"/>
+  <translation tag="Copied {} spools to Spoolman" en="Copied {} spools to Spoolman"/>
   <translation tag="Copy" en="Copy"/>
   <translation tag="Copy Command" en="Copy Command"/>
   <translation tag="Copy Layout From Printer?" en="Copy Layout From Printer?"/>
   <translation tag="Copy failed - use SSH manually" en="Copy failed - use SSH manually"/>
   <translation tag="Copy it into this filament&apos;s slicer profile. The printer keeps nothing." en="Copy it into this filament&apos;s slicer profile. The printer keeps nothing."/>
   <translation tag="Copy layout from printer" en="Copy layout from printer"/>
+  <translation tag="Copy local spools to Spoolman" en="Copy local spools to Spoolman"/>
+  <translation tag="Copy local spools?" en="Copy local spools?"/>
   <translation tag="Copy the pin name from the board&apos;s sample configuration, then restart Klipper." en="Copy the pin name from the board&apos;s sample configuration, then restart Klipper."/>
   <translation tag="Copying from USB" en="Copying from USB"/>
   <translation tag="Copying from USB stopped responding" en="Copying from USB stopped responding"/>
   <translation tag="Copying from USB..." en="Copying from USB..."/>
+  <translation tag="Copying {} of {}" en="Copying {} of {}"/>
   <translation tag="Corner roundness" en="Corner roundness"/>
   <translation tag="Corners differ by {} mm" en="Corners differ by {} mm"/>
   <translation tag="Correct and Reprint" en="Correct and Reprint"/>
@@ -1418,6 +1426,9 @@
   <translation tag="Could not turn the heaters off" en="Could not turn the heaters off"/>
   <translation tag="Could not update filaments" en="Could not update filaments"/>
   <translation tag="Could not verify Spoolman status. Moonraker may still be restarting." en="Could not verify Spoolman status. Moonraker may still be restarting."/>
+  <translation tag="Couldn&apos;t add the spool." en="Couldn&apos;t add the spool."/>
+  <translation tag="Couldn&apos;t add the spool. Nothing changed on this printer." en="Couldn&apos;t add the spool. Nothing changed on this printer."/>
+  <translation tag="Couldn&apos;t archive the spool" en="Couldn&apos;t archive the spool"/>
   <translation tag="Couldn&apos;t archive the spool in Spoolman" en="Couldn&apos;t archive the spool in Spoolman"/>
   <translation tag="Couldn&apos;t assign the tool" en="Couldn&apos;t assign the tool"/>
   <translation tag="Couldn&apos;t clear the printer&apos;s gate map" en="Couldn&apos;t clear the printer&apos;s gate map"/>
@@ -1427,8 +1438,10 @@
   <translation tag="Couldn&apos;t reach the release server, so v%s can&apos;t be verified or installed here." en="Couldn&apos;t reach the release server, so v%s can&apos;t be verified or installed here."/>
   <translation tag="Couldn&apos;t save the material name" en="Couldn&apos;t save the material name"/>
   <translation tag="Couldn&apos;t save the printer&apos;s gate map" en="Couldn&apos;t save the printer&apos;s gate map"/>
+  <translation tag="Couldn&apos;t save the spool. Nothing changed on this printer." en="Couldn&apos;t save the spool. Nothing changed on this printer."/>
   <translation tag="Couldn&apos;t save to Spoolman. Nothing changed on this printer." en="Couldn&apos;t save to Spoolman. Nothing changed on this printer."/>
   <translation tag="Couldn&apos;t set the backup" en="Couldn&apos;t set the backup"/>
+  <translation tag="Couldn&apos;t start the copy to Spoolman" en="Couldn&apos;t start the copy to Spoolman"/>
   <translation tag="Country: {}" en="Country: {}"/>
   <translation tag="Cover open" en="Cover open"/>
   <translation tag="Crash Report" en="Crash Report"/>
@@ -1821,6 +1834,7 @@
   <translation tag="Every browser needs a new code to control this screen" en="Every browser needs a new code to control this screen"/>
   <translation tag="Every browser that can control this screen will need the new pairing code." en="Every browser that can control this screen will need the new pairing code."/>
   <translation tag="Every extruder&apos;s temperature at once" en="Every extruder&apos;s temperature at once"/>
+  <translation tag="Every local spool is added to Spoolman, and lanes that hold one switch to its Spoolman spool. Each local spool is archived once it is copied." en="Every local spool is added to Spoolman, and lanes that hold one switch to its Spoolman spool. Each local spool is archived once it is copied."/>
   <translation tag="Every object is set to skip, so there is nothing to print" en="Every object is set to skip, so there is nothing to print"/>
   <translation tag="Every screen and setting explained" en="Every screen and setting explained"/>
   <translation tag="Every tool is picked up and parked in turn. The head ends empty. This takes a few minutes." en="Every tool is picked up and parked in turn. The head ends empty. This takes a few minutes."/>
@@ -2846,6 +2860,7 @@
   <translation tag="LOAD CELLS" en="LOAD CELLS"/>
   <translation tag="LOADED" en="LOADED"/>
   <translation tag="LOADING HEALTH" en="LOADING HEALTH"/>
+  <translation tag="LOCAL SPOOLS" en="LOCAL SPOOLS"/>
   <translation tag="LOCKED" en="LOCKED"/>
   <translation tag="LOT-2024-001" en="LOT-2024-001"/>
   <translation tag="LOUD" en="LOUD"/>
@@ -5075,6 +5090,7 @@
   <translation tag="Spool created successfully" en="Spool created successfully"/>
   <translation tag="Spool deleted" en="Spool deleted"/>
   <translation tag="Spool detected: {}" en="Spool detected: {}"/>
+  <translation tag="Spool is empty, archive it" en="Spool is empty, archive it"/>
   <translation tag="Spool is empty, archive it in Spoolman" en="Spool is empty, archive it in Spoolman"/>
   <translation tag="Spool menu" en="Spool menu"/>
   <translation tag="Spool motor" en="Spool motor"/>
@@ -5399,6 +5415,7 @@
   <translation tag="That setting cannot be changed while a print is running" en="That setting cannot be changed while a print is running"/>
   <translation tag="That size is already set" en="That size is already set"/>
   <translation tag="That slot cannot stand in for this one" en="That slot cannot stand in for this one"/>
+  <translation tag="That spool is no longer in the registry." en="That spool is no longer in the registry."/>
   <translation tag="That tool is already loaded" en="That tool is already loaded"/>
   <translation tag="That toolhead can no longer take over the print" en="That toolhead can no longer take over the print"/>
   <translation tag="That turn didn&apos;t register yet. Loosen {0} a little more." en="That turn didn&apos;t register yet. Loosen {0} a little more."/>
@@ -5491,6 +5508,8 @@
   <translation tag="The controller board could not keep up with the step rate it was asked for, usually because high microsteps meet a high speed, or the host stalled." en="The controller board could not keep up with the step rate it was asked for, usually because high microsteps meet a high speed, or the host stalled."/>
   <translation tag="The controller boards Klipper runs on. See their load in the system settings." en="The controller boards Klipper runs on. See their load in the system settings."/>
   <translation tag="The cooling strokes run in the blue band. It belongs inside the heatsink." en="The cooling strokes run in the blue band. It belongs inside the heatsink."/>
+  <translation tag="The copy did not finish" en="The copy did not finish"/>
+  <translation tag="The copy did not finish: {}" en="The copy did not finish: {}"/>
   <translation tag="The corners, from above and the side. Measure up from the plate." en="The corners, from above and the side. Measure up from the plate."/>
   <translation tag="The curve draws in as the axis sweeps" en="The curve draws in as the axis sweeps"/>
   <translation tag="The cutter blade didn&apos;t return — check for filament wrapped around the cutting mechanism" en="The cutter blade didn&apos;t return — check for filament wrapped around the cutting mechanism"/>
@@ -5902,6 +5921,7 @@
   <translation tag="This display is too slow to listen to belts live: one pluck takes {:.0f} ms here, and it has {:.0f} ms." en="This display is too slow to listen to belts live: one pluck takes {:.0f} ms here, and it has {:.0f} ms."/>
   <translation tag="This doesn&apos;t match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?" en="This doesn&apos;t match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?"/>
   <translation tag="This doesn&apos;t match the linked Spoolman spool. Update it in Spoolman, or unlink and keep it on this slot?" en="This doesn&apos;t match the linked Spoolman spool. Update it in Spoolman, or unlink and keep it on this slot?"/>
+  <translation tag="This doesn&apos;t match the linked spool. Update it, or unlink and keep it on this slot?" en="This doesn&apos;t match the linked spool. Update it, or unlink and keep it on this slot?"/>
   <translation tag="This dryer cannot change a running cycle. It stops, then starts again at {} for {} h." en="This dryer cannot change a running cycle. It stops, then starts again at {} for {} h."/>
   <translation tag="This dryer cannot run while filament from the unit is loaded" en="This dryer cannot run while filament from the unit is loaded"/>
   <translation tag="This extruder runs the nonlinear model, so the tower sweeps its linear advance, not a classic K." en="This extruder runs the nonlinear model, so the tower sweeps its linear advance, not a classic K."/>
@@ -6344,6 +6364,7 @@
   <translation tag="Update in Spoolman" en="Update in Spoolman"/>
   <translation tag="Update installed!" en="Update installed!"/>
   <translation tag="Update printer software and firmware" en="Update printer software and firmware"/>
+  <translation tag="Update spool" en="Update spool"/>
   <translation tag="Update the HelixPrint plugin to 1.5.0 to hide old PRINT_START calls." en="Update the HelixPrint plugin to 1.5.0 to hide old PRINT_START calls."/>
   <translation tag="Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}." en="Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}."/>
   <translation tag="Update the helper macros to save per material." en="Update the helper macros to save per material."/>
@@ -7061,6 +7082,7 @@
   <translation tag="{} lines in helixscreen.env were ignored" en="{} lines in helixscreen.env were ignored"/>
   <translation tag="{} linked to Spoolman spool #{} from its tag" en="{} linked to Spoolman spool #{} from its tag"/>
   <translation tag="{} loads" en="{} loads"/>
+  <translation tag="{} local spools are not in Spoolman yet" en="{} local spools are not in Spoolman yet"/>
   <translation tag="{} m" en="{} m"/>
   <translation tag="{} macro not configured" en="{} macro not configured"/>
   <translation tag="{} maintenance tasks are due" en="{} maintenance tasks are due"/>

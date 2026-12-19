@@ -128,3 +128,11 @@ translations:
     one: '{} slot'
     few: '{} sloty'
     many: '{} slotów'
+  '{} local spools are not in Spoolman yet':
+    one: '{} lokalna szpula nie jest jeszcze w Spoolman'
+    few: '{} lokalne szpule nie są jeszcze w Spoolman'
+    many: '{} lokalnych szpul nie ma jeszcze w Spoolman'
+  'Copied {} spools to Spoolman':
+    one: 'Skopiowano {} szpulę do Spoolman'
+    few: 'Skopiowano {} szpule do Spoolman'
+    many: 'Skopiowano {} szpul do Spoolman'

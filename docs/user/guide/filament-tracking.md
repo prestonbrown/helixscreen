@@ -125,6 +125,17 @@ A printer that keeps its spools in the local spool registry (kept by the tag rea
 
 When a tag reader or another screen changes a spool, the open list updates by itself.
 
+On a slot, the same spool controls work with local spools:
+
+- **Select Spool** in the slot menu, or the spool page of the slot's editor, lists the local spools. Tap **Use** to link one. A spool already in another slot moves to this one.
+- Editing a slot that holds a local spool changes that spool. A new weight is written as is. A different material, brand or name asks first, and you can update the spool or unlink it and keep the slot as it is.
+- **Not Listed? Add New Spool** in the editor makes a local spool from the slot's material, brand, name, color and weight. It needs a material and a color, and a full spool counts as 1000 g unless you set another weight.
+- **Clear** on the slot offers to archive the spool when it is empty.
+
+#### Copying local spools to Spoolman
+
+When you add Spoolman to a printer that has local spools, **Settings > Printing > Spoolman** shows **Copy local spools to Spoolman** with the number of spools still to copy. Tap it, confirm, and it counts through the copy. Each spool is archived locally once it is copied, and a slot that held it switches to the Spoolman spool, unless you linked that slot to a Spoolman spool in the meantime. The row is hidden when there is nothing to copy.
+
 ### Adding a spool
 
 Tap **+** to start **New Spool**, which has three steps:

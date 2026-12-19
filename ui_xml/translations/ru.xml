@@ -158,6 +158,7 @@
   <translation tag="1 hour ago" ru="1 ч. назад"/>
   <translation tag="1 layer" ru="1 слой"/>
   <translation tag="1 line in helixscreen.env was ignored" ru="В helixscreen.env проигнорирована 1 строка"/>
+  <translation tag="1 local spool is not in Spoolman yet" ru="1 локальная катушка ещё не в Spoolman"/>
   <translation tag="1 min" ru="1 мин"/>
   <translation tag="1 min ago" ru="1 мин. назад"/>
   <translation tag="1 minute" ru="1 минута"/>
@@ -317,6 +318,8 @@
   <translation tag="A sheet of printer paper" ru="Лист бумаги для принтера"/>
   <translation tag="A shell on the machine running this screen" ru="Командная оболочка на машине, где работает этот экран"/>
   <translation tag="A spool may be tangled or the drive gear is jammed" ru="Катушка может быть запутана или заклинило приводную шестерню"/>
+  <translation tag="A spool needs a color." ru="Для катушки нужно указать цвет."/>
+  <translation tag="A spool needs a material." ru="Для катушки нужно указать материал."/>
   <translation tag="A spool&apos;s own price in Spoolman is used when it has one. These prices cover every other spool." ru="Если у катушки в Spoolman есть цена, используется она. Эти цены применяются ко всем остальным катушкам."/>
   <translation tag="A steady hum at {:.0f} Hz sits on the belts&apos; note (a fan?). Turn fans off for the clearest reading." ru="Ровный гул на {:.0f} Гц совпадает с тоном ремней (вентилятор?). Выключите вентиляторы для более чистого результата."/>
   <translation tag="A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen." ru="Система, подающая несколько филаментов на печатающую головку, отображается с числом слотов. Слотами можно управлять на экране системы филамента."/>
@@ -1401,17 +1404,25 @@
   <translation tag="Cooling the nozzle to standby while you check the print" ru="Охлаждение сопла до режима ожидания, пока вы проверяете печать"/>
   <translation tag="Cooling without a fan; this takes longer." ru="Охлаждение без вентилятора займёт больше времени."/>
   <translation tag="Cooling {}..." ru="Охлаждение: {}..."/>
+  <translation tag="Copied 1 spool to Spoolman" ru="В Spoolman скопирована 1 катушка"/>
   <translation tag="Copied to clipboard!" ru="Скопировано в буфер обмена!"/>
+  <translation tag="Copied {} spools to Spoolman" ru="В Spoolman скопировано катушек: {}"/>
+  <translation tag="Copied {} spools to Spoolman_few" ru="В Spoolman скопированы {} катушки"/>
+  <translation tag="Copied {} spools to Spoolman_many" ru="В Spoolman скопировано {} катушек"/>
+  <translation tag="Copied {} spools to Spoolman_one" ru="В Spoolman скопирована {} катушка"/>
   <translation tag="Copy" ru="Копировать"/>
   <translation tag="Copy Command" ru="Копировать команду"/>
   <translation tag="Copy Layout From Printer?" ru="Скопировать раскладку с принтера?"/>
   <translation tag="Copy failed - use SSH manually" ru="Ошибка копирования - используйте SSH вручную"/>
   <translation tag="Copy it into this filament&apos;s slicer profile. The printer keeps nothing." ru="Перепишите его в профиль слайсера для этого филамента. Принтер ничего не сохраняет."/>
   <translation tag="Copy layout from printer" ru="Копировать раскладку с принтера"/>
+  <translation tag="Copy local spools to Spoolman" ru="Скопировать локальные катушки в Spoolman"/>
+  <translation tag="Copy local spools?" ru="Скопировать локальные катушки?"/>
   <translation tag="Copy the pin name from the board&apos;s sample configuration, then restart Klipper." ru="Скопируйте имя пина из примера конфигурации платы, затем перезапустите Klipper."/>
   <translation tag="Copying from USB" ru="Копирование с USB"/>
   <translation tag="Copying from USB stopped responding" ru="Копирование с USB перестало отвечать"/>
   <translation tag="Copying from USB..." ru="Копирование с USB..."/>
+  <translation tag="Copying {} of {}" ru="Копирование: {} из {}"/>
   <translation tag="Corner roundness" ru="Скругление углов"/>
   <translation tag="Corners differ by {} mm" ru="Разница углов {} мм"/>
   <translation tag="Correct and Reprint" ru="Исправить и перепечатать"/>
@@ -1472,6 +1483,9 @@
   <translation tag="Could not turn the heaters off" ru="Не удалось выключить нагреватели"/>
   <translation tag="Could not update filaments" ru="Не удалось обновить филаменты"/>
   <translation tag="Could not verify Spoolman status. Moonraker may still be restarting." ru="Не удалось проверить статус Spoolman. Moonraker может ещё перезапускаться."/>
+  <translation tag="Couldn&apos;t add the spool." ru="Не удалось добавить катушку."/>
+  <translation tag="Couldn&apos;t add the spool. Nothing changed on this printer." ru="Не удалось добавить катушку. На этом принтере ничего не изменилось."/>
+  <translation tag="Couldn&apos;t archive the spool" ru="Не удалось архивировать катушку"/>
   <translation tag="Couldn&apos;t archive the spool in Spoolman" ru="Не удалось архивировать катушку в Spoolman"/>
   <translation tag="Couldn&apos;t assign the tool" ru="Не удалось назначить инструмент"/>
   <translation tag="Couldn&apos;t clear the printer&apos;s gate map" ru="Не удалось очистить карту шлюзов принтера"/>
@@ -1481,8 +1495,10 @@
   <translation tag="Couldn&apos;t reach the release server, so v%s can&apos;t be verified or installed here." ru="Не удалось связаться с сервером выпусков, поэтому v%s нельзя здесь проверить или установить."/>
   <translation tag="Couldn&apos;t save the material name" ru="Не удалось сохранить название материала"/>
   <translation tag="Couldn&apos;t save the printer&apos;s gate map" ru="Не удалось сохранить карту шлюзов принтера"/>
+  <translation tag="Couldn&apos;t save the spool. Nothing changed on this printer." ru="Не удалось сохранить катушку. На этом принтере ничего не изменилось."/>
   <translation tag="Couldn&apos;t save to Spoolman. Nothing changed on this printer." ru="Не удалось сохранить в Spoolman. На этом принтере ничего не изменено."/>
   <translation tag="Couldn&apos;t set the backup" ru="Не удалось задать резерв"/>
+  <translation tag="Couldn&apos;t start the copy to Spoolman" ru="Не удалось начать копирование в Spoolman"/>
   <translation tag="Country: {}" ru="Страна: {}"/>
   <translation tag="Cover open" ru="Крышка открыта"/>
   <translation tag="Crash Report" ru="Отчёт о сбое"/>
@@ -1875,6 +1891,7 @@
   <translation tag="Every browser needs a new code to control this screen" ru="Каждому браузеру понадобится новый код для управления этим экраном"/>
   <translation tag="Every browser that can control this screen will need the new pairing code." ru="Каждому браузеру, который может управлять этим экраном, понадобится новый код сопряжения."/>
   <translation tag="Every extruder&apos;s temperature at once" ru="Температура всех экструдеров"/>
+  <translation tag="Every local spool is added to Spoolman, and lanes that hold one switch to its Spoolman spool. Each local spool is archived once it is copied." ru="Каждая локальная катушка добавляется в Spoolman, а каналы с локальной катушкой переключаются на её катушку в Spoolman. Скопированная локальная катушка архивируется."/>
   <translation tag="Every object is set to skip, so there is nothing to print" ru="Все объекты отмечены для пропуска, печатать нечего"/>
   <translation tag="Every screen and setting explained" ru="Описание всех экранов и настроек"/>
   <translation tag="Every tool is picked up and parked in turn. The head ends empty. This takes a few minutes." ru="Каждый инструмент по очереди берётся и ставится на место. В конце головка остаётся пустой. Это займёт несколько минут."/>
@@ -2903,6 +2920,7 @@
   <translation tag="LOAD CELLS" ru="ТЕНЗОДАТЧИКИ"/>
   <translation tag="LOADED" ru="ЗАГРУЖЕН"/>
   <translation tag="LOADING HEALTH" ru="КАЧЕСТВО ЗАГРУЗКИ"/>
+  <translation tag="LOCAL SPOOLS" ru="ЛОКАЛЬНЫЕ КАТУШКИ"/>
   <translation tag="LOCKED" ru="ЗАБЛОКИРОВАНО"/>
   <translation tag="LOT-2024-001" ru="LOT-2024-001"/>
   <translation tag="LOUD" ru="ГРОМКО"/>
@@ -5144,6 +5162,7 @@
   <translation tag="Spool created successfully" ru="Катушка успешно создана"/>
   <translation tag="Spool deleted" ru="Катушка удалена"/>
   <translation tag="Spool detected: {}" ru="Обнаружена катушка: {}"/>
+  <translation tag="Spool is empty, archive it" ru="Катушка пуста, архивировать"/>
   <translation tag="Spool is empty, archive it in Spoolman" ru="Катушка пуста, архивировать в Spoolman"/>
   <translation tag="Spool menu" ru="Меню катушки"/>
   <translation tag="Spool motor" ru="Мотор катушки"/>
@@ -5468,6 +5487,7 @@
   <translation tag="That setting cannot be changed while a print is running" ru="Этот параметр нельзя изменить во время печати"/>
   <translation tag="That size is already set" ru="Этот размер уже задан"/>
   <translation tag="That slot cannot stand in for this one" ru="Этот слот не может заменить текущий"/>
+  <translation tag="That spool is no longer in the registry." ru="Этой катушки больше нет в реестре."/>
   <translation tag="That tool is already loaded" ru="Этот инструмент уже загружен"/>
   <translation tag="That toolhead can no longer take over the print" ru="Эта печатающая головка больше не может продолжить печать"/>
   <translation tag="That turn didn&apos;t register yet. Loosen {0} a little more." ru="Этот поворот ещё не отразился. Ослабьте {0} ещё немного."/>
@@ -5560,6 +5580,8 @@
   <translation tag="The controller board could not keep up with the step rate it was asked for, usually because high microsteps meet a high speed, or the host stalled." ru="Плата управления не справилась с заданной частотой шагов, обычно из-за большого микрошага при высокой скорости или зависания хоста."/>
   <translation tag="The controller boards Klipper runs on. See their load in the system settings." ru="Платы контроллеров, на которых работает Klipper. Их загрузку можно посмотреть в системных настройках."/>
   <translation tag="The cooling strokes run in the blue band. It belongs inside the heatsink." ru="Охлаждающие ходы идут в синей полосе. Она должна быть внутри радиатора."/>
+  <translation tag="The copy did not finish" ru="Копирование не завершено"/>
+  <translation tag="The copy did not finish: {}" ru="Копирование не завершено: {}"/>
   <translation tag="The corners, from above and the side. Measure up from the plate." ru="Углы, сверху и сбоку. Измеряйте вверх от стола."/>
   <translation tag="The curve draws in as the axis sweeps" ru="Кривая строится по ходу развёртки оси"/>
   <translation tag="The cutter blade didn&apos;t return — check for filament wrapped around the cutting mechanism" ru="Лезвие не вернулось. Проверьте, не намотался ли филамент на режущий механизм"/>
@@ -5971,6 +5993,7 @@
   <translation tag="This display is too slow to listen to belts live: one pluck takes {:.0f} ms here, and it has {:.0f} ms." ru="Этот дисплей слишком медленный, чтобы слушать ремни в реальном времени: один щипок здесь занимает {:.0f} мс, а доступно {:.0f} мс."/>
   <translation tag="This doesn&apos;t match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?" ru="Это не совпадает с привязанной катушкой Spoolman. Добавить как новую катушку или обновить привязанную?"/>
   <translation tag="This doesn&apos;t match the linked Spoolman spool. Update it in Spoolman, or unlink and keep it on this slot?" ru="Не совпадает со связанной катушкой Spoolman. Обновить в Spoolman или отвязать и оставить на этом слоте?"/>
+  <translation tag="This doesn&apos;t match the linked spool. Update it, or unlink and keep it on this slot?" ru="Не совпадает с привязанной катушкой. Обновить её или отвязать и оставить на этом слоте?"/>
   <translation tag="This dryer cannot change a running cycle. It stops, then starts again at {} for {} h." ru="Эта сушилка не может изменить идущий цикл. Она остановится и снова запустится при {} на {} ч."/>
   <translation tag="This dryer cannot run while filament from the unit is loaded" ru="Сушилка не может работать, пока загружен филамент из этого узла"/>
   <translation tag="This extruder runs the nonlinear model, so the tower sweeps its linear advance, not a classic K." ru="Этот экструдер работает на нелинейной модели, поэтому башня изменяет его Linear Advance, а не классический K."/>
@@ -6413,6 +6436,7 @@
   <translation tag="Update in Spoolman" ru="Обновить в Spoolman"/>
   <translation tag="Update installed!" ru="Обновление установлено!"/>
   <translation tag="Update printer software and firmware" ru="Обновление программ и прошивки принтера"/>
+  <translation tag="Update spool" ru="Обновить катушку"/>
   <translation tag="Update the HelixPrint plugin to 1.5.0 to hide old PRINT_START calls." ru="Обновите плагин HelixPrint до 1.5.0, чтобы скрыть старые вызовы в PRINT_START."/>
   <translation tag="Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}." ru="Обновить и модель нагревателя INDX? В {} теперь {}: плотность {:.2f}, теплоёмкость {:.2f}."/>
   <translation tag="Update the helper macros to save per material." ru="Обновите вспомогательные макросы, чтобы сохранять по материалу."/>
@@ -7139,6 +7163,10 @@
   <translation tag="{} lines in helixscreen.env were ignored" ru="В helixscreen.env проигнорировано строк: {}"/>
   <translation tag="{} linked to Spoolman spool #{} from its tag" ru="{}: привязано к катушке Spoolman #{} по метке"/>
   <translation tag="{} loads" ru="Загрузок: {}"/>
+  <translation tag="{} local spools are not in Spoolman yet" ru="Локальных катушек, ещё не попавших в Spoolman: {}"/>
+  <translation tag="{} local spools are not in Spoolman yet_few" ru="{} локальные катушки ещё не в Spoolman"/>
+  <translation tag="{} local spools are not in Spoolman yet_many" ru="{} локальных катушек ещё не в Spoolman"/>
+  <translation tag="{} local spools are not in Spoolman yet_one" ru="{} локальная катушка ещё не в Spoolman"/>
   <translation tag="{} m" ru="{} м"/>
   <translation tag="{} macro not configured" ru="Макрос {} не настроен"/>
   <translation tag="{} maintenance tasks are due" ru="Задач обслуживания к выполнению: {}"/>

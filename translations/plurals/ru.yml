@@ -128,3 +128,11 @@ translations:
     one: '{} слот'
     few: '{} слота'
     many: '{} слотов'
+  '{} local spools are not in Spoolman yet':
+    one: '{} локальная катушка ещё не в Spoolman'
+    few: '{} локальные катушки ещё не в Spoolman'
+    many: '{} локальных катушек ещё не в Spoolman'
+  'Copied {} spools to Spoolman':
+    one: 'В Spoolman скопирована {} катушка'
+    few: 'В Spoolman скопированы {} катушки'
+    many: 'В Spoolman скопировано {} катушек'

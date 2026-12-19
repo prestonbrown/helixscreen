@@ -134,6 +134,7 @@ translations:
   1 hour ago: 1 ora fa
   1 layer: 1 strato
   1 line in helixscreen.env was ignored: '1 riga di helixscreen.env è stata ignorata'
+  "1 local spool is not in Spoolman yet": "1 bobina locale non è ancora in Spoolman"
   1 min: '1 min'
   1 min ago: 1 min fa
   1 minute: 1 minuto
@@ -303,6 +304,8 @@ translations:
   A sheet of printer paper: 'Un foglio di carta per stampante'
   A shell on the machine running this screen: 'Una shell sulla macchina che esegue questo schermo'
   A spool may be tangled or the drive gear is jammed: Una bobina potrebbe essere aggrovigliata o l'ingranaggio di trascinamento è bloccato
+  "A spool needs a color.": "Una bobina ha bisogno di un colore."
+  "A spool needs a material.": "Una bobina ha bisogno di un materiale."
   A spool's own price in Spoolman is used when it has one. These prices cover every other spool.: "Si usa il prezzo della bobina in Spoolman quando ne ha uno. Questi prezzi valgono per ogni altra bobina."
   A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the clearest reading.: 'Un ronzio costante a {:.0f} Hz cade sulla nota delle cinghie (una ventola?). Spegni le ventole per una lettura più chiara.'
   ? A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen.
@@ -1401,17 +1404,22 @@ translations:
   "Cooling the nozzle to standby while you check the print": "Raffreddamento dell'ugello in standby mentre controlli la stampa"
   Cooling without a fan; this takes longer.: "Raffreddamento senza ventola; richiede più tempo."
   Cooling {}...: Raffreddamento {}...
+  "Copied 1 spool to Spoolman": "1 bobina copiata in Spoolman"
   Copied to clipboard!: Copiato negli appunti!
+  "Copied {} spools to Spoolman": "{} bobine copiate in Spoolman"
   Copy: "Copia"
   Copy Command: Copia comando
   Copy Layout From Printer?: "Copiare il layout dalla stampante?"
   Copy failed - use SSH manually: Copia fallita - usa SSH manualmente
   Copy it into this filament's slicer profile. The printer keeps nothing.: 'Copialo nel profilo slicer di questo filamento. La stampante non conserva nulla.'
   Copy layout from printer: "Copia layout dalla stampante"
+  "Copy local spools to Spoolman": "Copia le bobine locali in Spoolman"
+  "Copy local spools?": "Copiare le bobine locali?"
   Copy the pin name from the board's sample configuration, then restart Klipper.: Copia il nome del pin dalla configurazione di esempio della scheda, poi riavvia Klipper.
   Copying from USB: 'Copia da USB'
   Copying from USB stopped responding: 'La copia da USB non risponde più'
   Copying from USB...: 'Copia da USB...'
+  "Copying {} of {}": "Copia di {} su {}"
   Corner roundness: Arrotondamento angoli
   Corners differ by {} mm: "Gli angoli differiscono di {} mm"
   Correct and Reprint: Correggi e ristampa
@@ -1518,6 +1526,9 @@ translations:
   Could not start Bluetooth discovery: Impossibile avviare la ricerca Bluetooth
   Could not update filaments: Impossibile aggiornare i filamenti
   Could not verify Spoolman status. Moonraker may still be restarting.: Impossibile verificare lo stato di Spoolman. Moonraker potrebbe essere ancora in riavvio.
+  "Couldn't add the spool.": "Impossibile aggiungere la bobina."
+  "Couldn't add the spool. Nothing changed on this printer.": "Impossibile aggiungere la bobina. Nulla è cambiato su questa stampante."
+  "Couldn't archive the spool": "Impossibile archiviare la bobina"
   Couldn't archive the spool in Spoolman: 'Impossibile archiviare la bobina in Spoolman'
   Couldn't assign the tool: Impossibile assegnare lo strumento
   Couldn't clear the printer's gate map: Impossibile svuotare la mappa dei gate della stampante
@@ -1527,8 +1538,10 @@ translations:
   Couldn't reach the release server, so v%s can't be verified or installed here.: "Impossibile raggiungere il server delle versioni, quindi v%s non può essere verificata né installata qui."
   Couldn't save the material name: 'Impossibile salvare il nome del materiale'
   Couldn't save the printer's gate map: Impossibile salvare la mappa dei gate della stampante
+  "Couldn't save the spool. Nothing changed on this printer.": "Impossibile salvare la bobina. Nulla è cambiato su questa stampante."
   Couldn't save to Spoolman. Nothing changed on this printer.: Impossibile salvare su Spoolman. Nulla è stato modificato su questa stampante.
   Couldn't set the backup: Impossibile impostare la riserva
+  "Couldn't start the copy to Spoolman": "Impossibile avviare la copia in Spoolman"
   'Country: {}': 'Paese: {}'
   Cover open: Coperchio aperto
   Crash Report: Rapporto di crash
@@ -1932,6 +1945,8 @@ translations:
   Everything else was saved. Change them in Spoolman.: Tutto il resto è stato salvato. Modificali in Spoolman.
   Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /: 'Tutto il resto è stato salvato. Rinomina il materiale con una sola parola usando lettere, cifre e + - _ . ( ) /'
   Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /: 'Tutto il resto è stato salvato. Rinomina il materiale usando lettere, cifre, spazi e + - _ . ( ) /'
+  ? Every local spool is added to Spoolman, and lanes that hold one switch to its Spoolman spool. Each local spool is archived once it is copied.
+  : "Ogni bobina locale viene aggiunta a Spoolman, e le corsie che ne hanno una passano alla sua bobina Spoolman. Ogni bobina locale viene archiviata dopo la copia."
   Every object is set to skip, so there is nothing to print: 'Tutti gli oggetti sono da saltare, non c''è niente da stampare'
   Every tool is picked up and parked in turn. The head ends empty. This takes a few minutes.: Ogni strumento viene preso e riposto a turno. Alla fine la testina resta vuota. Richiede alcuni minuti.
   Every tool's offsets are measured again and replace the current ones. Save afterwards to keep the result.: Gli offset di tutti gli strumenti vengono misurati di nuovo e sostituiscono quelli attuali. Salva in seguito per conservare il risultato.
@@ -2972,6 +2987,7 @@ translations:
   LOAD CELLS: 'CELLE DI CARICO'
   LOADED: CARICATO
   LOADING HEALTH: 'QUALITÀ DI CARICAMENTO'
+  "LOCAL SPOOLS": "BOBINE LOCALI"
   LOCKED: BLOCCATO
   LOT-2024-001: LOT-2024-001
   LOUD: 'RUMOROSO'
@@ -5233,6 +5249,7 @@ translations:
   Spool created successfully: Bobina creata con successo
   Spool deleted: Bobina eliminata
   'Spool detected: {}': 'Bobina rilevata: {}'
+  "Spool is empty, archive it": "La bobina è vuota, archiviala"
   Spool is empty, archive it in Spoolman: 'La bobina è vuota, archiviala in Spoolman'
   Spool menu: 'Menu della bobina'
   Spool motor: Motore bobina
@@ -5568,6 +5585,7 @@ translations:
   'That setting cannot be changed while a print is running': 'Quell''impostazione non può essere modificata durante una stampa in corso'
   That size is already set: "Questa dimensione è già impostata"
   That slot cannot stand in for this one: Quello slot non può sostituire questo
+  "That spool is no longer in the registry.": "Quella bobina non è più nel registro."
   That tool is already loaded: Quell'utensile è già caricato
   That toolhead can no longer take over the print: 'Quella testina non può più continuare la stampa'
   That turn didn't register yet. Loosen {0} a little more.: "Quel giro non si è ancora visto. Allenta {0} ancora un po'."
@@ -5675,6 +5693,8 @@ translations:
   : La scheda di controllo non è riuscita a tenere il ritmo di passi richiesto, di solito perché microstep elevati si combinano con una velocità alta, oppure l'host si è bloccato.
   The controller boards Klipper runs on. See their load in the system settings.: 'Le schede controller su cui gira Klipper. Vedi il loro carico nelle impostazioni di sistema.'
   The cooling strokes run in the blue band. It belongs inside the heatsink.: 'Le corse di raffreddamento avvengono nella fascia blu. Deve stare dentro il dissipatore.'
+  "The copy did not finish": "La copia non è terminata"
+  "The copy did not finish: {}": "La copia non è terminata: {}"
   The corners, from above and the side. Measure up from the plate.: "Gli angoli, dall'alto e di lato. Misura verso l'alto dal piano."
   The curve draws in as the axis sweeps: 'La curva si disegna durante la scansione dell''asse'
   The cutter blade didn't return — check for filament wrapped around the cutting mechanism: La lama non è rientrata. Verificare che non ci sia filamento avvolto attorno al meccanismo di taglio
@@ -6128,6 +6148,7 @@ translations:
   : Questo dispositivo ha pochissima RAM. La calibrazione della risonanza usa molta memoria e può causare un errore "Timer Too Close". Continuare comunque?
   'This display is too slow to listen to belts live: one pluck takes {:.0f} ms here, and it has {:.0f} ms.': 'Questo display è troppo lento per ascoltare le cinghie dal vivo: un pizzico richiede qui {:.0f} ms e ne ha a disposizione {:.0f}.'
   This doesn't match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?: Non corrisponde alla bobina Spoolman collegata. Aggiungerla come nuova bobina o aggiornare quella collegata?
+  "This doesn't match the linked spool. Update it, or unlink and keep it on this slot?": "Non corrisponde alla bobina collegata. Aggiornarla oppure scollegarla e tenerla su questo slot?"
   This dryer cannot change a running cycle. It stops, then starts again at {} for {} h.: 'Questo essiccatore non può modificare un ciclo in corso. Si ferma, poi riparte a {} per {} h.'
   This dryer cannot run while filament from the unit is loaded: 'Questo essiccatore non può funzionare finché è caricato filamento dell''unità'
   Failed to start. See the Moonraker log.: "Avvio non riuscito. Vedi il log di Moonraker."
@@ -6587,6 +6608,7 @@ translations:
   Update from a Terminal: Aggiorna da un terminale
   Update installed!: Aggiornamento installato!
   Update printer software and firmware: 'Aggiorna software e firmware della stampante'
+  "Update spool": "Aggiorna bobina"
   Update the HelixPrint plugin to 1.5.0 to hide old PRINT_START calls.: 'Aggiorna il plugin HelixPrint alla 1.5.0 per nascondere le vecchie chiamate di PRINT_START.'
   'Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}.': 'Aggiornare anche il modello del riscaldatore INDX? {} ora contiene {}: densità {:.2f}, capacità termica {:.2f}.'
   Update the helper macros to save per material.: 'Aggiorna le macro di ausilio per salvare per materiale.'
@@ -7307,6 +7329,7 @@ translations:
   '{} kept crashing the panel; pick a printer to connect': '{} ha bloccato ripetutamente lo schermo; scegli una stampante a cui connetterti'
   '{} linked to Spoolman spool #{} from its tag': 'Collegamento di {} alla bobina Spoolman #{} dal suo tag'
   '{} loads': '{} caricamenti'
+  "{} local spools are not in Spoolman yet": "{} bobine locali non sono ancora in Spoolman"
   '{} m': '{} m'
   '{} macro not configured': Macro {} non configurata
   '{} maintenance tasks are due': "{} attività di manutenzione da eseguire"

@@ -113,6 +113,7 @@
   <translation tag="1 hour ago" ja="1時間前"/>
   <translation tag="1 layer" ja="1レイヤー"/>
   <translation tag="1 line in helixscreen.env was ignored" ja="helixscreen.env の1行が無視されました"/>
+  <translation tag="1 local spool is not in Spoolman yet" ja="ローカルスプール1個がまだSpoolmanにありません"/>
   <translation tag="1 min" ja="1分"/>
   <translation tag="1 min ago" ja="1分前"/>
   <translation tag="1 minute" ja="1分"/>
@@ -272,6 +273,8 @@
   <translation tag="A sheet of printer paper" ja="コピー用紙1枚"/>
   <translation tag="A shell on the machine running this screen" ja="この画面を動かしているマシンのシェル"/>
   <translation tag="A spool may be tangled or the drive gear is jammed" ja="スプールが絡まっているか、駆動ギアが詰まっている可能性があります"/>
+  <translation tag="A spool needs a color." ja="スプールには色が必要です。"/>
+  <translation tag="A spool needs a material." ja="スプールには素材が必要です。"/>
   <translation tag="A spool&apos;s own price in Spoolman is used when it has one. These prices cover every other spool." ja="Spoolmanのスプールに価格がある場合はその価格を使います。それ以外のスプールにはこれらの価格を使います。"/>
   <translation tag="A steady hum at {:.0f} Hz sits on the belts&apos; note (a fan?). Turn fans off for the clearest reading." ja="{:.0f} Hz の一定のうなりがベルトの音と重なっています（ファン？）。ファンを止めると、よりはっきり測定できます。"/>
   <translation tag="A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen." ja="複数のフィラメントをツールヘッドに送るシステムで、スロット数を表示します。スロットはフィラメントシステム画面で管理できます。"/>
@@ -1347,17 +1350,22 @@
   <translation tag="Cooling the nozzle to standby while you check the print" ja="印刷物を確認している間、ノズルを待機温度まで冷却しています"/>
   <translation tag="Cooling without a fan; this takes longer." ja="ファンなしで冷却します。時間がかかります。"/>
   <translation tag="Cooling {}..." ja="{}を冷却中..."/>
+  <translation tag="Copied 1 spool to Spoolman" ja="スプール1個をSpoolmanにコピーしました"/>
   <translation tag="Copied to clipboard!" ja="クリップボードにコピーしました！"/>
+  <translation tag="Copied {} spools to Spoolman" ja="スプール{}個をSpoolmanにコピーしました"/>
   <translation tag="Copy" ja="コピー"/>
   <translation tag="Copy Command" ja="コマンドをコピー"/>
   <translation tag="Copy Layout From Printer?" ja="プリンターのレイアウトをコピーしますか？"/>
   <translation tag="Copy failed - use SSH manually" ja="コピー失敗 - SSHを手動で使用してください"/>
   <translation tag="Copy it into this filament&apos;s slicer profile. The printer keeps nothing." ja="この値をこのフィラメントのスライサー プロファイルに転記してください。プリンターには保存されません。"/>
   <translation tag="Copy layout from printer" ja="プリンターからレイアウトをコピー"/>
+  <translation tag="Copy local spools to Spoolman" ja="ローカルスプールをSpoolmanにコピー"/>
+  <translation tag="Copy local spools?" ja="ローカルスプールをコピーしますか？"/>
   <translation tag="Copy the pin name from the board&apos;s sample configuration, then restart Klipper." ja="ボードのサンプル設定からピン名をコピーしてから、Klipper を再起動してください。"/>
   <translation tag="Copying from USB" ja="USB からコピー中"/>
   <translation tag="Copying from USB stopped responding" ja="USB からのコピーが応答しなくなりました"/>
   <translation tag="Copying from USB..." ja="USB からコピー中..."/>
+  <translation tag="Copying {} of {}" ja="{}/{}をコピー中"/>
   <translation tag="Corner roundness" ja="角の丸み"/>
   <translation tag="Corners differ by {} mm" ja="四隅の差 {} mm"/>
   <translation tag="Correct and Reprint" ja="修正して再印刷"/>
@@ -1418,6 +1426,9 @@
   <translation tag="Could not turn the heaters off" ja="ヒーターを切れませんでした"/>
   <translation tag="Could not update filaments" ja="フィラメントを更新できませんでした"/>
   <translation tag="Could not verify Spoolman status. Moonraker may still be restarting." ja="Spoolman のステータスを確認できませんでした。Moonraker がまだ再起動中の可能性があります。"/>
+  <translation tag="Couldn&apos;t add the spool." ja="スプールを追加できませんでした。"/>
+  <translation tag="Couldn&apos;t add the spool. Nothing changed on this printer." ja="スプールを追加できませんでした。このプリンターでは何も変更されていません。"/>
+  <translation tag="Couldn&apos;t archive the spool" ja="スプールをアーカイブできませんでした"/>
   <translation tag="Couldn&apos;t archive the spool in Spoolman" ja="Spoolmanでスプールをアーカイブできませんでした"/>
   <translation tag="Couldn&apos;t assign the tool" ja="ツールを割り当てられませんでした"/>
   <translation tag="Couldn&apos;t clear the printer&apos;s gate map" ja="プリンターのゲートマップをクリアできませんでした"/>
@@ -1427,8 +1438,10 @@
   <translation tag="Couldn&apos;t reach the release server, so v%s can&apos;t be verified or installed here." ja="リリースサーバーに接続できないため、v%s をここで検証またはインストールできません。"/>
   <translation tag="Couldn&apos;t save the material name" ja="材料名を保存できませんでした"/>
   <translation tag="Couldn&apos;t save the printer&apos;s gate map" ja="プリンターのゲートマップを保存できませんでした"/>
+  <translation tag="Couldn&apos;t save the spool. Nothing changed on this printer." ja="スプールを保存できませんでした。このプリンターでは何も変更されていません。"/>
   <translation tag="Couldn&apos;t save to Spoolman. Nothing changed on this printer." ja="Spoolman に保存できませんでした。このプリンターでは何も変更されていません。"/>
   <translation tag="Couldn&apos;t set the backup" ja="予備を設定できませんでした"/>
+  <translation tag="Couldn&apos;t start the copy to Spoolman" ja="Spoolmanへのコピーを開始できませんでした"/>
   <translation tag="Country: {}" ja="地域：{}"/>
   <translation tag="Cover open" ja="カバーが開いています"/>
   <translation tag="Crash Report" ja="クラッシュレポート"/>
@@ -1821,6 +1834,7 @@
   <translation tag="Every browser needs a new code to control this screen" ja="この画面を操作するには、各ブラウザに新しいコードが必要です"/>
   <translation tag="Every browser that can control this screen will need the new pairing code." ja="この画面を操作できるすべてのブラウザで、新しいペアリングコードが必要になります。"/>
   <translation tag="Every extruder&apos;s temperature at once" ja="全エクストルーダーの温度を一覧表示"/>
+  <translation tag="Every local spool is added to Spoolman, and lanes that hold one switch to its Spoolman spool. Each local spool is archived once it is copied." ja="すべてのローカルスプールがSpoolmanに追加され、ローカルスプールを持つレーンはそのSpoolmanスプールに切り替わります。コピーしたローカルスプールはアーカイブされます。"/>
   <translation tag="Every object is set to skip, so there is nothing to print" ja="すべてのオブジェクトがスキップ対象のため、印刷するものがありません"/>
   <translation tag="Every screen and setting explained" ja="すべての画面と設定の説明"/>
   <translation tag="Every tool is picked up and parked in turn. The head ends empty. This takes a few minutes." ja="各ツールを順に取り付けて戻します。最後はヘッドが空になります。数分かかります。"/>
@@ -2846,6 +2860,7 @@
   <translation tag="LOAD CELLS" ja="ロードセル"/>
   <translation tag="LOADED" ja="装填済み"/>
   <translation tag="LOADING HEALTH" ja="装填の状態"/>
+  <translation tag="LOCAL SPOOLS" ja="ローカルスプール"/>
   <translation tag="LOCKED" ja="ロック中"/>
   <translation tag="LOT-2024-001" ja="LOT-2024-001"/>
   <translation tag="LOUD" ja="大きな音"/>
@@ -5075,6 +5090,7 @@
   <translation tag="Spool created successfully" ja="スプールを作成しました"/>
   <translation tag="Spool deleted" ja="スプールを削除しました"/>
   <translation tag="Spool detected: {}" ja="スプールを検出: {}"/>
+  <translation tag="Spool is empty, archive it" ja="スプールは空です。アーカイブ"/>
   <translation tag="Spool is empty, archive it in Spoolman" ja="スプールは空です。Spoolmanでアーカイブ"/>
   <translation tag="Spool menu" ja="スプールのメニュー"/>
   <translation tag="Spool motor" ja="スプールモーター"/>
@@ -5399,6 +5415,7 @@
   <translation tag="That setting cannot be changed while a print is running" ja="印刷中はこの設定を変更できません"/>
   <translation tag="That size is already set" ja="このサイズはすでに設定されています"/>
   <translation tag="That slot cannot stand in for this one" ja="そのスロットはこのスロットの代わりになりません"/>
+  <translation tag="That spool is no longer in the registry." ja="そのスプールはレジストリにありません。"/>
   <translation tag="That tool is already loaded" ja="そのツールはすでに装填されています"/>
   <translation tag="That toolhead can no longer take over the print" ja="そのツールヘッドは印刷を引き継げなくなりました"/>
   <translation tag="That turn didn&apos;t register yet. Loosen {0} a little more." ja="その回転はまだ反映されていません。{0}をもう少し緩めてください。"/>
@@ -5491,6 +5508,8 @@
   <translation tag="The controller board could not keep up with the step rate it was asked for, usually because high microsteps meet a high speed, or the host stalled." ja="制御ボードが要求されたステップレートに追いつけませんでした。通常、高いマイクロステップと高速の組み合わせ、またはホストの処理停止が原因です。"/>
   <translation tag="The controller boards Klipper runs on. See their load in the system settings." ja="Klipperが動作するコントローラーボード。負荷はシステム設定で確認できます。"/>
   <translation tag="The cooling strokes run in the blue band. It belongs inside the heatsink." ja="冷却ストロークはブルーの範囲で行われます。ヒートシンクの内側に収めてください。"/>
+  <translation tag="The copy did not finish" ja="コピーが完了しませんでした"/>
+  <translation tag="The copy did not finish: {}" ja="コピーが完了しませんでした: {}"/>
   <translation tag="The corners, from above and the side. Measure up from the plate." ja="角を上と横から見ます。ベッドから上へ測ってください。"/>
   <translation tag="The curve draws in as the axis sweeps" ja="軸のスイープに合わせて曲線が描かれます"/>
   <translation tag="The cutter blade didn&apos;t return — check for filament wrapped around the cutting mechanism" ja="カッターの刃が戻りませんでした。切断機構にフィラメントが巻き付いていないか確認してください"/>
@@ -5902,6 +5921,7 @@
   <translation tag="This display is too slow to listen to belts live: one pluck takes {:.0f} ms here, and it has {:.0f} ms." ja="このディスプレイはベルトをリアルタイムで聴き取るには遅すぎます: ここでは1回の弾きに {:.0f} ms かかり、使える時間は {:.0f} ms です。"/>
   <translation tag="This doesn&apos;t match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?" ja="リンクされた Spoolman のスプールと一致しません。新しいスプールとして追加しますか、それともリンク先を一致するよう更新しますか？"/>
   <translation tag="This doesn&apos;t match the linked Spoolman spool. Update it in Spoolman, or unlink and keep it on this slot?" ja="リンクされた Spoolman スプールと一致しません。Spoolman で更新するか、リンクを解除してこのスロットに保持しますか？"/>
+  <translation tag="This doesn&apos;t match the linked spool. Update it, or unlink and keep it on this slot?" ja="リンクされたスプールと一致しません。更新するか、リンクを解除してこのスロットに保持しますか？"/>
   <translation tag="This dryer cannot change a running cycle. It stops, then starts again at {} for {} h." ja="このドライヤーは実行中のサイクルを変更できません。停止してから {} で {} 時間、再び開始します。"/>
   <translation tag="This dryer cannot run while filament from the unit is loaded" ja="このユニットのフィラメントが装填されている間は乾燥機を動作できません"/>
   <translation tag="This extruder runs the nonlinear model, so the tower sweeps its linear advance, not a classic K." ja="このエクストルーダーは非線形モデルを使用しているため、タワーは従来のKではなくLinear Advanceを変化させます。"/>
@@ -6344,6 +6364,7 @@
   <translation tag="Update in Spoolman" ja="Spoolman で更新"/>
   <translation tag="Update installed!" ja="アップデートをインストールしました！"/>
   <translation tag="Update printer software and firmware" ja="プリンターのソフトウェアとファームウェアを更新"/>
+  <translation tag="Update spool" ja="スプールを更新"/>
   <translation tag="Update the HelixPrint plugin to 1.5.0 to hide old PRINT_START calls." ja="PRINT_START の古いコマンドを非表示にするには、HelixPrint プラグインを 1.5.0 に更新してください。"/>
   <translation tag="Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}." ja="INDXヒーターモデルも更新しますか？{}は{}になりました：密度 {:.2f}、熱容量 {:.2f}。"/>
   <translation tag="Update the helper macros to save per material." ja="素材ごとに保存するにはヘルパーマクロを更新してください。"/>
@@ -7061,6 +7082,7 @@
   <translation tag="{} lines in helixscreen.env were ignored" ja="helixscreen.env の{}行が無視されました"/>
   <translation tag="{} linked to Spoolman spool #{} from its tag" ja="{} をタグから Spoolman スプール #{} にリンクしました"/>
   <translation tag="{} loads" ja="装填 {} 回"/>
+  <translation tag="{} local spools are not in Spoolman yet" ja="ローカルスプール{}個がまだSpoolmanにありません"/>
   <translation tag="{} m" ja="{} m"/>
   <translation tag="{} macro not configured" ja="{} マクロが未設定です"/>
   <translation tag="{} maintenance tasks are due" ja="{} 件のメンテナンスが期限です"/>
