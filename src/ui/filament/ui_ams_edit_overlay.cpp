@@ -2720,7 +2720,20 @@ void AmsEditOverlay::handle_brand_chip(int index) {
     // The "Other" row after the products is the brand without a catalog product.
     s_product_labels.ensure_size(panel_products_.size() + 1);
     for (size_t i = 0; i < panel_products_.size(); ++i) {
-        s_product_labels.set_string(i, panel_products_[i]->name + " · " + panel_products_[i]->type);
+        // The catalog names a product with its brand and often its material: the brand
+        // is the column's heading, and the material shows only when the name lacks it.
+        const auto& ef = *panel_products_[i];
+        std::string label = ef.name;
+        const std::string& brand_name = panel_brands_[static_cast<size_t>(index)];
+        if (label.size() > brand_name.size() &&
+            helix::text_io::equals_ignore_case(label.substr(0, brand_name.size()), brand_name)) {
+            label = label.substr(brand_name.size());
+            label.erase(0, label.find_first_not_of(' '));
+        }
+        if (!ef.type.empty() && label.find(ef.type) == std::string::npos) {
+            label += " · " + ef.type;
+        }
+        s_product_labels.set_string(i, label);
     }
     s_product_labels.set_string(panel_products_.size(), lv_tr("Other"));
     lv_subject_set_int(&product_count_subject_, static_cast<int>(panel_products_.size()) + 1);

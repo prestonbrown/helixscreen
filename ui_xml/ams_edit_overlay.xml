@@ -317,16 +317,17 @@
           <lv_obj name="color_field"
                   width="content" height="content" flex_grow="0" flex_flow="column" style_pad_all="0" style_pad_gap="0"
                   scrollable="false">
-            <text_small text=" " style_text_color="#text_muted"/>
+            <text_small text="Color" style_text_color="#text_muted"/>
             <lv_obj name="color_tile"
-                    width="content" height="#button_height" flex_flow="row" style_flex_cross_place="center"
+                    width="content" height="#button_height" style_min_width="#button_height"
+                    style_flex_main_place="center" flex_flow="row" style_flex_cross_place="center"
                     style_pad_gap="#space_xs" scrollable="false" clickable="true">
               <style name="nav_row"/>
               <style name="styles.press_wash" selector="pressed"/>
               <event_cb trigger="clicked" callback="ams_edit_color_page_cb"/>
               <color_swatch name="color_tile_swatch"
                             color_subject="ams_edit_seg_0" colors_subject="ams_edit_color_current_multi"
-                            translucent_subject="ams_edit_translucent" size="#ams_edit_swatch_size" hit="0" reach="0"
+                            translucent_subject="ams_edit_translucent" size="#ams_edit_preview_h" hit="0" reach="0"
                             clickable="false" bubble="true"/>
               <text_body name="color_tile_name"
                          bind_text="ams_edit_color_name" long_mode="dots" clickable="false" event_bubble="true">
