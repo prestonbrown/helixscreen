@@ -1627,7 +1627,7 @@ void KlipperConfigEditor::send_restart_and_monitor(IMoonrakerAPI& api, RestartRe
                 RestartWatch watch = restart_watch_for(restart_timeout_ms);
                 std::string problem;
                 std::string last_state = "no answer";
-                bool saw_shutdown = saw_shutdown || polled.state == KlippyState::SHUTDOWN;
+                bool saw_shutdown = false;
 
                 while (true) {
                     if (cancel->load()) {
