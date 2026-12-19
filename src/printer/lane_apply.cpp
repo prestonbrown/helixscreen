@@ -49,6 +49,8 @@ void apply_resolved(SlotInfo& slot, const ResolvedLane& resolved) {
         slot.product_name = *resolved.product_name;
     if (resolved.spoolman_id.has_value())
         slot.spoolman_id = *resolved.spoolman_id;
+    if (resolved.local_spool_id.has_value())
+        slot.local_spool_id = *resolved.local_spool_id;
     if (resolved.spoolman_filament_id.has_value())
         slot.spoolman_filament_id = *resolved.spoolman_filament_id;
     if (resolved.spoolman_vendor_id.has_value())

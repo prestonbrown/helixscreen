@@ -135,8 +135,9 @@ namespace helix {
 inline constexpr bool kPreprintSeedFollowsUserSetting = false;
 
 /// Who made a slot edit: the user in HelixScreen, or anything else (a tag, an
-/// import, a sync with Spoolman's active spool).
-enum class SlotEditOrigin { Automatic, User };
+/// import, a sync with Spoolman's active spool). Registry is the printer's own spool
+/// registry, which already knows which spool the lane holds and is not told again.
+enum class SlotEditOrigin { Automatic, User, Registry };
 
 /**
  * @brief A printer's own tool map, held while a print's remap is still on it.
@@ -2189,6 +2190,13 @@ class AmsState {
     AmsError commit_slot_edit(int slot_index, const SlotInfo& original, const SlotInfo& info,
                               SlotEditOrigin origin = SlotEditOrigin::Automatic);
 
+    /// Runs after a lane (kBypassSlotIndex: the external spool) took an edit, or lost its
+    /// spool with no edit, with what it held before and what it was given. One listener:
+    /// the link between lanes and the printer's spool registry. Main thread.
+    using LaneEditListener = std::function<void(int slot_index, const SlotInfo& before,
+                                                const SlotInfo& after, SlotEditOrigin origin)>;
+    void set_lane_edit_listener(LaneEditListener listener);
+
     /// The result of the last commit_slot_edit() on @p slot_index, taken (a
     /// second call answers nullopt). Lets the spool editor, which hands its
     /// edit to a caller's completion, learn whether the commit was refused.
@@ -2224,7 +2232,8 @@ class AmsState {
      * S6: invalidate the replaced link's identity cache entry on a link change
      * (mirrors commit_slot_edit).
      */
-    void commit_external_spool_edit(const SlotInfo& info);
+    void commit_external_spool_edit(const SlotInfo& info,
+                                    SlotEditOrigin origin = SlotEditOrigin::Automatic);
 
     /**
      * @brief Server-first variant for callers that must gate the local store
@@ -2548,6 +2557,9 @@ class AmsState {
     /// ILaneEmptySettle hears of it once the lane has read empty for the whole
     /// settle with Klipper ready; readings while Klipper is not ready are no edge.
     void sync_lanes_emptied(AmsBackend* backend, const AmsSystemInfo& info);
+    /// Tell the lane edit listener of each registry spool @p backend took off a lane by
+    /// itself (AmsBackend::take_dropped_local_links()).
+    void report_dropped_local_links(AmsBackend& backend);
     /// The settle ended: tell the backend about each lane that still reads
     /// empty. With Klipper not ready, re-arms the lanes instead.
     void finish_lanes_emptied();
@@ -2652,7 +2664,8 @@ class AmsState {
     /// S5+S7 store subset shared by both commit_external_spool_edit arms:
     /// persist non-empty records, erase empty ones (kills empty
     /// assigned=true records).
-    void apply_external_spool_store(const SlotInfo& info);
+    void apply_external_spool_store(const SlotInfo& info,
+                                    SlotEditOrigin origin = SlotEditOrigin::Automatic);
 
     /// Clear Moonraker's active spool only while it is @p spool_id: an unlink
     /// takes back its own spool, never one something else made active since.
@@ -2690,6 +2703,7 @@ class AmsState {
     helix::Subject ams_lane_records_ready_{};
     /// commit_slot_edit()'s last result, for take_slot_edit_result().
     std::optional<std::pair<int, AmsError>> last_slot_edit_;
+    LaneEditListener lane_edit_listener_;
     AmsError commit_slot_edit_unrecorded(int slot_index, const SlotInfo& original,
                                          const SlotInfo& info);
     /// The mounted tool last seen on a shared-heater backend, -2 before any.

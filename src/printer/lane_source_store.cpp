@@ -87,6 +87,9 @@ void withdraw_cleared_fields(Observation& pending, const Observation& edit) {
     if (edit.spoolman_id.has_value() && *edit.spoolman_id == 0) {
         pending.spoolman_id = 0;
     }
+    if (edit.local_spool_id.has_value() && *edit.local_spool_id == 0) {
+        pending.local_spool_id = 0;
+    }
     if (edit.color_name.has_value() && edit.color_name->empty() && edit.color_rgb.has_value()) {
         pending.color_name = std::string();
     }

@@ -400,7 +400,7 @@ AmsError AmsBackendMock::start() {
                     entry->info.color_name = lane.color_name;
                     entry->info.color_rgb = lane.rgb;
                     entry->info.multi_color_hexes = lane.multi;
-                    entry->info.spoolman_id = 0;
+                    set_spool_link(entry->info, LinkedSpool{});
                     entry->info.spool_name.clear();
                 }
             }
@@ -431,7 +431,7 @@ AmsError AmsBackendMock::start() {
                     entry->info.color_rgb = lane.rgb;
                     entry->info.multi_color_hexes.clear();
                     entry->info.translucent = true;
-                    entry->info.spoolman_id = 0;
+                    set_spool_link(entry->info, LinkedSpool{});
                     entry->info.spool_name.clear();
                 }
             }
@@ -1507,7 +1507,7 @@ void AmsBackendMock::force_slot_cleared(int slot_index) {
         entry->info.spool_name.clear();
         entry->info.color_name.clear();
         entry->info.color_rgb = 0;
-        entry->info.spoolman_id = 0;
+        set_spool_link(entry->info, LinkedSpool{});
         entry->info.total_weight_g = 0.0f;
         entry->info.remaining_weight_g = -1.0f;
     }

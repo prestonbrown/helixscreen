@@ -2058,9 +2058,9 @@ void AmsEditOverlay::handle_assign_local() {
         return;
     }
     stage_assign_form();
-    // The lane leaves whatever Spoolman spool it held: it now holds a spool
-    // Spoolman does not know.
-    if (working_info_.spoolman_id > 0) {
+    // The lane leaves whatever tracked spool it held: it now holds one no
+    // tracker knows.
+    if (has_tracked_spool(working_info_)) {
         working_info_.clear_spoolman_link();
     }
     commit_and_close();
@@ -3456,7 +3456,7 @@ void AmsEditOverlay::stage_shown_selection() {
     // An unlinked lane with no material shows the form's default type, so a
     // lane saved with only a color picked is a spool of the material the
     // dropdown shows. A linked lane's material is its spool's.
-    if (working_info_.material.empty() && working_info_.spoolman_id <= 0) {
+    if (working_info_.material.empty() && !has_tracked_spool(working_info_)) {
         selection_moved_ = true;
     }
     stage_selection_into_working();

@@ -16,6 +16,9 @@ struct TagSpoolSighting {
     std::optional<int> tag_spool_id;
     /// The spool the lane is linked to now, 0 for none.
     int lane_spoolman_id = 0;
+    /// The lane holds a spool of the printer's own registry. Nothing but a newly
+    /// inserted tag replaces that link.
+    bool lane_holds_local = false;
 };
 
 /// Which Spoolman spool each lane should be linked to because its tag says so.

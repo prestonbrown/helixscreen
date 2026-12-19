@@ -11,18 +11,17 @@
 
 #include "json_fwd.h"
 #include "lane_tags.h"
+#include "local_spool_ref.h"
 #include "spoolman_types.h"
 
 #include <cstddef>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
 namespace helix::spool_registry {
-
-/// The tracker name a lane's `spool` ref carries for a registry spool.
-inline constexpr const char* kTracker = "local";
 
 /// The longest string a record may hold, in bytes (`comment`: kMaxCommentBytes).
 inline constexpr std::size_t kMaxTextBytes = 256;
@@ -59,7 +58,7 @@ struct Record {
 
     /// The ref a lane record carries for this spool.
     [[nodiscard]] lane_tags::SpoolRef ref() const {
-        return {kTracker, std::to_string(info.id)};
+        return local_ref(info.id);
     }
 };
 
@@ -67,10 +66,6 @@ struct Record {
 /// @p used, never below 0; nullopt when neither weight is stated.
 [[nodiscard]] std::optional<double>
 remaining_weight(std::optional<double> initial, std::optional<double> filament_weight, double used);
-
-/// @p id as a record number: digits only, no leading zero, 1 to INT32_MAX. nullopt for
-/// anything else.
-[[nodiscard]] std::optional<int> parse_id(const std::string& id);
 
 /// @p record as a Record, or nullopt when it breaks the registry's rules: a required field
 /// missing or of the wrong type, a number that is not finite or is negative (`density` and
@@ -104,6 +99,12 @@ class SpoolList {
 
     [[nodiscard]] const Record* find(int id) const;
 
+    /// Whether what is held proves the registry no longer offers spool @p id: it is
+    /// archived, the registry listed it as removed, or a whole list arrived without it. An
+    /// empty list, a list with a record that could not be read, and no list at all prove
+    /// nothing.
+    [[nodiscard]] bool proves_gone(int id) const;
+
     /// Each lane the registry was told about, to the id of the spool in it.
     [[nodiscard]] const std::map<std::string, int>& lanes() const {
         return lanes_;
@@ -113,6 +114,12 @@ class SpoolList {
     std::optional<int> revision_;
     std::map<int, Record> spools_;
     std::map<std::string, int> lanes_;
+    /// Held spools the registry has since listed as removed.
+    std::set<int> removed_;
+    /// Spools whose record is there and breaks the rules.
+    std::set<int> unreadable_;
+    /// The list held is not known to name every spool.
+    bool incomplete_ = true;
 };
 
 } // namespace helix::spool_registry

@@ -150,22 +150,6 @@ std::optional<double> remaining_weight(std::optional<double> initial,
     return std::max(0.0, *full - used);
 }
 
-std::optional<int> parse_id(const std::string& id) {
-    if (id.empty() || id.size() > 10 || id[0] == '0' ||
-        !std::all_of(id.begin(), id.end(),
-                     [](char c) { return std::isdigit(static_cast<unsigned char>(c)) != 0; })) {
-        return std::nullopt;
-    }
-    std::int64_t n = 0;
-    for (const char c : id) {
-        n = n * 10 + (c - '0');
-    }
-    if (n > INT32_MAX) {
-        return std::nullopt;
-    }
-    return static_cast<int>(n);
-}
-
 std::optional<Record> parse_record(const json& record) {
     if (!record.is_object()) {
         return std::nullopt;
@@ -298,6 +282,7 @@ std::optional<Record> parse_record(const json& record) {
     }
     spoolman["filament"] = std::move(f);
     out.info = spoolman_detail::parse_spool_info(spoolman);
+    out.info.local_registry = true;
 
     const auto left = remaining_weight(
         initial_read == Read::Ok ? std::optional<double>(initial) : std::nullopt,
@@ -324,6 +309,9 @@ bool SpoolList::apply(const json& reply) {
 
     if (full->get<bool>()) {
         spools_.clear();
+        removed_.clear();
+        unreadable_.clear();
+        incomplete_ = spools->empty();
     }
     std::size_t skipped = 0;
     for (const json& item : *spools) {
@@ -335,20 +323,29 @@ bool SpoolList::apply(const json& reply) {
             if (const auto n = id != nullptr && id->is_string() ? parse_id(id->get<std::string>())
                                                                 : std::nullopt) {
                 spools_.erase(*n);
+                removed_.erase(*n);
+                unreadable_.insert(*n);
+            } else {
+                incomplete_ = true;
             }
             continue;
         }
         if (spools_.size() >= kMaxSpools && spools_.find(rec->info.id) == spools_.end()) {
             ++skipped;
+            incomplete_ = true;
             continue;
         }
+        removed_.erase(rec->info.id);
+        unreadable_.erase(rec->info.id);
         spools_[rec->info.id] = *rec;
     }
     if (const json* removed = json_util::find_member(reply, "removed");
         removed != nullptr && removed->is_array()) {
         for (const json& id : *removed) {
             if (const auto n = id.is_string() ? parse_id(id.get<std::string>()) : std::nullopt) {
-                spools_.erase(*n);
+                if (spools_.erase(*n) + unreadable_.erase(*n) > 0) {
+                    removed_.insert(*n);
+                }
             }
         }
     }
@@ -374,11 +371,24 @@ void SpoolList::clear() {
     revision_.reset();
     spools_.clear();
     lanes_.clear();
+    removed_.clear();
+    unreadable_.clear();
+    incomplete_ = true;
 }
 
 const Record* SpoolList::find(int id) const {
     const auto it = spools_.find(id);
     return it == spools_.end() ? nullptr : &it->second;
+}
+
+bool SpoolList::proves_gone(int id) const {
+    if (!revision_) {
+        return false;
+    }
+    if (const Record* held = find(id)) {
+        return held->archived;
+    }
+    return removed_.count(id) != 0 || (!incomplete_ && unreadable_.count(id) == 0);
 }
 
 } // namespace helix::spool_registry

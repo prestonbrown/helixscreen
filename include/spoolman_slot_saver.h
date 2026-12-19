@@ -204,7 +204,7 @@ class SpoolmanSlotSaver {
             return;
         }
         if (result.new_spool_id != 0) {
-            committed.spoolman_id = result.new_spool_id;
+            set_spool_link(committed, LinkedSpool::spoolman(result.new_spool_id));
         }
         if (result.new_filament_id != 0) {
             if (result.new_filament_id != committed.spoolman_filament_id) {

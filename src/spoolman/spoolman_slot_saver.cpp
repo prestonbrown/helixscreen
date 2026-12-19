@@ -242,7 +242,7 @@ void SpoolmanSlotSaver::save(const SlotInfo& original, const SlotInfo& edited, L
     // previously linked spool completely alone.
     if (intent == LinkIntent::CreateAndRebind) {
         SlotInfo fresh = edited;
-        fresh.spoolman_id = 0;
+        set_spool_link(fresh, LinkedSpool{});
         fresh.spoolman_filament_id = 0;
         fresh.spoolman_orca_filament_id.clear();
         save_impl(original, fresh, std::move(on_complete));

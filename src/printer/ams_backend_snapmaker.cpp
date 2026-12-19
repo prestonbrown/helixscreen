@@ -174,7 +174,7 @@ constexpr std::string_view kSoftCompatGroup = "TPU";
 /// Whether @p record says which spool the lane holds (a link, a brand or a
 /// name), beyond the type and colour it copies from the firmware.
 [[nodiscard]] bool record_names_spool(const helix::ams::FilamentSlotOverride& record) {
-    return record.spoolman_id > 0 || !record.brand.empty() || !record.spool_name.empty();
+    return has_tracked_spool(record) || !record.brand.empty() || !record.spool_name.empty();
 }
 
 /// The spool name the lane's tag states, or empty. The vendor-cache record
@@ -3093,7 +3093,7 @@ void AmsBackendSnapmaker::clear_override_fields(SlotInfo& slot) const {
     // named it; the callers restate the tag's own product line, which no clear
     // touches.
     slot.spool_name.clear();
-    slot.spoolman_id = 0;
+    set_spool_link(slot, LinkedSpool{});
     slot.spoolman_vendor_id = 0;
     slot.spoolman_filament_id = 0;
     slot.spoolman_orca_filament_id.clear();

@@ -188,7 +188,15 @@ void AmsSubscriptionBackend::stop() {
     on_stopped();
 }
 
+void AmsSubscriptionBackend::note_local_link_dropped_locked(int slot_index) {
+    const auto it = overrides_.find(slot_index);
+    if (it != overrides_.end() && it->second.local_spool_id > 0) {
+        note_dropped_local_link(slot_index, it->second.local_spool_id);
+    }
+}
+
 void AmsSubscriptionBackend::clear_override_locked(int slot_index, SlotInfo* slot) {
+    note_local_link_dropped_locked(slot_index);
     overrides_.erase(slot_index);
     // The next read counts as a change, so a clear that did not land repaints
     // the record it left.
@@ -617,6 +625,7 @@ void AmsSubscriptionBackend::lane_emptied(int slot_index, bool keep_identity) {
         // Lane Status Surface: an empty lane keeps its record, with nothing known. The
         // lane's sources and the painted slot let go of the spool at once, as
         // a clear does.
+        note_local_link_dropped_locked(slot_index);
         helix::ams::FilamentSlotOverride emptied;
         emptied.fingerprint = it->second.fingerprint;
         it->second = emptied;

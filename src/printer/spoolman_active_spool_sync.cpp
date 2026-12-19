@@ -58,11 +58,11 @@ void try_assign_active_spool_to_tool(const SpoolInfo& spool) {
     // link is written where that lane's identity lives (the backend's own link
     // path: firmware, macro variable or lane record).
     const auto lane = ams.lane_feeding_tool(ToolState::instance().active_tool_index());
-    if (!lane || lane->info.spoolman_id > 0)
+    if (!lane || has_tracked_spool(lane->info))
         return;
 
     SlotInfo linked = lane->info;
-    linked.spoolman_id = spool.id;
+    set_spool_link(linked, LinkedSpool::spoolman(spool.id));
     const AmsError err = ams.commit_slot_edit(lane->slot, lane->info, linked);
     if (!err.success()) {
         spdlog::debug("[Application] Active spool {} not linked to lane {}: {}", spool.id,
@@ -171,6 +171,13 @@ void sync_from_status(ISpoolmanAPI& spoolman, bool connected, int active_spool_i
         spdlog::debug("[Application] External spool already matches active "
                       "Spoolman spool {}",
                       active_spool_id);
+        return;
+    }
+    // Finding Spoolman there is not someone picking a spool: a bypass linked to
+    // the printer's own registry keeps its link.
+    if (existing && spool_link_of(*existing).local_spool_id > 0) {
+        spdlog::debug("[Application] External spool is linked to the printer's registry, "
+                      "keeping it");
         return;
     }
 

@@ -324,7 +324,7 @@ void AmsContextMenu::on_created(lv_obj_t* menu_obj) {
         // btn_edit ("Edit Spool") is always shown so users can reopen the editor.
         auto ext_info = AmsState::instance().get_external_spool_info();
         bool has_assignment =
-            ext_info.has_value() && (ext_info->spoolman_id > 0 || !ext_info->material.empty());
+            ext_info.has_value() && (has_tracked_spool(*ext_info) || !ext_info->material.empty());
 
         lv_subject_set_int(&slot_clear_shown_subject_, has_assignment ? 1 : 0);
 
@@ -653,7 +653,7 @@ void AmsContextMenu::handle_edit() {
 }
 
 bool AmsContextMenu::should_show_clear_spool(const SlotInfo& slot) {
-    return slot.spoolman_id > 0 || !slot.material.empty();
+    return has_tracked_spool(slot) || !slot.material.empty();
 }
 
 AmsContextMenu::UnloadMode

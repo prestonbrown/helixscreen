@@ -671,10 +671,37 @@ void AmsBackend::apply_resolved_lane(SlotInfo& slot, int slot_index) {
     helix::ams::apply_resolved(slot, helix::ams::resolved_lane(lane_id(slot_index)));
 }
 
+namespace {
+
+/// @p edited, unlinked when it keeps a spool of the printer's registry and gives it another
+/// brand, material or name. The registry's record says what that spool is, and a lane edit does
+/// not rewrite it, so a lane described as something else no longer holds that spool.
+SlotInfo unlink_redescribed_local_spool(const SlotInfo& original, const SlotInfo& edited) {
+    SlotInfo out = edited;
+    const LinkedSpool link = spool_link_of(edited);
+    const auto moved = [](const std::string& before, const std::string& after) {
+        return helix::text_io::to_lower(before) != helix::text_io::to_lower(after);
+    };
+    const bool renamed = edited.spool_name != original.spool_name;
+    if (link.local_spool_id > 0 && link == spool_link_of(original) &&
+        (renamed || moved(original.brand, edited.brand) ||
+         moved(original.material, edited.material))) {
+        out.unlink_as_different_filament(original);
+        if (renamed) {
+            out.spool_name = edited.spool_name;
+        }
+    }
+    return out;
+}
+
+} // namespace
+
 AmsError AmsBackend::commit_user_edit(int slot_index, const SlotInfo& original,
-                                      const SlotInfo& info) {
+                                      const SlotInfo& requested) {
     const helix::ams::LaneId lane = lane_id(slot_index);
-    const bool binding_changed = original.spoolman_id != info.spoolman_id;
+    const SlotInfo info = unlink_redescribed_local_spool(original, requested);
+    const LinkedSpool new_link = spool_link_of(info);
+    const bool binding_changed = spool_link_of(original) != new_link;
 
     // An edit that keeps a spool cannot move what the spool states about
     // itself. A catalog pick names the product of the spool that was bound, so
@@ -683,7 +710,7 @@ AmsError AmsBackend::commit_user_edit(int slot_index, const SlotInfo& original,
                            ? info
                            : helix::ams::keep_spool_owned_identity(
                                  original, info, helix::ams::lane_sources(lane).spoolman);
-    if (binding_changed && info.spoolman_id > 0) {
+    if (binding_changed && new_link.any()) {
         applied.catalog_id.clear();
         applied.product_name.clear();
     }
@@ -708,10 +735,9 @@ AmsError AmsBackend::commit_user_edit(int slot_index, const SlotInfo& original,
     // refused relink keeps the spool still bound described. A binding the
     // firmware has yet to answer for is written once its echo lands.
     if (binding_changed) {
-        const int new_spool = info.spoolman_id;
-        const auto drop_previous = [lane, new_spool]() {
+        const auto drop_previous = [lane, new_link]() {
             const auto spoolman = helix::ams::lane_sources(lane).spoolman;
-            if (spoolman.has_value() && spoolman->spoolman_id != new_spool) {
+            if (spoolman.has_value() && helix::ams::described_spool(*spoolman) != new_link) {
                 helix::ams::drop_lane_source(lane, helix::ams::ObservationSource::Spoolman);
             }
         };

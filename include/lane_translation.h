@@ -5,6 +5,7 @@
 #include "filament_slot_override.h"
 #include "json_fwd.h"
 #include "lane_observation.h"
+#include "linked_spool.h"
 
 #include <cstdint>
 #include <optional>
@@ -29,7 +30,8 @@ namespace helix::ams {
 ///   - on an edit that keeps a linked spool, material, brand, spool name and
 ///     Spoolman vendor id are the spool's statement, not the edit's.
 ///
-/// spoolman_id is engaged exactly when the binding changed, an unlink as 0. A
+/// spoolman_id and local_spool_id are engaged exactly when that link changed, an
+/// unlink as 0. A
 /// cleared text field or a zeroed id travels engaged-empty, and filing it
 /// withdraws the field's earlier pending value.
 ///
@@ -43,11 +45,15 @@ namespace helix::ams {
 /// record actually carries are observed: unknown is unset.
 [[nodiscard]] Observation record_observation(const FilamentSlotOverride& record);
 
+/// The spool an observation names: the link a Pending, Firmware or Record one states, or
+/// the spool a tracker's details describe.
+[[nodiscard]] LinkedSpool described_spool(const Observation& obs);
+
 /// @p edited with every field a linked spool owns taken from the spool.
 ///
-/// Applies to an edit that keeps the same positive spool id. Material, brand,
+/// Applies to an edit that keeps the same spool. Material, brand,
 /// spool name and Spoolman vendor id then come from @p spool_record, the lane's
-/// Spoolman record, where it names that spool and states the field, and from
+/// tracker's record, where it names that spool and states the field, and from
 /// @p original otherwise. Every other field, and every edit that changes or
 /// clears the binding, passes through as @p edited has it.
 [[nodiscard]] SlotInfo keep_spool_owned_identity(const SlotInfo& original, const SlotInfo& edited,

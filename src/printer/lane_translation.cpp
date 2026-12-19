@@ -103,7 +103,7 @@ constexpr auto kFieldRoster = std::make_tuple(
                            &FilamentSlotOverride::translucent, &Observation::translucent),
     field<FieldKind::Text>("color_name", &SlotInfo::color_name, &FilamentSlotOverride::color_name,
                            &Observation::color_name),
-    // Material, brand, spool name and vendor id are what a Spoolman spool states
+    // Material, brand, spool name and vendor id are what a tracked spool states
     // about itself, so on a linked lane the spool owns them.
     field<FieldKind::Text, Owner::SpoolWhenLinked>(
         "material", &SlotInfo::material, &FilamentSlotOverride::material, &Observation::material),
@@ -121,9 +121,11 @@ constexpr auto kFieldRoster = std::make_tuple(
     field<FieldKind::Text>("product_name", nullptr, &FilamentSlotOverride::product_name,
                            &Observation::product_name),
     // A binding change is a whole statement the edit path answers before it
-    // walks any field, so spoolman_id is not one of the fields it walks.
+    // walks any field, so neither spool id is one of the fields it walks.
     field<FieldKind::PositiveId>("spoolman_id", nullptr, &FilamentSlotOverride::spoolman_id,
                                  &Observation::spoolman_id),
+    field<FieldKind::PositiveId>("local_spool_id", nullptr, &FilamentSlotOverride::local_spool_id,
+                                 &Observation::local_spool_id),
     // The filament definition behind the binding: the Spoolman fetch states it
     // beside the spool id, and it names nothing once the spool is unlinked, so
     // every routing that drops the binding drops it too.
@@ -165,13 +167,18 @@ template <typename Member> constexpr bool skipped = std::is_null_pointer_v<Membe
 Observation user_edit_observation(const SlotInfo& original, const SlotInfo& edited,
                                   bool spool_owns_linked_fields) {
     Observation obs(ObservationSource::Pending);
-    const bool binding_changed = edited.spoolman_id != original.spoolman_id;
-    if (binding_changed) {
-        obs.spoolman_id = edited.spoolman_id;
+    const LinkedSpool before_link = spool_link_of(original);
+    const LinkedSpool after_link = spool_link_of(edited);
+    const bool binding_changed = before_link != after_link;
+    if (before_link.spoolman_id != after_link.spoolman_id) {
+        obs.spoolman_id = after_link.spoolman_id;
+    }
+    if (before_link.local_spool_id != after_link.local_spool_id) {
+        obs.local_spool_id = after_link.local_spool_id;
     }
     // On an edit that keeps a linked spool the spool owns what it states
     // about itself, so a move of those fields is not the edit's to write.
-    const bool keeps_spool = spool_owns_linked_fields && !binding_changed && edited.spoolman_id > 0;
+    const bool keeps_spool = spool_owns_linked_fields && !binding_changed && after_link.any();
     for_each_field([&](const auto& f) {
         using Row = std::decay_t<decltype(f)>;
         if constexpr (!skipped<decltype(f.slot)>) {
@@ -199,12 +206,12 @@ Observation user_edit_observation(const SlotInfo& original, const SlotInfo& edit
 SlotInfo keep_spool_owned_identity(const SlotInfo& original, const SlotInfo& edited,
                                    const std::optional<Observation>& spool_record) {
     SlotInfo applied = edited;
-    if (edited.spoolman_id <= 0 || edited.spoolman_id != original.spoolman_id) {
+    const LinkedSpool link = spool_link_of(edited);
+    if (!link.any() || link != spool_link_of(original)) {
         return applied;
     }
     // A record naming another spool states nothing about this one.
-    const bool describes_spool =
-        spool_record.has_value() && spool_record->spoolman_id == edited.spoolman_id;
+    const bool describes_spool = spool_record.has_value() && described_spool(*spool_record) == link;
     for_each_field([&](const auto& f) {
         using Row = std::decay_t<decltype(f)>;
         if constexpr (Row::owner == Owner::SpoolWhenLinked && !skipped<decltype(f.slot)>) {
@@ -220,7 +227,7 @@ bool drop_stale_spool_name(const SlotInfo& original, SlotInfo& edited) {
     if (edited.spool_name.empty() || edited.spool_name != original.spool_name) {
         return false;
     }
-    if (original.spoolman_id > 0 || edited.spoolman_id > 0) {
+    if (has_tracked_spool(original) || has_tracked_spool(edited)) {
         return false;
     }
     const auto moved = [](const std::string& before, const std::string& after) {
@@ -240,7 +247,7 @@ std::vector<std::string_view> spool_owned_fields_dropped(const SlotInfo& origina
                                                          const SlotInfo& edited,
                                                          const SlotInfo& applied) {
     std::vector<std::string_view> dropped;
-    if (edited.spoolman_id <= 0 || edited.spoolman_id != original.spoolman_id) {
+    if (!has_tracked_spool(edited) || spool_link_of(edited) != spool_link_of(original)) {
         return dropped;
     }
     for_each_field([&](const auto& f) {
@@ -288,6 +295,12 @@ Observation record_observation(const FilamentSlotOverride& record) {
         obs.color_mode = std::string();
     }
     return obs;
+}
+
+LinkedSpool described_spool(const Observation& obs) {
+    const int spoolman = obs.spoolman_id.value_or(0);
+    return spoolman > 0 ? LinkedSpool::spoolman(spoolman)
+                        : LinkedSpool::local(obs.local_spool_id.value_or(0));
 }
 
 bool is_declarable_color(uint32_t rgb) {

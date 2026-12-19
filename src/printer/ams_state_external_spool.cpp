@@ -119,7 +119,7 @@ void AmsState::store_external_spool_info(const SlotInfo& info) {
     // that is no longer bound. Every writer passes through here (the edit
     // funnel, the active-spool sync, the meter), so the reconcile lives here.
     const SlotInfo original = raw_external_spool_info().value_or(SlotInfo{});
-    if (original.spoolman_id != info.spoolman_id) {
+    if (spool_link_of(original) != spool_link_of(info)) {
         helix::ams::drop_previous_spool_declarations(helix::ams::kBypassLaneId);
         helix::ams::drop_lane_source(helix::ams::kBypassLaneId,
                                      helix::ams::ObservationSource::Metered);
@@ -557,10 +557,10 @@ void AmsState::clear_external_spool_info() {
     refresh_external_spool();
 }
 
-void AmsState::apply_external_spool_store(const SlotInfo& info) {
+void AmsState::apply_external_spool_store(const SlotInfo& info, SlotEditOrigin origin) {
     // Same emptiness predicate as the FilamentPanel completion arm.
     const SlotInfo original = raw_external_spool_info().value_or(SlotInfo{});
-    if (info.spoolman_id > 0 || !info.material.empty()) {
+    if (has_tracked_spool(info) || !info.material.empty()) {
         store_external_spool_info(info);
         // The record is the edit; a meter count from before it no longer
         // describes the spool.
@@ -572,6 +572,9 @@ void AmsState::apply_external_spool_store(const SlotInfo& info) {
     } else {
         clear_external_spool_info();
     }
+    if (lane_edit_listener_) {
+        lane_edit_listener_(helix::ams::kBypassSlotIndex, original, info, origin);
+    }
 }
 
 void AmsState::invalidate_stale_external_identity(const SlotInfo& info) {
@@ -582,7 +585,7 @@ void AmsState::invalidate_stale_external_identity(const SlotInfo& info) {
     }
 }
 
-void AmsState::commit_external_spool_edit(const SlotInfo& info) {
+void AmsState::commit_external_spool_edit(const SlotInfo& info, SlotEditOrigin origin) {
     assert_main_thread();
 
     // Match the server active spool to what we are committing, only
@@ -606,7 +609,7 @@ void AmsState::commit_external_spool_edit(const SlotInfo& info) {
 
     invalidate_stale_external_identity(info);
 
-    apply_external_spool_store(info);
+    apply_external_spool_store(info, origin);
 }
 
 void AmsState::commit_external_spool_edit(const SlotInfo& info, std::function<void()> on_committed,
