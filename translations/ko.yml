@@ -2947,6 +2947,7 @@ translations:
   Klipper ready: 'Klipper 준비됨'
   Klipper reserves 'default' for new calibrations. Choose another name.: 'Klipper에서는 새 보정용으로 ''default'' 이름을 예약해 두고 있습니다. 다른 이름을 선택하세요.'
   Klipper restarting - macros activating: 'Klipper 재시작 중 - 매크로 활성화 중'
+  Klipper restarting...: "Klipper 재시작 중..."
   Klipper restarts before calibrating.: '보정 전에 Klipper가 재시작됩니다.'
   Klipper restarts, about 20 s: 'Klipper 재시작 중, 약 20초 소요'
   Klipper shut down: 'Klipper 셧다운됨'
@@ -5649,6 +5650,7 @@ translations:
   The chamber's circulation fan is on but reads no speed.: '챔버 순환 팬이 켜져 있지만 회전 속도가 감지되지 않습니다.'
   ? The change takes effect after Klipper restarts. This will restart Klipper firmware. Any active operations will be interrupted.
   : '변경 사항은 Klipper 재시작 후 적용됩니다. Klipper 펌웨어가 재시작되며 진행 중인 모든 작업이 중단됩니다.'
+  The change takes effect after Klipper restarts. This will restart Klipper. Any active operations will be interrupted.: "변경 사항은 Klipper 재시작 후 적용됩니다. Klipper가 재시작되며 진행 중인 모든 작업이 중단됩니다."
   'The change was not applied: the current settings could not be saved for a revert.': '변경 사항이 적용되지 않았습니다: 복원을 위해 현재 설정을 저장할 수 없었습니다.'
   ? "The coach listens for a message the printer sends as each strip starts, and this printer's configuration does not load the module that sends it. Add this line to printer.cfg, restart Klipper, and try again: [respond]"
   : '첫 레이어 코치는 각 스트립이 시작될 때 프린터가 보내는 메시지를 수신해야 하지만, 현재 프린터 구성에 해당 모듈이 로드되어 있지 않습니다. printer.cfg에 다음 줄을 추가하고 Klipper를 재시작한 후 다시 시도하세요: [respond]'

@@ -2979,6 +2979,7 @@ translations:
   Klipper ready: Klipper gereed
   Klipper reserves 'default' for new calibrations. Choose another name.: Klipper reserveert 'default' voor nieuwe kalibraties. Kies een andere naam.
   Klipper restarting - macros activating: Klipper herstart - macro's worden geactiveerd
+  Klipper restarting...: "Klipper herstart..."
   Klipper restarts before calibrating.: Klipper herstart voor het kalibreren.
   Klipper restarts, about 20 s: Klipper herstart, ongeveer 20 s
   Klipper shut down: Klipper uitgeschakeld
@@ -5776,6 +5777,7 @@ translations:
   The chamber's circulation fan is on but reads no speed.: De circulatieventilator van de kamer staat aan maar meldt geen toerental.
   ? The change takes effect after Klipper restarts. This will restart Klipper firmware. Any active operations will be interrupted.
   : De wijziging werkt na het herstarten van Klipper. Dit herstart de Klipper-firmware. Lopende handelingen worden onderbroken.
+  The change takes effect after Klipper restarts. This will restart Klipper. Any active operations will be interrupted.: "De wijziging werkt na het herstarten van Klipper. Dit herstart Klipper. Lopende handelingen worden onderbroken."
   'The change was not applied: the current settings could not be saved for a revert.': 'De wijziging is niet toegepast: de huidige instellingen konden niet worden bewaard om terug te zetten.'
   ? 'The coach listens for a message the printer sends as each strip starts, and this printer''s configuration does not load the module that sends it. Add this line to printer.cfg, restart Klipper, and try again: [respond]'
   : 'De coach wacht op een bericht dat de printer bij de start van elke strook stuurt, en de configuratie van deze printer laadt de module niet die het stuurt. Voeg deze regel toe aan printer.cfg, herstart Klipper en probeer het opnieuw: [respond]'

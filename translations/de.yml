@@ -2964,6 +2964,7 @@ translations:
   Klipper ready: Klipper bereit
   Klipper reserves 'default' for new calibrations. Choose another name.: "Klipper reserviert 'default' für neue Kalibrierungen. Wählen Sie einen anderen Namen."
   Klipper restarting - macros activating: 'Klipper startet neu - Makros werden aktiviert'
+  Klipper restarting...: "Klipper wird neu gestartet..."
   Klipper restarts before calibrating.: 'Klipper startet vor dem Kalibrieren neu.'
   Klipper restarts, about 20 s: Klipper startet neu, etwa 20 s
   Klipper shut down: Klipper heruntergefahren
@@ -5683,6 +5684,7 @@ translations:
   The chamber's circulation fan is on but reads no speed.: 'Der Umluftlüfter der Kammer ist an, meldet aber keine Drehzahl.'
   ? The change takes effect after Klipper restarts. This will restart Klipper firmware. Any active operations will be interrupted.
   : Die Änderung wird wirksam, nachdem Klipper neu gestartet wurde. Klipper-Firmware wird neu gestartet. Aktive Vorgänge werden unterbrochen.
+  The change takes effect after Klipper restarts. This will restart Klipper. Any active operations will be interrupted.: "Die Änderung wird wirksam, nachdem Klipper neu gestartet wurde. Klipper wird neu gestartet. Aktive Vorgänge werden unterbrochen."
   'The change was not applied: the current settings could not be saved for a revert.': 'Die Änderung wurde nicht angewendet: Die aktuellen Einstellungen konnten nicht für eine Rücksetzung gespeichert werden.'
   ? 'The coach listens for a message the printer sends as each strip starts, and this printer''s configuration does not load the module that sends it. Add this line to printer.cfg, restart Klipper, and try again: [respond]'
   : 'Der Coach wartet auf eine Meldung, die der Drucker zu Beginn jedes Streifens sendet, und die Konfiguration dieses Druckers lädt das Modul nicht, das sie sendet. Füge diese Zeile in printer.cfg ein, starte Klipper neu und versuche es erneut: [respond]'

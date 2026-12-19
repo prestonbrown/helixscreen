@@ -98,7 +98,7 @@ json option(const std::string& value, bool autosave = false) {
 /// records every call; everything else goes to the stock mock.
 class ConfigPluginMockClient : public helix::testing::MockClientSubclass {
   public:
-    // The mock's FIRMWARE_RESTART takes 3s of simulated time to reach READY;
+    // The mock's restart takes 3s of simulated time to reach READY;
     // at this speed the health monitor sees it in a few milliseconds.
     ConfigPluginMockClient() {
         set_simulation_speedup(1000.0);
@@ -115,6 +115,8 @@ class ConfigPluginMockClient : public helix::testing::MockClientSubclass {
     /// configfile.settings a printer.objects.query for configfile answers
     /// with; null leaves the query to the stock mock.
     json settings_reply;
+    /// When set, printer.info answers this Klippy state (with a state message).
+    std::string klippy_state_reply;
 
     std::vector<std::pair<std::string, json>> calls() const {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -164,6 +166,12 @@ class ConfigPluginMockClient : public helix::testing::MockClientSubclass {
         if (method == "server.helix.config_edit") {
             if (success_cb)
                 success_cb({{"result", edit_reply}});
+            return 0;
+        }
+        if (method == "printer.info" && !klippy_state_reply.empty()) {
+            if (success_cb)
+                success_cb({{"result",
+                             {{"state", klippy_state_reply}, {"state_message", "MCU shutdown"}}}});
             return 0;
         }
         if (method == "printer.objects.query" && !settings_reply.is_null() &&
@@ -412,7 +420,7 @@ struct EditorRun {
 void run_multi_edit(LVGLTestFixture& fixture, KlipperConfigEditor& editor, MoonrakerAPIMock& api,
                     const std::string& section, const std::vector<ConfigEdit>& edits,
                     EditorRun& run, int restart_timeout_ms = 300,
-                    RestartKind restart = RestartKind::Firmware) {
+                    RestartKind restart = RestartKind::Klipper) {
     editor.set_restart_poll_interval(std::chrono::milliseconds(1));
     editor.safe_multi_edit(
         api, section, edits, [&run]() { run.succeeded = true; },
@@ -422,7 +430,7 @@ void run_multi_edit(LVGLTestFixture& fixture, KlipperConfigEditor& editor, Moonr
     REQUIRE(fixture.wait_until([]() { return helix::http::HttpExecutor::fast().inflight() == 0; },
                                15000));
     helix::ui::UpdateQueue::instance().drain();
-    // The mock's FIRMWARE_RESTART arms a 1s timer; run it out inside this test.
+    // The mock's restart arms a 1s timer; run it out inside this test.
     fixture.process_lvgl(1200);
     helix::ui::UpdateQueue::instance().drain();
 }
@@ -472,11 +480,9 @@ TEST_CASE_METHOD(LVGLTestFixture, "safe_multi_edit writes through the plugin whe
     CHECK(client.params_of("server.files.copy").empty());
 }
 
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "safe_multi_edit sends the restart it is asked for, FIRMWARE_RESTART by default",
+TEST_CASE_METHOD(LVGLTestFixture, "safe_multi_edit restarts Klipper with RESTART, or not at all",
                  "[plugin_config_edit][config][editor][restart_kind]") {
-    const RestartKind kind =
-        GENERATE(RestartKind::Firmware, RestartKind::Klipper, RestartKind::None);
+    const RestartKind kind = GENERATE(RestartKind::Klipper, RestartKind::None);
     const PluginFeatureState route =
         GENERATE(PluginFeatureState::Absent, PluginFeatureState::Ready);
     CAPTURE(static_cast<int>(kind), route);
@@ -495,10 +501,8 @@ TEST_CASE_METHOD(LVGLTestFixture,
 
     CHECK(run.error.empty());
     REQUIRE(run.succeeded);
-    const bool firmware = kind == RestartKind::Firmware;
-    const bool plain = kind == RestartKind::Klipper;
-    CHECK(client.params_of("printer.firmware_restart").size() == (firmware ? 1u : 0u));
-    CHECK(client.params_of("printer.restart").size() == (plain ? 1u : 0u));
+    CHECK(client.params_of("printer.firmware_restart").empty());
+    CHECK(client.params_of("printer.restart").size() == (kind == RestartKind::Klipper ? 1u : 0u));
     if (kind == RestartKind::None) {
         // The edit still went out, and nothing undid it.
         if (route == PluginFeatureState::Ready) {
@@ -509,6 +513,41 @@ TEST_CASE_METHOD(LVGLTestFixture,
             CHECK(written->find("shaper_freq_x: 41.6") != std::string::npos);
         }
     }
+}
+
+TEST_CASE_METHOD(
+    LVGLTestFixture,
+    "a restart that fails is undone with RESTART, or FIRMWARE_RESTART after a shutdown",
+    "[plugin_config_edit][config][editor][restart_kind]") {
+    const bool shutdown = GENERATE(false, true);
+    CAPTURE(shutdown);
+    PrinterState state;
+    helix::testing::ShutdownFirst<ConfigPluginMockClient> client;
+    MoonrakerAPIMock api(client, state);
+    api.set_config_files({{"printer.cfg", kShaperRoot}});
+    MoonrakerClientTestAccess::force_connection_state(client, ConnectionState::CONNECTED);
+    client.config_reply = read_result("input_shaper", {{"shaper_freq_x", option("40")}});
+    // Without a shutdown the edit fails on a value the restart did not take.
+    client.settings_reply = {{"input_shaper", {{"shaper_freq_x", 40}}}};
+    if (shutdown)
+        client.klippy_state_reply = "shutdown";
+
+    KlipperConfigEditor editor;
+    editor.set_feature_state_source([]() { return PluginFeatureState::Absent; });
+    editor.set_restart_poll_interval(std::chrono::milliseconds(1));
+    EditorRun run;
+    editor.safe_multi_edit(
+        api, "input_shaper", {{ConfigEdit::Type::ADD_KEY, "shaper_freq_x", "41.6"}},
+        [&run]() { run.succeeded = true; }, [&run](const std::string& err) { run.error = err; },
+        300, {{"input_shaper", "shaper_freq_x", "41.6"}});
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    REQUIRE(wait_until([]() { return helix::http::HttpExecutor::fast().inflight() == 0; }, 15000));
+    helix::ui::UpdateQueue::instance().drain();
+
+    CHECK_FALSE(run.succeeded);
+    CHECK(run.error.find("Original config restored") != std::string::npos);
+    CHECK(client.params_of("printer.firmware_restart").size() == (shutdown ? 1u : 0u));
+    CHECK(client.params_of("printer.restart").size() == (shutdown ? 1u : 2u));
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "safe_multi_edit keeps the file API when the plugin is not ready",
@@ -542,7 +581,7 @@ namespace {
 constexpr const char* kJobRefusal = "Can't restart Klipper while a print is running.";
 
 bool restart_sent(const ConfigPluginMockClient& client) {
-    return !client.params_of("printer.firmware_restart").empty();
+    return !client.params_of("printer.restart").empty();
 }
 
 } // namespace

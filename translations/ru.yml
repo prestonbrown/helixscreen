@@ -2964,6 +2964,7 @@ translations:
   Klipper ready: Klipper готов
   Klipper reserves 'default' for new calibrations. Choose another name.: "Klipper резервирует 'default' для новых калибровок. Выберите другое имя."
   Klipper restarting - macros activating: 'Перезапуск Klipper - активация макросов'
+  Klipper restarting...: "Klipper перезапускается..."
   Klipper restarts before calibrating.: 'Klipper перезапустится перед калибровкой.'
   Klipper restarts, about 20 s: Klipper перезапускается, около 20 с
   Klipper shut down: Klipper остановлен
@@ -5683,6 +5684,7 @@ translations:
   The chamber's circulation fan is on but reads no speed.: 'Вентилятор циркуляции камеры включён, но скорость не определяется.'
   ? The change takes effect after Klipper restarts. This will restart Klipper firmware. Any active operations will be interrupted.
   : Изменение вступает в силу после перезапуска Klipper. Прошивка Klipper будет перезапущена. Активные операции будут прерваны.
+  The change takes effect after Klipper restarts. This will restart Klipper. Any active operations will be interrupted.: "Изменение вступает в силу после перезапуска Klipper. Klipper будет перезапущен. Активные операции будут прерваны."
   'The change was not applied: the current settings could not be saved for a revert.': 'Изменение не применено: не удалось сохранить текущие настройки для отката.'
   ? 'The coach listens for a message the printer sends as each strip starts, and this printer''s configuration does not load the module that sends it. Add this line to printer.cfg, restart Klipper, and try again: [respond]'
   : 'Помощник ждёт сообщение, которое принтер отправляет в начале каждой полоски, а конфигурация этого принтера не загружает модуль, который его отправляет. Добавьте эту строку в printer.cfg, перезапустите Klipper и попробуйте снова: [respond]'

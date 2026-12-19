@@ -18,6 +18,7 @@
 #include "printer_plugin_status_state.h"
 #include "printer_state.h"
 #include "src/api/moonraker_gcode_guards.h"
+#include "translation_loader.h"
 
 #include <spdlog/spdlog.h>
 
@@ -1285,7 +1286,10 @@ std::optional<nlohmann::json> query_config_settings(IMoonrakerAPI& api) {
 
 namespace {
 
-/// Every FIRMWARE_RESTART this editor sends is one the app asked for, so the
+/// What the toast says when a flow names no announcement of its own.
+constexpr const char* kKlipperRestartingToast = TR_NOOP("Klipper restarting...");
+
+/// Every restart this editor sends is one the app asked for, so the
 /// recovery dialog and the disconnect modal must read it as a restart, not a
 /// fault. Owned here rather than by each caller, so no Save path can forget it.
 /// @p message is the toast's untranslated text; empty shows the generic one.
@@ -1298,23 +1302,28 @@ void announce_expected_restart(IMoonrakerAPI& api, const std::string& message = 
 void KlipperConfigEditor::revert_after_failed_restart(IMoonrakerAPI& api,
                                                       const RestartRecovery& recovery,
                                                       ErrorCallback on_error,
-                                                      const std::string& problem) {
+                                                      const std::string& problem,
+                                                      bool klippy_shut_down) {
+    const char* command = klippy_shut_down ? "FIRMWARE_RESTART" : "RESTART";
     recovery.restore(
         api,
-        [&api, on_error, problem]() {
-            spdlog::info("[ConfigEditor] Backups restored, sending recovery FIRMWARE_RESTART");
-            announce_expected_restart(api);
-            api.restart_firmware(
-                [on_error, problem]() {
-                    if (on_error)
-                        on_error(problem + ". Original config restored.");
-                },
-                [on_error, problem](const MoonrakerError& err) {
-                    spdlog::error("[ConfigEditor] Recovery FIRMWARE_RESTART failed: {}",
-                                  err.message);
-                    if (on_error)
-                        on_error(problem + ". Backups restored but restart failed: " + err.message);
-                });
+        [&api, on_error, problem, command, klippy_shut_down]() {
+            spdlog::info("[ConfigEditor] Backups restored, sending recovery {}", command);
+            announce_expected_restart(api, klippy_shut_down ? "" : kKlipperRestartingToast);
+            auto on_sent = [on_error, problem]() {
+                if (on_error)
+                    on_error(problem + ". Original config restored.");
+            };
+            auto on_send_error = [on_error, problem, command](const MoonrakerError& err) {
+                spdlog::error("[ConfigEditor] Recovery {} failed: {}", command, err.message);
+                if (on_error)
+                    on_error(problem + ". Backups restored but restart failed: " + err.message);
+            };
+            if (klippy_shut_down) {
+                api.restart_firmware(std::move(on_sent), std::move(on_send_error));
+            } else {
+                api.restart_klipper(std::move(on_sent), std::move(on_send_error));
+            }
         },
         [on_error, problem](const std::string& restore_err) {
             spdlog::error("[ConfigEditor] Failed to restore backups: {}", restore_err);
@@ -1323,7 +1332,7 @@ void KlipperConfigEditor::revert_after_failed_restart(IMoonrakerAPI& api,
         });
 }
 
-// Safe edits: write, FIRMWARE_RESTART, revert if Klipper does not come back
+// Safe edits: write, RESTART, revert if Klipper does not come back
 namespace {
 /// True, after reporting it, when firmware that supervises HelixScreen owns the Klipper
 /// config (#2154). Every edit entry asks before choosing a route, so neither the file
@@ -1602,7 +1611,8 @@ void KlipperConfigEditor::send_restart_and_monitor(IMoonrakerAPI& api, RestartRe
                                                    ErrorCallback on_error, int restart_timeout_ms,
                                                    std::vector<ExpectedSetting> expected,
                                                    RestartKind restart) {
-    announce_expected_restart(api, restart_announcement_);
+    announce_expected_restart(api, restart_announcement_.empty() ? kKlipperRestartingToast
+                                                                 : restart_announcement_);
     const char* command = restart_command_name(restart);
     auto on_sent = [this, &api, recovery, on_success, on_error, restart_timeout_ms, expected,
                     command, poll_interval = restart_poll_interval_]() {
@@ -1617,6 +1627,7 @@ void KlipperConfigEditor::send_restart_and_monitor(IMoonrakerAPI& api, RestartRe
                 RestartWatch watch = restart_watch_for(restart_timeout_ms);
                 std::string problem;
                 std::string last_state = "no answer";
+                bool saw_shutdown = saw_shutdown || polled.state == KlippyState::SHUTDOWN;
 
                 while (true) {
                     if (cancel->load()) {
@@ -1629,6 +1640,7 @@ void KlipperConfigEditor::send_restart_and_monitor(IMoonrakerAPI& api, RestartRe
                         return;
                     const int elapsed = elapsed_ms_since(start);
                     last_state = polled.state_text;
+                    saw_shutdown = saw_shutdown || polled.state == KlippyState::SHUTDOWN;
                     RestartVerdict verdict = judge_restart_poll(watch, polled.state, elapsed);
                     if (polled.state == KlippyState::ERROR && !polled.message.empty())
                         problem = "Klipper reported: " + polled.message;
@@ -1665,7 +1677,7 @@ void KlipperConfigEditor::send_restart_and_monitor(IMoonrakerAPI& api, RestartRe
                         spdlog::error("[ConfigEditor] Config edit failed after {} ({}ms): {}; "
                                       "reverting",
                                       command, elapsed, problem);
-                        revert_after_failed_restart(api, recovery, on_error, problem);
+                        revert_after_failed_restart(api, recovery, on_error, problem, saw_shutdown);
                         return;
                     }
                     std::this_thread::sleep_for(poll_interval);
@@ -1683,11 +1695,7 @@ void KlipperConfigEditor::send_restart_and_monitor(IMoonrakerAPI& api, RestartRe
         if (on_error)
             on_error(std::string("Failed to send ") + command + ": " + err.message);
     };
-    if (restart == RestartKind::Klipper) {
-        api.restart_klipper(std::move(on_sent), std::move(on_send_error));
-    } else {
-        api.restart_firmware(std::move(on_sent), std::move(on_send_error));
-    }
+    api.restart_klipper(std::move(on_sent), std::move(on_send_error));
 }
 
 void KlipperConfigEditor::safe_edit_value(IMoonrakerAPI& api, const std::string& section,
@@ -1702,7 +1710,7 @@ void KlipperConfigEditor::safe_edit_value(IMoonrakerAPI& api, const std::string&
     if (route() == ConfigEditRoute::Plugin) {
         plugin_multi_edit(api, section, {{ConfigEdit::Type::SET_VALUE, key, new_value}},
                           std::move(on_success), std::move(on_error), restart_timeout_ms, {},
-                          RestartKind::Firmware);
+                          RestartKind::Klipper);
         return;
     }
 
@@ -1710,10 +1718,10 @@ void KlipperConfigEditor::safe_edit_value(IMoonrakerAPI& api, const std::string&
     edit_value(
         api, section, key, new_value,
         [this, &api, on_success, on_error, restart_timeout_ms]() {
-            // Step 2: Edit succeeded, send FIRMWARE_RESTART and watch it
-            spdlog::info("[ConfigEditor] Edit written, sending FIRMWARE_RESTART");
+            // Step 2: Edit succeeded, send RESTART and watch it
+            spdlog::info("[ConfigEditor] Edit written, sending RESTART");
             restart_and_monitor(api, file_api_recovery(), on_success, on_error, restart_timeout_ms,
-                                {}, RestartKind::Firmware);
+                                {}, RestartKind::Klipper);
         },
         on_error);
 }

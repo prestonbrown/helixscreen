@@ -117,28 +117,19 @@ bool settings_hold(const nlohmann::json& settings, const std::vector<ExpectedSet
 /// How long a safe edit waits for Klipper to come back READY by default.
 inline constexpr int kSafeEditRestartTimeoutMs = 15000;
 
-/// The restart a safe edit sends once the file is written. A value only the
-/// host reads needs RESTART; FIRMWARE_RESTART also resets the MCUs, which some
-/// printers do not survive cleanly. The restart that undoes a failed edit is
-/// always a FIRMWARE_RESTART. None saves the file and sends no restart; the backup
-/// is kept.
+/// The restart a safe edit sends once the file is written. Every option the app edits is
+/// read by the host alone, so RESTART reloads it; a FIRMWARE_RESTART would also reset the
+/// MCUs, which some printers do not survive cleanly. The restart that undoes a failed edit
+/// is a RESTART too, unless Klippy reported `shutdown`, which only a FIRMWARE_RESTART
+/// clears. None saves the file and sends no restart; the backup is kept.
 enum class RestartKind {
-    Firmware, ///< FIRMWARE_RESTART: host and MCUs
-    Klipper,  ///< RESTART: the host reloads its config
-    None,     ///< no restart: the file is saved and Klipper runs on until its next one
+    Klipper, ///< RESTART: the host reloads its config
+    None,    ///< no restart: the file is saved and Klipper runs on until its next one
 };
 
 /// The command @p restart sends, for logs and error text.
 [[nodiscard]] inline const char* restart_command_name(RestartKind restart) {
-    switch (restart) {
-    case RestartKind::Klipper:
-        return "RESTART";
-    case RestartKind::None:
-        return "none";
-    case RestartKind::Firmware:
-        break;
-    }
-    return "FIRMWARE_RESTART";
+    return restart == RestartKind::None ? "none" : "RESTART";
 }
 
 /// What the restart monitor makes of one printer.info poll.
@@ -320,7 +311,7 @@ class KlipperConfigEditor {
     }
 
     /// The toast that announces the editor's restart, untranslated
-    /// English. Empty, the default, shows the generic "Firmware restarting...".
+    /// English. Empty, the default, shows "Klipper restarting...".
     void set_restart_announcement(std::string message) {
         restart_announcement_ = std::move(message);
     }
@@ -358,7 +349,7 @@ class KlipperConfigEditor {
                          const std::vector<ConfigEdit>& edits, SuccessCallback on_success,
                          ErrorCallback on_error, int restart_timeout_ms = kSafeEditRestartTimeoutMs,
                          std::vector<ExpectedSetting> expected = {},
-                         RestartKind restart = RestartKind::Firmware);
+                         RestartKind restart = RestartKind::Klipper);
 
   private:
     /// How a restart that Klipper does not survive is undone, and what a
@@ -399,9 +390,12 @@ class KlipperConfigEditor {
     ConfigEditRoute route() const;
 
     /// Undo an edit whose restart failed: restore through @p recovery, restart
-    /// again, and report @p problem with what the undo did. Any thread.
+    /// again, and report @p problem with what the undo did. The restart is a RESTART,
+    /// or a FIRMWARE_RESTART when @p klippy_shut_down: only that clears `shutdown`.
+    /// Any thread.
     static void revert_after_failed_restart(IMoonrakerAPI& api, const RestartRecovery& recovery,
-                                            ErrorCallback on_error, const std::string& problem);
+                                            ErrorCallback on_error, const std::string& problem,
+                                            bool klippy_shut_down);
 
     /// Undo by copying each .helix_backup over its file; clean up by deleting them.
     RestartRecovery file_api_recovery();
