@@ -92,7 +92,7 @@ struct QueueFixture : LVGLTestFixture {
     }
 
     void settle() {
-        for (int i = 0; i < 4; ++i) {
+        for (int i = 0; i < 10; ++i) {
             UpdateQueue::instance().drain();
         }
     }
@@ -290,6 +290,27 @@ TEST_CASE_METHOD(QueueFixture, "a spool taken into a lane leaves the one that he
     CHECK(reports[0].saved);
     CHECK(lane(0).spoolman_id == 9);
     CHECK(lane(2).spoolman_id == 0);
+}
+
+TEST_CASE_METHOD(QueueFixture, "a weight confirmed behind a pick goes to the spool picked",
+                 "[live_save][ams]") {
+    SpoolChange take = change_for(0, SpoolOp::Take);
+    take.wanted.spoolman_id = 9;
+    SpoolChange weight = change_for(0);
+    weight.base = weight.wanted = take.wanted; // the form already shows the pick
+    weight.wanted.remaining_weight_g = 400.0f;
+    client.defer_next(kProxy);
+    submit_watched(weigh(0, 500.0f)); // holds both of them in the queue
+    submit(take);
+    submit_watched(weight);
+    client.fire_deferred(kProxy);
+    settle();
+    REQUIRE(reports.size() == 2);
+    CHECK(reports[1].saved);
+    CHECK(lane(0).spoolman_id == 9);
+    CHECK(lane(0).remaining_weight_g == Catch::Approx(400.0f));
+    REQUIRE(client.spoolman_mock().weight_updates.size() == 2);
+    CHECK(client.spoolman_mock().weight_updates.back().spool_id == 9);
 }
 
 TEST_CASE_METHOD(QueueFixture, "a spool put into a lane just cleared is linked",
