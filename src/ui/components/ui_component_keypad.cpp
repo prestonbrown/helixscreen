@@ -125,7 +125,7 @@ void ui_keypad_init_subjects() {
     UI_MANAGED_SUBJECT_INT(keypad_allow_negative_subject, 0, "keypad_allow_negative", subjects_);
     UI_MANAGED_SUBJECT_INT(keypad_has_default_subject, 0, "keypad_has_default", subjects_);
     UI_MANAGED_SUBJECT_INT(keypad_preset_count_subject, 0, "keypad_preset_count", subjects_);
-    s_preset_labels.ensure_size(kMaxKeypadPresets);
+    s_preset_labels.ensure_size(helix::ui::kMaxKeypadPresets);
 
     subjects_initialized = true;
 
@@ -316,7 +316,7 @@ bool ui_keypad_show(const ui_keypad_config_t* config) {
     lv_subject_set_int(
         &keypad_has_default_subject,
         config->mode == helix::ui::KeypadInput::Mode::Number && default_in_range ? 1 : 0);
-    const size_t presets = std::min(config->presets.size(), kMaxKeypadPresets);
+    const size_t presets = std::min(config->presets.size(), helix::ui::kMaxKeypadPresets);
     for (size_t i = 0; i < presets; ++i) {
         s_preset_labels.set_string(i, keypad_plain_decimal(config->presets[i]) + " " +
                                           (config->unit_label ? config->unit_label : ""));
