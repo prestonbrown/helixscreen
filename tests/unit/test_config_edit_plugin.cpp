@@ -918,6 +918,25 @@ TEST_CASE_METHOD(LVGLTestFixture,
     PrinterStateTestAccess::reset(ps);
 }
 
+TEST_CASE_METHOD(LVGLTestFixture, "an editor destroyed while its config loads never calls back",
+                 "[plugin_config_edit][config][editor][lifetime]") {
+    PrinterState state;
+    helix::testing::ShutdownFirst<ConfigPluginMockClient> client;
+    MoonrakerAPIMock api(client, state);
+    api.set_config_files({{"printer.cfg", kShaperRoot}});
+    MoonrakerClientTestAccess::force_connection_state(client, ConnectionState::CONNECTED);
+    bool called = false;
+    {
+        KlipperConfigEditor editor;
+        editor.load_config_files(
+            api, [&called](std::map<std::string, SectionLocation>) { called = true; },
+            [&called](const std::string&) { called = true; });
+    }
+    wait_until([]() { return false; }, 300);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK_FALSE(called);
+}
+
 TEST_CASE_METHOD(LVGLTestFixture,
                  "an editor destroyed while its upload is in flight sends nothing after",
                  "[plugin_config_edit][config][editor][lifetime]") {
@@ -1484,6 +1503,27 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(bench.client.params_of("server.helix.config_edit").empty());
     CHECK(bench.api.get_uploaded_config("early.cfg").value_or("").find("#pressure_advance: 0.04") !=
           std::string::npos);
+}
+
+TEST_CASE_METHOD(
+    LVGLTestFixture,
+    "a written key that a later include redefines is set there as well as where it was read",
+    "[plugin_config_edit][config][editor][merged]") {
+    // The plugin reports the option in printer.cfg, but later.cfg is read after it and wins.
+    PluginBench bench({{"printer.cfg", "[extruder]\npressure_advance: 0.04\n[include later.cfg]\n"},
+                       {"later.cfg", "[extruder]\npressure_advance: 0.09\n"}},
+                      {{"pressure_advance", option_in("0.04", "printer.cfg")}});
+    EditorRun run;
+    run_multi_edit(*this, bench.editor, bench.api, "extruder",
+                   {{ConfigEdit::Type::ADD_KEY, "pressure_advance", "0.0375"}}, run);
+
+    CHECK(run.succeeded);
+    // Two files change, so the plugin does not write it.
+    CHECK(bench.client.params_of("server.helix.config_edit").empty());
+    const auto later = bench.api.get_uploaded_config("later.cfg");
+    REQUIRE(later.has_value());
+    CHECK(later->find("pressure_advance: 0.0375") != std::string::npos);
+    CHECK(later->find("0.09") == std::string::npos);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "the plugin route comments out every repeat of a removed key",

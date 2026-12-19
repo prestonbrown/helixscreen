@@ -967,6 +967,34 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds(6));
 }
 
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "a restart that loads the wrong value puts every changed file back and forgets "
+                 "each backup",
+                 "[settings_apply][restart][backups]") {
+    Bench bench;
+    bench.api.set_config_files({{"printer.cfg", "[include early.cfg]\n[extruder]\nstep_pin: PA1\n"},
+                                {"early.cfg", "[extruder]\npressure_advance: 0.04\n"}});
+    bench.client.settings_reply = {{"extruder", {{"pressure_advance_model", "linear"}}}};
+    SettingApplier applier;
+    applier.set_restart_timeout_ms(3000);
+    applier.editor().set_restart_poll_interval(std::chrono::milliseconds(1));
+    const SettingChange restart_over_two_files =
+        rules::restart_only("extruder", nonlinear_change().edits);
+    REQUIRE(applier.apply(bench.api, restart_over_two_files, bench.recorder()));
+    REQUIRE(wait_for_result(*this, bench));
+
+    CHECK(bench.seen.results[0].outcome == Outcome::Failed);
+    CHECK(bench.client.copied_over("config/printer.cfg"));
+    CHECK(bench.client.copied_over("config/early.cfg"));
+    const auto deleted = bench.api.files_mock().deleted_files();
+    for (const char* file : {"printer.cfg", "early.cfg"}) {
+        CAPTURE(file);
+        CHECK(std::find(deleted.begin(), deleted.end(),
+                        std::string("config/.helix_backups/") + file + ".helix_backup") !=
+              deleted.end());
+    }
+}
+
 TEST_CASE_METHOD(LVGLTestFixture, "a RESTART that is refused leaves the edit saved, not failed",
                  "[settings_apply][restart]") {
     Bench bench;
