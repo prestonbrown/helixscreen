@@ -3186,7 +3186,7 @@ TEST_CASE_METHOD(OverlayConsumerCommitFixture, "a Material dropdown pick reaches
 
     // A colour change rides the same save, so Save is open whatever the
     // dropdowns staged.
-    access.call_apply_color(0x1E88E5);
+    access.call_apply_color(0x1E88E6);
     UpdateQueue::instance().drain();
     process_lvgl(10);
 
@@ -3204,9 +3204,9 @@ TEST_CASE_METHOD(OverlayConsumerCommitFixture, "a Material dropdown pick reaches
     CHECK(captured.slot_info.brand == "Generic");
     CHECK(backend->get_slot_info(0).material == "HIPS");
     CHECK(backend->get_slot_info(0).brand == "Generic");
-    CHECK(backend->get_slot_info(0).color_rgb == 0x1E88E5);
+    CHECK(backend->get_slot_info(0).color_rgb == 0x1E88E6);
     // Save commits the color, so it leads the filament recents.
-    CHECK(helix::ColorRecents::list(helix::ColorRecents::Kind::Filament).front() == 0x1E88E5);
+    CHECK(helix::ColorRecents::list(helix::ColorRecents::Kind::Filament).front() == 0x1E88E6);
 }
 
 TEST_CASE_METHOD(EditorFixture, "a variant the catalog lacks shows as the selected entry",

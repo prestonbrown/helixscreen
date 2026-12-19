@@ -371,13 +371,15 @@ TEST_CASE_METHOD(PickerFixture, "LED picker: Done keeps the color and adds it to
     uint32_t chosen = 0;
     modal.set_color_callback([&](uint32_t c, const std::string&) { chosen = c; });
     REQUIRE(modal.show_with_color(test_screen(), 0xFFA757));
-    modal.view().pick_cell(18); // purple
+    const uint32_t picked = helix::color_palette(ColorPalette::Led)[24];
+    const auto before = ColorRecents::list(ColorRecents::Kind::Led);
+    REQUIRE(std::find(before.begin(), before.end(), picked) == before.end());
+    modal.view().pick_cell(24);
 
     lv_obj_send_event(named(modal.dialog(), "cpm_done"), LV_EVENT_CLICKED, nullptr);
-    const uint32_t purple = helix::color_palette(ColorPalette::Led)[18];
     CHECK_FALSE(modal.is_visible());
-    CHECK(chosen == purple);
-    CHECK(ColorRecents::list(ColorRecents::Kind::Led).front() == purple);
+    CHECK(chosen == picked);
+    CHECK(ColorRecents::list(ColorRecents::Kind::Led).front() == picked);
     // The filament list is another list.
     CHECK(ColorRecents::list(ColorRecents::Kind::Filament) ==
           ColorRecents::seed(ColorRecents::Kind::Filament));

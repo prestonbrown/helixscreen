@@ -10,11 +10,12 @@
 namespace helix {
 
 /**
- * The colors a user committed recently, one list per kind, newest first,
- * de-duplicated and capped at kCap. A color joins its list when a host commits
- * it (the slot editor's Save, the LED picker's Done), never while browsing.
- * Stored in settings (global, not per printer). A list never written yet reads
- * as its seed, so a fresh install's strip is not empty.
+ * The colors a user committed recently, one list per kind, in the order they
+ * joined, newest first, de-duplicated and capped at kCap. A color already
+ * listed keeps its place, so swatches never move under the user. A color joins its list when a host
+ * commits it (the slot editor's Save, the LED picker's Done), never while browsing. Stored in
+ * settings (global, not per printer). A list never written yet reads as its seed, so a fresh
+ * install's strip is not empty.
  */
 class ColorRecents {
   public:
@@ -23,10 +24,10 @@ class ColorRecents {
     static constexpr size_t kCap = 12;
 
     static std::vector<uint32_t> list(Kind kind);
-    /// Moves @p rgb to the front, adding it when absent; drops the oldest past kCap.
+    /// Adds @p rgb at the front unless the list has it; drops the oldest past kCap.
     static void remember(Kind kind, uint32_t rgb);
-    /// remember() for several colors in one settings write: @p colors[0]
-    /// ends up first, the rest after it in order.
+    /// remember() for several colors in one settings write: the new ones lead
+    /// the list in the order given.
     static void remember_all(Kind kind, const std::vector<uint32_t>& colors);
     static void remove(Kind kind, uint32_t rgb);
     /// The fresh-install list.

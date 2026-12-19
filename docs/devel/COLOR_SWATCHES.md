@@ -121,9 +121,9 @@ slot editor passes `ams_edit_multi_color` for a lane that can store several colo
 (FILAMENT_MANAGEMENT.md § "Multi-color"); LEDs, themes and Spoolman open the bare picker.
 
 **Recents.** `helix::ColorRecents` (`include/color_recents.h`) keeps two lists, `Kind::Filament`
-and `Kind::Led`, newest first, de-duplicated and capped at `kCap` (12), in global settings (not
+and `Kind::Led`, in the order colors joined, newest first, de-duplicated and capped at `kCap` (12), in global settings (not
 per printer). A list never written reads as its seed, so a fresh install's strip is not empty. A
-color joins its list when the host commits it, never while browsing: the slot editor's Save once
+color already listed keeps its place, so swatches never move because of a pick. A new color joins its list when the host commits it, never while browsing: the slot editor's Save once
 the lane holds the save (every color of a multi-color spool, in one settings write through
 `remember_all()`), the Spoolman edit's save, the wizard's new filament, the LED picker's Done.
 
