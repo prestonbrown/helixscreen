@@ -159,7 +159,7 @@ TEST_CASE_METHOD(PagesFixture, "an empty lane's New Spool pages lead back to it"
     CHECK(access.page() == AmsEditOverlay::kPageSummary);
     CHECK(access.adding() == 1);
     CHECK(access.subject_text("ams_edit_remaining_text") == "1000 g");
-    CHECK(access.subject_text("ams_edit_product_line") == "Generic");
+    CHECK(access.subject_text("ams_edit_product_line") == "Generic PLA");
     CHECK(access.subject_text("ams_edit_material_line").rfind("PLA", 0) == 0);
     back();
     CHECK(access.page() == AmsEditOverlay::kPageEmpty);
@@ -650,18 +650,20 @@ TEST_CASE_METHOD(PagesFixture,
     open(1, lane);
     const std::string brand_before = access.working_info().brand;
     access.click("filament_tile");
-    REQUIRE(access.page() == AmsEditOverlay::kPageBrands);
+    REQUIRE(access.brand_panel_open());
     access.call_brand_chip(0);
     access.call_product_chip(0);
     access.call_confirm_panel();
     settle();
-    CHECK(access.page() == AmsEditOverlay::kPageBrands);
+    CHECK(access.brand_panel_open());
     CHECK(AmsEditOverlayViewTestAccess::subject_int("ams_edit_save_state") == 2);
     CHECK_FALSE(access.subject_text("ams_edit_save_error").empty());
-    CHECK(access.shown("brand_error"));
+    CHECK(lv_obj_is_hidden(access.panel_widget("brand_error")) == false);
 
-    back();
-    CHECK(access.page() == AmsEditOverlay::kPageSummary);
+    NavigationManager::instance().go_back();
+    settle();
+    process_lvgl(400);
+    CHECK_FALSE(access.brand_panel_open());
     CHECK(access.working_info().brand == brand_before);
     CHECK_FALSE(access.is_dirty());
     CHECK(AmsEditOverlayViewTestAccess::subject_int("ams_edit_save_state") == 0);

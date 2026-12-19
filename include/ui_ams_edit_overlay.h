@@ -120,8 +120,11 @@ class AmsEditOverlay : public OverlayBase {
     static constexpr int kPageFilament = 3;
     static constexpr int kPageLane = 4;
     static constexpr int kPageDetails = 5;
-    /// The side panel that picks a brand and one of its products.
-    static constexpr int kPageBrands = 6;
+    /// The Filament panel went away (Confirm, Back, hot reload): a pick not confirmed is dropped.
+    void handle_brand_panel_closed();
+    [[nodiscard]] bool brand_panel_open() const {
+        return brand_panel_open_;
+    }
     // The color page's dropdown, the ams_edit_color_mode subject: one color,
     // or several that blend along the filament or run side by side.
     static constexpr int kColorModeSingle = 0;
@@ -737,6 +740,11 @@ class AmsEditOverlay : public OverlayBase {
     /// Confirm writes the pick to the printer at once.
     void confirm_brand_panel();
     void drop_brand_panel_pick();
+    void scroll_brand_panel_to_pick();
+    bool brand_panel_open_ = false;
+    bool brand_panel_confirmed_ = false;
+    helix::Subject pick_no_detail_subject_{}; ///< always empty: a pick row with no detail
+    char pick_no_detail_buf_[4] = {0};
     std::vector<std::string> panel_brands_;
     std::vector<const printer::EffectiveFilament*> panel_products_;
     /// What the lane showed before a Confirm the printer refused: Back puts it back.

@@ -9,8 +9,8 @@
        2 = the New Spool list (the user's spools, Use, Add New),
        3 = the Filament screen (material, brand, product, color),
        4 = the Lane Settings screen (tool, runout backup),
-       5 = the Spoolman Details screen (price, location, lot, notes),
-       6 = the Filament panel (brands on the left, that brand's products on the right).
+       5 = the Spoolman Details screen (price, location, lot, notes).
+     The Filament panel is its own overlay (ams_edit_filament_panel.xml).
      Each confirmed change saves at once and the overlay stays open. Colors open the color page (ColorPickerPage) over the overlay.
      Subjects are written from AmsEditOverlay. -->
 <component>
@@ -129,6 +129,13 @@
          palette). The page shows as many as fit, far fewer at the
          Filament page's swatch size. -->
     <int name="ams_edit_swatch_cap" value="72"/>
+    <!-- The lane strip's color disc and chip floor (the strip scrolls below it). -->
+    <px name="lane_disc_micro" value="14"/>
+    <px name="lane_disc_tiny" value="16"/>
+    <px name="lane_disc_small" value="18"/>
+    <px name="lane_disc_medium" value="20"/>
+    <px name="lane_disc_large" value="22"/>
+    <px name="lane_chip_min_w" value="64"/>
     <!-- The spool tiles a new spool starts from: spool_assign::kSpoolTiles. -->
     <int name="ams_edit_spool_tiles" value="12"/>
     <!-- One row of favorite tiles at the small classes: the first slots,
@@ -210,12 +217,6 @@
     </overlay_panel-header_content>
     <overlay_panel-actions>
       <!-- Scan Label, where Spoolman is set up. -->
-      <!-- The Filament panel's Confirm: the pick is written at once. -->
-      <header_action name="btn_hdr_confirm"
-                     icon="check" text="Confirm" role="primary" callback="ams_edit_panel_confirm_cb" hidden="true">
-        <bind_flag_if cond="ams_edit_page ne 6" flag="hidden"/>
-        <bind_state_if_eq subject="ams_edit_panel_ready" state="disabled" ref_value="0"/>
-      </header_action>
       <header_action name="btn_hdr_scan_qr"
                      icon="qrcode_scan" text="Scan Label" callback="ams_edit_scan_qr_cb" hidden="true">
         <bind_flag_if cond="ams_edit_scan_enabled eq 0 or ams_edit_page gt 2" flag="hidden"/>
@@ -286,10 +287,10 @@
                 scroll_dir="hor" scrollbar_mode="off" hidden="true">
           <bind_flag_if cond="ams_edit_lane_count le 1" flag="hidden"/>
           <repeat count="ams_edit_lane_count">
-            <choice_chip index="${i}"
-                         label_subject="ams_edit_lane_label_${i}" swatch="1" swatch_subject="ams_edit_lane_color_${i}"
-                         selected_subject="ams_edit_lane_selected" selected_value="${i}"
-                         callback="ams_edit_lane_chip_cb"/>
+            <ams_edit_lane_chip index="${i}"
+                                label_subject="ams_edit_lane_label_${i}" color_subject="ams_edit_lane_color_${i}"
+                                filled_subject="ams_edit_lane_filled_${i}" selected_subject="ams_edit_lane_selected"
+                                selected_value="${i}" callback="ams_edit_lane_chip_cb"/>
           </repeat>
         </lv_obj>
 
@@ -304,7 +305,7 @@
             <text_small text="Filament" style_text_color="#text_muted" long_mode="dots"/>
             <lv_obj name="filament_tile"
                     width="100%" height="#button_height" flex_flow="row" style_flex_cross_place="center"
-                    style_pad_gap="#space_xs" scrollable="false" clickable="true">
+                    style_flex_track_place="center" style_pad_gap="#space_xs" scrollable="false" clickable="true">
               <style name="nav_row"/>
               <style name="styles.press_wash" selector="pressed"/>
               <event_cb trigger="clicked" callback="ams_edit_open_filament_cb"/>
@@ -321,7 +322,7 @@
             <lv_obj name="color_tile"
                     width="content" height="#button_height" style_min_width="#button_height"
                     style_flex_main_place="center" flex_flow="row" style_flex_cross_place="center"
-                    style_pad_gap="#space_xs" scrollable="false" clickable="true">
+                    style_flex_track_place="center" style_pad_gap="#space_xs" scrollable="false" clickable="true">
               <style name="nav_row"/>
               <style name="styles.press_wash" selector="pressed"/>
               <event_cb trigger="clicked" callback="ams_edit_color_page_cb"/>
@@ -344,7 +345,7 @@
             <text_small text="Remaining" style_text_color="#text_muted" long_mode="dots"/>
             <lv_obj name="remaining_tile"
                     width="100%" height="#button_height" flex_flow="row" style_flex_cross_place="center"
-                    style_pad_gap="#space_xs" scrollable="false" clickable="true">
+                    style_flex_track_place="center" style_pad_gap="#space_xs" scrollable="false" clickable="true">
               <style name="nav_row"/>
               <style name="styles.press_wash" selector="pressed"/>
               <event_cb trigger="clicked" callback="ams_edit_weight_cb"/>
@@ -572,47 +573,6 @@
           <event_cb trigger="clicked" callback="ams_edit_add_new_spool_cb"/>
           <icon src="plus" size="sm" variant="muted" clickable="false" event_bubble="true"/>
           <text_body text="Not Listed? Add New Spool" clickable="false" event_bubble="true"/>
-        </lv_obj>
-      </lv_obj>
-
-      <!-- ============================================================ -->
-      <!-- FILAMENT PANEL (page 6): brands left, that brand's products right. -->
-      <!-- ============================================================ -->
-      <lv_obj name="brand_page"
-              width="100%" height="100%" flex_flow="column" style_pad_all="0" style_pad_gap="#space_xs"
-              scrollable="false" hidden="true">
-        <bind_flag_if_not_eq subject="ams_edit_page" flag="hidden" ref_value="6"/>
-        <!-- A refused Confirm keeps the panel open and says why. -->
-        <text_small name="brand_error"
-                    width="100%" height="content" long_mode="wrap" bind_text="ams_edit_save_error"
-                    style_text_color="#danger" hidden="true">
-          <bind_flag_if cond="ams_edit_save_state ne 2" flag="hidden"/>
-        </text_small>
-        <lv_obj name="brand_columns"
-                width="100%" flex_grow="1" flex_flow="row" style_pad_all="0" style_pad_gap="#space_sm"
-                scrollable="false">
-          <lv_obj name="brand_column"
-                  width="1" height="100%" flex_grow="2" flex_flow="column" style_pad_all="0" style_pad_gap="#space_xs"
-                  scroll_dir="ver" scrollbar_mode="auto">
-            <repeat count="ams_edit_brand_count">
-              <choice_chip height="#button_height"
-                           index="${i}" label_subject="ams_edit_brand_label_${i}"
-                           selected_subject="ams_edit_brand_selected" selected_value="${i}"
-                           callback="ams_edit_brand_chip_cb" min_width="100%" radius="#border_radius"
-                           idle_style="outline_idle" selected_style="outline_selected"/>
-            </repeat>
-          </lv_obj>
-          <lv_obj name="product_column"
-                  width="1" height="100%" flex_grow="3" flex_flow="column" style_pad_all="0" style_pad_gap="#space_xs"
-                  scroll_dir="ver" scrollbar_mode="auto">
-            <repeat count="ams_edit_product_count">
-              <choice_chip height="#button_height"
-                           index="${i}" label_subject="ams_edit_product_label_${i}"
-                           selected_subject="ams_edit_product_selected" selected_value="${i}"
-                           callback="ams_edit_product_chip_cb" min_width="100%" radius="#border_radius"
-                           idle_style="outline_idle" selected_style="outline_selected"/>
-            </repeat>
-          </lv_obj>
         </lv_obj>
       </lv_obj>
 

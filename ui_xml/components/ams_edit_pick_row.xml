@@ -1,0 +1,36 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<component>
+  <!-- One row of the lane editor's Filament panel: the name at the left and, when
+       `detail_subject` is given, a muted detail at the right (the product's
+       material). Lit while `selected_subject` equals `selected_value`; a tap
+       calls `callback` with `index`. -->
+  <api>
+    <prop name="index" type="string" default="0"/>
+    <prop name="callback" type="string" default=""/>
+    <prop name="selected_subject" type="string" default=""/>
+    <prop name="selected_value" type="string" default="1"/>
+    <prop name="label_subject" type="string" default=""/>
+    <prop name="detail_subject" type="string" default="ams_edit_pick_no_detail"/>
+  </api>
+  <styles>
+    <style name="pick_idle" bg_color="#elevated_bg" bg_opa="255" border_width="2" border_color="#elevated_bg"/>
+    <style name="pick_lit" border_color="#primary"/>
+  </styles>
+  <view extends="lv_obj"
+        width="100%" height="#button_height" style_radius="#border_radius" style_pad_hor="#space_sm" style_pad_ver="0"
+        flex_flow="row" style_flex_cross_place="center" style_flex_track_place="center" style_pad_gap="#space_sm"
+        scrollable="false" clickable="true">
+    <style name="pick_idle"/>
+    <style name="pick_lit" selector="checked"/>
+    <style name="styles.press_wash" selector="pressed"/>
+    <bind_state_if_eq subject="$selected_subject" state="checked" ref_value="$selected_value"/>
+    <text_body name="pick_label"
+               width="1" flex_grow="1" text="" bind_text="$label_subject" long_mode="dots" clickable="false"
+               event_bubble="true"/>
+    <text_small name="pick_detail"
+                text="" bind_text="$detail_subject" style_text_color="#text_muted" clickable="false" event_bubble="true"/>
+    <event_cb trigger="clicked" callback="$callback" user_data="$index"/>
+  </view>
+</component>

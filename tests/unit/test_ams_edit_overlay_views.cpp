@@ -4754,30 +4754,31 @@ TEST_CASE_METHOD(SaveAckFixture, "the Filament panel saves its pick on Confirm a
     REQUIRE(access.save_state() == 0);
 
     access.click("filament_tile");
-    REQUIRE(access.page() == AmsEditOverlay::kPageBrands);
+    REQUIRE(access.brand_panel_open());
     REQUIRE_FALSE(access.panel_brands().empty());
-    // The lane holds PETG with no catalog product: a brand shows no product picked.
+    // A brand other than the lane's: nothing is picked under it yet.
     const auto& brands = access.panel_brands();
-    size_t generic = brands.size();
+    size_t other = brands.size();
     for (size_t i = 0; i < brands.size(); ++i) {
-        if (brands[i] == "Generic") {
-            generic = i;
+        if (brands[i] != "Generic" && other == brands.size()) {
+            other = i;
         }
     }
-    REQUIRE(generic < brands.size());
-    access.call_brand_chip(static_cast<int>(generic));
+    REQUIRE(other < brands.size());
+    access.call_brand_chip(static_cast<int>(other));
     REQUIRE(access.panel_product_count() > 0);
     CHECK(AmsEditOverlayViewTestAccess::subject_int("ams_edit_panel_ready") == 0);
     access.call_confirm_panel(); // refused: nothing is picked
-    CHECK(access.page() == AmsEditOverlay::kPageBrands);
+    CHECK(access.brand_panel_open());
 
     access.call_product_chip(0);
     CHECK(AmsEditOverlayViewTestAccess::subject_int("ams_edit_panel_ready") == 1);
     CHECK(backend->get_slot_info(1).material == "PETG"); // picking alone saves nothing
     access.call_confirm_panel();
     settle();
-    CHECK(access.page() == AmsEditOverlay::kPageSummary);
-    CHECK(backend->get_slot_info(1).brand == "Generic");
+    process_lvgl(400);
+    CHECK_FALSE(access.brand_panel_open());
+    CHECK(backend->get_slot_info(1).brand == brands[other]);
     CHECK(access.save_state() == 0);
     close_editor_overlay();
 }
@@ -4788,13 +4789,85 @@ TEST_CASE_METHOD(SaveAckFixture, "Back from the Filament panel drops its pick",
     save_petg(access);
     settle();
     access.click("filament_tile");
-    access.call_brand_chip(0);
+    REQUIRE(access.brand_panel_open());
+    access.call_brand_chip(1);
     access.call_product_chip(0);
-    access.call_handle_back();
+    NavigationManager::instance().go_back();
     settle();
-    CHECK(access.page() == AmsEditOverlay::kPageSummary);
+    process_lvgl(400);
+    CHECK_FALSE(access.brand_panel_open());
     CHECK(backend->get_slot_info(1).material == "PETG");
-    CHECK(backend->get_slot_info(1).brand != access.panel_brands()[0]);
+    CHECK(backend->get_slot_info(1).brand != access.panel_brands()[1]);
+    CHECK_FALSE(access.dirty());
+    close_editor_overlay();
+}
+
+TEST_CASE_METHOD(SaveAckFixture, "the Filament panel opens on the lane's brand and product",
+                 "[ams_edit_overlay][save_ack][filament_panel]") {
+    AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());
+    save_petg(access);
+    settle();
+    access.click("filament_tile");
+    REQUIRE(access.brand_panel_open());
+    // The lane's own brand leads the list and is marked.
+    CHECK(access.panel_brands().front() ==
+          "Generic"); // a lane with a material and no brand is Generic
+    CHECK(access.brand_selected() == 0);
+    NavigationManager::instance().go_back();
+    settle();
+    process_lvgl(400);
+    close_editor_overlay();
+}
+
+TEST_CASE_METHOD(
+    SaveAckFixture,
+    "the Filament field names the brand and the material, with the bed beside the nozzle",
+    "[ams_edit_overlay][save_ack][filament_panel]") {
+    AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());
+    save_petg(access);
+    settle();
+    // A lane with a brand and PETG: the material completes the description, and the bed shows.
+    CHECK(access.subject_text("ams_edit_product_line").find("PETG") != std::string::npos);
+    // A nozzle range with no bed temperature of its own borrows the material's.
+    SlotInfo shown = access.working_info();
+    shown.nozzle_temp_min = 220;
+    shown.nozzle_temp_max = 260;
+    shown.bed_temp = 0;
+    access.set_working_info(shown);
+    access.call_update_ui();
+    CHECK(access.subject_text("ams_edit_temp_text").find("Nozzle") != std::string::npos);
+    CHECK(access.subject_text("ams_edit_temp_text").find("Bed") != std::string::npos);
+    close_editor_overlay();
+}
+
+TEST_CASE_METHOD(SaveAckFixture,
+                 "the Filament panel's product names lose the brand's whole-word prefix",
+                 "[ams_edit_overlay][save_ack][filament_panel]") {
+    AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());
+    save_petg(access);
+    settle();
+    access.click("filament_tile");
+    REQUIRE(access.brand_panel_open());
+    const auto& brands = access.panel_brands();
+    int bambu = -1;
+    for (size_t i = 0; i < brands.size(); ++i) {
+        if (brands[i] == "Bambu Lab") {
+            bambu = static_cast<int>(i);
+        }
+    }
+    REQUIRE(bambu >= 0);
+    access.call_brand_chip(bambu);
+    REQUIRE(access.panel_product_count() > 1);
+    for (size_t i = 0; i < access.panel_product_count(); ++i) {
+        const std::string label =
+            access.subject_text(("ams_edit_product_label_" + std::to_string(i)).c_str());
+        INFO(label);
+        CHECK_FALSE(label.empty());
+        CHECK(label.rfind("Bambu ", 0) != 0);
+    }
+    NavigationManager::instance().go_back();
+    settle();
+    process_lvgl(400);
     close_editor_overlay();
 }
 

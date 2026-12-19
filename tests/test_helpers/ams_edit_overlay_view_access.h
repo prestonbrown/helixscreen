@@ -125,6 +125,19 @@ class AmsEditOverlayViewTestAccess {
     void call_confirm_panel() {
         overlay_.confirm_brand_panel();
     }
+    bool brand_panel_open() const {
+        return overlay_.brand_panel_open();
+    }
+    /// A widget of the Filament panel overlay (it is its own overlay over the editor).
+    lv_obj_t* panel_widget(const char* name) {
+        return lv_obj_find_by_name(lv_obj_get_screen(overlay_.overlay_root_), name);
+    }
+    int brand_selected() const {
+        return lv_subject_get_int(const_cast<lv_subject_t*>(&overlay_.brand_selected_subject_));
+    }
+    int product_selected() const {
+        return lv_subject_get_int(const_cast<lv_subject_t*>(&overlay_.product_selected_subject_));
+    }
     size_t panel_product_count() const {
         return overlay_.panel_products_.size();
     }
