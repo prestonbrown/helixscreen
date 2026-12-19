@@ -13,6 +13,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -395,6 +396,104 @@ TEST_CASE("Spool tags: tag text is cut, cleaned and range-checked before anythin
         REQUIRE(c->slots.size() == 1);
         CHECK(c->slots[0].lane.empty());
         CHECK(c->slots[0].color_rgb == 0xFF0000u);
+    }
+}
+
+TEST_CASE("Spool tags: every registry call a contract vector makes is the call it builds",
+          "[spool_tags]") {
+    const st::ScanState s = state_of({{"contract", "1.1"}});
+    helix::test::SampleChecks samples;
+    std::map<std::string, std::size_t> seen;
+    const auto id_of = [](const json& p) { return p["id"].get<std::string>(); };
+    for (const auto& v : contract_vectors()) {
+        for (const auto& call : v.body["calls"]) {
+            if (!call.contains("method")) {
+                continue;
+            }
+            const std::string m = call["method"].get<std::string>();
+            const json& p = call["params"];
+            json built;
+            if (m == st::method(s, st::Call::Spools)) {
+                built = st::spools_params(
+                    p.contains("since") ? std::optional<int>(p["since"].get<int>()) : std::nullopt,
+                    p.value("archived", false));
+            } else if (m == st::method(s, st::Call::Spool)) {
+                built = st::spool_params(id_of(p));
+            } else if (m == st::method(s, st::Call::SpoolSet)) {
+                built = st::spool_set_params(
+                    p.contains("id") ? std::optional(id_of(p)) : std::nullopt, p["set"]);
+            } else if (m == st::method(s, st::Call::SpoolLane)) {
+                built = st::spool_lane_params(p["lane"].get<std::string>(),
+                                              p["id"].is_null() ? std::nullopt
+                                                                : std::optional(id_of(p)));
+            } else if (m == st::method(s, st::Call::SpoolArchive)) {
+                built = st::spool_archive_params(id_of(p), p["archived"].get<bool>());
+            } else if (m == st::method(s, st::Call::SpoolDelete)) {
+                built = st::spool_params(id_of(p));
+            } else {
+                continue;
+            }
+            // A set a vector sends with `used_weight` is a case this build never builds.
+            if (call.contains("error") && p.contains("set") && p["set"].contains("used_weight")) {
+                continue;
+            }
+            SAMPLE_CHECK(samples, built == p, v.name + " " + m);
+            ++seen[m];
+        }
+    }
+    for (const auto* name :
+         {"spools", "spool", "spool_set", "spool_lane", "spool_archive", "spool_delete"}) {
+        CHECK(seen["printer.lanetag_klipper." + std::string(name)] >= 1);
+    }
+    std::size_t built = 0;
+    for (const auto& entry : seen) {
+        built += entry.second;
+    }
+    samples.done(built);
+
+    CHECK(st::method(s, st::Call::ExportSpoolman) == "printer.lanetag_klipper.export_spoolman");
+    CHECK(st::export_params({}) == json::object());
+    CHECK(st::export_params({"3", "5"}) == json{{"ids", {"3", "5"}}});
+    CHECK(st::spools_params(std::nullopt, false) == json::object());
+    CHECK(st::spools_params(0, true) == json{{"since", 0}, {"archived", true}});
+    SECTION("a weight edit never carries used_weight") {
+        const json set = {{"remaining_weight", 640}, {"used_weight", 3}, {"comment", "x"}};
+        CHECK(st::spool_set_params("3", set) ==
+              json{{"id", "3"}, {"set", {{"remaining_weight", 640}, {"comment", "x"}}}});
+        CHECK(st::spool_set_params(std::nullopt, json{{"comment", "x"}}) ==
+              json{{"set", {{"comment", "x"}}}});
+    }
+}
+
+TEST_CASE("Spool tags: the registry state, its revision and a tag's spool ref read as stated",
+          "[spool_tags]") {
+    const auto registry_of = [](json fields) { return state_of(std::move(fields)).registry; };
+    CHECK(registry_of({{"contract", "1.1"}}) == st::RegistryState::Off);
+    CHECK(registry_of({{"registry", "off"}}) == st::RegistryState::Off);
+    CHECK(registry_of({{"registry", "active"}}) == st::RegistryState::Active);
+    CHECK(registry_of({{"registry", "spoolman"}}) == st::RegistryState::Spoolman);
+    CHECK(registry_of({{"registry", "other_owner"}}) == st::RegistryState::OtherOwner);
+    CHECK(registry_of({{"registry", "unavailable"}}) == st::RegistryState::Unavailable);
+    // A state a later contract adds, or a value of the wrong type, never reads as active.
+    CHECK(registry_of({{"registry", "shared"}}) == st::RegistryState::Unavailable);
+    CHECK(registry_of({{"registry", true}}) == st::RegistryState::Unavailable);
+
+    st::ScanState s = state_of({{"registry", "active"}, {"registry_revision", 7}});
+    CHECK(s.registry_revision == 7);
+    st::apply(s, json{{kObject, {{"registry_revision", nullptr}}}});
+    CHECK_FALSE(s.registry_revision);
+    CHECK(s.registry == st::RegistryState::Active);
+    CHECK_FALSE(state_of({{"registry_revision", -1}}).registry_revision);
+
+    SECTION("the spool a tag is linked to") {
+        CHECK(scan_of({{"spool_ref", {{"tracker", "local"}, {"id", "4"}}}}).spool_ref ==
+              helix::lane_tags::SpoolRef{"local", "4"});
+        CHECK_FALSE(scan_of({{"spool_ref", nullptr}}).spool_ref);
+        CHECK_FALSE(scan_of({{"uid", "04A1"}}).spool_ref);
+        CHECK_FALSE(scan_of({{"spool_ref", {{"tracker", "local"}, {"id", ""}}}}).spool_ref);
+        CHECK_FALSE(scan_of({{"spool_ref", {{"tracker", "Loc al"}, {"id", "4"}}}}).spool_ref);
+        CHECK_FALSE(scan_of({{"spool_ref", {{"tracker", "local"}, {"id", 4}}}}).spool_ref);
+        CHECK_FALSE(scan_of({{"spool_ref", {{"tracker", "local"}, {"id", "4\n"}}}}).spool_ref);
     }
 }
 
