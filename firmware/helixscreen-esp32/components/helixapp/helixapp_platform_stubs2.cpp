@@ -21,6 +21,7 @@
 #include "host_identity.h"
 #include "hv/WebSocketClient.h"
 #include "ipp_printer.h"
+#include "local_spool_links.h"
 #include "logging_init.h"
 #include "makeid_bt_printer.h"
 #include "mdns_discovery.h"
@@ -217,6 +218,21 @@ namespace helix {
 void attach_registry_source(RegistrySpoolSource::Send) {}
 void detach_registry_source() {}
 void registry_state_changed(const spool_tags::ScanState&) {}
+
+// src/spoolman/local_spool_links.cpp: lanes linked to the registry's spools. Without it a
+// pick puts the tag's own data on the lane.
+void attach_local_spool_links(RegistrySpoolSource::Send) {}
+void detach_local_spool_links() {}
+void tick_local_spool_links() {}
+bool links_registry_spools() {
+    return false;
+}
+void read_registry_spool(int, std::function<void(std::optional<SpoolInfo>)> done) {
+    done(std::nullopt);
+}
+std::string registry_lane_name(int) {
+    return {};
+}
 } // namespace helix
 
 SpoolmanPanel& get_global_spoolman_panel() {

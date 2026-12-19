@@ -1,0 +1,103 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+
+// Keeps the lanes and the printer's own spool registry agreeing about which spool is where:
+// a lane linked to a registry spool shows that spool's record, the registry's owner hears of
+// each link a person makes or drops, and a lane whose firmware cannot hold the link gets it
+// back from the registry's lane map. Main thread only.
+
+#include "ams_state.h"
+#include "spool_source_registry.h"
+
+#include <functional>
+#include <map>
+#include <memory>
+#include <optional>
+#include <string>
+
+namespace helix {
+
+class LocalSpoolLinks {
+  public:
+    /// @p send reaches the registry; @p source holds its list; @p active says whether the
+    /// registry is this printer's spool tracker now. While it is not, links stay as they are
+    /// and nothing is sent.
+    LocalSpoolLinks(RegistrySpoolSource::Send send, std::shared_ptr<RegistrySpoolSource> source,
+                    std::function<bool()> active);
+    ~LocalSpoolLinks();
+    LocalSpoolLinks(const LocalSpoolLinks&) = delete;
+    LocalSpoolLinks& operator=(const LocalSpoolLinks&) = delete;
+
+    /// Bring every lane in line with the list held. Runs after each list read and on tick().
+    void sync();
+    /// The session's timer: lanes whose records arrived after the list, and a list whose
+    /// first read failed.
+    void tick();
+
+    /// Registry spool @p id as a lane is linked to it, read fresh; the held copy when the
+    /// read fails, nullopt when neither has a spool that is not archived.
+    void read_spool(int id, std::function<void(std::optional<SpoolInfo>)> done);
+
+  private:
+    /// What the owner has yet to hear about one lane.
+    struct Tell {
+        std::optional<int> spool; ///< the registry spool in it, nullopt for none
+        bool in_flight = false;
+        /// The list revision it was last refused at; it is sent again once that moves.
+        std::optional<std::optional<int>> refused_at;
+        /// Heard: the list read (RegistrySpoolSource::reads_done()) that shows it.
+        std::optional<std::uint64_t> settles_at;
+    };
+
+    void on_lane_edit(int slot_index, const SlotInfo& before, const SlotInfo& after,
+                      SlotEditOrigin origin);
+    void tell(int slot_index, std::optional<int> spool);
+    void send_tell(const std::string& lane);
+    void send_tells();
+    /// Write @p weight_g, typed on a lane, to the record of the spool in it.
+    void write_weight(int spool, float weight_g);
+    /// Take links from the registry's lane map, on a backend whose firmware holds the lanes'
+    /// records and has no field for a registry spool.
+    void adopt_lane_map();
+    /// Show the record of the spool @p slot_index is linked to, or drop a link to a spool
+    /// the registry no longer has.
+    void follow(int slot_index);
+    /// Leave @p spool in no lane but @p kept.
+    void keep_in_one_lane(int spool, int kept);
+    /// Commit @p after to @p slot_index as the registry's doing.
+    bool commit(int slot_index, const SlotInfo& before, const SlotInfo& after);
+    /// What @p slot_index (kBypassSlotIndex: the external spool) holds; nullopt for nothing.
+    [[nodiscard]] std::optional<SlotInfo> lane(int slot_index) const;
+    /// The slot the owner calls @p name; nullopt when no lane has that name.
+    [[nodiscard]] std::optional<int> slot_named(const std::string& name) const;
+
+    RegistrySpoolSource::Send send_;
+    std::shared_ptr<RegistrySpoolSource> source_;
+    std::function<bool()> active_;
+    std::map<std::string, Tell> tells_;
+    /// The spool the registry's lane map gave each lane when it was last acted on, 0 for
+    /// none. Only a change from it moves a link, so a lane another screen just edited is not
+    /// put back.
+    std::map<std::string, int> map_seen_;
+    /// Links the backend refused to drop, by slot: tried once per link.
+    std::map<int, int> drop_refused_;
+    bool syncing_ = false;
+    /// Ends with this object, so an answer that lands after it does nothing.
+    std::shared_ptr<int> alive_ = std::make_shared<int>(0);
+};
+
+/// The name the registry's owner knows @p slot_index by: the tag reader's name for the lane,
+/// else the `lane_name` its record carries.
+[[nodiscard]] std::string registry_lane_name(int slot_index);
+
+/// A printer's session starts, after attach_registry_source(); calls go through @p send.
+void attach_local_spool_links(RegistrySpoolSource::Send send);
+/// The session ends: what the owner had yet to hear is dropped with it.
+void detach_local_spool_links();
+void tick_local_spool_links();
+/// Whether this build and session can link a lane to a registry spool.
+[[nodiscard]] bool links_registry_spools();
+/// LocalSpoolLinks::read_spool() on the session's links; @p done gets nullopt with none.
+void read_registry_spool(int id, std::function<void(std::optional<SpoolInfo>)> done);
+
+} // namespace helix

@@ -76,6 +76,8 @@ void RegistrySpoolSource::fetch() {
         return;
     }
     fetching_ = true;
+    fetch_again_ = false;
+    ++reads_sent_;
     const std::weak_ptr<int> alive = alive_;
     send_(
         spool_tags::Call::Spools, spool_tags::spools_params(list_.since(), false),
@@ -99,9 +101,11 @@ void RegistrySpoolSource::fetched(const nlohmann::json& reply) {
         fetch_failed("The registry sent a reply this screen does not read");
         return;
     }
+    reads_done_ = reads_sent_;
     // The tag source published a newer revision while this reply was on its way.
-    if (published_revision_ && list_.since() && *published_revision_ > *list_.since() &&
-        (!waiters_.empty() || on_change_)) {
+    if (fetch_again_ ||
+        (published_revision_ && list_.since() && *published_revision_ > *list_.since() &&
+         (!waiters_.empty() || on_change_ || on_read_))) {
         fetch();
     }
     std::vector<Waiter> waiters;
@@ -111,6 +115,9 @@ void RegistrySpoolSource::fetched(const nlohmann::json& reply) {
     }
     if (waiters.empty() && before != list_.since() && on_change_) {
         on_change_();
+    }
+    if (on_read_) {
+        on_read_();
     }
 }
 
@@ -122,6 +129,19 @@ void RegistrySpoolSource::fetch_failed(const std::string& message) {
     for (Waiter& w : waiters) {
         w.fail(message);
     }
+}
+
+std::uint64_t RegistrySpoolSource::refresh() {
+    if (fetching_) {
+        fetch_again_ = true;
+        return reads_sent_ + 1;
+    }
+    fetch();
+    return reads_sent_;
+}
+
+void RegistrySpoolSource::set_on_read(std::function<void()> on_read) {
+    on_read_ = std::move(on_read);
 }
 
 void RegistrySpoolSource::list(ListDone ok, Fail fail) {
@@ -184,10 +204,13 @@ void RegistrySpoolSource::set_on_change(std::function<void()> on_change) {
 void RegistrySpoolSource::revision_changed(std::optional<int> revision) {
     const bool moved = revision != published_revision_;
     published_revision_ = revision;
-    if (!moved || !revision || !on_change_ || !list_.since() || *revision <= *list_.since()) {
+    if (!moved || !revision) {
         return;
     }
-    fetch();
+    const bool out_of_date = list_.since() && *revision > *list_.since();
+    if ((on_read_ && !list_.since()) || (out_of_date && (on_change_ || on_read_))) {
+        fetch();
+    }
 }
 
 void attach_registry_source(RegistrySpoolSource::Send send) {

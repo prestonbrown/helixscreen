@@ -10,6 +10,7 @@
 #include "spool_registry.h"
 #include "spool_source.h"
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -39,9 +40,22 @@ class RegistrySpoolSource final : public ISpoolSource {
     void remove(int spool_id, Done ok, Fail fail) override;
     void set_on_change(std::function<void()> on_change) override;
 
+    /// Runs after every list read that succeeded, changed or not, whoever asked for it.
+    /// While one is set the list is read as soon as the registry is active and kept current:
+    /// it is the session's own listener, beside the view's set_on_change().
+    void set_on_read(std::function<void()> on_read);
+
     /// The registry's `meta.revision` as the tag source last published it. A change while a
     /// listener is set fetches what changed.
     void revision_changed(std::optional<int> revision);
+
+    /// Read what changed. A read already out may predate the change the caller knows of, so
+    /// another follows it. Returns the number reads_done() reaches once a read sent from now
+    /// on has answered.
+    std::uint64_t refresh();
+    [[nodiscard]] std::uint64_t reads_done() const {
+        return reads_done_;
+    }
 
     [[nodiscard]] const spool_registry::SpoolList& held() const {
         return list_;
@@ -64,7 +78,12 @@ class RegistrySpoolSource final : public ISpoolSource {
     spool_registry::SpoolList list_;
     std::vector<Waiter> waiters_;
     std::function<void()> on_change_;
+    std::function<void()> on_read_;
     bool fetching_ = false;
+    bool fetch_again_ = false;
+    std::uint64_t reads_sent_ = 0;
+    /// The number of the last read that succeeded.
+    std::uint64_t reads_done_ = 0;
     std::optional<int> published_revision_;
     /// Ends with this object, so a reply that lands after it does nothing.
     std::shared_ptr<int> alive_ = std::make_shared<int>(0);
