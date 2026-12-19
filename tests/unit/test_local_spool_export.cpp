@@ -47,8 +47,14 @@ struct Rig {
     /// Replies held back until deliver() when hold is set.
     std::vector<std::function<void()>> held;
     bool hold = false;
-    bool lanes_hold_local = true;
-    std::vector<std::map<int, int>> repointed;
+    /// Reads of the spools fail while set.
+    bool reads_fail = false;
+    /// Lanes: the local spool in each, 0 once it was pointed at a Spoolman one.
+    std::map<std::string, int> lanes{{"T0", 1}};
+    /// The Spoolman spool each repointed lane holds.
+    std::map<std::string, int> repointed;
+    /// Lane edits are refused while set.
+    bool lanes_refuse = false;
     std::unique_ptr<LocalSpoolExport> copy;
     int changes = 0;
 
@@ -60,8 +66,24 @@ struct Rig {
     }
     void build() {
         copy = std::make_unique<LocalSpoolExport>(
-            send(), [this] { return lanes_hold_local; },
-            [this](const std::map<int, int>& became) { repointed.push_back(became); });
+            send(),
+            [this] {
+                for (const auto& [lane, local] : lanes) {
+                    if (local > 0) {
+                        return true;
+                    }
+                }
+                return false;
+            },
+            [this](const std::map<int, int>& became) {
+                for (auto& [lane, local] : lanes) {
+                    const auto it = became.find(local);
+                    if (local > 0 && it != became.end() && !lanes_refuse) {
+                        repointed[lane] = it->second;
+                        local = 0;
+                    }
+                }
+            });
         copy->set_on_change([this] { ++changes; });
         copy->state_changed(state);
     }
@@ -72,6 +94,10 @@ struct Rig {
             const std::string endpoint = method.substr(method.rfind('.') + 1);
             calls.push_back(endpoint);
             auto run = [this, endpoint, params, ok, fail] {
+                if (endpoint == "spools" && reads_fail) {
+                    fail("timed out");
+                    return;
+                }
                 const auto reply = producer.call(endpoint, params);
                 reply.ok ? ok(reply.result) : fail(reply.error);
             };
@@ -170,11 +196,10 @@ TEST_CASE("Local spool export: the count is the spools not copied yet, archived 
     CHECK(rig.copy->view().pending == 4);
 }
 
-TEST_CASE("Local spool export: starting asks the owner once, progress follows, lanes are "
-          "repointed once at the end",
+TEST_CASE("Local spool export: starting asks the owner once, progress and lanes follow",
           "[local_spools]") {
     Rig rig;
-    rig.lanes_hold_local = false;
+    rig.lanes = {{"T0", 1}, {"T1", 6}, {"T2", 0}};
     rig.copy->start([](const std::string& m) { FAIL("the copy was refused: " << m); });
     CHECK(rig.count("export_spoolman") == 1);
     rig.refresh();
@@ -186,21 +211,23 @@ TEST_CASE("Local spool export: starting asks the owner once, progress follows, l
     rig.owner_runs(2.0 * LanetagMockProducer::kExportStepS);
     CHECK(rig.copy->view().phase == Phase::Running);
     CHECK(rig.copy->view().done == 2);
-    CHECK(rig.repointed.empty());
+    // A lane follows its spool once that is copied, and only that lane.
+    CHECK(rig.lanes == std::map<std::string, int>{{"T0", 0}, {"T1", 6}, {"T2", 0}});
 
     rig.owner_runs(10.0);
     CHECK(rig.copy->view().phase == Phase::Done);
     CHECK(rig.copy->view().done == 6);
-    REQUIRE(rig.repointed.size() == 1);
-    // Every copied spool is named with the Spoolman spool it became.
-    CHECK(rig.repointed[0].size() == 6);
-    CHECK(rig.repointed[0].count(1) == 1);
-    CHECK(rig.repointed[0].at(1) > 0);
+    REQUIRE(rig.repointed.size() == 2);
+    CHECK(rig.repointed["T0"] > 0);
+    CHECK(rig.repointed["T1"] > 0);
+    CHECK(rig.repointed["T0"] != rig.repointed["T1"]);
 
-    // Later frames change nothing: the lanes were pointed once.
+    // Later frames and ticks read nothing more.
+    const int reads = rig.count("spools");
     rig.owner_runs(1.0);
     rig.copy->state_changed(rig.state);
-    CHECK(rig.repointed.size() == 1);
+    rig.copy->tick();
+    CHECK(rig.count("spools") == reads);
     CHECK(rig.count("export_spoolman") == 1);
 }
 
@@ -231,24 +258,107 @@ TEST_CASE("Local spool export: a copy that failed says why, cleaned, and can be 
     CHECK(rig.count("export_spoolman") == 2);
 }
 
-TEST_CASE("Local spool export: lanes still on a local spool are fixed when the screen starts "
-          "after a copy",
+TEST_CASE("Local spool export: lanes follow a copy that finished while the screen was closed",
           "[local_spools]") {
     Rig rig;
     rig.copy.reset();
-    // A copy finished while this screen was closed.
     rig.producer.call("export_spoolman", json::object());
     rig.producer.advance(10.0);
     rig.refresh();
-    rig.build();
-    REQUIRE(rig.repointed.size() == 1);
-    CHECK(rig.repointed[0].size() == 6);
 
-    // With no lane on a local spool there is nothing to repoint.
-    rig.copy.reset();
+    SECTION("lanes known first") {
+        rig.build();
+    }
+    SECTION("spools read before the lanes") {
+        rig.lanes.clear();
+        rig.build();
+        rig.lanes = {{"T0", 1}};
+        const int reads = rig.count("spools");
+        rig.copy->tick();
+        CHECK(rig.count("spools") == reads);
+    }
+    CHECK(rig.lanes["T0"] == 0);
+    CHECK(rig.repointed["T0"] > 0);
+}
+
+TEST_CASE("Local spool export: lanes follow a copy another screen started", "[local_spools]") {
+    Rig rig;
+    REQUIRE(rig.count("spools") == 1);
+    rig.producer.call("export_spoolman", json::object());
+    rig.owner_runs(10.0);
+    CHECK(rig.copy->view().phase == Phase::Hidden);
+    CHECK(rig.repointed["T0"] > 0);
+}
+
+TEST_CASE("Local spool export: a copy that stopped partway moves the lanes of the spools it copied",
+          "[local_spools]") {
+    Rig rig;
+    rig.lanes = {{"T0", 1}, {"T1", 6}};
+    rig.producer.call("export_spoolman", json::object());
+    rig.reads_fail = true;
+    rig.owner_runs(2.0 * LanetagMockProducer::kExportStepS);
+    REQUIRE(rig.repointed.empty());
+    rig.reads_fail = false;
+    rig.state.registry_export =
+        copy_state(st::RegistryExport::Phase::Failed, 2, 6, "Spoolman is down");
+    rig.copy->state_changed(rig.state);
+    CHECK(rig.lanes == std::map<std::string, int>{{"T0", 0}, {"T1", 6}});
+}
+
+TEST_CASE("Local spool export: a read that failed after the copy goes again, once, on the tick",
+          "[local_spools]") {
+    Rig rig;
+    rig.reads_fail = true;
+    rig.producer.call("export_spoolman", json::object());
+    rig.owner_runs(10.0);
+    REQUIRE(rig.repointed.empty());
+    // Status frames that say nothing new do not repeat it.
+    const int reads = rig.count("spools");
+    for (int i = 0; i < 5; ++i) {
+        rig.copy->state_changed(rig.state);
+    }
+    CHECK(rig.count("spools") == reads);
+
+    rig.reads_fail = false;
+    rig.copy->tick();
+    CHECK(rig.repointed["T0"] > 0);
+    rig.copy->tick();
+    CHECK(rig.count("spools") == reads + 1);
+}
+
+TEST_CASE("Local spool export: a copy that ends while a read is out is read again",
+          "[local_spools]") {
+    Rig rig;
+    rig.hold = true;
+    rig.producer.call("export_spoolman", json::object());
+    rig.owner_runs(LanetagMockProducer::kExportStepS);
+    REQUIRE(rig.held.size() == 1);
+    rig.owner_runs(10.0);
+    // One read at a time.
+    REQUIRE(rig.held.size() == 1);
+    const int reads = rig.count("spools");
+    rig.deliver();
+    CHECK(rig.count("spools") == reads + 1);
+    rig.deliver();
+    CHECK(rig.repointed["T0"] > 0);
+    CHECK(rig.held.empty());
+}
+
+TEST_CASE("Local spool export: a lane that refused its new spool is asked again on the tick",
+          "[local_spools]") {
+    Rig rig;
+    rig.lanes_refuse = true;
+    rig.producer.call("export_spoolman", json::object());
+    rig.owner_runs(10.0);
+    REQUIRE(rig.lanes["T0"] == 1);
+    const int reads = rig.count("spools");
+    rig.lanes_refuse = false;
+    rig.copy->tick();
+    CHECK(rig.lanes["T0"] == 0);
+    CHECK(rig.count("spools") == reads);
+    // A person's later link is another matter: nothing is written to the lane again.
     rig.repointed.clear();
-    rig.lanes_hold_local = false;
-    rig.build();
+    rig.copy->tick();
     CHECK(rig.repointed.empty());
 }
 

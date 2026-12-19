@@ -4,8 +4,8 @@
 // The copy of a printer's local spools into Spoolman (lane-status-spec SPEC.md 6.1 "Export
 // to Spoolman"). It is offered while the registry's state is `spoolman` and spools remain
 // that were not copied; the registry's owner does the copy and publishes its progress, this
-// screen starts it, shows it, and then points each lane at the Spoolman spool its local one
-// became. Main thread only.
+// screen starts it, shows it, and points each lane at the Spoolman spool its local one became,
+// whoever started the copy and however far it got. Main thread only.
 
 #include "json_fwd.h"
 #include "spool_source_registry.h"
@@ -63,6 +63,9 @@ class LocalSpoolExport {
 
     /// The tag source's state changed.
     void state_changed(const spool_tags::ScanState& state);
+    /// The session's timer: a read that failed goes again, and lanes the last one could not
+    /// repoint (their records not loaded, or the lane refused) are tried again without one.
+    void tick();
     [[nodiscard]] const LocalSpoolExportView& view() const {
         return view_;
     }
@@ -79,6 +82,8 @@ class LocalSpoolExport {
     /// each copied one became.
     void read();
     void read_answered(const nlohmann::json& reply);
+    /// Point the lanes still on a copied spool at the Spoolman spool it became.
+    void repoint_lanes();
 
     RegistrySpoolSource::Send send_;
     std::function<bool()> lanes_hold_local_;
@@ -92,12 +97,10 @@ class LocalSpoolExport {
     bool started_here_ = false;
     /// A read is out.
     bool reading_ = false;
-    /// What the read out was sent before a change that matters: read again when it answers.
-    bool read_again_ = false;
-    /// The last finished copy's spools were looked for on the lanes.
-    bool reconciled_ = false;
-    /// Lanes were checked once since the registry went to Spoolman.
-    bool checked_after_switch_ = false;
+    /// The registry changed since the last read that answered was sent.
+    bool read_owed_ = false;
+    /// The Spoolman spool each copied one became, as last read.
+    std::map<int, int> became_;
     /// Ends with this object, so a reply that lands after it does nothing.
     std::shared_ptr<int> alive_ = std::make_shared<int>(0);
 };
@@ -105,6 +108,7 @@ class LocalSpoolExport {
 /// A printer's session starts; calls go through @p send.
 void attach_local_spool_export(RegistrySpoolSource::Send send);
 void detach_local_spool_export();
+void tick_local_spool_export();
 void local_spool_export_state_changed(const spool_tags::ScanState& state);
 /// The view now; Hidden between sessions.
 [[nodiscard]] LocalSpoolExportView current_local_spool_export();

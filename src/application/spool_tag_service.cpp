@@ -321,6 +321,7 @@ void attach_printer(IMoonrakerAPI& api) {
         [](lv_timer_t*) {
             controller().tick();
             tick_local_spool_links();
+            tick_local_spool_export();
         },
         kTickMs, nullptr));
 }

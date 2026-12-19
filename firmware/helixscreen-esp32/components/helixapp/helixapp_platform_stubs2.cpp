@@ -240,6 +240,7 @@ std::string registry_lane_name(int) {
 // registry, so it never offers one.
 void attach_local_spool_export(RegistrySpoolSource::Send) {}
 void detach_local_spool_export() {}
+void tick_local_spool_export() {}
 void local_spool_export_state_changed(const spool_tags::ScanState&) {}
 LocalSpoolExportView current_local_spool_export() {
     return {};

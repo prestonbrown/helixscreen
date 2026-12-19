@@ -483,6 +483,10 @@ local id never goes to Spoolman or to firmware.
   registry's `lanes` map. A change in that map moves the lane's link, which is also how
   a lane gets it back after a restart. A link change the backend refuses for good is asked
   of it once; one refused because it is busy or not connected goes again.
+- **After a copy to Spoolman.** `LocalSpoolExport` (`src/spoolman/local_spool_export.cpp`)
+  points each lane still on a copied spool at the Spoolman spool it became, whoever started
+  the copy and however far it got. It reads the registry when its revision moves or a copy
+  ends, and the session's tick repeats only a read that failed or a lane not ready.
 - **Scans.** A pick for a tag with no spool sends `create_spool` first, so every scanned
   spool is remembered, and a known tag's spool is linked with the weight the registry
   has, not the tag's. If that fails the tag's own data goes on the lane.

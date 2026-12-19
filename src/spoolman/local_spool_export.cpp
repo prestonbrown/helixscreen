@@ -99,25 +99,35 @@ void LocalSpoolExport::state_changed(const spool_tags::ScanState& state) {
     if (registry_ != RegistryState::Spoolman) {
         pending_.reset();
         revision_.reset();
-        checked_after_switch_ = false;
+        read_owed_ = false;
+        became_.clear();
         refresh_view();
         return;
     }
-    if (copy_ && copy_->phase == RegistryExport::Phase::Running && !was_running) {
-        reconciled_ = false;
-    }
-    // A copy this screen started has ended: the lanes follow their spools, from a read that
-    // was sent after the end.
-    const bool ended =
-        started_here_ && copy_ && copy_->phase == RegistryExport::Phase::Done && !reconciled_;
-    if (before != registry_ || revision_ != state.registry_revision || !pending_ || ended) {
+    const bool running = copy_ && copy_->phase == RegistryExport::Phase::Running;
+    const bool ended = was_running && !running;
+    if (before != registry_ || revision_ != state.registry_revision || ended) {
         revision_ = state.registry_revision;
-        if (ended && reading_) {
-            read_again_ = true;
-        }
+        read_owed_ = true;
         read();
     }
     refresh_view();
+}
+
+void LocalSpoolExport::tick() {
+    if (registry_ != RegistryState::Spoolman) {
+        return;
+    }
+    repoint_lanes();
+    if (read_owed_) {
+        read();
+    }
+}
+
+void LocalSpoolExport::repoint_lanes() {
+    if (!became_.empty() && repoint_ && lanes_hold_local_ && lanes_hold_local_()) {
+        repoint_(became_);
+    }
 }
 
 void LocalSpoolExport::read() {
@@ -125,7 +135,7 @@ void LocalSpoolExport::read() {
         return;
     }
     reading_ = true;
-    read_again_ = false;
+    read_owed_ = false;
     const std::weak_ptr<int> alive = alive_;
     send_(
         spool_tags::Call::Spools, spool_tags::spools_params(std::nullopt, true),
@@ -134,24 +144,29 @@ void LocalSpoolExport::read() {
                 return;
             }
             reading_ = false;
-            if (read_again_) {
-                read();
+            if (registry_ != RegistryState::Spoolman) {
                 return;
             }
             read_answered(reply);
+            // During a copy every spool changes the registry: the next change reads again, so
+            // only its end is worth a read of its own.
+            if (read_owed_ && !(copy_ && copy_->phase == RegistryExport::Phase::Running)) {
+                read();
+            }
         },
         [this, alive](const std::string& message) {
             if (alive.expired()) {
                 return;
             }
             reading_ = false;
+            read_owed_ = true;
             spdlog::warn("[LocalSpoolExport] Reading the spools to copy failed: {}", message);
         });
 }
 
 void LocalSpoolExport::read_answered(const nlohmann::json& reply) {
     int pending = 0;
-    std::map<int, int> became;
+    became_.clear();
     if (const nlohmann::json* spools = json_util::find_array(reply, "spools")) {
         for (const nlohmann::json& item : *spools) {
             const auto record = spool_registry::parse_record(item);
@@ -161,20 +176,12 @@ void LocalSpoolExport::read_answered(const nlohmann::json& reply) {
             if (!record->exported) {
                 ++pending;
             } else if (const int id = spoolman_id_of(*record->exported); id > 0) {
-                became[record->info.id] = id;
+                became_[record->info.id] = id;
             }
         }
     }
     pending_ = pending;
-    const bool ended = started_here_ && copy_ && copy_->phase == RegistryExport::Phase::Done;
-    // A copy finished while this screen was closed leaves lanes on the old spools too.
-    const bool owed = (ended && !reconciled_) ||
-                      (!checked_after_switch_ && lanes_hold_local_ && lanes_hold_local_());
-    reconciled_ = reconciled_ || ended;
-    checked_after_switch_ = true;
-    if (owed && !became.empty() && repoint_) {
-        repoint_(became);
-    }
+    repoint_lanes();
     refresh_view();
 }
 
@@ -183,7 +190,6 @@ void LocalSpoolExport::start(std::function<void(const std::string& message)> ref
         return;
     }
     started_here_ = true;
-    reconciled_ = false;
     const std::weak_ptr<int> alive = alive_;
     spdlog::info("[LocalSpoolExport] Asking the registry to copy {} spools to Spoolman",
                  view_.pending);
@@ -219,6 +225,12 @@ void detach_local_spool_export() {
     s_export.reset();
     if (s_listener) {
         s_listener();
+    }
+}
+
+void tick_local_spool_export() {
+    if (s_export) {
+        s_export->tick();
     }
 }
 

@@ -490,8 +490,11 @@ void LocalSpoolLinks::repoint(const std::map<int, int>& to_spoolman) {
                          slot_index, became->second, local);
         }
     };
-    for (int i = 0, n = slot_count(); i < n; ++i) {
-        repoint_slot(i);
+    const AmsBackend* backend = AmsState::instance().get_backend();
+    if (backend == nullptr || backend->lane_records_ready()) {
+        for (int i = 0, n = slot_count(); i < n; ++i) {
+            repoint_slot(i);
+        }
     }
     repoint_slot(kBypassSlotIndex);
 }
