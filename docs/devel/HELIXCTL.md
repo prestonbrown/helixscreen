@@ -897,7 +897,8 @@ dialog, with AFC's position diagram or all four of Happy Hare's recovery buttons
 `recovery-fault-hub-blocked` (a tool change whose load the hub refuses, with the jog for the lane
 in the hub; `HELIX_MOCK_AMS=afc HELIX_MOCK_AMS_STATE=hubjam`),
 `spaghetti-detection`, `bed-check` (the modal a printer bed check raises when it stops a
-print), `guided-load` and `guided-load-confirm` (the steps a stock load wizard leaves to
+print), `external-print-nozzle` (the nozzle-size question for a print another client started,
+with a file sliced for 0.6 mm), `guided-load` and `guided-load-confirm` (the steps a stock load wizard leaves to
 the screen, opened on the hand-push step or on the extrusion question), `manual-load` (the
 manual load on the active nozzle, heating on the mock's heater, then the hand push).
 `spaghetti-detection` fetches its camera still from the mock's unreachable webcam, so set

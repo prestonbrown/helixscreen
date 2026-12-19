@@ -112,10 +112,11 @@ void ExternalPrintNozzleWarning::on_facts(const std::string& job_id, const std::
         live_job_id_.clear();
         return;
     }
-    show(job_id, *finding);
+    ask(job_id, *finding);
 }
 
-void ExternalPrintNozzleWarning::show(const std::string& job_id, const FitFinding& finding) {
+void ExternalPrintNozzleWarning::ask(const std::string& job_id, const FitFinding& finding) {
+    live_job_id_ = job_id;
     close();
     spdlog::info("[ExternalPrintNozzle] Job {}: file sliced for {:g} mm, printer set to {:g} mm",
                  job_id, finding.value, finding.limit);

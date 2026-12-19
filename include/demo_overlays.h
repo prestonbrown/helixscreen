@@ -22,7 +22,8 @@ namespace helix {
  * @param name One of: preflight-check, runout-modal, lock-screen,
  *             print-status, print-tune, ams-error-toast,
  *             type-mismatch-toast, type-mismatch-toast-model,
- *             type-mismatch-review, spaghetti-detection, bed-check.
+ *             type-mismatch-review, spaghetti-detection, bed-check,
+ *             external-print-nozzle.
  * @param error When non-null, receives why a recognized demo could not be shown
  *              (left empty for an unknown name).
  * @return true if the name was recognized and the overlay shown, false otherwise.

@@ -49,6 +49,10 @@ class ExternalPrintNozzleWarning {
     /// Main thread.
     void on_external_job(const std::string& job_id, const std::string& filename);
 
+    /// Open the question for @p job_id about @p finding, replacing one still open.
+    /// Main thread.
+    void ask(const std::string& job_id, const FitFinding& finding);
+
     /// History finished @p job_id: its question, if open, goes away. Main thread.
     void on_job_finished(const std::string& job_id);
 
