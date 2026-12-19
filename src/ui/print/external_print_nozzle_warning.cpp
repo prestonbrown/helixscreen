@@ -17,8 +17,6 @@
 
 #include <spdlog/spdlog.h>
 
-#include <cstdlib>
-
 namespace helix {
 
 bool should_ask_about_external_job(bool screen_started, const std::string& job_id,
@@ -37,23 +35,12 @@ std::vector<FitFinding> external_job_nozzle_findings(const std::optional<FitMach
 }
 
 RunningJob running_job_now() {
-    PrinterState& state = get_printer_state();
     RunningJob job;
-    job.in_progress = state.print_state().is_print_in_progress();
-    job.filename = state.print_state().get_effective_print_filename();
-    job.elapsed_s = lv_subject_get_int(state.print_state().get_print_elapsed_subject());
+    // RAW_PRINT_STATE_OK: the printer's own report, since a start from another app never
+    // sets this screen's workflow flag.
+    const auto state = get_printer_state().print_state().get_print_job_state();
+    job.in_progress = state == PrintJobState::PRINTING || state == PrintJobState::PAUSED;
     return job;
-}
-
-bool same_job_still_running(const RunningJob& now, const std::string& asked_filename,
-                            int asked_elapsed_s, int since_asked_s) {
-    // The job's age at the tap, against the age the question saw plus the time it
-    // stood open. A pause stops neither clock; a new job of the same file starts at zero.
-    constexpr int kToleranceS = 30;
-    if (!now.in_progress || asked_filename.empty() || now.filename != asked_filename) {
-        return false;
-    }
-    return std::abs(now.elapsed_s - (asked_elapsed_s + since_asked_s)) <= kToleranceS;
 }
 
 ExternalPrintNozzleWarning::ExternalPrintNozzleWarning(IMoonrakerAPI* api,
@@ -159,9 +146,7 @@ void ExternalPrintNozzleWarning::ask(const std::string& job_id, const std::strin
     close();
     live_job_id_ = job_id;
     live_filename_ = filename;
-    const RunningJob running = running_job_ ? running_job_() : RunningJob{};
-    asked_elapsed_s_ = running.elapsed_s;
-    asked_at_ = std::chrono::steady_clock::now();
+
     spdlog::info("[ExternalPrintNozzle] Job {}: {} nozzle mismatch(es), first: file {:g} mm, "
                  "printer {:g} mm",
                  job_id, mismatches.size(), mismatches.front().value, mismatches.front().limit);
@@ -193,27 +178,52 @@ void ExternalPrintNozzleWarning::cancel_if_same_job(const std::string& job_id) {
         spdlog::info("[ExternalPrintNozzle] Job {} already ended; nothing to cancel", job_id);
         return;
     }
-    // The finished and added events can be missed (a dropped connection); what runs now
-    // must be this job before anything is aborted.
-    const int open_s = static_cast<int>(std::chrono::duration_cast<std::chrono::seconds>(
-                                            std::chrono::steady_clock::now() - asked_at_)
-                                            .count());
-    const RunningJob running = running_job_ ? running_job_() : RunningJob{};
-    if (!same_job_still_running(running, live_filename_, asked_elapsed_s_, open_s)) {
-        spdlog::warn("[ExternalPrintNozzle] Job {} '{}' is not what runs now ('{}', {}s, "
-                     "running={}); not cancelling",
-                     job_id, live_filename_, running.filename, running.elapsed_s,
-                     running.in_progress);
+    // The finished and added events can be missed (a dropped connection) and the
+    // file's name need not match history's (a copy this app rewrote), so the running
+    // job is identified by Moonraker's own record: the newest job must be this one,
+    // still in progress. Anything else, including no answer, cancels nothing.
+    auto refuse = [this, job_id](const char* why) {
+        spdlog::warn("[ExternalPrintNozzle] Job {} '{}': {}; not cancelling", job_id,
+                     live_filename_, why);
         live_job_id_.clear();
         ToastManager::instance().show(
             ToastSeverity::WARNING,
             lv_tr("The print changed while you were deciding, so nothing was canceled."), 5000);
+    };
+    if (api_ == nullptr) {
+        refuse("no printer connection");
         return;
     }
-    spdlog::info("[ExternalPrintNozzle] Cancelling job {} at the user's request", job_id);
-    if (cancel_print_) {
-        cancel_print_();
+    if (!(running_job_ ? running_job_() : RunningJob{}).in_progress) {
+        refuse("nothing is printing");
+        return;
     }
+    api_->history().get_history_list(
+        1, 0, 0.0, 0.0,
+        lifetime_.bg_cb("ExternalPrintNozzle::newest_job",
+                        [this, job_id, refuse](const std::vector<PrintHistoryJob>& jobs, uint64_t) {
+                            if (live_job_id_ != job_id) {
+                                return; // the job ended or the connection dropped meanwhile
+                            }
+                            if (jobs.empty() || jobs.front().job_id != job_id ||
+                                jobs.front().status != PrintJobStatus::IN_PROGRESS) {
+                                refuse("history's newest job is another one or has ended");
+                                return;
+                            }
+                            spdlog::info("[ExternalPrintNozzle] Cancelling job {} at the user's "
+                                         "request",
+                                         job_id);
+                            if (cancel_print_) {
+                                cancel_print_();
+                            }
+                        }),
+        lifetime_.bg_cb("ExternalPrintNozzle::newest_job_failed",
+                        [this, job_id, refuse](const MoonrakerError& error) {
+                            if (live_job_id_ == job_id) {
+                                spdlog::debug("[ExternalPrintNozzle] History: {}", error.message);
+                                refuse("history did not answer");
+                            }
+                        }));
 }
 
 void ExternalPrintNozzleWarning::on_connection_lost() {

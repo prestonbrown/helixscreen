@@ -921,6 +921,33 @@ TEST_CASE("endless_spool_status turns capabilities into a status line",
         CHECK(status.text.find("Will not switch spools") == std::string::npos);
     }
 
+    SECTION("OnWithoutBackup for the loaded lane only does not claim that no slots match") {
+        // The firmware names a backup for the loaded spool alone, so an empty
+        // answer says nothing about the other lanes.
+        EndlessSpoolCapabilities caps;
+        caps.availability = EndlessSpoolAvailability::Available;
+        caps.enabled = EndlessSpoolEnabled::OnWithoutBackup;
+        caps.backup_loaded_only = true;
+        const auto status = endless_spool_status(caps);
+
+        CHECK(status.kind == EndlessSpoolStatusKind::OnWithoutBackup);
+        CHECK(status.text.find("no two slots") == std::string::npos);
+        CHECK(status.text.find("loaded") != std::string::npos);
+    }
+
+    SECTION("the headline is the sentence without the restriction reason") {
+        EndlessSpoolCapabilities caps;
+        caps.availability = EndlessSpoolAvailability::Available;
+        caps.enabled = EndlessSpoolEnabled::Off;
+        caps.restriction = EndlessSpoolRestriction::FirmwareManaged;
+        const auto status = endless_spool_status(caps);
+
+        const auto newline = status.text.find('\n');
+        REQUIRE(newline != std::string::npos);
+        CHECK(status.headline == status.text.substr(0, newline));
+        CHECK(status.headline.find('\n') == std::string::npos);
+    }
+
     SECTION("a restriction reason is appended on its own line") {
         // CFS with auto-refill ON: it will switch, and the firmware owns which
         // spool. Both facts, one line each.

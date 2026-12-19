@@ -1773,6 +1773,7 @@
   <translation tag="Endless Spool change failed" tr="Kesintisiz Makara değişimi başarısız"/>
   <translation tag="Endless Spool is configured in its package, not from here" tr="Kesintisiz Makara ayarları buradan değil, kendi paketinden yapılır"/>
   <translation tag="Endless Spool is on but no two slots hold matching filament, so nothing will switch on runout" tr="Kesintisiz Makara açık, ancak eşleşen filament bulunan iki yuva yok. Filament bitince otomatik geçiş yapılamaz"/>
+  <translation tag="Endless Spool is on, loaded spool has no backup" tr="Kesintisiz Makara açık, yüklü makaranın yedeği yok"/>
   <translation tag="Endless Spool is turned off" tr="Kesintisiz Makara kapalı"/>
   <translation tag="Endless Spool is turned off on this MMU" tr="Bu MMU&apos;da Kesintisiz Makara kapalı"/>
   <translation tag="Endless Spool state unknown" tr="Kesintisiz Makara durumu bilinmiyor"/>

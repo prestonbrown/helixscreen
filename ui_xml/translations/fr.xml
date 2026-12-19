@@ -1781,6 +1781,7 @@
   <translation tag="Endless Spool change failed" fr="Échec de la modification de la bobine infinie"/>
   <translation tag="Endless Spool is configured in its package, not from here" fr="La bobine infinie se configure dans son plugin, pas ici"/>
   <translation tag="Endless Spool is on but no two slots hold matching filament, so nothing will switch on runout" fr="La bobine infinie est activée, mais aucune paire de slots ne contient le même filament : rien ne changera en fin de filament"/>
+  <translation tag="Endless Spool is on, loaded spool has no backup" fr="La bobine infinie est activée, la bobine chargée n&apos;a pas de secours"/>
   <translation tag="Endless Spool is turned off" fr="La bobine infinie est désactivée"/>
   <translation tag="Endless Spool is turned off on this MMU" fr="La bobine infinie est désactivée sur ce MMU"/>
   <translation tag="Endless Spool state unknown" fr="État de la bobine infinie inconnu"/>

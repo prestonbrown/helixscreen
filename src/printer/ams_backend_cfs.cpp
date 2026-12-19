@@ -4494,6 +4494,8 @@ helix::printer::EndlessSpoolCapabilities AmsBackendCfs::get_endless_spool_capabi
     // instead of restating it.
     EndlessSpoolEnabled enabled =
         system_info_.endless_spool_enabled ? EndlessSpoolEnabled::On : EndlessSpoolEnabled::Off;
+    // A flat module's swap plan covers the loaded spool alone.
+    const bool loaded_only = flat_backup_edges_.has_value();
     // The fork's swap plan answers the same question for the loaded spool: an
     // empty chain means a runout now has nothing to swap to.
     const auto& edges = flat_backup_edges_;
@@ -4511,7 +4513,8 @@ helix::printer::EndlessSpoolCapabilities AmsBackendCfs::get_endless_spool_capabi
             .enabled = enabled,
             .editability = EndlessSpoolEditability::ReadOnly,
             .restriction = EndlessSpoolRestriction::FirmwareManaged,
-            .switchable = switchable};
+            .switchable = switchable,
+            .backup_loaded_only = loaded_only};
 }
 
 AmsError AmsBackendCfs::apply_endless_spool_enabled(bool enabled) {

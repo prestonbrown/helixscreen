@@ -1830,6 +1830,7 @@
   <translation tag="Endless Spool change failed" pl="Zmiana Nieskończonej szpuli nieudana"/>
   <translation tag="Endless Spool is configured in its package, not from here" pl="Nieskończona szpula jest konfigurowana w swoim pakiecie, nie tutaj"/>
   <translation tag="Endless Spool is on but no two slots hold matching filament, so nothing will switch on runout" pl="Nieskończona szpula jest włączona, ale żadne dwa sloty nie mają pasującego filamentu, więc po skończeniu filamentu nic się nie przełączy"/>
+  <translation tag="Endless Spool is on, loaded spool has no backup" pl="Nieskończona szpula jest włączona, załadowana szpula nie ma zapasowej"/>
   <translation tag="Endless Spool is turned off" pl="Nieskończona szpula jest wyłączona"/>
   <translation tag="Endless Spool is turned off on this MMU" pl="Nieskończona szpula jest wyłączona w tym MMU"/>
   <translation tag="Endless Spool state unknown" pl="Nieznany stan Nieskończonej szpuli"/>

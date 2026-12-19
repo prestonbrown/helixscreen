@@ -15,7 +15,6 @@
 #include "fit_check.h"
 #include "moonraker_types.h"
 
-#include <chrono>
 #include <functional>
 #include <optional>
 #include <string>
@@ -38,29 +37,21 @@ external_job_nozzle_findings(const std::optional<FitMachine>& machine,
                              const std::optional<FitFile>& record,
                              const std::optional<FileMetadata>& metadata);
 
-/// What the printer is running now, as this screen sees it.
+/// Whether a job is running now, as this screen's print state sees it.
 struct RunningJob {
     bool in_progress = false;
-    std::string filename;
-    int elapsed_s = 0; ///< wall-clock seconds since the job started
 };
 
 /// The running job from PrinterState; the question's default source.
 [[nodiscard]] RunningJob running_job_now();
 
-/// Whether the job running now is the one a question was asked about: the same file,
-/// started about as long ago as the question's own clock says. Any doubt is "no".
-/// @p asked_filename and @p asked_elapsed_s are the file and the job's age when the
-/// question opened, @p since_asked_s the seconds the question has been open.
-[[nodiscard]] bool same_job_still_running(const RunningJob& now, const std::string& asked_filename,
-                                          int asked_elapsed_s, int since_asked_s);
-
 class ExternalPrintNozzleWarning {
   public:
     using RunningJobFn = std::function<RunningJob()>;
     /// @p cancel_print is the app's own print-cancel path, run when the user
-    /// answers the question with Cancel Print and the same job is still running
-    /// (@p running_job tells; the default reads PrinterState).
+    /// answers the question with Cancel Print and Moonraker's history names this very
+    /// job as the one in progress (job ids, so a rewritten file name cannot mislead)
+    /// while @p running_job says a job runs; the default reads PrinterState.
     ExternalPrintNozzleWarning(IMoonrakerAPI* api, std::function<void()> cancel_print,
                                RunningJobFn running_job = running_job_now);
     ~ExternalPrintNozzleWarning();
@@ -102,10 +93,8 @@ class ExternalPrintNozzleWarning {
     std::string asked_job_id_;
     /// The job whose facts are being read or whose question is open; empty otherwise.
     std::string live_job_id_;
-    /// The file of the job in live_job_id_, and the job's age when its question opened.
+    /// The file of the job in live_job_id_, for the log.
     std::string live_filename_;
-    int asked_elapsed_s_ = 0;
-    std::chrono::steady_clock::time_point asked_at_{};
     ui::WidgetRef dialog_;
     ObserverGuard connection_observer_;
 };

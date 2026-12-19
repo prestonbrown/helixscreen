@@ -1773,6 +1773,7 @@
   <translation tag="Endless Spool change failed" zh="更改无限料盘失败"/>
   <translation tag="Endless Spool is configured in its package, not from here" zh="无限料盘在其插件中配置，而非此处"/>
   <translation tag="Endless Spool is on but no two slots hold matching filament, so nothing will switch on runout" zh="无限料盘已开启，但没有两个槽位装有相同的耗材，因此耗材用尽时不会切换"/>
+  <translation tag="Endless Spool is on, loaded spool has no backup" zh="无限料盘已开启，但已加载的料盘没有备用"/>
   <translation tag="Endless Spool is turned off" zh="无限料盘已关闭"/>
   <translation tag="Endless Spool is turned off on this MMU" zh="此 MMU 上的无限料盘已关闭"/>
   <translation tag="Endless Spool state unknown" zh="无限料盘状态未知"/>

@@ -1773,6 +1773,7 @@
   <translation tag="Endless Spool change failed" de="Ändern der Endlosspule fehlgeschlagen"/>
   <translation tag="Endless Spool is configured in its package, not from here" de="Die Endlosspule wird im zugehörigen Plugin konfiguriert, nicht hier"/>
   <translation tag="Endless Spool is on but no two slots hold matching filament, so nothing will switch on runout" de="Die Endlosspule ist an, aber es gibt keine zwei Slots mit passendem Filament, daher wird bei Filamentende nichts gewechselt"/>
+  <translation tag="Endless Spool is on, loaded spool has no backup" de="Endlosspule ist an, die geladene Spule hat keine Ersatzspule"/>
   <translation tag="Endless Spool is turned off" de="Endlosspule ist ausgeschaltet"/>
   <translation tag="Endless Spool is turned off on this MMU" de="Die Endlosspule ist auf diesem MMU deaktiviert"/>
   <translation tag="Endless Spool state unknown" de="Endlosspule: Status unbekannt"/>

@@ -69,6 +69,10 @@ git log --no-merges --oneline 3a389b8cc2..main --not origin/release/1.1
   instead of the previous step's label sitting there. A `SYNC_MOTORS RESTORE_SYNC=1`, which
   only reapplies the last sync, shows no step (prestonbrown/helixscreen#1880).
 
+- **Nozzle size warning for prints started elsewhere** - when a print started from a slicer or
+  web page was sliced for another nozzle size than the printer's, the screen asks whether to
+  carry on or cancel it.
+
 **Printers**
 
 - **Snapmaker U1: set each toolhead's nozzle** - Toolhead settings has a Nozzle size and a
@@ -93,6 +97,12 @@ git log --no-merges --oneline 3a389b8cc2..main --not origin/release/1.1
   printer's network.
 
 ### Changed
+
+**Printing**
+
+- **The upload-and-print hold also covers nozzle size** - with the file-fits-printer hold
+  turned on in Settings > Safety & Alerts (off by default), a slicer's upload-and-print is now
+  also held when the file was sliced for another nozzle size. The file stays uploaded.
 
 **Printer-specific**
 

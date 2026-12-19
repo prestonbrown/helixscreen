@@ -11,6 +11,7 @@
 #include "ui_modal.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/mock_client_subclass.h"
 #include "../test_helpers/modal_answer.h"
 #include "app_globals.h"
 #include "external_print_nozzle_warning.h"
@@ -155,11 +156,75 @@ TEST_CASE_METHOD(LVGLUITestFixture, "mismatched tools of different sizes get no 
 
 namespace {
 
+/// Moonraker's job history as the question reads it: the newest job, or no answer.
+class HistoryClient : public helix::testing::MockClientSubclass {
+  public:
+    using MockClientSubclass::MockClientSubclass;
+
+    std::string newest_id = "A";
+    std::string newest_status = "in_progress";
+    bool history_fails = false;
+    /// Keep the reply until release() so a tap can be followed by other events.
+    bool hold = false;
+    int history_calls = 0;
+
+    helix::RequestId send_jsonrpc(
+        const std::string& method, const nlohmann::json& params,
+        helix::SharedCallback<void(const nlohmann::json&)> success_cb,
+        helix::SharedCallback<void(const MoonrakerError&)> error_cb, uint32_t timeout_ms = 0,
+        bool silent = false,
+        std::optional<helix::rpc_error_policy::CallerIntent> intent = std::nullopt) override {
+        if (method != "server.history.list") {
+            return MoonrakerClientMock::send_jsonrpc(method, params, std::move(success_cb),
+                                                     std::move(error_cb), timeout_ms, silent,
+                                                     intent);
+        }
+        ++history_calls;
+        auto reply = [this, success_cb, error_cb] {
+            if (history_fails) {
+                if (error_cb)
+                    error_cb(MoonrakerError::unknown("no answer", "server.history.list"));
+                return;
+            }
+            if (success_cb) {
+                success_cb({{"result",
+                             {{"count", 1},
+                              {"jobs",
+                               {{{"job_id", newest_id},
+                                 {"filename", "part.gcode"},
+                                 {"status", newest_status},
+                                 {"start_time", 1.0}}}}}}});
+            }
+        };
+        if (hold) {
+            held_ = reply;
+        } else {
+            reply();
+        }
+        return 0;
+    }
+    void release() {
+        auto reply = std::move(held_);
+        held_ = nullptr;
+        if (reply)
+            reply();
+    }
+
+  private:
+    std::function<void()> held_;
+};
+
+/// A print_stats frame as Klipper sends it.
+void status(const char* state, const char* filename = "part.gcode") {
+    get_printer_state().update_from_status(
+        {{"print_stats", {{"state", state}, {"filename", filename}}}});
+    helix::ui::UpdateQueue::instance().drain();
+}
+
 struct Quest : LVGLUITestFixture {
     int cancels = 0;
-    RunningJob running;
     std::vector<FitFinding> mismatch;
-    MoonrakerClientMock client;
+    helix::testing::ShutdownFirst<HistoryClient> client;
     MoonrakerAPIMock api{client, get_printer_state()};
     std::unique_ptr<ExternalPrintNozzleWarning> warning;
 
@@ -169,21 +234,20 @@ struct Quest : LVGLUITestFixture {
         f.value = 0.6;
         f.limit = 0.4;
         mismatch = {f};
-        running.in_progress = true;
-        running.filename = "part.gcode";
-        running.elapsed_s = 0;
         get_printer_state().network_state().set_printer_connection_state_internal(
             static_cast<int>(ConnectionState::CONNECTED), "");
         PrinterDiscovery hw;
         hw.parse_fit_limits(
             nlohmann::json{{"extruder", {{"max_temp", 300.0}, {"nozzle_diameter", 0.4}}}});
         get_printer_state().set_hardware(hw);
-        warning = std::make_unique<ExternalPrintNozzleWarning>(
-            &api, [this] { ++cancels; }, [this] { return running; });
+        // The real print state decides whether a job runs; only the cancel is a stand-in.
+        warning = std::make_unique<ExternalPrintNozzleWarning>(&api, [this] { ++cancels; });
+        status("printing");
     }
     ~Quest() override {
         warning.reset();
         ModalStack::instance().clear();
+        status("standby", "");
         get_printer_state().set_hardware(PrinterDiscovery{});
         helix::ui::UpdateQueue::instance().drain();
     }
@@ -202,6 +266,8 @@ TEST_CASE_METHOD(Quest, "the question's Cancel Print stops the job it was asked 
     warning->ask("A", "part.gcode", mismatch);
     REQUIRE(open());
     helix::test::answer_top_modal("btn_primary");
+    drain();
+    CHECK(client.history_calls == 1);
     CHECK(cancels == 1);
     CHECK_FALSE(open());
 }
@@ -209,13 +275,16 @@ TEST_CASE_METHOD(Quest, "the question's Cancel Print stops the job it was asked 
 TEST_CASE_METHOD(Quest, "Keep Printing and a dismissal cancel nothing", "[external_nozzle]") {
     warning->ask("A", "part.gcode", mismatch);
     helix::test::answer_top_modal("btn_secondary");
+    drain();
     CHECK(cancels == 0);
     CHECK_FALSE(open());
 
     warning->ask("A", "part.gcode", mismatch);
     REQUIRE(open());
     helix::test::dismiss_top_modal();
+    drain();
     CHECK(cancels == 0);
+    CHECK(client.history_calls == 0);
     CHECK_FALSE(open());
 }
 
@@ -239,32 +308,74 @@ TEST_CASE_METHOD(Quest, "a lost connection closes the question; a later job is n
     drain();
     CHECK_FALSE(open());
     CHECK(cancels == 0);
+
+    // The printer comes back running a later job, and that job is asked about.
+    get_printer_state().network_state().set_printer_connection_state_internal(
+        static_cast<int>(ConnectionState::CONNECTED), "");
+    client.newest_id = "B";
+    warning->ask("B", "second.gcode", mismatch);
+    REQUIRE(open());
+    helix::test::answer_top_modal("btn_primary");
+    drain();
+    CHECK(cancels == 1);
 }
 
-TEST_CASE_METHOD(Quest, "Cancel Print refuses a different job that now runs", "[external_nozzle]") {
-    SECTION("another file") {
-        warning->ask("A", "part.gcode", mismatch);
-        running.filename = "other.gcode";
-        helix::test::answer_top_modal("btn_primary");
-        CHECK(cancels == 0);
+TEST_CASE_METHOD(Quest,
+                 "a tap whose history answer arrives after the connection dropped cancels nothing",
+                 "[external_nozzle]") {
+    warning->ask("A", "part.gcode", mismatch);
+    client.hold = true;
+    helix::test::answer_top_modal("btn_primary");
+    drain();
+    REQUIRE(client.history_calls == 1);
+    get_printer_state().network_state().set_printer_connection_state_internal(
+        static_cast<int>(ConnectionState::DISCONNECTED), "");
+    drain();
+    client.release();
+    drain();
+    CHECK(cancels == 0);
+}
+
+TEST_CASE_METHOD(Quest, "Cancel Print refuses when history does not name this job as running",
+                 "[external_nozzle]") {
+    SECTION("another job is the newest") {
+        client.newest_id = "B";
     }
-    SECTION("the same file started again") {
-        running.elapsed_s = 900;
-        warning->ask("A", "part.gcode", mismatch);
-        running.elapsed_s = 4; // a new run of the file: its clock is near zero
-        helix::test::answer_top_modal("btn_primary");
-        CHECK(cancels == 0);
+    SECTION("the job has already ended") {
+        client.newest_status = "completed";
+    }
+    SECTION("history does not answer") {
+        client.history_fails = true;
     }
     SECTION("nothing runs any more") {
-        warning->ask("A", "part.gcode", mismatch);
-        running.in_progress = false;
-        helix::test::answer_top_modal("btn_primary");
-        CHECK(cancels == 0);
+        status("standby", "");
     }
-    SECTION("a question with no file to compare") {
-        warning->ask("A", "", mismatch);
+    SECTION("the print has completed") {
+        status("complete");
+    }
+    warning->ask("A", "part.gcode", mismatch);
+    helix::test::answer_top_modal("btn_primary");
+    drain();
+    CHECK(cancels == 0);
+}
+
+TEST_CASE_METHOD(Quest, "Cancel Print works for a file the app rewrote and a late first status",
+                 "[external_nozzle]") {
+    SECTION("the printer runs a copy under another name") {
+        status("printing", ".helix_print/ab12_part.gcode");
+        warning->ask("A", "part.gcode", mismatch);
         helix::test::answer_top_modal("btn_primary");
-        CHECK(cancels == 0);
+        drain();
+        CHECK(cancels == 1);
+    }
+    SECTION("the job's first status arrives after the question") {
+        status("standby", "");
+        warning->ask("A", "part.gcode", mismatch);
+        REQUIRE(open());
+        status("printing");
+        helix::test::answer_top_modal("btn_primary");
+        drain();
+        CHECK(cancels == 1);
     }
 }
 
@@ -273,13 +384,15 @@ TEST_CASE_METHOD(Quest, "a second job's question replaces the first and answers 
     warning->ask("A", "part.gcode", mismatch);
     warning->ask("B", "second.gcode", mismatch);
     REQUIRE(open());
-    running.filename = "part.gcode"; // A, not the job B asked about, is what runs
+    client.newest_id = "A"; // A, not the job B asked about, is what history says runs
     helix::test::answer_top_modal("btn_primary");
+    drain();
     CHECK(cancels == 0);
 
     warning->ask("B", "second.gcode", mismatch);
-    running.filename = "second.gcode";
+    client.newest_id = "B";
     helix::test::answer_top_modal("btn_primary");
+    drain();
     CHECK(cancels == 1);
 }
 
@@ -296,15 +409,4 @@ TEST_CASE_METHOD(Quest, "facts that arrive after their job is gone raise no ques
     // The same facts for the live job do raise it.
     warning->on_facts("B", "second.gcode", std::nullopt, metadata);
     CHECK(open());
-}
-
-TEST_CASE("how long a question has stood open moves the job's expected age", "[external_nozzle]") {
-    RunningJob job;
-    job.in_progress = true;
-    job.filename = "part.gcode";
-    job.elapsed_s = 100;
-    CHECK(same_job_still_running(job, "part.gcode", 100, 0));
-    CHECK(same_job_still_running(job, "part.gcode", 70, 60)); // 70 + 60 = 130, within 30 of 100
-    CHECK_FALSE(same_job_still_running(job, "part.gcode", 10, 20));
-    CHECK_FALSE(same_job_still_running(job, "part.gcode", 100, 200));
 }

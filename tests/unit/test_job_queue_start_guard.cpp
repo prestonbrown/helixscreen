@@ -805,6 +805,15 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     set_moonraker_api(&api);
     JobQueueModal modal;
 
+    // Nothing is queued: the start adds no job, so it must not silence a later outside start.
+    helix::screen_start_ledger().withdraw_any();
+    JobQueueModalTestAccess::toggle_queue(modal);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK_FALSE(helix::screen_start_ledger().claim("outside.gcode"));
+
+    status.queued_jobs = {{"0001", "queued.gcode", 0.0, 0.0}};
+    JobQueueStateTestAccess::deliver_status(jqs, status);
+    REQUIRE(jqs.get_jobs().size() == 1);
     helix::screen_start_ledger().withdraw_any();
     JobQueueModalTestAccess::toggle_queue(modal);
     helix::ui::UpdateQueue::instance().drain();

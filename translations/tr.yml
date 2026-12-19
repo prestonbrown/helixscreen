@@ -1858,6 +1858,7 @@ translations:
   "Endless Spool change failed": "Kesintisiz Makara değişimi başarısız"
   "Endless Spool is configured in its package, not from here": "Kesintisiz Makara ayarları buradan değil, kendi paketinden yapılır"
   "Endless Spool is on but no two slots hold matching filament, so nothing will switch on runout": "Kesintisiz Makara açık, ancak eşleşen filament bulunan iki yuva yok. Filament bitince otomatik geçiş yapılamaz"
+  Endless Spool is on, loaded spool has no backup: 'Kesintisiz Makara açık, yüklü makaranın yedeği yok'
   Endless Spool is turned off: "Kesintisiz Makara kapalı"
   "Endless Spool is turned off on this MMU": "Bu MMU'da Kesintisiz Makara kapalı"
   "Endless Spool state unknown": "Kesintisiz Makara durumu bilinmiyor"

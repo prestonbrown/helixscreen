@@ -2753,6 +2753,31 @@ TEST_CASE_METHOD(LVGLTestFixture, "ACE endless spool changes at runtime reach Am
         CHECK(endless_kind() == EndlessSpoolStatusKind::Off);
     }
 
+    SECTION("the headline subject follows the status text, without its reason line") {
+        auto headline = [&] {
+            return std::string(lv_subject_get_string(ams.get_endless_headline_subject()));
+        };
+        auto text = [&] {
+            return std::string(lv_subject_get_string(ams.get_endless_text_subject()));
+        };
+        const std::string without_backup = headline();
+        REQUIRE_FALSE(without_backup.empty());
+        CHECK(without_backup.find('\n') == std::string::npos);
+        CHECK(text().rfind(without_backup, 0) == 0);
+
+        send({{"ace", {{"endless_spool_enabled", false}}}});
+        CHECK(endless_kind() == EndlessSpoolStatusKind::Off);
+        CHECK(headline() != without_backup);
+        CHECK(headline().find('\n') == std::string::npos);
+        CHECK(text().rfind(headline(), 0) == 0);
+
+        send(
+            {{"ace", {{"endless_spool_enabled", true}, {"endless_spool_match_mode", "material"}}}});
+        CHECK(endless_kind() == EndlessSpoolStatusKind::On);
+        CHECK(headline() != without_backup);
+        CHECK(text().rfind(headline(), 0) == 0);
+    }
+
     SECTION("a slot reloaded with a matching spool") {
         json slots = make_acepro_slots_array();
         slots[3]["color"] = json::array({0, 230, 118}); // green PLA, as slot 0
