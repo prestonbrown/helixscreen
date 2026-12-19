@@ -3745,6 +3745,8 @@ translations:
   Not sure: わからない
   Not turned: '未回転'
   Not run: '未実行'
+  'Choose a material to save this.': '保存するには素材を選択してください。'
+  'Not saved: no material was chosen.': '保存されていません: 素材が選択されていません。'
   'Not saved: a different spool is here now.': '保存されていません: 現在は別のスプールが入っています。'
   'Not saved: the printer changed.': '保存されていません: プリンターが切り替わりました。'
   'Not saved: {} is still saving. Try again.': '保存されていません: {} はまだ保存中です。もう一度お試しください。'

@@ -2177,11 +2177,18 @@ class AmsBackend : public AmsCapabilityHost {
         return std::nullopt;
     }
 
+    /// How deleting the external spool's record ended.
+    using ExternalClearDone = std::function<void(bool ok, const std::string& error)>;
+
     /// Write @p record as the bypass spool's lane record, or delete it when
     /// @p record is null. A failed write withdraws the bypass lane's pending
-    /// edit; the read that follows a write files the echo.
-    virtual void publish_external_spool_lane(const helix::ams::FilamentSlotOverride* record) {
-        (void)record;
+    /// edit; the read that follows a write files the echo. @p deleted hears how
+    /// a deletion ended, on any thread; a write never calls it.
+    virtual void publish_external_spool_lane(const helix::ams::FilamentSlotOverride* record,
+                                             ExternalClearDone deleted = {}) {
+        if (record == nullptr && deleted) {
+            deleted(true, {});
+        }
     }
 
     // Bypass Mode Operations

@@ -1100,6 +1100,7 @@
   <translation tag="Choose a Different Spool" zh="选择其他料盘"/>
   <translation tag="Choose a discovered printer" zh="选择发现的打印机"/>
   <translation tag="Choose a lane" zh="选择耗材通道"/>
+  <translation tag="Choose a material to save this." zh="请选择材料以保存。"/>
   <translation tag="Choose an existing filament, or tap + New to create one." zh="选择已有耗材，或点击 + 新建来创建。"/>
   <translation tag="Choose display language" zh="选择显示语言"/>
   <translation tag="Choose head" zh="选择打印头"/>
@@ -3612,6 +3613,7 @@
   <translation tag="Not now" zh="暂不"/>
   <translation tag="Not run" zh="未运行"/>
   <translation tag="Not saved: a different spool is here now." zh="未保存：此处现在是另一个料盘。"/>
+  <translation tag="Not saved: no material was chosen." zh="未保存：未选择材料。"/>
   <translation tag="Not saved: the printer changed." zh="未保存：打印机已更改。"/>
   <translation tag="Not saved: {} is still saving. Try again." zh="未保存：{} 仍在保存。请重试。"/>
   <translation tag="Not saved: {}." zh="未保存：{}。"/>

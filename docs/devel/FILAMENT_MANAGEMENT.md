@@ -1845,7 +1845,8 @@ one queue, which outlives the editor:
    before every later write.
 2. The Details fields, then the spool's record in Spoolman or the registry, or a new spool.
    A tracker is asked for its spools before one is added: when an earlier try got no answer,
-   the spool it made is taken (`lost_spool()`), and only one newer than that try counts.
+   the spool it made is taken (`lost_spool()`), and only one newer than that try counts. Its
+   weight may differ: the record gets the weight of the later try.
 3. The lane is written through the opener's callback and its echo awaited. Fields the user
    did not touch keep what the lane reads now (`lane_write()`).
 4. The lane a taken spool came from is cleared, once the new one has confirmed. A clear that
@@ -1862,13 +1863,23 @@ everything as not saved, said once the new printer's screen is up (`abandon_all(
 (`retarget_printer_connection()`) does the same on the screen that stays up, app shutdown
 logs each one, and the end of a registry session fails its open requests.
 
+An editor still open on such a change shows the message and goes back to what the lane holds.
+
+A filament always has a material, and one the user chose. A lane or external spool without one
+shows "Not set". Confirming a color, weight or brand there keeps it on the form, says that a
+material is needed and opens the list (`ask_for_material()`); the pick saves everything as one
+change. Leaving without a pick saves nothing and says so. The form for a new spool starts at
+PLA. A spool picked from a tracker is linked as its record states it, also without a material.
+
 The message says what was saved when only a part was: the spool's record or the new spool but
 not the lane (`not_saved_message()`), or the lane without something its firmware cannot hold
 (`AmsError::partially_applied`). "Try again" stands only where the answer was missing; a
 refusal gives its own suggestion.
 
 Clear is a change too, built when its question opens, so another spool put in behind the
-question is refused. The spool is archived once the printer has confirmed the clear.
+question is refused. The spool is archived once the printer has confirmed the clear. An
+external spool whose record could not be deleted is shown again, with the reason
+(`AmsState::clear_external_spool()`).
 
 A spool that went in from Assign Spool or Add New Spool also gets its lane history entry, its
 label and the toast with Undo from the queue (`announce()`,
@@ -1877,8 +1888,8 @@ label and the toast with Undo from the queue (`announce()`,
 In the editor a failed edit keeps the user's values for another try; a failed link change,
 or any change whose spool is gone, shows the lane again. A spool that was created but did
 not reach its lane is linked by the next try, not created twice. Back on a panel drops its
-pick only (`drop_brand_panel_pick()`), and Back from the form **Other** opened for a missing
-material puts the old brand and material back.
+pick only (`drop_brand_panel_pick()`), and Back from a form still waiting for its
+material drops everything that waited (`drop_for_no_material()`).
 
 #### The Filament panel
 
@@ -2023,8 +2034,8 @@ Gradient, `coaxial`; Gradient when unset) and `color_hex: null`. Going back to o
 only in spelling count as the same filament.
 
 **Temps** is read-only and follows the selection live (`update_temp_display()`): a picked
-product's range, else the material database's range once the selection moved or on a lane
-with no material, else the slot's stored values.
+product's range, else the material database's range once the selection moved, else the slot's
+stored values. A lane with no material shows none.
 
 While adding a spool (`ams_edit_adding`), the page also shows the spool tiles
 (`spool_assign::spool_tiles()`, rebuilt by `refresh_spool_tiles()` with every option

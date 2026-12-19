@@ -1100,6 +1100,7 @@
   <translation tag="Choose a Different Spool" nl="Andere spoel kiezen"/>
   <translation tag="Choose a discovered printer" nl="Kies een gevonden printer"/>
   <translation tag="Choose a lane" nl="Kies een baan"/>
+  <translation tag="Choose a material to save this." nl="Kies een materiaal om dit op te slaan."/>
   <translation tag="Choose an existing filament, or tap + New to create one." nl="Kies een bestaand filament of tik op + Nieuw om er een te maken."/>
   <translation tag="Choose display language" nl="Kies de schermtaal"/>
   <translation tag="Choose head" nl="Kies kop"/>
@@ -3612,6 +3613,7 @@
   <translation tag="Not now" nl="Niet nu"/>
   <translation tag="Not run" nl="Niet uitgevoerd"/>
   <translation tag="Not saved: a different spool is here now." nl="Niet opgeslagen: er zit hier nu een andere spoel."/>
+  <translation tag="Not saved: no material was chosen." nl="Niet opgeslagen: er is geen materiaal gekozen."/>
   <translation tag="Not saved: the printer changed." nl="Niet opgeslagen: de printer is gewijzigd."/>
   <translation tag="Not saved: {} is still saving. Try again." nl="Niet opgeslagen: {} is nog aan het opslaan. Probeer opnieuw."/>
   <translation tag="Not saved: {}." nl="Niet opgeslagen: {}."/>

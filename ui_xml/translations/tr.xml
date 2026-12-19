@@ -1100,6 +1100,7 @@
   <translation tag="Choose a Different Spool" tr="Başka Bir Makara Seç"/>
   <translation tag="Choose a discovered printer" tr="Bulunan yazıcılardan birini seçin"/>
   <translation tag="Choose a lane" tr="Kanal seçin"/>
+  <translation tag="Choose a material to save this." tr="Kaydetmek için bir malzeme seçin."/>
   <translation tag="Choose an existing filament, or tap + New to create one." tr="Mevcut bir filament seçin veya oluşturmak için + Yeni&apos;ye dokunun."/>
   <translation tag="Choose display language" tr="Ekran dilini seçin"/>
   <translation tag="Choose head" tr="Baskı kafası seçin"/>
@@ -3612,6 +3613,7 @@
   <translation tag="Not now" tr="Şimdi değil"/>
   <translation tag="Not run" tr="Çalıştırılmadı"/>
   <translation tag="Not saved: a different spool is here now." tr="Kaydedilemedi: burada artık başka bir makara var."/>
+  <translation tag="Not saved: no material was chosen." tr="Kaydedilemedi: malzeme seçilmedi."/>
   <translation tag="Not saved: the printer changed." tr="Kaydedilemedi: yazıcı değişti."/>
   <translation tag="Not saved: {} is still saving. Try again." tr="Kaydedilemedi: {} hâlâ kaydediliyor. Tekrar deneyin."/>
   <translation tag="Not saved: {}." tr="Kaydedilemedi: {}."/>

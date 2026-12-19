@@ -277,6 +277,9 @@ class AmsEditOverlayViewTestAccess {
         overlay_.stage_weight(grams);
     }
     /// What a confirmed weight does: stage it and save it.
+    void call_set_page(int page) {
+        overlay_.set_page(page);
+    }
     void confirm_weight(float grams) {
         overlay_.apply_weight(grams);
     }

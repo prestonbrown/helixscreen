@@ -315,6 +315,7 @@ The Filament page says what the spool is. Its changes are held until you tap **S
 - **Filament** picks the brand first, then the spool:
   - Under a brand, pick the **product** (for example **PolyTerra PLA**). The product brings its material and temperatures with it. If your product isn't listed, pick **Other…** and choose the material instead.
   - Under **Generic**, pick the **material** from one list of exact types, such as **PLA**, **PLA-CF**, **ASA** or **ASA-CF**.
+  - A spool with no material yet shows **Not set**. If you change its color, weight or brand first, the material list opens: your change saves together with the material you pick, or not at all.
   - **Browse catalog...** at the end of either list opens the full filament catalog, where you can search, or type a filament it doesn't list.
   - With Spoolman, the brands and materials of your recent spools come first.
   - **Favorites ★** leads the brand list once you have starred a filament. It opens the filament catalog on your starred filaments, so you can pick one in a tap.

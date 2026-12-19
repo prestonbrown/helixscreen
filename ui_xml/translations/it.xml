@@ -1100,6 +1100,7 @@
   <translation tag="Choose a Different Spool" it="Scegli un&apos;altra bobina"/>
   <translation tag="Choose a discovered printer" it="Scegli una stampante trovata"/>
   <translation tag="Choose a lane" it="Scegli una corsia"/>
+  <translation tag="Choose a material to save this." it="Scegli un materiale per salvare."/>
   <translation tag="Choose an existing filament, or tap + New to create one." it="Scegli un filamento esistente, o tocca + Nuovo per crearne uno."/>
   <translation tag="Choose display language" it="Scegli lingua di visualizzazione"/>
   <translation tag="Choose head" it="Scegli testina"/>
@@ -3612,6 +3613,7 @@
   <translation tag="Not now" it="Non ora"/>
   <translation tag="Not run" it="Non eseguito"/>
   <translation tag="Not saved: a different spool is here now." it="Non salvato: ora qui c&apos;è un&apos;altra bobina."/>
+  <translation tag="Not saved: no material was chosen." it="Non salvato: nessun materiale scelto."/>
   <translation tag="Not saved: the printer changed." it="Non salvato: la stampante è cambiata."/>
   <translation tag="Not saved: {} is still saving. Try again." it="Non salvato: {} sta ancora salvando. Riprova."/>
   <translation tag="Not saved: {}." it="Non salvato: {}."/>

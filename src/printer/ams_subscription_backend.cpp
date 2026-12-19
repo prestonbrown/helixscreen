@@ -465,7 +465,7 @@ std::optional<helix::ams::FilamentSlotOverride> AmsSubscriptionBackend::bypass_r
 }
 
 void AmsSubscriptionBackend::publish_external_spool_lane(
-    const helix::ams::FilamentSlotOverride* record) {
+    const helix::ams::FilamentSlotOverride* record, ExternalClearDone deleted) {
     helix::ams::FilamentSlotOverrideStore* store = nullptr;
     int index = -1;
     int stale = -1;
@@ -492,9 +492,12 @@ void AmsSubscriptionBackend::publish_external_spool_lane(
         slot_record_there = !legacy || index < slot_index_bound_locked();
     }
     const std::string tag = backend_log_tag();
-    const auto refuse = [&tag](const std::string& why) {
+    const auto refuse = [&](const std::string& why) {
         spdlog::warn("{} bypass spool record not written: {}", tag, why);
         helix::ams::withdraw_pending(helix::ams::kBypassLaneId, why);
+        if (record == nullptr && deleted) {
+            deleted(false, why);
+        }
     };
     if (store == nullptr || index < 0) {
         refuse("the lane records are not open");
@@ -526,9 +529,13 @@ void AmsSubscriptionBackend::publish_external_spool_lane(
             overrides_.erase(it);
         }
     }
-    store->clear_async(index, [tag, index](bool ok, const std::string& err) {
+    store->clear_async(index, [tag, index, deleted = std::move(deleted)](bool ok,
+                                                                         const std::string& err) {
         if (!ok) {
             spdlog::warn("{} deleting the bypass record at lane {} failed: {}", tag, index, err);
+        }
+        if (deleted) {
+            deleted(ok, err);
         }
     });
 }

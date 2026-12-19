@@ -817,6 +817,78 @@ TEST_CASE_METHOD(QueueFixture, "the lane a spool leaves is not written behind th
     CHECK_FALSE(SpoolSaveQueue::instance().busy(2));
 }
 
+TEST_CASE_METHOD(QueueFixture,
+                 "a spool put in the new lane while the old one is cleared stays, and the move "
+                 "goes back",
+                 "[live_save][ams]") {
+    put_in_lane(2, 9, 640.0f);
+    lanes->one_lane_only = true; // the old lane is cleared first
+    SpoolChange take = change_for(0, SpoolOp::Take);
+    take.wanted = lane(2);
+    const std::uint64_t filed = ams::pending_filings(lanes->lane_id(2));
+    lanes->silent_lane = 2;
+    submit_watched(take);
+    settle();
+    REQUIRE(reports.empty());
+
+    lanes->silent_lane = -1;
+    put_in_lane(0, 55); // another client
+    SlotInfo emptied = lane(2);
+    emptied.clear_spoolman_link();
+    emptied.material.clear();
+    REQUIRE(helix::test::apply_edit(*lanes, 2, emptied).success());
+    ams::acknowledge_pending(lanes->lane_id(2));
+    settle();
+    REQUIRE(ams::pending_filings(lanes->lane_id(2)) > filed);
+
+    REQUIRE(reports.size() == 1);
+    CHECK_FALSE(reports[0].saved);
+    CHECK(reports[0].message.find("different spool") != std::string::npos);
+    CHECK(lane(0).spoolman_id == 55);
+    CHECK(lane(2).spoolman_id == 9);
+    CHECK(lane(2).remaining_weight_g == Catch::Approx(640.0f));
+}
+
+TEST_CASE_METHOD(QueueFixture, "an external spool whose clear fails is still there, and said",
+                 "[live_save][ams][external_spool][clear_spool]") {
+    SlotInfo spool = lane(0);
+    spool.spoolman_id = 9;
+    AmsState::instance().commit_external_spool_edit(spool);
+    settle();
+    const auto held = [] {
+        return AmsState::instance().get_external_spool_info().value_or(SlotInfo{}).spoolman_id;
+    };
+    REQUIRE(held() == 9);
+    SpoolChange clear = change_for(0, SpoolOp::Clear);
+    clear.slot_index = kExternalSpoolSlot;
+    clear.seen = clear.base = *AmsState::instance().get_external_spool_info();
+    clear.archive = LinkedSpool::spoolman(9);
+
+    client.defer_next("server.database.delete_item");
+    submit_watched(clear);
+    settle();
+    REQUIRE(reports.empty()); // not cleared until Moonraker says so
+    SECTION("refused") {
+        client.fire_deferred_error("server.database.delete_item",
+                                   MoonrakerError::unknown("database is read-only"));
+        settle();
+        REQUIRE(reports.size() == 1);
+        CHECK_FALSE(reports[0].saved);
+        CHECK(reports[0].message.find("read-only") != std::string::npos);
+        CHECK(held() == 9);
+        CHECK(reports[0].lane.spoolman_id == 9);
+        CHECK_FALSE(archived(9));
+    }
+    SECTION("taken") {
+        client.fire_deferred("server.database.delete_item");
+        settle();
+        REQUIRE(reports.size() == 1);
+        CHECK(reports[0].saved);
+        CHECK(held() == 0);
+        CHECK(archived(9));
+    }
+}
+
 TEST_CASE_METHOD(QueueFixture, "adding again after an answer that never came makes one spool",
                  "[live_save][ams]") {
     describe_lane(1, "PETG", 1000.0f);
@@ -841,6 +913,21 @@ TEST_CASE_METHOD(QueueFixture, "adding again after an answer that never came mak
         CHECK(reports[1].saved);
         CHECK(reports[1].created.spoolman_id == 500);
         CHECK(lane(1).spoolman_id == 500);
+    }
+    SECTION("filament was used, or the size corrected, before the retry") {
+        add.wanted.remaining_weight_g = 240.0f;
+        add.wanted.total_weight_g = 250.0f;
+        submit_watched(add);
+        settle();
+        CHECK(made.size() == 1);
+        CHECK(lane(1).spoolman_id == 500);
+        CHECK(lane(1).remaining_weight_g == Catch::Approx(240.0f));
+        // Spoolman's record has the weight of the retry, not of the try that was lost.
+        const auto& spools = client.spoolman_mock().get_mock_spools();
+        const auto it = std::find_if(spools.begin(), spools.end(),
+                                     [](const SpoolInfo& s) { return s.id == 500; });
+        REQUIRE(it != spools.end());
+        CHECK(it->remaining_weight_g == Catch::Approx(240.0));
     }
     SECTION("it was not made: an older one like it is left alone") {
         auto& spools = client.spoolman_mock().get_mock_spools();

@@ -315,8 +315,8 @@ struct SlotClear {
 };
 
 /// Commit @p slot empty: its record, its spool link and the server's active spool. The caller
-/// waits for the write to land, then calls finish_slot_clear(). The external spool clears
-/// through its own store.
+/// waits for the write to land, then calls finish_slot_clear(). Not for the external spool,
+/// which AmsState::clear_external_spool() clears.
 AmsError start_slot_clear(int slot, SlotClear& clear);
 
 /// The clear landed: drop the lane's own record and say it is clear.

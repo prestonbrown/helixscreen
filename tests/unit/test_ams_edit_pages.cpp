@@ -1645,31 +1645,3 @@ TEST_CASE_METHOD(PagesFixture, "a lane change never moves an edit in progress or
     ModalStack::instance().clear();
     close_editor_overlay();
 }
-
-TEST_CASE_METHOD(PagesFixture, "a color saved on a lane with no material names no material",
-                 "[ams_edit_overlay][pages][lane_material_save]") {
-    // A lane AFC emptied on eject and then loaded again: filament in, no record.
-    SlotInfo blank = backend->get_slot_info(1);
-    blank.clear_spoolman_link();
-    blank.material.clear();
-    blank.brand.clear();
-    blank.spool_name.clear();
-    blank.catalog_id.clear();
-    blank.product_name.clear();
-    blank.status = SlotStatus::AVAILABLE;
-    REQUIRE(helix::test::apply_edit(*backend, 1, blank).success());
-    REQUIRE(backend->get_slot_info(1).material.empty());
-    REQUIRE(backend->get_slot_info(1).spoolman_id <= 0);
-
-    open(1, backend->get_slot_info(1));
-    REQUIRE(access.mode() != AmsEditOverlay::kModeAssign);
-
-    // Only the color is picked.
-    access.set_details_color(0xE30273);
-    access.call_handle_save();
-    settle();
-    const SlotInfo saved = backend->get_slot_info(1);
-    CHECK(saved.color_rgb == 0xE30273);
-    CHECK(saved.material.empty());
-    close_editor_overlay();
-}

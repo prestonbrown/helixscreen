@@ -1100,6 +1100,7 @@
   <translation tag="Choose a Different Spool" ja="別のスプールを選択"/>
   <translation tag="Choose a discovered printer" ja="見つかったプリンターを選択"/>
   <translation tag="Choose a lane" ja="レーンを選択"/>
+  <translation tag="Choose a material to save this." ja="保存するには素材を選択してください。"/>
   <translation tag="Choose an existing filament, or tap + New to create one." ja="既存のフィラメントを選択するか、+ 新規をタップして作成してください。"/>
   <translation tag="Choose display language" ja="表示言語を選択"/>
   <translation tag="Choose head" ja="ヘッドを選択"/>
@@ -3612,6 +3613,7 @@
   <translation tag="Not now" ja="後で"/>
   <translation tag="Not run" ja="未実行"/>
   <translation tag="Not saved: a different spool is here now." ja="保存されていません: 現在は別のスプールが入っています。"/>
+  <translation tag="Not saved: no material was chosen." ja="保存されていません: 素材が選択されていません。"/>
   <translation tag="Not saved: the printer changed." ja="保存されていません: プリンターが切り替わりました。"/>
   <translation tag="Not saved: {} is still saving. Try again." ja="保存されていません: {} はまだ保存中です。もう一度お試しください。"/>
   <translation tag="Not saved: {}." ja="保存されていません: {}。"/>

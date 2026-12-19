@@ -2024,11 +2024,11 @@ TEST_CASE("selection_from_slot splits family/variant/brand", "[ams_edit_overlay]
     CHECK(unknown.variant == "Basic");
     CHECK(unknown.brand == "NoName Co");
 
-    // An empty material opens on the common case; an empty brand is Generic.
+    // An empty material is none, not an assumed one; an empty brand is Generic.
     info.material.clear();
     info.brand.clear();
     const auto blank = AmsEditOverlay::selection_from_slot(info);
-    CHECK(blank.family == "PLA");
+    CHECK(blank.family.empty());
     CHECK(blank.brand == "Generic");
 }
 
@@ -4343,7 +4343,8 @@ TEST_CASE_METHOD(OverlayConsumerCommitFixture,
 
 // A spool that ran out has to come off the slot even while Spoolman is down,
 // and a printer with no filament system has no lane menu to do it from.
-TEST_CASE_METHOD(EditorFixture, "Clear takes a linked external spool off with Spoolman offline",
+TEST_CASE_METHOD(OverlayConsumerCommitFixture,
+                 "Clear takes a linked external spool off with Spoolman offline",
                  "[ams_edit_overlay][spool_edit][clear_spool]") {
     auto* spoolman_subj = lv_xml_get_subject(nullptr, "printer_has_spoolman");
     REQUIRE(spoolman_subj != nullptr);
@@ -4388,6 +4389,9 @@ TEST_CASE_METHOD(EditorFixture, "Clear takes a linked external spool off with Sp
     const auto ext = AmsState::instance().get_external_spool_info();
     CHECK((!ext || (ext->spoolman_id == 0 && ext->material.empty())));
     // The editor stays, on the empty page, remembering what came out.
+    for (int i = 0; i < 4; ++i) {
+        UpdateQueue::instance().drain();
+    }
     CHECK(access.page() == AmsEditOverlay::kPageEmpty);
     // "Bambu Lab ASA" names its material, so the line under it is the color.
     CHECK(access.subject_text("ams_edit_last_product").find("ASA") != std::string::npos);
@@ -4604,6 +4608,14 @@ struct SaveAckFixture : EditorFixture {
         ams.deinit_subjects();
     }
 
+    void describe_lane0() {
+        SlotInfo lane = backend->get_slot_info(0);
+        lane.material = "PLA";
+        REQUIRE(helix::test::apply_edit(*backend, 0, lane).success());
+        settle();
+        REQUIRE(backend->get_slot_info(0).material == "PLA");
+    }
+
     /// Open the editor on lane 1 with the production consumer's commit, stage
     /// PETG and press Save.
     void save_petg(AmsEditOverlayViewTestAccess& access,
@@ -4700,6 +4712,7 @@ TEST_CASE_METHOD(SaveAckFixture, "a color confirmed after a strip switch lands o
     UpdateQueue::instance().drain();
     process_lvgl(10);
     settle();
+    describe_lane0();
     const uint32_t lane1_before = backend->get_slot_info(1).color_rgb;
     const uint32_t lane0_before = backend->get_slot_info(0).color_rgb;
     const uint32_t picked = helix::color_palette(helix::ColorPalette::Filament)[31];
@@ -4751,6 +4764,7 @@ TEST_CASE_METHOD(
         process_lvgl(400);
     };
     const uint32_t picked = helix::color_palette(helix::ColorPalette::Filament)[31];
+    describe_lane0();
     const float lane0_weight = backend->get_slot_info(0).remaining_weight_g;
 
     open_on(1);

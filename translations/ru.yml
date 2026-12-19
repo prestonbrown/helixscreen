@@ -3745,6 +3745,8 @@ translations:
   Not sure: Не уверен
   Not turned: 'Не повёрнут'
   Not run: 'Не выполнено'
+  'Choose a material to save this.': 'Выберите материал, чтобы сохранить.'
+  'Not saved: no material was chosen.': 'Не сохранено: материал не выбран.'
   'Not saved: a different spool is here now.': 'Не сохранено: сейчас здесь другая катушка.'
   'Not saved: the printer changed.': 'Не сохранено: принтер изменился.'
   'Not saved: {} is still saving. Try again.': 'Не сохранено: {} ещё сохраняется. Попробуйте снова.'

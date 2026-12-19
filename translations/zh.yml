@@ -3745,6 +3745,8 @@ translations:
   Not sure: 不确定
   Not turned: '未转动'
   Not run: '未运行'
+  'Choose a material to save this.': '请选择材料以保存。'
+  'Not saved: no material was chosen.': '未保存：未选择材料。'
   'Not saved: a different spool is here now.': '未保存：此处现在是另一个料盘。'
   'Not saved: the printer changed.': '未保存：打印机已更改。'
   'Not saved: {} is still saving. Try again.': '未保存：{} 仍在保存。请重试。'

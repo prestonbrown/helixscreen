@@ -42,7 +42,8 @@ class SpoolSaveQueue {
     /// The printer is going away: settle everything as not saved. The messages wait for
     /// show_abandoned(), since the screen they would show on is going too.
     void abandon_all();
-    /// Show what abandon_all() kept, on the screen that is up now.
+    /// Show what abandon_all() kept: in the editor still open on a change, else on the screen
+    /// that is up now.
     void show_abandoned();
 
   private:
@@ -63,6 +64,8 @@ class SpoolSaveQueue {
     };
 
     void start_next(int slot_index);
+    /// Why the place can no longer take @p run, "" while it holds the spool the user saw.
+    std::string other_spool_refusal(const std::shared_ptr<Run>& run);
     /// False, with @p run settled, when the lane no longer holds the spool the user saw.
     bool link_still_as_seen(const std::shared_ptr<Run>& run);
     void patch_details(const std::shared_ptr<Run>& run);
@@ -107,7 +110,7 @@ class SpoolSaveQueue {
     void tell(const SpoolChange& change, const SpoolSaveReport& report);
 
     std::map<int, Lane> lanes_;
-    std::vector<std::string> abandoned_;
+    std::vector<std::pair<SpoolChange, SpoolSaveReport>> abandoned_;
     helix::AsyncLifetimeGuard lifetime_;
 };
 

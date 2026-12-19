@@ -1151,6 +1151,7 @@
   <translation tag="Choose a Different Spool" ru="Выбрать другую катушку"/>
   <translation tag="Choose a discovered printer" ru="Выберите найденный принтер"/>
   <translation tag="Choose a lane" ru="Выберите канал"/>
+  <translation tag="Choose a material to save this." ru="Выберите материал, чтобы сохранить."/>
   <translation tag="Choose an existing filament, or tap + New to create one." ru="Выберите существующий филамент или нажмите + Новый, чтобы создать."/>
   <translation tag="Choose display language" ru="Выберите язык интерфейса"/>
   <translation tag="Choose head" ru="Выберите головку"/>
@@ -3672,6 +3673,7 @@
   <translation tag="Not now" ru="Не сейчас"/>
   <translation tag="Not run" ru="Не выполнено"/>
   <translation tag="Not saved: a different spool is here now." ru="Не сохранено: сейчас здесь другая катушка."/>
+  <translation tag="Not saved: no material was chosen." ru="Не сохранено: материал не выбран."/>
   <translation tag="Not saved: the printer changed." ru="Не сохранено: принтер изменился."/>
   <translation tag="Not saved: {} is still saving. Try again." ru="Не сохранено: {} ещё сохраняется. Попробуйте снова."/>
   <translation tag="Not saved: {}." ru="Не сохранено: {}."/>

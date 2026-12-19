@@ -1802,13 +1802,6 @@ std::string clear_slot_refusal(int slot) {
 
 AmsError start_slot_clear(int slot, SlotClear& clear) {
     clear.slot = slot;
-    // The external spool is not one of the backend's lanes: apply_user_edit()
-    // refuses its index, and a printer with no filament system has one too, so
-    // it clears through its own store.
-    if (slot == kExternalSpoolSlot) {
-        AmsState::instance().commit_external_spool_edit(SlotInfo{});
-        return AmsErrorHelper::success();
-    }
     const AmsBackend* backend = AmsState::instance().get_backend();
     if (!backend) {
         return AmsError(AmsResult::NO_AMS_DETECTED, "no AMS backend",
@@ -1846,10 +1839,6 @@ AmsError start_slot_clear(int slot, SlotClear& clear) {
 }
 
 void finish_slot_clear(const SlotClear& clear) {
-    if (clear.slot == kExternalSpoolSlot) {
-        NOTIFY_INFO(lv_tr("External spool cleared"));
-        return;
-    }
     AmsBackend* backend = AmsState::instance().get_backend();
     if (!backend) {
         return;
@@ -1875,6 +1864,20 @@ bool clear_slot_spool(int slot) {
     if (const std::string refusal = clear_slot_refusal(slot); !refusal.empty()) {
         NOTIFY_WARNING("{}", refusal);
         return false;
+    }
+    // The external spool is not one of the backend's lanes: apply_user_edit()
+    // refuses its index, and a printer with no filament system has one too, so
+    // it clears through its own store.
+    if (slot == kExternalSpoolSlot) {
+        AmsState::instance().clear_external_spool([](bool ok, const std::string& error) {
+            if (ok) {
+                NOTIFY_INFO(lv_tr("External spool cleared"));
+            } else {
+                notify_ams_error(AmsError(AmsResult::COMMAND_FAILED, error, error),
+                                 lv_tr("Clear failed"));
+            }
+        });
+        return true;
     }
     SlotClear clear;
     const AmsError error = start_slot_clear(slot, clear);

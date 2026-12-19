@@ -3760,6 +3760,8 @@ translations:
   Not sure: Je ne sais pas
   Not turned: 'Pas tourné'
   Not run: 'Non exécuté'
+  'Choose a material to save this.': 'Choisissez un matériau pour enregistrer ceci.'
+  'Not saved: no material was chosen.': 'Non enregistré : aucun matériau n''a été choisi.'
   'Not saved: a different spool is here now.': 'Non enregistré : une autre bobine est ici maintenant.'
   'Not saved: the printer changed.': 'Non enregistré : l''imprimante a changé.'
   'Not saved: {} is still saving. Try again.': 'Non enregistré : {} est encore en cours d''enregistrement. Réessayez.'

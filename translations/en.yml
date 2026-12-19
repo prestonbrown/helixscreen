@@ -3722,6 +3722,8 @@ translations:
   Not sure: Not sure
   Not turned: Not turned
   Not run: Not run
+  'Choose a material to save this.': 'Choose a material to save this.'
+  'Not saved: no material was chosen.': 'Not saved: no material was chosen.'
   'Not saved: a different spool is here now.': 'Not saved: a different spool is here now.'
   'Not saved: the printer changed.': 'Not saved: the printer changed.'
   'Not saved: {} is still saving. Try again.': 'Not saved: {} is still saving. Try again.'

@@ -3689,6 +3689,8 @@ translations:
   "Not now": "Şimdi değil"
   "Not turned": "Döndürülmedi"
   "Not run": "Çalıştırılmadı"
+  'Choose a material to save this.': 'Kaydetmek için bir malzeme seçin.'
+  'Not saved: no material was chosen.': 'Kaydedilemedi: malzeme seçilmedi.'
   'Not saved: a different spool is here now.': 'Kaydedilemedi: burada artık başka bir makara var.'
   'Not saved: the printer changed.': 'Kaydedilemedi: yazıcı değişti.'
   'Not saved: {} is still saving. Try again.': 'Kaydedilemedi: {} hâlâ kaydediliyor. Tekrar deneyin.'

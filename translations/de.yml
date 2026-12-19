@@ -3745,6 +3745,8 @@ translations:
   Not sure: Nicht sicher
   Not turned: 'Ungedreht'
   Not run: 'Nicht ausgeführt'
+  'Choose a material to save this.': 'Wähle ein Material, um dies zu speichern.'
+  'Not saved: no material was chosen.': 'Nicht gespeichert: Es wurde kein Material gewählt.'
   'Not saved: a different spool is here now.': 'Nicht gespeichert: Hier ist jetzt eine andere Spule.'
   'Not saved: the printer changed.': 'Nicht gespeichert: Der Drucker wurde gewechselt.'
   'Not saved: {} is still saving. Try again.': 'Nicht gespeichert: {} speichert noch. Erneut versuchen.'

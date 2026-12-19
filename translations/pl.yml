@@ -3826,6 +3826,8 @@ translations:
   Not sure: Nie wiem
   Not turned: Nieobrócone
   Not run: Nie uruchomiono
+  'Choose a material to save this.': 'Wybierz materiał, aby to zapisać.'
+  'Not saved: no material was chosen.': 'Nie zapisano: nie wybrano materiału.'
   'Not saved: a different spool is here now.': 'Nie zapisano: jest tu teraz inna szpula.'
   'Not saved: the printer changed.': 'Nie zapisano: zmieniono drukarkę.'
   'Not saved: {} is still saving. Try again.': 'Nie zapisano: {} jeszcze się zapisuje. Spróbuj ponownie.'

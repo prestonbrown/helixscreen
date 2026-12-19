@@ -3745,6 +3745,8 @@ translations:
   Not sure: Não sei
   Not turned: 'Não girado'
   Not run: 'Não executado'
+  'Choose a material to save this.': 'Escolha um material para salvar.'
+  'Not saved: no material was chosen.': 'Não salvo: nenhum material foi escolhido.'
   'Not saved: a different spool is here now.': 'Não salvo: agora há outro carretel aqui.'
   'Not saved: the printer changed.': 'Não salvo: a impressora mudou.'
   'Not saved: {} is still saving. Try again.': 'Não salvo: {} ainda está salvando. Tente novamente.'

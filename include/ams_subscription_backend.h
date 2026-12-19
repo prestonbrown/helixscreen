@@ -96,7 +96,8 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// Written at bypass_lane_index_locked(). A record of ours left at an
     /// earlier index is deleted; a slot's record at the index is never
     /// overwritten.
-    void publish_external_spool_lane(const helix::ams::FilamentSlotOverride* record) override;
+    void publish_external_spool_lane(const helix::ams::FilamentSlotOverride* record,
+                                     ExternalClearDone deleted = {}) override;
 
     // Event system (final)
     void set_event_callback(EventCallback callback) final;

@@ -743,10 +743,21 @@ class AmsEditOverlay : public OverlayBase {
         bool selection_moved = false;
     };
     std::optional<PanelUndo> panel_undo_;
-    /// Set while a brand chosen as Other on a lane with no material waits for the Filament
-    /// form to name one: leaving the form without an answer puts this back.
-    std::optional<PanelUndo> brand_awaits_material_;
-    void put_back(std::optional<PanelUndo>& undo);
+    /// Set while confirmed changes to a lane with no material wait for one: the page to
+    /// return to once it is picked.
+    std::optional<int> material_wait_page_;
+    /// The lane's filament has no material and none has been picked.
+    [[nodiscard]] bool lacks_material() const;
+    /// Say that a material is needed and open the list of them; what was confirmed stays on
+    /// the form, unsaved.
+    void ask_for_material();
+    void open_material_list();
+    /// The list was left without a pick: the form goes back to the lane, and says so.
+    void drop_for_no_material();
+    /// A brand, product or material was picked: show it, and save what waited for it.
+    void selection_changed();
+    /// Set the dropdowns to what the working copy says.
+    void rest_selection();
     int panel_brand_ = -1;   ///< index into panel_brands_
     int panel_product_ = -1; ///< index into panel_products_; panel_products_.size() = "Other"
     helix::Subject brand_count_subject_{};

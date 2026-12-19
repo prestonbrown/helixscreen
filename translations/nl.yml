@@ -3832,6 +3832,8 @@ translations:
   Not sure: Weet niet
   Not turned: Niet gedraaid
   Not run: Niet uitgevoerd
+  'Choose a material to save this.': 'Kies een materiaal om dit op te slaan.'
+  'Not saved: no material was chosen.': 'Niet opgeslagen: er is geen materiaal gekozen.'
   'Not saved: a different spool is here now.': 'Niet opgeslagen: er zit hier nu een andere spoel.'
   'Not saved: the printer changed.': 'Niet opgeslagen: de printer is gewijzigd.'
   'Not saved: {} is still saving. Try again.': 'Niet opgeslagen: {} is nog aan het opslaan. Probeer opnieuw.'
