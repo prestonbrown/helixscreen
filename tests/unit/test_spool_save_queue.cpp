@@ -10,6 +10,7 @@
 #include "../test_helpers/toast_log.h"
 #include "ams_backend_mock.h"
 #include "ams_error.h"
+#include "ams_lane_nouns.h"
 #include "ams_state.h"
 #include "app_globals.h"
 #include "display_numbering.h"
@@ -69,7 +70,6 @@ struct QueueFixture : LVGLTestFixture {
     RefusableLanes* lanes = nullptr;
     helix::test::ToastLog toasts;
     std::vector<SpoolSaveReport> reports;
-    const bool numbered_from_zero = lane_numbering_from_zero();
 
     QueueFixture() : api(client, get_printer_state()) {
         auto& ams = AmsState::instance();
@@ -83,7 +83,6 @@ struct QueueFixture : LVGLTestFixture {
         lanes = owned.get();
         ams.set_backend(std::move(owned));
         ams.set_moonraker_api(&api);
-        set_lane_numbering_from_zero(false);
         get_printer_state().capabilities_state().set_spoolman_available(true);
         client.spoolman_mock().get_mock_spools().clear();
         for (const int id : {7, 9}) {
@@ -101,7 +100,6 @@ struct QueueFixture : LVGLTestFixture {
         toasts.shown.clear();
     }
     ~QueueFixture() override {
-        set_lane_numbering_from_zero(numbered_from_zero);
         SpoolSaveQueue::instance().abandon_all();
         {
             const helix::test::ToastLog swallowed;
@@ -131,6 +129,10 @@ struct QueueFixture : LVGLTestFixture {
         lane.remaining_weight_g = grams;
         REQUIRE(helix::test::apply_edit(*lanes, slot, lane).success());
         settle();
+    }
+    /// @p slot as the screens name it; the numbering follows the backend.
+    std::string shown_name(int slot) {
+        return active_tool_lane_label(lane_noun_for(*lanes, slot), slot);
     }
     SlotInfo lane(int slot) {
         return lanes->get_slot_info(slot);
@@ -349,8 +351,8 @@ TEST_CASE_METHOD(QueueFixture, "a spool moves only once its new lane holds it",
         CHECK(lane(0).spoolman_id == 9);
         CHECK(lane(2).spoolman_id == 9);
         REQUIRE_FALSE(messages().empty());
-        CHECK(messages().back() ==
-              "Gate 1: Saved, but Gate 3 could not be cleared and still shows this spool.");
+        CHECK(messages().back() == "Gate 1: Saved, but " + shown_name(2) +
+                                       " could not be cleared and still shows this spool.");
     }
 }
 
@@ -394,7 +396,8 @@ TEST_CASE_METHOD(QueueFixture,
         REQUIRE(reports.size() == 1);
         CHECK_FALSE(reports[0].saved);
         CHECK(reports[0].message ==
-              "Not saved: jammed. Try again. The spool could not be put back on Gate 3.");
+              "Not saved: jammed. Try again. The spool could not be put back on " + shown_name(2) +
+                  ".");
     }
 }
 
