@@ -505,6 +505,9 @@ TEST_CASE("context-menu clear on the bypass sentinel names the external spool",
 
     REQUIRE(ui::ams_dispatch_backend_action(ui::AmsContextMenu::MenuAction::CLEAR_SPOOL,
                                             helix::ui::kExternalSpoolSlot, nullptr));
+    // Said once Moonraker has answered.
+    f.process_lvgl(20);
+    helix::ui::UpdateQueue::instance().drain();
 
     helix::ui::set_test_notification_info_hook(nullptr);
 
