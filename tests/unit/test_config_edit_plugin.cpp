@@ -777,6 +777,56 @@ TEST_CASE_METHOD(LVGLTestFixture,
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
+                 "a print that starts while the files are copied back gets no undo restart",
+                 "[plugin_config_edit][config][editor][job_guard]") {
+    auto& ps = get_printer_state();
+    PrinterStateTestAccess::reset(ps);
+    ps.init_subjects(false);
+    ps.set_klippy_state_sync(KlippyState::READY);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+
+    PrinterState state;
+    helix::testing::ShutdownFirst<ConfigPluginMockClient> client;
+    MoonrakerAPIMock api(client, state);
+    api.set_config_files({{"printer.cfg", kShaperRoot}});
+    MoonrakerClientTestAccess::force_connection_state(client, ConnectionState::CONNECTED);
+    // The restart takes, but not the value, so the edit is undone.
+    client.settings_reply = {{"input_shaper", {{"shaper_freq_x", 40}}}};
+    // The first copy is the backup; the second puts the file back, and a job starts there.
+    int copies = 0;
+    client.on_write = [&copies, &ps]() {
+        if (++copies == 2) {
+            helix::ui::queue_update("test::print_starts", [&ps]() {
+                helix::test::set_wire_state(ps, PrintJobState::PRINTING);
+            });
+        }
+    };
+
+    KlipperConfigEditor editor;
+    editor.set_feature_state_source([]() { return PluginFeatureState::Absent; });
+    editor.set_restart_poll_interval(std::chrono::milliseconds(1));
+    EditorRun run;
+    editor.safe_multi_edit(
+        api, "input_shaper", {{ConfigEdit::Type::ADD_KEY, "shaper_freq_x", "41.6"}},
+        [&run]() { run.succeeded = true; }, [&run](const std::string& err) { run.error = err; },
+        300, {{"input_shaper", "shaper_freq_x", "41.6"}});
+    REQUIRE(wait_until(
+        [&]() {
+            helix::ui::UpdateQueue::instance().drain();
+            return !run.error.empty() || run.succeeded;
+        },
+        15000));
+
+    CHECK(copies == 2);
+    CHECK_FALSE(run.succeeded);
+    CHECK(run.error.find("not restarted") != std::string::npos);
+    // Only the restart that tried the edit went out.
+    CHECK(client.params_of("printer.restart").size() == 1);
+    REQUIRE(wait_until([]() { return helix::http::HttpExecutor::fast().inflight() == 0; }, 15000));
+    PrinterStateTestAccess::reset(ps);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
                  "an idle Save with the real default source writes, announces and restarts",
                  "[plugin_config_edit][config][editor][job_guard]") {
     const PluginFeatureState route =

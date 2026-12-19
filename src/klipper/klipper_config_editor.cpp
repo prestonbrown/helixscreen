@@ -1428,18 +1428,6 @@ void KlipperConfigEditor::revert_after_failed_restart(
             on_error(text);
     };
 
-    // A job may have started while the restart was failing: the file goes back either way,
-    // the restart only when nothing holds the machine. The question belongs to the main thread.
-    auto asked = std::make_shared<std::promise<std::string>>();
-    auto asked_future = asked->get_future();
-    lifetime_token_.defer("KlipperConfigEditor::revert_check", [this, asked]() {
-        const char* reason = restart_refusal_source_ ? restart_refusal_source_() : nullptr;
-        asked->set_value(reason ? std::string(lv_tr(reason)) : std::string());
-    });
-    const auto refusal = wait_for_answer(asked_future, *cancel, std::chrono::seconds(10));
-    if (cancel->load())
-        return;
-
     auto restored = std::make_shared<std::promise<std::string>>();
     auto restored_future = restored->get_future();
     recovery.restore(
@@ -1454,16 +1442,28 @@ void KlipperConfigEditor::revert_after_failed_restart(
         report(problem + ", AND backup restore failed: " + why);
         return;
     }
-    if (!refusal || !refusal->empty()) {
-        const std::string why = refusal ? *refusal : "the printer's state could not be read";
-        spdlog::warn("[ConfigEditor] Backups restored; recovery restart not sent: {}", why);
-        report(problem + ". Original config restored; Klipper was not restarted: " + why);
-        return;
-    }
 
     // The undo is only done once Klipper is READY on the original config.
     std::string last_state = "no answer";
     for (int attempt = 0; attempt < 2; ++attempt) {
+        // The file goes back either way; the restart only when nothing holds the machine. A job
+        // may have started during the restart, the restore or the first undo, so the question
+        // is asked again right before each send, on the main thread.
+        auto asked = std::make_shared<std::promise<std::string>>();
+        auto asked_future = asked->get_future();
+        lifetime_token_.defer("KlipperConfigEditor::revert_check", [this, asked]() {
+            const char* reason = restart_refusal_source_ ? restart_refusal_source_() : nullptr;
+            asked->set_value(reason ? std::string(lv_tr(reason)) : std::string());
+        });
+        const auto refusal = wait_for_answer(asked_future, *cancel, std::chrono::seconds(10));
+        if (cancel->load())
+            return;
+        if (!refusal || !refusal->empty()) {
+            const std::string why = refusal ? *refusal : "the printer's state could not be read";
+            spdlog::warn("[ConfigEditor] Backups restored; recovery restart not sent: {}", why);
+            report(problem + ". Original config restored; Klipper was not restarted: " + why);
+            return;
+        }
         const char* command = firmware_restart ? "FIRMWARE_RESTART" : "RESTART";
         spdlog::info("[ConfigEditor] Backups restored, sending recovery {}", command);
         announce_expected_restart(api, firmware_restart ? "" : kKlipperRestartingToast);
