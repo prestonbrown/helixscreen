@@ -136,6 +136,10 @@ void RegistrySpoolSource::fetch() {
     }
     fetching_ = true;
     fetch_again_ = false;
+    if (start_over_) {
+        start_over_ = false;
+        list_.clear();
+    }
     ++reads_sent_;
     const std::weak_ptr<int> alive = alive_;
     send_(
@@ -161,6 +165,8 @@ void RegistrySpoolSource::fetched(const nlohmann::json& reply) {
         return;
     }
     reads_done_ = reads_sent_;
+    // Taken before a read that starts over empties the list.
+    const SpoolListing listing = waiters_.empty() ? SpoolListing{} : snapshot();
     // The tag source published a newer revision while this reply was on its way.
     if (fetch_again_ ||
         (published_revision_ && list_.since() && *published_revision_ > *list_.since() &&
@@ -170,7 +176,7 @@ void RegistrySpoolSource::fetched(const nlohmann::json& reply) {
     std::vector<Waiter> waiters;
     waiters.swap(waiters_);
     for (Waiter& w : waiters) {
-        w.ok(snapshot());
+        w.ok(listing);
     }
     if (waiters.empty() && before != list_.since() && on_change_) {
         on_change_();
@@ -291,6 +297,17 @@ void RegistrySpoolSource::revision_changed(std::optional<int> revision) {
     const bool moved = revision != published_revision_;
     published_revision_ = revision;
     if (!moved || !revision) {
+        return;
+    }
+    const bool replaced = last_published_ && *revision < *last_published_;
+    last_published_ = revision;
+    if (replaced) {
+        spdlog::info("[SpoolRegistry] The registry went back to revision {}: reading all of it",
+                     *revision);
+        start_over_ = true;
+        if (on_change_ || on_read_) {
+            refresh();
+        }
         return;
     }
     const bool out_of_date = list_.since() && *revision > *list_.since();

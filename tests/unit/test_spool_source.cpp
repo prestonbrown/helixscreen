@@ -290,6 +290,59 @@ TEST_CASE("Spool source: a revision change refetches what changed and tells the 
     CHECK(rig.calls_to("spools").size() == 2);
 }
 
+TEST_CASE("Spool source: a registry put back to an older state is read whole", "[spool_source]") {
+    Rig rig;
+    rig.read();
+    int told = 0;
+    rig.source->set_on_change([&] { ++told; });
+    rig.producer.call("spool_set", {{"id", "3"}, {"set", {{"location", "Shelf 9"}}}});
+    rig.publish();
+    REQUIRE(rig.calls_to("spools").size() == 2);
+
+    // A restored database: a lower revision, another set of spools.
+    json older = seeded_registry();
+    older["meta"]["revision"] = 2;
+    older.erase("spool_5");
+    rig.producer.seed_registry(older);
+    const int told_before = told;
+
+    SECTION("at once") {
+        rig.publish();
+    }
+    SECTION("while a read is out") {
+        rig.hold = true;
+        rig.source->refresh();
+        rig.publish();
+        rig.hold = false;
+        rig.deliver();
+    }
+    const auto reads = rig.calls_to("spools");
+    CHECK_FALSE(reads.back().contains("since"));
+    CHECK(told > told_before);
+    CHECK(rig.source->held().find(5) == nullptr);
+    CHECK(rig.source->held().find(3)->info.location != "Shelf 9");
+    // Settled: the same status again reads nothing.
+    rig.publish();
+    CHECK(rig.calls_to("spools").size() == reads.size());
+}
+
+TEST_CASE("Spool source: a status older than the list held reads nothing", "[spool_source]") {
+    Rig rig;
+    rig.source->set_on_change([] {});
+    rig.publish();
+    rig.read();
+    const std::size_t reads = rig.calls_to("spools").size();
+    // The list runs ahead of the status by an edit of this screen's own.
+    rig.producer.call("spool_set", {{"id", "3"}, {"set", {{"location", "A"}}}});
+    rig.refresh_state();
+    const std::optional<int> between = rig.state.registry_revision;
+    rig.producer.call("spool_set", {{"id", "3"}, {"set", {{"location", "B"}}}});
+    rig.source->refresh();
+    REQUIRE(rig.calls_to("spools").size() == reads + 1);
+    rig.source->revision_changed(between);
+    CHECK(rig.calls_to("spools").size() == reads + 1);
+}
+
 TEST_CASE("Spool source: a change made while a read is out is read even when that read fails",
           "[spool_source]") {
     Rig rig;

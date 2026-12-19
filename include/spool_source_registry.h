@@ -53,7 +53,9 @@ class RegistrySpoolSource final : public ISpoolSource {
     void set_on_read(std::function<void()> on_read);
 
     /// The registry's `meta.revision` as the tag source last published it. A change while a
-    /// listener is set fetches what changed.
+    /// listener is set fetches what changed. A published revision only rises while the
+    /// registry is the same one, so a lower one means a restored or replaced registry, and
+    /// the next read asks for all of it.
     void revision_changed(std::optional<int> revision);
 
     /// Read what changed. A read already out may predate the change the caller knows of, so
@@ -97,6 +99,10 @@ class RegistrySpoolSource final : public ISpoolSource {
     /// The number of the last read that succeeded.
     std::uint64_t reads_done_ = 0;
     std::optional<int> published_revision_;
+    /// The last revision published, kept while the registry is unavailable.
+    std::optional<int> last_published_;
+    /// The list held is of a registry since replaced: the next read starts over.
+    bool start_over_ = false;
     /// Ends with this object, so a reply that lands after it does nothing.
     std::shared_ptr<int> alive_ = std::make_shared<int>(0);
 };

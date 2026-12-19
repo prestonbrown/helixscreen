@@ -473,7 +473,7 @@ local id never goes to Spoolman or to firmware.
   the spool drops the link and leaves the description, if that list was asked for after
   the link was first seen: an older one may predate the spool, so the link stays and the
   list is read again. An inactive registry, a failed read or a list with no spools in it
-  drops nothing.
+  drops nothing. A `meta.revision` that goes down means a restored registry, read whole.
 - **What the owner hears.** Each link or unlink not made by the registry goes out as
   `spool_lane`, and a weight typed on a lane as `spool_set`. A refused `spool_lane`
   goes again on the registry's next change, if the lane still holds that spool.
