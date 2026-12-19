@@ -5683,6 +5683,7 @@
   <translation tag="The lane forgets this spool. The filament itself stays where it is." ru="Канал забудет эту катушку. Сам филамент останется на месте."/>
   <translation tag="The lane is empty and ready for a new spool." ru="Канал пуст и готов к новой катушке."/>
   <translation tag="The lane is loaded. Resume the print?" ru="Канал загружен. Продолжить печать?"/>
+  <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Change the spool again to save it." ru="Настройки канала не изменены, катушка не сохранена. Измените катушку снова, чтобы сохранить её."/>
   <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Press Save to save the spool." ru="Настройки канала не изменены, и катушка не сохранена. Нажмите «Сохранить», чтобы сохранить катушку."/>
   <translation tag="The lane settings weren&apos;t changed." ru="Настройки канала не изменены."/>
   <translation tag="The lane that takes over when this one runs out" ru="Канал, который продолжит, когда этот закончится"/>
@@ -6081,6 +6082,7 @@
   <translation tag="This slot feeds no tool" ru="Этот слот не подаёт филамент ни в один инструмент"/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." ru="Эта катушка закончилась, поэтому CFS не может втянуть оставшийся филамент."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again." ru="Данные этой катушки ещё не загружены из Spoolman. Нажмите «Сохранить» ещё раз."/>
+  <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try again." ru="Данные этой катушки ещё не загружены из Spoolman. Повторите попытку."/>
   <translation tag="This strip did not print." ru="Эта полоска не напечаталась."/>
   <translation tag="This system does not support bypass mode" ru="Эта система не поддерживает режим обхода"/>
   <translation tag="This theme" ru="Эта тема"/>
@@ -7255,6 +7257,7 @@
   <translation tag="{} width sensor" ru="Датчик диаметра {}"/>
   <translation tag="{} will switch to a slot whose filament type AND color both match the active spool and whose own port sensor reads filament present." ru="{} переключится на слот, у которого тип филамента И цвет совпадают с активной катушкой, а собственный датчик порта видит филамент."/>
   <translation tag="{} {:.0f}% of that value is kept." ru="{} Сохраняется {:.0f} % этого значения."/>
+  <translation tag="{} {} scanned" ru="{} {}: отсканировано"/>
   <translation tag="{} · pick what to run, then it runs on its own" ru="{} · выберите, что запустить, дальше всё идёт само"/>
   <translation tag="{} · {}" ru="{} · {}"/>
   <translation tag="{} · {} firmware" ru="{} · прошивка {}"/>
@@ -7265,7 +7268,9 @@
   <translation tag="{}&apos;s nozzle is still heating" ru="Сопло {} всё ещё нагревается"/>
   <translation tag="{}, {}" ru="{}, {}"/>
   <translation tag="{}/{} · needs you" ru="{}/{} · нужны вы"/>
+  <translation tag="{}: the second change was not saved" ru="{}: второе изменение не сохранено"/>
   <translation tag="{}: the tag names Spoolman spool #{}, which doesn&apos;t exist" ru="{}: метка указывает катушку Spoolman #{}, которой не существует"/>
+  <translation tag="{}: {}" ru="{}: {}"/>
   <translation tag="{}: {} at {}°C" ru="{}: {} при {}°C"/>
   <translation tag="{}:{:02} elapsed" ru="прошло {}:{:02}"/>
   <translation tag="{}×{} points · saved as &quot;{}&quot;" ru="{}×{} точек · сохраняется как «{}»"/>

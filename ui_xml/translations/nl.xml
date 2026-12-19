@@ -5611,6 +5611,7 @@
   <translation tag="The lane forgets this spool. The filament itself stays where it is." nl="De baan vergeet deze spoel. Het filament zelf blijft waar het is."/>
   <translation tag="The lane is empty and ready for a new spool." nl="De baan is leeg en klaar voor een nieuwe spoel."/>
   <translation tag="The lane is loaded. Resume the print?" nl="De baan is geladen. Print hervatten?"/>
+  <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Change the spool again to save it." nl="De baaninstellingen zijn niet gewijzigd en de spoel is niet opgeslagen. Wijzig de spoel opnieuw om hem op te slaan."/>
   <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Press Save to save the spool." nl="De baaninstellingen zijn niet gewijzigd en de spoel is niet opgeslagen. Druk op Opslaan om de spoel op te slaan."/>
   <translation tag="The lane settings weren&apos;t changed." nl="De baaninstellingen zijn niet gewijzigd."/>
   <translation tag="The lane that takes over when this one runs out" nl="De baan die het overneemt als deze leeg raakt"/>
@@ -6009,6 +6010,7 @@
   <translation tag="This slot feeds no tool" nl="Dit slot voedt geen tool"/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." nl="Deze spoel is leeg, dus de CFS kan het resterende filament niet terugtrekken."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again." nl="De gegevens van deze spoel zijn nog niet uit Spoolman geladen. Probeer opnieuw op te slaan."/>
+  <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try again." nl="De details van deze spoel zijn nog niet geladen uit Spoolman. Probeer het opnieuw."/>
   <translation tag="This strip did not print." nl="Deze strook is niet geprint."/>
   <translation tag="This system does not support bypass mode" nl="Dit systeem ondersteunt geen bypassmodus"/>
   <translation tag="This theme" nl="Dit thema"/>
@@ -7153,6 +7155,7 @@
   <translation tag="{} width sensor" nl="{}-breedtesensor"/>
   <translation tag="{} will switch to a slot whose filament type AND color both match the active spool and whose own port sensor reads filament present." nl="{} wisselt naar een slot waarvan filamenttype ÉN kleur allebei overeenkomen met de actieve spoel en waarvan de eigen poortsensor filament detecteert."/>
   <translation tag="{} {:.0f}% of that value is kept." nl="{} Van die waarde blijft {:.0f}% over."/>
+  <translation tag="{} {} scanned" nl="{} {} gescand"/>
   <translation tag="{} · pick what to run, then it runs on its own" nl="{} · kies wat moet lopen, daarna loopt het vanzelf"/>
   <translation tag="{} · {}" nl="{} · {}"/>
   <translation tag="{} · {} firmware" nl="{} · {}-firmware"/>
@@ -7163,7 +7166,9 @@
   <translation tag="{}&apos;s nozzle is still heating" nl="nozzle van {} warmt nog op"/>
   <translation tag="{}, {}" nl="{}, {}"/>
   <translation tag="{}/{} · needs you" nl="{}/{} · heeft je nodig"/>
+  <translation tag="{}: the second change was not saved" nl="{}: de tweede wijziging is niet opgeslagen"/>
   <translation tag="{}: the tag names Spoolman spool #{}, which doesn&apos;t exist" nl="{}: de tag noemt Spoolman-spoel #{}, die niet bestaat"/>
+  <translation tag="{}: {}" nl="{}: {}"/>
   <translation tag="{}: {} at {}°C" nl="{}: {} op {}°C"/>
   <translation tag="{}:{:02} elapsed" nl="{}:{:02} verstreken"/>
   <translation tag="{}×{} points · saved as &quot;{}&quot;" nl="{}×{} punten · opgeslagen als &quot;{}&quot;"/>

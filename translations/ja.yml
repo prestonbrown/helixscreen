@@ -5803,6 +5803,7 @@ translations:
   The lane forgets this spool. The filament itself stays where it is.: 'レーンはこのスプールの情報を消去します。フィラメント自体はそのままです。'
   The lane is empty and ready for a new spool.: 'レーンは空で、新しいスプールを入れられます。'
   The lane is loaded. Resume the print?: 'レーンを装填しました。印刷を再開しますか?'
+  The lane settings weren't changed, and the spool wasn't saved. Change the spool again to save it.: 'レーンの設定は変更されず、スプールも保存されませんでした。スプールをもう一度変更して保存してください。'
   The lane settings weren't changed, and the spool wasn't saved. Press Save to save the spool.: 'レーン設定は変更されず、スプールも保存されていません。保存をタップしてスプールを保存してください。'
   The lane settings weren't changed.: 'レーン設定は変更されていません。'
   The lane that takes over when this one runs out: 'このレーンが切れたときに引き継ぐレーン'
@@ -6254,6 +6255,7 @@ translations:
   This slot feeds no tool: 'このスロットはどのツールにも供給しません'
   This spool ran out, so the CFS cannot pull the leftover filament back.: 'このスプールは使い切られたため、CFS は残ったフィラメントを引き戻せません。'
   This spool's details haven't loaded from Spoolman yet. Try Save again.: 'このスプールの詳細はまだSpoolmanから読み込まれていません。もう一度保存してください。'
+  This spool's details haven't loaded from Spoolman yet. Try again.: 'このスプールの詳細はまだ Spoolman から読み込まれていません。もう一度お試しください。'
   This strip did not print.: このストリップは印刷されませんでした。
   This system does not support bypass mode: 'このシステムはバイパスモードに対応していません'
   This theme: このテーマ
@@ -7403,6 +7405,7 @@ translations:
   ? '{} will switch to a slot whose filament type AND color both match the active spool and whose own port sensor reads filament present.'
   : '{} は、フィラメントの種類と色の両方がアクティブなスプールと一致し、かつ自身のポートセンサーがフィラメントを検知しているスロットに切り替えます。'
   '{} {:.0f}% of that value is kept.': '{} その値の {:.0f}% が維持されます。'
+  '{} {} scanned': '{} {} をスキャンしました'
   '{} · pick what to run, then it runs on its own': '{} · 実行するものを選ぶと自動で進みます'
   '{} · {}': '{} · {}'
   '{} · {} firmware': '{} · {}ファームウェア'
@@ -7412,7 +7415,9 @@ translations:
   "{}'s nozzle is still heating": '{}のノズルはまだ加熱中です'
   '{}, {}': '{}、{}'
   '{}/{} · needs you': "{}/{} · 操作が必要"
+  '{}: the second change was not saved': '{}: 2 回目の変更は保存されませんでした'
   "{}: the tag names Spoolman spool #{}, which doesn't exist": '{}: タグが示す Spoolman スプール #{} は存在しません'
+  '{}: {}': '{}: {}'
   '{}: {} at {}°C': '{}: {}（{}°C）'
   '{}:{:02} elapsed': 経過 {}:{:02}
   '{}% left': '残り {}%'

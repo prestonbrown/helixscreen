@@ -5611,6 +5611,7 @@
   <translation tag="The lane forgets this spool. The filament itself stays where it is." pt="A lane esquece este carretel. O filamento continua onde está."/>
   <translation tag="The lane is empty and ready for a new spool." pt="A lane está vazia e pronta para um novo carretel."/>
   <translation tag="The lane is loaded. Resume the print?" pt="A lane está carregada. Retomar a impressão?"/>
+  <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Change the spool again to save it." pt="As configurações do lane não foram alteradas e o carretel não foi salvo. Altere o carretel novamente para salvá-lo."/>
   <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Press Save to save the spool." pt="As configurações da lane não foram alteradas e o carretel não foi salvo. Toque em Salvar para salvar o carretel."/>
   <translation tag="The lane settings weren&apos;t changed." pt="As configurações da lane não foram alteradas."/>
   <translation tag="The lane that takes over when this one runs out" pt="A lane que assume quando esta acaba"/>
@@ -6009,6 +6010,7 @@
   <translation tag="This slot feeds no tool" pt="Este slot não alimenta nenhuma ferramenta"/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." pt="Este carretel acabou, então o CFS não consegue recolher o filamento restante."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again." pt="Os detalhes deste carretel ainda não foram carregados do Spoolman. Toque em Salvar novamente."/>
+  <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try again." pt="Os detalhes deste carretel ainda não foram carregados do Spoolman. Tente novamente."/>
   <translation tag="This strip did not print." pt="Esta faixa não foi impressa."/>
   <translation tag="This system does not support bypass mode" pt="Este sistema não oferece suporte ao modo bypass"/>
   <translation tag="This theme" pt="Este tema"/>
@@ -7153,6 +7155,7 @@
   <translation tag="{} width sensor" pt="Sensor de largura {}"/>
   <translation tag="{} will switch to a slot whose filament type AND color both match the active spool and whose own port sensor reads filament present." pt="{} mudará para um slot cujo tipo de filamento E cor correspondam ao carretel ativo e cujo próprio sensor de porta detecte filamento presente."/>
   <translation tag="{} {:.0f}% of that value is kept." pt="{} {:.0f}% desse valor é mantido."/>
+  <translation tag="{} {} scanned" pt="{} {} escaneado"/>
   <translation tag="{} · pick what to run, then it runs on its own" pt="{} · escolha o que executar, depois funciona sozinho"/>
   <translation tag="{} · {}" pt="{} · {}"/>
   <translation tag="{} · {} firmware" pt="{} · firmware {}"/>
@@ -7163,7 +7166,9 @@
   <translation tag="{}&apos;s nozzle is still heating" pt="O bico de {} ainda está aquecendo"/>
   <translation tag="{}, {}" pt="{}, {}"/>
   <translation tag="{}/{} · needs you" pt="{}/{} · precisa de você"/>
+  <translation tag="{}: the second change was not saved" pt="{}: a segunda alteração não foi salva"/>
   <translation tag="{}: the tag names Spoolman spool #{}, which doesn&apos;t exist" pt="{}: a etiqueta indica o carretel #{} do Spoolman, que não existe"/>
+  <translation tag="{}: {}" pt="{}: {}"/>
   <translation tag="{}: {} at {}°C" pt="{}: {} a {}°C"/>
   <translation tag="{}:{:02} elapsed" pt="{}:{:02} decorrido"/>
   <translation tag="{}×{} points · saved as &quot;{}&quot;" pt="{}×{} pontos · salvo como &quot;{}&quot;"/>

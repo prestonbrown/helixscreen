@@ -5611,6 +5611,7 @@
   <translation tag="The lane forgets this spool. The filament itself stays where it is." tr="Kanal bu makaraya ait eşleştirmeyi unutacak. Filament fiziksel olarak yerinde kalacak."/>
   <translation tag="The lane is empty and ready for a new spool." tr="Kanal boş ve yeni makara için hazır."/>
   <translation tag="The lane is loaded. Resume the print?" tr="Kanal yüklendi. Baskı sürdürülsün mü?"/>
+  <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Change the spool again to save it." tr="Kanal ayarları değiştirilmedi ve makara kaydedilmedi. Kaydetmek için makarayı yeniden değiştirin."/>
   <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Press Save to save the spool." tr="Kanal ayarları değiştirilmedi ve makara kaydedilmedi. Makarayı kaydetmek için Kaydet&apos;e basın."/>
   <translation tag="The lane settings weren&apos;t changed." tr="Kanal ayarları değiştirilmedi."/>
   <translation tag="The lane that takes over when this one runs out" tr="Bu kanaldaki filament bittiğinde devralacak kanal"/>
@@ -6009,6 +6010,7 @@
   <translation tag="This slot feeds no tool" tr="Bu yuva hiçbir baskı kafasına filament beslemiyor"/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." tr="Bu makarada filament bittiği için CFS kalan filamenti geri çekemiyor."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again." tr="Bu makaranın bilgileri Spoolman&apos;dan henüz yüklenmedi. Yeniden Kaydet&apos;i deneyin."/>
+  <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try again." tr="Bu makaranın ayrıntıları henüz Spoolman&apos;dan yüklenmedi. Tekrar deneyin."/>
   <translation tag="This strip did not print." tr="Bu şerit basılmadı."/>
   <translation tag="This system does not support bypass mode" tr="Bu sistem baypas modunu desteklemiyor"/>
   <translation tag="This theme" tr="Bu tema"/>
@@ -7153,6 +7155,7 @@
   <translation tag="{} width sensor" tr="{} genişlik sensörü"/>
   <translation tag="{} will switch to a slot whose filament type AND color both match the active spool and whose own port sensor reads filament present." tr="{} etkin makarayla hem filament türü hem de rengi eşleşen ve kendi giriş sensöründe filament algılanan bir yuvaya geçecek."/>
   <translation tag="{} {:.0f}% of that value is kept." tr="{} Bu değerin {:.0f}% kadarı korunur."/>
+  <translation tag="{} {} scanned" tr="{} {} tarandı"/>
   <translation tag="{} · pick what to run, then it runs on its own" tr="{} · çalıştırılacakları seçin, ardından otomatik olarak yürütülür"/>
   <translation tag="{} · {}" tr="{} · {}"/>
   <translation tag="{} · {} firmware" tr="{} · {} firmware sürümü"/>
@@ -7163,7 +7166,9 @@
   <translation tag="{}&apos;s nozzle is still heating" tr="{} nozulunun ısınması sürüyor"/>
   <translation tag="{}, {}" tr="{}, {}"/>
   <translation tag="{}/{} · needs you" tr="{}/{} · sizden işlem bekleniyor"/>
+  <translation tag="{}: the second change was not saved" tr="{}: ikinci değişiklik kaydedilmedi"/>
   <translation tag="{}: the tag names Spoolman spool #{}, which doesn&apos;t exist" tr="{}: etikette Spoolman makarası #{} belirtiliyor ancak böyle bir makara yok"/>
+  <translation tag="{}: {}" tr="{}: {}"/>
   <translation tag="{}: {} at {}°C" tr="{}: {} · {}°C"/>
   <translation tag="{}:{:02} elapsed" tr="{}:{:02} geçen süre"/>
   <translation tag="{}×{} points · saved as &quot;{}&quot;" tr="{}×{} nokta · &quot;{}&quot; olarak kaydedildi"/>

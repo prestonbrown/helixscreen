@@ -5683,6 +5683,7 @@
   <translation tag="The lane forgets this spool. The filament itself stays where it is." pl="Tor zapomina tę szpulę. Sam filament zostaje na miejscu."/>
   <translation tag="The lane is empty and ready for a new spool." pl="Tor jest pusty i gotowy na nową szpulę."/>
   <translation tag="The lane is loaded. Resume the print?" pl="Tor jest załadowany. Wznowić wydruk?"/>
+  <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Change the spool again to save it." pl="Ustawienia toru nie zostały zmienione, a szpula nie została zapisana. Zmień szpulę ponownie, aby ją zapisać."/>
   <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Press Save to save the spool." pl="Ustawień toru nie zmieniono, a szpuli nie zapisano. Naciśnij Zapisz, aby zapisać szpulę."/>
   <translation tag="The lane settings weren&apos;t changed." pl="Ustawień toru nie zmieniono."/>
   <translation tag="The lane that takes over when this one runs out" pl="Tor, który przejmuje druk, gdy ten się skończy"/>
@@ -6081,6 +6082,7 @@
   <translation tag="This slot feeds no tool" pl="Ten slot nie zasila żadnego narzędzia"/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." pl="Ta szpula się skończyła, więc CFS nie może cofnąć pozostałego filamentu."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again." pl="Dane tej szpuli nie wczytały się jeszcze ze Spoolman. Spróbuj Zapisz ponownie."/>
+  <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try again." pl="Szczegóły tej szpuli nie zostały jeszcze wczytane ze Spoolman. Spróbuj ponownie."/>
   <translation tag="This strip did not print." pl="Ten pasek się nie wydrukował."/>
   <translation tag="This system does not support bypass mode" pl="Ten system nie obsługuje trybu obejścia"/>
   <translation tag="This theme" pl="Ten motyw"/>
@@ -7255,6 +7257,7 @@
   <translation tag="{} width sensor" pl="Czujnik szerokości {}"/>
   <translation tag="{} will switch to a slot whose filament type AND color both match the active spool and whose own port sensor reads filament present." pl="{} przełączy na slot, którego typ ORAZ kolor filamentu pasują do aktywnej szpuli, a jego czujnik portu wykrywa filament."/>
   <translation tag="{} {:.0f}% of that value is kept." pl="{} {:.0f}% tej wartości zachowano."/>
+  <translation tag="{} {} scanned" pl="Zeskanowano {} {}"/>
   <translation tag="{} · pick what to run, then it runs on its own" pl="{} · wybierz, co uruchomić, potem działa samo"/>
   <translation tag="{} · {}" pl="{} · {}"/>
   <translation tag="{} · {} firmware" pl="{} · firmware {}"/>
@@ -7265,7 +7268,9 @@
   <translation tag="{}&apos;s nozzle is still heating" pl="Dysza {} nadal się grzeje"/>
   <translation tag="{}, {}" pl="{}, {}"/>
   <translation tag="{}/{} · needs you" pl="{}/{} · wymaga twojej uwagi"/>
+  <translation tag="{}: the second change was not saved" pl="{}: druga zmiana nie została zapisana"/>
   <translation tag="{}: the tag names Spoolman spool #{}, which doesn&apos;t exist" pl="{}: tag wskazuje szpulę Spoolman #{}, która nie istnieje"/>
+  <translation tag="{}: {}" pl="{}: {}"/>
   <translation tag="{}: {} at {}°C" pl="{}: {} przy {}°C"/>
   <translation tag="{}:{:02} elapsed" pl="Upłynęło {}:{:02}"/>
   <translation tag="{}×{} points · saved as &quot;{}&quot;" pl="{}×{} punktów · zapisano jako „{}”"/>

@@ -5889,6 +5889,7 @@ translations:
   The lane forgets this spool. The filament itself stays where it is.: Tor zapomina tę szpulę. Sam filament zostaje na miejscu.
   The lane is empty and ready for a new spool.: 'Tor jest pusty i gotowy na nową szpulę.'
   The lane is loaded. Resume the print?: 'Tor jest załadowany. Wznowić wydruk?'
+  The lane settings weren't changed, and the spool wasn't saved. Change the spool again to save it.: 'Ustawienia toru nie zostały zmienione, a szpula nie została zapisana. Zmień szpulę ponownie, aby ją zapisać.'
   The lane settings weren't changed, and the spool wasn't saved. Press Save to save the spool.: Ustawień toru nie zmieniono, a szpuli nie zapisano. Naciśnij Zapisz, aby zapisać szpulę.
   The lane settings weren't changed.: Ustawień toru nie zmieniono.
   The lane that takes over when this one runs out: Tor, który przejmuje druk, gdy ten się skończy
@@ -6348,6 +6349,7 @@ translations:
   This slot feeds no tool: Ten slot nie zasila żadnego narzędzia
   This spool ran out, so the CFS cannot pull the leftover filament back.: Ta szpula się skończyła, więc CFS nie może cofnąć pozostałego filamentu.
   This spool's details haven't loaded from Spoolman yet. Try Save again.: Dane tej szpuli nie wczytały się jeszcze ze Spoolman. Spróbuj Zapisz ponownie.
+  This spool's details haven't loaded from Spoolman yet. Try again.: 'Szczegóły tej szpuli nie zostały jeszcze wczytane ze Spoolman. Spróbuj ponownie.'
   This strip did not print.: Ten pasek się nie wydrukował.
   This system does not support bypass mode: Ten system nie obsługuje trybu obejścia
   This theme: Ten motyw
@@ -7510,6 +7512,7 @@ translations:
   : '{} przełączy na slot, którego typ ORAZ kolor filamentu pasują do aktywnej szpuli, a jego czujnik portu wykrywa filament.'
   '{} width sensor': Czujnik szerokości {}
   '{} {:.0f}% of that value is kept.': '{} {:.0f}% tej wartości zachowano.'
+  '{} {} scanned': 'Zeskanowano {} {}'
   '{} · pick what to run, then it runs on its own': '{} · wybierz, co uruchomić, potem działa samo'
   '{} · {}': '{} · {}'
   '{} · {} firmware': '{} · firmware {}'
@@ -7519,7 +7522,9 @@ translations:
   '{}''s nozzle is still heating': Dysza {} nadal się grzeje
   '{}, {}': '{}, {}'
   '{}/{} · needs you': '{}/{} · wymaga twojej uwagi'
+  '{}: the second change was not saved': '{}: druga zmiana nie została zapisana'
   '{}: the tag names Spoolman spool #{}, which doesn''t exist': '{}: tag wskazuje szpulę Spoolman #{}, która nie istnieje'
+  '{}: {}': '{}: {}'
   '{}: {} at {}°C': '{}: {} przy {}°C'
   '{}:{:02} elapsed': Upłynęło {}:{:02}
   '{}% left': Pozostało {}%

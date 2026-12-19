@@ -5803,6 +5803,7 @@ translations:
   The lane forgets this spool. The filament itself stays where it is.: '耗材通道将忘记此料盘。耗材本身保持原位。'
   The lane is empty and ready for a new spool.: '耗材通道已空，可放入新料盘。'
   The lane is loaded. Resume the print?: '耗材通道已加载。恢复打印?'
+  The lane settings weren't changed, and the spool wasn't saved. Change the spool again to save it.: '料盘通道设置未更改,料盘也未保存。请再次更改料盘以保存。'
   The lane settings weren't changed, and the spool wasn't saved. Press Save to save the spool.: '耗材通道设置未更改，料盘也未保存。请点击保存以保存料盘。'
   The lane settings weren't changed.: '耗材通道设置未更改。'
   The lane that takes over when this one runs out: '此耗材通道用尽时接替的耗材通道'
@@ -6254,6 +6255,7 @@ translations:
   This slot feeds no tool: '此槽位不向任何工具供料'
   This spool ran out, so the CFS cannot pull the leftover filament back.: '此料盘已用完，CFS 无法将剩余耗材抽回。'
   This spool's details haven't loaded from Spoolman yet. Try Save again.: '此料盘的详细信息尚未从 Spoolman 加载。请再次点击保存。'
+  This spool's details haven't loaded from Spoolman yet. Try again.: '此料盘的详细信息尚未从 Spoolman 加载。请重试。'
   This strip did not print.: 这条测试条没有打印。
   This system does not support bypass mode: '此系统不支持旁通模式'
   This theme: 此主题
@@ -7403,6 +7405,7 @@ translations:
   ? '{} will switch to a slot whose filament type AND color both match the active spool and whose own port sensor reads filament present.'
   : '{} 将切换到耗材类型与颜色都与当前料盘一致、且其端口传感器检测到有耗材的槽位。'
   '{} {:.0f}% of that value is kept.': '{} 保留该值的 {:.0f}%。'
+  '{} {} scanned': '已扫描 {} {}'
   '{} · pick what to run, then it runs on its own': '{} · 选择要运行的项目，之后自动运行'
   '{} · {}': '{} · {}'
   '{} · {} firmware': '{} · {} 固件'
@@ -7412,7 +7415,9 @@ translations:
   "{}'s nozzle is still heating": '{}的喷嘴仍在加热'
   '{}, {}': '{}、{}'
   '{}/{} · needs you': "{}/{} · 需要你操作"
+  '{}: the second change was not saved': '{}：第二次更改未保存'
   "{}: the tag names Spoolman spool #{}, which doesn't exist": '{}：标签指定的 Spoolman 料盘 #{} 不存在'
+  '{}: {}': '{}: {}'
   '{}: {} at {}°C': '{}：{}，{}°C'
   '{}:{:02} elapsed': 已用时 {}:{:02}
   '{}% left': '剩余 {}%'

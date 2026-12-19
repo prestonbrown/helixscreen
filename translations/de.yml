@@ -5803,6 +5803,7 @@ translations:
   The lane forgets this spool. The filament itself stays where it is.: 'Die Spur vergisst diese Spule. Das Filament selbst bleibt, wo es ist.'
   The lane is empty and ready for a new spool.: 'Die Spur ist leer und bereit für eine neue Spule.'
   The lane is loaded. Resume the print?: 'Die Spur ist geladen. Druck fortsetzen?'
+  The lane settings weren't changed, and the spool wasn't saved. Change the spool again to save it.: 'Die Lane-Einstellungen wurden nicht geändert und die Spule wurde nicht gespeichert. Ändere die Spule erneut, um sie zu speichern.'
   The lane settings weren't changed, and the spool wasn't saved. Press Save to save the spool.: 'Die Spur-Einstellungen wurden nicht geändert, und die Spule wurde nicht gespeichert. Tippe auf Speichern, um die Spule zu speichern.'
   The lane settings weren't changed.: 'Die Spur-Einstellungen wurden nicht geändert.'
   The lane that takes over when this one runs out: 'Die Spur, die übernimmt, wenn diese ausläuft'
@@ -6254,6 +6255,7 @@ translations:
   This slot feeds no tool: 'Dieser Slot versorgt kein Werkzeug'
   This spool ran out, so the CFS cannot pull the leftover filament back.: 'Diese Spule ist leer, daher kann das CFS das restliche Filament nicht zurückziehen.'
   This spool's details haven't loaded from Spoolman yet. Try Save again.: 'Die Spulendetails wurden noch nicht aus Spoolman geladen. Tippe erneut auf Speichern.'
+  This spool's details haven't loaded from Spoolman yet. Try again.: 'Die Details dieser Spule wurden noch nicht von Spoolman geladen. Versuche es erneut.'
   This strip did not print.: Dieser Streifen wurde nicht gedruckt.
   This system does not support bypass mode: 'Dieses System unterstützt den Bypass-Modus nicht'
   This theme: Dieses Thema
@@ -7403,6 +7405,7 @@ translations:
   ? '{} will switch to a slot whose filament type AND color both match the active spool and whose own port sensor reads filament present.'
   : '{} wechselt zu einem Slot, dessen Filamenttyp UND Farbe beide zur aktiven Spule passen und dessen eigener Port-Sensor Filament erkennt.'
   '{} {:.0f}% of that value is kept.': '{} {:.0f} % dieses Werts werden behalten.'
+  '{} {} scanned': '{} {} gescannt'
   '{} · pick what to run, then it runs on its own': '{} · wähle, was laufen soll, dann läuft es von selbst'
   '{} · {}': '{} · {}'
   '{} · {} firmware': '{} · {}-Firmware'
@@ -7412,7 +7415,9 @@ translations:
   "{}'s nozzle is still heating": 'Düse von {} heizt noch'
   '{}, {}': '{}, {}'
   '{}/{} · needs you': "{}/{} · braucht dich"
+  '{}: the second change was not saved': '{}: Die zweite Änderung wurde nicht gespeichert'
   "{}: the tag names Spoolman spool #{}, which doesn't exist": '{}: Das Tag nennt Spoolman-Spule #{}, die nicht existiert'
+  '{}: {}': '{}: {}'
   '{}: {} at {}°C': '{}: {} bei {}°C'
   '{}:{:02} elapsed': '{}:{:02} vergangen'
   '{}% left': '{}% übrig'

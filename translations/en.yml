@@ -5771,6 +5771,7 @@ translations:
   The lane forgets this spool. The filament itself stays where it is.: The lane forgets this spool. The filament itself stays where it is.
   The lane is empty and ready for a new spool.: The lane is empty and ready for a new spool.
   The lane is loaded. Resume the print?: The lane is loaded. Resume the print?
+  The lane settings weren't changed, and the spool wasn't saved. Change the spool again to save it.: The lane settings weren't changed, and the spool wasn't saved. Change the spool again to save it.
   The lane settings weren't changed, and the spool wasn't saved. Press Save to save the spool.: The lane settings weren't changed, and the spool wasn't saved. Press Save to save the spool.
   The lane settings weren't changed.: The lane settings weren't changed.
   The lane that takes over when this one runs out: The lane that takes over when this one runs out
@@ -6216,6 +6217,7 @@ translations:
   This slot feeds no tool: This slot feeds no tool
   This spool ran out, so the CFS cannot pull the leftover filament back.: This spool ran out, so the CFS cannot pull the leftover filament back.
   This spool's details haven't loaded from Spoolman yet. Try Save again.: This spool's details haven't loaded from Spoolman yet. Try Save again.
+  This spool's details haven't loaded from Spoolman yet. Try again.: This spool's details haven't loaded from Spoolman yet. Try again.
   This strip did not print.: This strip did not print.
   This system does not support bypass mode: This system does not support bypass mode
   This theme: This theme
@@ -7364,6 +7366,7 @@ translations:
   : '{} will switch to a slot whose filament type AND color both match the active spool and whose own port sensor reads filament present.'
   '{} width sensor': '{} width sensor'
   '{} {:.0f}% of that value is kept.': '{} {:.0f}% of that value is kept.'
+  '{} {} scanned': '{} {} scanned'
   '{} · pick what to run, then it runs on its own': '{} · pick what to run, then it runs on its own'
   '{} · {}': '{} · {}'
   '{} · {} firmware': '{} · {} firmware'
@@ -7373,7 +7376,9 @@ translations:
   "{}'s nozzle is still heating": "{}'s nozzle is still heating"
   '{}, {}': '{}, {}'
   '{}/{} · needs you': '{}/{} · needs you'
+  '{}: the second change was not saved': '{}: the second change was not saved'
   "{}: the tag names Spoolman spool #{}, which doesn't exist": "{}: the tag names Spoolman spool #{}, which doesn't exist"
+  '{}: {}': '{}: {}'
   '{}: {} at {}°C': '{}: {} at {}°C'
   '{}:{:02} elapsed': '{}:{:02} elapsed'
   '{}% left': '{}% left'

@@ -5619,6 +5619,7 @@
   <translation tag="The lane forgets this spool. The filament itself stays where it is." fr="La voie oublie cette bobine. Le filament lui-même reste en place."/>
   <translation tag="The lane is empty and ready for a new spool." fr="La voie est vide et prête pour une nouvelle bobine."/>
   <translation tag="The lane is loaded. Resume the print?" fr="La voie est chargée. Reprendre l&apos;impression ?"/>
+  <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Change the spool again to save it." fr="Les réglages de la voie n&apos;ont pas été modifiés et la bobine n&apos;a pas été enregistrée. Modifiez à nouveau la bobine pour l&apos;enregistrer."/>
   <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Press Save to save the spool." fr="Les paramètres de la voie n&apos;ont pas été modifiés et la bobine n&apos;a pas été enregistrée. Appuyez sur Enregistrer pour enregistrer la bobine."/>
   <translation tag="The lane settings weren&apos;t changed." fr="Les paramètres de la voie n&apos;ont pas été modifiés."/>
   <translation tag="The lane that takes over when this one runs out" fr="La voie qui prend le relais quand celle-ci est vide"/>
@@ -6017,6 +6018,7 @@
   <translation tag="This slot feeds no tool" fr="Ce slot n&apos;alimente aucun outil"/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." fr="Cette bobine est épuisée, le CFS ne peut donc pas retirer le filament restant."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again." fr="Les détails de cette bobine ne sont pas encore chargés depuis Spoolman. Appuyez à nouveau sur Enregistrer."/>
+  <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try again." fr="Les détails de cette bobine ne sont pas encore chargés depuis Spoolman. Réessayez."/>
   <translation tag="This strip did not print." fr="Cette bande ne s&apos;est pas imprimée."/>
   <translation tag="This system does not support bypass mode" fr="Ce système ne prend pas en charge le mode bypass"/>
   <translation tag="This theme" fr="Ce thème"/>
@@ -7162,6 +7164,7 @@
   <translation tag="{} width sensor" fr="Capteur de diamètre {}"/>
   <translation tag="{} will switch to a slot whose filament type AND color both match the active spool and whose own port sensor reads filament present." fr="{} basculera vers un slot dont le type de filament ET la couleur correspondent à la bobine active et dont le capteur de port détecte du filament."/>
   <translation tag="{} {:.0f}% of that value is kept." fr="{} {:.0f} % de cette valeur est conservé."/>
+  <translation tag="{} {} scanned" fr="{} {} scanné"/>
   <translation tag="{} · pick what to run, then it runs on its own" fr="{} · choisissez quoi lancer, puis tout se fait seul"/>
   <translation tag="{} · {}" fr="{} · {}"/>
   <translation tag="{} · {} firmware" fr="{} · firmware {}"/>
@@ -7172,7 +7175,9 @@
   <translation tag="{}&apos;s nozzle is still heating" fr="La buse de {} chauffe encore"/>
   <translation tag="{}, {}" fr="{}, {}"/>
   <translation tag="{}/{} · needs you" fr="{}/{} · a besoin de toi"/>
+  <translation tag="{}: the second change was not saved" fr="{} : la deuxième modification n&apos;a pas été enregistrée"/>
   <translation tag="{}: the tag names Spoolman spool #{}, which doesn&apos;t exist" fr="{} : l&apos;étiquette indique la bobine Spoolman #{}, qui n&apos;existe pas"/>
+  <translation tag="{}: {}" fr="{} : {}"/>
   <translation tag="{}: {} at {}°C" fr="{} : {} à {}°C"/>
   <translation tag="{}:{:02} elapsed" fr="{}:{:02} écoulé"/>
   <translation tag="{}×{} points · saved as &quot;{}&quot;" fr="{}×{} points · enregistré sous « {} »"/>

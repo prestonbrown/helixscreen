@@ -5611,6 +5611,7 @@
   <translation tag="The lane forgets this spool. The filament itself stays where it is." en="The lane forgets this spool. The filament itself stays where it is."/>
   <translation tag="The lane is empty and ready for a new spool." en="The lane is empty and ready for a new spool."/>
   <translation tag="The lane is loaded. Resume the print?" en="The lane is loaded. Resume the print?"/>
+  <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Change the spool again to save it." en="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Change the spool again to save it."/>
   <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Press Save to save the spool." en="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Press Save to save the spool."/>
   <translation tag="The lane settings weren&apos;t changed." en="The lane settings weren&apos;t changed."/>
   <translation tag="The lane that takes over when this one runs out" en="The lane that takes over when this one runs out"/>
@@ -6009,6 +6010,7 @@
   <translation tag="This slot feeds no tool" en="This slot feeds no tool"/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." en="This spool ran out, so the CFS cannot pull the leftover filament back."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again." en="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again."/>
+  <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try again." en="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try again."/>
   <translation tag="This strip did not print." en="This strip did not print."/>
   <translation tag="This system does not support bypass mode" en="This system does not support bypass mode"/>
   <translation tag="This theme" en="This theme"/>
@@ -7153,6 +7155,7 @@
   <translation tag="{} width sensor" en="{} width sensor"/>
   <translation tag="{} will switch to a slot whose filament type AND color both match the active spool and whose own port sensor reads filament present." en="{} will switch to a slot whose filament type AND color both match the active spool and whose own port sensor reads filament present."/>
   <translation tag="{} {:.0f}% of that value is kept." en="{} {:.0f}% of that value is kept."/>
+  <translation tag="{} {} scanned" en="{} {} scanned"/>
   <translation tag="{} · pick what to run, then it runs on its own" en="{} · pick what to run, then it runs on its own"/>
   <translation tag="{} · {}" en="{} · {}"/>
   <translation tag="{} · {} firmware" en="{} · {} firmware"/>
@@ -7163,7 +7166,9 @@
   <translation tag="{}&apos;s nozzle is still heating" en="{}&apos;s nozzle is still heating"/>
   <translation tag="{}, {}" en="{}, {}"/>
   <translation tag="{}/{} · needs you" en="{}/{} · needs you"/>
+  <translation tag="{}: the second change was not saved" en="{}: the second change was not saved"/>
   <translation tag="{}: the tag names Spoolman spool #{}, which doesn&apos;t exist" en="{}: the tag names Spoolman spool #{}, which doesn&apos;t exist"/>
+  <translation tag="{}: {}" en="{}: {}"/>
   <translation tag="{}: {} at {}°C" en="{}: {} at {}°C"/>
   <translation tag="{}:{:02} elapsed" en="{}:{:02} elapsed"/>
   <translation tag="{}×{} points · saved as &quot;{}&quot;" en="{}×{} points · saved as &quot;{}&quot;"/>

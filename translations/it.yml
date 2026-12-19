@@ -5803,6 +5803,7 @@ translations:
   The lane forgets this spool. The filament itself stays where it is.: 'La corsia dimentica questa bobina. Il filamento resta dov''è.'
   The lane is empty and ready for a new spool.: 'La corsia è vuota e pronta per una nuova bobina.'
   The lane is loaded. Resume the print?: 'La corsia è caricata. Riprendere la stampa?'
+  The lane settings weren't changed, and the spool wasn't saved. Change the spool again to save it.: 'Le impostazioni della corsia non sono state modificate e la bobina non è stata salvata. Modifica di nuovo la bobina per salvarla.'
   The lane settings weren't changed, and the spool wasn't saved. Press Save to save the spool.: 'Le impostazioni della corsia non sono state modificate e la bobina non è stata salvata. Premi Salva per salvare la bobina.'
   The lane settings weren't changed.: 'Le impostazioni della corsia non sono state modificate.'
   The lane that takes over when this one runs out: 'La corsia che subentra quando questa si esaurisce'
@@ -6254,6 +6255,7 @@ translations:
   This slot feeds no tool: 'Questo slot non alimenta alcuno strumento'
   This spool ran out, so the CFS cannot pull the leftover filament back.: 'Questa bobina è finita, quindi il CFS non può ritirare il filamento rimasto.'
   This spool's details haven't loaded from Spoolman yet. Try Save again.: 'I dettagli di questa bobina non sono ancora stati caricati da Spoolman. Premi di nuovo Salva.'
+  This spool's details haven't loaded from Spoolman yet. Try again.: 'I dettagli di questa bobina non sono ancora stati caricati da Spoolman. Riprova.'
   This strip did not print.: Questa striscia non è stata stampata.
   This system does not support bypass mode: 'Questo sistema non supporta la modalità bypass'
   This theme: Questo tema
@@ -7403,6 +7405,7 @@ translations:
   ? '{} will switch to a slot whose filament type AND color both match the active spool and whose own port sensor reads filament present.'
   : '{} passerà a uno slot il cui tipo di filamento E colore corrispondono entrambi alla bobina attiva e il cui sensore di porta rileva filamento presente.'
   '{} {:.0f}% of that value is kept.': '{} Viene mantenuto il {:.0f}% di quel valore.'
+  '{} {} scanned': '{} {} scansionato'
   '{} · pick what to run, then it runs on its own': '{} · scegli cosa eseguire, poi procede da solo'
   '{} · {}': '{} · {}'
   '{} · {} firmware': '{} · firmware {}'
@@ -7412,7 +7415,9 @@ translations:
   "{}'s nozzle is still heating": 'L''ugello di {} si sta ancora riscaldando'
   '{}, {}': '{}, {}'
   '{}/{} · needs you': "{}/{} · serve il tuo intervento"
+  '{}: the second change was not saved': '{}: la seconda modifica non è stata salvata'
   "{}: the tag names Spoolman spool #{}, which doesn't exist": '{}: il tag indica la bobina Spoolman #{}, che non esiste'
+  '{}: {}': '{}: {}'
   '{}: {} at {}°C': '{}: {} a {}°C'
   '{}:{:02} elapsed': '{}:{:02} trascorso'
   '{}% left': '{}% rimanente'

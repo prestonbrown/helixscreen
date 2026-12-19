@@ -5803,6 +5803,7 @@ translations:
   The lane forgets this spool. The filament itself stays where it is.: 'A lane esquece este carretel. O filamento continua onde está.'
   The lane is empty and ready for a new spool.: 'A lane está vazia e pronta para um novo carretel.'
   The lane is loaded. Resume the print?: 'A lane está carregada. Retomar a impressão?'
+  The lane settings weren't changed, and the spool wasn't saved. Change the spool again to save it.: 'As configurações do lane não foram alteradas e o carretel não foi salvo. Altere o carretel novamente para salvá-lo.'
   The lane settings weren't changed, and the spool wasn't saved. Press Save to save the spool.: 'As configurações da lane não foram alteradas e o carretel não foi salvo. Toque em Salvar para salvar o carretel.'
   The lane settings weren't changed.: 'As configurações da lane não foram alteradas.'
   The lane that takes over when this one runs out: 'A lane que assume quando esta acaba'
@@ -6254,6 +6255,7 @@ translations:
   This slot feeds no tool: 'Este slot não alimenta nenhuma ferramenta'
   This spool ran out, so the CFS cannot pull the leftover filament back.: 'Este carretel acabou, então o CFS não consegue recolher o filamento restante.'
   This spool's details haven't loaded from Spoolman yet. Try Save again.: 'Os detalhes deste carretel ainda não foram carregados do Spoolman. Toque em Salvar novamente.'
+  This spool's details haven't loaded from Spoolman yet. Try again.: 'Os detalhes deste carretel ainda não foram carregados do Spoolman. Tente novamente.'
   This strip did not print.: Esta faixa não foi impressa.
   This system does not support bypass mode: 'Este sistema não oferece suporte ao modo bypass'
   This theme: Este tema
@@ -7403,6 +7405,7 @@ translations:
   ? '{} will switch to a slot whose filament type AND color both match the active spool and whose own port sensor reads filament present.'
   : '{} mudará para um slot cujo tipo de filamento E cor correspondam ao carretel ativo e cujo próprio sensor de porta detecte filamento presente.'
   '{} {:.0f}% of that value is kept.': '{} {:.0f}% desse valor é mantido.'
+  '{} {} scanned': '{} {} escaneado'
   '{} · pick what to run, then it runs on its own': '{} · escolha o que executar, depois funciona sozinho'
   '{} · {}': '{} · {}'
   '{} · {} firmware': '{} · firmware {}'
@@ -7412,7 +7415,9 @@ translations:
   "{}'s nozzle is still heating": 'O bico de {} ainda está aquecendo'
   '{}, {}': '{}, {}'
   '{}/{} · needs you': "{}/{} · precisa de você"
+  '{}: the second change was not saved': '{}: a segunda alteração não foi salva'
   "{}: the tag names Spoolman spool #{}, which doesn't exist": '{}: a etiqueta indica o carretel #{} do Spoolman, que não existe'
+  '{}: {}': '{}: {}'
   '{}: {} at {}°C': '{}: {} a {}°C'
   '{}:{:02} elapsed': '{}:{:02} decorrido'
   '{}% left': '{}% restante'

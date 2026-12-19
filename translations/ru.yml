@@ -5803,6 +5803,7 @@ translations:
   The lane forgets this spool. The filament itself stays where it is.: 'Канал забудет эту катушку. Сам филамент останется на месте.'
   The lane is empty and ready for a new spool.: 'Канал пуст и готов к новой катушке.'
   The lane is loaded. Resume the print?: 'Канал загружен. Продолжить печать?'
+  The lane settings weren't changed, and the spool wasn't saved. Change the spool again to save it.: 'Настройки канала не изменены, катушка не сохранена. Измените катушку снова, чтобы сохранить её.'
   The lane settings weren't changed, and the spool wasn't saved. Press Save to save the spool.: 'Настройки канала не изменены, и катушка не сохранена. Нажмите «Сохранить», чтобы сохранить катушку.'
   The lane settings weren't changed.: 'Настройки канала не изменены.'
   The lane that takes over when this one runs out: 'Канал, который продолжит, когда этот закончится'
@@ -6254,6 +6255,7 @@ translations:
   This slot feeds no tool: 'Этот слот не подаёт филамент ни в один инструмент'
   This spool ran out, so the CFS cannot pull the leftover filament back.: 'Эта катушка закончилась, поэтому CFS не может втянуть оставшийся филамент.'
   This spool's details haven't loaded from Spoolman yet. Try Save again.: 'Данные этой катушки ещё не загружены из Spoolman. Нажмите «Сохранить» ещё раз.'
+  This spool's details haven't loaded from Spoolman yet. Try again.: 'Данные этой катушки ещё не загружены из Spoolman. Повторите попытку.'
   This strip did not print.: Эта полоска не напечаталась.
   This system does not support bypass mode: 'Эта система не поддерживает режим обхода'
   This theme: Эта тема
@@ -7403,6 +7405,7 @@ translations:
   ? '{} will switch to a slot whose filament type AND color both match the active spool and whose own port sensor reads filament present.'
   : '{} переключится на слот, у которого тип филамента И цвет совпадают с активной катушкой, а собственный датчик порта видит филамент.'
   '{} {:.0f}% of that value is kept.': '{} Сохраняется {:.0f} % этого значения.'
+  '{} {} scanned': '{} {}: отсканировано'
   '{} · pick what to run, then it runs on its own': '{} · выберите, что запустить, дальше всё идёт само'
   '{} · {}': '{} · {}'
   '{} · {} firmware': '{} · прошивка {}'
@@ -7412,7 +7415,9 @@ translations:
   "{}'s nozzle is still heating": 'Сопло {} всё ещё нагревается'
   '{}, {}': '{}, {}'
   '{}/{} · needs you': "{}/{} · нужны вы"
+  '{}: the second change was not saved': '{}: второе изменение не сохранено'
   "{}: the tag names Spoolman spool #{}, which doesn't exist": '{}: метка указывает катушку Spoolman #{}, которой не существует'
+  '{}: {}': '{}: {}'
   '{}: {} at {}°C': '{}: {} при {}°C'
   '{}:{:02} elapsed': прошло {}:{:02}
   '{}% left': 'Осталось {}%'

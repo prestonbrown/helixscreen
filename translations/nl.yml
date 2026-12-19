@@ -5897,6 +5897,7 @@ translations:
   The lane forgets this spool. The filament itself stays where it is.: De baan vergeet deze spoel. Het filament zelf blijft waar het is.
   The lane is empty and ready for a new spool.: De baan is leeg en klaar voor een nieuwe spoel.
   The lane is loaded. Resume the print?: De baan is geladen. Print hervatten?
+  The lane settings weren't changed, and the spool wasn't saved. Change the spool again to save it.: 'De baaninstellingen zijn niet gewijzigd en de spoel is niet opgeslagen. Wijzig de spoel opnieuw om hem op te slaan.'
   The lane settings weren't changed, and the spool wasn't saved. Press Save to save the spool.: De baaninstellingen zijn niet gewijzigd en de spoel is niet opgeslagen. Druk op Opslaan om de spoel op te slaan.
   The lane settings weren't changed.: De baaninstellingen zijn niet gewijzigd.
   The lane that takes over when this one runs out: De baan die het overneemt als deze leeg raakt
@@ -6356,6 +6357,7 @@ translations:
   This slot feeds no tool: Dit slot voedt geen tool
   This spool ran out, so the CFS cannot pull the leftover filament back.: Deze spoel is leeg, dus de CFS kan het resterende filament niet terugtrekken.
   This spool's details haven't loaded from Spoolman yet. Try Save again.: De gegevens van deze spoel zijn nog niet uit Spoolman geladen. Probeer opnieuw op te slaan.
+  This spool's details haven't loaded from Spoolman yet. Try again.: 'De details van deze spoel zijn nog niet geladen uit Spoolman. Probeer het opnieuw.'
   This strip did not print.: Deze strook is niet geprint.
   This system does not support bypass mode: Dit systeem ondersteunt geen bypassmodus
   This theme: Dit thema
@@ -7522,6 +7524,7 @@ translations:
   : '{} wisselt naar een slot waarvan filamenttype ÉN kleur allebei overeenkomen met de actieve spoel en waarvan de eigen poortsensor filament detecteert.'
   '{} width sensor': '{}-breedtesensor'
   '{} {:.0f}% of that value is kept.': '{} Van die waarde blijft {:.0f}% over.'
+  '{} {} scanned': '{} {} gescand'
   '{} · pick what to run, then it runs on its own': '{} · kies wat moet lopen, daarna loopt het vanzelf'
   '{} · {}': '{} · {}'
   '{} · {} firmware': '{} · {}-firmware'
@@ -7531,7 +7534,9 @@ translations:
   '{}''s nozzle is still heating': nozzle van {} warmt nog op
   '{}, {}': '{}, {}'
   '{}/{} · needs you': '{}/{} · heeft je nodig'
+  '{}: the second change was not saved': '{}: de tweede wijziging is niet opgeslagen'
   '{}: the tag names Spoolman spool #{}, which doesn''t exist': '{}: de tag noemt Spoolman-spoel #{}, die niet bestaat'
+  '{}: {}': '{}: {}'
   '{}: {} at {}°C': '{}: {} op {}°C'
   '{}:{:02} elapsed': '{}:{:02} verstreken'
   '{}% left': '{}% over'
