@@ -12,6 +12,7 @@
 #include "standalone_dryer_providers.h"
 
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 
@@ -310,4 +311,19 @@ TEST_CASE_METHOD(LVGLTestFixture,
     // A pick naming no spool and no material empties the place.
     target.commit(SlotInfo{});
     CHECK(places.positions()[0].kind != Kind::Spool);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "a spool for a place that is gone is not reported as put there",
+                 "[dryer_spools][live_save]") {
+    auto places = std::make_unique<helix::ui::DryerSpoolPlaces>();
+    places->open("ff_vds", 4, nullptr);
+    const helix::ui::AmsEditOverlay::SpoolTarget target =
+        places->editor_target(0, "Chamber A · Left");
+    SECTION("another dryer is shown") {
+        places->open("other", 4, nullptr);
+    }
+    SECTION("the dryer's screen closed") {
+        places.reset();
+    }
+    CHECK_FALSE(target.commit(spool(0xD02020, "PETG")));
 }

@@ -427,10 +427,10 @@ TEST_CASE_METHOD(LinkedLaneEditor, "a spool goes into a lane the editor watched 
     SlotInfo gone = backend->get_slot_info(0);
     gone.clear_spoolman_link();
     gone.material.clear();
-    lanes->force_slot_status(0, SlotStatus::EMPTY);
     REQUIRE(helix::test::apply_edit(*backend, 0, gone).success());
+    lanes->force_slot_status(0, SlotStatus::EMPTY);
     AmsState::instance().bump_slots_version();
-    settle();
+    UpdateQueue::instance().drain();
     REQUIRE(access.page() == AmsEditOverlay::kPageEmpty);
     toasts.shown.clear();
 
