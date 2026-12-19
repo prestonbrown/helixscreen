@@ -577,14 +577,18 @@ std::shared_ptr<pacal::Run> start_run(IMoonrakerAPI& api, IMoonrakerClient& clie
 
 void check_interrupted_run(std::function<IMoonrakerAPI*()> api_now,
                            std::function<void()> on_recovered) {
-    const json objects = {
+    json objects = {
         {std::string(kPinX), nullptr},
         {std::string(kPinY), nullptr},
-        {"toolhead", helix::json_util::string_array({"position"})},
         {"idle_timeout", helix::json_util::string_array({"state"})},
         {"print_stats", helix::json_util::string_array({"state"})},
-        {"configfile", helix::json_util::string_array({"settings"})},
+        {"toolhead",
+         helix::json_util::string_array({"position", "max_accel", "square_corner_velocity"})},
     };
+    // Every head's running pressure advance; a name the printer lacks is left out of the reply.
+    for (const char* name : {"extruder", "extruder1", "extruder2", "extruder3"}) {
+        objects[name] = helix::json_util::string_array({"pressure_advance", "smooth_time"});
+    }
     IMoonrakerAPI* api = api_now();
     if (!api) {
         return;

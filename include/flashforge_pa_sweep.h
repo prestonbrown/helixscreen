@@ -228,11 +228,12 @@ class Sweep {
 /// The connect-time fix for a run that died with the latch set, judged from two
 /// printer.objects.query results taken kStaleCheckMs apart (each the response's
 /// result.status: the two pins, toolhead.position, idle_timeout.state,
-/// print_stats.state and configfile.settings). A live sweep moves the planned position every few
+/// print_stats.state, toolhead.max_accel and square_corner_velocity, and each extruder's
+/// pressure_advance and smooth_time). A live sweep moves the planned position every few
 /// seconds and keeps Klipper busy, so only a latch that stayed set while
 /// nothing moved and Klipper sat idle is stale. Then: release the latch and
 /// unhome (latch_recovery_gcode), put the motion limits and every extruder's
-/// pressure advance back to the config's values, and restore the gcode state
+/// pressure advance back to the values the printer held before the run, and restore the gcode state
 /// the run saved. Empty when the latch is not stale.
 [[nodiscard]] std::string stale_latch_recovery_gcode(const nlohmann::json& first,
                                                      const nlohmann::json& second);

@@ -425,14 +425,12 @@ namespace {
 nlohmann::json latch_status(float pin, std::vector<double> position, const char* idle) {
     return {{"output_pin enable_pin_tmc_x", {{"value", pin}}},
             {"output_pin enable_pin_tmc_y", {{"value", pin}}},
-            {"toolhead", {{"position", position}}},
+            {"toolhead",
+             {{"position", position}, {"max_accel", 20000.0}, {"square_corner_velocity", 9.0}}},
             {"idle_timeout", {{"state", idle}}},
-            {"configfile",
-             {{"settings",
-               {{"printer", {{"max_accel", 20000.0}, {"square_corner_velocity", 9.0}}},
-                {"extruder", {{"pressure_advance", 0.03}, {"pressure_advance_smooth_time", 0.04}}},
-                {"extruder1", {{"pressure_advance", 0.025}}},
-                {"extruder_stepper belt", {{"pressure_advance", 0.5}}}}}}}};
+            {"extruder", {{"pressure_advance", 0.03}, {"smooth_time", 0.04}}},
+            {"extruder1", {{"pressure_advance", 0.025}, {"smooth_time", 0.04}}},
+            {"extruder_stepper belt", {{"pressure_advance", 0.5}, {"smooth_time", 0.04}}}};
 }
 
 } // namespace
@@ -452,6 +450,15 @@ TEST_CASE("PA sweep recovery acts only on a latch that stayed still and idle", "
     REQUIRE(fix.find("extruder_stepper") == std::string::npos);
     REQUIRE(fix.substr(fix.rfind('\n') + 1) == "RESTORE_GCODE_STATE NAME=helix_pa_sweep");
 
+    SECTION("a value applied live is restored, not the config file's older one") {
+        auto live = latch_status(1.f, {200, 80, 8, 0}, "Idle");
+        live["extruder"]["pressure_advance"] = 0.055;
+        live["configfile"] = {{"settings", {{"extruder", {{"pressure_advance", 0.03}}}}}};
+        const std::string live_fix = stale_latch_recovery_gcode(still, live);
+        CHECK(live_fix.find("SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.055000") !=
+              std::string::npos);
+        CHECK(live_fix.find("ADVANCE=0.030000") == std::string::npos);
+    }
     SECTION("a sweep still drawing lines moves the planned position") {
         CHECK(
             stale_latch_recovery_gcode(still, latch_status(1.f, {200, 85, 8, 0}, "Idle")).empty());

@@ -466,26 +466,25 @@ std::string stale_latch_recovery_gcode(const json& first, const json& second) {
         }
     }
 
+    // The running values, not configfile.settings: a setting applied live since the last
+    // restart is what the printer holds, and the file still says the old one.
     std::string s = latch_recovery_gcode(1.f, 1.f);
-    const json* configfile = status_member(second, "configfile");
-    const json* settings = configfile ? status_member(*configfile, "settings") : nullptr;
-    if (settings) {
-        if (const json* printer = status_member(*settings, "printer")) {
-            const float accel = json_util::safe_float(*printer, "max_accel", 0.f);
-            const float scv = json_util::safe_float(*printer, "square_corner_velocity", 5.f);
-            if (accel > 0.f) {
-                s += fmt::format("\nSET_VELOCITY_LIMIT ACCEL={:.0f} SQUARE_CORNER_VELOCITY={:.0f}",
-                                 accel, scv);
-            }
+    if (const json* head = status_member(second, "toolhead")) {
+        const float accel = json_util::safe_float(*head, "max_accel", 0.f);
+        const float scv = json_util::safe_float(*head, "square_corner_velocity", 5.f);
+        if (accel > 0.f) {
+            s += fmt::format("\nSET_VELOCITY_LIMIT ACCEL={:.0f} SQUARE_CORNER_VELOCITY={:.0f}",
+                             accel, scv);
         }
-        for (const auto& [name, section] : settings->items()) {
-            if (!is_extruder_section(name) || !section.is_object()) {
-                continue;
-            }
-            s += fmt::format("\nSET_PRESSURE_ADVANCE EXTRUDER={} ADVANCE={:.6f} SMOOTH_TIME={:.6f}",
-                             name, json_util::safe_float(section, "pressure_advance", 0.f),
-                             json_util::safe_float(section, "pressure_advance_smooth_time", 0.04f));
+    }
+    for (const auto& [name, extruder] : second.items()) {
+        if (!is_extruder_section(name) || !extruder.is_object() ||
+            !extruder.contains("pressure_advance")) {
+            continue;
         }
+        s += fmt::format("\nSET_PRESSURE_ADVANCE EXTRUDER={} ADVANCE={:.6f} SMOOTH_TIME={:.6f}",
+                         name, json_util::safe_float(extruder, "pressure_advance", 0.f),
+                         json_util::safe_float(extruder, "smooth_time", 0.04f));
     }
     // Last: the saved state is gone if Klipper restarted, and an unknown name
     // ends the script.
