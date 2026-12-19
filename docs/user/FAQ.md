@@ -19,7 +19,7 @@ Highlights:
 - 18 color themes in dark and light, and 9 languages
 - Sound, timelapse, label printing, exclude objects and input shaper calibration
 - A layout that adapts to screens from 480x320 up to ultrawide and portrait panels
-- A small memory footprint: about 15MB of RAM on printers like the Creality K1 and FlashForge AD5M, so the hardware you already own is enough
+- A small memory footprint: about 15MB of RAM once it is running on printers like the Creality K1, FlashForge AD5M and Elegoo Centauri Carbon, so the hardware you already own is enough
 
 ### Which printers are supported?
 
@@ -114,9 +114,11 @@ For an exact layer count and a steady time-remaining estimate, your slicer has t
 | | HelixScreen | KlipperScreen | GuppyScreen |
 |---|---|---|---|
 | **Toolkit** | LVGL 9, with layouts in XML | GTK 3 (Python) | LVGL 8 (C) |
-| **Memory** | About 15MB on 32-bit embedded targets | About 50MB | About 15-20MB |
+| **Memory** | About 15MB once running, about 20MB just after it starts | About 50MB with its X server | About 7-8MB, as GrumpyScreen |
 | **3D G-code preview** | Yes | 2D layers | No |
 | **3D bed mesh** | Yes | 2D heatmap | 2D heatmap |
+
+The memory figures are for 32-bit printers. HelixScreen's are the median our telemetry reports for the AD5M, Centauri Carbon and K1, and a measurement on a Centauri Carbon two minutes after it started. Most of the total is program code, which the system can drop and reload when it needs room. A 64-bit Raspberry Pi uses several times more. KlipperScreen's figure includes its X server and was measured on a FlashForge Adventurer 5M Pro in February 2026. GuppyScreen's was measured on GrumpyScreen, the actively developed fork of the same code.
 
 HelixScreen's layouts are XML files, so the look of the interface can change without recompiling. It also has a home screen you design yourself, a database of more than 100 printers for automatic setup, support for the filament systems listed above, and 9 languages (English, German, Spanish, French, Italian, Japanese, Portuguese, Russian and Chinese).
 
