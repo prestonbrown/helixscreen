@@ -6892,8 +6892,8 @@ translations:
   What happens next: Wat er nu gebeurt
   What happens when a print ends: Wat er gebeurt als een print eindigt
   What it does: Wat het doet
-  ? When a slicer uploads and starts a file that moves past this printer's travel, heats past its limits or uses a missing tool, keep the file but do not start it.
-  : Als een slicer een bestand uploadt en start dat buiten het bereik van deze printer beweegt, boven de limieten verwarmt of een ontbrekende tool gebruikt, bewaar het bestand dan maar start het niet.
+  ? When a slicer uploads and starts a file that moves past this printer's travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it.
+  : 'Als een slicer een bestand uploadt en start dat buiten het bereik van deze printer beweegt, boven de limieten verwarmt, een ontbrekende tool gebruikt of voor een andere nozzlemaat is geslicet, bewaar het bestand dan maar start het niet.'
   When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs.: Indien ingeschakeld draait alleen de macro. Indien uitgeschakeld worden eerst de temperaturen ingesteld en daarna draait de macro.
   When it is safe, restart the firmware.: Herstart de firmware zodra het veilig is.
   When this spool runs out, printing continues from {}.: Als deze spoel op is, gaat het printen verder vanaf {}.

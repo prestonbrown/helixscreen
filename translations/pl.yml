@@ -6880,8 +6880,8 @@ translations:
   What happens next: Co dalej
   What happens when a print ends: Co się dzieje po zakończeniu druku
   What it does: Co to robi
-  ? When a slicer uploads and starts a file that moves past this printer's travel, heats past its limits or uses a missing tool, keep the file but do not start it.
-  : Gdy slicer prześle i uruchomi plik, który wyjeżdża poza zakres ruchu tej drukarki, grzeje ponad jej limity albo używa nieistniejącego narzędzia, zachowaj plik, ale go nie uruchamiaj.
+  ? When a slicer uploads and starts a file that moves past this printer's travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it.
+  : 'Gdy slicer prześle i uruchomi plik, który wyjeżdża poza zakres ruchu tej drukarki, grzeje ponad jej limity, używa nieistniejącego narzędzia albo został pocięty dla innego rozmiaru dyszy, zachowaj plik, ale go nie uruchamiaj.'
   When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs.: Gdy włączone, uruchamia się tylko makro. Gdy wyłączone, najpierw ustawiane są temperatury, potem uruchamia się makro.
   When it is safe, restart the firmware.: Gdy będzie to bezpieczne, zrestartuj firmware.
   When this spool runs out, printing continues from {}.: Gdy ta szpula się skończy, druk będzie kontynuowany z {}.

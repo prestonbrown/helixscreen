@@ -30,7 +30,9 @@ A flow type nobody knows, on either side, checks nothing. Flow mismatches only
 warn, in both directions.
 
 A block stops a start; a warn asks before one on the screen; a note is only
-shown. Neither a warn nor a note ever holds a slicer's start.
+shown. A slicer's start is held for every block and for a nozzle_mismatch, the
+one warn a start from the screen answers with Start Anyway but a slicer's start
+has no one to ask; a flow-type or printer-model finding never holds it.
 
 The screen runs the same checker (src/printer/fit_check.cpp) over the same
 record, or over what it reads itself; tests/fixtures/fit_check/cases.json pins
@@ -38,7 +40,7 @@ both to one table.
 
 When the user opts in, a slicer's "upload and print" of a plain G-code file,
 or of a .gcode.3mf the converter extracts, is not started while a blocking
-finding stands. The file stays uploaded. The screen sees no such start, so
+finding or a nozzle_mismatch stands. The file stays uploaded. The screen sees no such start, so
 this is the only place it can be refused.
 
 Everything above FitCheck is pure and touches no Moonraker object.
@@ -440,17 +442,24 @@ def check_fit(machine: Dict[str, Any], facts: Dict[str, Any]) -> List[Dict[str, 
     return findings
 
 
-def blocking(findings: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    return [f for f in findings if f.get("severity") == SEVERITY_BLOCK]
+def holds_start(finding: Dict[str, Any]) -> bool:
+    """Whether `finding` holds a slicer's start: every block, and a nozzle size that
+    differs from the extruder's, which only warns on the screen."""
+    return finding.get("severity") == SEVERITY_BLOCK or \
+        finding.get("kind") == KIND_NOZZLE_MISMATCH
+
+
+def holding(findings: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    return [f for f in findings if holds_start(f)]
 
 
 def may_autostart(enabled: bool, findings: Optional[List[Dict[str, Any]]]) -> bool:
     """Whether an upload's requested print starts: always while the feature is
     off, and when the file could not be checked (no analysis, no limits);
-    otherwise only with no blocking finding."""
+    otherwise only with no finding that holds a start."""
     if not enabled or findings is None:
         return True
-    return not blocking(findings)
+    return not holding(findings)
 
 
 def describe(finding: Dict[str, Any]) -> str:
@@ -464,6 +473,9 @@ def describe(finding: Dict[str, Any]) -> str:
         return "%s %s above max_temp %s" % (d.get("heater"), d.get("value"), d.get("limit"))
     if kind == KIND_TOO_MANY_TOOLS:
         return "tool T%s on a printer with %s" % (d.get("tool"), d.get("limit"))
+    if kind == KIND_NOZZLE_MISMATCH:
+        return "T%s sliced for a %s mm nozzle, the printer has %s mm" % (
+            d.get("tool"), d.get("file"), d.get("printer"))
     if kind == KIND_NOZZLE_FLOW_MISMATCH:
         return "T%s sliced for %s, the printer has %s" % (d.get("tool"), d.get("file"),
                                                          d.get("printer"))
@@ -637,7 +649,7 @@ class FitCheck:
             return True
         if may_autostart(enabled, findings):
             return True
-        refused = blocking(findings or [])
+        refused = holding(findings or [])
         logging.warning("HelixPrint: not starting %s, it does not fit this printer: %s",
                         path, "; ".join(describe(f) for f in refused))
         send = getattr(self.server, "send_event", None)

@@ -6774,8 +6774,8 @@ translations:
   What happens next: 'O que acontece a seguir'
   What happens when a print ends: 'O que acontece ao terminar uma impressão'
   What it does: O que faz
-  ? When a slicer uploads and starts a file that moves past this printer's travel, heats past its limits or uses a missing tool, keep the file but do not start it.
-  : 'Quando um fatiador envia e inicia um arquivo que vai além do curso desta impressora, aquece acima dos limites ou usa uma ferramenta que não existe, manter o arquivo mas não iniciá-lo.'
+  ? When a slicer uploads and starts a file that moves past this printer's travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it.
+  : 'Quando um fatiador envia e inicia um arquivo que vai além do curso desta impressora, aquece acima dos limites, usa uma ferramenta que não existe ou foi fatiado para outro tamanho de bico, manter o arquivo mas não iniciá-lo.'
   When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs.: Quando habilitado, apenas a macro é executada. Quando desabilitado, as temperaturas são definidas primeiro, depois a macro é executada.
   When it is safe, restart the firmware.: Quando for seguro, reinicie o firmware.
   When this spool runs out, printing continues from {}.: 'Quando este carretel acabar, a impressão continua a partir de {}.'

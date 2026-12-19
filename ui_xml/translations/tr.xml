@@ -6534,7 +6534,7 @@
   <translation tag="What happens next" tr="Sonra ne olacak"/>
   <translation tag="What happens when a print ends" tr="Baskı bittiğinde ne olur"/>
   <translation tag="What it does" tr="Ne işe yarar"/>
-  <translation tag="When a slicer uploads and starts a file that moves past this printer&apos;s travel, heats past its limits or uses a missing tool, keep the file but do not start it." tr="Dilimleyici, yazıcının hareket veya sıcaklık sınırlarını aşan ya da bulunmayan bir kafa kullanan dosya gönderirse dosyayı sakla fakat baskıyı başlatma."/>
+  <translation tag="When a slicer uploads and starts a file that moves past this printer&apos;s travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it." tr="Dilimleyici, yazıcının hareket veya sıcaklık sınırlarını aşan, bulunmayan bir kafa kullanan ya da başka bir nozul boyutu için dilimlenmiş dosya gönderirse dosyayı sakla fakat baskıyı başlatma."/>
   <translation tag="When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs." tr="Etkinse yalnızca makro çalışır. Devre dışıysa önce sıcaklıklar ayarlanır, sonra makro çalıştırılır."/>
   <translation tag="When it is safe, restart the firmware." tr="Güvenli olduğunda firmware&apos;i yeniden başlatın."/>
   <translation tag="When this spool runs out, printing continues from {}." tr="Bu makara bittiğinde baskı {} üzerinden devam eder."/>

@@ -6534,7 +6534,7 @@
   <translation tag="What happens next" zh="接下来会发生什么"/>
   <translation tag="What happens when a print ends" zh="打印结束时的操作"/>
   <translation tag="What it does" zh="作用"/>
-  <translation tag="When a slicer uploads and starts a file that moves past this printer&apos;s travel, heats past its limits or uses a missing tool, keep the file but do not start it." zh="当切片软件上传并启动的文件超出此打印机的行程、加热超过其上限或使用不存在的工具时，保留文件但不开始打印。"/>
+  <translation tag="When a slicer uploads and starts a file that moves past this printer&apos;s travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it." zh="当切片软件上传并启动的文件超出此打印机的行程、加热超过其上限、使用不存在的工具或是为其他喷嘴尺寸切片时，保留文件但不开始打印。"/>
   <translation tag="When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs." zh="启用时仅运行宏。禁用时先设置温度，然后运行宏。"/>
   <translation tag="When it is safe, restart the firmware." zh="在安全时重启固件。"/>
   <translation tag="When this spool runs out, printing continues from {}." zh="此料盘用尽时，将从{}继续打印。"/>

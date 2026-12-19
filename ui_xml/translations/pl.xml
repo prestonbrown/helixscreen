@@ -6606,7 +6606,7 @@
   <translation tag="What happens next" pl="Co dalej"/>
   <translation tag="What happens when a print ends" pl="Co się dzieje po zakończeniu druku"/>
   <translation tag="What it does" pl="Co to robi"/>
-  <translation tag="When a slicer uploads and starts a file that moves past this printer&apos;s travel, heats past its limits or uses a missing tool, keep the file but do not start it." pl="Gdy slicer prześle i uruchomi plik, który wyjeżdża poza zakres ruchu tej drukarki, grzeje ponad jej limity albo używa nieistniejącego narzędzia, zachowaj plik, ale go nie uruchamiaj."/>
+  <translation tag="When a slicer uploads and starts a file that moves past this printer&apos;s travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it." pl="Gdy slicer prześle i uruchomi plik, który wyjeżdża poza zakres ruchu tej drukarki, grzeje ponad jej limity, używa nieistniejącego narzędzia albo został pocięty dla innego rozmiaru dyszy, zachowaj plik, ale go nie uruchamiaj."/>
   <translation tag="When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs." pl="Gdy włączone, uruchamia się tylko makro. Gdy wyłączone, najpierw ustawiane są temperatury, potem uruchamia się makro."/>
   <translation tag="When it is safe, restart the firmware." pl="Gdy będzie to bezpieczne, zrestartuj firmware."/>
   <translation tag="When this spool runs out, printing continues from {}." pl="Gdy ta szpula się skończy, druk będzie kontynuowany z {}."/>

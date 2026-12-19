@@ -544,11 +544,12 @@ Compares a file with the printer's own limits and gives findings `{kind, severit
 `out_of_bounds` and `temp_over_max` (block: stop a start), `too_many_tools` (block when the
 file uses more tools than the printer's extruders; warn when it only numbers a tool past the last,
 or only `T` macros raised the count; nothing for a one-tool file on a one-tool printer), `nozzle_mismatch` and `nozzle_flow_mismatch`
-(both warn: the screen asks before a start, and the plugin never holds one for them; the flow
+(both warn: the screen asks before a start; the plugin holds an upload-and-print for
+`nozzle_mismatch`, which has no one to ask, and never for the flow type; the flow
 finding warns in both directions, High Flow on a standard nozzle and standard on a High Flow
 one) and `printer_model_mismatch` (note: shown in the file details only). The screen runs it
 as a print-start gate and shows it in the file details; the plugin, when opted in, holds a
-slicer's upload-and-print that would be blocked. Acts on a print: opt-in through
+slicer's upload-and-print that would be blocked or that names another nozzle size. Acts on a print: opt-in through
 `plugin_features.fit_check_blocks_autostart`, default off, plugin-only. Switch: Settings >
 Safety & Alerts > Hold slicer prints that do not fit.
 
@@ -643,9 +644,11 @@ apart from any other start.
   paused on that file, or the job queue holds it; a finished file's leftover `print_stats`
   filename does not count) or when a start of the same path is already in flight in this
   process (`_starts_in_flight`, claimed with no await between check and claim).
-- **Refusal.** A block finding sends `notify_fit_check_refused {filename, findings}` and the
-  upload response says `print_started: false`; the file stays uploaded. A warn or a note never
-  holds.
+- **Refusal.** A block finding or a `nozzle_mismatch` (a warn) sends
+  `notify_fit_check_refused {filename, findings}` and the upload response says
+  `print_started: false`; the file stays uploaded. `findings` lists only what holds; the
+  `nozzle_mismatch` keeps its `warn` severity, which the shared table pins. Any other warn and a note never
+  hold. The feature's version stays 1: the finding shapes are unchanged.
 - **Fails open.** No file analysis, no record before the deadline (still queued, failed, or a
   path analysis cannot read such as `.nc`), an unreadable `configfile`, or a check that raises:
   the print starts unchecked, and the plugin logs why at info. The only way an opted-in hold

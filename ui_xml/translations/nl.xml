@@ -6534,7 +6534,7 @@
   <translation tag="What happens next" nl="Wat er nu gebeurt"/>
   <translation tag="What happens when a print ends" nl="Wat er gebeurt als een print eindigt"/>
   <translation tag="What it does" nl="Wat het doet"/>
-  <translation tag="When a slicer uploads and starts a file that moves past this printer&apos;s travel, heats past its limits or uses a missing tool, keep the file but do not start it." nl="Als een slicer een bestand uploadt en start dat buiten het bereik van deze printer beweegt, boven de limieten verwarmt of een ontbrekende tool gebruikt, bewaar het bestand dan maar start het niet."/>
+  <translation tag="When a slicer uploads and starts a file that moves past this printer&apos;s travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it." nl="Als een slicer een bestand uploadt en start dat buiten het bereik van deze printer beweegt, boven de limieten verwarmt, een ontbrekende tool gebruikt of voor een andere nozzlemaat is geslicet, bewaar het bestand dan maar start het niet."/>
   <translation tag="When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs." nl="Indien ingeschakeld draait alleen de macro. Indien uitgeschakeld worden eerst de temperaturen ingesteld en daarna draait de macro."/>
   <translation tag="When it is safe, restart the firmware." nl="Herstart de firmware zodra het veilig is."/>
   <translation tag="When this spool runs out, printing continues from {}." nl="Als deze spoel op is, gaat het printen verder vanaf {}."/>
