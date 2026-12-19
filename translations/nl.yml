@@ -131,6 +131,7 @@ translations:
   1 hour ago: 1 uur geleden
   1 layer: 1 laag
   1 line in helixscreen.env was ignored: 1 regel in helixscreen.env is genegeerd
+  "1 local spool is not in Spoolman yet": "1 lokale spoel staat nog niet in Spoolman"
   1 min: 1 min
   1 min ago: 1 min geleden
   1 minute: 1 minuut
@@ -298,6 +299,8 @@ translations:
   A sheet of printer paper: Een vel printerpapier
   A shell on the machine running this screen: Een shell op de machine waarop dit scherm draait
   A spool may be tangled or the drive gear is jammed: Een spoel zit mogelijk in de knoop of het aandrijfwiel zit vast
+  "A spool needs a color.": "Een spoel heeft een kleur nodig."
+  "A spool needs a material.": "Een spoel heeft een materiaal nodig."
   A spool's own price in Spoolman is used when it has one. These prices cover every other spool.: De eigen prijs van een spoel in Spoolman wordt gebruikt als die er is. Deze prijzen gelden voor alle andere spoelen.
   A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the clearest reading.: Een constante brom op {:.0f} Hz valt samen met de toon van de riemen (een ventilator?). Zet ventilatoren uit voor de zuiverste meting.
   ? A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen.
@@ -1400,17 +1403,22 @@ translations:
   Cooling the nozzle to standby while you check the print: Nozzle afkoelen tot stand-by terwijl je de print controleert
   Cooling without a fan; this takes longer.: Afkoelen zonder ventilator; dit duurt langer.
   Cooling {}...: '{} afkoelen...'
+  "Copied 1 spool to Spoolman": "1 spoel gekopieerd naar Spoolman"
   Copied to clipboard!: Gekopieerd naar klembord!
+  "Copied {} spools to Spoolman": "{} spoelen gekopieerd naar Spoolman"
   Copy: Kopiëren
   Copy Command: Opdracht kopiëren
   Copy Layout From Printer?: Indeling van printer kopiëren?
   Copy failed - use SSH manually: Kopiëren mislukt - gebruik SSH handmatig
   Copy it into this filament's slicer profile. The printer keeps nothing.: Kopieer het naar het slicerprofiel van dit filament. De printer bewaart niets.
   Copy layout from printer: Indeling van printer kopiëren
+  "Copy local spools to Spoolman": "Lokale spoelen kopiëren naar Spoolman"
+  "Copy local spools?": "Lokale spoelen kopiëren?"
   Copy the pin name from the board's sample configuration, then restart Klipper.: Kopieer de pinnaam uit de voorbeeldconfiguratie van het board en herstart dan Klipper.
   Copying from USB: Kopiëren van USB
   Copying from USB stopped responding: Kopiëren van USB reageert niet meer
   Copying from USB...: Kopiëren van USB...
+  "Copying {} of {}": "Kopiëren: {} van {}"
   Corner roundness: Hoekafronding
   Corners differ by {} mm: Hoeken verschillen {} mm
   Correct and Reprint: Corrigeren en opnieuw printen
@@ -1518,6 +1526,9 @@ translations:
   Could not start Bluetooth discovery: Kon Bluetooth-detectie niet starten
   Could not update filaments: Kon filamenten niet bijwerken
   Could not verify Spoolman status. Moonraker may still be restarting.: Kon Spoolman-status niet verifiëren. Moonraker herstart mogelijk nog.
+  "Couldn't add the spool.": "Kon de spoel niet toevoegen."
+  "Couldn't add the spool. Nothing changed on this printer.": "Kon de spoel niet toevoegen. Er is niets veranderd op deze printer."
+  "Couldn't archive the spool": "Kon de spoel niet archiveren"
   Couldn't archive the spool in Spoolman: Kon de spoel niet archiveren in Spoolman
   Couldn't assign the tool: Kon de tool niet toewijzen
   Couldn't clear the printer's gate map: Kon de gate-map van de printer niet wissen
@@ -1527,8 +1538,10 @@ translations:
   Couldn't reach the release server, so v%s can't be verified or installed here.: Kon de releaseserver niet bereiken, dus v%s kan hier niet worden geverifieerd of geïnstalleerd.
   Couldn't save the material name: Kon de materiaalnaam niet opslaan
   Couldn't save the printer's gate map: Kon de gate-map van de printer niet opslaan
+  "Couldn't save the spool. Nothing changed on this printer.": "Kon de spoel niet opslaan. Er is niets veranderd op deze printer."
   Couldn't save to Spoolman. Nothing changed on this printer.: Kon niet opslaan in Spoolman. Er is niets gewijzigd op deze printer.
   Couldn't set the backup: Kon de back-up niet instellen
+  "Couldn't start the copy to Spoolman": "Kon het kopiëren naar Spoolman niet starten"
   'Country: {}': 'Land: {}'
   Cover open: Deksel open
   Crash Report: Crashrapport
@@ -1925,6 +1938,8 @@ translations:
   Everything else was saved. Change them in Spoolman.: De rest is opgeslagen. Wijzig deze in Spoolman.
   Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /: 'De rest is opgeslagen. Hernoem het materiaal tot één woord met letters, cijfers en + - _ . ( ) /'
   Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /: De rest is opgeslagen. Hernoem het materiaal met letters, cijfers, spaties en + - _ . ( ) /
+  ? Every local spool is added to Spoolman, and lanes that hold one switch to its Spoolman spool. Each local spool is archived once it is copied.
+  : "Elke lokale spoel wordt aan Spoolman toegevoegd, en banen met een lokale spoel schakelen over naar de Spoolman-spoel. Elke lokale spoel wordt na het kopiëren gearchiveerd."
   Every object is set to skip, so there is nothing to print: Elk object staat op overslaan, dus er valt niets te printen
   Every tool is picked up and parked in turn. The head ends empty. This takes a few minutes.: Elke tool wordt om de beurt opgepakt en geparkeerd. De kop eindigt leeg. Dit duurt een paar minuten.
   Every tool's offsets are measured again and replace the current ones. Save afterwards to keep the result.: De offsets van elke tool worden opnieuw gemeten en vervangen de huidige. Sla daarna op om het resultaat te bewaren.
@@ -2186,6 +2201,7 @@ translations:
   Filament Sensor: Filamentsensor
   Filament Sensors: Filamentsensoren
   Filament System Error: Fout in filamentsysteem
+  Filament Tracking: 'Filament bijhouden'
   Filament Used: Filament gebruikt
   Filament already exists: Filament bestaat al
   Filament buffer failure during feed: Filamentbufferfout tijdens toevoer
@@ -2863,6 +2879,7 @@ translations:
   It runs on its own: Het loopt vanzelf
   It saves the result and restarts Klipper when it finishes.: Het slaat het resultaat op en herstart Klipper als het klaar is.
   It starts with your {} macro.: Het begint met je {}-macro.
+  It will be hidden from this list.: 'Hij verdwijnt uit deze lijst.'
   It's a new spool: Het is een nieuwe spoel
   It's a tool: Het is een tool
   Its filament is a different color.: Het filament heeft een andere kleur.
@@ -2985,6 +3002,7 @@ translations:
   LOAD CELLS: WEEGCELLEN
   LOADED: GELADEN
   LOADING HEALTH: 'LAADKWALITEIT'
+  "LOCAL SPOOLS": "LOKALE SPOELEN"
   LOCKED: VERGRENDELD
   LOT-2024-001: LOT-2024-001
   LOUD: LUID
@@ -3466,8 +3484,8 @@ translations:
   ? Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it.
   : Moonraker is gestopt op deze printer en HelixScreen kan het hier niet herstarten. Zet de printer uit en weer aan om het te herstarten.
   Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect.: Moonraker is gestopt op deze printer, dus HelixScreen kan Klipper niet bereiken. Herstart het om opnieuw te verbinden.
-  ? Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Spoolman screen.
-  : Moonraker is verbonden met Spoolman, dat je spoelen bijhoudt en hoeveel filament er nog over is. Bekijk ze op het scherm Spoolman.
+  ? Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Filament Tracking screen.
+  : 'Moonraker is verbonden met Spoolman, dat je spoelen bijhoudt en hoeveel filament er nog over is. Bekijk ze op het scherm Filament bijhouden.'
   Moonraker is not responding at {}. It runs on this printer, so check that the Klipper and Moonraker services started.: Moonraker reageert niet op {}. Het draait op deze printer, dus controleer of de Klipper- en Moonraker-services zijn gestart.
   Moonraker isn't running on {}. Restart it on that machine, or turn the printer off and on again.: Moonraker draait niet op {}. Herstart het op die machine, of zet de printer uit en weer aan.
   Moonraker keeps a queue of prints to run one after another. View it in the job queue.: Moonraker houdt een wachtrij bij van prints die na elkaar worden uitgevoerd. Bekijk die in de printwachtrij.
@@ -5325,6 +5343,7 @@ translations:
   Spool created successfully: Spoel aangemaakt
   Spool deleted: Spoel verwijderd
   'Spool detected: {}': 'Spoel gedetecteerd: {}'
+  "Spool is empty, archive it": "Spoel is leeg, archiveer hem"
   Spool is empty, archive it in Spoolman: Spoel is leeg, archiveer hem in Spoolman
   Spool menu: Spoelmenu
   Spool motor: Spoelmotor
@@ -5355,10 +5374,10 @@ translations:
   Spoolman support is off in Happy Hare: Spoolman-ondersteuning staat uit in Happy Hare
   Spoolman unavailable — filament weights may be stale: Spoolman niet beschikbaar — filamentgewichten zijn mogelijk verouderd
   Spoolman was not configured.: Spoolman was niet geconfigureerd.
-  'Spoolman: %zu Spool': 'Spoolman: %zu spoel'
-  'Spoolman: %zu Spools': 'Spoolman: %zu spoelen'
-  'Spoolman: %zu/%zu Spool': 'Spoolman: %zu/%zu spoel'
-  'Spoolman: %zu/%zu Spools': 'Spoolman: %zu/%zu spoelen'
+  '%zu Spool': '%zu spoel'
+  '%zu Spools': '%zu spoelen'
+  '%zu/%zu Spool': '%zu/%zu spoel'
+  '%zu/%zu Spools': '%zu/%zu spoelen'
   SpoolmanDB search failed: Zoeken in SpoolmanDB mislukt
   Spools: Spoelen
   Spools Used on This Printer: Spoelen gebruikt op deze printer
@@ -5661,6 +5680,7 @@ translations:
   That setting cannot be changed while a print is running: Die instelling kan niet worden gewijzigd tijdens een print
   That size is already set: Die grootte is al ingesteld
   That slot cannot stand in for this one: Dat slot kan niet voor dit slot invallen
+  "That spool is no longer in the registry.": "Die spoel staat niet meer in het register."
   That tool is already loaded: Die tool is al geladen
   That toolhead can no longer take over the print: Die printkop kan de print niet meer overnemen
   That turn didn't register yet. Loosen {0} a little more.: Die draai is nog niet geregistreerd. Draai {0} nog iets losser.
@@ -5766,6 +5786,8 @@ translations:
   : Het controllerbord kon de gevraagde stapsnelheid niet bijhouden, meestal doordat hoge microsteps samenvallen met een hoge snelheid, of de host haperde.
   The controller boards Klipper runs on. See their load in the system settings.: De controllerborden waarop Klipper draait. Bekijk hun belasting in de systeeminstellingen.
   The cooling strokes run in the blue band. It belongs inside the heatsink.: De koelslagen lopen in de blauwe zone. Die hoort binnen het koellichaam.
+  "The copy did not finish": "Het kopiëren is niet voltooid"
+  "The copy did not finish: {}": "Het kopiëren is niet voltooid: {}"
   The corners, from above and the side. Measure up from the plate.: De hoeken, van boven en van opzij. Meet omhoog vanaf de plaat.
   The curve draws in as the axis sweeps: De curve wordt getekend terwijl de as zwaait
   The cutter blade didn't return — check for filament wrapped around the cutting mechanism: Het snijmes keerde niet terug — controleer of er filament om het snijmechanisme gewikkeld zit
@@ -6224,6 +6246,7 @@ translations:
   'This display is too slow to listen to belts live: one pluck takes {:.0f} ms here, and it has {:.0f} ms.': 'Dit scherm is te traag om riemen live te beluisteren: één tokkel duurt hier {:.0f} ms, en er is {:.0f} ms beschikbaar.'
   This doesn't match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?: Dit komt niet overeen met de gekoppelde Spoolman-spoel. Toevoegen als nieuwe spoel, of de gekoppelde spoel bijwerken zodat hij overeenkomt?
   This doesn't match the linked Spoolman spool. Update it in Spoolman, or unlink and keep it on this slot?: Dit komt niet overeen met de gekoppelde Spoolman-spoel. Bijwerken in Spoolman, of ontkoppelen en op dit slot houden?
+  "This doesn't match the linked spool. Update it, or unlink and keep it on this slot?": "Dit komt niet overeen met de gekoppelde spoel. Bijwerken, of ontkoppelen en op dit slot houden?"
   This dryer cannot change a running cycle. It stops, then starts again at {} for {} h.: Deze droger kan een lopende cyclus niet wijzigen. Hij stopt en start dan opnieuw op {} gedurende {} u.
   This dryer cannot run while filament from the unit is loaded: Deze droger kan niet draaien zolang er filament uit de unit geladen is
   Failed to start. See the Moonraker log.: Starten mislukt. Zie het Moonraker-log.
@@ -6702,6 +6725,7 @@ translations:
   Update in Spoolman: Bijwerken in Spoolman
   Update installed!: Update geïnstalleerd!
   Update printer software and firmware: Printersoftware en firmware bijwerken
+  "Update spool": "Spoel bijwerken"
   Update the HelixPrint plugin to 1.5.0 to hide old PRINT_START calls.: Werk de HelixPrint-plug-in bij naar 1.5.0 om oude PRINT_START-aanroepen te verbergen.
   'Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}.': 'Ook het INDX-verwarmingsmodel bijwerken? {} heeft nu {}: dichtheid {:.2f}, warmtecapaciteit {:.2f}.'
   Update the helper macros to save per material.: Werk de hulpmacro's bij om per materiaal op te slaan.
@@ -7424,6 +7448,7 @@ translations:
   '{} kept crashing the panel; pick a printer to connect': '{} liet het scherm steeds crashen; kies een printer om te verbinden'
   '{} linked to Spoolman spool #{} from its tag': '{} via zijn tag gekoppeld aan Spoolman-spoel #{}'
   '{} loads': '{} laadbeurten'
+  "{} local spools are not in Spoolman yet": "{} lokale spoelen staan nog niet in Spoolman"
   '{} m': '{} m'
   '{} macro not configured': '{}-macro niet geconfigureerd'
   '{} maintenance tasks are due': '{} onderhoudstaken aan de beurt'

@@ -6,6 +6,7 @@
 // person's pick to whoever applies it. Main thread only; RPC answers come back through
 // the update queue.
 
+#include "spool_source.h"
 #include "spool_tag_providers.h"
 
 #include <functional>
@@ -39,13 +40,18 @@ class SpoolTagController {
     using Applier =
         std::function<void(int slot_index, const Scan& scan,
                            std::function<void(std::optional<lane_tags::SpoolRef>)> done)>;
+    /// The name the source's spool registry knows backend slot @p slot_index by.
+    using LaneNamer = std::function<std::string(int slot_index)>;
     /// Seconds on a monotonic clock.
     using Clock = std::function<double()>;
 
     explicit SpoolTagController(Clock clock);
 
-    /// A printer's session starts.
-    void attach(Rpc rpc, Applier apply);
+    /// A printer's session starts. With @p registry_lane this screen can link a lane to a
+    /// spool of the source's own registry: while that registry is active, a pick for a tag
+    /// with no spool makes one first, and the applier gets the scan with its spool's ref.
+    /// Without it such refs are ignored.
+    void attach(Rpc rpc, Applier apply, LaneNamer registry_lane = nullptr);
     /// Whether this instance draws the picker unprompted (the Sender role); off until told.
     void set_may_lease(bool may_lease);
     /// The session ends: the lease is given back, and nothing is sent after.
@@ -95,6 +101,12 @@ class SpoolTagController {
     void create_spool();
     void rescan(std::optional<int> source_slot = std::nullopt);
 
+    /// Send @p call with @p params to the source. Exactly one of @p ok and @p fail runs, on
+    /// the main thread, and neither once the session has ended; @p fail runs at once when
+    /// there is no source to send to.
+    void request(Call call, nlohmann::json params, std::function<void(const nlohmann::json&)> ok,
+                 std::function<void(const std::string& message)> fail);
+
     /// Runs after every change a surface shows (state, lease, availability).
     void set_on_change(std::function<void()> on_change) {
         on_change_ = std::move(on_change);
@@ -102,16 +114,24 @@ class SpoolTagController {
 
   private:
     bool wants_lease() const;
+    /// This screen puts the source's own registry spools on lanes now.
+    bool links_registry_spools() const;
+    /// Put @p scan, its registry spool settled, where the pick goes.
+    void place(int slot_index, const std::string& lane, Scan scan);
+    /// The applier's answer for @p slot_index: the lane holds @p scan, linked to @p spool.
+    void placed(int slot_index, Scan scan, const std::optional<lane_tags::SpoolRef>& spool);
     void take_armed_scan();
     void sync_lease();
     void send_lease(int seconds);
     void send(Call call, nlohmann::json params,
-              std::function<void(const nlohmann::json&)> ok = nullptr);
+              std::function<void(const nlohmann::json&)> ok = nullptr,
+              std::function<void(const std::string&)> fail = nullptr);
     void changed();
 
     Clock clock_;
     Rpc rpc_;
     Applier apply_;
+    LaneNamer registry_lane_;
     ScanState state_;
     bool attached_ = false;
     bool may_lease_ = false;
@@ -136,5 +156,8 @@ class SpoolTagController {
 
 /// The app's one controller, on a steady clock.
 [[nodiscard]] SpoolTagController& controller();
+
+/// Where this printer's spools live now: Spoolman, the local registry or nowhere.
+[[nodiscard]] SpoolSourceKind spool_source_kind();
 
 } // namespace helix::spool_tags

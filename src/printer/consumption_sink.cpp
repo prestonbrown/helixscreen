@@ -73,7 +73,7 @@ void ExternalSpoolSink::snapshot(float filament_used_mm) {
         return;
     }
     const auto& info = *info_opt;
-    if (info.spoolman_id != 0) {
+    if (has_tracked_spool(info)) {
         spdlog::debug("[ConsumptionSink:external] Spoolman-linked (id={}); skipping",
                       info.spoolman_id);
         return;
@@ -116,7 +116,7 @@ void ExternalSpoolSink::apply_delta(float filament_used_mm) {
     // Same rule as a slot: a linked spool's server tracks its own consumption,
     // and the poll re-fetches that number, so a local meter would only fight
     // it. Re-evaluated each tick because the user can link mid-print.
-    if (info.spoolman_id != 0) {
+    if (has_tracked_spool(info)) {
         spdlog::info("[ConsumptionSink:external] Spoolman-linked mid-stream (id={}); pausing",
                      info.spoolman_id);
         active_ = false;
@@ -247,7 +247,7 @@ void AmsSlotSink::snapshot(float filament_used_mm) {
         spdlog::debug("[ConsumptionSink:{}] Unknown remaining weight; skipping", name_);
         return;
     }
-    if (info.spoolman_id != 0) {
+    if (has_tracked_spool(info)) {
         spdlog::debug("[ConsumptionSink:{}] Spoolman-linked (id={}); skipping", name_,
                       info.spoolman_id);
         return;
@@ -292,7 +292,7 @@ void AmsSlotSink::apply_delta(float filament_used_mm) {
     // the backend may flip native-tracking (unlikely but cheap). Stop
     // decrementing without flushing — last_written_weight_g_ is already the
     // latest we applied.
-    if (info.spoolman_id != 0 || backend->tracks_consumption_natively()) {
+    if (has_tracked_spool(info) || backend->tracks_consumption_natively()) {
         spdlog::info("[ConsumptionSink:{}] Slot became untrackable mid-stream "
                      "(spoolman_id={}, native={}); pausing",
                      name_, info.spoolman_id, backend->tracks_consumption_natively());

@@ -8,6 +8,7 @@
 #include "filament_database.h"
 #include "filament_variants.h"
 #include "klipper_extruder_naming.h"
+#include "linked_spool.h"
 #include "spool_remaining_format.h"
 #include "translation_loader.h"
 
@@ -1204,9 +1205,13 @@ struct SlotInfo {
     int spoolman_id = 0;          ///< Spoolman spool ID (0=not tracked)
     int spoolman_filament_id = 0; ///< Spoolman filament definition ID (0=unknown)
     int spoolman_vendor_id = 0;   ///< Spoolman vendor ID (0=unknown)
-    /// OrcaSlicer preset id the linked spool's filament names (empty=none)
+    /// OrcaSlicer preset id the linked spool's filament names (empty=none), whichever
+    /// tracker holds the spool
     std::string spoolman_orca_filament_id;
-    std::string spool_name;        ///< Spool name from Spoolman
+    /// The spool of the printer's own registry this slot holds (0=none), in place of a
+    /// Spoolman one: set_spool_link() keeps at most one of the two set.
+    int local_spool_id = 0;
+    std::string spool_name;        ///< Spool name from the linked spool's record
     float remaining_weight_g = -1; ///< Remaining filament weight in grams (-1=unknown)
     float total_weight_g = -1;     ///< Total spool weight in grams (-1=unknown)
 
@@ -1337,13 +1342,13 @@ struct SlotInfo {
 
     /**
      * @brief The identity fields: colour, material, brand, catalog pick,
-     * Spoolman link and weights, as a tuple of references into @p s
+     * spool link and weights, as a tuple of references into @p s
      */
     template <class S> static auto identity_fields(S& s) {
         return std::tie(s.color_rgb, s.color_name, s.material, s.brand, s.catalog_id,
-                        s.product_name, s.spool_name, s.spoolman_id, s.spoolman_filament_id,
-                        s.spoolman_vendor_id, s.spoolman_orca_filament_id, s.remaining_weight_g,
-                        s.total_weight_g);
+                        s.product_name, s.spool_name, s.spoolman_id, s.local_spool_id,
+                        s.spoolman_filament_id, s.spoolman_vendor_id, s.spoolman_orca_filament_id,
+                        s.remaining_weight_g, s.total_weight_g);
     }
 
     /**
@@ -1367,7 +1372,8 @@ struct SlotInfo {
     }
 
     /**
-     * @brief Drop every Spoolman handle from this slot
+     * @brief Unlink this slot: drop every handle of the spool it holds, Spoolman's or the
+     * printer registry's
      *
      * Zeroing only spoolman_id would leave spoolman_filament_id and
      * spoolman_vendor_id behind, and those stale handles would feed
@@ -1375,7 +1381,7 @@ struct SlotInfo {
      * spool this lane is no longer linked to.
      *
      * Locally-editable identity (brand / material / colour / weights) is
-     * deliberately KEPT: unlinking means "stop tracking this in Spoolman", not
+     * deliberately KEPT: unlinking means "stop tracking this spool here", not
      * "forget what is in the lane". catalog_id / product_name fall on the KEPT
      * side for the same reason and one stronger: the catalog pick comes from
      * assets/filaments.json, which has no Spoolman record behind it at all —
@@ -1390,7 +1396,7 @@ struct SlotInfo {
     }
 
     void clear_spoolman_link() {
-        spoolman_id = 0;
+        set_spool_link(*this, LinkedSpool{});
         spoolman_filament_id = 0;
         spoolman_vendor_id = 0;
         spoolman_orca_filament_id.clear();

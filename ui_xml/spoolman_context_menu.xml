@@ -30,6 +30,7 @@
       <ui_button name="btn_set_active"
                  width="100%" height="#button_height_sm" icon="check_circle" text="Set Active" variant="ghost"
                  clickable="true" focusable="false" style_flex_main_place="start">
+        <bind_flag_if_eq subject="spoolman_menu_set_active_shown" flag="hidden" ref_value="0"/>
         <event_cb trigger="clicked" callback="spoolman_context_set_active_cb"/>
       </ui_button>
       <!-- Use for Next Load: offered when the filament system takes it -->
@@ -55,12 +56,14 @@
       <ui_button name="btn_print_label"
                  width="100%" height="#button_height_sm" icon="print" text="Print Label" variant="ghost"
                  clickable="true" focusable="false" style_flex_main_place="start">
+        <bind_flag_if_eq subject="spoolman_menu_label_shown" flag="hidden" ref_value="0"/>
         <event_cb trigger="clicked" callback="spoolman_context_print_label_cb"/>
       </ui_button>
       <!-- Duplicate Button -->
       <ui_button name="btn_duplicate"
                  width="100%" height="#button_height_sm" icon="content_copy" text="Duplicate" variant="ghost"
                  clickable="true" focusable="false" style_flex_main_place="start">
+        <bind_flag_if_eq subject="spoolman_menu_duplicate_shown" flag="hidden" ref_value="0"/>
         <event_cb trigger="clicked" callback="spoolman_context_duplicate_cb"/>
       </ui_button>
       <!-- Archive Button -->

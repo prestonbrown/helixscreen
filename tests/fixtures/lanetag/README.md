@@ -5,5 +5,5 @@ vectors for lanetag-klipper's screen contract (REFERENCE.md Part D §1.6). lanet
 replays them against its producer; `tests/unit/test_spool_tag_providers.cpp` reads the same
 files for HelixScreen's parser and call builders, and the mock replays them as the producer.
 
-Source: lane-status-spec `d57e93e` (PR #13, contract 1.0 draft). Contract 1.0 is not frozen:
+Source: lane-status-spec `45a788b` (PR #16, contract 1.1 draft). Contracts 1.0 and 1.1 are not frozen:
 refresh these files from the spec repo, never edit them here. A disagreement is a spec issue.

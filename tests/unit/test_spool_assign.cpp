@@ -437,3 +437,101 @@ TEST_CASE("the lane row opens the lane's settings, else the refill switch, else 
     CHECK(lane_tap(false, true) == LaneTap::RefillToggle);
     CHECK(lane_tap(false, false) == LaneTap::None);
 }
+
+TEST_CASE("a spool of either tracker is named by a key that never meets the other's",
+          "[spool-assign][local_spools]") {
+    CHECK(spool_key(LinkedSpool::spoolman(12)) == 12);
+    CHECK(spool_key(LinkedSpool::local(12)) == -12);
+    CHECK(spool_key(LinkedSpool::local(12)) != spool_key(LinkedSpool::spoolman(12)));
+    CHECK(spool_key(LinkedSpool{}) == 0);
+}
+
+TEST_CASE("the lane holding a spool is found by tracker and id, never the lane asking",
+          "[spool-assign][local_spools]") {
+    const std::vector<int> lanes = {spool_key(LinkedSpool::spoolman(7)),
+                                    spool_key(LinkedSpool::local(7)), 0,
+                                    spool_key(LinkedSpool::local(9))};
+    // Spoolman's spool 7 and the registry's spool 7 are two spools.
+    CHECK(lane_holding(lanes, spool_key(LinkedSpool::spoolman(7)), -1) == 0);
+    CHECK(lane_holding(lanes, spool_key(LinkedSpool::local(7)), -1) == 1);
+    CHECK(lane_holding(lanes, spool_key(LinkedSpool::local(9)), 3) == -1);
+    CHECK(lane_holding(lanes, spool_key(LinkedSpool::local(9)), 0) == 3);
+    // No spool is held by every lane that holds none.
+    CHECK(lane_holding(lanes, 0, -1) == -1);
+}
+
+TEST_CASE("a lane's filament identity written to its registry spool leaves the weights alone",
+          "[spool-assign][local_spools]") {
+    SpoolInfo record;
+    record.id = 4;
+    record.local_registry = true;
+    record.material = "PLA";
+    record.vendor = "Polymaker";
+    record.filament_name = "PolyTerra";
+    record.color_hex = "E63A2E";
+    record.remaining_weight_g = 800;
+    record.initial_weight_g = 1000;
+
+    SlotInfo lane;
+    lane.material = "PETG";
+    lane.brand = "Prusament";
+    lane.spool_name = "Azure";
+    lane.color_rgb = 0x2E7BE6;
+    lane.remaining_weight_g = 123;
+
+    const SpoolInfo edited = spool_edited_by_lane(record, lane);
+    CHECK(edited.material == "PETG");
+    CHECK(edited.vendor == "Prusament");
+    CHECK(edited.filament_name == "Azure");
+    CHECK(edited.color_hex == "2E7BE6");
+    CHECK(edited.remaining_weight_g == 800);
+
+    // A lane that states the record's own color, or none, leaves its text as it was.
+    lane.color_rgb = 0xE63A2E;
+    CHECK(spool_edited_by_lane(record, lane).color_hex == "E63A2E");
+    lane.color_rgb = kAmsDefaultSlotColor;
+    CHECK(spool_edited_by_lane(record, lane).color_hex == "E63A2E");
+
+    // The form's "Generic" is no maker, so a record without one stays without.
+    SpoolInfo unbranded = record;
+    unbranded.vendor.clear();
+    lane.brand = "Generic";
+    CHECK(spool_edited_by_lane(unbranded, lane).vendor.empty());
+    CHECK(spool_edited_by_lane(record, lane).vendor == "Generic");
+}
+
+TEST_CASE("a spool added by hand carries the form's material, color and weights",
+          "[spool-assign][local_spools]") {
+    SlotInfo lane;
+    lane.material = "PETG";
+    lane.brand = "Prusament";
+    lane.spool_name = "Azure";
+    lane.color_rgb = 0x2E7BE6;
+    lane.total_weight_g = 750;
+    lane.remaining_weight_g = 300;
+
+    SpoolInfo draft = spool_drafted_from_lane(lane);
+    CHECK(draft.material == "PETG");
+    CHECK(draft.vendor == "Prusament");
+    CHECK(draft.filament_name == "Azure");
+    CHECK(draft.color_hex == "2E7BE6");
+    CHECK(draft.initial_weight_g == 750);
+    CHECK(draft.remaining_weight_g == 300);
+
+    // No stated weight is a full spool of the default size; "Generic" is no brand; a
+    // remaining weight cannot exceed the full one.
+    lane.total_weight_g = -1;
+    lane.remaining_weight_g = -1;
+    lane.brand = "Generic";
+    draft = spool_drafted_from_lane(lane);
+    CHECK(draft.initial_weight_g == kDefaultSpoolGrams);
+    CHECK(draft.remaining_weight_g == kDefaultSpoolGrams);
+    CHECK(draft.vendor.empty());
+    lane.total_weight_g = 500;
+    lane.remaining_weight_g = 900;
+    CHECK(spool_drafted_from_lane(lane).remaining_weight_g == 500);
+
+    // A lane with no declared color drafts none.
+    lane.color_rgb = kAmsDefaultSlotColor;
+    CHECK(spool_drafted_from_lane(lane).color_hex.empty());
+}

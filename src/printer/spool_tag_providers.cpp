@@ -3,6 +3,7 @@
 
 #include "json_utils.h"
 #include "lane_status_parse.h"
+#include "local_spool_ref.h"
 #include "material_temp_limits.h"
 #include "printer_discovery.h"
 #include "utf8_validation.h"
@@ -21,9 +22,9 @@ namespace {
 /// One row per tag source HelixScreen talks to natively. The only place that names a
 /// source's Klipper object, its endpoints or the client id this build leases under.
 struct Provider {
-    const char* object;       ///< Klipper status object, also the endpoint prefix
-    const char* lease_client; ///< client id this build holds the prompt under
-    const char* endpoints[7]; ///< per Call, in enum order
+    const char* object;        ///< Klipper status object, also the endpoint prefix
+    const char* lease_client;  ///< client id this build holds the prompt under
+    const char* endpoints[14]; ///< per Call, in enum order
 };
 
 // lanetag-klipper (DIEHARDave/lanetag-klipper), contract 1.x: lane-status-spec
@@ -31,8 +32,12 @@ struct Provider {
 const Provider kProviders[] = {
     {"lanetag_klipper",
      "helixscreen-native",
-     {"screen", "assign", "consumed", "cancel", "rescan", "prompt", "create_spool"}},
+     {"screen", "assign", "consumed", "cancel", "rescan", "prompt", "create_spool", "spools",
+      "spool", "spool_set", "spool_lane", "spool_archive", "spool_delete", "export_spoolman"}},
 };
+
+static_assert(static_cast<int>(Call::ExportSpoolman) + 1 == 14,
+              "every Call has an endpoint name in each row");
 
 constexpr int kProviderCount = static_cast<int>(sizeof(kProviders) / sizeof(kProviders[0]));
 
@@ -97,6 +102,78 @@ std::string uid_of(const nlohmann::json* v) {
     return out;
 }
 
+/// A `{tracker, id}` ref: a short lower-case tracker name and an id of letters, digits, '_'
+/// and '-'. Anything else reads as no ref.
+std::optional<lane_tags::SpoolRef> read_spool_ref(const nlohmann::json* v) {
+    if (v == nullptr || !v->is_object()) {
+        return std::nullopt;
+    }
+    const auto* tracker = json_util::find_member(*v, "tracker");
+    const auto* id = json_util::find_member(*v, "id");
+    if (tracker == nullptr || id == nullptr || !tracker->is_string() || !id->is_string()) {
+        return std::nullopt;
+    }
+    const std::string& t = tracker->get_ref<const std::string&>();
+    const std::string& i = id->get_ref<const std::string&>();
+    const auto in = [](const std::string& s, std::size_t max, bool upper_ok) {
+        return !s.empty() && s.size() <= max && std::all_of(s.begin(), s.end(), [upper_ok](char c) {
+            return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-' ||
+                   (upper_ok && c >= 'A' && c <= 'Z');
+        });
+    };
+    if (!in(t, 32, false) || !in(i, 64, true)) {
+        return std::nullopt;
+    }
+    return lane_tags::SpoolRef{t, i};
+}
+
+RegistryState read_registry_state(const nlohmann::json& v) {
+    if (!v.is_string()) {
+        return RegistryState::Unavailable;
+    }
+    const std::string& s = v.get_ref<const std::string&>();
+    if (s == "off") {
+        return RegistryState::Off;
+    }
+    if (s == "active") {
+        return RegistryState::Active;
+    }
+    if (s == "spoolman") {
+        return RegistryState::Spoolman;
+    }
+    if (s == "other_owner") {
+        return RegistryState::OtherOwner;
+    }
+    return RegistryState::Unavailable;
+}
+
+std::optional<RegistryExport> read_registry_export(const nlohmann::json& v) {
+    if (!v.is_object()) {
+        return std::nullopt;
+    }
+    const auto* state = json_util::find_member(v, "state");
+    if (state == nullptr || !state->is_string()) {
+        return std::nullopt;
+    }
+    RegistryExport out;
+    const std::string& s = state->get_ref<const std::string&>();
+    if (s == "running") {
+        out.phase = RegistryExport::Phase::Running;
+    } else if (s == "done") {
+        out.phase = RegistryExport::Phase::Done;
+    } else if (s == "failed") {
+        out.phase = RegistryExport::Phase::Failed;
+    } else {
+        return std::nullopt;
+    }
+    constexpr int kMostSpools = 100000;
+    out.total = int_in(json_util::find_member(v, "total"), 0, kMostSpools).value_or(0);
+    out.done =
+        std::min(int_in(json_util::find_member(v, "done"), 0, kMostSpools).value_or(0), out.total);
+    out.message = tag_text(json_util::find_member(v, "message"));
+    return out;
+}
+
 ScanFilament read_filament(const nlohmann::json& f) {
     using settings::kMaterialBedMaxC;
     using settings::kMaterialNozzleMaxC;
@@ -150,6 +227,7 @@ std::optional<Scan> read_scan(const nlohmann::json& v) {
     s.material = tag_text(json_util::find_member(v, "material"));
     s.color_rgb = color_of(json_util::find_member(v, "color"));
     s.spoolman_id = int_in(json_util::find_member(v, "spool_id"), 1, INT32_MAX);
+    s.spool_ref = read_spool_ref(json_util::find_member(v, "spool_ref"));
     if (const auto* t = json_util::find_member(v, "time"); t && t->is_number()) {
         const double d = t->get<double>();
         s.time = std::isfinite(d) ? d : 0.0;
@@ -259,6 +337,15 @@ void fold(ScanState& s, const nlohmann::json& d) {
     if (const auto* v = json_util::find_member(d, "pa_override")) {
         s.pa_override = bool_of(v);
     }
+    if (const auto* v = json_util::find_member(d, "registry")) {
+        s.registry = read_registry_state(*v);
+    }
+    if (const auto* v = json_util::find_member(d, "registry_revision")) {
+        s.registry_revision = int_in(v, 0, INT32_MAX);
+    }
+    if (const auto* v = json_util::find_member(d, "registry_export")) {
+        s.registry_export = read_registry_export(*v);
+    }
 }
 
 const Provider* row(const ScanState& state) {
@@ -356,6 +443,14 @@ nlohmann::json consumed_params(const std::string& lane, const std::string& uid,
     return params;
 }
 
+nlohmann::json create_spool_params(const std::string& uid) {
+    nlohmann::json params = nlohmann::json::object();
+    if (!uid.empty()) {
+        params["uid"] = uid;
+    }
+    return params;
+}
+
 nlohmann::json rescan_params(std::optional<int> slot) {
     nlohmann::json params = nlohmann::json::object();
     if (slot) {
@@ -366,6 +461,54 @@ nlohmann::json rescan_params(std::optional<int> slot) {
 
 nlohmann::json empty_params() {
     return nlohmann::json::object();
+}
+
+nlohmann::json spools_params(std::optional<int> since, bool archived) {
+    nlohmann::json params = nlohmann::json::object();
+    if (since) {
+        params["since"] = *since;
+    }
+    if (archived) {
+        params["archived"] = true;
+    }
+    return params;
+}
+
+nlohmann::json spool_params(const std::string& id) {
+    return {{"id", id}};
+}
+
+nlohmann::json spool_set_params(const std::optional<std::string>& id, const nlohmann::json& set) {
+    nlohmann::json params = {{"set", set}};
+    // The owner works out used_weight from a remaining or gross weight; a client's copy of
+    // it may already be out of date.
+    if (params["set"].is_object()) {
+        params["set"].erase("used_weight");
+    }
+    if (id) {
+        params["id"] = *id;
+    }
+    return params;
+}
+
+nlohmann::json spool_lane_params(const std::string& lane, const std::optional<std::string>& id) {
+    return {{"lane", lane}, {"id", id ? nlohmann::json(*id) : nlohmann::json(nullptr)}};
+}
+
+nlohmann::json spool_archive_params(const std::string& id, bool archived) {
+    return {{"id", id}, {"archived", archived}};
+}
+
+nlohmann::json export_params(const std::vector<std::string>& ids) {
+    nlohmann::json params = nlohmann::json::object();
+    if (!ids.empty()) {
+        params["ids"] = ids;
+    }
+    return params;
+}
+
+std::optional<lane_tags::SpoolRef> reply_spool_ref(const nlohmann::json& reply) {
+    return read_spool_ref(json_util::find_member(reply, "spool_ref"));
 }
 
 PickPlan plan_pick(const ScanState& state, const std::string& lane) {
@@ -415,7 +558,11 @@ std::optional<ams::TagReading> assigned_tag_reading(const SlotInfo& slot,
     if (!scan || slot.status == SlotStatus::EMPTY) {
         return std::nullopt;
     }
-    if (slot.spoolman_id != scan->spoolman_id.value_or(0)) {
+    const LinkedSpool scanned =
+        scan->spoolman_id
+            ? LinkedSpool::spoolman(*scan->spoolman_id)
+            : LinkedSpool::local(spool_registry::local_id(scan->spool_ref).value_or(0));
+    if (spool_link_of(slot) != scanned) {
         return std::nullopt;
     }
     return tag_reading_from(*scan);

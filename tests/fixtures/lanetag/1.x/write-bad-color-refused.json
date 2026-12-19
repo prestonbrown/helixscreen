@@ -1,0 +1,24 @@
+{
+  "contract": "1.0",
+  "case": "A write whose color is not RRGGBB (or #RGB, RRGGBBAA) is refused and starts no write; a valid color starts one",
+  "status": {
+    "lanetag_klipper": {"contract": "1.0", "pending": false, "state": "connected", "write": null}
+  },
+  "calls": [
+    {
+      "method": "printer.lanetag_klipper.write",
+      "params": {"material": "PLA", "color": "ZZZ"},
+      "error": true
+    },
+    {"advance": 0, "status": {"lanetag_klipper": {"write": null}}},
+    {
+      "method": "printer.lanetag_klipper.write",
+      "params": {"material": "PLA", "color": "#0F0"},
+      "result": {"write": {"state": "waiting"}}
+    }
+  ],
+  "after": {
+    "lanetag_klipper": {"write": {"state": "waiting"}}
+  },
+  "lane_data_written": false
+}

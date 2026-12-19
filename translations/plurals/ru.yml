@@ -84,14 +84,14 @@ translations:
     one: 'Замер... ({} точка)'
     few: 'Замер... ({} точки)'
     many: 'Замер... ({} точек)'
-  'Spoolman: %zu Spools':
-    one: 'Spoolman: %zu катушка'
-    few: 'Spoolman: %zu катушки'
-    many: 'Spoolman: %zu катушек'
-  'Spoolman: %zu/%zu Spools':
-    one: 'Spoolman: %zu/%zu катушка'
-    few: 'Spoolman: %zu/%zu катушки'
-    many: 'Spoolman: %zu/%zu катушек'
+  '%zu Spools':
+    one: '%zu катушка'
+    few: '%zu катушки'
+    many: '%zu катушек'
+  '%zu/%zu Spools':
+    one: '%zu/%zu катушка'
+    few: '%zu/%zu катушки'
+    many: '%zu/%zu катушек'
   'extruders':
     one: 'экструдер'
     few: 'экструдера'
@@ -128,3 +128,11 @@ translations:
     one: '{} слот'
     few: '{} слота'
     many: '{} слотов'
+  '{} local spools are not in Spoolman yet':
+    one: '{} локальная катушка ещё не в Spoolman'
+    few: '{} локальные катушки ещё не в Spoolman'
+    many: '{} локальных катушек ещё не в Spoolman'
+  'Copied {} spools to Spoolman':
+    one: 'В Spoolman скопирована {} катушка'
+    few: 'В Spoolman скопированы {} катушки'
+    many: 'В Spoolman скопировано {} катушек'

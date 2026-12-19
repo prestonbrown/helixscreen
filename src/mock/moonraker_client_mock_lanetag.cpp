@@ -13,6 +13,7 @@
 
 #include <spdlog/spdlog.h>
 
+#include <chrono>
 #include <cstdlib>
 #include <string>
 
@@ -21,8 +22,10 @@ using namespace helix;
 namespace {
 
 constexpr const char* kObject = "lanetag_klipper";
-constexpr const char* kEndpoints[] = {"screen", "assign", "consumed",    "cancel",
-                                      "rescan", "prompt", "create_spool"};
+constexpr const char* kEndpoints[] = {
+    "screen",       "assign",        "consumed",     "cancel",         "rescan", "prompt",
+    "create_spool", "write",         "write_cancel", "spools",         "spool",  "spool_set",
+    "spool_lane",   "spool_archive", "spool_delete", "export_spoolman"};
 
 /// The tag NFC_TEST_SCAN reads, with each parameter given replacing its field.
 nlohmann::json test_tag(const std::string& gcode) {
@@ -38,7 +41,9 @@ nlohmann::json test_tag(const std::string& gcode) {
         {"title", param("TITLE", "Generic PETG")},
         {"material", material},
         {"color", color},
-        {"time", 0.0},
+        // Each read has its own time, so the same tag tapped twice is two scans.
+        {"time", std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch())
+                     .count()},
         {"filament",
          {{"brand", "Generic"},
           {"nozzle_min", 230},
@@ -63,6 +68,17 @@ void MoonrakerClientMock::Impl::init_lanetag_from_env() {
     }
     std::lock_guard<std::mutex> lock(lanetag_mutex_);
     lanetag_.set_pa_override(value == "pa");
+    if (value == "registry") {
+        // The registry stands in for Spoolman: a printer has one tracker.
+        lanetag_.set_registry_mode(helix::mock::LanetagMockProducer::RegistryMode::Active);
+        lanetag_.seed_registry(helix::mock::LanetagMockProducer::demo_registry());
+        mock_spoolman_enabled_ = false;
+    }
+    if (value == "registry-spoolman") {
+        // Spoolman is configured, so the registry is read-only and can be copied into it.
+        lanetag_.set_registry_mode(helix::mock::LanetagMockProducer::RegistryMode::Spoolman);
+        lanetag_.seed_registry(helix::mock::LanetagMockProducer::demo_registry());
+    }
     if (value == "scan") {
         lanetag_.scan(test_tag(""));
     }

@@ -13,6 +13,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -112,24 +113,53 @@ PrinterDiscovery discovery_with(std::vector<std::string> objects) {
     return hw;
 }
 
-/// Whether every key of @p want's lanetag_klipper object has that value in @p have.
-bool holds(const json& have, const json& want) {
-    const auto it = want.find(kObject);
-    if (it == want.end()) {
-        return true;
+/// Whether @p have holds everything @p want states: an object recursively by key (a key
+/// that wants null may be absent), anything else equal.
+bool partial_match(const json& have, const json& want) {
+    if (!want.is_object() || !have.is_object()) {
+        return have == want;
     }
-    for (auto kv = it->begin(); kv != it->end(); ++kv) {
-        if (!have.contains(kv.key()) || have[kv.key()] != kv.value()) {
+    for (auto kv = want.begin(); kv != want.end(); ++kv) {
+        const auto it = have.find(kv.key());
+        if (it == have.end()) {
+            if (!kv.value().is_null()) {
+                return false;
+            }
+            continue;
+        }
+        if (!partial_match(*it, kv.value())) {
             return false;
         }
     }
     return true;
 }
 
-/// Whether every key of @p want has that value in @p have.
-bool has_all(const json& have, const json& want) {
+/// Whether the producer's status holds every key of @p want's lanetag_klipper object.
+bool holds(const json& have, const json& want) {
+    const auto it = want.find(kObject);
+    return it == want.end() || partial_match(have, *it);
+}
+
+/// Whether the registry keys a vector's `registry_after` lists hold: a record by the fields
+/// it names, and a top-level key or a `lanes` entry that wants null is gone.
+bool registry_holds(const json& have, const json& want) {
     for (auto kv = want.begin(); kv != want.end(); ++kv) {
-        if (!have.contains(kv.key()) || have[kv.key()] != kv.value()) {
+        const auto it = have.find(kv.key());
+        if (kv.value().is_null()) {
+            if (it != have.end()) {
+                return false;
+            }
+        } else if (it == have.end()) {
+            return false;
+        } else if (kv.key() == "lanes") {
+            for (auto lane = kv.value().begin(); lane != kv.value().end(); ++lane) {
+                const auto held = it->find(lane.key());
+                const bool want_gone = lane.value().is_null();
+                if (want_gone ? held != it->end() : (held == it->end() || *held != lane.value())) {
+                    return false;
+                }
+            }
+        } else if (!partial_match(*it, kv.value())) {
             return false;
         }
     }
@@ -153,7 +183,7 @@ st::Scan scan_of(json last) {
 TEST_CASE("Spool tags: every contract vector's status frames read as the vector states them",
           "[spool_tags]") {
     const auto vectors = contract_vectors();
-    REQUIRE(vectors.size() >= 13);
+    REQUIRE(vectors.size() >= 29);
     helix::test::SampleChecks samples;
     std::size_t checks = 0;
     for (const auto& v : vectors) {
@@ -369,13 +399,123 @@ TEST_CASE("Spool tags: tag text is cut, cleaned and range-checked before anythin
     }
 }
 
+TEST_CASE("Spool tags: every registry call a contract vector makes is the call it builds",
+          "[spool_tags]") {
+    const st::ScanState s = state_of({{"contract", "1.1"}});
+    helix::test::SampleChecks samples;
+    std::map<std::string, std::size_t> seen;
+    const auto id_of = [](const json& p) { return p["id"].get<std::string>(); };
+    for (const auto& v : contract_vectors()) {
+        for (const auto& call : v.body["calls"]) {
+            if (!call.contains("method")) {
+                continue;
+            }
+            const std::string m = call["method"].get<std::string>();
+            const json& p = call["params"];
+            json built;
+            if (m == st::method(s, st::Call::Spools)) {
+                built = st::spools_params(
+                    p.contains("since") ? std::optional<int>(p["since"].get<int>()) : std::nullopt,
+                    p.value("archived", false));
+            } else if (m == st::method(s, st::Call::Spool)) {
+                built = st::spool_params(id_of(p));
+            } else if (m == st::method(s, st::Call::SpoolSet)) {
+                built = st::spool_set_params(
+                    p.contains("id") ? std::optional(id_of(p)) : std::nullopt, p["set"]);
+            } else if (m == st::method(s, st::Call::SpoolLane)) {
+                built = st::spool_lane_params(p["lane"].get<std::string>(),
+                                              p["id"].is_null() ? std::nullopt
+                                                                : std::optional(id_of(p)));
+            } else if (m == st::method(s, st::Call::SpoolArchive)) {
+                built = st::spool_archive_params(id_of(p), p["archived"].get<bool>());
+            } else if (m == st::method(s, st::Call::SpoolDelete)) {
+                built = st::spool_params(id_of(p));
+            } else if (m == st::method(s, st::Call::CreateSpool)) {
+                built = st::create_spool_params(p.value("uid", ""));
+            } else {
+                continue;
+            }
+            // A set a vector sends with `used_weight` is a case this build never builds.
+            if (call.contains("error") && p.contains("set") && p["set"].contains("used_weight")) {
+                continue;
+            }
+            SAMPLE_CHECK(samples, built == p, v.name + " " + m);
+            ++seen[m];
+        }
+    }
+    for (const auto* name : {"spools", "spool", "spool_set", "spool_lane", "spool_archive",
+                             "spool_delete", "create_spool"}) {
+        CHECK(seen["printer.lanetag_klipper." + std::string(name)] >= 1);
+    }
+    std::size_t built = 0;
+    for (const auto& entry : seen) {
+        built += entry.second;
+    }
+    samples.done(built);
+
+    CHECK(st::method(s, st::Call::ExportSpoolman) == "printer.lanetag_klipper.export_spoolman");
+    CHECK(st::export_params({}) == json::object());
+    CHECK(st::export_params({"3", "5"}) == json{{"ids", {"3", "5"}}});
+    CHECK(st::spools_params(std::nullopt, false) == json::object());
+    CHECK(st::spools_params(0, true) == json{{"since", 0}, {"archived", true}});
+    SECTION("a weight edit never carries used_weight") {
+        const json set = {{"remaining_weight", 640}, {"used_weight", 3}, {"comment", "x"}};
+        CHECK(st::spool_set_params("3", set) ==
+              json{{"id", "3"}, {"set", {{"remaining_weight", 640}, {"comment", "x"}}}});
+        CHECK(st::spool_set_params(std::nullopt, json{{"comment", "x"}}) ==
+              json{{"set", {{"comment", "x"}}}});
+    }
+}
+
+TEST_CASE("Spool tags: the registry state, its revision and a tag's spool ref read as stated",
+          "[spool_tags]") {
+    const auto registry_of = [](json fields) { return state_of(std::move(fields)).registry; };
+    CHECK(registry_of({{"contract", "1.1"}}) == st::RegistryState::Off);
+    CHECK(registry_of({{"registry", "off"}}) == st::RegistryState::Off);
+    CHECK(registry_of({{"registry", "active"}}) == st::RegistryState::Active);
+    CHECK(registry_of({{"registry", "spoolman"}}) == st::RegistryState::Spoolman);
+    CHECK(registry_of({{"registry", "other_owner"}}) == st::RegistryState::OtherOwner);
+    CHECK(registry_of({{"registry", "unavailable"}}) == st::RegistryState::Unavailable);
+    // A state a later contract adds, or a value of the wrong type, never reads as active.
+    CHECK(registry_of({{"registry", "shared"}}) == st::RegistryState::Unavailable);
+    CHECK(registry_of({{"registry", true}}) == st::RegistryState::Unavailable);
+
+    st::ScanState s = state_of({{"registry", "active"}, {"registry_revision", 7}});
+    CHECK(s.registry_revision == 7);
+    st::apply(s, json{{kObject, {{"registry_revision", nullptr}}}});
+    CHECK_FALSE(s.registry_revision);
+    CHECK(s.registry == st::RegistryState::Active);
+    const st::ScanState negative = state_of({{"registry_revision", -1}});
+    CHECK_FALSE(negative.registry_revision);
+
+    SECTION("the spool a tag is linked to") {
+        CHECK(scan_of({{"spool_ref", {{"tracker", "local"}, {"id", "4"}}}}).spool_ref ==
+              helix::lane_tags::SpoolRef{"local", "4"});
+        CHECK_FALSE(scan_of({{"spool_ref", nullptr}}).spool_ref);
+        CHECK_FALSE(scan_of({{"uid", "04A1"}}).spool_ref);
+        CHECK_FALSE(scan_of({{"spool_ref", {{"tracker", "local"}, {"id", ""}}}}).spool_ref);
+        CHECK_FALSE(scan_of({{"spool_ref", {{"tracker", "Loc al"}, {"id", "4"}}}}).spool_ref);
+        CHECK_FALSE(scan_of({{"spool_ref", {{"tracker", "local"}, {"id", 4}}}}).spool_ref);
+        CHECK_FALSE(scan_of({{"spool_ref", {{"tracker", "local"}, {"id", "4\n"}}}}).spool_ref);
+    }
+}
+
 TEST_CASE("Spool tags: the mock producer answers every contract vector as lanetag-klipper does",
           "[spool_tags]") {
     helix::test::SampleChecks samples;
     std::size_t checks = 0;
+    std::size_t registry_cases = 0;
     for (const auto& v : contract_vectors()) {
         helix::mock::LanetagMockProducer producer;
         producer.seed(v.body["status"][kObject]);
+        const bool registry_case = v.body.contains("registry_before");
+        if (registry_case) {
+            producer.seed_registry(v.body["registry_before"]);
+            ++registry_cases;
+        }
+        if (v.body.contains("scan") && !v.body["scan"].is_null()) {
+            producer.scan(v.body["scan"]);
+        }
         for (const auto& call : v.body["calls"]) {
             if (call.contains("advance")) {
                 producer.advance(call["advance"].get<double>());
@@ -387,11 +527,15 @@ TEST_CASE("Spool tags: the mock producer answers every contract vector as laneta
                 continue;
             }
             const std::string method = call["method"].get<std::string>();
+            const json before = producer.registry();
             const auto reply = producer.call(method.substr(method.rfind('.') + 1), call["params"]);
             if (call.contains("error")) {
                 SAMPLE_CHECK(samples, !reply.ok, v.name + " refuses " + call["params"].dump());
+                SAMPLE_CHECK(samples, producer.registry() == before,
+                             v.name + " leaves the registry alone for " + call["params"].dump());
+                ++checks;
             } else {
-                SAMPLE_CHECK(samples, (reply.ok && has_all(reply.result, call["result"])),
+                SAMPLE_CHECK(samples, (reply.ok && partial_match(reply.result, call["result"])),
                              v.name + " " + call["params"].dump() + " -> " + reply.result.dump());
             }
             ++checks;
@@ -401,6 +545,45 @@ TEST_CASE("Spool tags: the mock producer answers every contract vector as laneta
                      producer.lane_data_written() == v.body["lane_data_written"].get<bool>(),
                      v.name + " lane_data");
         checks += 2;
+        if (registry_case) {
+            SAMPLE_CHECK(samples, registry_holds(producer.registry(), v.body["registry_after"]),
+                         v.name + " registry after: " + producer.registry().dump());
+            ++checks;
+        }
     }
+    CHECK(registry_cases >= 12);
     samples.done(checks);
+}
+
+TEST_CASE("Spool tags: the registry's copy to Spoolman reads as stated, its text cleaned",
+          "[spool_tags]") {
+    using Phase = st::RegistryExport::Phase;
+    const auto export_of = [](json v) {
+        return state_of({{"contract", "1.1"}, {"registry_export", std::move(v)}}).registry_export;
+    };
+    CHECK_FALSE(export_of(nullptr));
+
+    const auto running = export_of({{"state", "running"}, {"done", 2}, {"total", 5}});
+    REQUIRE(running);
+    CHECK(running->phase == Phase::Running);
+    CHECK(running->done == 2);
+    CHECK(running->total == 5);
+
+    // Done never counts past the total, and a count that is no number reads as 0.
+    const auto skewed = export_of({{"state", "running"}, {"done", 9}, {"total", 5}});
+    CHECK(skewed->done == 5);
+    const auto strange = export_of({{"state", "done"}, {"done", "many"}, {"total", -3}});
+    CHECK(strange->done == 0);
+    CHECK(strange->total == 0);
+
+    const auto failed = export_of(
+        {{"state", "failed"}, {"done", 1}, {"total", 3}, {"message", "Spoolman said\nno"}});
+    REQUIRE(failed);
+    CHECK(failed->phase == Phase::Failed);
+    CHECK(failed->message == "Spoolman saidno");
+
+    // A state this build does not know is no export at all.
+    CHECK_FALSE(export_of({{"state", "paused"}}));
+    CHECK_FALSE(export_of({{"done", 1}}));
+    CHECK_FALSE(export_of("running"));
 }

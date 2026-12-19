@@ -1492,14 +1492,16 @@ HELIX_MOCK_AMS=none HELIX_MOCK_FF_VDS=1 ./build/bin/helix-screen --test
 
 ### `HELIX_MOCK_LANETAG`
 
-lanetag-klipper's screen contract (contract 1.0): the `lanetag_klipper` status object, the
-`printer.lanetag_klipper.*` endpoints a screen calls (`screen`, `assign`, `consumed`, `cancel`,
-`rescan`, `prompt`, `create_spool`) and the per-client screen lease, on the simulation clock.
-It offers a pending scan to four slots, `lane1` to `lane4`.
+lanetag-klipper's screen contract (contract 1.0, and 1.1 under `registry`): the
+`lanetag_klipper` status object, the `printer.lanetag_klipper.*` endpoints a screen calls
+(`screen`, `assign`, `consumed`, `cancel`, `rescan`, `prompt`, `create_spool`, `write`,
+`write_cancel`) and the per-client screen lease, on the simulation clock. It offers a pending
+scan to four slots, `lane1` to `lane4`. The registry endpoints (`spools`, `spool`, `spool_set`,
+`spool_lane`, `spool_archive`, `spool_delete`, `export_spoolman`) answer only under `registry`.
 
 | Property | Value |
 |----------|-------|
-| **Values** | `1` on; `pa` also publishes `pa_override: true`; `scan` starts with a tag waiting for a slot |
+| **Values** | `1` on; `pa` also publishes `pa_override: true`; `scan` starts with a tag waiting for a slot; `registry` serves the local spool registry (`registry: active`) with six spools and the mock Spoolman off; `registry-spoolman` serves them read-only (`registry: spoolman`) beside the mock Spoolman |
 | **Default** | Unset: no `lanetag_klipper` object, and the endpoints answer "Method not found" |
 | **File** | `src/mock/moonraker_client_mock_lanetag.cpp`, the producer in `src/mock/lanetag_mock_producer.cpp` |
 
@@ -1510,6 +1512,15 @@ a tag (a generic PETG by default) and offers it. The contract vectors in
 ```bash
 HELIX_MOCK_LANETAG=scan ./build/bin/helix-screen --test
 ```
+
+`HELIX_MOCK_LANETAG=registry` seeds six spools: Polymaker PolyTerra PLA in `lane1` and Prusament PETG in
+`lane2`, an eSun PLA+ with a tag, a Sunlu multi-color silk, an Overture TPU with 22 g left and an
+archived Bambu Lab PLA. `HELIX_MOCK_LANETAG=registry-spoolman` seeds the same six spools with
+`registry: spoolman` and the mock Spoolman on, so the Spoolman settings screen offers "Copy local
+spools to Spoolman"; `export_spoolman` then copies one spool a second, each copied spool is
+archived with an `exported` ref, and lanes holding it follow. Under `registry` the mock reports no Spoolman (`server.info`, `server.spoolman.*`), because a
+printer has one tracker. `NFC_TEST_SCAN` then offers a tag that has no spool, and `create_spool`
+makes one. Edits are held in memory only.
 
 ### `HELIX_MOCK_DRYER`
 

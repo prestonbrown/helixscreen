@@ -63,8 +63,12 @@
   <translation tag="%s uses %s, which has filament but no material set. A calibration this print runs needs it." ko="%s에 사용되는 %s에 필라멘트는 있지만 재질이 설정되지 않았습니다. 이번 출력의 보정 과정에 재질 정보가 필요합니다."/>
   <translation tag="%s: %.0fg of %.0fg needed" ko="%s: 필요량 %.0fg 중 %.0fg"/>
   <translation tag="%u layers" ko="%u 레이어"/>
+  <translation tag="%zu Spool" ko="스풀 %zu개"/>
+  <translation tag="%zu Spools" ko="스풀 %zu개"/>
   <translation tag="%zu events queued" ko="이벤트 %zu개 대기 중"/>
   <translation tag="%zu plugins failed to load" ko="플러그인 %zu개 로드 실패"/>
+  <translation tag="%zu/%zu Spool" ko="스풀 %zu/%zu개"/>
+  <translation tag="%zu/%zu Spools" ko="스풀 %zu/%zu개"/>
   <translation tag="&apos;{}&apos; already exists. Replace the stored mesh?" ko="&apos;{}&apos;이(가) 이미 존재합니다. 저장된 메시를 덮어쓸까요?"/>
   <translation tag="&apos;{}&apos; and &apos;{}&apos; already exist. Replace the stored meshes?" ko="&apos;{}&apos; 및 &apos;{}&apos;이(가) 이미 존재합니다. 저장된 메시를 덮어쓸까요?"/>
   <translation tag="(Auto: {})" ko="(자동: {})"/>
@@ -109,6 +113,7 @@
   <translation tag="1 hour ago" ko="1시간 전"/>
   <translation tag="1 layer" ko="1 레이어"/>
   <translation tag="1 line in helixscreen.env was ignored" ko="helixscreen.env의 1줄이 무시되었습니다"/>
+  <translation tag="1 local spool is not in Spoolman yet" ko="로컬 스풀 1개가 아직 Spoolman에 없습니다"/>
   <translation tag="1 min" ko="1분"/>
   <translation tag="1 min ago" ko="1분 전"/>
   <translation tag="1 minute" ko="1분"/>
@@ -268,6 +273,8 @@
   <translation tag="A sheet of printer paper" ko="프린터 용지 한 장"/>
   <translation tag="A shell on the machine running this screen" ko="이 화면이 실행 중인 기기의 셸"/>
   <translation tag="A spool may be tangled or the drive gear is jammed" ko="스풀이 엉켰거나 드라이브 기어가 걸렸을 수 있습니다"/>
+  <translation tag="A spool needs a color." ko="스풀에는 색상이 필요합니다."/>
+  <translation tag="A spool needs a material." ko="스풀에는 소재가 필요합니다."/>
   <translation tag="A spool&apos;s own price in Spoolman is used when it has one. These prices cover every other spool." ko="Spoolman에 자체 가격이 등록된 스풀은 해당 가격을 사용합니다. 이 가격은 그 외 모든 스풀에 적용됩니다."/>
   <translation tag="A steady hum at {:.0f} Hz sits on the belts&apos; note (a fan?). Turn fans off for the clearest reading." ko="벨트 진동수 대역에 {:.0f} Hz의 일정한 윙윙거리는 소음(팬 소음 등)이 감지됩니다. 가장 정확한 측정을 위해 팬을 끄세요."/>
   <translation tag="A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen." ko="여러 필라멘트를 툴헤드로 공급하는 시스템으로 슬롯 수와 함께 표시됩니다. 필라멘트 시스템 화면에서 슬롯을 관리하세요."/>
@@ -1343,17 +1350,22 @@
   <translation tag="Cooling the nozzle to standby while you check the print" ko="출력물을 확인하는 동안 노즐을 대기 온도로 냉각 중"/>
   <translation tag="Cooling without a fan; this takes longer." ko="팬 없이 냉각 중입니다. 시간이 더 오래 걸립니다."/>
   <translation tag="Cooling {}..." ko="{} 냉각 중..."/>
+  <translation tag="Copied 1 spool to Spoolman" ko="스풀 1개를 Spoolman에 복사했습니다"/>
   <translation tag="Copied to clipboard!" ko="클립보드에 복사되었습니다!"/>
+  <translation tag="Copied {} spools to Spoolman" ko="스풀 {}개를 Spoolman에 복사했습니다"/>
   <translation tag="Copy" ko="복사"/>
   <translation tag="Copy Command" ko="명령 복사"/>
   <translation tag="Copy Layout From Printer?" ko="프린터에서 레이아웃을 복사할까요?"/>
   <translation tag="Copy failed - use SSH manually" ko="복사 실패 - SSH를 수동으로 사용하세요"/>
   <translation tag="Copy it into this filament&apos;s slicer profile. The printer keeps nothing." ko="이 필라멘트의 슬라이서 프로필에 복사해 넣으세요. 프린터에는 저장되지 않습니다."/>
   <translation tag="Copy layout from printer" ko="프린터에서 레이아웃 복사"/>
+  <translation tag="Copy local spools to Spoolman" ko="로컬 스풀을 Spoolman에 복사"/>
+  <translation tag="Copy local spools?" ko="로컬 스풀을 복사할까요?"/>
   <translation tag="Copy the pin name from the board&apos;s sample configuration, then restart Klipper." ko="보드의 샘플 구성에서 핀 이름을 복사한 후 Klipper를 재시작하세요."/>
   <translation tag="Copying from USB" ko="USB에서 복사 중"/>
   <translation tag="Copying from USB stopped responding" ko="USB에서 복사하는 중 응답이 중지됨"/>
   <translation tag="Copying from USB..." ko="USB에서 복사 중..."/>
+  <translation tag="Copying {} of {}" ko="{}/{} 복사 중"/>
   <translation tag="Corner roundness" ko="모서리 둥글기"/>
   <translation tag="Corners differ by {} mm" ko="모서리 높이 차이 {} mm"/>
   <translation tag="Correct and Reprint" ko="수정 후 재출력"/>
@@ -1414,6 +1426,9 @@
   <translation tag="Could not turn the heaters off" ko="히터를 끌 수 없습니다"/>
   <translation tag="Could not update filaments" ko="필라멘트를 업데이트할 수 없습니다"/>
   <translation tag="Could not verify Spoolman status. Moonraker may still be restarting." ko="Spoolman 상태를 확인할 수 없습니다. Moonraker가 아직 재시작 중일 수 있습니다."/>
+  <translation tag="Couldn&apos;t add the spool." ko="스풀을 추가하지 못했습니다."/>
+  <translation tag="Couldn&apos;t add the spool. Nothing changed on this printer." ko="스풀을 추가하지 못했습니다. 이 프린터에는 변경된 것이 없습니다."/>
+  <translation tag="Couldn&apos;t archive the spool" ko="스풀을 보관 처리하지 못했습니다"/>
   <translation tag="Couldn&apos;t archive the spool in Spoolman" ko="Spoolman에서 스풀을 보관 처리할 수 없습니다"/>
   <translation tag="Couldn&apos;t assign the tool" ko="툴을 할당할 수 없습니다"/>
   <translation tag="Couldn&apos;t clear the printer&apos;s gate map" ko="프린터의 게이트 맵을 지울 수 없습니다"/>
@@ -1423,8 +1438,10 @@
   <translation tag="Couldn&apos;t reach the release server, so v%s can&apos;t be verified or installed here." ko="릴리스 서버에 연결할 수 없어 여기에서 v%s 버전을 확인하거나 설치할 수 없습니다."/>
   <translation tag="Couldn&apos;t save the material name" ko="재질 이름을 저장할 수 없습니다"/>
   <translation tag="Couldn&apos;t save the printer&apos;s gate map" ko="프린터의 게이트 맵을 저장할 수 없습니다"/>
+  <translation tag="Couldn&apos;t save the spool. Nothing changed on this printer." ko="스풀을 저장하지 못했습니다. 이 프린터에는 변경된 것이 없습니다."/>
   <translation tag="Couldn&apos;t save to Spoolman. Nothing changed on this printer." ko="Spoolman에 저장할 수 없습니다. 이 프린터에는 변경된 내용이 없습니다."/>
   <translation tag="Couldn&apos;t set the backup" ko="백업을 설정할 수 없습니다"/>
+  <translation tag="Couldn&apos;t start the copy to Spoolman" ko="Spoolman으로 복사를 시작하지 못했습니다"/>
   <translation tag="Country: {}" ko="국가: {}"/>
   <translation tag="Cover open" ko="커버 열림"/>
   <translation tag="Crash Report" ko="오류 보고서"/>
@@ -1817,6 +1834,7 @@
   <translation tag="Every browser needs a new code to control this screen" ko="각 브라우저는 이 화면을 제어하기 위해 새 코드가 필요합니다"/>
   <translation tag="Every browser that can control this screen will need the new pairing code." ko="이 화면을 제어할 수 있는 모든 브라우저에 새 페어링 코드가 필요합니다."/>
   <translation tag="Every extruder&apos;s temperature at once" ko="모든 익스트루더 온도를 한 번에 확인"/>
+  <translation tag="Every local spool is added to Spoolman, and lanes that hold one switch to its Spoolman spool. Each local spool is archived once it is copied." ko="모든 로컬 스풀이 Spoolman에 추가되고, 로컬 스풀이 있는 레인은 해당 Spoolman 스풀로 바뀝니다. 복사된 로컬 스풀은 보관 처리됩니다."/>
   <translation tag="Every object is set to skip, so there is nothing to print" ko="모든 오브젝트가 건너뛰기로 설정되어 출력할 항목이 없습니다"/>
   <translation tag="Every screen and setting explained" ko="모든 화면 및 설정 안내"/>
   <translation tag="Every tool is picked up and parked in turn. The head ends empty. This takes a few minutes." ko="모든 툴을 차례로 픽업한 후 파킹합니다. 완료 후 헤드는 비어 있게 되며 몇 분 정도 소요됩니다."/>
@@ -2068,6 +2086,7 @@
   <translation tag="Filament Sensor" ko="필라멘트 센서"/>
   <translation tag="Filament Sensors" ko="필라멘트 센서"/>
   <translation tag="Filament System Error" ko="필라멘트 시스템 오류"/>
+  <translation tag="Filament Tracking" ko="필라멘트 추적"/>
   <translation tag="Filament Used" ko="사용된 필라멘트"/>
   <translation tag="Filament already exists" ko="필라멘트가 이미 존재합니다"/>
   <translation tag="Filament buffer failure during feed" ko="공급 중 필라멘트 버퍼 오류 발생"/>
@@ -2723,6 +2742,7 @@
   <translation tag="It runs on its own" ko="자동으로 실행됩니다"/>
   <translation tag="It saves the result and restarts Klipper when it finishes." ko="완료되면 결과를 저장하고 Klipper를 재시작합니다."/>
   <translation tag="It starts with your {} macro." ko="{} 매크로로 시작합니다."/>
+  <translation tag="It will be hidden from this list." ko="이 목록에서 숨겨집니다."/>
   <translation tag="It&apos;s a new spool" ko="새 스풀입니다"/>
   <translation tag="It&apos;s a tool" ko="툴입니다"/>
   <translation tag="Its filament is a different color." ko="필라멘트 색상이 다릅니다."/>
@@ -2840,6 +2860,7 @@
   <translation tag="LOAD CELLS" ko="로드셀"/>
   <translation tag="LOADED" ko="로드됨"/>
   <translation tag="LOADING HEALTH" ko="로드 상태"/>
+  <translation tag="LOCAL SPOOLS" ko="로컬 스풀"/>
   <translation tag="LOCKED" ko="잠김"/>
   <translation tag="LOT-2024-001" ko="LOT-2024-001"/>
   <translation tag="LOUD" ko="시끄러움"/>
@@ -3258,7 +3279,7 @@
   <translation tag="Moonraker has no G-code folder." ko="Moonraker에 G-code 폴더가 없습니다."/>
   <translation tag="Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it." ko="이 프린터에서 Moonraker가 중지되었으며 HelixScreen에서 재시작할 방법이 없습니다. 프린터 전원을 껐다가 다시 켜서 재시작하세요."/>
   <translation tag="Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect." ko="이 프린터에서 Moonraker가 중지되어 HelixScreen이 Klipper에 연결할 수 없습니다. 다시 연결하려면 재시작하세요."/>
-  <translation tag="Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Spoolman screen." ko="Moonraker가 스풀과 필라멘트 잔량을 추적하는 Spoolman에 연결되어 있습니다. Spoolman 화면에서 목록을 확인하세요."/>
+  <translation tag="Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Filament Tracking screen." ko="Moonraker가 스풀과 필라멘트 잔량을 추적하는 Spoolman에 연결되어 있습니다. 필라멘트 추적 화면에서 목록을 확인하세요."/>
   <translation tag="Moonraker is not responding at {}. It runs on this printer, so check that the Klipper and Moonraker services started." ko="{}에서 Moonraker가 응답하지 않습니다. 이 프린터에서 실행되는 서비스이므로 Klipper 및 Moonraker 서비스가 시작되었는지 확인하세요."/>
   <translation tag="Moonraker isn&apos;t running on {}. Restart it on that machine, or turn the printer off and on again." ko="{}에서 Moonraker가 실행 중이 아닙니다. 해당 기기에서 재시작하거나 프린터 전원을 껐다가 다시 켜세요."/>
   <translation tag="Moonraker keeps a queue of prints to run one after another. View it in the job queue." ko="Moonraker는 순차적으로 실행할 출력 대기열을 관리합니다. 작업 대기열에서 확인하세요."/>
@@ -5069,6 +5090,7 @@
   <translation tag="Spool created successfully" ko="스풀이 생성되었습니다"/>
   <translation tag="Spool deleted" ko="스풀 삭제됨"/>
   <translation tag="Spool detected: {}" ko="스풀 감지됨: {}"/>
+  <translation tag="Spool is empty, archive it" ko="스풀이 비었습니다. 보관 처리"/>
   <translation tag="Spool is empty, archive it in Spoolman" ko="스풀이 비었습니다. Spoolman에서 보관 처리하세요"/>
   <translation tag="Spool menu" ko="스풀 메뉴"/>
   <translation tag="Spool motor" ko="스풀 모터"/>
@@ -5099,10 +5121,6 @@
   <translation tag="Spoolman support is off in Happy Hare" ko="Happy Hare에서 Spoolman 지원이 꺼져 있습니다"/>
   <translation tag="Spoolman unavailable — filament weights may be stale" ko="Spoolman을 사용할 수 없음 — 필라멘트 무게 정보가 최신 상태가 아닐 수 있습니다"/>
   <translation tag="Spoolman was not configured." ko="Spoolman이 구성되지 않았습니다."/>
-  <translation tag="Spoolman: %zu Spool" ko="Spoolman: 스풀 %zu개"/>
-  <translation tag="Spoolman: %zu Spools" ko="Spoolman: 스풀 %zu개"/>
-  <translation tag="Spoolman: %zu/%zu Spool" ko="Spoolman: 스풀 %zu/%zu개"/>
-  <translation tag="Spoolman: %zu/%zu Spools" ko="Spoolman: 스풀 %zu/%zu개"/>
   <translation tag="SpoolmanDB search failed" ko="SpoolmanDB 검색 실패"/>
   <translation tag="Spools" ko="스풀"/>
   <translation tag="Spools Used on This Printer" ko="이 프린터에서 사용된 스풀"/>
@@ -5397,6 +5415,7 @@
   <translation tag="That setting cannot be changed while a print is running" ko="출력이 진행 중인 동안에는 해당 설정을 변경할 수 없습니다"/>
   <translation tag="That size is already set" ko="해당 크기가 이미 설정되어 있습니다"/>
   <translation tag="That slot cannot stand in for this one" ko="해당 슬롯은 이 슬롯을 대체할 수 없습니다"/>
+  <translation tag="That spool is no longer in the registry." ko="그 스풀은 더 이상 레지스트리에 없습니다."/>
   <translation tag="That tool is already loaded" ko="해당 툴이 이미 로드되어 있습니다"/>
   <translation tag="That toolhead can no longer take over the print" ko="해당 툴헤드는 더 이상 출력을 이어받을 수 없습니다"/>
   <translation tag="That turn didn&apos;t register yet. Loosen {0} a little more." ko="조절량이 아직 감지되지 않았습니다. {0}을(를) 조금 더 푸세요."/>
@@ -5489,6 +5508,8 @@
   <translation tag="The controller board could not keep up with the step rate it was asked for, usually because high microsteps meet a high speed, or the host stalled." ko="컨트롤러 보드가 요청된 스텝 속도를 처리하지 못했습니다. 주로 높은 마이크로스텝과 고속 이동이 겹치거나 호스트가 일시 정지된 것이 원인입니다."/>
   <translation tag="The controller boards Klipper runs on. See their load in the system settings." ko="Klipper가 실행되는 컨트롤러 보드입니다. 시스템 설정에서 부하 상태를 확인할 수 있습니다."/>
   <translation tag="The cooling strokes run in the blue band. It belongs inside the heatsink." ko="냉각 스트로크는 파란색 구간에서 실행되며 방열판 내부 영역에 해당합니다."/>
+  <translation tag="The copy did not finish" ko="복사가 끝나지 않았습니다"/>
+  <translation tag="The copy did not finish: {}" ko="복사가 끝나지 않았습니다: {}"/>
   <translation tag="The corners, from above and the side. Measure up from the plate." ko="위쪽과 측면에서 본 모서리 형태입니다. 플레이트 바닥에서부터 높이를 측정하세요."/>
   <translation tag="The curve draws in as the axis sweeps" ko="축이 스윕하는 동안 응답 곡선이 실시간으로 그려집니다"/>
   <translation tag="The cutter blade didn&apos;t return — check for filament wrapped around the cutting mechanism" ko="커터 날이 원래 위치로 복귀하지 않았습니다 — 절단 장치 주변에 필라멘트가 감겨 있는지 확인하세요"/>
@@ -5900,6 +5921,7 @@
   <translation tag="This display is too slow to listen to belts live: one pluck takes {:.0f} ms here, and it has {:.0f} ms." ko="이 디스플레이의 처리 속도가 느려 실시간 벨트 측정을 수행할 수 없습니다: 한 번 튕김 처리에 {:.0f} ms가 필요하지만 {:.0f} ms만 허용됩니다."/>
   <translation tag="This doesn&apos;t match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?" ko="연결된 Spoolman 스풀 정보와 일치하지 않습니다. 새 스풀로 추가할까요, 아니면 연결된 스풀 정보를 현재 내용으로 업데이트할까요?"/>
   <translation tag="This doesn&apos;t match the linked Spoolman spool. Update it in Spoolman, or unlink and keep it on this slot?" ko="연결된 Spoolman 스풀 정보와 일치하지 않습니다. Spoolman에서 업데이트할까요, 아니면 연결을 해제하고 이 슬롯에만 유지할까요?"/>
+  <translation tag="This doesn&apos;t match the linked spool. Update it, or unlink and keep it on this slot?" ko="연결된 스풀과 일치하지 않습니다. 업데이트할까요, 아니면 연결을 해제하고 이 슬롯에만 유지할까요?"/>
   <translation tag="This dryer cannot change a running cycle. It stops, then starts again at {} for {} h." ko="이 건조기는 실행 중인 주기를 바로 변경할 수 없습니다. 현재 주기를 중지한 뒤 {} 온도에서 {}시간 동안 다시 시작합니다."/>
   <translation tag="This dryer cannot run while filament from the unit is loaded" ko="유닛의 필라멘트가 로드된 상태에서는 이 건조기를 실행할 수 없습니다"/>
   <translation tag="This extruder runs the nonlinear model, so the tower sweeps its linear advance, not a classic K." ko="이 익스트루더는 비선형 모델을 사용하므로 테스트 타워가 일반 K 값 대신 선형 어드밴스 값을 스윕합니다."/>
@@ -6342,6 +6364,7 @@
   <translation tag="Update in Spoolman" ko="Spoolman에서 업데이트"/>
   <translation tag="Update installed!" ko="업데이트가 설치되었습니다!"/>
   <translation tag="Update printer software and firmware" ko="프린터 소프트웨어 및 펌웨어 업데이트"/>
+  <translation tag="Update spool" ko="스풀 업데이트"/>
   <translation tag="Update the HelixPrint plugin to 1.5.0 to hide old PRINT_START calls." ko="기존 PRINT_START 호출을 숨기려면 HelixPrint 플러그인을 1.5.0 버전으로 업데이트하세요."/>
   <translation tag="Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}." ko="INDX 히터 모델도 함께 업데이트할까요? 현재 {0}에 {1}이(가) 장착되어 있습니다: 밀도 {2:.2f}, 열용량 {3:.2f}."/>
   <translation tag="Update the helper macros to save per material." ko="재질별로 저장하려면 보조 매크로를 업데이트하세요."/>
@@ -7059,6 +7082,7 @@
   <translation tag="{} lines in helixscreen.env were ignored" ko="helixscreen.env의 {}줄이 무시되었습니다"/>
   <translation tag="{} linked to Spoolman spool #{} from its tag" ko="태그 정보를 통해 {0}이(가) Spoolman 스풀 #{1}에 연결되었습니다"/>
   <translation tag="{} loads" ko="로드 {}회"/>
+  <translation tag="{} local spools are not in Spoolman yet" ko="로컬 스풀 {}개가 아직 Spoolman에 없습니다"/>
   <translation tag="{} m" ko="{}분"/>
   <translation tag="{} macro not configured" ko="{} 매크로가 구성되지 않음"/>
   <translation tag="{} maintenance tasks are due" ko="유지보수 작업 {}건의 정비가 필요합니다"/>

@@ -701,6 +701,7 @@ void AmsState::sync_from_backend() {
     sync_tool_routing(backend, info);
 
     sync_lanes_emptied(backend, info);
+    report_dropped_local_links(*backend);
 
     hand_bypass_record_to_holder();
     run_legacy_spool_import();
@@ -1144,6 +1145,25 @@ bool klippy_reads_ready(int klippy_state) {
 }
 
 } // namespace
+
+void AmsState::set_lane_edit_listener(LaneEditListener listener) {
+    assert_main_thread();
+    lane_edit_listener_ = std::move(listener);
+}
+
+void AmsState::report_dropped_local_links(AmsBackend& backend) {
+    for (const auto& [slot_index, spool_id] : backend.take_dropped_local_links()) {
+        if (!lane_edit_listener_) {
+            continue;
+        }
+        const SlotInfo after = backend.get_slot_info(slot_index);
+        SlotInfo before = after;
+        set_spool_link(before, LinkedSpool::local(spool_id));
+        if (spool_link_of(before) != spool_link_of(after)) {
+            lane_edit_listener_(slot_index, before, after, SlotEditOrigin::Automatic);
+        }
+    }
+}
 
 void AmsState::sync_lanes_emptied(AmsBackend* backend, const AmsSystemInfo& info) {
     if (!backend->lane_record_is_only_identity()) {
@@ -2717,6 +2737,11 @@ bool AmsState::external_spool_feeds() const {
 AmsError AmsState::commit_slot_edit(int slot_index, const SlotInfo& original, const SlotInfo& info,
                                     SlotEditOrigin origin) {
     AmsError err = commit_slot_edit_unrecorded(slot_index, original, info);
+    // Before the result is kept: the listener may take the spool off another lane, which
+    // commits an edit of its own.
+    if (lane_edit_listener_ && (err.success() || err.partially_applied)) {
+        lane_edit_listener_(slot_index, original, info, origin);
+    }
     last_slot_edit_ = std::make_pair(slot_index, err);
     // A spool the user links while a tag is seated says which spool carries it.
     if (origin == SlotEditOrigin::User && tag_pairings_ && info.spoolman_id > 0 &&
@@ -2829,6 +2854,7 @@ void AmsState::sync_tag_spool_link(AmsBackend& backend, int slot_index, const Sl
         sighting.tag_spool_id = paired;
     }
     sighting.lane_spoolman_id = slot.spoolman_id;
+    sighting.lane_holds_local = spool_link_of(slot).local_spool_id > 0;
     const std::optional<int> want = tag_link_tracker_.observe(slot_index, sighting);
     if (!want) {
         return;

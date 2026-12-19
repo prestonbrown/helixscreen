@@ -3624,6 +3624,7 @@ void AmsBackendAfc::forget_lane_spool_locked(int slot_index, const std::string& 
     // whoever declared it, goes, and the lane shows what AFC reports.
     spdlog::info("[AMS AFC] Lane {} (slot {}): remember_spool off, forgetting the ejected spool",
                  lane_name, slot_index);
+    note_local_link_dropped_locked(slot_index);
     helix::ams::clear_persisted_override(override_store_.get(), overrides_, slot_index,
                                          backend_log_tag());
     helix::ams::reset_lane_to_machine_readings(lane_id(slot_index));

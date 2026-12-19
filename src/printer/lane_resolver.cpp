@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "lane_resolver.h"
 
+#include "lane_translation.h"
+
 #include <array>
 
 namespace helix::ams {
@@ -36,6 +38,8 @@ void lay_identity(const Observation& obs, ResolvedLane& out) {
         out.product_name = *obs.product_name;
     if (obs.spoolman_id.has_value())
         out.spoolman_id = *obs.spoolman_id;
+    if (obs.local_spool_id.has_value())
+        out.local_spool_id = *obs.local_spool_id;
     if (obs.spoolman_filament_id.has_value())
         out.spoolman_filament_id = *obs.spoolman_filament_id;
     if (obs.spoolman_vendor_id.has_value())
@@ -77,14 +81,30 @@ void lay_weights(const Observation& obs, ResolvedLane& out) {
 
 } // namespace
 
-int linked_spool_id(const LaneSources& sources) {
+LinkedSpool linked_spool(const LaneSources& sources) {
+    // A 0 closes only its own kind: firmware that says "no Spoolman spool" has nothing to
+    // say about a registry spool, which it cannot hold.
+    bool spoolman_open = true;
+    bool local_open = true;
     for (const Observation* obs :
          {held(sources.pending), held(sources.firmware), held(sources.record)}) {
-        if (obs != nullptr && obs->spoolman_id.has_value()) {
-            return *obs->spoolman_id > 0 ? *obs->spoolman_id : 0;
+        if (obs == nullptr) {
+            continue;
+        }
+        if (spoolman_open && obs->spoolman_id.has_value()) {
+            if (*obs->spoolman_id > 0) {
+                return LinkedSpool::spoolman(*obs->spoolman_id);
+            }
+            spoolman_open = false;
+        }
+        if (local_open && obs->local_spool_id.has_value()) {
+            if (*obs->local_spool_id > 0) {
+                return LinkedSpool::local(*obs->local_spool_id);
+            }
+            local_open = false;
         }
     }
-    return 0;
+    return {};
 }
 
 ResolvedLane resolve(const LaneSources& sources) {
@@ -100,11 +120,11 @@ ResolvedLane resolve(const LaneSources& sources) {
         out.tool_docked = *sources.sensed->tool_docked;
     }
 
-    // Spoolman's details describe one spool, so they count only while that
+    // The tracker's details describe one spool, so they count only while that
     // spool is the one the lane links.
-    const int link = linked_spool_id(sources);
+    const LinkedSpool link = linked_spool(sources);
     const Observation* spoolman = held(sources.spoolman);
-    if (spoolman != nullptr && (link <= 0 || spoolman->spoolman_id.value_or(0) != link)) {
+    if (spoolman != nullptr && (!link.any() || described_spool(*spoolman) != link)) {
         spoolman = nullptr;
     }
 
@@ -116,6 +136,15 @@ ResolvedLane resolve(const LaneSources& sources) {
         if (obs != nullptr) {
             lay_identity(*obs, out);
         }
+    }
+    // One link, whichever sources stated the two ids. No backend states a
+    // registry spool itself, so the answer for one is always given: a slot
+    // keeps none its sources have dropped.
+    out.local_spool_id = link.local_spool_id;
+    if (link.local_spool_id > 0) {
+        out.spoolman_id = 0;
+        out.spoolman_filament_id = 0;
+        out.spoolman_vendor_id = 0;
     }
     // A list belongs to the color its own source stated beside it. A stronger
     // source naming a different color has replaced the filament, so the list

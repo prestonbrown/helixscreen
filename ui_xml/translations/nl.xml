@@ -63,8 +63,12 @@
   <translation tag="%s uses %s, which has filament but no material set. A calibration this print runs needs it." nl="%s gebruikt %s, waar filament in zit maar geen materiaal voor is ingesteld. Een kalibratie in deze print heeft het nodig."/>
   <translation tag="%s: %.0fg of %.0fg needed" nl="%s: %.0fg van %.0fg nodig"/>
   <translation tag="%u layers" nl="%u lagen"/>
+  <translation tag="%zu Spool" nl="%zu spoel"/>
+  <translation tag="%zu Spools" nl="%zu spoelen"/>
   <translation tag="%zu events queued" nl="%zu gebeurtenissen in wachtrij"/>
   <translation tag="%zu plugins failed to load" nl="%zu plug-ins konden niet laden"/>
+  <translation tag="%zu/%zu Spool" nl="%zu/%zu spoel"/>
+  <translation tag="%zu/%zu Spools" nl="%zu/%zu spoelen"/>
   <translation tag="&apos;{}&apos; already exists. Replace the stored mesh?" nl="&apos;{}&apos; bestaat al. Opgeslagen mesh vervangen?"/>
   <translation tag="&apos;{}&apos; and &apos;{}&apos; already exist. Replace the stored meshes?" nl="&apos;{}&apos; en &apos;{}&apos; bestaan al. Opgeslagen meshes vervangen?"/>
   <translation tag="(Auto: {})" nl="(Auto: {})"/>
@@ -109,6 +113,7 @@
   <translation tag="1 hour ago" nl="1 uur geleden"/>
   <translation tag="1 layer" nl="1 laag"/>
   <translation tag="1 line in helixscreen.env was ignored" nl="1 regel in helixscreen.env is genegeerd"/>
+  <translation tag="1 local spool is not in Spoolman yet" nl="1 lokale spoel staat nog niet in Spoolman"/>
   <translation tag="1 min" nl="1 min"/>
   <translation tag="1 min ago" nl="1 min geleden"/>
   <translation tag="1 minute" nl="1 minuut"/>
@@ -268,6 +273,8 @@
   <translation tag="A sheet of printer paper" nl="Een vel printerpapier"/>
   <translation tag="A shell on the machine running this screen" nl="Een shell op de machine waarop dit scherm draait"/>
   <translation tag="A spool may be tangled or the drive gear is jammed" nl="Een spoel zit mogelijk in de knoop of het aandrijfwiel zit vast"/>
+  <translation tag="A spool needs a color." nl="Een spoel heeft een kleur nodig."/>
+  <translation tag="A spool needs a material." nl="Een spoel heeft een materiaal nodig."/>
   <translation tag="A spool&apos;s own price in Spoolman is used when it has one. These prices cover every other spool." nl="De eigen prijs van een spoel in Spoolman wordt gebruikt als die er is. Deze prijzen gelden voor alle andere spoelen."/>
   <translation tag="A steady hum at {:.0f} Hz sits on the belts&apos; note (a fan?). Turn fans off for the clearest reading." nl="Een constante brom op {:.0f} Hz valt samen met de toon van de riemen (een ventilator?). Zet ventilatoren uit voor de zuiverste meting."/>
   <translation tag="A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen." nl="Een systeem dat meerdere filamenten naar de printkop voert, met het aantal slots. Beheer de slots op het scherm filamentsysteem."/>
@@ -1343,17 +1350,22 @@
   <translation tag="Cooling the nozzle to standby while you check the print" nl="Nozzle afkoelen tot stand-by terwijl je de print controleert"/>
   <translation tag="Cooling without a fan; this takes longer." nl="Afkoelen zonder ventilator; dit duurt langer."/>
   <translation tag="Cooling {}..." nl="{} afkoelen..."/>
+  <translation tag="Copied 1 spool to Spoolman" nl="1 spoel gekopieerd naar Spoolman"/>
   <translation tag="Copied to clipboard!" nl="Gekopieerd naar klembord!"/>
+  <translation tag="Copied {} spools to Spoolman" nl="{} spoelen gekopieerd naar Spoolman"/>
   <translation tag="Copy" nl="Kopiëren"/>
   <translation tag="Copy Command" nl="Opdracht kopiëren"/>
   <translation tag="Copy Layout From Printer?" nl="Indeling van printer kopiëren?"/>
   <translation tag="Copy failed - use SSH manually" nl="Kopiëren mislukt - gebruik SSH handmatig"/>
   <translation tag="Copy it into this filament&apos;s slicer profile. The printer keeps nothing." nl="Kopieer het naar het slicerprofiel van dit filament. De printer bewaart niets."/>
   <translation tag="Copy layout from printer" nl="Indeling van printer kopiëren"/>
+  <translation tag="Copy local spools to Spoolman" nl="Lokale spoelen kopiëren naar Spoolman"/>
+  <translation tag="Copy local spools?" nl="Lokale spoelen kopiëren?"/>
   <translation tag="Copy the pin name from the board&apos;s sample configuration, then restart Klipper." nl="Kopieer de pinnaam uit de voorbeeldconfiguratie van het board en herstart dan Klipper."/>
   <translation tag="Copying from USB" nl="Kopiëren van USB"/>
   <translation tag="Copying from USB stopped responding" nl="Kopiëren van USB reageert niet meer"/>
   <translation tag="Copying from USB..." nl="Kopiëren van USB..."/>
+  <translation tag="Copying {} of {}" nl="Kopiëren: {} van {}"/>
   <translation tag="Corner roundness" nl="Hoekafronding"/>
   <translation tag="Corners differ by {} mm" nl="Hoeken verschillen {} mm"/>
   <translation tag="Correct and Reprint" nl="Corrigeren en opnieuw printen"/>
@@ -1414,6 +1426,9 @@
   <translation tag="Could not turn the heaters off" nl="Kon de verwarmingen niet uitzetten"/>
   <translation tag="Could not update filaments" nl="Kon filamenten niet bijwerken"/>
   <translation tag="Could not verify Spoolman status. Moonraker may still be restarting." nl="Kon Spoolman-status niet verifiëren. Moonraker herstart mogelijk nog."/>
+  <translation tag="Couldn&apos;t add the spool." nl="Kon de spoel niet toevoegen."/>
+  <translation tag="Couldn&apos;t add the spool. Nothing changed on this printer." nl="Kon de spoel niet toevoegen. Er is niets veranderd op deze printer."/>
+  <translation tag="Couldn&apos;t archive the spool" nl="Kon de spoel niet archiveren"/>
   <translation tag="Couldn&apos;t archive the spool in Spoolman" nl="Kon de spoel niet archiveren in Spoolman"/>
   <translation tag="Couldn&apos;t assign the tool" nl="Kon de tool niet toewijzen"/>
   <translation tag="Couldn&apos;t clear the printer&apos;s gate map" nl="Kon de gate-map van de printer niet wissen"/>
@@ -1423,8 +1438,10 @@
   <translation tag="Couldn&apos;t reach the release server, so v%s can&apos;t be verified or installed here." nl="Kon de releaseserver niet bereiken, dus v%s kan hier niet worden geverifieerd of geïnstalleerd."/>
   <translation tag="Couldn&apos;t save the material name" nl="Kon de materiaalnaam niet opslaan"/>
   <translation tag="Couldn&apos;t save the printer&apos;s gate map" nl="Kon de gate-map van de printer niet opslaan"/>
+  <translation tag="Couldn&apos;t save the spool. Nothing changed on this printer." nl="Kon de spoel niet opslaan. Er is niets veranderd op deze printer."/>
   <translation tag="Couldn&apos;t save to Spoolman. Nothing changed on this printer." nl="Kon niet opslaan in Spoolman. Er is niets gewijzigd op deze printer."/>
   <translation tag="Couldn&apos;t set the backup" nl="Kon de back-up niet instellen"/>
+  <translation tag="Couldn&apos;t start the copy to Spoolman" nl="Kon het kopiëren naar Spoolman niet starten"/>
   <translation tag="Country: {}" nl="Land: {}"/>
   <translation tag="Cover open" nl="Deksel open"/>
   <translation tag="Crash Report" nl="Crashrapport"/>
@@ -1817,6 +1834,7 @@
   <translation tag="Every browser needs a new code to control this screen" nl="Elke browser heeft een nieuwe code nodig om dit scherm te bedienen"/>
   <translation tag="Every browser that can control this screen will need the new pairing code." nl="Elke browser die dit scherm kan bedienen, heeft de nieuwe koppelcode nodig."/>
   <translation tag="Every extruder&apos;s temperature at once" nl="Temperatuur van alle extruders tegelijk"/>
+  <translation tag="Every local spool is added to Spoolman, and lanes that hold one switch to its Spoolman spool. Each local spool is archived once it is copied." nl="Elke lokale spoel wordt aan Spoolman toegevoegd, en banen met een lokale spoel schakelen over naar de Spoolman-spoel. Elke lokale spoel wordt na het kopiëren gearchiveerd."/>
   <translation tag="Every object is set to skip, so there is nothing to print" nl="Elk object staat op overslaan, dus er valt niets te printen"/>
   <translation tag="Every screen and setting explained" nl="Elk scherm en elke instelling uitgelegd"/>
   <translation tag="Every tool is picked up and parked in turn. The head ends empty. This takes a few minutes." nl="Elke tool wordt om de beurt opgepakt en geparkeerd. De kop eindigt leeg. Dit duurt een paar minuten."/>
@@ -2068,6 +2086,7 @@
   <translation tag="Filament Sensor" nl="Filamentsensor"/>
   <translation tag="Filament Sensors" nl="Filamentsensoren"/>
   <translation tag="Filament System Error" nl="Fout in filamentsysteem"/>
+  <translation tag="Filament Tracking" nl="Filament bijhouden"/>
   <translation tag="Filament Used" nl="Filament gebruikt"/>
   <translation tag="Filament already exists" nl="Filament bestaat al"/>
   <translation tag="Filament buffer failure during feed" nl="Filamentbufferfout tijdens toevoer"/>
@@ -2723,6 +2742,7 @@
   <translation tag="It runs on its own" nl="Het loopt vanzelf"/>
   <translation tag="It saves the result and restarts Klipper when it finishes." nl="Het slaat het resultaat op en herstart Klipper als het klaar is."/>
   <translation tag="It starts with your {} macro." nl="Het begint met je {}-macro."/>
+  <translation tag="It will be hidden from this list." nl="Hij verdwijnt uit deze lijst."/>
   <translation tag="It&apos;s a new spool" nl="Het is een nieuwe spoel"/>
   <translation tag="It&apos;s a tool" nl="Het is een tool"/>
   <translation tag="Its filament is a different color." nl="Het filament heeft een andere kleur."/>
@@ -2840,6 +2860,7 @@
   <translation tag="LOAD CELLS" nl="WEEGCELLEN"/>
   <translation tag="LOADED" nl="GELADEN"/>
   <translation tag="LOADING HEALTH" nl="LAADKWALITEIT"/>
+  <translation tag="LOCAL SPOOLS" nl="LOKALE SPOELEN"/>
   <translation tag="LOCKED" nl="VERGRENDELD"/>
   <translation tag="LOT-2024-001" nl="LOT-2024-001"/>
   <translation tag="LOUD" nl="LUID"/>
@@ -3258,7 +3279,7 @@
   <translation tag="Moonraker has no G-code folder." nl="Moonraker heeft geen G-code-map."/>
   <translation tag="Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it." nl="Moonraker is gestopt op deze printer en HelixScreen kan het hier niet herstarten. Zet de printer uit en weer aan om het te herstarten."/>
   <translation tag="Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect." nl="Moonraker is gestopt op deze printer, dus HelixScreen kan Klipper niet bereiken. Herstart het om opnieuw te verbinden."/>
-  <translation tag="Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Spoolman screen." nl="Moonraker is verbonden met Spoolman, dat je spoelen bijhoudt en hoeveel filament er nog over is. Bekijk ze op het scherm Spoolman."/>
+  <translation tag="Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Filament Tracking screen." nl="Moonraker is verbonden met Spoolman, dat je spoelen bijhoudt en hoeveel filament er nog over is. Bekijk ze op het scherm Filament bijhouden."/>
   <translation tag="Moonraker is not responding at {}. It runs on this printer, so check that the Klipper and Moonraker services started." nl="Moonraker reageert niet op {}. Het draait op deze printer, dus controleer of de Klipper- en Moonraker-services zijn gestart."/>
   <translation tag="Moonraker isn&apos;t running on {}. Restart it on that machine, or turn the printer off and on again." nl="Moonraker draait niet op {}. Herstart het op die machine, of zet de printer uit en weer aan."/>
   <translation tag="Moonraker keeps a queue of prints to run one after another. View it in the job queue." nl="Moonraker houdt een wachtrij bij van prints die na elkaar worden uitgevoerd. Bekijk die in de printwachtrij."/>
@@ -5069,6 +5090,7 @@
   <translation tag="Spool created successfully" nl="Spoel aangemaakt"/>
   <translation tag="Spool deleted" nl="Spoel verwijderd"/>
   <translation tag="Spool detected: {}" nl="Spoel gedetecteerd: {}"/>
+  <translation tag="Spool is empty, archive it" nl="Spoel is leeg, archiveer hem"/>
   <translation tag="Spool is empty, archive it in Spoolman" nl="Spoel is leeg, archiveer hem in Spoolman"/>
   <translation tag="Spool menu" nl="Spoelmenu"/>
   <translation tag="Spool motor" nl="Spoelmotor"/>
@@ -5099,10 +5121,6 @@
   <translation tag="Spoolman support is off in Happy Hare" nl="Spoolman-ondersteuning staat uit in Happy Hare"/>
   <translation tag="Spoolman unavailable — filament weights may be stale" nl="Spoolman niet beschikbaar — filamentgewichten zijn mogelijk verouderd"/>
   <translation tag="Spoolman was not configured." nl="Spoolman was niet geconfigureerd."/>
-  <translation tag="Spoolman: %zu Spool" nl="Spoolman: %zu spoel"/>
-  <translation tag="Spoolman: %zu Spools" nl="Spoolman: %zu spoelen"/>
-  <translation tag="Spoolman: %zu/%zu Spool" nl="Spoolman: %zu/%zu spoel"/>
-  <translation tag="Spoolman: %zu/%zu Spools" nl="Spoolman: %zu/%zu spoelen"/>
   <translation tag="SpoolmanDB search failed" nl="Zoeken in SpoolmanDB mislukt"/>
   <translation tag="Spools" nl="Spoelen"/>
   <translation tag="Spools Used on This Printer" nl="Spoelen gebruikt op deze printer"/>
@@ -5397,6 +5415,7 @@
   <translation tag="That setting cannot be changed while a print is running" nl="Die instelling kan niet worden gewijzigd tijdens een print"/>
   <translation tag="That size is already set" nl="Die grootte is al ingesteld"/>
   <translation tag="That slot cannot stand in for this one" nl="Dat slot kan niet voor dit slot invallen"/>
+  <translation tag="That spool is no longer in the registry." nl="Die spoel staat niet meer in het register."/>
   <translation tag="That tool is already loaded" nl="Die tool is al geladen"/>
   <translation tag="That toolhead can no longer take over the print" nl="Die printkop kan de print niet meer overnemen"/>
   <translation tag="That turn didn&apos;t register yet. Loosen {0} a little more." nl="Die draai is nog niet geregistreerd. Draai {0} nog iets losser."/>
@@ -5489,6 +5508,8 @@
   <translation tag="The controller board could not keep up with the step rate it was asked for, usually because high microsteps meet a high speed, or the host stalled." nl="Het controllerbord kon de gevraagde stapsnelheid niet bijhouden, meestal doordat hoge microsteps samenvallen met een hoge snelheid, of de host haperde."/>
   <translation tag="The controller boards Klipper runs on. See their load in the system settings." nl="De controllerborden waarop Klipper draait. Bekijk hun belasting in de systeeminstellingen."/>
   <translation tag="The cooling strokes run in the blue band. It belongs inside the heatsink." nl="De koelslagen lopen in de blauwe zone. Die hoort binnen het koellichaam."/>
+  <translation tag="The copy did not finish" nl="Het kopiëren is niet voltooid"/>
+  <translation tag="The copy did not finish: {}" nl="Het kopiëren is niet voltooid: {}"/>
   <translation tag="The corners, from above and the side. Measure up from the plate." nl="De hoeken, van boven en van opzij. Meet omhoog vanaf de plaat."/>
   <translation tag="The curve draws in as the axis sweeps" nl="De curve wordt getekend terwijl de as zwaait"/>
   <translation tag="The cutter blade didn&apos;t return — check for filament wrapped around the cutting mechanism" nl="Het snijmes keerde niet terug — controleer of er filament om het snijmechanisme gewikkeld zit"/>
@@ -5900,6 +5921,7 @@
   <translation tag="This display is too slow to listen to belts live: one pluck takes {:.0f} ms here, and it has {:.0f} ms." nl="Dit scherm is te traag om riemen live te beluisteren: één tokkel duurt hier {:.0f} ms, en er is {:.0f} ms beschikbaar."/>
   <translation tag="This doesn&apos;t match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?" nl="Dit komt niet overeen met de gekoppelde Spoolman-spoel. Toevoegen als nieuwe spoel, of de gekoppelde spoel bijwerken zodat hij overeenkomt?"/>
   <translation tag="This doesn&apos;t match the linked Spoolman spool. Update it in Spoolman, or unlink and keep it on this slot?" nl="Dit komt niet overeen met de gekoppelde Spoolman-spoel. Bijwerken in Spoolman, of ontkoppelen en op dit slot houden?"/>
+  <translation tag="This doesn&apos;t match the linked spool. Update it, or unlink and keep it on this slot?" nl="Dit komt niet overeen met de gekoppelde spoel. Bijwerken, of ontkoppelen en op dit slot houden?"/>
   <translation tag="This dryer cannot change a running cycle. It stops, then starts again at {} for {} h." nl="Deze droger kan een lopende cyclus niet wijzigen. Hij stopt en start dan opnieuw op {} gedurende {} u."/>
   <translation tag="This dryer cannot run while filament from the unit is loaded" nl="Deze droger kan niet draaien zolang er filament uit de unit geladen is"/>
   <translation tag="This extruder runs the nonlinear model, so the tower sweeps its linear advance, not a classic K." nl="Deze extruder gebruikt het niet-lineaire model, dus de toren varieert zijn lineaire advance, geen klassieke K."/>
@@ -6342,6 +6364,7 @@
   <translation tag="Update in Spoolman" nl="Bijwerken in Spoolman"/>
   <translation tag="Update installed!" nl="Update geïnstalleerd!"/>
   <translation tag="Update printer software and firmware" nl="Printersoftware en firmware bijwerken"/>
+  <translation tag="Update spool" nl="Spoel bijwerken"/>
   <translation tag="Update the HelixPrint plugin to 1.5.0 to hide old PRINT_START calls." nl="Werk de HelixPrint-plug-in bij naar 1.5.0 om oude PRINT_START-aanroepen te verbergen."/>
   <translation tag="Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}." nl="Ook het INDX-verwarmingsmodel bijwerken? {} heeft nu {}: dichtheid {:.2f}, warmtecapaciteit {:.2f}."/>
   <translation tag="Update the helper macros to save per material." nl="Werk de hulpmacro&apos;s bij om per materiaal op te slaan."/>
@@ -7059,6 +7082,7 @@
   <translation tag="{} lines in helixscreen.env were ignored" nl="{} regels in helixscreen.env zijn genegeerd"/>
   <translation tag="{} linked to Spoolman spool #{} from its tag" nl="{} via zijn tag gekoppeld aan Spoolman-spoel #{}"/>
   <translation tag="{} loads" nl="{} laadbeurten"/>
+  <translation tag="{} local spools are not in Spoolman yet" nl="{} lokale spoelen staan nog niet in Spoolman"/>
   <translation tag="{} m" nl="{} m"/>
   <translation tag="{} macro not configured" nl="{}-macro niet geconfigureerd"/>
   <translation tag="{} maintenance tasks are due" nl="{} onderhoudstaken aan de beurt"/>

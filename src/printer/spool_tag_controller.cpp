@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "spool_tag_controller.h"
 
+#include "app_globals.h"
+#include "local_spool_ref.h"
+#include "printer_state.h"
+
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
 
@@ -26,12 +30,19 @@ std::string scan_key(const ScanState& state) {
     return fmt::format("{}|{}|{}", s.uid, s.time, s.spoolman_id.value_or(0));
 }
 
+SpoolSourceKind spool_source_kind() {
+    return select_spool_source(get_printer_state().is_spoolman_available(),
+                               controller().available() ? controller().state().registry
+                                                        : RegistryState::Off);
+}
+
 SpoolTagController::SpoolTagController(Clock clock) : clock_(std::move(clock)) {}
 
-void SpoolTagController::attach(Rpc rpc, Applier apply) {
+void SpoolTagController::attach(Rpc rpc, Applier apply, LaneNamer registry_lane) {
     detach();
     rpc_ = std::move(rpc);
     apply_ = std::move(apply);
+    registry_lane_ = std::move(registry_lane);
     may_lease_ = false;
     attached_ = true;
     session_ = std::make_shared<int>(0);
@@ -49,6 +60,7 @@ void SpoolTagController::detach() {
     }
     rpc_ = nullptr;
     apply_ = nullptr;
+    registry_lane_ = nullptr;
     session_.reset();
     holding_ = false;
     armed_.reset();
@@ -97,48 +109,94 @@ bool SpoolTagController::draws_picker() const {
            state_.screen == lease_client(state_);
 }
 
+bool SpoolTagController::links_registry_spools() const {
+    return registry_lane_ && available() && state_.registry == RegistryState::Active;
+}
+
 bool SpoolTagController::pick(int slot_index, const std::string& lane) {
     if (!available() || !state_.pending || !state_.last) {
         return false;
     }
+    if (!plan_pick(state_, lane).source_assigns && !apply_) {
+        return false;
+    }
     picked_key_ = scan_key(state_);
+    const Scan scan = *state_.last;
+    // The registry remembers every spool a tag is read from, so a tag with none gets one
+    // before the lane takes it. Without one the tag's own data still goes on the lane.
+    if (links_registry_spools() && !scan.spoolman_id && !spool_registry::local_id(scan.spool_ref) &&
+        state_.choices && state_.choices->create_spool) {
+        send(
+            Call::CreateSpool, create_spool_params(scan.uid),
+            [this, slot_index, lane, scan](const nlohmann::json& reply) {
+                Scan made = scan;
+                made.spool_ref = reply_spool_ref(reply);
+                place(slot_index, lane, std::move(made));
+            },
+            [this, slot_index, lane, scan](const std::string&) { place(slot_index, lane, scan); });
+        return true;
+    }
+    place(slot_index, lane, scan);
+    return true;
+}
+
+void SpoolTagController::place(int slot_index, const std::string& lane, Scan scan) {
+    if (!links_registry_spools() || !spool_registry::local_id(scan.spool_ref)) {
+        scan.spool_ref.reset();
+    }
+    const std::weak_ptr<int> session = session_;
     const PickPlan plan = plan_pick(state_, lane);
     if (plan.source_assigns) {
         spdlog::info("[SpoolTags] slot {} ({}): the tag source assigns its slot {}", slot_index,
                      lane, plan.slot);
-        const std::weak_ptr<int> session = session_;
         send(Call::Assign, assign_params(plan.slot),
-             [this, session, slot_index, scan = *state_.last](const nlohmann::json&) {
-                 if (session.expired()) {
-                     return;
+             [this, session, slot_index, scan](const nlohmann::json& reply) {
+                 Scan assigned = scan;
+                 if (links_registry_spools()) {
+                     if (const auto ref = reply_spool_ref(reply); spool_registry::local_id(ref)) {
+                         assigned.spool_ref = ref;
+                     }
                  }
-                 assigned_[slot_index] = scan;
+                 assigned_[slot_index] = assigned;
                  changed();
                  // A spool Spoolman knows reaches the lane from Spoolman. Without one,
-                 // this screen lays the tag over what the source wrote, which may be
-                 // no more than material and color.
-                 if (!scan.spoolman_id && apply_) {
-                     apply_(slot_index, scan, [](std::optional<lane_tags::SpoolRef>) {});
+                 // this screen lays the tag, or its registry spool, over what the source
+                 // wrote, which may be no more than material and color.
+                 if (!assigned.spoolman_id && apply_) {
+                     apply_(slot_index, assigned,
+                            [this, session, slot_index,
+                             assigned](std::optional<lane_tags::SpoolRef> spool) {
+                                if (!session.expired()) {
+                                    placed(slot_index, assigned, spool);
+                                }
+                            });
                  }
              });
-        return true;
+        return;
     }
     if (!apply_) {
-        return false;
+        return;
     }
     spdlog::info("[SpoolTags] slot {} ({}): applied on this screen", slot_index, lane);
-    const std::weak_ptr<int> session = session_;
-    const Scan scan = *state_.last;
     apply_(slot_index, scan,
            [this, session, slot_index, lane, scan](std::optional<lane_tags::SpoolRef> spool) {
                if (session.expired()) {
                    return;
                }
-               assigned_[slot_index] = scan;
-               changed();
-               send(Call::Consumed, consumed_params(lane, scan.uid, spool));
+               placed(slot_index, scan, spool);
+               // The registry files the spool under the lane, so it needs a name for it.
+               const std::string told =
+                   lane.empty() && links_registry_spools() ? registry_lane_(slot_index) : lane;
+               send(Call::Consumed, consumed_params(told, scan.uid, spool));
            });
-    return true;
+}
+
+void SpoolTagController::placed(int slot_index, Scan scan,
+                                const std::optional<lane_tags::SpoolRef>& spool) {
+    // The spool the lane was linked to, which is none when its record could not be used.
+    scan.spool_ref = spool_registry::local_id(spool) ? spool : std::nullopt;
+    assigned_[slot_index] = std::move(scan);
+    changed();
 }
 
 bool SpoolTagController::assign_source_slot(int source_slot) {
@@ -201,7 +259,7 @@ void SpoolTagController::cancel() {
 }
 
 void SpoolTagController::create_spool() {
-    send(Call::CreateSpool, empty_params());
+    send(Call::CreateSpool, create_spool_params(state_.last ? state_.last->uid : ""));
 }
 
 void SpoolTagController::rescan(std::optional<int> source_slot) {
@@ -240,9 +298,13 @@ void SpoolTagController::send_lease(int seconds) {
 }
 
 void SpoolTagController::send(Call call, nlohmann::json params,
-                              std::function<void(const nlohmann::json&)> ok) {
+                              std::function<void(const nlohmann::json&)> ok,
+                              std::function<void(const std::string&)> fail) {
     const std::string m = method(state_, call);
     if (!rpc_ || m.empty()) {
+        if (fail) {
+            fail("The spool source is not available");
+        }
         return;
     }
     spdlog::debug("[SpoolTags] {} {}", m, params.dump());
@@ -254,7 +316,18 @@ void SpoolTagController::send(Call call, nlohmann::json params,
                 ok(result);
             }
         },
-        [m](const std::string& message) { spdlog::warn("[SpoolTags] {} failed: {}", m, message); });
+        [m, session, fail = std::move(fail)](const std::string& message) {
+            spdlog::warn("[SpoolTags] {} failed: {}", m, message);
+            if (!session.expired() && fail) {
+                fail(message);
+            }
+        });
+}
+
+void SpoolTagController::request(Call call, nlohmann::json params,
+                                 std::function<void(const nlohmann::json&)> ok,
+                                 std::function<void(const std::string&)> fail) {
+    send(call, std::move(params), std::move(ok), std::move(fail));
 }
 
 void SpoolTagController::changed() {

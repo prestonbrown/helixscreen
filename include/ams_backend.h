@@ -3094,7 +3094,22 @@ class AmsBackend : public AmsCapabilityHost {
         (void)keep_identity;
     }
 
+    /// The registry spools this backend took off its lanes by itself since the last call,
+    /// lane index to the registry's id: the filament was ejected, ran out or was replaced,
+    /// so no edit says the spool left.
+    [[nodiscard]] std::map<int, int> take_dropped_local_links() {
+        std::lock_guard<std::mutex> lock(dropped_local_links_mutex_);
+        return std::exchange(dropped_local_links_, {});
+    }
+
   protected:
+    /// Keep for take_dropped_local_links() that @p slot_index held registry spool
+    /// @p spool_id. Safe under the backend's own lock.
+    void note_dropped_local_link(int slot_index, int spool_id) {
+        std::lock_guard<std::mutex> lock(dropped_local_links_mutex_);
+        dropped_local_links_[slot_index] = spool_id;
+    }
+
     /**
      * @brief Send this backend's tool-mapping verb.
      *
@@ -3367,6 +3382,10 @@ class AmsBackend : public AmsCapabilityHost {
     /// tool_mapping_origin() reads an entry as the user's answer only while the
     /// live routing still agrees with it, so a table that moves on stops being
     /// vouched for by a choice it no longer reflects.
+    /// Innermost: nothing else is locked under it.
+    std::mutex dropped_local_links_mutex_;
+    std::map<int, int> dropped_local_links_;
+
     mutable std::mutex authored_mappings_mutex_;
     std::map<int, int> authored_mappings_;
 };

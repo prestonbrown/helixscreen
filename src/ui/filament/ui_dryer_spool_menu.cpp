@@ -407,7 +407,7 @@ AmsEditOverlay::SpoolTarget DryerSpoolPlaces::editor_target(int place,
         }
         *replaced = positions_[static_cast<size_t>(place)];
         standalone_dryer::SpoolPosition p;
-        if (spool.spoolman_id > 0 || !spool.material.empty()) {
+        if (has_tracked_spool(spool) || !spool.material.empty()) {
             p.kind = standalone_dryer::SpoolPosition::Kind::Spool;
             p.spool = spool;
         }

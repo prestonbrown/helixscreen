@@ -2780,7 +2780,8 @@ class MoonrakerClientMock::Impl {
   public:
     /// lanetag-klipper's screen contract, selected by HELIX_MOCK_LANETAG: unset or 0 is
     /// off (no `lanetag_klipper` object), 1 is on, "pa" also sets pressure advance itself,
-    /// "scan" starts with a tag waiting for a slot.
+    /// "scan" starts with a tag waiting for a slot, "registry" serves a seeded local spool
+    /// registry and reports no Spoolman.
     [[nodiscard]] bool lanetag_enabled() const {
         return lanetag_on_;
     }

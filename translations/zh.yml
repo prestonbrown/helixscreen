@@ -134,6 +134,7 @@ translations:
   1 hour ago: 1小时前
   1 layer: 1 层
   1 line in helixscreen.env was ignored: 'helixscreen.env 中有 1 行被忽略'
+  "1 local spool is not in Spoolman yet": "有 1 个本地料盘尚未在 Spoolman 中"
   1 min: '1分钟'
   1 min ago: 1分钟前
   1 minute: 1 分钟
@@ -303,6 +304,8 @@ translations:
   A sheet of printer paper: '一张打印纸'
   A shell on the machine running this screen: '运行此屏幕的机器上的 Shell'
   A spool may be tangled or the drive gear is jammed: 料盘可能缠绕，或驱动齿轮卡住
+  "A spool needs a color.": "料盘需要指定颜色。"
+  "A spool needs a material.": "料盘需要指定材料。"
   A spool's own price in Spoolman is used when it has one. These prices cover every other spool.: "Spoolman 中的料盘有自己的价格时使用该价格。其他料盘使用这些价格。"
   A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the clearest reading.: '{:.0f} Hz 的持续嗡鸣与皮带的音调重合（风扇？）。关闭风扇可获得最清晰的读数。'
   ? A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen.
@@ -1401,17 +1404,22 @@ translations:
   "Cooling the nozzle to standby while you check the print": "检查打印件期间，喷嘴正降温至待机温度"
   Cooling without a fan; this takes longer.: "无风扇冷却,耗时更长。"
   Cooling {}...: 正在冷却{}...
+  "Copied 1 spool to Spoolman": "已将 1 个料盘复制到 Spoolman"
   Copied to clipboard!: 已复制到剪贴板！
+  "Copied {} spools to Spoolman": "已将 {} 个料盘复制到 Spoolman"
   Copy: "复制"
   Copy Command: 复制命令
   Copy Layout From Printer?: "从打印机复制布局？"
   Copy failed - use SSH manually: 复制失败 - 请手动使用 SSH
   Copy it into this filament's slicer profile. The printer keeps nothing.: '请把它复制到该耗材的切片软件配置中。打印机不会保存任何内容。'
   Copy layout from printer: "从打印机复制布局"
+  "Copy local spools to Spoolman": "将本地料盘复制到 Spoolman"
+  "Copy local spools?": "复制本地料盘？"
   Copy the pin name from the board's sample configuration, then restart Klipper.: 请从主板的示例配置中复制引脚名称，然后重启 Klipper。
   Copying from USB: '正在从 USB 复制'
   Copying from USB stopped responding: '从 USB 复制已停止响应'
   Copying from USB...: '正在从 USB 复制...'
+  "Copying {} of {}": "正在复制 {} / {}"
   Corner roundness: 圆角程度
   Corners differ by {} mm: "四角相差 {} mm"
   Correct and Reprint: 修正并重新打印
@@ -1518,6 +1526,9 @@ translations:
   Could not start Bluetooth discovery: 无法启动蓝牙发现
   Could not update filaments: 无法更新耗材
   Could not verify Spoolman status. Moonraker may still be restarting.: 无法验证 Spoolman 状态。Moonraker 可能仍在重启中。
+  "Couldn't add the spool.": "无法添加料盘。"
+  "Couldn't add the spool. Nothing changed on this printer.": "无法添加料盘。此打印机未发生任何更改。"
+  "Couldn't archive the spool": "无法归档料盘"
   Couldn't archive the spool in Spoolman: '无法在 Spoolman 中归档料盘'
   Couldn't assign the tool: 无法分配工具
   Couldn't clear the printer's gate map: 无法清空打印机的通道映射
@@ -1527,8 +1538,10 @@ translations:
   Couldn't reach the release server, so v%s can't be verified or installed here.: "无法连接发布服务器，因此无法在此验证或安装 v%s。"
   Couldn't save the material name: '无法保存材料名称'
   Couldn't save the printer's gate map: 无法保存打印机的通道映射
+  "Couldn't save the spool. Nothing changed on this printer.": "无法保存料盘。此打印机未发生任何更改。"
   Couldn't save to Spoolman. Nothing changed on this printer.: 无法保存到 Spoolman。此打印机上未做任何更改。
   Couldn't set the backup: 无法设置备用
+  "Couldn't start the copy to Spoolman": "无法开始复制到 Spoolman"
   'Country: {}': '地区：{}'
   Cover open: 盖子未关闭
   Crash Report: 崩溃报告
@@ -1932,6 +1945,8 @@ translations:
   Everything else was saved. Change them in Spoolman.: 其他内容均已保存。请在 Spoolman 中修改。
   Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /: '其他内容均已保存。请使用字母、数字以及 + - _ . ( ) / 将材料重命名为不含空格的名称'
   Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /: '其他内容均已保存。请使用字母、数字、空格以及 + - _ . ( ) / 重命名材料'
+  ? Every local spool is added to Spoolman, and lanes that hold one switch to its Spoolman spool. Each local spool is archived once it is copied.
+  : "每个本地料盘都会添加到 Spoolman，使用本地料盘的耗材通道会切换到其 Spoolman 料盘。复制后的本地料盘会被归档。"
   Every object is set to skip, so there is nothing to print: '所有对象都已设为跳过，没有可打印的内容'
   Every tool is picked up and parked in turn. The head ends empty. This takes a few minutes.: 每个工具依次被装上并停放。结束时打印头为空。这需要几分钟。
   Every tool's offsets are measured again and replace the current ones. Save afterwards to keep the result.: 所有工具的偏移将重新测量并替换当前值。之后请保存以保留结果。
@@ -2177,6 +2192,7 @@ translations:
   Filament Sensor: 耗材传感器
   Filament Sensors: '耗材传感器'
   Filament System Error: 耗材系统错误
+  Filament Tracking: '耗材跟踪'
   Filament Used: 已用耗材
   Filament already exists: 耗材已存在
   Filament buffer failure during feed: 送料时耗材缓冲器故障
@@ -2846,6 +2862,7 @@ translations:
   It runs on its own: '自动运行'
   It saves the result and restarts Klipper when it finishes.: '完成后将保存结果并重启 Klipper。'
   It starts with your {} macro.: 使用你的{}宏开始。
+  It will be hidden from this list.: '将从此列表中隐藏。'
   It's a new spool: 这是新料盘
   It's a tool: '是工具'
   Its filament is a different color.: '其耗材颜色不同。'
@@ -2970,6 +2987,7 @@ translations:
   LOAD CELLS: '称重传感器'
   LOADED: 已加载
   LOADING HEALTH: '加载质量'
+  "LOCAL SPOOLS": "本地料盘"
   LOCKED: 已锁定
   LOT-2024-001: LOT-2024-001
   LOUD: '噪音大'
@@ -3393,8 +3411,8 @@ translations:
   ? Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it.
   : '此打印机上的 Moonraker 已停止，HelixScreen 无法在此重启它。请关闭打印机电源后重新开启以重启它。'
   Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect.: '此打印机上的 Moonraker 已停止，因此 HelixScreen 无法连接 Klipper。重启它以重新连接。'
-  ? Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Spoolman screen.
-  : 'Moonraker 已连接 Spoolman,它会记录你的料盘和剩余耗材量。在 Spoolman 界面浏览。'
+  ? Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Filament Tracking screen.
+  : 'Moonraker 已连接 Spoolman,它会记录你的料盘和剩余耗材量。在耗材跟踪界面浏览。'
   Moonraker is not responding at {}. It runs on this printer, so check that the Klipper and Moonraker services started.: Moonraker 在 {} 无响应。它运行在这台打印机上，请检查 Klipper 和 Moonraker 服务是否已启动。
   Moonraker isn't running on {}. Restart it on that machine, or turn the printer off and on again.: '{} 上的 Moonraker 未运行。请在该机器上重启它，或关闭打印机电源后重新开启。'
   Moonraker keeps a queue of prints to run one after another. View it in the job queue.: 'Moonraker 维护一个依次执行的打印队列。在任务队列中查看。'
@@ -5231,6 +5249,7 @@ translations:
   Spool created successfully: 料盘创建成功
   Spool deleted: 料盘已删除
   'Spool detected: {}': '检测到料盘：{}'
+  "Spool is empty, archive it": "料盘已空，归档"
   Spool is empty, archive it in Spoolman: '料盘已空，在 Spoolman 中归档'
   Spool menu: '料盘操作'
   Spool motor: 料盘电机
@@ -5260,10 +5279,10 @@ translations:
   Spoolman support is off in Happy Hare: "Happy Hare 中的 Spoolman 支持已关闭"
   Spoolman unavailable — filament weights may be stale: Spoolman不可用 — 耗材重量可能已过期
   Spoolman was not configured.: Spoolman 未配置。
-  'Spoolman: %zu Spool': 'Spoolman: %zu 个线轴'
-  'Spoolman: %zu Spools': 'Spoolman: %zu 个线轴'
-  'Spoolman: %zu/%zu Spool': 'Spoolman: %zu/%zu 个线轴'
-  'Spoolman: %zu/%zu Spools': 'Spoolman: %zu/%zu 个线轴'
+  '%zu Spool': '%zu 个线轴'
+  '%zu Spools': '%zu 个线轴'
+  '%zu/%zu Spool': '%zu/%zu 个线轴'
+  '%zu/%zu Spools': '%zu/%zu 个线轴'
   SpoolmanDB search failed: 'SpoolmanDB 搜索失败'
   Spools: '料盘'
   Spools Used on This Printer: 本打印机用过的料盘
@@ -5566,6 +5585,7 @@ translations:
   'That setting cannot be changed while a print is running': '打印进行中无法更改该设置'
   That size is already set: "该尺寸已设置"
   That slot cannot stand in for this one: 该槽位无法替代当前槽位
+  "That spool is no longer in the registry.": "该料盘已不在注册表中。"
   That tool is already loaded: 该工具已加载耗材
   That toolhead can no longer take over the print: '该工具头已无法接替此次打印'
   That turn didn't register yet. Loosen {0} a little more.: "这次转动还没有体现出来。请将 {0} 再放松一点。"
@@ -5673,6 +5693,8 @@ translations:
   : 控制板跟不上所要求的步进速率，通常是高细分配合高速度，或主机卡顿。
   The controller boards Klipper runs on. See their load in the system settings.: '运行 Klipper 的控制板。在系统设置中查看其负载。'
   The cooling strokes run in the blue band. It belongs inside the heatsink.: '冷却行程在蓝色区间内进行，该区间应位于散热器内部。'
+  "The copy did not finish": "复制未完成"
+  "The copy did not finish: {}": "复制未完成：{}"
   The corners, from above and the side. Measure up from the plate.: "从上方和侧面观察拐角。从热床向上测量。"
   The curve draws in as the axis sweeps: '曲线随轴扫描绘制'
   The cutter blade didn't return — check for filament wrapped around the cutting mechanism: 切刀未复位。请检查切刀机构上是否缠绕耗材
@@ -6126,6 +6148,7 @@ translations:
   : 此设备内存极少。共振校准会占用大量内存，可能导致 "Timer Too Close" 错误。仍要继续吗？
   'This display is too slow to listen to belts live: one pluck takes {:.0f} ms here, and it has {:.0f} ms.': '此屏幕太慢，无法实时聆听皮带：这里一次拨弦需要 {:.0f} ms，而可用时间为 {:.0f} ms。'
   This doesn't match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?: 这与关联的 Spoolman 料盘不匹配。是否添加为新料盘，或更新关联料盘以匹配？
+  "This doesn't match the linked spool. Update it, or unlink and keep it on this slot?": "与关联的料盘不匹配。是更新它，还是取消关联并保留在此料位？"
   This dryer cannot change a running cycle. It stops, then starts again at {} for {} h.: '此烘干器无法更改正在运行的周期。它会停止，然后以 {} 重新开始 {} 小时。'
   This dryer cannot run while filament from the unit is loaded: '此单元的耗材处于装载状态时，烘干机无法运行'
   Failed to start. See the Moonraker log.: "启动失败。请查看 Moonraker 日志。"
@@ -6585,6 +6608,7 @@ translations:
   Update from a Terminal: 通过终端更新
   Update installed!: 更新已安装！
   Update printer software and firmware: '更新打印机软件和固件'
+  "Update spool": "更新料盘"
   Update the HelixPrint plugin to 1.5.0 to hide old PRINT_START calls.: '将 HelixPrint 插件更新到 1.5.0 以隐藏 PRINT_START 中的旧调用。'
   'Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}.': 同时更新INDX加热器模型？{}现在装的是{}：密度 {:.2f}，热容 {:.2f}。
   Update the helper macros to save per material.: '更新帮助宏以按材料保存。'
@@ -7305,6 +7329,7 @@ translations:
   '{} kept crashing the panel; pick a printer to connect': '{} 反复导致屏幕崩溃，请选择要连接的打印机'
   '{} linked to Spoolman spool #{} from its tag': '已通过标签将 {} 关联到 Spoolman 料盘 #{}'
   '{} loads': '加载 {} 次'
+  "{} local spools are not in Spoolman yet": "有 {} 个本地料盘尚未在 Spoolman 中"
   '{} m': '{} 米'
   '{} macro not configured': '{} 宏未配置'
   '{} maintenance tasks are due': "{} 项维护任务已到期"

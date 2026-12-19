@@ -159,6 +159,11 @@ TEST_CASE("spool context", "[plugin][menu][context]") {
           json{{"spool_id", 17}, {"material", "ABS"}, {"brand", "Hatchbox"}, {"color", "#1A1A2E"}});
     s.remaining_weight_g = 812.5;
     CHECK(spool_context(s)["remaining_g"] == 812.5);
+
+    // A spool of the printer's own registry has no Spoolman id to give.
+    s.local_registry = true;
+    CHECK_FALSE(spool_context(s).contains("spool_id"));
+    CHECK(spool_context(s)["material"] == "ABS");
 }
 
 TEST_CASE("tile context strips the plugin prefix", "[plugin][menu][context]") {

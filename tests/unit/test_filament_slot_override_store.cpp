@@ -135,6 +135,40 @@ TEST_CASE("a record reads back as what was written", "[filament_slot_override]")
     CHECK(r.loaded == std::optional<bool>(true));
 }
 
+TEST_CASE("a record names a registry spool by its ref, and a Spoolman one by spool_id",
+          "[filament_slot_override][local_spools]") {
+    FilamentSlotOverride o = polymaker_pla();
+    // With no registry spool the record has no such key.
+    CHECK_FALSE(helix::ams::to_lane_data_record(0, o).contains("spool"));
+
+    helix::set_spool_link(o, helix::LinkedSpool::local(7));
+    const json j = helix::ams::to_lane_data_record(0, o);
+    CHECK(j["spool"] == json{{"tracker", "local"}, {"id", "7"}});
+    CHECK(j["spool_id"].is_null());
+    const auto parsed = helix::ams::from_lane_data_record(j);
+    REQUIRE(parsed.has_value());
+    CHECK(parsed->second.local_spool_id == 7);
+    CHECK(parsed->second.spoolman_id == 0);
+
+    const auto read = [&](const json& ref, const json& spool_id) {
+        json r = j;
+        r["spool"] = ref;
+        r["spool_id"] = spool_id;
+        const auto back = helix::ams::from_lane_data_record(r);
+        REQUIRE(back.has_value());
+        return std::make_pair(back->second.local_spool_id, back->second.spoolman_id);
+    };
+    const auto none = std::make_pair(0, 0);
+    CHECK(read({{"tracker", "spoolman"}, {"id", "7"}}, nullptr) == none);
+    CHECK(read({{"tracker", "local"}, {"id", 7}}, nullptr) == none);
+    CHECK(read({{"tracker", "local"}, {"id", "07"}}, nullptr) == none);
+    CHECK(read({{"tracker", "local"}, {"id", "-7"}}, nullptr) == none);
+    CHECK(read({{"tracker", "local"}, {"id", "99999999999"}}, nullptr) == none);
+    CHECK(read("local", nullptr) == none);
+    // A record stating both is linked to the Spoolman spool alone.
+    CHECK(read({{"tracker", "local"}, {"id", "7"}}, 12) == std::make_pair(0, 12));
+}
+
 TEST_CASE("a record with no writer still reads, by its legacy spellings",
           "[filament_slot_override]") {
     const json legacy = {{"lane", "1"},
@@ -399,6 +433,18 @@ TEST_CASE("an extras record's spool id, material and colour are ignored on read"
     CHECK(r.spoolman_id == 0);
     CHECK(r.material.empty());
     CHECK_FALSE(r.color_set);
+}
+
+TEST_CASE("an extras record keeps the registry spool firmware has no field for",
+          "[filament_slot_override][extras][local_spools]") {
+    MockPrinter printer;
+    FilamentSlotOverrideStore store(&printer.api, "afc", LaneKeyStyle::Lane,
+                                    "helix-screen-afc-overrides");
+    FilamentSlotOverride o = polymaker_pla();
+    helix::set_spool_link(o, helix::LinkedSpool::local(7));
+    store.save_async(0, o, nullptr);
+    CHECK(printer.client.mock_db_get("helix-screen-afc-overrides", "lane1")["spool"]["id"] == "7");
+    CHECK(read_back(store).at(0).record.local_spool_id == 7);
 }
 
 // The persist tail

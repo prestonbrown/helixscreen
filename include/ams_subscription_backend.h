@@ -18,6 +18,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <functional>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -743,6 +744,11 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// in-memory map, the lane's records and the persisted record. @p slot, when non-null, also
     /// loses clear_override_fields(). Caller holds mutex_.
     void clear_override_locked(int slot_index, SlotInfo* slot);
+
+    /// Keep for take_dropped_local_links() the registry spool @p slot_index's record names,
+    /// if any. Every path that takes a link off a record without an edit calls it first.
+    /// Caller holds mutex_.
+    void note_local_link_dropped_locked(int slot_index);
 
     /// Blank on @p slot the fields a user override supplies and this
     /// backend's firmware never restates, so a clear shows in the very next

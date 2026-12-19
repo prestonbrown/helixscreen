@@ -7,12 +7,16 @@
         extends="lv_obj" width="#overlay_width_transient" height="100%" align="right_mid" style_border_width="0"
         style_pad_all="0" style_bg_opa="255" style_bg_color="#card_bg" scrollable="false" flex_flow="column">
     <!-- Header Bar with back button -->
-    <header_bar name="overlay_header" z_offset_save_subject="" title="Spoolman">
+    <header_bar name="overlay_header" z_offset_save_subject="" title="Filament Tracking">
       <header_bar-actions>
         <header_action name="btn_add_spool"
-                       icon="plus" text="Add" role="primary" callback="on_spoolman_add_spool_clicked"/>
+                       icon="plus" text="Add" role="primary" callback="on_spoolman_add_spool_clicked">
+          <bind_flag_if_eq subject="spoolman_panel_can_add" flag="hidden" ref_value="0"/>
+        </header_action>
         <header_action name="btn_refresh" icon="refresh" callback="on_spoolman_refresh_clicked"/>
-        <header_action name="btn_spoolman_settings" icon="cog" callback="on_spoolman_settings_header_clicked"/>
+        <header_action name="btn_spoolman_settings" icon="cog" callback="on_spoolman_settings_header_clicked">
+          <bind_flag_if_eq subject="spoolman_panel_has_server" flag="hidden" ref_value="0"/>
+        </header_action>
       </header_bar-actions>
     </header_bar>
     <!-- Search Row -->
@@ -46,8 +50,8 @@
       </lv_obj>
       <!-- Empty State - visible when state = EMPTY (1) -->
       <empty_state name="empty_state"
-                   flex_grow="1" icon_size="xl" title="No Spools" text="" hint="Spoolman has no spools configured"
-                   shown_subject="spoolman_panel_state" shown_value="1"/>
+                   flex_grow="1" icon_size="xl" title="No Spools" text="" hint="" shown_subject="spoolman_panel_state"
+                   shown_value="1"/>
       <!-- Loading indicator - visible when state = LOADING (0) -->
       <centered_column name="loading_state" flex_grow="1" hidden="true">
         <bind_flag_if_not_eq subject="spoolman_panel_state" flag="hidden" ref_value="0"/>

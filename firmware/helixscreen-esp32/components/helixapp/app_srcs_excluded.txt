@@ -473,3 +473,9 @@ src/printer/ams_backend_afc_statistics.cpp  # kept off the K-Touch image for siz
 src/ui/filament/ui_ams_statistics_watch.cpp  # kept off the K-Touch image for size: a management screen (#1918)
 src/printer/ams_statistics.cpp  # kept off the K-Touch image for size: statistics and the pause countdown, both gated off (#1918)
 src/ui/filament/ui_ams_pause_countdown.cpp  # kept off the K-Touch image for size: AMS display polish; excluded_subsystems_stub.cpp keeps its line hidden (#1918)
+src/printer/spool_registry.cpp  # reads records through the Spoolman spool parser (src/api/moonraker_spoolman_api.cpp, excluded above); no ESP32 screen reads the registry yet
+src/spoolman/spool_source.cpp  # picks the source for the spool panel, which this image drops (ui_panel_spoolman.cpp)
+src/spoolman/spool_source_spoolman.cpp  # the Spoolman source for the spool panel, which this image drops; reaches the dropped spoolman_slot_saver.cpp
+src/spoolman/spool_source_registry.cpp  # the registry source for the spool panel, which this image drops; reads records through spool_registry.cpp (excluded above); helixapp_platform_stubs2.cpp supplies the session hooks the tag service calls
+src/spoolman/local_spool_links.cpp  # lanes linked to the registry's spools; reads them through spool_source_registry.cpp (excluded above); helixapp_platform_stubs2.cpp says this image links none
+src/spoolman/local_spool_export.cpp  # the copy of local spools to Spoolman; reads them through spool_source_registry.cpp (excluded above); helixapp_platform_stubs2.cpp says this image offers none

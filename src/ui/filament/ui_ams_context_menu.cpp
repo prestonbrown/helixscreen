@@ -135,7 +135,11 @@ void AmsContextMenu::init_subjects() {
 void AmsContextMenu::publish_spoolman_rows() {
     auto* spoolman_subj = lv_xml_get_subject(nullptr, "printer_has_spoolman");
     const bool has_spoolman = spoolman_subj && lv_subject_get_int(spoolman_subj) == 1;
-    lv_subject_set_int(&slot_spoolman_shown_subject_, has_spoolman ? 1 : 0);
+    // Select Spool lists the spools of whichever source the printer has: Spoolman, or the
+    // local registry.
+    auto* source_subj = lv_xml_get_subject(nullptr, "spool_source_available");
+    const bool has_source = source_subj && lv_subject_get_int(source_subj) == 1;
+    lv_subject_set_int(&slot_spoolman_shown_subject_, has_source ? 1 : 0);
 #if defined(HELIX_PLATFORM_ESP32)
     // No camera on the v1 Core+AMS cut, so no QR scanner to open.
     lv_subject_set_int(&slot_scan_qr_shown_subject_, 0);
@@ -324,7 +328,7 @@ void AmsContextMenu::on_created(lv_obj_t* menu_obj) {
         // btn_edit ("Edit Spool") is always shown so users can reopen the editor.
         auto ext_info = AmsState::instance().get_external_spool_info();
         bool has_assignment =
-            ext_info.has_value() && (ext_info->spoolman_id > 0 || !ext_info->material.empty());
+            ext_info.has_value() && (has_tracked_spool(*ext_info) || !ext_info->material.empty());
 
         lv_subject_set_int(&slot_clear_shown_subject_, has_assignment ? 1 : 0);
 
@@ -653,7 +657,7 @@ void AmsContextMenu::handle_edit() {
 }
 
 bool AmsContextMenu::should_show_clear_spool(const SlotInfo& slot) {
-    return slot.spoolman_id > 0 || !slot.material.empty();
+    return has_tracked_spool(slot) || !slot.material.empty();
 }
 
 AmsContextMenu::UnloadMode

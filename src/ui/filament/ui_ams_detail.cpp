@@ -2001,13 +2001,13 @@ namespace {
 struct InsertOfferSnapshot {
     std::string material;
     uint32_t color_rgb = kAmsDefaultSlotColor;
-    int spoolman_id = 0;
+    LinkedSpool link;
 
     static InsertOfferSnapshot of(const SlotInfo& info) {
-        return {info.material, info.color_rgb, info.spoolman_id};
+        return {info.material, info.color_rgb, spool_link_of(info)};
     }
     bool operator==(const InsertOfferSnapshot& o) const {
-        return material == o.material && color_rgb == o.color_rgb && spoolman_id == o.spoolman_id;
+        return material == o.material && color_rgb == o.color_rgb && link == o.link;
     }
 };
 
@@ -2085,7 +2085,7 @@ void offer_clear_after_unverified_insert(int slot) {
     }
     // A lane with no details has nothing the new spool could contradict.
     const SlotInfo info = backend->get_slot_info(slot);
-    if (!info.has_filament_info() && info.spoolman_id <= 0) {
+    if (!info.has_filament_info() && !has_tracked_spool(info)) {
         return;
     }
     const auto snapshot = InsertOfferSnapshot::of(info);

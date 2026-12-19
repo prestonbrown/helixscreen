@@ -5275,7 +5275,7 @@ bool AmsBackendCfs::clear_stale_override_on_removal_locked(SlotInfo& slot, int s
     // leaves brand/spool_name/ids all empty and would fall through to the
     // auto-mirror-residue verdict below. Nothing but a user pick can ever write
     // it — the mirror has no notion of a catalog product.
-    if (!o.brand.empty() || !o.spool_name.empty() || o.spoolman_id != 0 ||
+    if (!o.brand.empty() || !o.spool_name.empty() || has_tracked_spool(o) ||
         o.spoolman_vendor_id != 0 || !o.catalog_id.empty() || !o.product_name.empty()) {
         return false;
     }
@@ -5483,18 +5483,19 @@ void AmsBackendCfs::strip_spoolman_link_on_runout_locked(SlotInfo& slot, int slo
         return;
     }
     auto& o = it->second;
-    if (o.spoolman_id == 0 && o.spoolman_vendor_id == 0) {
+    if (!has_tracked_spool(o) && o.spoolman_vendor_id == 0) {
         // No remembered link on this lane; the episode stays armed in case a
         // link appears before the latch clears.
         return;
     }
 
-    const int old_id = o.spoolman_id;
-    // Drop ONLY the Spoolman handle. Brand, material, color, catalog pick,
+    const LinkedSpool old_link = spool_link_of(o);
+    note_local_link_dropped_locked(slot_index);
+    // Drop ONLY the spool's handle. Brand, material, color, catalog pick,
     // declarations and temperatures describe the lane's contents and survive -
     // the fresh spool the user loads keeps inheriting a correctly-labeled
     // lane while the exhausted spool's id stops being re-asserted onto it.
-    o.spoolman_id = 0;
+    set_spool_link(o, LinkedSpool{});
     o.spoolman_filament_id = 0;
     o.spoolman_vendor_id = 0;
     o.spoolman_orca_filament_id.clear();
@@ -5504,7 +5505,7 @@ void AmsBackendCfs::strip_spoolman_link_on_runout_locked(SlotInfo& slot, int slo
     // which is what the retraction below is for. The three handles die together:
     // a filament definition id whose spool id is gone names nothing, and the
     // paint would put it back on the very next poll.
-    slot.spoolman_id = 0;
+    set_spool_link(slot, LinkedSpool{});
     slot.spoolman_filament_id = 0;
     slot.spoolman_vendor_id = 0;
     slot.spoolman_orca_filament_id.clear();
@@ -5516,14 +5517,15 @@ void AmsBackendCfs::strip_spoolman_link_on_runout_locked(SlotInfo& slot, int slo
     // record the binding they chose, the server's the spool it named.
     helix::ams::retract_lane_declarations(lane_id(slot_index), [](helix::ams::Observation& kept) {
         kept.spoolman_id.reset();
+        kept.local_spool_id.reset();
         kept.spoolman_filament_id.reset();
         kept.spoolman_vendor_id.reset();
         kept.spoolman_orca_filament_id.reset();
     });
 
     spdlog::info("{} slot {} reads empty after a confirmed runout - dropping the remembered "
-                 "Spoolman link (spool {}), keeping identity",
-                 backend_log_tag(), slot_index, old_id);
+                 "spool link (Spoolman {}, registry {}), keeping identity",
+                 backend_log_tag(), slot_index, old_link.spoolman_id, old_link.local_spool_id);
 
     if (override_store_) {
         // POST the whole stripped record - clear_async would DELETE the

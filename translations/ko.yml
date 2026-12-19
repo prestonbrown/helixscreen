@@ -131,6 +131,7 @@ translations:
   1 hour ago: 1시간 전
   1 layer: 1 레이어
   1 line in helixscreen.env was ignored: helixscreen.env의 1줄이 무시되었습니다
+  "1 local spool is not in Spoolman yet": "로컬 스풀 1개가 아직 Spoolman에 없습니다"
   1 min: 1분
   1 min ago: 1분 전
   1 minute: 1분
@@ -298,6 +299,8 @@ translations:
   A sheet of printer paper: 프린터 용지 한 장
   A shell on the machine running this screen: 이 화면이 실행 중인 기기의 셸
   A spool may be tangled or the drive gear is jammed: 스풀이 엉켰거나 드라이브 기어가 걸렸을 수 있습니다
+  "A spool needs a color.": "스풀에는 색상이 필요합니다."
+  "A spool needs a material.": "스풀에는 소재가 필요합니다."
   A spool's own price in Spoolman is used when it has one. These prices cover every other spool.: Spoolman에 자체 가격이 등록된 스풀은 해당 가격을 사용합니다. 이 가격은 그 외 모든 스풀에 적용됩니다.
   A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the clearest reading.: 벨트 진동수 대역에 {:.0f} Hz의 일정한 윙윙거리는 소음(팬 소음 등)이 감지됩니다. 가장 정확한 측정을 위해 팬을 끄세요.
   ? "A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen."
@@ -1400,17 +1403,22 @@ translations:
   Cooling the nozzle to standby while you check the print: '출력물을 확인하는 동안 노즐을 대기 온도로 냉각 중'
   Cooling without a fan; this takes longer.: '팬 없이 냉각 중입니다. 시간이 더 오래 걸립니다.'
   Cooling {}...: '{} 냉각 중...'
+  "Copied 1 spool to Spoolman": "스풀 1개를 Spoolman에 복사했습니다"
   Copied to clipboard!: '클립보드에 복사되었습니다!'
+  "Copied {} spools to Spoolman": "스풀 {}개를 Spoolman에 복사했습니다"
   Copy: '복사'
   Copy Command: '명령 복사'
   Copy Layout From Printer?: '프린터에서 레이아웃을 복사할까요?'
   Copy failed - use SSH manually: '복사 실패 - SSH를 수동으로 사용하세요'
   Copy it into this filament's slicer profile. The printer keeps nothing.: '이 필라멘트의 슬라이서 프로필에 복사해 넣으세요. 프린터에는 저장되지 않습니다.'
   Copy layout from printer: '프린터에서 레이아웃 복사'
+  "Copy local spools to Spoolman": "로컬 스풀을 Spoolman에 복사"
+  "Copy local spools?": "로컬 스풀을 복사할까요?"
   Copy the pin name from the board's sample configuration, then restart Klipper.: '보드의 샘플 구성에서 핀 이름을 복사한 후 Klipper를 재시작하세요.'
   Copying from USB: 'USB에서 복사 중'
   Copying from USB stopped responding: 'USB에서 복사하는 중 응답이 중지됨'
   Copying from USB...: 'USB에서 복사 중...'
+  "Copying {} of {}": "{}/{} 복사 중"
   Corner roundness: '모서리 둥글기'
   Corners differ by {} mm: '모서리 높이 차이 {} mm'
   Correct and Reprint: '수정 후 재출력'
@@ -1514,6 +1522,9 @@ translations:
   Could not start Bluetooth discovery: 'Bluetooth 검색을 시작할 수 없습니다'
   Could not update filaments: '필라멘트를 업데이트할 수 없습니다'
   Could not verify Spoolman status. Moonraker may still be restarting.: 'Spoolman 상태를 확인할 수 없습니다. Moonraker가 아직 재시작 중일 수 있습니다.'
+  "Couldn't add the spool.": "스풀을 추가하지 못했습니다."
+  "Couldn't add the spool. Nothing changed on this printer.": "스풀을 추가하지 못했습니다. 이 프린터에는 변경된 것이 없습니다."
+  "Couldn't archive the spool": "스풀을 보관 처리하지 못했습니다"
   Couldn't archive the spool in Spoolman: 'Spoolman에서 스풀을 보관 처리할 수 없습니다'
   Couldn't assign the tool: '툴을 할당할 수 없습니다'
   Couldn't clear the printer's gate map: '프린터의 게이트 맵을 지울 수 없습니다'
@@ -1523,8 +1534,10 @@ translations:
   Couldn't reach the release server, so v%s can't be verified or installed here.: '릴리스 서버에 연결할 수 없어 여기에서 v%s 버전을 확인하거나 설치할 수 없습니다.'
   Couldn't save the material name: '재질 이름을 저장할 수 없습니다'
   Couldn't save the printer's gate map: '프린터의 게이트 맵을 저장할 수 없습니다'
+  "Couldn't save the spool. Nothing changed on this printer.": "스풀을 저장하지 못했습니다. 이 프린터에는 변경된 것이 없습니다."
   Couldn't save to Spoolman. Nothing changed on this printer.: 'Spoolman에 저장할 수 없습니다. 이 프린터에는 변경된 내용이 없습니다.'
   Couldn't set the backup: '백업을 설정할 수 없습니다'
+  "Couldn't start the copy to Spoolman": "Spoolman으로 복사를 시작하지 못했습니다"
   'Country: {}': '국가: {}'
   Cover open: '커버 열림'
   Crash Report: '오류 보고서'
@@ -1921,6 +1934,8 @@ translations:
   Everything else was saved. Change them in Spoolman.: '나머지 항목은 저장되었습니다. 해당 항목은 Spoolman에서 변경하세요.'
   Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /: '나머지 항목은 저장되었습니다. 공백 없이 영문자, 숫자 및 + - _ . ( ) / 만 사용하여 재질 이름을 한 단어로 변경하세요'
   Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /: '나머지 항목은 저장되었습니다. 영문자, 숫자, 공백 및 + - _ . ( ) / 만 사용하여 재질 이름을 변경하세요'
+  ? Every local spool is added to Spoolman, and lanes that hold one switch to its Spoolman spool. Each local spool is archived once it is copied.
+  : "모든 로컬 스풀이 Spoolman에 추가되고, 로컬 스풀이 있는 레인은 해당 Spoolman 스풀로 바뀝니다. 복사된 로컬 스풀은 보관 처리됩니다."
   Every object is set to skip, so there is nothing to print: '모든 오브젝트가 건너뛰기로 설정되어 출력할 항목이 없습니다'
   Every tool is picked up and parked in turn. The head ends empty. This takes a few minutes.: '모든 툴을 차례로 픽업한 후 파킹합니다. 완료 후 헤드는 비어 있게 되며 몇 분 정도 소요됩니다.'
   Every tool's offsets are measured again and replace the current ones. Save afterwards to keep the result.: '모든 툴의 오프셋을 다시 측정하여 현재 값을 대체합니다. 결과를 유지하려면 완료 후 저장하세요.'
@@ -2166,6 +2181,7 @@ translations:
   Filament Sensor: '필라멘트 센서'
   Filament Sensors: '필라멘트 센서'
   Filament System Error: '필라멘트 시스템 오류'
+  Filament Tracking: '필라멘트 추적'
   Filament Used: '사용된 필라멘트'
   Filament already exists: '필라멘트가 이미 존재합니다'
   Filament buffer failure during feed: '공급 중 필라멘트 버퍼 오류 발생'
@@ -2831,6 +2847,7 @@ translations:
   It runs on its own: '자동으로 실행됩니다'
   It saves the result and restarts Klipper when it finishes.: '완료되면 결과를 저장하고 Klipper를 재시작합니다.'
   It starts with your {} macro.: '{} 매크로로 시작합니다.'
+  It will be hidden from this list.: '이 목록에서 숨겨집니다.'
   It's a new spool: '새 스풀입니다'
   It's a tool: '툴입니다'
   Its filament is a different color.: '필라멘트 색상이 다릅니다.'
@@ -2953,6 +2970,7 @@ translations:
   LOAD CELLS: '로드셀'
   LOADED: '로드됨'
   LOADING HEALTH: '로드 상태'
+  "LOCAL SPOOLS": "로컬 스풀"
   LOCKED: '잠김'
   LOT-2024-001: 'LOT-2024-001'
   LOUD: '시끄러움'
@@ -3369,8 +3387,8 @@ translations:
   ? Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it.
   : '이 프린터에서 Moonraker가 중지되었으며 HelixScreen에서 재시작할 방법이 없습니다. 프린터 전원을 껐다가 다시 켜서 재시작하세요.'
   Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect.: '이 프린터에서 Moonraker가 중지되어 HelixScreen이 Klipper에 연결할 수 없습니다. 다시 연결하려면 재시작하세요.'
-  ? Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Spoolman screen.
-  : 'Moonraker가 스풀과 필라멘트 잔량을 추적하는 Spoolman에 연결되어 있습니다. Spoolman 화면에서 목록을 확인하세요.'
+  ? Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Filament Tracking screen.
+  : 'Moonraker가 스풀과 필라멘트 잔량을 추적하는 Spoolman에 연결되어 있습니다. 필라멘트 추적 화면에서 목록을 확인하세요.'
   Moonraker is not responding at {}. It runs on this printer, so check that the Klipper and Moonraker services started.: '{}에서 Moonraker가 응답하지 않습니다. 이 프린터에서 실행되는 서비스이므로 Klipper 및 Moonraker 서비스가 시작되었는지 확인하세요.'
   Moonraker isn't running on {}. Restart it on that machine, or turn the printer off and on again.: '{}에서 Moonraker가 실행 중이 아닙니다. 해당 기기에서 재시작하거나 프린터 전원을 껐다가 다시 켜세요.'
   Moonraker keeps a queue of prints to run one after another. View it in the job queue.: 'Moonraker는 순차적으로 실행할 출력 대기열을 관리합니다. 작업 대기열에서 확인하세요.'
@@ -5203,6 +5221,7 @@ translations:
   Spool created successfully: '스풀이 생성되었습니다'
   Spool deleted: '스풀 삭제됨'
   'Spool detected: {}': '스풀 감지됨: {}'
+  "Spool is empty, archive it": "스풀이 비었습니다. 보관 처리"
   Spool is empty, archive it in Spoolman: '스풀이 비었습니다. Spoolman에서 보관 처리하세요'
   Spool menu: '스풀 메뉴'
   Spool motor: '스풀 모터'
@@ -5233,10 +5252,10 @@ translations:
   Spoolman support is off in Happy Hare: 'Happy Hare에서 Spoolman 지원이 꺼져 있습니다'
   Spoolman unavailable — filament weights may be stale: 'Spoolman을 사용할 수 없음 — 필라멘트 무게 정보가 최신 상태가 아닐 수 있습니다'
   Spoolman was not configured.: 'Spoolman이 구성되지 않았습니다.'
-  'Spoolman: %zu Spool': 'Spoolman: 스풀 %zu개'
-  'Spoolman: %zu Spools': 'Spoolman: 스풀 %zu개'
-  'Spoolman: %zu/%zu Spool': 'Spoolman: 스풀 %zu/%zu개'
-  'Spoolman: %zu/%zu Spools': 'Spoolman: 스풀 %zu/%zu개'
+  '%zu Spool': '스풀 %zu개'
+  '%zu Spools': '스풀 %zu개'
+  '%zu/%zu Spool': '스풀 %zu/%zu개'
+  '%zu/%zu Spools': '스풀 %zu/%zu개'
   SpoolmanDB search failed: 'SpoolmanDB 검색 실패'
   Spools: '스풀'
   Spools Used on This Printer: '이 프린터에서 사용된 스풀'
@@ -5534,6 +5553,7 @@ translations:
   'That setting cannot be changed while a print is running': '출력이 진행 중인 동안에는 해당 설정을 변경할 수 없습니다'
   That size is already set: '해당 크기가 이미 설정되어 있습니다'
   That slot cannot stand in for this one: '해당 슬롯은 이 슬롯을 대체할 수 없습니다'
+  "That spool is no longer in the registry.": "그 스풀은 더 이상 레지스트리에 없습니다."
   That tool is already loaded: '해당 툴이 이미 로드되어 있습니다'
   That toolhead can no longer take over the print: '해당 툴헤드는 더 이상 출력을 이어받을 수 없습니다'
   That turn didn't register yet. Loosen {0} a little more.: '조절량이 아직 감지되지 않았습니다. {0}을(를) 조금 더 푸세요.'
@@ -5639,6 +5659,8 @@ translations:
   : '컨트롤러 보드가 요청된 스텝 속도를 처리하지 못했습니다. 주로 높은 마이크로스텝과 고속 이동이 겹치거나 호스트가 일시 정지된 것이 원인입니다.'
   The controller boards Klipper runs on. See their load in the system settings.: 'Klipper가 실행되는 컨트롤러 보드입니다. 시스템 설정에서 부하 상태를 확인할 수 있습니다.'
   The cooling strokes run in the blue band. It belongs inside the heatsink.: '냉각 스트로크는 파란색 구간에서 실행되며 방열판 내부 영역에 해당합니다.'
+  "The copy did not finish": "복사가 끝나지 않았습니다"
+  "The copy did not finish: {}": "복사가 끝나지 않았습니다: {}"
   The corners, from above and the side. Measure up from the plate.: '위쪽과 측면에서 본 모서리 형태입니다. 플레이트 바닥에서부터 높이를 측정하세요.'
   The curve draws in as the axis sweeps: '축이 스윕하는 동안 응답 곡선이 실시간으로 그려집니다'
   The cutter blade didn't return — check for filament wrapped around the cutting mechanism: '커터 날이 원래 위치로 복귀하지 않았습니다 — 절단 장치 주변에 필라멘트가 감겨 있는지 확인하세요'
@@ -6091,6 +6113,7 @@ translations:
   'This display is too slow to listen to belts live: one pluck takes {:.0f} ms here, and it has {:.0f} ms.': '이 디스플레이의 처리 속도가 느려 실시간 벨트 측정을 수행할 수 없습니다: 한 번 튕김 처리에 {:.0f} ms가 필요하지만 {:.0f} ms만 허용됩니다.'
   This doesn't match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?: '연결된 Spoolman 스풀 정보와 일치하지 않습니다. 새 스풀로 추가할까요, 아니면 연결된 스풀 정보를 현재 내용으로 업데이트할까요?'
   This doesn't match the linked Spoolman spool. Update it in Spoolman, or unlink and keep it on this slot?: '연결된 Spoolman 스풀 정보와 일치하지 않습니다. Spoolman에서 업데이트할까요, 아니면 연결을 해제하고 이 슬롯에만 유지할까요?'
+  "This doesn't match the linked spool. Update it, or unlink and keep it on this slot?": "연결된 스풀과 일치하지 않습니다. 업데이트할까요, 아니면 연결을 해제하고 이 슬롯에만 유지할까요?"
   This dryer cannot change a running cycle. It stops, then starts again at {} for {} h.: '이 건조기는 실행 중인 주기를 바로 변경할 수 없습니다. 현재 주기를 중지한 뒤 {} 온도에서 {}시간 동안 다시 시작합니다.'
   This dryer cannot run while filament from the unit is loaded: '유닛의 필라멘트가 로드된 상태에서는 이 건조기를 실행할 수 없습니다'
   Failed to start. See the Moonraker log.: '시작하지 못했습니다. Moonraker 로그를 확인하세요.'
@@ -6551,6 +6574,7 @@ translations:
   Update in Spoolman: 'Spoolman에서 업데이트'
   Update installed!: '업데이트가 설치되었습니다!'
   Update printer software and firmware: '프린터 소프트웨어 및 펌웨어 업데이트'
+  "Update spool": "스풀 업데이트"
   Update the HelixPrint plugin to 1.5.0 to hide old PRINT_START calls.: '기존 PRINT_START 호출을 숨기려면 HelixPrint 플러그인을 1.5.0 버전으로 업데이트하세요.'
   'Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}.': 'INDX 히터 모델도 함께 업데이트할까요? 현재 {0}에 {1}이(가) 장착되어 있습니다: 밀도 {2:.2f}, 열용량 {3:.2f}.'
   Update the helper macros to save per material.: '재질별로 저장하려면 보조 매크로를 업데이트하세요.'
@@ -7265,6 +7289,7 @@ translations:
   '{} kept crashing the panel; pick a printer to connect': '{} 패널에서 충돌이 반복되었습니다. 연결할 프린터를 선택하세요'
   '{} linked to Spoolman spool #{} from its tag': '태그 정보를 통해 {0}이(가) Spoolman 스풀 #{1}에 연결되었습니다'
   '{} loads': '로드 {}회'
+  "{} local spools are not in Spoolman yet": "로컬 스풀 {}개가 아직 Spoolman에 없습니다"
   '{} m': '{}분'
   '{} macro not configured': '{} 매크로가 구성되지 않음'
   '{} maintenance tasks are due': '유지보수 작업 {}건의 정비가 필요합니다'
