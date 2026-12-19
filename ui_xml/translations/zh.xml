@@ -63,8 +63,12 @@
   <translation tag="%s uses %s, which has filament but no material set. A calibration this print runs needs it." zh="%s 使用 %s，该位置有耗材但未设置材料。本次打印的校准需要它。"/>
   <translation tag="%s: %.0fg of %.0fg needed" zh="%s：%.0fg / 需要 %.0fg"/>
   <translation tag="%u layers" zh="%u 层"/>
+  <translation tag="%zu Spool" zh="%zu 个线轴"/>
+  <translation tag="%zu Spools" zh="%zu 个线轴"/>
   <translation tag="%zu events queued" zh="%zu 个事件已排队"/>
   <translation tag="%zu plugins failed to load" zh="%zu 个插件加载失败"/>
+  <translation tag="%zu/%zu Spool" zh="%zu/%zu 个线轴"/>
+  <translation tag="%zu/%zu Spools" zh="%zu/%zu 个线轴"/>
   <translation tag="&apos;{}&apos; already exists. Replace the stored mesh?" zh="&apos;{}&apos; 已存在。替换已保存的网格？"/>
   <translation tag="&apos;{}&apos; and &apos;{}&apos; already exist. Replace the stored meshes?" zh="&apos;{}&apos; 和 &apos;{}&apos; 已存在。替换已保存的网格？"/>
   <translation tag="(Auto: {})" zh="（自动：{}）"/>
@@ -2068,6 +2072,7 @@
   <translation tag="Filament Sensor" zh="耗材传感器"/>
   <translation tag="Filament Sensors" zh="耗材传感器"/>
   <translation tag="Filament System Error" zh="耗材系统错误"/>
+  <translation tag="Filament Tracking" zh="耗材跟踪"/>
   <translation tag="Filament Used" zh="已用耗材"/>
   <translation tag="Filament already exists" zh="耗材已存在"/>
   <translation tag="Filament buffer failure during feed" zh="送料时耗材缓冲器故障"/>
@@ -2723,6 +2728,7 @@
   <translation tag="It runs on its own" zh="自动运行"/>
   <translation tag="It saves the result and restarts Klipper when it finishes." zh="完成后将保存结果并重启 Klipper。"/>
   <translation tag="It starts with your {} macro." zh="使用你的{}宏开始。"/>
+  <translation tag="It will be hidden from this list." zh="将从此列表中隐藏。"/>
   <translation tag="It&apos;s a new spool" zh="这是新料盘"/>
   <translation tag="It&apos;s a tool" zh="是工具"/>
   <translation tag="Its filament is a different color." zh="其耗材颜色不同。"/>
@@ -3258,7 +3264,7 @@
   <translation tag="Moonraker has no G-code folder." zh="Moonraker 没有 G-code 文件夹。"/>
   <translation tag="Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it." zh="此打印机上的 Moonraker 已停止，HelixScreen 无法在此重启它。请关闭打印机电源后重新开启以重启它。"/>
   <translation tag="Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect." zh="此打印机上的 Moonraker 已停止，因此 HelixScreen 无法连接 Klipper。重启它以重新连接。"/>
-  <translation tag="Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Spoolman screen." zh="Moonraker 已连接 Spoolman,它会记录你的料盘和剩余耗材量。在 Spoolman 界面浏览。"/>
+  <translation tag="Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Filament Tracking screen." zh="Moonraker 已连接 Spoolman,它会记录你的料盘和剩余耗材量。在耗材跟踪界面浏览。"/>
   <translation tag="Moonraker is not responding at {}. It runs on this printer, so check that the Klipper and Moonraker services started." zh="Moonraker 在 {} 无响应。它运行在这台打印机上，请检查 Klipper 和 Moonraker 服务是否已启动。"/>
   <translation tag="Moonraker isn&apos;t running on {}. Restart it on that machine, or turn the printer off and on again." zh="{} 上的 Moonraker 未运行。请在该机器上重启它，或关闭打印机电源后重新开启。"/>
   <translation tag="Moonraker keeps a queue of prints to run one after another. View it in the job queue." zh="Moonraker 维护一个依次执行的打印队列。在任务队列中查看。"/>
@@ -5099,10 +5105,6 @@
   <translation tag="Spoolman support is off in Happy Hare" zh="Happy Hare 中的 Spoolman 支持已关闭"/>
   <translation tag="Spoolman unavailable — filament weights may be stale" zh="Spoolman不可用 — 耗材重量可能已过期"/>
   <translation tag="Spoolman was not configured." zh="Spoolman 未配置。"/>
-  <translation tag="Spoolman: %zu Spool" zh="Spoolman: %zu 个线轴"/>
-  <translation tag="Spoolman: %zu Spools" zh="Spoolman: %zu 个线轴"/>
-  <translation tag="Spoolman: %zu/%zu Spool" zh="Spoolman: %zu/%zu 个线轴"/>
-  <translation tag="Spoolman: %zu/%zu Spools" zh="Spoolman: %zu/%zu 个线轴"/>
   <translation tag="SpoolmanDB search failed" zh="SpoolmanDB 搜索失败"/>
   <translation tag="Spools" zh="料盘"/>
   <translation tag="Spools Used on This Printer" zh="本打印机用过的料盘"/>

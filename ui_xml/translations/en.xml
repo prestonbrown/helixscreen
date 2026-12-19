@@ -63,8 +63,12 @@
   <translation tag="%s uses %s, which has filament but no material set. A calibration this print runs needs it." en="%s uses %s, which has filament but no material set. A calibration this print runs needs it."/>
   <translation tag="%s: %.0fg of %.0fg needed" en="%s: %.0fg of %.0fg needed"/>
   <translation tag="%u layers" en="%u layers"/>
+  <translation tag="%zu Spool" en="%zu Spool"/>
+  <translation tag="%zu Spools" en="%zu Spools"/>
   <translation tag="%zu events queued" en="%zu events queued"/>
   <translation tag="%zu plugins failed to load" en="%zu plugins failed to load"/>
+  <translation tag="%zu/%zu Spool" en="%zu/%zu Spool"/>
+  <translation tag="%zu/%zu Spools" en="%zu/%zu Spools"/>
   <translation tag="&apos;{}&apos; already exists. Replace the stored mesh?" en="&apos;{}&apos; already exists. Replace the stored mesh?"/>
   <translation tag="&apos;{}&apos; and &apos;{}&apos; already exist. Replace the stored meshes?" en="&apos;{}&apos; and &apos;{}&apos; already exist. Replace the stored meshes?"/>
   <translation tag="(Auto: {})" en="(Auto: {})"/>
@@ -2068,6 +2072,7 @@
   <translation tag="Filament Sensor" en="Filament Sensor"/>
   <translation tag="Filament Sensors" en="Filament Sensors"/>
   <translation tag="Filament System Error" en="Filament System Error"/>
+  <translation tag="Filament Tracking" en="Filament Tracking"/>
   <translation tag="Filament Used" en="Filament Used"/>
   <translation tag="Filament already exists" en="Filament already exists"/>
   <translation tag="Filament buffer failure during feed" en="Filament buffer failure during feed"/>
@@ -2723,6 +2728,7 @@
   <translation tag="It runs on its own" en="It runs on its own"/>
   <translation tag="It saves the result and restarts Klipper when it finishes." en="It saves the result and restarts Klipper when it finishes."/>
   <translation tag="It starts with your {} macro." en="It starts with your {} macro."/>
+  <translation tag="It will be hidden from this list." en="It will be hidden from this list."/>
   <translation tag="It&apos;s a new spool" en="It&apos;s a new spool"/>
   <translation tag="It&apos;s a tool" en="It&apos;s a tool"/>
   <translation tag="Its filament is a different color." en="Its filament is a different color."/>
@@ -3258,7 +3264,7 @@
   <translation tag="Moonraker has no G-code folder." en="Moonraker has no G-code folder."/>
   <translation tag="Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it." en="Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it."/>
   <translation tag="Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect." en="Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect."/>
-  <translation tag="Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Spoolman screen." en="Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Spoolman screen."/>
+  <translation tag="Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Filament Tracking screen." en="Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Filament Tracking screen."/>
   <translation tag="Moonraker is not responding at {}. It runs on this printer, so check that the Klipper and Moonraker services started." en="Moonraker is not responding at {}. It runs on this printer, so check that the Klipper and Moonraker services started."/>
   <translation tag="Moonraker isn&apos;t running on {}. Restart it on that machine, or turn the printer off and on again." en="Moonraker isn&apos;t running on {}. Restart it on that machine, or turn the printer off and on again."/>
   <translation tag="Moonraker keeps a queue of prints to run one after another. View it in the job queue." en="Moonraker keeps a queue of prints to run one after another. View it in the job queue."/>
@@ -5099,10 +5105,6 @@
   <translation tag="Spoolman support is off in Happy Hare" en="Spoolman support is off in Happy Hare"/>
   <translation tag="Spoolman unavailable — filament weights may be stale" en="Spoolman unavailable — filament weights may be stale"/>
   <translation tag="Spoolman was not configured." en="Spoolman was not configured."/>
-  <translation tag="Spoolman: %zu Spool" en="Spoolman: %zu Spool"/>
-  <translation tag="Spoolman: %zu Spools" en="Spoolman: %zu Spools"/>
-  <translation tag="Spoolman: %zu/%zu Spool" en="Spoolman: %zu/%zu Spool"/>
-  <translation tag="Spoolman: %zu/%zu Spools" en="Spoolman: %zu/%zu Spools"/>
   <translation tag="SpoolmanDB search failed" en="SpoolmanDB search failed"/>
   <translation tag="Spools" en="Spools"/>
   <translation tag="Spools Used on This Printer" en="Spools Used on This Printer"/>

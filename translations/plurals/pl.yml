@@ -84,14 +84,14 @@ translations:
     one: Pomiar... ({} punkt)
     few: Pomiar... ({} punkty)
     many: Pomiar... ({} punktów)
-  'Spoolman: %zu Spools':
-    one: 'Spoolman: %zu szpula'
-    few: 'Spoolman: %zu szpule'
-    many: 'Spoolman: %zu szpul'
-  'Spoolman: %zu/%zu Spools':
-    one: 'Spoolman: %zu/%zu szpula'
-    few: 'Spoolman: %zu/%zu szpule'
-    many: 'Spoolman: %zu/%zu szpul'
+  '%zu Spools':
+    one: '%zu szpula'
+    few: '%zu szpule'
+    many: '%zu szpul'
+  '%zu/%zu Spools':
+    one: '%zu/%zu szpula'
+    few: '%zu/%zu szpule'
+    many: '%zu/%zu szpul'
   extruders:
     one: ekstruder
     few: ekstrudery

@@ -2186,6 +2186,7 @@ translations:
   Filament Sensor: Filamentsensor
   Filament Sensors: Filamentsensoren
   Filament System Error: Fout in filamentsysteem
+  Filament Tracking: 'Filament bijhouden'
   Filament Used: Filament gebruikt
   Filament already exists: Filament bestaat al
   Filament buffer failure during feed: Filamentbufferfout tijdens toevoer
@@ -2863,6 +2864,7 @@ translations:
   It runs on its own: Het loopt vanzelf
   It saves the result and restarts Klipper when it finishes.: Het slaat het resultaat op en herstart Klipper als het klaar is.
   It starts with your {} macro.: Het begint met je {}-macro.
+  It will be hidden from this list.: 'Hij verdwijnt uit deze lijst.'
   It's a new spool: Het is een nieuwe spoel
   It's a tool: Het is een tool
   Its filament is a different color.: Het filament heeft een andere kleur.
@@ -3466,8 +3468,8 @@ translations:
   ? Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it.
   : Moonraker is gestopt op deze printer en HelixScreen kan het hier niet herstarten. Zet de printer uit en weer aan om het te herstarten.
   Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect.: Moonraker is gestopt op deze printer, dus HelixScreen kan Klipper niet bereiken. Herstart het om opnieuw te verbinden.
-  ? Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Spoolman screen.
-  : Moonraker is verbonden met Spoolman, dat je spoelen bijhoudt en hoeveel filament er nog over is. Bekijk ze op het scherm Spoolman.
+  ? Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Filament Tracking screen.
+  : 'Moonraker is verbonden met Spoolman, dat je spoelen bijhoudt en hoeveel filament er nog over is. Bekijk ze op het scherm Filament bijhouden.'
   Moonraker is not responding at {}. It runs on this printer, so check that the Klipper and Moonraker services started.: Moonraker reageert niet op {}. Het draait op deze printer, dus controleer of de Klipper- en Moonraker-services zijn gestart.
   Moonraker isn't running on {}. Restart it on that machine, or turn the printer off and on again.: Moonraker draait niet op {}. Herstart het op die machine, of zet de printer uit en weer aan.
   Moonraker keeps a queue of prints to run one after another. View it in the job queue.: Moonraker houdt een wachtrij bij van prints die na elkaar worden uitgevoerd. Bekijk die in de printwachtrij.
@@ -5355,10 +5357,10 @@ translations:
   Spoolman support is off in Happy Hare: Spoolman-ondersteuning staat uit in Happy Hare
   Spoolman unavailable — filament weights may be stale: Spoolman niet beschikbaar — filamentgewichten zijn mogelijk verouderd
   Spoolman was not configured.: Spoolman was niet geconfigureerd.
-  'Spoolman: %zu Spool': 'Spoolman: %zu spoel'
-  'Spoolman: %zu Spools': 'Spoolman: %zu spoelen'
-  'Spoolman: %zu/%zu Spool': 'Spoolman: %zu/%zu spoel'
-  'Spoolman: %zu/%zu Spools': 'Spoolman: %zu/%zu spoelen'
+  '%zu Spool': '%zu spoel'
+  '%zu Spools': '%zu spoelen'
+  '%zu/%zu Spool': '%zu/%zu spoel'
+  '%zu/%zu Spools': '%zu/%zu spoelen'
   SpoolmanDB search failed: Zoeken in SpoolmanDB mislukt
   Spools: Spoelen
   Spools Used on This Printer: Spoelen gebruikt op deze printer

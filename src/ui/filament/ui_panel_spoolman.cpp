@@ -336,18 +336,17 @@ void SpoolmanPanel::update_spool_count() {
     if (cached_spools_.empty()) {
         lv_subject_set_string(&header_title_subject_, lv_tr("Filament Tracking"));
     } else if (filtered_spools_.size() != cached_spools_.size()) {
-        // Show filtered count: "Filament Tracking: 5/19 Spools"
+        // Show filtered count: "5/19 Spools". The count alone: with Spoolman's three header
+        // buttons a longer title is cut at 480px wide.
         char buf[64];
         snprintf(buf, sizeof(buf),
-                 helix::ui::tr_plural("Filament Tracking: %zu/%zu Spool",
-                                      "Filament Tracking: %zu/%zu Spools", cached_spools_.size()),
+                 helix::ui::tr_plural("%zu/%zu Spool", "%zu/%zu Spools", cached_spools_.size()),
                  filtered_spools_.size(), cached_spools_.size());
         lv_subject_set_string(&header_title_subject_, buf);
     } else {
         char buf[64];
         snprintf(buf, sizeof(buf),
-                 helix::ui::tr_plural("Filament Tracking: %zu Spool",
-                                      "Filament Tracking: %zu Spools", cached_spools_.size()),
+                 helix::ui::tr_plural("%zu Spool", "%zu Spools", cached_spools_.size()),
                  cached_spools_.size());
         lv_subject_set_string(&header_title_subject_, buf);
     }

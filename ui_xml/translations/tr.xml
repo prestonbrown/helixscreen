@@ -63,8 +63,12 @@
   <translation tag="%s uses %s, which has filament but no material set. A calibration this print runs needs it." tr="%s, filament takılı ancak malzemesi tanımlanmamış %s konumunu kullanıyor. Bu baskının kalibrasyonu için malzeme bilgisi gerekli."/>
   <translation tag="%s: %.0fg of %.0fg needed" tr="%s: gereken %.0f g / %.0f g"/>
   <translation tag="%u layers" tr="%u katman"/>
+  <translation tag="%zu Spool" tr="%zu makara"/>
+  <translation tag="%zu Spools" tr="%zu makara"/>
   <translation tag="%zu events queued" tr="%zu olay sıraya alındı"/>
   <translation tag="%zu plugins failed to load" tr="%zu eklenti yüklenemedi"/>
+  <translation tag="%zu/%zu Spool" tr="%zu/%zu makara"/>
+  <translation tag="%zu/%zu Spools" tr="%zu/%zu makara"/>
   <translation tag="&apos;{}&apos; already exists. Replace the stored mesh?" tr="&apos;{}&apos; zaten mevcut. Kayıtlı tabla yüzey haritası değiştirilsin mi?"/>
   <translation tag="&apos;{}&apos; and &apos;{}&apos; already exist. Replace the stored meshes?" tr="&apos;{}&apos; ve &apos;{}&apos; zaten mevcut. Kayıtlı tabla yüzey haritaları değiştirilsin mi?"/>
   <translation tag="(Auto: {})" tr="(Otomatik: {})"/>
@@ -2068,6 +2072,7 @@
   <translation tag="Filament Sensor" tr="Filament Sensörü"/>
   <translation tag="Filament Sensors" tr="Filament Sensörleri"/>
   <translation tag="Filament System Error" tr="Filament Sistemi Hatası"/>
+  <translation tag="Filament Tracking" tr="Filament takibi"/>
   <translation tag="Filament Used" tr="Kullanılan Filament"/>
   <translation tag="Filament already exists" tr="Filament zaten mevcut"/>
   <translation tag="Filament buffer failure during feed" tr="Besleme sırasında filament tamponu arızası"/>
@@ -2723,6 +2728,7 @@
   <translation tag="It runs on its own" tr="Kendi kendine çalışır"/>
   <translation tag="It saves the result and restarts Klipper when it finishes." tr="Tamamlandığında sonucu kaydeder ve Klipper&apos;ı yeniden başlatır."/>
   <translation tag="It starts with your {} macro." tr="{} makronuzla başlar."/>
+  <translation tag="It will be hidden from this list." tr="Bu listeden gizlenecek."/>
   <translation tag="It&apos;s a new spool" tr="Bu yeni bir makara"/>
   <translation tag="It&apos;s a tool" tr="Bu bir baskı kafası"/>
   <translation tag="Its filament is a different color." tr="Filamentin rengi farklı."/>
@@ -3258,7 +3264,7 @@
   <translation tag="Moonraker has no G-code folder." tr="Moonraker&apos;da G-code klasörü yok."/>
   <translation tag="Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it." tr="Moonraker bu yazıcıda durdu ve HelixScreen burada onu yeniden başlatamıyor. Yeniden başlatmak için yazıcıyı kapatıp açın."/>
   <translation tag="Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect." tr="Moonraker bu yazıcıda durdu; HelixScreen Klipper&apos;a ulaşamıyor. Yeniden bağlanmak için Moonraker&apos;ı yeniden başlatın."/>
-  <translation tag="Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Spoolman screen." tr="Moonraker, makaralarınızı ve kalan filament miktarını izleyen Spoolman&apos;a bağlı. Makaraları Spoolman ekranından görüntüleyin."/>
+  <translation tag="Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Filament Tracking screen." tr="Moonraker, makaralarınızı ve kalan filament miktarını izleyen Spoolman&apos;a bağlı. Makaraları Filament takibi ekranından görüntüleyin."/>
   <translation tag="Moonraker is not responding at {}. It runs on this printer, so check that the Klipper and Moonraker services started." tr="{} adresindeki Moonraker yanıt vermiyor. Klipper ve Moonraker servislerinin başlatıldığını kontrol edin."/>
   <translation tag="Moonraker isn&apos;t running on {}. Restart it on that machine, or turn the printer off and on again." tr="Moonraker {} üzerinde çalışmıyor. O cihazda yeniden başlatın veya yazıcıyı kapatıp açın."/>
   <translation tag="Moonraker keeps a queue of prints to run one after another. View it in the job queue." tr="Moonraker, baskıları sırayla çalıştırmak için kuyrukta tutar. İş kuyruğundan görüntüleyin."/>
@@ -5099,10 +5105,6 @@
   <translation tag="Spoolman support is off in Happy Hare" tr="Happy Hare&apos;de Spoolman desteği kapalı"/>
   <translation tag="Spoolman unavailable — filament weights may be stale" tr="Spoolman kullanılamıyor — filament ağırlıkları güncel olmayabilir"/>
   <translation tag="Spoolman was not configured." tr="Spoolman yapılandırılmamış."/>
-  <translation tag="Spoolman: %zu Spool" tr="Spoolman: %zu makara"/>
-  <translation tag="Spoolman: %zu Spools" tr="Spoolman: %zu makara"/>
-  <translation tag="Spoolman: %zu/%zu Spool" tr="Spoolman: %zu/%zu makara"/>
-  <translation tag="Spoolman: %zu/%zu Spools" tr="Spoolman: %zu/%zu makara"/>
   <translation tag="SpoolmanDB search failed" tr="SpoolmanDB araması başarısız"/>
   <translation tag="Spools" tr="Makaralar"/>
   <translation tag="Spools Used on This Printer" tr="Bu yazıcıda kullanılan makaralar"/>

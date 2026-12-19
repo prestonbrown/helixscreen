@@ -96,11 +96,21 @@
   <translation tag="%u layers_few" ru="%u слоя"/>
   <translation tag="%u layers_many" ru="%u слоёв"/>
   <translation tag="%u layers_one" ru="%u слой"/>
+  <translation tag="%zu Spool" ru="%zu катушка"/>
+  <translation tag="%zu Spools" ru="%zu катушки"/>
+  <translation tag="%zu Spools_few" ru="%zu катушки"/>
+  <translation tag="%zu Spools_many" ru="%zu катушек"/>
+  <translation tag="%zu Spools_one" ru="%zu катушка"/>
   <translation tag="%zu events queued" ru="%zu события в очереди"/>
   <translation tag="%zu events queued_few" ru="%zu события в очереди"/>
   <translation tag="%zu events queued_many" ru="%zu событий в очереди"/>
   <translation tag="%zu events queued_one" ru="%zu событие в очереди"/>
   <translation tag="%zu plugins failed to load" ru="Не удалось загрузить %zu плагинов"/>
+  <translation tag="%zu/%zu Spool" ru="%zu/%zu катушка"/>
+  <translation tag="%zu/%zu Spools" ru="%zu/%zu катушки"/>
+  <translation tag="%zu/%zu Spools_few" ru="%zu/%zu катушки"/>
+  <translation tag="%zu/%zu Spools_many" ru="%zu/%zu катушек"/>
+  <translation tag="%zu/%zu Spools_one" ru="%zu/%zu катушка"/>
   <translation tag="&apos;{}&apos; already exists. Replace the stored mesh?" ru="&apos;{}&apos; уже существует. Заменить сохранённую сетку?"/>
   <translation tag="&apos;{}&apos; and &apos;{}&apos; already exist. Replace the stored meshes?" ru="&apos;{}&apos; и &apos;{}&apos; уже существуют. Заменить сохранённые сетки?"/>
   <translation tag="(Auto: {})" ru="(Авто: {})"/>
@@ -2116,6 +2126,7 @@
   <translation tag="Filament Sensor" ru="Датчик филамента"/>
   <translation tag="Filament Sensors" ru="Датчики филамента"/>
   <translation tag="Filament System Error" ru="Ошибка системы филамента"/>
+  <translation tag="Filament Tracking" ru="Учёт филамента"/>
   <translation tag="Filament Used" ru="Использовано филамента"/>
   <translation tag="Filament already exists" ru="Такой филамент уже существует"/>
   <translation tag="Filament buffer failure during feed" ru="Сбой буфера филамента при подаче"/>
@@ -2774,6 +2785,7 @@
   <translation tag="It runs on its own" ru="Всё выполняется само"/>
   <translation tag="It saves the result and restarts Klipper when it finishes." ru="По завершении результат сохраняется, и Klipper перезапускается."/>
   <translation tag="It starts with your {} macro." ru="Начинается с вашего макроса {}."/>
+  <translation tag="It will be hidden from this list." ru="Она будет скрыта из этого списка."/>
   <translation tag="It&apos;s a new spool" ru="Это новая катушка"/>
   <translation tag="It&apos;s a tool" ru="Это инструмент"/>
   <translation tag="Its filament is a different color." ru="Его филамент другого цвета."/>
@@ -3309,7 +3321,7 @@
   <translation tag="Moonraker has no G-code folder." ru="У Moonraker нет папки G-code."/>
   <translation tag="Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it." ru="Moonraker остановился на этом принтере, и HelixScreen не может перезапустить его здесь. Выключите и снова включите принтер, чтобы перезапустить его."/>
   <translation tag="Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect." ru="Moonraker остановился на этом принтере, поэтому HelixScreen не может связаться с Klipper. Перезапустите его, чтобы переподключиться."/>
-  <translation tag="Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Spoolman screen." ru="Moonraker подключен к Spoolman, который учитывает ваши катушки и остаток филамента. Просматривайте их на экране Spoolman."/>
+  <translation tag="Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Filament Tracking screen." ru="Moonraker подключен к Spoolman, который учитывает ваши катушки и остаток филамента. Просматривайте их на экране Учёт филамента."/>
   <translation tag="Moonraker is not responding at {}. It runs on this printer, so check that the Klipper and Moonraker services started." ru="Moonraker не отвечает по адресу {}. Он работает на этом принтере, поэтому проверьте, запущены ли службы Klipper и Moonraker."/>
   <translation tag="Moonraker isn&apos;t running on {}. Restart it on that machine, or turn the printer off and on again." ru="Moonraker не запущен на {}. Перезапустите его на том компьютере или выключите и снова включите принтер."/>
   <translation tag="Moonraker keeps a queue of prints to run one after another. View it in the job queue." ru="Moonraker ведет очередь печатей, которые выполняются одна за другой. Смотрите ее в очереди заданий."/>
@@ -5162,16 +5174,6 @@
   <translation tag="Spoolman support is off in Happy Hare" ru="Поддержка Spoolman отключена в Happy Hare"/>
   <translation tag="Spoolman unavailable — filament weights may be stale" ru="Spoolman недоступен — вес филамента может быть устаревшим"/>
   <translation tag="Spoolman was not configured." ru="Spoolman не был настроен."/>
-  <translation tag="Spoolman: %zu Spool" ru="Spoolman: %zu катушка"/>
-  <translation tag="Spoolman: %zu Spools" ru="Spoolman: %zu катушки"/>
-  <translation tag="Spoolman: %zu Spools_few" ru="Spoolman: %zu катушки"/>
-  <translation tag="Spoolman: %zu Spools_many" ru="Spoolman: %zu катушек"/>
-  <translation tag="Spoolman: %zu Spools_one" ru="Spoolman: %zu катушка"/>
-  <translation tag="Spoolman: %zu/%zu Spool" ru="Spoolman: %zu/%zu катушка"/>
-  <translation tag="Spoolman: %zu/%zu Spools" ru="Spoolman: %zu/%zu катушки"/>
-  <translation tag="Spoolman: %zu/%zu Spools_few" ru="Spoolman: %zu/%zu катушки"/>
-  <translation tag="Spoolman: %zu/%zu Spools_many" ru="Spoolman: %zu/%zu катушек"/>
-  <translation tag="Spoolman: %zu/%zu Spools_one" ru="Spoolman: %zu/%zu катушка"/>
   <translation tag="SpoolmanDB search failed" ru="Ошибка поиска в SpoolmanDB"/>
   <translation tag="Spools" ru="Катушки"/>
   <translation tag="Spools Used on This Printer" ru="Катушки, использованные на этом принтере"/>

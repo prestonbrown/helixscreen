@@ -50,8 +50,8 @@
       </lv_obj>
       <!-- Empty State - visible when state = EMPTY (1) -->
       <empty_state name="empty_state"
-                   flex_grow="1" icon_size="xl" title="No Spools" text="" hint="No spools to show"
-                   shown_subject="spoolman_panel_state" shown_value="1"/>
+                   flex_grow="1" icon_size="xl" title="No Spools" text="" hint="" shown_subject="spoolman_panel_state"
+                   shown_value="1"/>
       <!-- Loading indicator - visible when state = LOADING (0) -->
       <centered_column name="loading_state" flex_grow="1" hidden="true">
         <bind_flag_if_not_eq subject="spoolman_panel_state" flag="hidden" ref_value="0"/>

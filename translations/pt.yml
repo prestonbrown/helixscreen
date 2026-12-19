@@ -2177,6 +2177,7 @@ translations:
   Filament Sensor: Sensor de Filamento
   Filament Sensors: 'Sensores de filamento'
   Filament System Error: Erro do sistema de filamento
+  Filament Tracking: 'Rastreamento de filamento'
   Filament Used: Filamento Usado
   Filament already exists: Filamento já existe
   Filament buffer failure during feed: Falha do buffer de filamento durante a alimentação
@@ -2846,6 +2847,7 @@ translations:
   It runs on its own: 'Roda sozinho'
   It saves the result and restarts Klipper when it finishes.: 'Ao terminar, salva o resultado e reinicia o Klipper.'
   It starts with your {} macro.: Ela começa com a sua macro {}.
+  It will be hidden from this list.: 'Ficará oculto nesta lista.'
   It's a new spool: É um carretel novo
   It's a tool: 'É uma ferramenta'
   Its filament is a different color.: 'O filamento dele é de outra cor.'
@@ -3393,8 +3395,8 @@ translations:
   ? Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it.
   : 'O Moonraker parou nesta impressora e o HelixScreen não pode reiniciá-lo aqui. Desligue e ligue novamente a impressora para reiniciá-lo.'
   Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect.: 'O Moonraker parou nesta impressora, então o HelixScreen não consegue alcançar o Klipper. Reinicie-o para reconectar.'
-  ? Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Spoolman screen.
-  : 'O Moonraker está conectado ao Spoolman, que registra seus carretéis e quanto filamento resta. Veja-os na tela Spoolman.'
+  ? Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Filament Tracking screen.
+  : 'O Moonraker está conectado ao Spoolman, que registra seus carretéis e quanto filamento resta. Veja-os na tela Rastreamento de filamento.'
   Moonraker is not responding at {}. It runs on this printer, so check that the Klipper and Moonraker services started.: O Moonraker não está respondendo em {}. Ele roda nesta impressora, então verifique se os serviços Klipper e Moonraker foram iniciados.
   Moonraker isn't running on {}. Restart it on that machine, or turn the printer off and on again.: 'O Moonraker não está em execução em {}. Reinicie-o nessa máquina, ou desligue e ligue novamente a impressora.'
   Moonraker keeps a queue of prints to run one after another. View it in the job queue.: 'O Moonraker mantém uma fila de impressões para rodar uma após a outra. Veja na fila de trabalhos.'
@@ -5260,10 +5262,10 @@ translations:
   Spoolman support is off in Happy Hare: "O suporte ao Spoolman está desligado no Happy Hare"
   Spoolman unavailable — filament weights may be stale: Spoolman indisponível — os pesos do filamento podem estar desatualizados
   Spoolman was not configured.: Spoolman não estava configurado.
-  'Spoolman: %zu Spool': 'Spoolman: %zu Bobina'
-  'Spoolman: %zu Spools': 'Spoolman: %zu Bobinas'
-  'Spoolman: %zu/%zu Spool': 'Spoolman: %zu/%zu Bobina'
-  'Spoolman: %zu/%zu Spools': 'Spoolman: %zu/%zu Bobinas'
+  '%zu Spool': '%zu Bobina'
+  '%zu Spools': '%zu Bobinas'
+  '%zu/%zu Spool': '%zu/%zu Bobina'
+  '%zu/%zu Spools': '%zu/%zu Bobinas'
   SpoolmanDB search failed: 'Falha na busca no SpoolmanDB'
   Spools: 'Carretéis'
   Spools Used on This Printer: Carretéis usados nesta impressora

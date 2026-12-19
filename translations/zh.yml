@@ -2177,6 +2177,7 @@ translations:
   Filament Sensor: 耗材传感器
   Filament Sensors: '耗材传感器'
   Filament System Error: 耗材系统错误
+  Filament Tracking: '耗材跟踪'
   Filament Used: 已用耗材
   Filament already exists: 耗材已存在
   Filament buffer failure during feed: 送料时耗材缓冲器故障
@@ -2846,6 +2847,7 @@ translations:
   It runs on its own: '自动运行'
   It saves the result and restarts Klipper when it finishes.: '完成后将保存结果并重启 Klipper。'
   It starts with your {} macro.: 使用你的{}宏开始。
+  It will be hidden from this list.: '将从此列表中隐藏。'
   It's a new spool: 这是新料盘
   It's a tool: '是工具'
   Its filament is a different color.: '其耗材颜色不同。'
@@ -3393,8 +3395,8 @@ translations:
   ? Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it.
   : '此打印机上的 Moonraker 已停止，HelixScreen 无法在此重启它。请关闭打印机电源后重新开启以重启它。'
   Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect.: '此打印机上的 Moonraker 已停止，因此 HelixScreen 无法连接 Klipper。重启它以重新连接。'
-  ? Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Spoolman screen.
-  : 'Moonraker 已连接 Spoolman,它会记录你的料盘和剩余耗材量。在 Spoolman 界面浏览。'
+  ? Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Filament Tracking screen.
+  : 'Moonraker 已连接 Spoolman,它会记录你的料盘和剩余耗材量。在耗材跟踪界面浏览。'
   Moonraker is not responding at {}. It runs on this printer, so check that the Klipper and Moonraker services started.: Moonraker 在 {} 无响应。它运行在这台打印机上，请检查 Klipper 和 Moonraker 服务是否已启动。
   Moonraker isn't running on {}. Restart it on that machine, or turn the printer off and on again.: '{} 上的 Moonraker 未运行。请在该机器上重启它，或关闭打印机电源后重新开启。'
   Moonraker keeps a queue of prints to run one after another. View it in the job queue.: 'Moonraker 维护一个依次执行的打印队列。在任务队列中查看。'
@@ -5260,10 +5262,10 @@ translations:
   Spoolman support is off in Happy Hare: "Happy Hare 中的 Spoolman 支持已关闭"
   Spoolman unavailable — filament weights may be stale: Spoolman不可用 — 耗材重量可能已过期
   Spoolman was not configured.: Spoolman 未配置。
-  'Spoolman: %zu Spool': 'Spoolman: %zu 个线轴'
-  'Spoolman: %zu Spools': 'Spoolman: %zu 个线轴'
-  'Spoolman: %zu/%zu Spool': 'Spoolman: %zu/%zu 个线轴'
-  'Spoolman: %zu/%zu Spools': 'Spoolman: %zu/%zu 个线轴'
+  '%zu Spool': '%zu 个线轴'
+  '%zu Spools': '%zu 个线轴'
+  '%zu/%zu Spool': '%zu/%zu 个线轴'
+  '%zu/%zu Spools': '%zu/%zu 个线轴'
   SpoolmanDB search failed: 'SpoolmanDB 搜索失败'
   Spools: '料盘'
   Spools Used on This Printer: 本打印机用过的料盘

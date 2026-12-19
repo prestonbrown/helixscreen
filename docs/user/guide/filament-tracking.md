@@ -86,7 +86,7 @@ Every setting on that page is described in [Settings > Printing > Spoolman](sett
 
 With Spoolman connected, HelixScreen does not subtract weight itself for linked spools. Spoolman does, against the **active spool**, as the print runs. HelixScreen reads the new weight back so the screen stays current:
 
-- **Sync with Spoolman**, under **Settings > Printing > Spoolman > Weight Sync**, is on by default. In 1.1 the switch is saved but does not stop the reading: the Home, Filament and Spoolman screens still read weights while they are open, and the switch only affects the reading while the Spoolman settings page itself is open.
+- **Sync with Spoolman**, under **Settings > Printing > Spoolman > Weight Sync**, is on by default. In 1.1 the switch is saved but does not stop the reading: the Home, Filament and Filament Tracking screens still read weights while they are open, and the switch only affects the reading while the Spoolman settings page itself is open.
 - Weights are also read again whenever a print starts, pauses or completes.
 - **Refresh Interval** offers 30 s, 1 min, 2 min and 5 min. In 1.1 the choice is saved but the screen still checks every 30 seconds whichever you pick.
 - On a printer with several tools or lanes, HelixScreen switches the active spool at each tool change, so each tool's filament is charged to that tool's spool. Nothing to turn on; see [Spool switching at each tool change](settings/printing.md#spool-switching-at-each-tool-change).
@@ -104,7 +104,7 @@ HelixScreen writes to Spoolman only when you make a change (linking a spool, edi
 
 ![Spoolman inventory panel](../../images/user/advanced-spoolman.png)
 
-With Spoolman connected, **Advanced > Spoolman** opens the spool inventory:
+With Spoolman connected, **Advanced > Filament Tracking** opens the spool inventory:
 
 - **The list.** Every spool in your Spoolman database, each with a color-coded spool picture, its weight and the percentage left. A warning icon marks any spool under 100 g. The title shows how many spools there are.
 - **Search and filter.** Type in **Search spools...** to find a spool by vendor, material, filament name, location or ID number. When any spool has a storage location, a location dropdown appears beside the search box.
@@ -113,6 +113,17 @@ With Spoolman connected, **Advanced > Spoolman** opens the spool inventory:
 - **Set Active** tells Spoolman and HelixScreen that this is the spool feeding the printer. The Home panel's **Active Spool** widget shows it.
 - **Link a spool to a slot.** Tap a slot and choose **Select Spool**, or tap **New Spool** at the top of the slot's spool editor, then tap **Use** on a spool. The slot takes that spool's brand, material, color and temperatures. A spool already in another slot moves to this one, unless it is feeding the current print. See [Putting in a different spool](filament-ams-panel.md#putting-in-a-different-spool).
 - **Scan to link.** Scan a QR-coded spool label to look the spool up and link it. See [Barcode Scanner](barcode-scanner.md) and [Label Printing](label-printing.md).
+
+### Spools without Spoolman
+
+A printer that keeps its spools in the local spool registry (kept by the tag reader's Klipper module, `lanetag-klipper`) has no Spoolman, but **Advanced > Filament Tracking** still opens its spools. The list, search and location filter work as above. Tap a spool for **Edit**, **Archive** and **Delete**:
+
+- **Edit** changes the remaining weight, the empty spool weight, location, lot number, notes and color. A remaining weight you type is what is left on the spool; the registry works out how much was used.
+- A spool whose full weight nobody stated shows **Unknown** instead of a weight. Type what is left to set it.
+- **Archive** hides the spool from the list. **Delete** removes it for good, and is refused while the spool is feeding.
+- There is no price, **Set Active**, **Duplicate**, **Print Label**, **+** or Spoolman settings gear: those belong to Spoolman.
+
+When a tag reader or another screen changes a spool, the open list updates by itself.
 
 ### Adding a spool
 

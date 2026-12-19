@@ -2177,6 +2177,7 @@ translations:
   Filament Sensor: フィラメントセンサー
   Filament Sensors: 'フィラメントセンサー'
   Filament System Error: フィラメントシステムエラー
+  Filament Tracking: 'フィラメント追跡'
   Filament Used: 使用済みフィラメント
   Filament already exists: フィラメントはすでに存在します
   Filament buffer failure during feed: 送り出し中にフィラメントバッファーが異常になりました
@@ -2846,6 +2847,7 @@ translations:
   It runs on its own: '自動で進みます'
   It saves the result and restarts Klipper when it finishes.: '完了すると結果を保存し、Klipperを再起動します。'
   It starts with your {} macro.: '{}マクロで開始します。'
+  It will be hidden from this list.: 'このリストから非表示になります。'
   It's a new spool: 新しいスプールです
   It's a tool: 'ツールです'
   Its filament is a different color.: 'そのフィラメントは色が異なります。'
@@ -3393,8 +3395,8 @@ translations:
   ? Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it.
   : 'このプリンターのMoonrakerが停止しており、HelixScreenはここから再起動できません。プリンターの電源を一度切ってから入れ直して再起動してください。'
   Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect.: 'このプリンターのMoonrakerが停止しているため、HelixScreenはKlipperに接続できません。再起動して再接続してください。'
-  ? Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Spoolman screen.
-  : 'MoonrakerはSpoolmanに接続されており、スプールとフィラメントの残量を管理します。Spoolman画面で一覧を確認できます。'
+  ? Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Filament Tracking screen.
+  : 'MoonrakerはSpoolmanに接続されており、スプールとフィラメントの残量を管理します。フィラメント追跡画面で一覧を確認できます。'
   Moonraker is not responding at {}. It runs on this printer, so check that the Klipper and Moonraker services started.: '{} の Moonraker が応答しません。Moonraker はこのプリンター上で動作しているため、Klipper と Moonraker のサービスが起動しているか確認してください。'
   Moonraker isn't running on {}. Restart it on that machine, or turn the printer off and on again.: '{} でMoonrakerが動作していません。そのマシンで再起動するか、プリンターの電源を一度切ってから入れ直してください。'
   Moonraker keeps a queue of prints to run one after another. View it in the job queue.: 'Moonrakerは印刷を順番に実行するキューを保持します。ジョブキューで確認できます。'
@@ -5260,10 +5262,10 @@ translations:
   Spoolman support is off in Happy Hare: "Happy Hare の Spoolman サポートはオフです"
   Spoolman unavailable — filament weights may be stale: Spoolmanが利用できません — フィラメント重量が古い可能性があります
   Spoolman was not configured.: Spoolman は設定されていませんでした。
-  'Spoolman: %zu Spool': 'Spoolman: %zu 個のスプール'
-  'Spoolman: %zu Spools': 'Spoolman: %zu 個のスプール'
-  'Spoolman: %zu/%zu Spool': 'Spoolman: %zu/%zu 個のスプール'
-  'Spoolman: %zu/%zu Spools': 'Spoolman: %zu/%zu 個のスプール'
+  '%zu Spool': '%zu 個のスプール'
+  '%zu Spools': '%zu 個のスプール'
+  '%zu/%zu Spool': '%zu/%zu 個のスプール'
+  '%zu/%zu Spools': '%zu/%zu 個のスプール'
   SpoolmanDB search failed: 'SpoolmanDB の検索に失敗しました'
   Spools: 'スプール'
   Spools Used on This Printer: このプリンターで使ったスプール
