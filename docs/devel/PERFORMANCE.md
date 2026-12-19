@@ -416,7 +416,12 @@ Same CC1, same commit linked both ways, steady state as defined above:
 
 On a board with free memory the kernel never reclaims the binary, so `VmRSS` there reads
 close to the full text size. That is why the K1C's 31.8 MB is far over the K1 fleet median
-of 17 MB below. KlipperScreen and GuppyScreen were not measured.
+of 17 MB below.
+
+**KlipperScreen:** about 50 MB `VmRSS`, Python and X server together, on a FlashForge
+Adventurer 5M Pro with Klipper Mod (2026-02-06, `af71b3e335`). It has not been measured on
+the CC1, so compare it with the AD5M's 15 MB telemetry median below. **GuppyScreen:** use the
+GrumpyScreen column, an actively developed fork of the same code.
 
 ## Memory, from telemetry
 

@@ -60,7 +60,7 @@ Run it right on your printer, or on a separate device — a spare Pi, a mini PC,
 |---------|-------------|-------------|---------------|
 | UI Framework | LVGL 9 XML | LVGL 8 C | GTK 3 (Python) |
 | Declarative UI | Full XML with reactive bindings | C only | Python only |
-| RAM Usage | ~15MB once running, up to ~21MB at start (32-bit printers) | Not measured (its fork GrumpyScreen: ~7-8MB on a CC1) | Not measured |
+| RAM Usage | ~15MB once running, up to ~21MB at start (32-bit printers) | ~7-8MB (as GrumpyScreen) | ~50MB with X server |
 | Disk Size | ~75-115MB | ~60-80MB | ~50MB |
 | Multi-Material | 11 filament systems | Limited | Basic |
 | Printer Database | 100+ models | — | Manual config |
@@ -69,7 +69,7 @@ Run it right on your printer, or on a separate device — a spare Pi, a mini PC,
 | Status | Pre-1.0, actively developed | Inactive | Mature (maintenance) |
 | Language | C++17 | C | Python 3 |
 
-RAM is resident memory measured on an Elegoo Centauri Carbon in December 2026, plus the median our telemetry reports across the AD5M, CC1 and K1. We have not measured GuppyScreen or KlipperScreen ourselves. The method and raw numbers are in [docs/devel/PERFORMANCE.md](docs/devel/PERFORMANCE.md#memory-measured-on-the-cc1-2026-12-17).
+RAM is resident memory measured on an Elegoo Centauri Carbon in December 2026, plus the median our telemetry reports across the AD5M, CC1 and K1. KlipperScreen's figure includes its X server and was measured on a FlashForge Adventurer 5M Pro in February 2026. GuppyScreen's was measured on GrumpyScreen, the actively developed fork of the same code. The method and raw numbers are in [docs/devel/PERFORMANCE.md](docs/devel/PERFORMANCE.md#memory-measured-on-the-cc1-2026-12-17).
 
 </details>
 
@@ -232,7 +232,7 @@ For the daily-workflow reference (run flags, logging, config, IDE setup), see [d
 ## FAQ
 
 **How is this different from GuppyScreen/KlipperScreen?**
-More features, about 15MB of RAM once running on 32-bit printers with no X11 or Wayland, and actively developed. The lighter footprint means the printer you have or a Pi you've owned for years is plenty — no need to chase new SBC hardware. See the [comparison table](#why-helixscreen).
+More features, about 15MB of RAM once running on 32-bit printers against about 50MB for KlipperScreen and its X server, and actively developed. The lighter footprint means the printer you have or a Pi you've owned for years is plenty — no need to chase new SBC hardware. See the [comparison table](#why-helixscreen).
 
 **Can I run HelixScreen on a separate device instead of on my printer?**
 Yes. Install it on any supported Linux device — a spare Pi, a mini PC, even your desktop — and enter your printer's IP in the wizard's Moonraker step. This is ideal when the printer is on the floor and you want the screen at your desk. Point it at Moonraker (port `7125`), not Mainsail/Fluidd. See [Remote screen setup](docs/user/INSTALL.md#remote-screen-setup-run-on-a-separate-device).
