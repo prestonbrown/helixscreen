@@ -19,14 +19,21 @@
 
 namespace helix {
 
-/// The percent of a @p total_g spool that @p remaining_g is, rounded and kept
-/// within 0..100; -1 when either weight is unknown (negative) or the total is 0.
+/// The percent of a @p total_g spool that @p remaining_g is, rounded to the nearest and
+/// kept within 0..100; -1 when either weight is unknown (negative) or the total is 0.
+/// 0 is only for an empty spool and 100 only for one nothing was taken from.
 [[nodiscard]] inline int spool_remaining_percent(float remaining_g, float total_g) {
     if (remaining_g < 0.0f || total_g <= 0.0f) {
         return -1;
     }
-    const float pct = std::round(remaining_g / total_g * 100.0f);
-    return static_cast<int>(pct < 0.0f ? 0.0f : (pct > 100.0f ? 100.0f : pct));
+    if (remaining_g <= 0.0f) {
+        return 0;
+    }
+    if (remaining_g >= total_g) {
+        return 100;
+    }
+    const int pct = static_cast<int>(std::lround(remaining_g / total_g * 100.0f));
+    return pct < 1 ? 1 : (pct > 99 ? 99 : pct);
 }
 
 /// "850 g"; "" when the weight is unknown (negative).

@@ -205,7 +205,8 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     lv_obj_set_size(container, 400, 600);
     lv_obj_set_flex_flow(container, LV_FLEX_FLOW_COLUMN);
     view.setup(container);
-    view.populate({spool_of(1, 750), spool_of(2, SpoolInfo::kRemainingUnknown)}, 0);
+    view.populate({spool_of(1, 750), spool_of(2, SpoolInfo::kRemainingUnknown), spool_of(3, 388)},
+                  0);
     process_lvgl(50);
 
     const auto row_text = [&](int id, const char* label) {
@@ -220,6 +221,8 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     };
     CHECK(row_text(1, "weight_text") == "750 g");
     CHECK(row_text(1, "percent_text") == "75%");
+    // Rounded to the nearest, as the lane editor's picker states it.
+    CHECK(row_text(3, "percent_text") == "39%");
     CHECK(row_text(2, "weight_text") != "-1 g");
     CHECK(row_text(2, "weight_text") != "0 g");
     CHECK(row_text(2, "weight_text") == "Unknown");

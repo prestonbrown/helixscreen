@@ -189,8 +189,11 @@ void SpoolmanListView::configure_row(RowWidgets& rw, const SpoolInfo& spool, int
     if (rw.percent_label) {
         char percent_buf[16] = "";
         if (spool.remaining_known()) {
-            helix::format::format_percent(static_cast<int>(spool.remaining_percent()), percent_buf,
-                                          sizeof(percent_buf));
+            // A spool of unstated size reads 0%.
+            const int percent =
+                helix::spool_remaining_percent(static_cast<float>(spool.remaining_weight_g),
+                                               static_cast<float>(spool.initial_weight_g));
+            helix::format::format_percent(std::max(0, percent), percent_buf, sizeof(percent_buf));
         }
         // DECLARATIVE_OK: a recycled pool row rebound to the spool it now shows
         lv_label_set_text(rw.percent_label, percent_buf);
