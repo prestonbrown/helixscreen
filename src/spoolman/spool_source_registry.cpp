@@ -42,6 +42,18 @@ nlohmann::json registry_edit_fields(const SpoolInfo& original, const SpoolInfo& 
     if (edited.location != original.location) {
         set["location"] = edited.location;
     }
+    if (edited.material != original.material && !edited.material.empty()) {
+        set["filament"]["material"] = edited.material;
+    }
+    if (edited.vendor != original.vendor) {
+        set["filament"]["vendor"] = edited.vendor.empty() ? nlohmann::json(nullptr)
+                                                          : nlohmann::json{{"name", edited.vendor}};
+    }
+    if (edited.filament_name != original.filament_name) {
+        set["filament"]["name"] = edited.filament_name.empty()
+                                      ? nlohmann::json(nullptr)
+                                      : nlohmann::json(edited.filament_name);
+    }
     if (edited.color_hex != original.color_hex && !edited.color_hex.empty()) {
         set["filament"]["color_hex"] = registry_color(edited.color_hex);
         // One color replaces a multi-color filament's list.

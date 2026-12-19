@@ -75,7 +75,7 @@ class AmsEditOverlayViewTestAccess {
     }
     void set_cached_spools(std::vector<SpoolInfo> spools) {
         overlay_.cached_spools_ = std::move(spools);
-        overlay_.spools_from_spoolman_ = true;
+        overlay_.spools_from_tracker_ = true;
         // Mirror populate_picker's precompute so direct-drive tests exercise
         // the same filter path as production.
         overlay_.cached_searchables_.clear();
@@ -115,6 +115,27 @@ class AmsEditOverlayViewTestAccess {
     }
     void call_assign_local() {
         overlay_.handle_assign_local();
+    }
+    void call_row_use(size_t row) {
+        overlay_.handle_row_use(row);
+    }
+    /// The Update arm of the different-filament question, for a lane on a registry spool.
+    void call_registry_save() {
+        overlay_.run_registry_save(overlay_.capture_save());
+    }
+    void call_add_new_spool() {
+        overlay_.handle_add_new_spool();
+    }
+    /// The lane the spool on picker row @p row sits in, as the row says it.
+    std::string picker_row_detail(size_t row) {
+        lv_obj_t* list = widget("picker_spool_list");
+        lv_obj_t* item = list ? lv_obj_get_child(list, static_cast<int32_t>(row)) : nullptr;
+        lv_obj_t* label = item ? lv_obj_find_by_name(item, "row_detail") : nullptr;
+        return label ? lv_label_get_text(label) : "";
+    }
+    size_t picker_row_count() {
+        lv_obj_t* list = widget("picker_spool_list");
+        return list ? lv_obj_get_child_count(list) : 0;
     }
     void call_populate_picker() {
         overlay_.populate_picker();

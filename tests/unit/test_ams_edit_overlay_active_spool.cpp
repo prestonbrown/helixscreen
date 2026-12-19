@@ -664,6 +664,54 @@ TEST_CASE("AmsEditOverlay::needs_identity_confirmation applies to ALL Spoolman b
     CHECK_FALSE(AmsEditOverlayTestAccess::needs_identity_confirmation(original, same));
 }
 
+TEST_CASE("a lane on a registry spool asks before another filament is written to it",
+          "[ams_edit_overlay][local_spools][identity_confirm]") {
+    SlotInfo original;
+    original.local_spool_id = 5;
+    original.material = "PLA";
+    original.color_rgb = 0xFF0000;
+    original.remaining_weight_g = 500.0f;
+
+    SlotInfo diff_mat = original;
+    diff_mat.material = "PETG";
+    CHECK(AmsEditOverlayTestAccess::needs_identity_confirmation(original, diff_mat));
+
+    // A weight alone is the registry's to take silently.
+    SlotInfo weight_only = original;
+    weight_only.remaining_weight_g = 400.0f;
+    CHECK_FALSE(AmsEditOverlayTestAccess::needs_identity_confirmation(original, weight_only));
+
+    // Linking another registry spool is a relink, not an edit of this one.
+    SlotInfo other = diff_mat;
+    other.local_spool_id = 6;
+    CHECK_FALSE(AmsEditOverlayTestAccess::needs_identity_confirmation(original, other));
+
+    // A lane the person has already unlinked has nothing to confirm.
+    SlotInfo unlinked = diff_mat;
+    unlinked.local_spool_id = 0;
+    CHECK_FALSE(AmsEditOverlayTestAccess::needs_identity_confirmation(original, unlinked));
+}
+
+TEST_CASE("unlinking a lane from a registry spool as a different filament drops the link and the "
+          "weights it did not edit",
+          "[ams_edit_overlay][local_spools][identity_confirm]") {
+    SlotInfo before;
+    before.local_spool_id = 5;
+    before.material = "PLA";
+    before.remaining_weight_g = 750.0f;
+    before.total_weight_g = 1000.0f;
+
+    SlotInfo edited = before;
+    edited.material = "PETG";
+    edited.remaining_weight_g = 600.0f;
+    edited.unlink_as_different_filament(before);
+    CHECK(edited.local_spool_id == 0);
+    CHECK(edited.spoolman_id == 0);
+    // The weight the person typed stays; the one they did not is no longer known.
+    CHECK(edited.remaining_weight_g == Catch::Approx(600.0f));
+    CHECK(edited.total_weight_g < 0.0f);
+}
+
 TEST_CASE("AmsEditOverlay::is_material_identity_change flags different-spool edits (#1071)",
           "[ams_edit_overlay][spoolman][1071]") {
     SlotInfo original;

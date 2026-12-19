@@ -225,4 +225,23 @@ inline constexpr float kArchiveBelowGrams = 20.0f;
 /// Undo could put back.
 [[nodiscard]] bool save_changed_lane(const SlotInfo& before, const SlotInfo& after);
 
+/// @p spool with the filament identity @p lane states: material, brand, filament name and
+/// color. The weights are left alone: a lane's weight is written to the record by its own
+/// edit, so a record and its lane never take a weight from each other here.
+[[nodiscard]] SpoolInfo spool_edited_by_lane(const SpoolInfo& spool, const SlotInfo& lane);
+
+/// The spool a lane being added as new describes, for a source that makes spools from their
+/// fields: the lane's material, brand ("Generic" is none), filament name and color, its full
+/// weight (a full spool of kDefaultSpoolGrams when the lane states none) and what is left.
+[[nodiscard]] SpoolInfo spool_drafted_from_lane(const SlotInfo& lane);
+
+/// A number naming the tracked spool @p link points at: a Spoolman id as it is, a registry
+/// id negated, 0 for none. Two lanes, or a lane and a list row, hold the same spool exactly
+/// when their keys are equal and not 0.
+[[nodiscard]] int spool_key(const LinkedSpool& link);
+
+/// The first lane in @p lane_keys (each lane's spool_key(), by lane index) other than
+/// @p except that holds the spool @p key; -1 when none does.
+[[nodiscard]] int lane_holding(const std::vector<int>& lane_keys, int key, int except);
+
 } // namespace helix::spool_assign

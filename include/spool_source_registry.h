@@ -18,7 +18,8 @@
 namespace helix {
 
 /// The `set` of a spool_set call that turns @p original into @p edited: only the fields that
-/// differ, nested as in the record. An edited remaining weight is sent as `remaining_weight`
+/// differ (the weights, notes, and the filament's material, vendor, name and color), nested as
+/// in the record. An edited remaining weight is sent as `remaining_weight`
 /// for the registry's owner to turn into `used_weight`. Empty when nothing differs.
 [[nodiscard]] nlohmann::json registry_edit_fields(const SpoolInfo& original,
                                                   const SpoolInfo& edited);

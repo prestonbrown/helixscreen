@@ -19,6 +19,7 @@
 #include "lane_spool_history.h"
 #include "overlay_base.h"
 #include "spool_assign.h"
+#include "spool_source.h"
 #include "spoolman_slot_saver.h"
 #include "spoolman_types.h"
 #include "subject_managed_panel.h"
@@ -298,7 +299,7 @@ class AmsEditOverlay : public OverlayBase {
         spool_assign::SpoolQuery query;
         std::string filter;
         size_t spool_count = 0;
-        std::set<int> in_use; ///< spools other lanes link: their rows offer no Use
+        std::set<int> in_use; ///< spool_assign::spool_key()s other lanes link: no Use on their rows
         bool operator==(const ListedQuery& o) const;
     };
     /// The spools other lanes link, which this lane cannot take.
@@ -570,8 +571,11 @@ class AmsEditOverlay : public OverlayBase {
     char clear_hint_buf_[160] = {0};
     /// The session a Clear confirmation was opened for, while one is open.
     std::optional<uint32_t> clear_session_;
-    /// The lane holds a Spoolman spool and Spoolman is there to archive it in.
-    [[nodiscard]] bool can_archive_lane_spool() const;
+    /// Where the spool the lane holds can be archived: 1 in Spoolman (the lane holds a
+    /// Spoolman spool and Spoolman is there), 2 in the registry, 0 nowhere.
+    [[nodiscard]] int lane_spool_archive_home() const;
+    /// Archive registry spool @p spool_id; a refusal says so in a toast.
+    void archive_registry_spool(int spool_id);
     helix::Subject clear_title_subject_{}; ///< "Clear Lane 3?" ("ams_edit_clear_title")
     char product_line_buf_[128] = {0};
     char material_line_buf_[128] = {0};
@@ -679,11 +683,11 @@ class AmsEditOverlay : public OverlayBase {
     char tool_refusal_buf_[160] = {0};
 
     // The spools list (Assign Spool's right column)
-    /// The user's spools, recency first: Spoolman's, or without it the lane
-    /// history's (spools with no id).
+    /// The user's spools, recency first: the printer's tracker's (Spoolman or the
+    /// local registry), or without one the lane history's (spools with no id).
     std::vector<SpoolInfo> cached_spools_;
-    /// What cached_spools_ were read from: false = the lane history.
-    bool spools_from_spoolman_ = false;
+    /// What cached_spools_ were read from: true = a spool tracker, false = the lane history.
+    bool spools_from_tracker_ = false;
     /// The rows the list shows, into cached_spools_; a row's user_data is
     /// its position here.
     std::vector<spool_assign::RankedSpool> listed_;
@@ -701,8 +705,14 @@ class AmsEditOverlay : public OverlayBase {
     void update_summary();
     /// Title, subtitle and the Edit panel's lines for the current mode.
     void update_header_and_panel();
-    /// The lane other than this one linked to @p spool_id, or -1.
-    [[nodiscard]] int lane_holding_spool(int spool_id) const;
+#if !defined(HELIX_PLATFORM_ESP32)
+    /// The registry's source while it is the printer's spool tracker, else nullptr.
+    [[nodiscard]] static std::shared_ptr<helix::ISpoolSource> registry_picker_source();
+    /// List @p source's spools in the picker.
+    void populate_picker_from(const std::shared_ptr<helix::ISpoolSource>& source);
+#endif
+    /// The lane other than this one linked to the spool @p link names, or -1.
+    [[nodiscard]] int lane_holding_spool(const helix::LinkedSpool& link) const;
     /// A running job draws from @p lane, so it keeps its spool.
     [[nodiscard]] bool lane_feeds_print(int lane) const;
     void update_sync_button_state();
@@ -830,6 +840,14 @@ class AmsEditOverlay : public OverlayBase {
     /// capture; commit_and_close() runs it over the current state.
     void commit_capture(const SaveCapture& cap);
     void run_spoolman_save(const SaveCapture& cap, helix::SpoolmanSlotSaver::LinkIntent intent);
+#if !defined(HELIX_PLATFORM_ESP32)
+    /// Write the lane's filament identity to the registry spool it holds, then commit.
+    void run_registry_save(const SaveCapture& cap);
+    /// Add & Assign into the registry: check the form, then make the spool.
+    void handle_add_to_registry();
+    /// Make a registry spool from the lane @p cap commits, link the lane to it, commit.
+    void run_registry_create(const SaveCapture& cap);
+#endif
 
     friend class ::AmsEditOverlayTestAccess;
     friend class ::AmsEditOverlayViewTestAccess;

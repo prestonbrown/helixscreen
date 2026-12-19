@@ -188,6 +188,32 @@ TEST_CASE("Spool source: a registry edit sends only what changed, a weight as wh
                                                              {"multi_color_direction", nullptr}}}});
 }
 
+TEST_CASE("Spool source: a filament identity edit sends material, maker and name",
+          "[spool_source][local_spools]") {
+    SpoolInfo was;
+    was.id = 3;
+    was.material = "PLA";
+    was.vendor = "Polymaker";
+    was.filament_name = "PolyTerra";
+    was.remaining_weight_g = 900;
+
+    SpoolInfo edited = was;
+    edited.material = "PETG";
+    CHECK(helix::registry_edit_fields(was, edited) == json{{"filament", {{"material", "PETG"}}}});
+
+    edited = was;
+    edited.vendor = "Prusament";
+    edited.filament_name = "Azure";
+    CHECK(helix::registry_edit_fields(was, edited) ==
+          json{{"filament", {{"vendor", {{"name", "Prusament"}}}, {"name", "Azure"}}}});
+
+    // Taking the maker away clears it; a material cannot be blanked by an unset form.
+    edited = was;
+    edited.vendor.clear();
+    edited.material.clear();
+    CHECK(helix::registry_edit_fields(was, edited) == json{{"filament", {{"vendor", nullptr}}}});
+}
+
 TEST_CASE("Spool source: a weight the record does not state is never sent as a weight",
           "[spool_source]") {
     SpoolInfo was;

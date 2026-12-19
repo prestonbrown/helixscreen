@@ -7,12 +7,14 @@
 #include "core/text_io.h"
 #include "filament_mapper.h"
 #include "filament_variants.h"
+#include "lane_translation.h"
 
 #include <spdlog/fmt/fmt.h>
 
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <cstdio>
 
 namespace helix::spool_assign {
 
@@ -356,6 +358,65 @@ bool save_changed_lane(const SlotInfo& before, const SlotInfo& after) {
     return !undo_still_applies(after, before) || before.product_name != after.product_name ||
            std::fabs(before.remaining_weight_g - after.remaining_weight_g) > kWeightEpsilonG ||
            std::fabs(before.total_weight_g - after.total_weight_g) > kWeightEpsilonG;
+}
+
+SpoolInfo spool_edited_by_lane(const SpoolInfo& spool, const SlotInfo& lane) {
+    SpoolInfo edited = spool;
+    edited.material = lane.material;
+    // "Generic" is the form's word for no maker: a record without one keeps it so.
+    if (!(spool.vendor.empty() && helix::text_io::equals_ignore_case(lane.brand, "Generic"))) {
+        edited.vendor = lane.brand;
+    }
+    edited.filament_name = lane.spool_name;
+    // A color the lane does not state, or states as the record's own, leaves the record's.
+    if (ams::is_declarable_color(lane.color_rgb)) {
+        const auto held = helix::parse_hex_color(spool.color_hex);
+        if (!held || *held != lane.color_rgb) {
+            char hex[8];
+            std::snprintf(hex, sizeof(hex), "%06X", lane.color_rgb & 0xFFFFFFu);
+            edited.color_hex = hex;
+            edited.multi_color_hexes.clear();
+            edited.multi_color_direction.clear();
+        }
+    }
+    return edited;
+}
+
+SpoolInfo spool_drafted_from_lane(const SlotInfo& lane) {
+    SpoolInfo draft;
+    draft.material = lane.material;
+    draft.vendor = helix::text_io::equals_ignore_case(lane.brand, "Generic") ? "" : lane.brand;
+    draft.filament_name = lane.spool_name.empty() ? lane.product_name : lane.spool_name;
+    if (ams::is_declarable_color(lane.color_rgb)) {
+        char hex[8];
+        std::snprintf(hex, sizeof(hex), "%06X", lane.color_rgb & 0xFFFFFFu);
+        draft.color_hex = hex;
+    }
+    draft.initial_weight_g = lane.total_weight_g > 0.0f ? lane.total_weight_g : kDefaultSpoolGrams;
+    draft.remaining_weight_g =
+        lane.remaining_weight_g >= 0.0f
+            ? std::min<double>(lane.remaining_weight_g, draft.initial_weight_g)
+            : draft.initial_weight_g;
+    return draft;
+}
+
+int spool_key(const LinkedSpool& link) {
+    if (link.spoolman_id > 0) {
+        return link.spoolman_id;
+    }
+    return link.local_spool_id > 0 ? -link.local_spool_id : 0;
+}
+
+int lane_holding(const std::vector<int>& lane_keys, int key, int except) {
+    if (key == 0) {
+        return -1;
+    }
+    for (std::size_t i = 0; i < lane_keys.size(); ++i) {
+        if (static_cast<int>(i) != except && lane_keys[i] == key) {
+            return static_cast<int>(i);
+        }
+    }
+    return -1;
 }
 
 } // namespace helix::spool_assign
