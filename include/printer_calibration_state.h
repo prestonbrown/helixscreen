@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "calibration_types.h"
 #include "core/subject.h"
 #include "idle_timeout_busy.h"
 #include "json_fwd.h"
@@ -9,6 +10,8 @@
 
 #include <atomic>
 #include <lvgl.h>
+#include <mutex>
+#include <optional>
 
 namespace helix {
 
@@ -62,6 +65,22 @@ class PrinterCalibrationState {
         // The debounced view of idle_timeout.printing is not a subject; latched,
         // it makes is_blocking_operation_active() read true for the next printer.
         idle_timeout_busy_.set_printing(false);
+        std::lock_guard<std::mutex> lock(applied_shaper_mutex_);
+        applied_shaper_.reset();
+    }
+
+    /// The input shaper a live SET_INPUT_SHAPER put in force. Klipper reports no shaper
+    /// object and its config readback still holds the file as of the last start, so this
+    /// is what the printer runs until it restarts. Any thread.
+    void note_input_shaper_applied(const InputShaperConfig& config) {
+        std::lock_guard<std::mutex> lock(applied_shaper_mutex_);
+        applied_shaper_ = config;
+    }
+
+    /// The shaper noted since Klipper last restarted, if any. Any thread.
+    [[nodiscard]] std::optional<InputShaperConfig> applied_input_shaper() const {
+        std::lock_guard<std::mutex> lock(applied_shaper_mutex_);
+        return applied_shaper_;
     }
 
     /**
@@ -210,9 +229,14 @@ class PrinterCalibrationState {
         // pre-restart operation as still running — the exact #1129 wedge, just
         // one layer down.
         idle_timeout_busy_.set_printing(false);
+        std::lock_guard<std::mutex> lock(applied_shaper_mutex_);
+        applied_shaper_.reset();
     }
 
   private:
+    mutable std::mutex applied_shaper_mutex_;
+    std::optional<InputShaperConfig> applied_shaper_;
+
     SubjectManager subjects_;
     helix::subjects::VolatileSubjects volatile_;
     bool subjects_initialized_ = false;

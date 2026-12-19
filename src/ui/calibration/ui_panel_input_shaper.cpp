@@ -32,6 +32,7 @@
 #include "memory_utils.h"
 #include "platform_capabilities.h"
 #include "platform_info.h"
+#include "printer_calibration_state.h"
 #include "printer_state.h"
 #include "setting_rules.h"
 #include "shaper_response.h"
@@ -1113,7 +1114,7 @@ void InputShaperPanel::save_configuration() {
     // thread, so the verdict still reaches the user: the toast is theirs only to see.
     const bool started = applier_.apply(
         *api_, helix::settings_apply::rules::input_shaper(edits, section_configured),
-        [this](const helix::settings_apply::Result& result) {
+        [this, edits](const helix::settings_apply::Result& result) {
             using helix::settings_apply::Outcome;
             if (result.outcome == Outcome::Failed) {
                 spdlog::error("[InputShaper] Failed to save input shaper config: {}", result.error);
@@ -1126,6 +1127,10 @@ void InputShaperPanel::save_configuration() {
                     ToastSeverity::WARNING,
                     lv_tr(helix::settings_apply::saved_for_next_restart_message()), 5000);
                 return;
+            }
+            if (result.route == helix::settings_apply::Route::Live) {
+                get_printer_state().calibration_state().note_input_shaper_applied(
+                    helix::settings_apply::rules::shaper_config_from_edits(edits));
             }
             spdlog::info("[InputShaper] Input shaper settings saved ({})",
                          result.route == helix::settings_apply::Route::Live ? "live"

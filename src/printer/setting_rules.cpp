@@ -86,6 +86,33 @@ SettingChange input_shaper(const std::vector<ConfigEdit>& edits, bool section_co
     return change;
 }
 
+InputShaperConfig shaper_config_from_edits(const std::vector<ConfigEdit>& edits) {
+    InputShaperConfig config;
+    for (const auto& edit : edits) {
+        if (edit.type != ConfigEdit::Type::ADD_KEY) {
+            continue;
+        }
+        const auto number = [&edit]() {
+            return static_cast<float>(text_io::parse_leading<double>(edit.value).value_or(0.0));
+        };
+        if (edit.key == "shaper_type_x") {
+            config.shaper_type_x = edit.value;
+        } else if (edit.key == "shaper_type_y") {
+            config.shaper_type_y = edit.value;
+        } else if (edit.key == "shaper_freq_x") {
+            config.shaper_freq_x = number();
+        } else if (edit.key == "shaper_freq_y") {
+            config.shaper_freq_y = number();
+        } else if (edit.key == "damping_ratio_x") {
+            config.damping_ratio_x = number();
+        } else if (edit.key == "damping_ratio_y") {
+            config.damping_ratio_y = number();
+        }
+    }
+    config.is_configured = !config.shaper_type_x.empty() || !config.shaper_type_y.empty();
+    return config;
+}
+
 std::optional<SettingChange> nozzle_size(const nozzle_size::ChangePlan& plan) {
     using Kind = nozzle_size::ChangePlan::Kind;
     if (plan.kind != Kind::ConfigEdit && plan.kind != Kind::ConfigThenCommand) {

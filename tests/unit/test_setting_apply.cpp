@@ -423,3 +423,19 @@ TEST_CASE_METHOD(LVGLTestFixture, "an applier destroyed with a change in flight 
     CHECK(bench.seen.results.empty());
     CHECK(bench.client.scripts().empty());
 }
+
+TEST_CASE("the shaper a set of edits makes is read back from the same edits",
+          "[settings_apply][rules]") {
+    using helix::system::ConfigEdit;
+    const auto config = helix::settings_apply::rules::shaper_config_from_edits(
+        {{ConfigEdit::Type::ADD_KEY, "shaper_type_x", "mzv"},
+         {ConfigEdit::Type::ADD_KEY, "shaper_freq_x", "41.6"},
+         {ConfigEdit::Type::ADD_KEY, "shaper_type_y", "ei"},
+         {ConfigEdit::Type::ADD_KEY, "shaper_freq_y", "32.6"}});
+    CHECK(config.is_configured);
+    CHECK(config.shaper_type_x == "mzv");
+    CHECK(config.shaper_freq_x == Catch::Approx(41.6f));
+    CHECK(config.shaper_type_y == "ei");
+    CHECK(config.shaper_freq_y == Catch::Approx(32.6f));
+    CHECK_FALSE(helix::settings_apply::rules::shaper_config_from_edits({}).is_configured);
+}

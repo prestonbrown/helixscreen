@@ -37,11 +37,13 @@
 #include "../test_helpers/input_shaper_panel_test_access.h"
 #include "../test_helpers/moonraker_client_test_access.h"
 #include "../ui_test_utils.h"
+#include "app_globals.h"
 #include "core/http_executor.h"
 #include "core/update_queue.h"
 #include "moonraker_api.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
+#include "printer_calibration_state.h"
 #include "printer_state.h"
 
 #include <string>
@@ -441,4 +443,12 @@ TEST_CASE_METHOD(SaveConfigFixture,
                                  "SHAPER_TYPE_Y=mzv SHAPER_FREQ_Y=32.6";
     }
     CHECK(sent);
+
+    // The config file still holds the old shaper until Klipper restarts, so the
+    // printer's current shaper is the one just applied.
+    const auto applied = get_printer_state().calibration_state().applied_input_shaper();
+    REQUIRE(applied.has_value());
+    CHECK(applied->shaper_type_x == "mzv");
+    CHECK(applied->shaper_freq_x == Catch::Approx(41.6f));
+    get_printer_state().calibration_state().reset_klippy_volatile();
 }

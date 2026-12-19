@@ -6,6 +6,7 @@
 // Pure functions returning a SettingChange for settings_apply::SettingApplier. A setting
 // with no live command returns a change without one, and the applier restarts Klipper.
 
+#include "calibration_types.h"
 #include "nozzle_size.h"
 #include "pa_model.h"
 #include "setting_apply.h"
@@ -35,6 +36,10 @@ namespace helix::settings_apply::rules {
 /// A nozzle size @p plan that edits the config. nullopt for a plan that does not
 /// (a command alone, a vendor call, a refusal): those are not saved by this layer.
 [[nodiscard]] std::optional<SettingChange> nozzle_size(const nozzle_size::ChangePlan& plan);
+
+/// The shaper those @p edits set, in the shape the shaper readers use.
+[[nodiscard]] InputShaperConfig
+shaper_config_from_edits(const std::vector<system::ConfigEdit>& edits);
 
 /// A change only a restart applies: @p edits to @p section, then RESTART, with @p expected
 /// read back from configfile.settings once Klipper is up.
