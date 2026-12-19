@@ -6,6 +6,10 @@
      The data and callbacks belong to AmsEditOverlay (ams_edit_brand_*,
      ams_edit_product_*); Back drops the pick. -->
 <component>
+  <styles>
+    <!-- The scrollbar at the column's very edge, in the right padding, clear of the rows. -->
+    <style name="pick_scrollbar_edge" pad_right="0"/>
+  </styles>
   <view name="ams_edit_filament_panel"
         extends="overlay_panel" z_offset_save_subject="" title="Filament" title_transform="none">
     <overlay_panel-actions>
@@ -28,6 +32,7 @@
         <lv_obj name="brand_column"
                 width="1" height="100%" flex_grow="2" flex_flow="column" style_pad_all="0" style_pad_right="#space_md"
                 style_pad_gap="#space_xs" scroll_dir="ver" scrollbar_mode="auto">
+          <style name="pick_scrollbar_edge" selector="scrollbar"/>
           <repeat count="ams_edit_brand_count">
             <ams_edit_pick_row index="${i}"
                                label_subject="ams_edit_brand_label_${i}" selected_subject="ams_edit_brand_selected"
@@ -37,6 +42,7 @@
         <lv_obj name="product_column"
                 width="1" height="100%" flex_grow="3" flex_flow="column" style_pad_all="0" style_pad_right="#space_md"
                 style_pad_gap="#space_xs" scroll_dir="ver" scrollbar_mode="auto">
+          <style name="pick_scrollbar_edge" selector="scrollbar"/>
           <repeat count="ams_edit_product_count">
             <ams_edit_pick_row index="${i}"
                                label_subject="ams_edit_product_label_${i}" detail_subject="ams_edit_product_detail_${i}"
