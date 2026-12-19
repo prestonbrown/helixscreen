@@ -4,7 +4,8 @@
 <!-- NOTE: Backdrop created programmatically by Modal system -->
 <component>
   <view name="plugin_install_modal"
-        extends="dialog_frame" width="85%" title="Optimize Your Printing" icon="puzzle_outline" icon_variant="success">
+        extends="dialog_frame" width="85%" style_max_width="480" title="Optimize Your Printing" icon="puzzle_outline"
+        icon_variant="success">
     <!-- plugin_install_phase: 0 local prompt, 1 remote prompt, 2 installing, 3 succeeded,
            4 failed, 5 firmware-managed. Each part below shows for its own phases. -->
     <!-- Description (LOCAL mode - auto-install available) -->
@@ -46,7 +47,7 @@
     <!-- Installing state (spinner) -->
     <lv_obj name="installing_container"
             width="100%" height="content" style_pad_all="#space_lg" flex_flow="column" style_flex_cross_place="center"
-            style_pad_gap="#space_md">
+            style_flex_track_place="center" style_pad_gap="#space_md">
       <bind_flag_if_not_eq subject="plugin_install_phase" flag="hidden" ref_value="2"/>
       <spinner size="lg"/>
       <text_heading text="Installing..." style_text_align="center"/>

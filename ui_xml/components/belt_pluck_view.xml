@@ -205,7 +205,7 @@
         </lv_obj>
         <lv_obj width="40%"
                 height="content" style_pad_all="0" style_pad_gap="#space_xs" style_bg_opa="0" style_border_width="0"
-                flex_flow="column" style_flex_cross_place="center" scrollable="false">
+                flex_flow="column" style_flex_cross_place="center" style_flex_track_place="center" scrollable="false">
           <text_heading name="bp_gap" bind_text="bp_gap">
             <bind_style_if_eq name="bp_gap_matched" subject="bp_verdict" ref_value="0"/>
             <bind_style_if_eq name="bp_gap_close" subject="bp_verdict" ref_value="1"/>
