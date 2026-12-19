@@ -575,20 +575,11 @@ std::shared_ptr<pacal::Run> start_run(IMoonrakerAPI& api, IMoonrakerClient& clie
     return run;
 }
 
-void check_interrupted_run(std::function<IMoonrakerAPI*()> api_now,
-                           std::function<void()> on_recovered) {
-    json objects = {
-        {std::string(kPinX), nullptr},
-        {std::string(kPinY), nullptr},
-        {"idle_timeout", helix::json_util::string_array({"state"})},
-        {"print_stats", helix::json_util::string_array({"state"})},
-        {"toolhead",
-         helix::json_util::string_array({"position", "max_accel", "square_corner_velocity"})},
-    };
-    // Every head's running pressure advance; a name the printer lacks is left out of the reply.
-    for (const char* name : {"extruder", "extruder1", "extruder2", "extruder3"}) {
-        objects[name] = helix::json_util::string_array({"pressure_advance", "smooth_time"});
-    }
+namespace {
+
+/// The two looks and the fix, over the status objects @p objects names.
+void check_interrupted_run_over(const std::function<IMoonrakerAPI*()>& api_now,
+                                const std::function<void()>& on_recovered, const json& objects) {
     IMoonrakerAPI* api = api_now();
     if (!api) {
         return;
@@ -642,6 +633,37 @@ void check_interrupted_run(std::function<IMoonrakerAPI*()> api_now,
                         },
                         [](const MoonrakerError&) {}, 0, true);
                 });
+            });
+        },
+        [](const MoonrakerError&) {}, 0, true);
+}
+
+} // namespace
+
+void check_interrupted_run(std::function<IMoonrakerAPI*()> api_now,
+                           std::function<void()> on_recovered) {
+    IMoonrakerAPI* api = api_now();
+    if (!api) {
+        return;
+    }
+    // Which extruders exist decides what the second look reads, and what the fix restores.
+    api->get_client().send_jsonrpc(
+        "printer.objects.list", json::object(),
+        [api_now, on_recovered](const json& response) {
+            const json* result = json_util::find_object(response, "result");
+            json objects = {
+                {std::string(kPinX), nullptr},
+                {std::string(kPinY), nullptr},
+                {"idle_timeout", helix::json_util::string_array({"state"})},
+                {"print_stats", helix::json_util::string_array({"state"})},
+                {"toolhead", helix::json_util::string_array(
+                                 {"position", "max_accel", "square_corner_velocity"})},
+            };
+            for (const std::string& name : extruder_names(result ? *result : json::object())) {
+                objects[name] = helix::json_util::string_array({"pressure_advance", "smooth_time"});
+            }
+            helix::ui::queue_update("PaSweep::stale_objects", [api_now, on_recovered, objects]() {
+                check_interrupted_run_over(api_now, on_recovered, objects);
             });
         },
         [](const MoonrakerError&) {}, 0, true);

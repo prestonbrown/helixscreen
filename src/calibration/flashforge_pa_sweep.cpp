@@ -443,6 +443,20 @@ bool is_extruder_section(const std::string& name) {
 
 } // namespace
 
+std::vector<std::string> extruder_names(const json& objects_list_result) {
+    std::vector<std::string> names;
+    const json* list = json_util::find_array(objects_list_result, "objects");
+    if (!list) {
+        return names;
+    }
+    for (const auto& item : *list) {
+        if (item.is_string() && is_extruder_section(item.get<std::string>())) {
+            names.push_back(item.get<std::string>());
+        }
+    }
+    return names;
+}
+
 std::string stale_latch_recovery_gcode(const json& first, const json& second) {
     const bool latched_both = (pin_latched(first, kPinX) || pin_latched(first, kPinY)) &&
                               (pin_latched(second, kPinX) || pin_latched(second, kPinY));

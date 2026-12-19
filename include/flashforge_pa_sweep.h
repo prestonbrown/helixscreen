@@ -238,6 +238,10 @@ class Sweep {
 [[nodiscard]] std::string stale_latch_recovery_gcode(const nlohmann::json& first,
                                                      const nlohmann::json& second);
 
+/// The extruder sections ("extruder", "extruder1", ...) in a printer.objects.list result,
+/// whatever their number. The recovery restores every one of them.
+[[nodiscard]] std::vector<std::string> extruder_names(const nlohmann::json& objects_list_result);
+
 /// Gap between the two looks: longer than two test lines.
 inline constexpr uint32_t kStaleCheckMs = 12000;
 

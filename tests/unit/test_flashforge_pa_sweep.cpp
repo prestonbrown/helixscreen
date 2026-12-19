@@ -481,3 +481,22 @@ TEST_CASE("PA sweep recovery acts only on a latch that stayed still and idle", "
         CHECK(stale_latch_recovery_gcode(clear, clear).empty());
     }
 }
+
+TEST_CASE("PA sweep recovery restores every extruder the printer has", "[pa_sweep]") {
+    const nlohmann::json listed = {
+        {"objects",
+         {"toolhead", "extruder", "extruder1", "extruder2", "extruder3", "extruder4", "extruder5",
+          "extruder_stepper belt", "heater_bed", "extruderless"}}};
+    const auto names = extruder_names(listed);
+    REQUIRE(names.size() == 6);
+    CHECK(names.front() == "extruder");
+    CHECK(names.back() == "extruder5");
+    CHECK(extruder_names(nlohmann::json::object()).empty());
+
+    auto status = latch_status(1.f, {200, 80, 8, 0}, "Idle");
+    status["extruder5"] = {{"pressure_advance", 0.011}, {"smooth_time", 0.04}};
+    const auto still = latch_status(1.f, {200, 80, 8, 0}, "Idle");
+    CHECK(stale_latch_recovery_gcode(still, status)
+              .find("SET_PRESSURE_ADVANCE EXTRUDER=extruder5 ADVANCE=0.011000") !=
+          std::string::npos);
+}
