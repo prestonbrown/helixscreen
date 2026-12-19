@@ -532,6 +532,7 @@
   <translation tag="Anonymous data to help improve HelixScreen" pl="Anonimowe dane pomagające ulepszać HelixScreen"/>
   <translation tag="Anonymous usage statistics" pl="Anonimowe statystyki użycia"/>
   <translation tag="Another client has been running a command for {} — try again when it finishes" pl="Inny klient od {} wykonuje polecenie — spróbuj ponownie, gdy skończy"/>
+  <translation tag="Another config change is still being applied." pl="Inna zmiana konfiguracji jest wciąż stosowana."/>
   <translation tag="Another extruder found. Is it a tool?" pl="Znaleziono kolejny ekstruder. Czy to narzędzie?"/>
   <translation tag="Another filament is already in the toolhead, so the Box will not feed {}." pl="W głowicy jest już inny filament, więc Box nie poda {}."/>
   <translation tag="Another filament operation is heating the nozzle." pl="Inna operacja na filamencie grzeje dyszę."/>
@@ -4812,6 +4813,7 @@
   <translation tag="Saved. The Calibration screen shows the new results." pl="Zapisano. Ekran Kalibracja pokazuje nowe wyniki."/>
   <translation tag="Saves a camera photo after layer 2 and when each print ends, shown in print history." pl="Zapisuje zdjęcie z kamery po 2. warstwie i na końcu każdego wydruku, widoczne w historii wydruków."/>
   <translation tag="Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear." pl="Zapisuje pozycję druku mniej więcej co sekundę, aby wydruk mógł być wznowiony po zaniku zasilania. Na karcie SD zwiększa to zużycie."/>
+  <translation tag="Saves to Klipper config and restarts Klipper." pl="Zapisuje w konfiguracji Klippera i restartuje Klippera."/>
   <translation tag="Saves to Klipper config and restarts firmware." pl="Zapisuje do konfiguracji Klippera i restartuje firmware."/>
   <translation tag="Saves to Spoolman spool #{}" pl="Zapisuje do szpuli Spoolman #{}"/>
   <translation tag="Saves when the filament operation finishes." pl="Zapisze po zakończeniu operacji na filamencie."/>

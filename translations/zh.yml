@@ -518,6 +518,7 @@ translations:
   Anonymous data to help improve HelixScreen: 匿名数据以帮助改进 HelixScreen
   Anonymous usage statistics: 匿名使用统计
   Another client has been running a command for {} — try again when it finishes: '另一个客户端已运行命令 {} — 请在其完成后重试'
+  Another config change is still being applied.: "另一项配置更改仍在应用中。"
   Another extruder found. Is it a tool?: '发现另一个挤出机。它是工具吗？'
   Another filament is already in the toolhead, so the Box will not feed {}.: 工具头内已有其他耗材，料盒不会送入 {}。
   Another filament operation is heating the nozzle.: "其他耗材操作正在加热喷嘴。"
@@ -4893,6 +4894,7 @@ translations:
   Saved. The Calibration screen shows the new results.: '已保存。校准界面会显示新的结果。'
   Saves a camera photo after layer 2 and when each print ends, shown in print history.: '在第 2 层之后和每次打印结束时保存一张摄像头照片，显示在打印历史中。'
   Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear.: 大约每秒保存一次打印位置，以便断电后可以恢复打印。在 SD 卡上这会增加磨损。
+  Saves to Klipper config and restarts Klipper.: "保存到 Klipper 配置并重启 Klipper。"
   Saves to Klipper config and restarts firmware.: 保存到 Klipper 配置并重启固件。
   'Saves to Spoolman spool #{}': '保存到 Spoolman 料盘 #{}'
   Saves when the filament operation finishes.: '耗材操作完成后保存。'

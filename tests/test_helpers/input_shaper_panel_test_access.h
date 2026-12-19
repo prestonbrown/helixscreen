@@ -40,7 +40,7 @@ class InputShaperPanelTestAccess {
     }
 
     static void set_restart_poll_interval(InputShaperPanel& p, std::chrono::milliseconds interval) {
-        p.applier_.set_restart_poll_interval(interval);
+        p.applier_.editor().set_restart_poll_interval(interval);
     }
 
     /// The shaper the config held when the run started: what decides between a live

@@ -487,6 +487,7 @@
   <translation tag="Anonymous data to help improve HelixScreen" en="Anonymous data to help improve HelixScreen"/>
   <translation tag="Anonymous usage statistics" en="Anonymous usage statistics"/>
   <translation tag="Another client has been running a command for {} — try again when it finishes" en="Another client has been running a command for {} — try again when it finishes"/>
+  <translation tag="Another config change is still being applied." en="Another config change is still being applied."/>
   <translation tag="Another extruder found. Is it a tool?" en="Another extruder found. Is it a tool?"/>
   <translation tag="Another filament is already in the toolhead, so the Box will not feed {}." en="Another filament is already in the toolhead, so the Box will not feed {}."/>
   <translation tag="Another filament operation is heating the nozzle." en="Another filament operation is heating the nozzle."/>
@@ -4740,6 +4741,7 @@
   <translation tag="Saved. The Calibration screen shows the new results." en="Saved. The Calibration screen shows the new results."/>
   <translation tag="Saves a camera photo after layer 2 and when each print ends, shown in print history." en="Saves a camera photo after layer 2 and when each print ends, shown in print history."/>
   <translation tag="Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear." en="Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear."/>
+  <translation tag="Saves to Klipper config and restarts Klipper." en="Saves to Klipper config and restarts Klipper."/>
   <translation tag="Saves to Klipper config and restarts firmware." en="Saves to Klipper config and restarts firmware."/>
   <translation tag="Saves to Spoolman spool #{}" en="Saves to Spoolman spool #{}"/>
   <translation tag="Saves when the filament operation finishes." en="Saves when the filament operation finishes."/>

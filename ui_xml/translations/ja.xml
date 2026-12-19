@@ -487,6 +487,7 @@
   <translation tag="Anonymous data to help improve HelixScreen" ja="HelixScreen改善のための匿名データ"/>
   <translation tag="Anonymous usage statistics" ja="匿名の使用統計"/>
   <translation tag="Another client has been running a command for {} — try again when it finishes" ja="別のクライアントが {} 前からコマンドを実行中です — 終了してからもう一度お試しください"/>
+  <translation tag="Another config change is still being applied." ja="別の設定変更を適用中です。"/>
   <translation tag="Another extruder found. Is it a tool?" ja="別のエクストルーダーが見つかりました。ツールですか？"/>
   <translation tag="Another filament is already in the toolhead, so the Box will not feed {}." ja="ツールヘッドに別のフィラメントがあるため、ボックスは {} を送りません。"/>
   <translation tag="Another filament operation is heating the nozzle." ja="別のフィラメント操作がノズルを加熱しています。"/>
@@ -4740,6 +4741,7 @@
   <translation tag="Saved. The Calibration screen shows the new results." ja="保存しました。キャリブレーション画面に新しい結果が表示されます。"/>
   <translation tag="Saves a camera photo after layer 2 and when each print ends, shown in print history." ja="レイヤー2の後と各印刷の終了時にカメラの写真を保存し、印刷履歴に表示します。"/>
   <translation tag="Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear." ja="停電後に印刷を再開できるよう、約1秒ごとに印刷位置を保存します。SDカードでは摩耗が多くなります。"/>
+  <translation tag="Saves to Klipper config and restarts Klipper." ja="Klipper の設定に保存し、Klipper を再起動します。"/>
   <translation tag="Saves to Klipper config and restarts firmware." ja="Klipper 設定に保存してファームウェアを再起動します。"/>
   <translation tag="Saves to Spoolman spool #{}" ja="Spoolman スプール #{} に保存"/>
   <translation tag="Saves when the filament operation finishes." ja="フィラメント操作の完了時に保存します。"/>

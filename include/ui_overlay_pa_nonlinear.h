@@ -329,7 +329,6 @@ class PaNonlinearOverlay : public OverlayBase {
     int pass_seq_ = 0;
     bool tower_added_ = false;
     bool raise_on_start_ = true;
-    helix::system::KlipperConfigEditor config_editor_;
     helix::settings_apply::SettingApplier applier_;
 
     SubjectManager subjects_;

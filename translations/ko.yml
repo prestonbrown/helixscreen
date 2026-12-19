@@ -519,6 +519,7 @@ translations:
   Anonymous data to help improve HelixScreen: HelixScreen 개선을 돕기 위한 익명 데이터
   Anonymous usage statistics: 익명 사용 통계
   Another client has been running a command for {} — try again when it finishes: 다른 클라이언트가 {} 동안 명령을 실행 중입니다 — 완료된 후 다시 시도하세요
+  Another config change is still being applied.: "다른 설정 변경이 아직 적용 중입니다."
   Another extruder found. Is it a tool?: 다른 익스트루더가 감지되었습니다. 툴헤드인가요?
   Another filament is already in the toolhead, so the Box will not feed {}.: 다른 필라멘트가 이미 툴헤드에 있어 Box가 {}을(를) 공급하지 않습니다.
   Another filament operation is heating the nozzle.: 다른 필라멘트 작업에서 노즐을 가열하고 있습니다.
@@ -4866,6 +4867,7 @@ translations:
   Saved. The Calibration screen shows the new results.: '저장되었습니다. 보정 화면에서 새 결과를 확인할 수 있습니다.'
   Saves a camera photo after layer 2 and when each print ends, shown in print history.: '2번 레이어 완료 후와 각 출력 종료 시 카메라 사진을 저장하여 출력 기록에 표시합니다.'
   Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear.: '정전 후 출력을 재개할 수 있도록 약 1초마다 출력 위치를 저장합니다. SD 카드 사용 시 수명이 단축될 수 있습니다.'
+  Saves to Klipper config and restarts Klipper.: "Klipper 설정에 저장하고 Klipper를 재시작합니다."
   Saves to Klipper config and restarts firmware.: 'Klipper 구성에 저장하고 펌웨어를 재시작합니다.'
   'Saves to Spoolman spool #{}': 'Spoolman 스풀 #{}에 저장'
   Saves when the filament operation finishes.: '필라멘트 작업이 완료되면 저장됩니다.'

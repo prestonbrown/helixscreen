@@ -487,6 +487,7 @@
   <translation tag="Anonymous data to help improve HelixScreen" tr="HelixScreen geliştirmelerine yardımcı olacak anonim veriler"/>
   <translation tag="Anonymous usage statistics" tr="Anonim kullanım istatistikleri"/>
   <translation tag="Another client has been running a command for {} — try again when it finishes" tr="Başka bir istemci {} süredir bir komut çalıştırıyor — bittiğinde yeniden deneyin"/>
+  <translation tag="Another config change is still being applied." tr="Başka bir yapılandırma değişikliği hâlâ uygulanıyor."/>
   <translation tag="Another extruder found. Is it a tool?" tr="Başka bir ekstrüder bulundu. Bu bir baskı kafası mı?"/>
   <translation tag="Another filament is already in the toolhead, so the Box will not feed {}." tr="Baskı kafasında başka bir filament bulunduğundan Box, {} filamentini beslemeyecek."/>
   <translation tag="Another filament operation is heating the nozzle." tr="Başka bir filament işlemi nozulu ısıtıyor."/>
@@ -4740,6 +4741,7 @@
   <translation tag="Saved. The Calibration screen shows the new results." tr="Kaydedildi. Yeni sonuçlar Kalibrasyon ekranında gösterilir."/>
   <translation tag="Saves a camera photo after layer 2 and when each print ends, shown in print history." tr="2. katmandan sonra ve her baskının sonunda kamera fotoğrafı kaydeder; baskı geçmişinde gösterilir."/>
   <translation tag="Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear." tr="Elektrik kesintisinden sonra baskının sürdürülebilmesi için baskı konumunu yaklaşık saniyede bir kaydeder. SD kartta yıpranmaya yol açabilir."/>
+  <translation tag="Saves to Klipper config and restarts Klipper." tr="Klipper yapılandırmasına kaydeder ve Klipper&apos;ı yeniden başlatır."/>
   <translation tag="Saves to Klipper config and restarts firmware." tr="Klipper yapılandırmasına kaydeder ve firmware’i yeniden başlatır."/>
   <translation tag="Saves to Spoolman spool #{}" tr="Spoolman makarası #{} için kaydeder"/>
   <translation tag="Saves when the filament operation finishes." tr="Filament işlemi tamamlandığında kaydeder."/>

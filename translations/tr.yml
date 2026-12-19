@@ -521,6 +521,7 @@ translations:
   "Anonymous data to help improve HelixScreen": "HelixScreen geliştirmelerine yardımcı olacak anonim veriler"
   "Anonymous usage statistics": "Anonim kullanım istatistikleri"
   Another client has been running a command for {} — try again when it finishes: 'Başka bir istemci {} süredir bir komut çalıştırıyor — bittiğinde yeniden deneyin'
+  Another config change is still being applied.: "Başka bir yapılandırma değişikliği hâlâ uygulanıyor."
   "Another extruder found. Is it a tool?": "Başka bir ekstrüder bulundu. Bu bir baskı kafası mı?"
   "Another filament is already in the toolhead, so the Box will not feed {}.": "Baskı kafasında başka bir filament bulunduğundan Box, {} filamentini beslemeyecek."
   "Another filament operation is heating the nozzle.": "Başka bir filament işlemi nozulu ısıtıyor."
@@ -4829,6 +4830,7 @@ translations:
   "Saved. The Calibration screen shows the new results.": "Kaydedildi. Yeni sonuçlar Kalibrasyon ekranında gösterilir."
   "Saves a camera photo after layer 2 and when each print ends, shown in print history.": "2. katmandan sonra ve her baskının sonunda kamera fotoğrafı kaydeder; baskı geçmişinde gösterilir."
   "Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear.": "Elektrik kesintisinden sonra baskının sürdürülebilmesi için baskı konumunu yaklaşık saniyede bir kaydeder. SD kartta yıpranmaya yol açabilir."
+  Saves to Klipper config and restarts Klipper.: "Klipper yapılandırmasına kaydeder ve Klipper'ı yeniden başlatır."
   "Saves to Klipper config and restarts firmware.": "Klipper yapılandırmasına kaydeder ve firmware’i yeniden başlatır."
   "Saves to Spoolman spool #{}": "Spoolman makarası #{} için kaydeder"
   "Saves when the filament operation finishes.": "Filament işlemi tamamlandığında kaydeder."

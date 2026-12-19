@@ -767,20 +767,23 @@ void PaNonlinearOverlay::add_tower_section() {
             self.set_stage(PREPARING);
             self.show_config_write(/*restarts=*/true);
             auto token = self.object_lifetime_.token();
-            self.config_editor_.safe_multi_edit(
-                *self.api_, helix::pa::kTowerSection,
-                {{helix::system::ConfigEdit::Type::ADD_KEY, key, value}},
-                [token, s = &self]() {
-                    token.defer("PaNonlinearOverlay::tower_added", [s]() {
-                        s->tower_added_ = true;
-                        s->set_stage(READY);
-                        s->refresh();
-                    });
-                },
-                [token, s = &self](const std::string& err) {
-                    token.defer("PaNonlinearOverlay::tower_add_failed",
-                                [err, s]() { s->fail(err); });
+            const bool started = self.applier_.apply(
+                *self.api_,
+                helix::settings_apply::rules::restart_only(
+                    helix::pa::kTowerSection,
+                    {{helix::system::ConfigEdit::Type::ADD_KEY, key, value}}),
+                [s = &self](const helix::settings_apply::Result& result) {
+                    if (result.outcome != helix::settings_apply::Outcome::Applied) {
+                        s->fail(result.error);
+                        return;
+                    }
+                    s->tower_added_ = true;
+                    s->set_stage(READY);
+                    s->refresh();
                 });
+            if (!started) {
+                self.fail(lv_tr("Another config change is still being applied."));
+            }
         },
         owned_confirm());
 }

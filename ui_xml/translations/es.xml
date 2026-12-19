@@ -487,6 +487,7 @@
   <translation tag="Anonymous data to help improve HelixScreen" es="Datos anónimos para mejorar HelixScreen"/>
   <translation tag="Anonymous usage statistics" es="Estadísticas de uso anónimas"/>
   <translation tag="Another client has been running a command for {} — try again when it finishes" es="Otro cliente lleva {} ejecutando un comando — inténtalo de nuevo cuando termine"/>
+  <translation tag="Another config change is still being applied." es="Otro cambio de configuración aún se está aplicando."/>
   <translation tag="Another extruder found. Is it a tool?" es="Se encontró otro extrusor. ¿Es una herramienta?"/>
   <translation tag="Another filament is already in the toolhead, so the Box will not feed {}." es="Ya hay otro filamento en el cabezal, así que la Caja no alimentará {}."/>
   <translation tag="Another filament operation is heating the nozzle." es="Otra operación de filamento está calentando la boquilla."/>
@@ -4740,6 +4741,7 @@
   <translation tag="Saved. The Calibration screen shows the new results." es="Guardado. La pantalla de calibración muestra los nuevos resultados."/>
   <translation tag="Saves a camera photo after layer 2 and when each print ends, shown in print history." es="Guarda una foto de la cámara tras la capa 2 y al terminar cada impresión, visible en el historial de impresión."/>
   <translation tag="Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear." es="Guarda la posición de impresión aproximadamente una vez por segundo para que una impresión pueda reanudarse tras un corte de energía. En una tarjeta SD esto añade desgaste."/>
+  <translation tag="Saves to Klipper config and restarts Klipper." es="Guarda en la configuración de Klipper y reinicia Klipper."/>
   <translation tag="Saves to Klipper config and restarts firmware." es="Guarda en la configuración de Klipper y reinicia el firmware."/>
   <translation tag="Saves to Spoolman spool #{}" es="Se guarda en la bobina #{} de Spoolman"/>
   <translation tag="Saves when the filament operation finishes." es="Se guarda cuando termina la operación de filamento."/>

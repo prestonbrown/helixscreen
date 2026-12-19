@@ -487,6 +487,7 @@
   <translation tag="Anonymous data to help improve HelixScreen" nl="Anonieme gegevens om HelixScreen te verbeteren"/>
   <translation tag="Anonymous usage statistics" nl="Anonieme gebruiksstatistieken"/>
   <translation tag="Another client has been running a command for {} — try again when it finishes" nl="Een andere client voert al {} een opdracht uit — probeer het opnieuw als die klaar is"/>
+  <translation tag="Another config change is still being applied." nl="Een andere configuratiewijziging wordt nog toegepast."/>
   <translation tag="Another extruder found. Is it a tool?" nl="Nog een extruder gevonden. Is het een tool?"/>
   <translation tag="Another filament is already in the toolhead, so the Box will not feed {}." nl="Er zit al een ander filament in de printkop, dus de Box voert {} niet toe."/>
   <translation tag="Another filament operation is heating the nozzle." nl="Een andere filamentbewerking verwarmt de nozzle."/>
@@ -4740,6 +4741,7 @@
   <translation tag="Saved. The Calibration screen shows the new results." nl="Opgeslagen. Het kalibratiescherm toont de nieuwe resultaten."/>
   <translation tag="Saves a camera photo after layer 2 and when each print ends, shown in print history." nl="Slaat na laag 2 en aan het eind van elke print een camerafoto op, te zien in de printgeschiedenis."/>
   <translation tag="Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear." nl="Slaat de printpositie ongeveer eens per seconde op zodat een print na een stroomstoring kan hervatten. Op een SD-kaart geeft dit extra slijtage."/>
+  <translation tag="Saves to Klipper config and restarts Klipper." nl="Slaat op in de Klipper-configuratie en herstart Klipper."/>
   <translation tag="Saves to Klipper config and restarts firmware." nl="Slaat op in Klipper-config en herstart de firmware."/>
   <translation tag="Saves to Spoolman spool #{}" nl="Slaat op in Spoolman-spoel #{}"/>
   <translation tag="Saves when the filament operation finishes." nl="Wordt opgeslagen als de filamentactie klaar is."/>

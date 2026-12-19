@@ -519,6 +519,7 @@ translations:
   Anonymous data to help improve HelixScreen: Anonieme gegevens om HelixScreen te verbeteren
   Anonymous usage statistics: Anonieme gebruiksstatistieken
   Another client has been running a command for {} — try again when it finishes: Een andere client voert al {} een opdracht uit — probeer het opnieuw als die klaar is
+  Another config change is still being applied.: "Een andere configuratiewijziging wordt nog toegepast."
   Another extruder found. Is it a tool?: Nog een extruder gevonden. Is het een tool?
   Another filament is already in the toolhead, so the Box will not feed {}.: Er zit al een ander filament in de printkop, dus de Box voert {} niet toe.
   Another filament operation is heating the nozzle.: Een andere filamentbewerking verwarmt de nozzle.
@@ -4988,6 +4989,7 @@ translations:
   Saved. The Calibration screen shows the new results.: Opgeslagen. Het kalibratiescherm toont de nieuwe resultaten.
   Saves a camera photo after layer 2 and when each print ends, shown in print history.: Slaat na laag 2 en aan het eind van elke print een camerafoto op, te zien in de printgeschiedenis.
   Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear.: Slaat de printpositie ongeveer eens per seconde op zodat een print na een stroomstoring kan hervatten. Op een SD-kaart geeft dit extra slijtage.
+  Saves to Klipper config and restarts Klipper.: "Slaat op in de Klipper-configuratie en herstart Klipper."
   Saves to Klipper config and restarts firmware.: Slaat op in Klipper-config en herstart de firmware.
   'Saves to Spoolman spool #{}': 'Slaat op in Spoolman-spoel #{}'
   Saves when the filament operation finishes.: Wordt opgeslagen als de filamentactie klaar is.
