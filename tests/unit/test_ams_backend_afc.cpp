@@ -726,10 +726,11 @@ TEST_CASE("an AFC with no Spoolman refuses a spool link before writing it",
         // What a spool's move between lanes asks before it empties the old one.
         const auto* one_lane = helper.as<helix::IOneLanePerSpool>();
         REQUIRE(one_lane != nullptr);
-        CHECK(one_lane->link_spool_refusal() == "AFC has no Spoolman configured");
+        CHECK(one_lane->link_spool_refusal() ==
+              "AFC has no Spoolman. Set it up in Moonraker, then restart Klipper");
         const AmsError err = helix::test::apply_edit(helper, 0, linked);
         CHECK_FALSE(err.success());
-        CHECK(err.user_msg == "AFC has no Spoolman configured");
+        CHECK(err.user_msg == "AFC has no Spoolman. Set it up in Moonraker, then restart Klipper");
         CHECK(helper.captured_gcodes.empty());
         CHECK(helper.get_slot_info(0).spoolman_id == 0);
     }

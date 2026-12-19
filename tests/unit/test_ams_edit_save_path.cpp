@@ -11,11 +11,13 @@
 #include "../test_helpers/toast_log.h"
 #include "ams_error.h"
 #include "color_picker_model.h"
+#include "lane_spool_history.h"
 #include "moonraker_client_mock_spoolman.h"
 
 #include <algorithm>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -26,7 +28,16 @@ constexpr const char* kProxy = "server.spoolman.proxy";
 struct RefusableBackend : AmsBackendMock {
     using AmsBackendMock::AmsBackendMock;
     bool refuse = false;
+    int held_lane = -1; ///< takes a write and answers it at answer_held()
+    SlotInfo held;
+    void answer_held() {
+        AmsBackendMock::apply_user_edit(std::exchange(held_lane, -1), held);
+    }
     AmsError apply_user_edit(int slot_index, const SlotInfo& info) override {
+        if (slot_index == held_lane) {
+            held = info;
+            return AmsErrorHelper::success();
+        }
         return refuse ? AmsError(AmsResult::WRONG_STATE, "refused", "refused", "", slot_index)
                       : AmsBackendMock::apply_user_edit(slot_index, info);
     }
@@ -255,6 +266,182 @@ TEST_CASE_METHOD(LinkedLaneEditor, "a change confirmed for a spool that was swap
     leave();
 }
 
+TEST_CASE_METHOD(LinkedLaneEditor,
+                 "an assignment left with Back still gets its history entry and its Undo",
+                 "[ams_edit_overlay][live_save][history]") {
+    AmsState::instance().set_moonraker_api(&api);
+    const bool add = GENERATE(false, true);
+    CAPTURE(add);
+    put_in_lane(0, 0, 850.0f);
+    open(0);
+    if (add) {
+        client.spoolman_mock().next_created_spool_id = 500;
+        access.call_add_new_spool();
+        settle();
+        REQUIRE(access.pick_dropdown("dropdown_brand", "Generic"));
+        REQUIRE(access.pick_dropdown("dropdown_material", "ABS"));
+        access.call_apply_color(0x12F0A0);
+        client.defer_next(kProxy);
+        access.call_handle_save();
+    } else {
+        lanes->held_lane = 0;
+        access.click("btn_my_spools");
+        settle();
+        access.call_row_use(0);
+    }
+    settle();
+    REQUIRE(SpoolSaveQueue::instance().busy(0));
+    access.call_handle_back();
+    settle();
+    while (NavigationManager::instance().is_panel_in_stack(overlay.get_root())) {
+        access.call_handle_back();
+        settle();
+    }
+    REQUIRE(toasts.shown.empty());
+
+    if (add) {
+        client.fire_deferred(kProxy);
+    } else {
+        lanes->answer_held();
+    }
+    settle();
+    const int spool_id = backend->get_slot_info(0).spoolman_id;
+    REQUIRE(spool_id > 0);
+    REQUIRE(toasts.shown.size() == 1);
+    CHECK(toasts.shown[0].message.rfind("Gate 1: ", 0) == 0);
+    std::vector<lane_spool_history::Entry> history;
+    lane_spool_history::load(api, [&](std::vector<lane_spool_history::Entry> e) { history = e; });
+    settle();
+    REQUIRE_FALSE(history.empty());
+    CHECK(history.front().material == backend->get_slot_info(0).material);
+
+    REQUIRE(helix::ui::fire_last_toast_action());
+    settle();
+    CHECK(backend->get_slot_info(0).spoolman_id == 0);
+}
+
+TEST_CASE_METHOD(LinkedLaneEditor,
+                 "a color confirmed while a brand waits for its material saves alone",
+                 "[ams_edit_overlay][live_save][color_picker]") {
+    SlotInfo blank = backend->get_slot_info(0);
+    blank.clear_spoolman_link();
+    blank.material.clear();
+    blank.brand.clear();
+    blank.catalog_id.clear();
+    blank.product_name.clear();
+    REQUIRE(helix::test::apply_edit(*backend, 0, blank).success());
+    AmsState::instance().bump_slots_version();
+    settle();
+    open(0);
+    access.call_open_brand_panel();
+    settle();
+    access.call_brand_chip(1);
+    access.call_product_chip(static_cast<int>(access.panel_product_count())); // Other
+    const std::string brand = access.panel_brands()[1];
+    access.call_confirm_panel();
+    settle();
+    process_lvgl(400);
+    REQUIRE(access.page() == AmsEditOverlay::kPageFilament);
+
+    access.call_open_color_page();
+    settle();
+    auto& page = get_color_picker_page();
+    page.view().pick_cell(31);
+    page.confirm();
+    settle();
+    process_lvgl(400);
+    settle();
+    CHECK(backend->get_slot_info(0).color_rgb == color_palette(ColorPalette::Filament)[31]);
+    CHECK(backend->get_slot_info(0).material.empty());
+    CHECK(backend->get_slot_info(0).brand.empty());
+
+    // The brand still waits on the form, and is saved with the material it is given.
+    CHECK(access.dropdown_selected("dropdown_brand") == brand);
+    REQUIRE(access.pick_dropdown("dropdown_material", "ABS"));
+    access.call_handle_back();
+    settle();
+    CHECK(backend->get_slot_info(0).material == "ABS");
+    CHECK(backend->get_slot_info(0).brand == brand);
+    CHECK(backend->get_slot_info(0).color_rgb == color_palette(ColorPalette::Filament)[31]);
+    leave();
+}
+
+TEST_CASE_METHOD(LinkedLaneEditor, "a spool added once and linked is not what the next add links",
+                 "[ams_edit_overlay][live_save]") {
+    const auto untracked = [this](float grams) {
+        SlotInfo spool = backend->get_slot_info(0);
+        spool.clear_spoolman_link();
+        spool.brand = "Polymaker"; // no filament of theirs to offer instead
+        spool.color_rgb = 0x12F0A0;
+        spool.remaining_weight_g = grams;
+        REQUIRE(helix::test::apply_edit(*backend, 0, spool).success());
+        AmsState::instance().bump_slots_version();
+        settle();
+    };
+    untracked(850.0f);
+    open(0);
+    auto& spoolman = client.spoolman_mock();
+    spoolman.next_created_spool_id = 500;
+    lanes->refuse = true;
+    access.call_handle_link_to_spoolman(); // the spool is made, and the lane refuses it
+    settle();
+    REQUIRE(spoolman.created_spools.size() == 1);
+    lanes->refuse = false;
+    access.call_handle_link_to_spoolman();
+    settle();
+    REQUIRE(spoolman.created_spools.size() == 1);
+    REQUIRE(backend->get_slot_info(0).spoolman_id == 500);
+
+    untracked(900.0f); // unlinked elsewhere: another spool by now
+    spoolman.next_created_spool_id = 501;
+    access.call_handle_link_to_spoolman();
+    settle();
+    CHECK(spoolman.created_spools.size() == 2);
+    CHECK(backend->get_slot_info(0).spoolman_id == 501);
+    leave();
+}
+
+TEST_CASE_METHOD(LinkedLaneEditor, "a retry after a failed save keeps filament used meanwhile",
+                 "[ams_edit_overlay][live_save]") {
+    open(0);
+    client.defer_next(kProxy);
+    REQUIRE(access.pick_dropdown("dropdown_brand", "Generic"));
+    access.call_handle_save();
+    settle();
+    if (ModalStack::instance().top_dialog() != nullptr) {
+        helix::test::answer_top_modal("btn_primary");
+        settle();
+    }
+    put_in_lane(0, 7, 480.0f); // a print draws from it while the save is out
+    client.fire_deferred_error(kProxy, MoonrakerError::unknown("unreachable"));
+    settle();
+    REQUIRE(access.save_state() == AmsEditOverlayViewTestAccess::kSaveFailed);
+    CHECK(access.dirty()); // the brand picked is still on the form
+    CHECK(access.working_info().remaining_weight_g == Catch::Approx(480.0f));
+    leave();
+}
+
+TEST_CASE_METHOD(LinkedLaneEditor, "a spool goes into a lane the editor watched being emptied",
+                 "[ams_edit_overlay][live_save]") {
+    open(0);
+    SlotInfo gone = backend->get_slot_info(0);
+    gone.clear_spoolman_link();
+    gone.material.clear();
+    lanes->force_slot_status(0, SlotStatus::EMPTY);
+    REQUIRE(helix::test::apply_edit(*backend, 0, gone).success());
+    AmsState::instance().bump_slots_version();
+    settle();
+    REQUIRE(access.page() == AmsEditOverlay::kPageEmpty);
+    toasts.shown.clear();
+
+    access.click("btn_choose_spool");
+    settle();
+    access.call_row_use(0);
+    settle();
+    CHECK(backend->get_slot_info(0).spoolman_id > 0);
+    leave();
+}
+
 TEST_CASE_METHOD(LinkedLaneEditor, "Clear takes out the spool it asked about, or none",
                  "[ams_edit_overlay][live_save][clear_spool]") {
     put_in_lane(0, 7, 15.0f); // all but gone: the archive box opens ticked
@@ -362,7 +549,7 @@ TEST_CASE_METHOD(LinkedLaneEditor, "a spool refused from the spool list says so 
     tap(row, "row_use");
     CHECK(backend->get_slot_info(0).spoolman_id == 7);
     REQUIRE(toasts.shown.size() == 1);
-    CHECK(toasts.shown[0].message == "Not saved: refused. Try again.");
+    CHECK(toasts.shown[0].message == "Not saved: refused.");
     leave();
 }
 

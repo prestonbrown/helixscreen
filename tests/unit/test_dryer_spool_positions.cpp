@@ -303,7 +303,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     SlotInfo registry;
     helix::set_spool_link(registry, helix::LinkedSpool::local(5));
     REQUIRE(registry.material.empty());
-    target.commit(registry);
+    CHECK(target.commit(registry));
     REQUIRE(places.positions()[0].kind == Kind::Spool);
     CHECK(places.positions()[0].spool.local_spool_id == 5);
 

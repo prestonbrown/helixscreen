@@ -5377,7 +5377,7 @@ TEST_CASE_METHOD(SaveAckFixture, "a save whose write fails keeps the editor open
 
     CHECK_FALSE(access.closed());
     CHECK(access.save_state() == 2);
-    CHECK(access.save_error() == "Not saved: database is read-only. Try again.");
+    CHECK(access.save_error() == "Not saved: database is read-only.");
     // The form keeps the user's values; the lane shows what Moonraker holds.
     CHECK(access.working_info().material == "PETG");
     CHECK(backend->get_slot_info(1).material == "PLA");
@@ -5392,7 +5392,7 @@ TEST_CASE_METHOD(SaveAckFixture, "a save refused before it is written keeps the 
     settle();
     CHECK_FALSE(access.closed());
     CHECK(access.save_state() == 2);
-    CHECK(access.save_error() == "Not saved: disk full. Try again.");
+    CHECK(access.save_error() == "Not saved: disk full.");
     close_editor_overlay();
 }
 
@@ -5425,7 +5425,7 @@ TEST_CASE_METHOD(SaveAckFixture, "an edit that only clears still reports a faile
     settle();
     CHECK_FALSE(access.closed());
     CHECK(access.save_state() == 2);
-    CHECK(access.save_error() == "Not saved: database is read-only. Try again.");
+    CHECK(access.save_error() == "Not saved: database is read-only.");
     close_editor_overlay();
 }
 
@@ -5493,11 +5493,11 @@ TEST_CASE_METHOD(SaveAckFixture, "a commit result nobody took is not reported by
 TEST_CASE("a save that is not confirmed names the reason, or a generic one",
           "[ams_edit_overlay][save_ack]") {
     CHECK(helix::ui::not_saved_message(helix::ams::PendingOutcome::Failed, "lane busy") ==
-          "Not saved: lane busy. Try again.");
+          "Not saved: lane busy.");
     CHECK(helix::ui::not_saved_message(helix::ams::PendingOutcome::TimedOut, "") ==
           "Not saved: the printer did not confirm it. Try again.");
     CHECK(helix::ui::not_saved_message(helix::ams::PendingOutcome::Failed, "") ==
-          "Not saved: the printer refused it. Try again.");
+          "Not saved: the printer refused it.");
 }
 
 namespace {
@@ -5866,8 +5866,9 @@ TEST_CASE_METHOD(OverlayConsumerCommitFixture,
             for (const int state : {AmsEditOverlayViewTestAccess::kSaveWaiting,
                                     AmsEditOverlayViewTestAccess::kSaveFailed}) {
                 CAPTURE(state);
-                access.call_set_save_state(state,
-                                           "Not saved: AFC has no Spoolman configured. Try again.");
+                access.call_set_save_state(
+                    state, "Not saved: AFC has no Spoolman. Set it up in Moonraker, "
+                           "then restart Klipper.");
                 CHECK(page_scroll() <= 0);
             }
             access.call_set_save_state(AmsEditOverlayViewTestAccess::kSaveIdle, "");

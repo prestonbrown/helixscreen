@@ -49,8 +49,11 @@ struct SpoolChange {
     IMoonrakerAPI* api = nullptr;
     /// What a target holds now; unset for a lane and the external spool, which are read directly.
     std::function<SlotInfo()> read_target;
-    /// Writes the result where it belongs (the editor's opener supplied it).
-    std::function<void(const SlotInfo&)> commit;
+    /// Writes the result where it belongs (the editor's opener supplied it). False when that
+    /// place is gone and nothing was written. Unset for a target that holds nothing.
+    std::function<bool(const SlotInfo&)> commit;
+    /// Puts a target back as it was before the last commit.
+    std::function<void()> undo_target;
 
     // What the user saw and what they want
     SlotInfo seen;   ///< the lane as it read when the form was filled; its link is the one compared
@@ -71,6 +74,11 @@ struct SpoolChange {
     nlohmann::json details_patch;
     /// The fields changed but Spoolman is away: they are not written, and the report says so.
     bool details_held_back = false;
+
+    /// A spool going in from Assign Spool: once it is in, the lane's history takes it and a
+    /// toast names it and offers Undo, whether or not the editor is still open.
+    bool announce = false;
+    std::optional<SpoolInfo> listed; ///< the picked spool's record, for its label
 
     std::vector<uint32_t> picked_colors; ///< join the recents once the change is saved
     /// Shows the outcome in the editor that confirmed the change. False when that editor is

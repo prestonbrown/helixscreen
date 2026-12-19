@@ -29,7 +29,9 @@
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
 
+#include <map>
 #include <string>
+#include <utility>
 
 #include "hv/json.hpp"
 
@@ -38,6 +40,8 @@ namespace {
 
 /// How often the lease is checked; it is renewed when kRenewS has passed.
 constexpr uint32_t kTickMs = 10000;
+
+constexpr const char* kSessionEnded = "This printer's session has ended";
 
 helix::Subject s_available{};
 helix::Subject s_version{};
@@ -61,6 +65,31 @@ AsyncLifetimeGuard s_session;
 /// open dialog kept past it must not reach the next printer's registry.
 AsyncLifetimeGuard s_printer;
 helix::ui::LvglTimerGuard s_tick_timer;
+/// What tells each caller of a source that its request failed, while the request is out. The
+/// end of the session answers the ones still here: their replies will not be delivered.
+std::map<int, std::function<void(const std::string&)>> s_open_requests;
+int s_last_request = 0;
+
+/// Take @p id's failure callback. False when the request has been answered already.
+bool close_request(int id, std::function<void(const std::string&)>* fail = nullptr) {
+    const auto it = s_open_requests.find(id);
+    if (it == s_open_requests.end()) {
+        return false;
+    }
+    if (fail != nullptr) {
+        *fail = std::move(it->second);
+    }
+    s_open_requests.erase(it);
+    return true;
+}
+
+void fail_open_requests() {
+    for (const auto& [id, fail] : std::exchange(s_open_requests, {})) {
+        if (fail) {
+            fail(kSessionEnded);
+        }
+    }
+}
 
 void set_int_if_changed(helix::Subject& subject, int value) {
     if (subject.is_live() && lv_subject_get_int(&subject) != value) {
@@ -187,6 +216,8 @@ void apply_scan(IMoonrakerAPI* api, int slot_index, const Scan& scan,
 void end_session() {
     s_tick_timer.reset();
     controller().detach();
+    // While the modules that asked are still here to hear it.
+    fail_open_requests();
     detach_local_spool_export();
     detach_local_spool_links();
     detach_registry_source();
@@ -286,10 +317,24 @@ void attach_printer(IMoonrakerAPI& api) {
                                                  std::function<void(const nlohmann::json&)> ok,
                                                  std::function<void(const std::string&)> fail) {
         if (printer.expired()) { // L081_OK: main thread only, like every caller of a source
-            fail("This printer's session has ended");
+            fail(kSessionEnded);
             return;
         }
-        controller().request(call, std::move(params), std::move(ok), std::move(fail));
+        const int id = ++s_last_request;
+        s_open_requests.emplace(id, std::move(fail));
+        controller().request(
+            call, std::move(params),
+            [id, ok = std::move(ok)](const nlohmann::json& reply) {
+                if (close_request(id)) {
+                    ok(reply);
+                }
+            },
+            [id](const std::string& message) {
+                std::function<void(const std::string&)> failed;
+                if (close_request(id, &failed) && failed) {
+                    failed(message);
+                }
+            });
     };
     attach_registry_source(request);
     attach_local_spool_links(request);

@@ -341,6 +341,7 @@ translations:
   AFC buffer: AFC-Puffer
   AFC failure reset complete: AFC-Fehler zurückgesetzt
   AFC failure reset failed: AFC-Fehler-Reset fehlgeschlagen
+  AFC has no Spoolman. Set it up in Moonraker, then restart Klipper: 'AFC hat kein Spoolman. In Moonraker einrichten, dann Klipper neu starten'
   AFC has no tip forming routine set (form_tip_cmd): 'In AFC ist keine Routine für die Spitzenformung eingestellt (form_tip_cmd)'
   AFC has no tip forming section in its config: 'AFC hat keinen Abschnitt für die Spitzenformung in seiner Konfiguration'
   AFC recovery complete: AFC-Wiederherstellung abgeschlossen
@@ -1529,7 +1530,6 @@ translations:
   "Couldn't add the spool.": "Die Spule konnte nicht hinzugefügt werden."
   "Couldn't add the spool. Nothing changed on this printer.": "Die Spule konnte nicht hinzugefügt werden. An diesem Drucker hat sich nichts geändert."
   "Couldn't archive the spool": "Die Spule konnte nicht archiviert werden"
-  Couldn't archive the spool in Spoolman: 'Die Spule konnte in Spoolman nicht archiviert werden'
   Couldn't assign the tool: Werkzeug konnte nicht zugewiesen werden
   Couldn't clear the printer's gate map: Gate-Zuordnung des Druckers konnte nicht geleert werden
   Couldn't load spools — tap to retry: Spulen konnten nicht geladen werden — tippen zum Wiederholen
@@ -1979,7 +1979,6 @@ translations:
   External Filament: Externes Filament
   External Spool: Externe Spule
   External spool cleared: Externe Spule gelöscht
-  External spool updated: Externe Spule aktualisiert
   Extr.: "Extr."
   Extra distance to move once sensors clear: 'Zusätzlicher Weg, sobald die Sensoren frei sind'
   Extra prime to compensate ooze: Zusätzliches Primen zum Ausgleich von Auslaufen
@@ -3717,6 +3716,7 @@ translations:
   Not a tool: 'Kein Werkzeug'
   "Not a tool: tool changes and per-tool filament won't include this extruder": 'Kein Werkzeug: Werkzeugwechsel und Filament pro Werkzeug beziehen diesen Extruder nicht ein'
   Not added: Nicht hinzugefügt
+  'Not all of it was saved: {}': 'Nicht alles wurde gespeichert: {}'
   Not available here. Update from a terminal.: Hier nicht verfügbar. Update über ein Terminal.
   Not available now: Derzeit nicht verfügbar
   Not calibrated: Nicht kalibriert
@@ -3747,7 +3747,8 @@ translations:
   Not run: 'Nicht ausgeführt'
   'Not saved: a different spool is here now.': 'Nicht gespeichert: Hier ist jetzt eine andere Spule.'
   'Not saved: the printer changed.': 'Nicht gespeichert: Der Drucker wurde gewechselt.'
-  'Not saved: {}. Try again.': "Nicht gespeichert: {}. Bitte erneut versuchen."
+  'Not saved: {} is still saving. Try again.': 'Nicht gespeichert: {} speichert noch. Erneut versuchen.'
+  'Not saved: {}.': 'Nicht gespeichert: {}.'
   Not set: Nicht festgelegt
   'Not undone: the lane changed since that save.': 'Nicht rückgängig gemacht: Die Spur hat sich seitdem geändert.'
   'Not undone: the printer changed since that save.': 'Nicht rückgängig gemacht: Der Drucker hat sich seitdem geändert.'
@@ -3903,7 +3904,6 @@ translations:
   OpenAMS manages this spool's link: "OpenAMS verwaltet die Verknüpfung dieser Spule"
   This filament system has no tip forming to tune: 'Dieses Filamentsystem hat keine einstellbare Spitzenformung'
   This filament system keeps its own spool records: "Dieses Filamentsystem führt seine Spulendaten selbst"
-  AFC has no Spoolman configured: "In AFC ist kein Spoolman eingerichtet"
   Opened: Geöffnet
   Operation: 'Operation'
   Operation already in progress: Vorgang läuft bereits
@@ -4885,6 +4885,8 @@ translations:
   "Saved {} mm, {} mm after Save": "Gespeichert {} mm, {} mm nach dem Speichern"
   Saved for {}. Every {} print starts with it.: 'Für {} gespeichert. Jeder {}-Druck startet damit.'
   Saved offset: "Gespeicherter Offset"
+  Saved on this printer only. Spoolman is offline, so price, location, lot and notes stay here unsaved.: 'Nur auf diesem Drucker gespeichert. Spoolman ist offline, daher bleiben Preis, Standort, Los und Notizen hier ungespeichert.'
+  'Saved on this printer only: Spoolman is offline.': 'Nur auf diesem Drucker gespeichert: Spoolman ist offline.'
   Saved to Spoolman, but the spool's price, location, lot and notes didn't save.: 'In Spoolman gespeichert, aber Preis, Standort, Los und Notizen der Spule wurden nicht gespeichert.'
   Saved to crash_report.txt (QR not available): In crash_report.txt gespeichert (QR nicht verfügbar)
   Saved to printer configuration.: In Druckerkonfiguration gespeichert.
@@ -4893,7 +4895,6 @@ translations:
   Saved values, and whether to ask before running: 'Gespeicherte Werte und ob vor dem Ausführen gefragt wird'
   Saved, but Spoolman is offline, so price, location, lot and notes weren't.: 'Gespeichert, aber Spoolman ist offline, daher Preis, Standort, Los und Notizen nicht.'
   Saved, but {} could not be cleared and still shows this spool.: 'Gespeichert, aber {} konnte nicht geleert werden und zeigt diese Spule noch an.'
-  Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved.: 'Gespeichert. Spoolman ist offline, daher bleiben Preis, Standort, Los und Notizen hier ungespeichert.'
   Saved. The Calibration screen shows the new results.: 'Gespeichert. Der Kalibrierungsbildschirm zeigt die neuen Ergebnisse.'
   Saves a camera photo after layer 2 and when each print ends, shown in print history.: 'Speichert nach Schicht 2 und am Ende jedes Drucks ein Kamerafoto, das im Druckverlauf angezeigt wird.'
   Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear.: Speichert die Druckposition etwa einmal pro Sekunde, damit ein Druck nach einem Stromausfall fortgesetzt werden kann. Auf einer SD-Karte erhöht das den Verschleiß.
@@ -6032,7 +6033,9 @@ translations:
   The slot chosen for this tool change has no filament at its inlet.: Der für diesen Werkzeugwechsel gewählte Slot hat kein Filament am Einlass.
   The speed of one fan you choose: Drehzahl eines gewählten Lüfters
   The spool could not be put back on {}.: 'Die Spule konnte nicht auf {} zurückgesetzt werden.'
+  "The spool was added, but the lane didn't take it: {}.": 'Die Spule wurde hinzugefügt, aber die Spur hat sie nicht übernommen: {}.'
   The spool's record was saved, but a different spool is here now.: 'Der Eintrag der Spule wurde gespeichert, aber hier ist jetzt eine andere Spule.'
+  "The spool's record was saved, but not the lane: {}.": 'Der Eintrag der Spule wurde gespeichert, die Spur aber nicht: {}.'
   The step didn't finish: "Der Schritt wurde nicht abgeschlossen"
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: 'Die Subnetzmaske ist ungültig. Verwende eine Form wie 255.255.255.0 oder 24.'
   The temperature was changed elsewhere.: "Die Temperatur wurde anderswo geändert."
@@ -6092,6 +6095,7 @@ translations:
   The update failed: 'Das Update ist fehlgeschlagen'
   The updater couldn't join WiFi. Try again when it's back.: 'Der Updater konnte sich nicht mit dem WiFi verbinden. Versuche es erneut, sobald es wieder da ist.'
   The updater stopped. Try the update again.: 'Der Updater wurde beendet. Versuche das Update erneut.'
+  The weight was saved on the lane, but not in the spool registry.: 'Das Gewicht wurde in der Spur gespeichert, aber nicht in der Spulen-Registry.'
   'The {0} motor was not measured: {1}.': 'Der {0}-Motor wurde nicht gemessen: {1}.'
   'The update stopped reporting. Its result is unknown: check the printer before using it.': 'Das Update meldet sich nicht mehr. Sein Ergebnis ist unbekannt: Prüfe den Drucker, bevor du ihn benutzt.'
   The update's result is unknown: 'Das Ergebnis des Updates ist unbekannt'
@@ -6464,6 +6468,7 @@ translations:
   Try Again: 'Erneut versuchen'
   Try again: 'Erneut versuchen'
   Try again in a moment.: 'Bitte gleich erneut versuchen.'
+  Try again.: 'Erneut versuchen.'
   Try again. If it keeps happening, reseat the accelerometer cable.: Erneut versuchen. Wenn es weiterhin passiert, das Kabel des Beschleunigungssensors neu einstecken.
   Try higher: Höher versuchen
   Try lower: Tiefer versuchen
@@ -7173,6 +7178,7 @@ translations:
   tall: hoch
   target {}%: 'Ziel {}%'
   target {}°: 'Ziel {}°'
+  that place is no longer there: 'dieser Platz ist nicht mehr vorhanden'
   the ACE can't store '%' in a material name: "der ACE kann kein '%' in einem Materialnamen speichern"
   the ACE can't store an apostrophe in a material name: "der ACE kann keinen Apostroph in einem Materialnamen speichern"
   the ACE can't store control characters in a material name: "der ACE kann keine Steuerzeichen in einem Materialnamen speichern"
@@ -7183,6 +7189,7 @@ translations:
   the extruder: den Extruder
   the left belt: "Riemen links"
   the lower belt: "Riemen unten"
+  the printer changed: 'der Drucker wurde gewechselt'
   the printer did not confirm it: "der Drucker hat es nicht bestätigt"
   the printer refused it: "der Drucker hat es abgelehnt"
   the right belt: "Riemen rechts"
@@ -7416,6 +7423,7 @@ translations:
   '{} turn': "{} Umdr."
   '{} turns': "{} Umdr."
   '{} updated': '{} aktualisiert'
+  '{} was left without its spool.': '{} blieb ohne seine Spule.'
   '{} widgets': '{} Widgets'
   '{} width sensor': 'Breitensensor {}'
   ? '{} will switch to a slot whose filament type AND color both match the active spool and whose own port sensor reads filament present.'

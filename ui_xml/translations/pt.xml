@@ -306,7 +306,7 @@
   <translation tag="AFC buffer" pt="Buffer do AFC"/>
   <translation tag="AFC failure reset complete" pt="Reinício de falha AFC concluído"/>
   <translation tag="AFC failure reset failed" pt="Falha ao reiniciar erro AFC"/>
-  <translation tag="AFC has no Spoolman configured" pt="O AFC não tem o Spoolman configurado"/>
+  <translation tag="AFC has no Spoolman. Set it up in Moonraker, then restart Klipper" pt="O AFC não tem Spoolman. Configure-o no Moonraker e reinicie o Klipper"/>
   <translation tag="AFC has no tip forming routine set (form_tip_cmd)" pt="O AFC não tem uma rotina de formação de ponta definida (form_tip_cmd)"/>
   <translation tag="AFC has no tip forming section in its config" pt="O AFC não tem uma seção de formação de ponta na configuração"/>
   <translation tag="AFC recovery complete" pt="Recuperação AFC concluída"/>
@@ -1429,7 +1429,6 @@
   <translation tag="Couldn&apos;t add the spool." pt="Não foi possível adicionar o carretel."/>
   <translation tag="Couldn&apos;t add the spool. Nothing changed on this printer." pt="Não foi possível adicionar o carretel. Nada mudou nesta impressora."/>
   <translation tag="Couldn&apos;t archive the spool" pt="Não foi possível arquivar o carretel"/>
-  <translation tag="Couldn&apos;t archive the spool in Spoolman" pt="Não foi possível arquivar o carretel no Spoolman"/>
   <translation tag="Couldn&apos;t assign the tool" pt="Não foi possível atribuir a ferramenta"/>
   <translation tag="Couldn&apos;t clear the printer&apos;s gate map" pt="Não foi possível limpar o mapa de gates da impressora"/>
   <translation tag="Couldn&apos;t load spools — tap to retry" pt="Não foi possível carregar os carretéis — toque para tentar novamente"/>
@@ -1874,7 +1873,6 @@
   <translation tag="External Filament" pt="Filamento Externo"/>
   <translation tag="External Spool" pt="Bobina externa"/>
   <translation tag="External spool cleared" pt="Bobina externa removida"/>
-  <translation tag="External spool updated" pt="Bobina externa atualizada"/>
   <translation tag="Extr." pt="Extr."/>
   <translation tag="Extra distance to move once sensors clear" pt="Distância adicional a mover quando os sensores liberam"/>
   <translation tag="Extra prime to compensate ooze" pt="Prime extra para compensar vazamento"/>
@@ -3586,6 +3584,7 @@
   <translation tag="Not a tool" pt="Não é uma ferramenta"/>
   <translation tag="Not a tool: tool changes and per-tool filament won&apos;t include this extruder" pt="Não é uma ferramenta: as trocas de ferramenta e o filamento por ferramenta não incluirão este extrusor"/>
   <translation tag="Not added" pt="Não adicionado"/>
+  <translation tag="Not all of it was saved: {}" pt="Nem tudo foi salvo: {}"/>
   <translation tag="Not available here. Update from a terminal." pt="Não disponível aqui. Atualize a partir de um terminal."/>
   <translation tag="Not available now" pt="Indisponível no momento"/>
   <translation tag="Not calibrated" pt="Não calibrado"/>
@@ -3614,7 +3613,8 @@
   <translation tag="Not run" pt="Não executado"/>
   <translation tag="Not saved: a different spool is here now." pt="Não salvo: agora há outro carretel aqui."/>
   <translation tag="Not saved: the printer changed." pt="Não salvo: a impressora mudou."/>
-  <translation tag="Not saved: {}. Try again." pt="Não salvo: {}. Tente novamente."/>
+  <translation tag="Not saved: {} is still saving. Try again." pt="Não salvo: {} ainda está salvando. Tente novamente."/>
+  <translation tag="Not saved: {}." pt="Não salvo: {}."/>
   <translation tag="Not set" pt="Não definido"/>
   <translation tag="Not set (limited)" pt="Não definido (lim.)"/>
   <translation tag="Not set up for this printer model yet." pt="Ainda não configurado para este modelo de impressora."/>
@@ -4731,6 +4731,8 @@
   <translation tag="Saved for the mounted head; other heads keep their own" pt="Salvo para o cabeçote montado; os outros cabeçotes mantêm o seu"/>
   <translation tag="Saved for {}. Every {} print starts with it." pt="Salvo para {}. Toda impressão em {} começa com ele."/>
   <translation tag="Saved offset" pt="Offset salvo"/>
+  <translation tag="Saved on this printer only. Spoolman is offline, so price, location, lot and notes stay here unsaved." pt="Salvo apenas nesta impressora. O Spoolman está offline, então o preço, a localização, o lote e as notas ficam aqui sem salvar."/>
+  <translation tag="Saved on this printer only: Spoolman is offline." pt="Salvo apenas nesta impressora: o Spoolman está offline."/>
   <translation tag="Saved to Spoolman, but the spool&apos;s price, location, lot and notes didn&apos;t save." pt="Salvo no Spoolman, mas o preço, a localização, o lote e as notas do carretel não foram salvos."/>
   <translation tag="Saved to crash_report.txt (QR not available)" pt="Salvo em crash_report.txt (QR não disponível)"/>
   <translation tag="Saved to printer configuration." pt="Salvo na configuração da impressora."/>
@@ -4742,7 +4744,6 @@
   <translation tag="Saved {} mm, {} mm after Save" pt="Salvo {} mm, {} mm após salvar"/>
   <translation tag="Saved, but Spoolman is offline, so price, location, lot and notes weren&apos;t." pt="Salvo, mas o Spoolman está offline, então o preço, a localização, o lote e as notas não foram salvos."/>
   <translation tag="Saved, but {} could not be cleared and still shows this spool." pt="Salvo, mas não foi possível limpar {}, que ainda mostra este carretel."/>
-  <translation tag="Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved." pt="Salvo. O Spoolman está offline, então o preço, a localização, o lote e as notas ficam aqui sem salvar."/>
   <translation tag="Saved. The Calibration screen shows the new results." pt="Salvo. A tela de calibração mostra os novos resultados."/>
   <translation tag="Saves a camera photo after layer 2 and when each print ends, shown in print history." pt="Salva uma foto da câmera após a camada 2 e ao fim de cada impressão, exibida no histórico de impressão."/>
   <translation tag="Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear." pt="Salva a posição da impressão cerca de uma vez por segundo para que a impressão possa ser retomada após uma queda de energia. Em um cartão SD isso aumenta o desgaste."/>
@@ -5838,7 +5839,9 @@
   <translation tag="The slot chosen for this tool change has no filament at its inlet." pt="O slot escolhido para esta troca de ferramenta não tem filamento na entrada."/>
   <translation tag="The speed of one fan you choose" pt="A velocidade de uma ventoinha escolhida"/>
   <translation tag="The spool could not be put back on {}." pt="Não foi possível devolver o carretel para {}."/>
+  <translation tag="The spool was added, but the lane didn&apos;t take it: {}." pt="O carretel foi adicionado, mas a lane não o aceitou: {}."/>
   <translation tag="The spool&apos;s record was saved, but a different spool is here now." pt="O registro do carretel foi salvo, mas agora há outro carretel aqui."/>
+  <translation tag="The spool&apos;s record was saved, but not the lane: {}." pt="O registro do carretel foi salvo, mas a lane não: {}."/>
   <translation tag="The step didn&apos;t finish" pt="A etapa não terminou"/>
   <translation tag="The subnet mask is not valid. Use a form such as 255.255.255.0 or 24." pt="A máscara de sub-rede não é válida. Use um formato como 255.255.255.0 ou 24."/>
   <translation tag="The temperature was changed elsewhere." pt="A temperatura foi alterada em outro lugar."/>
@@ -5891,6 +5894,7 @@
   <translation tag="The update&apos;s result is unknown" pt="O resultado da atualização é desconhecido"/>
   <translation tag="The updater couldn&apos;t join WiFi. Try again when it&apos;s back." pt="O atualizador não conseguiu se conectar ao WiFi. Tente novamente quando ele voltar."/>
   <translation tag="The updater stopped. Try the update again." pt="O atualizador parou. Tente a atualização novamente."/>
+  <translation tag="The weight was saved on the lane, but not in the spool registry." pt="O peso foi salvo na lane, mas não no registro de carretéis."/>
   <translation tag="The {0} motor was not measured: {1}." pt="O motor {0} não foi medido: {1}."/>
   <translation tag="The {1} accelerometer did not answer with its expected ID. It is most likely unplugged, its cable is damaged, or its SPI pins are wrong." pt="O acelerômetro {1} não respondeu com o ID esperado. Provavelmente está desconectado, o cabo está danificado ou os pinos SPI estão errados."/>
   <translation tag="The {1} macro stopped with this message." pt="A macro {1} parou com esta mensagem."/>
@@ -6214,6 +6218,7 @@
   <translation tag="Try adjusting your search or filters" pt="Tente ajustar sua busca ou filtros"/>
   <translation tag="Try again" pt="Tentar novamente"/>
   <translation tag="Try again in a moment." pt="Tente novamente em instantes."/>
+  <translation tag="Try again." pt="Tente novamente."/>
   <translation tag="Try again. If it keeps happening, reseat the accelerometer cable." pt="Tente novamente. Se continuar acontecendo, reassente o cabo do acelerômetro."/>
   <translation tag="Try higher" pt="Tentar mais alto"/>
   <translation tag="Try lower" pt="Tentar mais baixo"/>
@@ -6927,6 +6932,7 @@
   <translation tag="tall" pt="de altura"/>
   <translation tag="target {}%" pt="alvo {}%"/>
   <translation tag="target {}°" pt="alvo {}°"/>
+  <translation tag="that place is no longer there" pt="esse lugar não existe mais"/>
   <translation tag="the ACE can&apos;t store &apos;%&apos; in a material name" pt="o ACE não pode guardar &apos;%&apos; num nome de material"/>
   <translation tag="the ACE can&apos;t store an apostrophe in a material name" pt="o ACE não pode guardar um apóstrofo num nome de material"/>
   <translation tag="the ACE can&apos;t store control characters in a material name" pt="o ACE não pode guardar caracteres de controlo num nome de material"/>
@@ -6937,6 +6943,7 @@
   <translation tag="the extruder" pt="o extrusor"/>
   <translation tag="the left belt" pt="correia esquerda"/>
   <translation tag="the lower belt" pt="correia inferior"/>
+  <translation tag="the printer changed" pt="a impressora mudou"/>
   <translation tag="the printer did not confirm it" pt="a impressora não confirmou"/>
   <translation tag="the printer refused it" pt="a impressora recusou"/>
   <translation tag="the right belt" pt="correia direita"/>
@@ -7167,6 +7174,7 @@
   <translation tag="{} turn" pt="{} volta"/>
   <translation tag="{} turns" pt="{} voltas"/>
   <translation tag="{} updated" pt="Atualização de {}"/>
+  <translation tag="{} was left without its spool." pt="{} ficou sem seu carretel."/>
   <translation tag="{} widgets" pt="{} widgets"/>
   <translation tag="{} width sensor" pt="Sensor de largura {}"/>
   <translation tag="{} will switch to a slot whose filament type AND color both match the active spool and whose own port sensor reads filament present." pt="{} mudará para um slot cujo tipo de filamento E cor correspondam ao carretel ativo e cujo próprio sensor de porta detecte filamento presente."/>

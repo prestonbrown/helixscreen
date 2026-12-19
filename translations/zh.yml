@@ -341,6 +341,7 @@ translations:
   AFC buffer: AFC 缓冲器
   AFC failure reset complete: AFC故障重置完成
   AFC failure reset failed: AFC故障重置失败
+  AFC has no Spoolman. Set it up in Moonraker, then restart Klipper: 'AFC 没有 Spoolman。请在 Moonraker 中设置，然后重启 Klipper'
   AFC has no tip forming routine set (form_tip_cmd): 'AFC 未设置尖端成型程序 (form_tip_cmd)'
   AFC has no tip forming section in its config: 'AFC 配置中没有尖端成型部分'
   AFC recovery complete: AFC恢复完成
@@ -1529,7 +1530,6 @@ translations:
   "Couldn't add the spool.": "无法添加料盘。"
   "Couldn't add the spool. Nothing changed on this printer.": "无法添加料盘。此打印机未发生任何更改。"
   "Couldn't archive the spool": "无法归档料盘"
-  Couldn't archive the spool in Spoolman: '无法在 Spoolman 中归档料盘'
   Couldn't assign the tool: 无法分配工具
   Couldn't clear the printer's gate map: 无法清空打印机的通道映射
   Couldn't load spools — tap to retry: 无法加载料盘 — 点按重试
@@ -1979,7 +1979,6 @@ translations:
   External Filament: 外部耗材
   External Spool: 外部料盘
   External spool cleared: 外部料盘已清除
-  External spool updated: 外部料盘已更新
   Extr.: "挤出"
   Extra distance to move once sensors clear: '传感器解除后额外移动的距离'
   Extra prime to compensate ooze: 额外挤出以补偿溢料
@@ -3717,6 +3716,7 @@ translations:
   Not a tool: '不是工具'
   "Not a tool: tool changes and per-tool filament won't include this extruder": '不是工具：换工具和按工具的耗材将不包括此挤出机'
   Not added: 未添加
+  'Not all of it was saved: {}': '部分内容未保存：{}'
   Not available here. Update from a terminal.: 此处不可用。请通过终端更新。
   Not available now: 当前不可用
   Not calibrated: 未校准
@@ -3747,7 +3747,8 @@ translations:
   Not run: '未运行'
   'Not saved: a different spool is here now.': '未保存：此处现在是另一个料盘。'
   'Not saved: the printer changed.': '未保存：打印机已更改。'
-  'Not saved: {}. Try again.': "未保存：{}。请重试。"
+  'Not saved: {} is still saving. Try again.': '未保存：{} 仍在保存。请重试。'
+  'Not saved: {}.': '未保存：{}。'
   Not set: 未设置
   'Not undone: the lane changed since that save.': 未撤销：保存后耗材通道已更改。
   'Not undone: the printer changed since that save.': 未撤销：保存后打印机已更换。
@@ -3903,7 +3904,6 @@ translations:
   OpenAMS manages this spool's link: "此料盘的关联由 OpenAMS 管理"
   This filament system has no tip forming to tune: '此耗材系统没有可调整的尖端成型'
   This filament system keeps its own spool records: "此耗材系统自行管理料盘记录"
-  AFC has no Spoolman configured: "AFC 未设置 Spoolman"
   Opened: 已打开
   Operation: '操作'
   Operation already in progress: 操作正在进行中
@@ -4885,6 +4885,8 @@ translations:
   "Saved {} mm, {} mm after Save": "已保存 {} mm，保存后 {} mm"
   Saved for {}. Every {} print starts with it.: '已为 {} 保存。每次 {} 打印都以此开始。'
   Saved offset: "已保存偏移"
+  Saved on this printer only. Spoolman is offline, so price, location, lot and notes stay here unsaved.: '仅保存在此打印机上。Spoolman 离线，因此价格、位置、批次和备注仍留在此处，尚未保存。'
+  'Saved on this printer only: Spoolman is offline.': '仅保存在此打印机上：Spoolman 离线。'
   Saved to Spoolman, but the spool's price, location, lot and notes didn't save.: '已保存到 Spoolman，但料盘的价格、位置、批次和备注未保存。'
   Saved to crash_report.txt (QR not available): 已保存到 crash_report.txt（二维码不可用）
   Saved to printer configuration.: 已保存到打印机配置。
@@ -4893,7 +4895,6 @@ translations:
   Saved values, and whether to ask before running: '保存的值,以及运行前是否询问'
   Saved, but Spoolman is offline, so price, location, lot and notes weren't.: '已保存，但 Spoolman 离线，因此价格、位置、批次和备注未保存。'
   Saved, but {} could not be cleared and still shows this spool.: '已保存，但无法清除 {}，它仍显示此料盘。'
-  Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved.: '已保存。Spoolman 离线，因此价格、位置、批次和备注暂留在此处，尚未保存。'
   Saved. The Calibration screen shows the new results.: '已保存。校准界面会显示新的结果。'
   Saves a camera photo after layer 2 and when each print ends, shown in print history.: '在第 2 层之后和每次打印结束时保存一张摄像头照片，显示在打印历史中。'
   Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear.: 大约每秒保存一次打印位置，以便断电后可以恢复打印。在 SD 卡上这会增加磨损。
@@ -6032,7 +6033,9 @@ translations:
   The slot chosen for this tool change has no filament at its inlet.: 此次换料选择的槽位入口处没有耗材。
   The speed of one fan you choose: 所选风扇的转速
   The spool could not be put back on {}.: '无法将料盘放回 {}。'
+  "The spool was added, but the lane didn't take it: {}.": '料盘已添加，但耗材通道未接受它：{}。'
   The spool's record was saved, but a different spool is here now.: '料盘记录已保存，但此处现在是另一个料盘。'
+  "The spool's record was saved, but not the lane: {}.": '料盘记录已保存，但耗材通道未保存：{}。'
   The step didn't finish: "该步骤未完成"
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: '子网掩码无效。请使用 255.255.255.0 或 24 这样的格式。'
   The temperature was changed elsewhere.: "温度已在其他位置更改。"
@@ -6092,6 +6095,7 @@ translations:
   The update failed: '更新失败'
   The updater couldn't join WiFi. Try again when it's back.: '更新程序无法连接 WiFi。WiFi 恢复后请重试。'
   The updater stopped. Try the update again.: '更新程序已停止。请重新尝试更新。'
+  The weight was saved on the lane, but not in the spool registry.: '重量已保存到耗材通道，但未保存到料盘注册表。'
   'The {0} motor was not measured: {1}.': '{0} 电机未测量：{1}。'
   'The update stopped reporting. Its result is unknown: check the printer before using it.': '更新已停止报告进度。结果未知：使用前请检查打印机。'
   The update's result is unknown: '更新结果未知'
@@ -6464,6 +6468,7 @@ translations:
   Try Again: '重试'
   Try again: '重试'
   Try again in a moment.: '请稍后再试。'
+  Try again.: '请重试。'
   Try again. If it keeps happening, reseat the accelerometer cable.: 请重试。如果反复出现，请重新插好加速度计线缆。
   Try higher: 试试更高
   Try lower: 试试更低
@@ -7173,6 +7178,7 @@ translations:
   tall: 高
   target {}%: '目标 {}%'
   target {}°: '目标 {}°'
+  that place is no longer there: '该位置已不存在'
   the ACE can't store '%' in a material name: "ACE 无法在材料名称中保存“%”"
   the ACE can't store an apostrophe in a material name: "ACE 无法在材料名称中保存 ' 字符"
   the ACE can't store control characters in a material name: "ACE 无法在材料名称中保存控制字符"
@@ -7183,6 +7189,7 @@ translations:
   the extruder: 挤出机
   the left belt: "左皮带"
   the lower belt: "下皮带"
+  the printer changed: '打印机已更改'
   the printer did not confirm it: "打印机未确认"
   the printer refused it: "打印机拒绝了"
   the right belt: "右皮带"
@@ -7416,6 +7423,7 @@ translations:
   '{} turn': "{} 圈"
   '{} turns': "{} 圈"
   '{} updated': '{} 已更新'
+  '{} was left without its spool.': '{} 现在没有料盘。'
   '{} widgets': '{} 个小组件'
   '{} width sensor': '{} 宽度传感器'
   ? '{} will switch to a slot whose filament type AND color both match the active spool and whose own port sensor reads filament present.'

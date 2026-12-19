@@ -70,13 +70,14 @@ drops the waiting ones, each with a message.
 | Part | Owns |
 |---|---|
 | `spool_change` (pure) | what differs, rebasing, what a lane write contains, the record's view of an edit, when to ask "Different filament?", the offline lock |
-| `SpoolSaveQueue` (process, no widgets) | order, trackers, lane write, echo, recents, usage count, messages when no editor shows the outcome |
+| `SpoolSaveQueue` (process, no widgets) | order, trackers, lane write, clear and archive, echo, recents, usage count, the history entry and label of a spool that went in, messages when no editor shows the outcome |
+| `spool_assigned_notice` | the toast with Undo, and a new spool's label |
 | `AmsEditOverlay` | the form; filling the object; asking the question before it submits; showing the outcome; following a clean lane |
 | `PrinterSwitchFlow` | `abandon_all()` at teardown, `show_abandoned()` once the next screen is up |
 
 The editor treats a confirmed change as its new starting point, so a second confirm holds only its
-own difference. A failure puts the lane back as the starting point: an edit stays staged, a link
-operation returns the form to the lane.
+own difference. A failure puts the lane, as it reads by then, back as the starting point: an edit stays staged
+over it, a link operation returns the form to the lane.
 
 **Deleted from the overlay:** `SaveCapture`, the queued, parked and orphaned edits and their resume
 and settle functions, the per-slot counter, `save_in_flight_`, `deliver_commit`,

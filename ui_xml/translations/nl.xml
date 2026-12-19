@@ -306,7 +306,7 @@
   <translation tag="AFC buffer" nl="AFC-buffer"/>
   <translation tag="AFC failure reset complete" nl="AFC-storing gereset"/>
   <translation tag="AFC failure reset failed" nl="AFC-storing resetten mislukt"/>
-  <translation tag="AFC has no Spoolman configured" nl="AFC heeft geen Spoolman geconfigureerd"/>
+  <translation tag="AFC has no Spoolman. Set it up in Moonraker, then restart Klipper" nl="AFC heeft geen Spoolman. Stel het in Moonraker in en herstart Klipper"/>
   <translation tag="AFC has no tip forming routine set (form_tip_cmd)" nl="AFC heeft geen tipvormroutine ingesteld (form_tip_cmd)"/>
   <translation tag="AFC has no tip forming section in its config" nl="AFC heeft geen tipvormsectie in de configuratie"/>
   <translation tag="AFC recovery complete" nl="AFC-herstel voltooid"/>
@@ -1429,7 +1429,6 @@
   <translation tag="Couldn&apos;t add the spool." nl="Kon de spoel niet toevoegen."/>
   <translation tag="Couldn&apos;t add the spool. Nothing changed on this printer." nl="Kon de spoel niet toevoegen. Er is niets veranderd op deze printer."/>
   <translation tag="Couldn&apos;t archive the spool" nl="Kon de spoel niet archiveren"/>
-  <translation tag="Couldn&apos;t archive the spool in Spoolman" nl="Kon de spoel niet archiveren in Spoolman"/>
   <translation tag="Couldn&apos;t assign the tool" nl="Kon de tool niet toewijzen"/>
   <translation tag="Couldn&apos;t clear the printer&apos;s gate map" nl="Kon de gate-map van de printer niet wissen"/>
   <translation tag="Couldn&apos;t load spools — tap to retry" nl="Kon spoelen niet laden — tik om opnieuw te proberen"/>
@@ -1874,7 +1873,6 @@
   <translation tag="External Filament" nl="Extern filament"/>
   <translation tag="External Spool" nl="Externe spoel"/>
   <translation tag="External spool cleared" nl="Externe spoel gewist"/>
-  <translation tag="External spool updated" nl="Externe spoel bijgewerkt"/>
   <translation tag="Extr." nl="Extr."/>
   <translation tag="Extra distance to move once sensors clear" nl="Extra afstand nadat de sensoren vrij zijn"/>
   <translation tag="Extra prime to compensate ooze" nl="Extra primen om lekken te compenseren"/>
@@ -3586,6 +3584,7 @@
   <translation tag="Not a tool" nl="Geen tool"/>
   <translation tag="Not a tool: tool changes and per-tool filament won&apos;t include this extruder" nl="Geen tool: toolwissels en filament per tool gelden niet voor deze extruder"/>
   <translation tag="Not added" nl="Niet toegevoegd"/>
+  <translation tag="Not all of it was saved: {}" nl="Niet alles is opgeslagen: {}"/>
   <translation tag="Not available here. Update from a terminal." nl="Hier niet beschikbaar. Werk bij via een terminal."/>
   <translation tag="Not available now" nl="Nu niet beschikbaar"/>
   <translation tag="Not calibrated" nl="Niet gekalibreerd"/>
@@ -3614,7 +3613,8 @@
   <translation tag="Not run" nl="Niet uitgevoerd"/>
   <translation tag="Not saved: a different spool is here now." nl="Niet opgeslagen: er zit hier nu een andere spoel."/>
   <translation tag="Not saved: the printer changed." nl="Niet opgeslagen: de printer is gewijzigd."/>
-  <translation tag="Not saved: {}. Try again." nl="Niet opgeslagen: {}. Probeer opnieuw."/>
+  <translation tag="Not saved: {} is still saving. Try again." nl="Niet opgeslagen: {} is nog aan het opslaan. Probeer opnieuw."/>
+  <translation tag="Not saved: {}." nl="Niet opgeslagen: {}."/>
   <translation tag="Not set" nl="Niet ingesteld"/>
   <translation tag="Not set (limited)" nl="Niet ingesteld (beperkt)"/>
   <translation tag="Not set up for this printer model yet." nl="Nog niet ingesteld voor dit printermodel."/>
@@ -4731,6 +4731,8 @@
   <translation tag="Saved for the mounted head; other heads keep their own" nl="Opgeslagen voor de geplaatste printkop; andere printkoppen houden hun eigen"/>
   <translation tag="Saved for {}. Every {} print starts with it." nl="Opgeslagen voor {}. Elke {}-print begint ermee."/>
   <translation tag="Saved offset" nl="Opgeslagen offset"/>
+  <translation tag="Saved on this printer only. Spoolman is offline, so price, location, lot and notes stay here unsaved." nl="Alleen op deze printer opgeslagen. Spoolman is offline, dus prijs, locatie, lot en notities blijven hier niet-opgeslagen staan."/>
+  <translation tag="Saved on this printer only: Spoolman is offline." nl="Alleen op deze printer opgeslagen: Spoolman is offline."/>
   <translation tag="Saved to Spoolman, but the spool&apos;s price, location, lot and notes didn&apos;t save." nl="Opgeslagen in Spoolman, maar prijs, locatie, lot en notities van de spoel zijn niet opgeslagen."/>
   <translation tag="Saved to crash_report.txt (QR not available)" nl="Opgeslagen in crash_report.txt (QR niet beschikbaar)"/>
   <translation tag="Saved to printer configuration." nl="Opgeslagen in printerconfiguratie."/>
@@ -4742,7 +4744,6 @@
   <translation tag="Saved {} mm, {} mm after Save" nl="{} mm opgeslagen, {} mm na Opslaan"/>
   <translation tag="Saved, but Spoolman is offline, so price, location, lot and notes weren&apos;t." nl="Opgeslagen, maar Spoolman is offline, dus prijs, locatie, lot en notities niet."/>
   <translation tag="Saved, but {} could not be cleared and still shows this spool." nl="Opgeslagen, maar {} kon niet worden gewist en toont deze spoel nog."/>
-  <translation tag="Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved." nl="Opgeslagen. Spoolman is offline, dus prijs, locatie, lot en notities blijven hier onopgeslagen."/>
   <translation tag="Saved. The Calibration screen shows the new results." nl="Opgeslagen. Het kalibratiescherm toont de nieuwe resultaten."/>
   <translation tag="Saves a camera photo after layer 2 and when each print ends, shown in print history." nl="Slaat na laag 2 en aan het eind van elke print een camerafoto op, te zien in de printgeschiedenis."/>
   <translation tag="Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear." nl="Slaat de printpositie ongeveer eens per seconde op zodat een print na een stroomstoring kan hervatten. Op een SD-kaart geeft dit extra slijtage."/>
@@ -5838,7 +5839,9 @@
   <translation tag="The slot chosen for this tool change has no filament at its inlet." nl="Het slot dat voor deze toolwissel is gekozen heeft geen filament bij de inlaat."/>
   <translation tag="The speed of one fan you choose" nl="Het toerental van één gekozen ventilator"/>
   <translation tag="The spool could not be put back on {}." nl="De spoel kon niet worden teruggezet op {}."/>
+  <translation tag="The spool was added, but the lane didn&apos;t take it: {}." nl="De spoel is toegevoegd, maar de baan nam hem niet over: {}."/>
   <translation tag="The spool&apos;s record was saved, but a different spool is here now." nl="De gegevens van de spoel zijn opgeslagen, maar er zit hier nu een andere spoel."/>
+  <translation tag="The spool&apos;s record was saved, but not the lane: {}." nl="De gegevens van de spoel zijn opgeslagen, maar de baan niet: {}."/>
   <translation tag="The step didn&apos;t finish" nl="De stap is niet voltooid"/>
   <translation tag="The subnet mask is not valid. Use a form such as 255.255.255.0 or 24." nl="Het subnetmasker is ongeldig. Gebruik een vorm als 255.255.255.0 of 24."/>
   <translation tag="The temperature was changed elsewhere." nl="De temperatuur is elders gewijzigd."/>
@@ -5891,6 +5894,7 @@
   <translation tag="The update&apos;s result is unknown" nl="Het resultaat van de update is onbekend"/>
   <translation tag="The updater couldn&apos;t join WiFi. Try again when it&apos;s back." nl="De updater kon geen verbinding maken met WiFi. Probeer het opnieuw zodra het terug is."/>
   <translation tag="The updater stopped. Try the update again." nl="De updater is gestopt. Probeer de update opnieuw."/>
+  <translation tag="The weight was saved on the lane, but not in the spool registry." nl="Het gewicht is op de baan opgeslagen, maar niet in het spoelenregister."/>
   <translation tag="The {0} motor was not measured: {1}." nl="De {0}-motor is niet gemeten: {1}."/>
   <translation tag="The {1} accelerometer did not answer with its expected ID. It is most likely unplugged, its cable is damaged, or its SPI pins are wrong." nl="De {1}-accelerometer antwoordde niet met de verwachte ID. Waarschijnlijk is hij losgekoppeld, is de kabel beschadigd of zijn de SPI-pins verkeerd."/>
   <translation tag="The {1} macro stopped with this message." nl="De macro {1} stopte met dit bericht."/>
@@ -6214,6 +6218,7 @@
   <translation tag="Try adjusting your search or filters" nl="Pas je zoekopdracht of filters aan"/>
   <translation tag="Try again" nl="Opnieuw proberen"/>
   <translation tag="Try again in a moment." nl="Probeer het zo opnieuw."/>
+  <translation tag="Try again." nl="Probeer opnieuw."/>
   <translation tag="Try again. If it keeps happening, reseat the accelerometer cable." nl="Probeer opnieuw. Blijft het gebeuren, plaats de accelerometerkabel dan opnieuw."/>
   <translation tag="Try higher" nl="Probeer hoger"/>
   <translation tag="Try lower" nl="Probeer lager"/>
@@ -6927,6 +6932,7 @@
   <translation tag="tall" nl="hoog"/>
   <translation tag="target {}%" nl="doel {}%"/>
   <translation tag="target {}°" nl="doel {}°"/>
+  <translation tag="that place is no longer there" nl="die plek bestaat niet meer"/>
   <translation tag="the ACE can&apos;t store &apos;%&apos; in a material name" nl="de ACE kan geen &apos;%&apos; in een materiaalnaam opslaan"/>
   <translation tag="the ACE can&apos;t store an apostrophe in a material name" nl="de ACE kan geen apostrof in een materiaalnaam opslaan"/>
   <translation tag="the ACE can&apos;t store control characters in a material name" nl="de ACE kan geen stuurtekens in een materiaalnaam opslaan"/>
@@ -6937,6 +6943,7 @@
   <translation tag="the extruder" nl="de extruder"/>
   <translation tag="the left belt" nl="de linkerriem"/>
   <translation tag="the lower belt" nl="de onderste riem"/>
+  <translation tag="the printer changed" nl="de printer is gewijzigd"/>
   <translation tag="the printer did not confirm it" nl="de printer heeft het niet bevestigd"/>
   <translation tag="the printer refused it" nl="de printer heeft het geweigerd"/>
   <translation tag="the right belt" nl="de rechterriem"/>
@@ -7167,6 +7174,7 @@
   <translation tag="{} turn" nl="{} slag"/>
   <translation tag="{} turns" nl="{} slagen"/>
   <translation tag="{} updated" nl="{} bijgewerkt"/>
+  <translation tag="{} was left without its spool." nl="{} bleef achter zonder spoel."/>
   <translation tag="{} widgets" nl="{} widgets"/>
   <translation tag="{} width sensor" nl="{}-breedtesensor"/>
   <translation tag="{} will switch to a slot whose filament type AND color both match the active spool and whose own port sensor reads filament present." nl="{} wisselt naar een slot waarvan filamenttype ÉN kleur allebei overeenkomen met de actieve spoel en waarvan de eigen poortsensor filament detecteert."/>

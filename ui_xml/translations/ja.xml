@@ -306,7 +306,7 @@
   <translation tag="AFC buffer" ja="AFCバッファー"/>
   <translation tag="AFC failure reset complete" ja="AFCエラーリセット完了"/>
   <translation tag="AFC failure reset failed" ja="AFCエラーリセット失敗"/>
-  <translation tag="AFC has no Spoolman configured" ja="AFC に Spoolman が設定されていません"/>
+  <translation tag="AFC has no Spoolman. Set it up in Moonraker, then restart Klipper" ja="AFC に Spoolman がありません。Moonraker で設定し、Klipper を再起動してください"/>
   <translation tag="AFC has no tip forming routine set (form_tip_cmd)" ja="AFCに先端成形ルーチンが設定されていません (form_tip_cmd)"/>
   <translation tag="AFC has no tip forming section in its config" ja="AFCの設定に先端成形のセクションがありません"/>
   <translation tag="AFC recovery complete" ja="AFC復旧完了"/>
@@ -1429,7 +1429,6 @@
   <translation tag="Couldn&apos;t add the spool." ja="スプールを追加できませんでした。"/>
   <translation tag="Couldn&apos;t add the spool. Nothing changed on this printer." ja="スプールを追加できませんでした。このプリンターでは何も変更されていません。"/>
   <translation tag="Couldn&apos;t archive the spool" ja="スプールをアーカイブできませんでした"/>
-  <translation tag="Couldn&apos;t archive the spool in Spoolman" ja="Spoolmanでスプールをアーカイブできませんでした"/>
   <translation tag="Couldn&apos;t assign the tool" ja="ツールを割り当てられませんでした"/>
   <translation tag="Couldn&apos;t clear the printer&apos;s gate map" ja="プリンターのゲートマップをクリアできませんでした"/>
   <translation tag="Couldn&apos;t load spools — tap to retry" ja="スプールを読み込めませんでした — タップして再試行"/>
@@ -1874,7 +1873,6 @@
   <translation tag="External Filament" ja="外部フィラメント"/>
   <translation tag="External Spool" ja="外部スプール"/>
   <translation tag="External spool cleared" ja="外部スプールをクリアしました"/>
-  <translation tag="External spool updated" ja="外部スプールを更新しました"/>
   <translation tag="Extr." ja="押出"/>
   <translation tag="Extra distance to move once sensors clear" ja="センサーが解除された後に追加で移動する距離"/>
   <translation tag="Extra prime to compensate ooze" ja="滲み出しを補正するための追加プライム"/>
@@ -3586,6 +3584,7 @@
   <translation tag="Not a tool" ja="ツールではない"/>
   <translation tag="Not a tool: tool changes and per-tool filament won&apos;t include this extruder" ja="ツールではない：ツール交換とツールごとのフィラメントにこのエクストルーダーは含まれません"/>
   <translation tag="Not added" ja="未追加"/>
+  <translation tag="Not all of it was saved: {}" ja="一部が保存されていません: {}"/>
   <translation tag="Not available here. Update from a terminal." ja="ここでは利用できません。ターミナルから更新してください。"/>
   <translation tag="Not available now" ja="現在は利用できません"/>
   <translation tag="Not calibrated" ja="キャリブレーション未実施"/>
@@ -3614,7 +3613,8 @@
   <translation tag="Not run" ja="未実行"/>
   <translation tag="Not saved: a different spool is here now." ja="保存されていません: 現在は別のスプールが入っています。"/>
   <translation tag="Not saved: the printer changed." ja="保存されていません: プリンターが切り替わりました。"/>
-  <translation tag="Not saved: {}. Try again." ja="保存されていません: {}。もう一度お試しください。"/>
+  <translation tag="Not saved: {} is still saving. Try again." ja="保存されていません: {} はまだ保存中です。もう一度お試しください。"/>
+  <translation tag="Not saved: {}." ja="保存されていません: {}。"/>
   <translation tag="Not set" ja="未設定"/>
   <translation tag="Not set (limited)" ja="未設定（制限あり）"/>
   <translation tag="Not set up for this printer model yet." ja="このプリンターモデルにはまだ対応していません。"/>
@@ -4731,6 +4731,8 @@
   <translation tag="Saved for the mounted head; other heads keep their own" ja="装着中のツールヘッドに保存されます。他のツールヘッドは各自の値を保持します"/>
   <translation tag="Saved for {}. Every {} print starts with it." ja="{} に保存しました。{} の印刷はすべてこの値で始まります。"/>
   <translation tag="Saved offset" ja="保存済みオフセット"/>
+  <translation tag="Saved on this printer only. Spoolman is offline, so price, location, lot and notes stay here unsaved." ja="このプリンターにのみ保存しました。Spoolmanがオフラインのため、価格、場所、ロット、メモは未保存のままここに残ります。"/>
+  <translation tag="Saved on this printer only: Spoolman is offline." ja="このプリンターにのみ保存しました: Spoolmanがオフラインです。"/>
   <translation tag="Saved to Spoolman, but the spool&apos;s price, location, lot and notes didn&apos;t save." ja="Spoolmanに保存しましたが、スプールの価格、場所、ロット、メモは保存されませんでした。"/>
   <translation tag="Saved to crash_report.txt (QR not available)" ja="crash_report.txt に保存しました（QR 利用不可）"/>
   <translation tag="Saved to printer configuration." ja="プリンター設定に保存しました。"/>
@@ -4742,7 +4744,6 @@
   <translation tag="Saved {} mm, {} mm after Save" ja="保存値 {} mm、保存後 {} mm"/>
   <translation tag="Saved, but Spoolman is offline, so price, location, lot and notes weren&apos;t." ja="保存しましたが、Spoolmanがオフラインのため、価格、場所、ロット、メモは保存されていません。"/>
   <translation tag="Saved, but {} could not be cleared and still shows this spool." ja="保存しましたが、{} をクリアできず、このスプールが表示されたままです。"/>
-  <translation tag="Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved." ja="保存しました。Spoolmanがオフラインのため、価格、場所、ロット、メモは未保存のままここに残ります。"/>
   <translation tag="Saved. The Calibration screen shows the new results." ja="保存しました。キャリブレーション画面に新しい結果が表示されます。"/>
   <translation tag="Saves a camera photo after layer 2 and when each print ends, shown in print history." ja="レイヤー2の後と各印刷の終了時にカメラの写真を保存し、印刷履歴に表示します。"/>
   <translation tag="Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear." ja="停電後に印刷を再開できるよう、約1秒ごとに印刷位置を保存します。SDカードでは摩耗が多くなります。"/>
@@ -5838,7 +5839,9 @@
   <translation tag="The slot chosen for this tool change has no filament at its inlet." ja="このツール交換で選ばれたスロットの入口にフィラメントがありません。"/>
   <translation tag="The speed of one fan you choose" ja="選んだファン1つの速度"/>
   <translation tag="The spool could not be put back on {}." ja="スプールを {} に戻せませんでした。"/>
+  <translation tag="The spool was added, but the lane didn&apos;t take it: {}." ja="スプールは追加されましたが、レーンに設定できませんでした: {}。"/>
   <translation tag="The spool&apos;s record was saved, but a different spool is here now." ja="スプールの記録は保存されましたが、現在は別のスプールが入っています。"/>
+  <translation tag="The spool&apos;s record was saved, but not the lane: {}." ja="スプールの記録は保存されましたが、レーンは保存されていません: {}。"/>
   <translation tag="The step didn&apos;t finish" ja="ステップは完了しませんでした"/>
   <translation tag="The subnet mask is not valid. Use a form such as 255.255.255.0 or 24." ja="サブネットマスクが無効です。255.255.255.0 や 24 のような形式で入力してください。"/>
   <translation tag="The temperature was changed elsewhere." ja="温度が別の場所で変更されました。"/>
@@ -5891,6 +5894,7 @@
   <translation tag="The update&apos;s result is unknown" ja="更新の結果は不明です"/>
   <translation tag="The updater couldn&apos;t join WiFi. Try again when it&apos;s back." ja="更新ツールが WiFi に接続できませんでした。WiFi が戻ったら再試行してください。"/>
   <translation tag="The updater stopped. Try the update again." ja="更新ツールが停止しました。もう一度更新してください。"/>
+  <translation tag="The weight was saved on the lane, but not in the spool registry." ja="重量はレーンに保存されましたが、スプールレジストリには保存されていません。"/>
   <translation tag="The {0} motor was not measured: {1}." ja="{0} モーターは測定されませんでした: {1}。"/>
   <translation tag="The {1} accelerometer did not answer with its expected ID. It is most likely unplugged, its cable is damaged, or its SPI pins are wrong." ja="{1} の加速度センサーが想定した ID で応答しませんでした。未接続、ケーブルの損傷、または SPI ピンの誤りの可能性が高いです。"/>
   <translation tag="The {1} macro stopped with this message." ja="マクロ {1} がこのメッセージで停止しました。"/>
@@ -6214,6 +6218,7 @@
   <translation tag="Try adjusting your search or filters" ja="検索やフィルターを調整してみてください"/>
   <translation tag="Try again" ja="再試行"/>
   <translation tag="Try again in a moment." ja="しばらくしてから再試行してください。"/>
+  <translation tag="Try again." ja="もう一度お試しください。"/>
   <translation tag="Try again. If it keeps happening, reseat the accelerometer cable." ja="もう一度お試しください。繰り返し起きる場合は、加速度センサーのケーブルを差し直してください。"/>
   <translation tag="Try higher" ja="高めで試す"/>
   <translation tag="Try lower" ja="低めで試す"/>
@@ -6927,6 +6932,7 @@
   <translation tag="tall" ja="高さ"/>
   <translation tag="target {}%" ja="目標 {}%"/>
   <translation tag="target {}°" ja="目標 {}°"/>
+  <translation tag="that place is no longer there" ja="その場所はもうありません"/>
   <translation tag="the ACE can&apos;t store &apos;%&apos; in a material name" ja="ACEは素材名に「%」を保存できません"/>
   <translation tag="the ACE can&apos;t store an apostrophe in a material name" ja="ACEは素材名にアポストロフィを保存できません"/>
   <translation tag="the ACE can&apos;t store control characters in a material name" ja="ACEは素材名に制御文字を保存できません"/>
@@ -6937,6 +6943,7 @@
   <translation tag="the extruder" ja="エクストルーダー"/>
   <translation tag="the left belt" ja="左ベルト"/>
   <translation tag="the lower belt" ja="下ベルト"/>
+  <translation tag="the printer changed" ja="プリンターが切り替わりました"/>
   <translation tag="the printer did not confirm it" ja="プリンターが確認しませんでした"/>
   <translation tag="the printer refused it" ja="プリンターが拒否しました"/>
   <translation tag="the right belt" ja="右ベルト"/>
@@ -7167,6 +7174,7 @@
   <translation tag="{} turn" ja="{}回転"/>
   <translation tag="{} turns" ja="{}回転"/>
   <translation tag="{} updated" ja="{} を更新しました"/>
+  <translation tag="{} was left without its spool." ja="{} はスプールがない状態のままです。"/>
   <translation tag="{} widgets" ja="ウィジェット {} 個"/>
   <translation tag="{} width sensor" ja="{} 幅センサー"/>
   <translation tag="{} will switch to a slot whose filament type AND color both match the active spool and whose own port sensor reads filament present." ja="{} は、フィラメントの種類と色の両方がアクティブなスプールと一致し、かつ自身のポートセンサーがフィラメントを検知しているスロットに切り替えます。"/>

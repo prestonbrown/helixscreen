@@ -339,6 +339,7 @@ translations:
   AFC buffer: AFC buffer
   AFC failure reset complete: AFC failure reset complete
   AFC failure reset failed: AFC failure reset failed
+  AFC has no Spoolman. Set it up in Moonraker, then restart Klipper: AFC has no Spoolman. Set it up in Moonraker, then restart Klipper
   AFC has no tip forming routine set (form_tip_cmd): AFC has no tip forming routine set (form_tip_cmd)
   AFC has no tip forming section in its config: AFC has no tip forming section in its config
   AFC recovery complete: AFC recovery complete
@@ -1529,7 +1530,6 @@ translations:
   Couldn't add the spool.: Couldn't add the spool.
   Couldn't add the spool. Nothing changed on this printer.: Couldn't add the spool. Nothing changed on this printer.
   Couldn't archive the spool: Couldn't archive the spool
-  Couldn't archive the spool in Spoolman: Couldn't archive the spool in Spoolman
   Couldn't assign the tool: Couldn't assign the tool
   Couldn't clear the printer's gate map: Couldn't clear the printer's gate map
   Couldn't load spools — tap to retry: Couldn't load spools — tap to retry
@@ -1972,7 +1972,6 @@ translations:
   External Filament: External Filament
   External Spool: External Spool
   External spool cleared: External spool cleared
-  External spool updated: External spool updated
   Extr.: Extr.
   Extra distance to move once sensors clear: Extra distance to move once sensors clear
   Extra prime to compensate ooze: Extra prime to compensate ooze
@@ -3694,6 +3693,7 @@ translations:
   Not a tool: Not a tool
   "Not a tool: tool changes and per-tool filament won't include this extruder": "Not a tool: tool changes and per-tool filament won't include this extruder"
   Not added: Not added
+  'Not all of it was saved: {}': 'Not all of it was saved: {}'
   Not available here. Update from a terminal.: Not available here. Update from a terminal.
   Not available now: Not available now
   Not calibrated: Not calibrated
@@ -3724,7 +3724,8 @@ translations:
   Not run: Not run
   'Not saved: a different spool is here now.': 'Not saved: a different spool is here now.'
   'Not saved: the printer changed.': 'Not saved: the printer changed.'
-  'Not saved: {}. Try again.': 'Not saved: {}. Try again.'
+  'Not saved: {} is still saving. Try again.': 'Not saved: {} is still saving. Try again.'
+  'Not saved: {}.': 'Not saved: {}.'
   Not set: Not set
   'Not undone: the lane changed since that save.': 'Not undone: the lane changed since that save.'
   'Not undone: the printer changed since that save.': 'Not undone: the printer changed since that save.'
@@ -3879,7 +3880,6 @@ translations:
   OpenAMS manages this spool's link: OpenAMS manages this spool's link
   This filament system has no tip forming to tune: This filament system has no tip forming to tune
   This filament system keeps its own spool records: This filament system keeps its own spool records
-  AFC has no Spoolman configured: AFC has no Spoolman configured
   Opened: Opened
   Operation: Operation
   Operation already in progress: Operation already in progress
@@ -4861,6 +4861,8 @@ translations:
   "Saved {} mm, {} mm after Save": "Saved {} mm, {} mm after Save"
   Saved for {}. Every {} print starts with it.: Saved for {}. Every {} print starts with it.
   Saved offset: Saved offset
+  Saved on this printer only. Spoolman is offline, so price, location, lot and notes stay here unsaved.: Saved on this printer only. Spoolman is offline, so price, location, lot and notes stay here unsaved.
+  'Saved on this printer only: Spoolman is offline.': 'Saved on this printer only: Spoolman is offline.'
   Saved to Spoolman, but the spool's price, location, lot and notes didn't save.: Saved to Spoolman, but the spool's price, location, lot and notes didn't save.
   Saved to crash_report.txt (QR not available): Saved to crash_report.txt (QR not available)
   Saved to printer configuration.: Saved to printer configuration.
@@ -4869,7 +4871,6 @@ translations:
   Saved values, and whether to ask before running: Saved values, and whether to ask before running
   Saved, but Spoolman is offline, so price, location, lot and notes weren't.: Saved, but Spoolman is offline, so price, location, lot and notes weren't.
   Saved, but {} could not be cleared and still shows this spool.: Saved, but {} could not be cleared and still shows this spool.
-  Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved.: Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved.
   Saved. The Calibration screen shows the new results.: Saved. The Calibration screen shows the new results.
   Saves a camera photo after layer 2 and when each print ends, shown in print history.: Saves a camera photo after layer 2 and when each print ends, shown in print history.
   Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear.: Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear.
@@ -5997,7 +5998,9 @@ translations:
   The slot chosen for this tool change has no filament at its inlet.: The slot chosen for this tool change has no filament at its inlet.
   The speed of one fan you choose: The speed of one fan you choose
   The spool could not be put back on {}.: The spool could not be put back on {}.
+  "The spool was added, but the lane didn't take it: {}.": "The spool was added, but the lane didn't take it: {}."
   The spool's record was saved, but a different spool is here now.: The spool's record was saved, but a different spool is here now.
+  "The spool's record was saved, but not the lane: {}.": "The spool's record was saved, but not the lane: {}."
   The step didn't finish: The step didn't finish
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.
   The temperature was changed elsewhere.: The temperature was changed elsewhere.
@@ -6057,6 +6060,7 @@ translations:
   The update failed: The update failed
   The updater couldn't join WiFi. Try again when it's back.: The updater couldn't join WiFi. Try again when it's back.
   The updater stopped. Try the update again.: The updater stopped. Try the update again.
+  The weight was saved on the lane, but not in the spool registry.: The weight was saved on the lane, but not in the spool registry.
   'The {0} motor was not measured: {1}.': 'The {0} motor was not measured: {1}.'
   'The update stopped reporting. Its result is unknown: check the printer before using it.': 'The update stopped reporting. Its result is unknown: check the printer before using it.'
   The update's result is unknown: The update's result is unknown
@@ -6426,6 +6430,7 @@ translations:
   Try Again: Try Again
   Try again: Try again
   Try again in a moment.: Try again in a moment.
+  Try again.: Try again.
   Try again. If it keeps happening, reseat the accelerometer cable.: Try again. If it keeps happening, reseat the accelerometer cable.
   Try higher: Try higher
   Try lower: Try lower
@@ -7134,6 +7139,7 @@ translations:
   tall: tall
   target {}%: target {}%
   target {}°: target {}°
+  that place is no longer there: that place is no longer there
   the ACE can't store '%' in a material name: the ACE can't store '%' in a material name
   the ACE can't store an apostrophe in a material name: the ACE can't store an apostrophe in a material name
   the ACE can't store control characters in a material name: the ACE can't store control characters in a material name
@@ -7144,6 +7150,7 @@ translations:
   the extruder: the extruder
   the left belt: the left belt
   the lower belt: the lower belt
+  the printer changed: the printer changed
   the printer did not confirm it: the printer did not confirm it
   the printer refused it: the printer refused it
   the right belt: the right belt
@@ -7377,6 +7384,7 @@ translations:
   '{} turn': '{} turn'
   '{} turns': '{} turns'
   '{} updated': '{} updated'
+  '{} was left without its spool.': '{} was left without its spool.'
   '{} widgets': '{} widgets'
   ? '{} will switch to a slot whose filament type AND color both match the active spool and whose own port sensor reads filament present.'
   : '{} will switch to a slot whose filament type AND color both match the active spool and whose own port sensor reads filament present.'

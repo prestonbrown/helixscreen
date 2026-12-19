@@ -305,12 +305,13 @@ void SpoolmanSlotSaver::save_impl(const SlotInfo& original, const SlotInfo& edit
                                 if (on_complete)
                                     on_complete(out);
                             },
-                            [on_complete](const MoonrakerError& err) {
+                            [filament_id, on_complete](const MoonrakerError& err) {
                                 spdlog::error(
                                     "[SpoolmanSlotSaver] create_spoolman_spool failed: {}",
                                     err.message);
                                 if (on_complete)
-                                    on_complete(SaveResult{.success = false});
+                                    on_complete(SaveResult{.success = false,
+                                                           .new_filament_id = filament_id});
                             });
                     },
                     [on_complete](const MoonrakerError& err) {

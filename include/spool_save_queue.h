@@ -47,12 +47,19 @@ class SpoolSaveQueue {
 
   private:
     struct Run;
+    /// A spool this lane asked a tracker for, whose making was never confirmed.
+    struct LostAdd {
+        SlotInfo wanted;
+        int filament_id = 0;   ///< Spoolman's filament for it; 0 in the registry
+        int newest_before = 0; ///< the newest spool the tracker had when it was asked
+    };
     struct Lane {
         std::deque<SpoolChange> waiting;
         std::shared_ptr<Run> run; ///< the change under way
         /// Its spool is moving to another place, whose change clears this lane: its own
         /// changes wait.
         bool gives_spool = false;
+        std::optional<LostAdd> lost_add;
     };
 
     void start_next(int slot_index);
@@ -61,11 +68,19 @@ class SpoolSaveQueue {
     void patch_details(const std::shared_ptr<Run>& run);
     void write_record(const std::shared_ptr<Run>& run);
     void save_to_spoolman(const std::shared_ptr<Run>& run, SpoolmanSlotSaver::LinkIntent intent);
+    /// List the tracker's spools before adding one: an earlier try may have made it already.
+    void add_to_spoolman(const std::shared_ptr<Run>& run);
+    /// The spool an earlier, unanswered try of @p run made, if @p spools has it. Also notes the
+    /// newest spool there is, for the try that follows.
+    [[nodiscard]] std::optional<SpoolInfo> lost_spool(const std::shared_ptr<Run>& run,
+                                                      const std::vector<SpoolInfo>& spools);
+    void note_lost_add(const Run& run, int filament_id);
     void spoolman_answered(const std::shared_ptr<Run>& run, const SaveResult& result);
     void patch_details_after_record(const std::shared_ptr<Run>& run);
 #if !defined(HELIX_PLATFORM_ESP32)
     void edit_registry_record(const std::shared_ptr<Run>& run);
     void create_registry_record(const std::shared_ptr<Run>& run);
+    void registry_created(const std::shared_ptr<Run>& run, const SpoolInfo& made);
 #endif
     void clear_lane(const std::shared_ptr<Run>& run);
     /// The last steps: the lane still as seen, a spool another lane holds on its way over,
@@ -85,6 +100,9 @@ class SpoolSaveQueue {
     template <typename F> auto reply(const char* tag, F fn);
     void fail(const std::shared_ptr<Run>& run, const std::string& message);
     void settle(const std::shared_ptr<Run>& run);
+    /// What a spool that went in owes besides the lane: its label, the history entry and the
+    /// toast with Undo.
+    void announce(const Run& run);
     /// Hand @p report to the editor that confirmed @p change, else show it.
     void tell(const SpoolChange& change, const SpoolSaveReport& report);
 
@@ -93,9 +111,19 @@ class SpoolSaveQueue {
     helix::AsyncLifetimeGuard lifetime_;
 };
 
-/// What a lane write that did not stick tells the user.
+/// What of a change is saved although its lane did not take it.
+enum class SavedPart {
+    None,
+    Record, ///< the spool's own record was rewritten
+    Spool,  ///< the spool was added to its tracker
+};
+
+/// What a lane write that did not stick tells the user: what was saved, why the rest was not,
+/// and @p suggestion, or "Try again" where nothing but the answer was missing.
 [[nodiscard]] std::string not_saved_message(helix::ams::PendingOutcome outcome,
-                                            const std::string& reason);
+                                            const std::string& reason,
+                                            const std::string& suggestion = {},
+                                            SavedPart saved = SavedPart::None);
 
 /// Ask whether a linked spool whose filament changed is updated or unlinked. Exactly one of
 /// the three runs, editor open or not. @p registry words it for the printer's own registry.

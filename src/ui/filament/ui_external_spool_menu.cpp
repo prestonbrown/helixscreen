@@ -55,7 +55,6 @@ void open_external_spool_editor(lv_obj_t* parent_screen, bool open_on_picker) {
         [](const AmsEditOverlay::EditResult& result) {
             if (result.saved) {
                 helix::AmsState::instance().commit_external_spool_edit(result.slot_info);
-                NOTIFY_INFO(lv_tr("External spool updated"));
             }
         },
         open_on_picker);

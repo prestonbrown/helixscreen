@@ -6628,7 +6628,9 @@ std::optional<std::string> spool_temp_command(const std::string& lane_name, cons
 } // namespace
 
 std::string AmsBackendAfc::link_spool_refusal_locked() const {
-    return afc_spoolman_configured_ == false ? lv_tr("AFC has no Spoolman configured") : "";
+    return afc_spoolman_configured_ == false
+               ? lv_tr("AFC has no Spoolman. Set it up in Moonraker, then restart Klipper")
+               : "";
 }
 
 std::string AmsBackendAfc::link_spool_refusal() const {
@@ -6952,7 +6954,7 @@ std::optional<helix::ams::TagReading> AmsBackendAfc::tag_reading(int slot_index)
 const char* AmsBackendAfc::next_spool_refusal() const {
     std::lock_guard<std::mutex> lock(mutex_);
     if (system_info_.spoolman_url.empty()) {
-        return TR_NOOP("AFC has no Spoolman configured");
+        return TR_NOOP("AFC has no Spoolman. Set it up in Moonraker, then restart Klipper");
     }
     return nullptr;
 }

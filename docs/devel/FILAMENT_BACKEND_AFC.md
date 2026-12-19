@@ -282,7 +282,7 @@ writes `lane_data` on AFC. The lane shows what AFC reports (`AFC_stepper` / `AFC
   material or color found there is ignored.
 - **No Spoolman on AFC** (its status `spoolman` is `false` or null): `SET_SPOOL_ID` does nothing
   and still answers OK (in AFC's AFC_spool.py, cmd_SET_SPOOL_ID runs only with Spoolman configured), so a
-  link is refused in the editor ("AFC has no Spoolman configured") before anything is sent. With
+  link is refused in the editor ("AFC has no Spoolman. Set it up in Moonraker, then restart Klipper") before anything is sent. With
   Spoolman, AFC also answers OK on a bad id or lane, so the echo, not the reply, is the success.
 - **An unlink** is `SET_SPOOL_ID LANE=x SPOOL_ID=` (empty). A lane with `remember_spool` keeps
   its id through it (prestonbrown/helixscreen#1717); the lane then shows the id AFC still holds

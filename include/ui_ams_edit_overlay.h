@@ -106,7 +106,7 @@ class AmsEditOverlay : public OverlayBase {
     struct SpoolTarget {
         std::string label;
         std::function<SlotInfo()> read;
-        std::function<void(const SlotInfo&)> commit;
+        std::function<bool(const SlotInfo&)> commit; ///< false: the place is gone
         /// Puts the target back as it was before the last commit, which may have held
         /// something a SlotInfo cannot say (a link to a lane).
         std::function<void()> undo;
@@ -669,7 +669,7 @@ class AmsEditOverlay : public OverlayBase {
     std::optional<FormSnapshot> held_form_;
     [[nodiscard]] FormSnapshot capture_form() const;
     void restore_form(const FormSnapshot& form);
-    char save_error_buf_[192] = {0};
+    char save_error_buf_[384] = {0};
     char temp_buf_[96] = {0};
     char remaining_buf_[24] = {0};
     char spoolman_id_buf_[16] = {0};
@@ -813,10 +813,6 @@ class AmsEditOverlay : public OverlayBase {
     void stage_size_into_working();
     /// Stage everything Assign Spool's form says onto the lane.
     void stage_assign_form();
-    /// The toast an assign or edit closes with: "Lane 2: Polymaker PLA" and
-    /// Undo, with the Spoolman id when the save created one.
-    void show_assigned_toast(const SlotInfo& before, const SlotInfo& after, bool created,
-                             bool undoable);
     /// Write the lane's staged settings before an Assign Spool action; false
     /// (editor kept open, the refused field rolled back) when the backend
     /// refused one.
@@ -869,6 +865,8 @@ class AmsEditOverlay : public OverlayBase {
             return after;
         }
     };
+    /// Spoolman spool @p spoolman_id as the spool list read it, or null.
+    [[nodiscard]] const SpoolInfo* listed_spool(int spoolman_id) const;
     /// The form as one change doing @p op to the lane.
     [[nodiscard]] SpoolChange change_from_form(SpoolOp op) const;
     /// Ask about a different filament when the change needs it, then send() it.
@@ -878,7 +876,6 @@ class AmsEditOverlay : public OverlayBase {
     [[nodiscard]] bool is_showing(const AfterSave& after) const;
     /// Show how a change ended. False when nothing here tells the user.
     bool show_outcome(const AfterSave& after, const SpoolSaveReport& report);
-    void close_saved(const SpoolSaveReport& report);
     /// A change for the lane shown is running or waiting.
     [[nodiscard]] bool save_running() const;
     /// The record's own fields (price, location, lot, notes) hold an edit.
@@ -959,22 +956,6 @@ class AmsEditOverlay : public OverlayBase {
     void show_save_problem(const std::string& message);
 #if HELIX_HAS_LABEL_PRINTER
     void handle_print_label();
-    /// The spool record a label for the lane's spool prints.
-    [[nodiscard]] SpoolInfo label_spool(const SlotInfo& lane) const;
-    static void print_label_for(const SpoolInfo& spool_info);
-    /// The standalone toasts a label print the user asked for reports with.
-    static void label_outcome_toasts(bool success, const std::string& error);
-    /// The line a new spool's closing toast adds for its label print.
-    [[nodiscard]] static std::string
-    new_spool_label_note(const helix::LabelOutcomeHold::Outcome& outcome);
-    /// Print a just-created spool's label; the closing toast reports it.
-    void print_new_spool_label(const SlotInfo& lane);
-    /// Hand a held label outcome back to its own toasts (no closing toast
-    /// will report it).
-    void release_new_spool_label();
-    std::shared_ptr<helix::LabelOutcomeHold> new_spool_label_;
-    /// How long a new spool's closing toast waits for its label print.
-    static constexpr uint32_t kNewSpoolLabelGraceMs = 1500;
 #endif
     void handle_scan_qr();
 };

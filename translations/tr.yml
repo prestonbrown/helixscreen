@@ -339,6 +339,7 @@ translations:
   "AFC buffer": "AFC tamponu"
   "AFC failure reset complete": "AFC hata sıfırlama tamamlandı"
   "AFC failure reset failed": "AFC hata sıfırlama başarısız"
+  AFC has no Spoolman. Set it up in Moonraker, then restart Klipper: 'AFC''de Spoolman yok. Moonraker''da ayarlayın, ardından Klipper''ı yeniden başlatın'
   "AFC has no tip forming routine set (form_tip_cmd)": "AFC için uç şekillendirme işlemi ayarlanmamış (form_tip_cmd)"
   "AFC has no tip forming section in its config": "AFC yapılandırmasında uç şekillendirme bölümü yok"
   "AFC recovery complete": "AFC kurtarma tamamlandı"
@@ -1519,7 +1520,6 @@ translations:
   "Couldn't add the spool.": "Makara eklenemedi."
   "Couldn't add the spool. Nothing changed on this printer.": "Makara eklenemedi. Bu yazıcıda hiçbir şey değişmedi."
   "Couldn't archive the spool": "Makara arşivlenemedi"
-  "Couldn't archive the spool in Spoolman": "Makara Spoolman'da arşivlenemedi"
   "Couldn't assign the tool": "Baskı kafası atanamadı"
   "Couldn't clear the printer's gate map": "Yazıcının geçit eşleştirmesi temizlenemedi"
   "Couldn't load spools — tap to retry": "Makaralar yüklenemedi — yeniden denemek için dokunun"
@@ -1959,7 +1959,6 @@ translations:
   "External Filament": "Harici Filament"
   "External Spool": "Harici Makara"
   "External spool cleared": "Harici makara temizlendi"
-  "External spool updated": "Harici makara güncellendi"
   "Extr.": "Ekstr."
   "Extra distance to move once sensors clear": "Sensörler boşa çıktıktan sonra gidilecek ek mesafe"
   "Extra prime to compensate ooze": "Sızmayı telafi etmek için ek filament verme"
@@ -3662,6 +3661,7 @@ translations:
   "Not a tool": "Baskı kafası değil"
   "Not a tool: tool changes and per-tool filament won't include this extruder": "Baskı kafası değil: Bu ekstrüder kafa değişimlerine ve kafa başına filament hesabına dahil edilmez"
   "Not added": "Eklenmedi"
+  'Not all of it was saved: {}': 'Tamamı kaydedilmedi: {}'
   "Not available here. Update from a terminal.": "Buradan kullanılamıyor. Terminalden güncelleyin."
   "Not available now": "Şu anda kullanılamıyor"
   "Not calibrated": "Kalibre edilmedi"
@@ -3691,7 +3691,8 @@ translations:
   "Not run": "Çalıştırılmadı"
   'Not saved: a different spool is here now.': 'Kaydedilemedi: burada artık başka bir makara var.'
   'Not saved: the printer changed.': 'Kaydedilemedi: yazıcı değişti.'
-  "Not saved: {}. Try again.": "Kaydedilemedi: {}. Yeniden deneyin."
+  'Not saved: {} is still saving. Try again.': 'Kaydedilemedi: {} hâlâ kaydediliyor. Tekrar deneyin.'
+  'Not saved: {}.': 'Kaydedilemedi: {}.'
   "Not set": "Ayarlanmadı"
   "Not undone: the lane changed since that save.": "Geri alınamadı: kanal son kayıttan sonra değişti."
   "Not undone: the printer changed since that save.": "Geri alınamadı: yazıcı son kayıttan sonra değişti."
@@ -3846,7 +3847,6 @@ translations:
   "OpenAMS manages this spool's link": "Bu makaranın bağlantısını OpenAMS yönetir"
   "This filament system has no tip forming to tune": "Bu filament sisteminde ayarlanabilir uç şekillendirme yok"
   "This filament system keeps its own spool records": "Bu filament sistemi kendi makara kayıtlarını tutar"
-  "AFC has no Spoolman configured": "AFC'de Spoolman yapılandırılmamış"
   "Opened": "Açıldı"
   "Operation": "İşlem"
   "Operation already in progress": "İşlem zaten devam ediyor"
@@ -4821,6 +4821,8 @@ translations:
   "Saved {} mm, {} mm after Save": "{} mm kaydedildi, Kaydet'ten sonra {} mm"
   "Saved for {}. Every {} print starts with it.": "{} için kaydedildi. Her {} baskısı bu değerle başlar."
   "Saved offset": "Kayıtlı ofset"
+  Saved on this printer only. Spoolman is offline, so price, location, lot and notes stay here unsaved.: 'Yalnızca bu yazıcıda kaydedildi. Spoolman çevrimdışı olduğundan fiyat, konum, parti numarası ve notlar burada kaydedilmemiş olarak kalır.'
+  'Saved on this printer only: Spoolman is offline.': 'Yalnızca bu yazıcıda kaydedildi: Spoolman çevrimdışı.'
   "Saved to Spoolman, but the spool's price, location, lot and notes didn't save.": "Spoolman'a kaydedildi; ancak makaranın fiyatı, konumu, parti numarası ve notları kaydedilemedi."
   "Saved to crash_report.txt (QR not available)": "crash_report.txt dosyasına kaydedildi (QR kullanılamıyor)"
   "Saved to printer configuration.": "Yazıcı yapılandırmasına kaydedildi."
@@ -4829,7 +4831,6 @@ translations:
   "Saved values, and whether to ask before running": "Kaydedilen değerler ve çalıştırmadan önce onay istenip istenmeyeceği"
   Saved, but Spoolman is offline, so price, location, lot and notes weren't.: 'Kaydedildi, ancak Spoolman çevrimdışı olduğundan fiyat, konum, parti numarası ve notlar kaydedilmedi.'
   Saved, but {} could not be cleared and still shows this spool.: 'Kaydedildi, ancak {} temizlenemedi ve hâlâ bu makarayı gösteriyor.'
-  "Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved.": "Kaydedildi. Spoolman çevrimdışı olduğundan fiyat, konum, parti numarası ve notlar burada kaydedilmeden kaldı."
   "Saved. The Calibration screen shows the new results.": "Kaydedildi. Yeni sonuçlar Kalibrasyon ekranında gösterilir."
   "Saves a camera photo after layer 2 and when each print ends, shown in print history.": "2. katmandan sonra ve her baskının sonunda kamera fotoğrafı kaydeder; baskı geçmişinde gösterilir."
   "Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear.": "Elektrik kesintisinden sonra baskının sürdürülebilmesi için baskı konumunu yaklaşık saniyede bir kaydeder. SD kartta yıpranmaya yol açabilir."
@@ -5938,7 +5939,9 @@ translations:
   "The slot chosen for this tool change has no filament at its inlet.": "Bu kafa değişimi için seçilen yuvanın girişinde filament yok."
   "The speed of one fan you choose": "Seçtiğiniz tek bir fanın hızı"
   The spool could not be put back on {}.: 'Makara {} konumuna geri konulamadı.'
+  "The spool was added, but the lane didn't take it: {}.": 'Makara eklendi, ancak kanal onu kabul etmedi: {}.'
   The spool's record was saved, but a different spool is here now.: 'Makaranın kaydı saklandı, ancak burada artık başka bir makara var.'
+  "The spool's record was saved, but not the lane: {}.": 'Makaranın kaydı saklandı, ancak kanal kaydedilmedi: {}.'
   "The step didn't finish": "Adım tamamlanmadı"
   "The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.": "Alt ağ maskesi geçersiz. 255.255.255.0 veya 24 gibi bir biçim kullanın."
   "The temperature was changed elsewhere.": "Sıcaklık başka bir yerden değiştirildi."
@@ -5998,6 +6001,7 @@ translations:
   "The update failed": "Güncelleme başarısız oldu"
   The updater couldn't join WiFi. Try again when it's back.: 'Güncelleyici Wi-Fi''ye bağlanamadı. Wi-Fi geri geldiğinde tekrar deneyin.'
   The updater stopped. Try the update again.: 'Güncelleyici durdu. Güncellemeyi tekrar deneyin.'
+  The weight was saved on the lane, but not in the spool registry.: 'Ağırlık kanala kaydedildi, ancak makara kayıt defterine kaydedilmedi.'
   "The {0} motor was not measured: {1}.": "{0} motoru ölçülemedi: {1}."
   "The update stopped reporting. Its result is unknown: check the printer before using it.": "Güncellemenin durum bildirmesi durdu. Sonuç bilinmiyor; kullanmadan önce yazıcıyı kontrol edin."
   "The update's result is unknown": "Güncellemenin sonucu bilinmiyor"
@@ -6354,6 +6358,7 @@ translations:
   "Try Again": "Tekrar dene"
   "Try again": "Tekrar dene"
   "Try again in a moment.": "Biraz sonra tekrar deneyin."
+  Try again.: 'Tekrar deneyin.'
   "Try again. If it keeps happening, reseat the accelerometer cable.": "Tekrar deneyin. Sorun sürerse ivmeölçer kablosunu çıkarıp yeniden takın."
   "Try the operation again. If it persists, check for mechanical issues.": "İşlemi yeniden deneyin. Sorun sürerse mekanik arızaları kontrol edin."
   "Try the setting again, and restart the printer if it keeps failing.": "Ayarı tekrar deneyin. Hata sürerse yazıcıyı yeniden başlatın."
@@ -7055,6 +7060,7 @@ translations:
   "tall": "yüksek"
   "target {}%": "hedef %{}"
   "target {}°": "hedef {}°"
+  that place is no longer there: 'o yer artık yok'
   "the ACE can't store '%' in a material name": "ACE malzeme adında '%' karakterini saklayamaz"
   "the ACE can't store an apostrophe in a material name": "ACE malzeme adında kesme işareti saklayamaz"
   "the ACE can't store control characters in a material name": "ACE malzeme adında kontrol karakterlerini saklayamaz"
@@ -7065,6 +7071,7 @@ translations:
   "the extruder": "ekstrüder"
   "the left belt": "sol kayış"
   "the lower belt": "alt kayış"
+  the printer changed: 'yazıcı değişti'
   "the printer did not confirm it": "yazıcı bunu doğrulamadı"
   "the printer refused it": "yazıcı bunu reddetti"
   "the right belt": "sağ kayış"
@@ -7296,6 +7303,7 @@ translations:
   "{} turn": "{} tur"
   "{} turns": "{} tur"
   "{} updated": "{} güncellendi"
+  '{} was left without its spool.': '{} makarasız kaldı.'
   "{} widgets": "{} bileşen"
   ? "{} will switch to a slot whose filament type AND color both match the active spool and whose own port sensor reads filament present."
   : "{} etkin makarayla hem filament türü hem de rengi eşleşen ve kendi giriş sensöründe filament algılanan bir yuvaya geçecek."

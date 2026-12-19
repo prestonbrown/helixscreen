@@ -86,7 +86,8 @@ class LocalSpoolLinks {
     void send_tell(const std::string& lane);
     void send_tells();
     /// Write @p weight_g, typed on a lane, to the record of the spool in it.
-    void write_weight(int spool, float weight_g);
+    /// A weight the registry does not take is said on screen when a person set it.
+    void write_weight(int spool, float weight_g, bool by_user);
     /// Take links from the registry's lane map, on a backend whose firmware holds the lanes'
     /// records and has no field for a registry spool.
     void adopt_lane_map();

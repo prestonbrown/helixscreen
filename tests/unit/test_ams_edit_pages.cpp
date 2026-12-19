@@ -1646,8 +1646,7 @@ TEST_CASE_METHOD(PagesFixture, "a lane change never moves an edit in progress or
     close_editor_overlay();
 }
 
-TEST_CASE_METHOD(PagesFixture,
-                 "Save on a lane with no material commits the material the form shows",
+TEST_CASE_METHOD(PagesFixture, "a color saved on a lane with no material names no material",
                  "[ams_edit_overlay][pages][lane_material_save]") {
     // A lane AFC emptied on eject and then loaded again: filament in, no record.
     SlotInfo blank = backend->get_slot_info(1);
@@ -1664,8 +1663,6 @@ TEST_CASE_METHOD(PagesFixture,
 
     open(1, backend->get_slot_info(1));
     REQUIRE(access.mode() != AmsEditOverlay::kModeAssign);
-    const std::string shown = access.dropdown_selected("dropdown_material");
-    REQUIRE_FALSE(shown.empty());
 
     // Only the color is picked.
     access.set_details_color(0xE30273);
@@ -1673,6 +1670,6 @@ TEST_CASE_METHOD(PagesFixture,
     settle();
     const SlotInfo saved = backend->get_slot_info(1);
     CHECK(saved.color_rgb == 0xE30273);
-    CHECK(saved.material == shown);
+    CHECK(saved.material.empty());
     close_editor_overlay();
 }

@@ -18,6 +18,7 @@
 #include "printer_session.h"
 #include "process_guards.h"
 #include "remote_screen_service.h"
+#include "spool_save_queue.h"
 #include "system/crash_handler.h"
 #include "theme_manager.h"
 #include "volume_key_reader.h"
@@ -63,6 +64,9 @@ void Application::shutdown() {
     m_remote_control.stop();
 #endif
     helix::RemoteScreenService::instance().shutdown();
+
+    // Nothing can show a message any more: each spool change still on its way goes in the log.
+    helix::ui::SpoolSaveQueue::instance().abandon_all();
 
     helix::MemoryMonitor::instance().stop();
 

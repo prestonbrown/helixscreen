@@ -336,6 +336,7 @@ translations:
   AFC buffer: AFC 버퍼
   AFC failure reset complete: AFC 오류 초기화 완료
   AFC failure reset failed: AFC 오류 초기화 실패
+  AFC has no Spoolman. Set it up in Moonraker, then restart Klipper: 'AFC에 Spoolman이 없습니다. Moonraker에서 설정한 후 Klipper를 다시 시작하세요'
   AFC has no tip forming routine set (form_tip_cmd): AFC에 팁 성형 루틴(form_tip_cmd)이 설정되어 있지 않습니다
   AFC has no tip forming section in its config: AFC 설정에 팁 성형 섹션이 없습니다
   AFC recovery complete: AFC 복구 완료
@@ -1525,7 +1526,6 @@ translations:
   "Couldn't add the spool.": "스풀을 추가하지 못했습니다."
   "Couldn't add the spool. Nothing changed on this printer.": "스풀을 추가하지 못했습니다. 이 프린터에는 변경된 것이 없습니다."
   "Couldn't archive the spool": "스풀을 보관 처리하지 못했습니다"
-  Couldn't archive the spool in Spoolman: 'Spoolman에서 스풀을 보관 처리할 수 없습니다'
   Couldn't assign the tool: '툴을 할당할 수 없습니다'
   Couldn't clear the printer's gate map: '프린터의 게이트 맵을 지울 수 없습니다'
   Couldn't load spools — tap to retry: '스풀을 로드할 수 없습니다 — 눌러서 재시도'
@@ -1968,7 +1968,6 @@ translations:
   External Filament: '외부 필라멘트'
   External Spool: '외부 스풀'
   External spool cleared: '외부 스풀 비워짐'
-  External spool updated: '외부 스풀 업데이트됨'
   Extr.: '익스트루더'
   Extra distance to move once sensors clear: '센서가 해제된 후 추가로 이동할 거리'
   Extra prime to compensate ooze: '흘러내림을 보상하기 위한 추가 프라임'
@@ -3691,6 +3690,7 @@ translations:
   Not a tool: '툴 아님'
   "Not a tool: tool changes and per-tool filament won't include this extruder": '툴 아님: 툴 변경 및 툴별 필라멘트 목록에서 이 익스트루더가 제외됩니다'
   Not added: '추가되지 않음'
+  'Not all of it was saved: {}': '일부가 저장되지 않음: {}'
   Not available here. Update from a terminal.: '여기에서는 사용할 수 없습니다. 터미널에서 업데이트하세요.'
   Not available now: '현재 사용할 수 없음'
   Not calibrated: '보정되지 않음'
@@ -3721,7 +3721,8 @@ translations:
   Not run: '실행되지 않음'
   'Not saved: a different spool is here now.': '저장되지 않음: 지금은 다른 스풀이 있습니다.'
   'Not saved: the printer changed.': '저장되지 않음: 프린터가 변경되었습니다.'
-  'Not saved: {}. Try again.': '저장되지 않음: {}. 다시 시도하세요.'
+  'Not saved: {} is still saving. Try again.': '저장되지 않음: {}이(가) 아직 저장 중입니다. 다시 시도하세요.'
+  'Not saved: {}.': '저장되지 않음: {}.'
   Not set: '설정되지 않음'
   'Not undone: the lane changed since that save.': '실행 취소 불가: 해당 저장 이후 레인 상태가 변경되었습니다.'
   'Not undone: the printer changed since that save.': '실행 취소 불가: 해당 저장 이후 프린터 상태가 변경되었습니다.'
@@ -3876,7 +3877,6 @@ translations:
   OpenAMS manages this spool's link: 'OpenAMS가 이 스풀의 연결을 관리합니다'
   This filament system has no tip forming to tune: '이 필라멘트 시스템에는 튜닝할 끝부분 성형 기능이 없습니다'
   This filament system keeps its own spool records: '이 필라멘트 시스템은 자체 스풀 기록을 유지합니다'
-  AFC has no Spoolman configured: 'AFC에 Spoolman이 구성되어 있지 않습니다'
   Opened: '열림'
   Operation: '작업'
   Operation already in progress: '작업이 이미 진행 중입니다'
@@ -4858,6 +4858,8 @@ translations:
   "Saved {} mm, {} mm after Save": '{} mm 저장됨 (저장 후 {} mm)'
   Saved for {}. Every {} print starts with it.: '{0}에 대해 저장되었습니다. 이후 모든 {1} 출력 시 이 값으로 시작합니다.'
   Saved offset: '저장된 오프셋'
+  Saved on this printer only. Spoolman is offline, so price, location, lot and notes stay here unsaved.: '이 프린터에만 저장되었습니다. Spoolman이 오프라인 상태이므로 가격, 위치, 로트 번호 및 메모는 저장되지 않은 채 여기에 남습니다.'
+  'Saved on this printer only: Spoolman is offline.': '이 프린터에만 저장됨: Spoolman이 오프라인 상태입니다.'
   Saved to Spoolman, but the spool's price, location, lot and notes didn't save.: 'Spoolman에 저장되었지만 스풀의 가격, 위치, 로트 번호 및 메모는 저장되지 않았습니다.'
   Saved to crash_report.txt (QR not available): 'crash_report.txt에 저장됨 (QR 코드 사용 불가)'
   Saved to printer configuration.: '프린터 구성에 저장되었습니다.'
@@ -4866,7 +4868,6 @@ translations:
   Saved values, and whether to ask before running: '저장된 값 및 실행 전 확인 창 표시 여부'
   Saved, but Spoolman is offline, so price, location, lot and notes weren't.: '저장되었지만 Spoolman이 오프라인 상태이므로 가격, 위치, 로트 번호 및 메모는 저장되지 않았습니다.'
   Saved, but {} could not be cleared and still shows this spool.: '저장되었지만 {}을(를) 비울 수 없어 이 스풀이 계속 표시됩니다.'
-  Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved.: '저장되었습니다. Spoolman이 오프라인 상태이므로 가격, 위치, 로트 번호 및 메모는 저장되지 않고 여기에만 남습니다.'
   Saved. The Calibration screen shows the new results.: '저장되었습니다. 보정 화면에서 새 결과를 확인할 수 있습니다.'
   Saves a camera photo after layer 2 and when each print ends, shown in print history.: '2번 레이어 완료 후와 각 출력 종료 시 카메라 사진을 저장하여 출력 기록에 표시합니다.'
   Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear.: '정전 후 출력을 재개할 수 있도록 약 1초마다 출력 위치를 저장합니다. SD 카드 사용 시 수명이 단축될 수 있습니다.'
@@ -5996,7 +5997,9 @@ translations:
   The slot chosen for this tool change has no filament at its inlet.: '이 툴 변경에 선택된 슬롯의 진입부에 필라멘트가 없습니다.'
   The speed of one fan you choose: '선택한 단일 팬의 속도'
   The spool could not be put back on {}.: '스풀을 {}(으)로 되돌릴 수 없습니다.'
+  "The spool was added, but the lane didn't take it: {}.": '스풀은 추가되었지만 레인에 적용되지 않았습니다: {}.'
   The spool's record was saved, but a different spool is here now.: '스풀 기록은 저장되었지만 지금은 다른 스풀이 있습니다.'
+  "The spool's record was saved, but not the lane: {}.": '스풀 기록은 저장되었지만 레인은 저장되지 않았습니다: {}.'
   The step didn't finish: '단계가 완료되지 않았습니다'
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: '서브넷 마스크가 올바르지 않습니다. 255.255.255.0 또는 24 형식으로 입력하세요.'
   The temperature was changed elsewhere.: '다른 곳에서 온도가 변경되었습니다.'
@@ -6056,6 +6059,7 @@ translations:
   The update failed: '업데이트 실패'
   The updater couldn't join WiFi. Try again when it's back.: '업데이터가 WiFi에 연결하지 못했습니다. WiFi가 돌아오면 다시 시도하세요.'
   The updater stopped. Try the update again.: '업데이터가 중지되었습니다. 업데이트를 다시 시도하세요.'
+  The weight was saved on the lane, but not in the spool registry.: '무게가 레인에는 저장되었지만 스풀 레지스트리에는 저장되지 않았습니다.'
   'The {0} motor was not measured: {1}.': '{0} 모터가 측정되지 않았습니다: {1}.'
   'The update stopped reporting. Its result is unknown: check the printer before using it.': '업데이트 진행 상태 보고가 중단되어 결과를 알 수 없습니다: 사용하기 전에 프린터 상태를 확인하세요.'
   The update's result is unknown: '업데이트 결과를 알 수 없음'
@@ -6425,6 +6429,7 @@ translations:
   Try Again: '다시 시도'
   Try again: '다시 시도'
   Try again in a moment.: '잠시 후 다시 시도하세요.'
+  Try again.: '다시 시도하세요.'
   Try again. If it keeps happening, reseat the accelerometer cable.: '다시 시도하세요. 증상이 계속되면 가속도계 케이블을 다시 연결하세요.'
   Try higher: '더 높은 값으로 시도'
   Try lower: '더 낮은 값으로 시도'
@@ -7133,6 +7138,7 @@ translations:
   tall: '높이'
   target {}%: '목표 {}%'
   target {}°: '목표 {}°'
+  that place is no longer there: '해당 위치가 더 이상 없습니다'
   the ACE can't store '%' in a material name: 'ACE는 재질 이름에 ''%'' 문자를 저장할 수 없습니다'
   the ACE can't store an apostrophe in a material name: 'ACE는 재질 이름에 아포스트로피('')를 저장할 수 없습니다'
   the ACE can't store control characters in a material name: 'ACE는 재질 이름에 제어 문자를 저장할 수 없습니다'
@@ -7143,6 +7149,7 @@ translations:
   the extruder: '익스트루더'
   the left belt: '왼쪽 벨트'
   the lower belt: '하단 벨트'
+  the printer changed: '프린터가 변경되었습니다'
   the printer did not confirm it: '프린터에서 확인되지 않았습니다'
   the printer refused it: '프린터가 거부했습니다'
   the right belt: '오른쪽 벨트'
@@ -7376,6 +7383,7 @@ translations:
   '{} turn': '{}바퀴'
   '{} turns': '{}바퀴'
   '{} updated': '{} 업데이트됨'
+  '{} was left without its spool.': '{}에 스풀이 없는 상태로 남았습니다.'
   '{} widgets': '위젯 {}개'
   ? '{} will switch to a slot whose filament type AND color both match the active spool and whose own port sensor reads filament present.'
   : '{}은(는) 활성 스풀과 필라멘트 종류 및 색상이 모두 일치하고 자체 포트 센서에 필라멘트가 감지되는 슬롯으로 자동 전환합니다.'

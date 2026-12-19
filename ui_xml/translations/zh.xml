@@ -306,7 +306,7 @@
   <translation tag="AFC buffer" zh="AFC 缓冲器"/>
   <translation tag="AFC failure reset complete" zh="AFC故障重置完成"/>
   <translation tag="AFC failure reset failed" zh="AFC故障重置失败"/>
-  <translation tag="AFC has no Spoolman configured" zh="AFC 未设置 Spoolman"/>
+  <translation tag="AFC has no Spoolman. Set it up in Moonraker, then restart Klipper" zh="AFC 没有 Spoolman。请在 Moonraker 中设置，然后重启 Klipper"/>
   <translation tag="AFC has no tip forming routine set (form_tip_cmd)" zh="AFC 未设置尖端成型程序 (form_tip_cmd)"/>
   <translation tag="AFC has no tip forming section in its config" zh="AFC 配置中没有尖端成型部分"/>
   <translation tag="AFC recovery complete" zh="AFC恢复完成"/>
@@ -1429,7 +1429,6 @@
   <translation tag="Couldn&apos;t add the spool." zh="无法添加料盘。"/>
   <translation tag="Couldn&apos;t add the spool. Nothing changed on this printer." zh="无法添加料盘。此打印机未发生任何更改。"/>
   <translation tag="Couldn&apos;t archive the spool" zh="无法归档料盘"/>
-  <translation tag="Couldn&apos;t archive the spool in Spoolman" zh="无法在 Spoolman 中归档料盘"/>
   <translation tag="Couldn&apos;t assign the tool" zh="无法分配工具"/>
   <translation tag="Couldn&apos;t clear the printer&apos;s gate map" zh="无法清空打印机的通道映射"/>
   <translation tag="Couldn&apos;t load spools — tap to retry" zh="无法加载料盘 — 点按重试"/>
@@ -1874,7 +1873,6 @@
   <translation tag="External Filament" zh="外部耗材"/>
   <translation tag="External Spool" zh="外部料盘"/>
   <translation tag="External spool cleared" zh="外部料盘已清除"/>
-  <translation tag="External spool updated" zh="外部料盘已更新"/>
   <translation tag="Extr." zh="挤出"/>
   <translation tag="Extra distance to move once sensors clear" zh="传感器解除后额外移动的距离"/>
   <translation tag="Extra prime to compensate ooze" zh="额外挤出以补偿溢料"/>
@@ -3586,6 +3584,7 @@
   <translation tag="Not a tool" zh="不是工具"/>
   <translation tag="Not a tool: tool changes and per-tool filament won&apos;t include this extruder" zh="不是工具：换工具和按工具的耗材将不包括此挤出机"/>
   <translation tag="Not added" zh="未添加"/>
+  <translation tag="Not all of it was saved: {}" zh="部分内容未保存：{}"/>
   <translation tag="Not available here. Update from a terminal." zh="此处不可用。请通过终端更新。"/>
   <translation tag="Not available now" zh="当前不可用"/>
   <translation tag="Not calibrated" zh="未校准"/>
@@ -3614,7 +3613,8 @@
   <translation tag="Not run" zh="未运行"/>
   <translation tag="Not saved: a different spool is here now." zh="未保存：此处现在是另一个料盘。"/>
   <translation tag="Not saved: the printer changed." zh="未保存：打印机已更改。"/>
-  <translation tag="Not saved: {}. Try again." zh="未保存：{}。请重试。"/>
+  <translation tag="Not saved: {} is still saving. Try again." zh="未保存：{} 仍在保存。请重试。"/>
+  <translation tag="Not saved: {}." zh="未保存：{}。"/>
   <translation tag="Not set" zh="未设置"/>
   <translation tag="Not set (limited)" zh="未设置（受限）"/>
   <translation tag="Not set up for this printer model yet." zh="尚未为此打印机型号配置。"/>
@@ -4731,6 +4731,8 @@
   <translation tag="Saved for the mounted head; other heads keep their own" zh="已为当前安装的工具头保存；其他工具头保留各自的值"/>
   <translation tag="Saved for {}. Every {} print starts with it." zh="已为 {} 保存。每次 {} 打印都以此开始。"/>
   <translation tag="Saved offset" zh="已保存偏移"/>
+  <translation tag="Saved on this printer only. Spoolman is offline, so price, location, lot and notes stay here unsaved." zh="仅保存在此打印机上。Spoolman 离线，因此价格、位置、批次和备注仍留在此处，尚未保存。"/>
+  <translation tag="Saved on this printer only: Spoolman is offline." zh="仅保存在此打印机上：Spoolman 离线。"/>
   <translation tag="Saved to Spoolman, but the spool&apos;s price, location, lot and notes didn&apos;t save." zh="已保存到 Spoolman，但料盘的价格、位置、批次和备注未保存。"/>
   <translation tag="Saved to crash_report.txt (QR not available)" zh="已保存到 crash_report.txt（二维码不可用）"/>
   <translation tag="Saved to printer configuration." zh="已保存到打印机配置。"/>
@@ -4742,7 +4744,6 @@
   <translation tag="Saved {} mm, {} mm after Save" zh="已保存 {} mm，保存后 {} mm"/>
   <translation tag="Saved, but Spoolman is offline, so price, location, lot and notes weren&apos;t." zh="已保存，但 Spoolman 离线，因此价格、位置、批次和备注未保存。"/>
   <translation tag="Saved, but {} could not be cleared and still shows this spool." zh="已保存，但无法清除 {}，它仍显示此料盘。"/>
-  <translation tag="Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved." zh="已保存。Spoolman 离线，因此价格、位置、批次和备注暂留在此处，尚未保存。"/>
   <translation tag="Saved. The Calibration screen shows the new results." zh="已保存。校准界面会显示新的结果。"/>
   <translation tag="Saves a camera photo after layer 2 and when each print ends, shown in print history." zh="在第 2 层之后和每次打印结束时保存一张摄像头照片，显示在打印历史中。"/>
   <translation tag="Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear." zh="大约每秒保存一次打印位置，以便断电后可以恢复打印。在 SD 卡上这会增加磨损。"/>
@@ -5838,7 +5839,9 @@
   <translation tag="The slot chosen for this tool change has no filament at its inlet." zh="此次换料选择的槽位入口处没有耗材。"/>
   <translation tag="The speed of one fan you choose" zh="所选风扇的转速"/>
   <translation tag="The spool could not be put back on {}." zh="无法将料盘放回 {}。"/>
+  <translation tag="The spool was added, but the lane didn&apos;t take it: {}." zh="料盘已添加，但耗材通道未接受它：{}。"/>
   <translation tag="The spool&apos;s record was saved, but a different spool is here now." zh="料盘记录已保存，但此处现在是另一个料盘。"/>
+  <translation tag="The spool&apos;s record was saved, but not the lane: {}." zh="料盘记录已保存，但耗材通道未保存：{}。"/>
   <translation tag="The step didn&apos;t finish" zh="该步骤未完成"/>
   <translation tag="The subnet mask is not valid. Use a form such as 255.255.255.0 or 24." zh="子网掩码无效。请使用 255.255.255.0 或 24 这样的格式。"/>
   <translation tag="The temperature was changed elsewhere." zh="温度已在其他位置更改。"/>
@@ -5891,6 +5894,7 @@
   <translation tag="The update&apos;s result is unknown" zh="更新结果未知"/>
   <translation tag="The updater couldn&apos;t join WiFi. Try again when it&apos;s back." zh="更新程序无法连接 WiFi。WiFi 恢复后请重试。"/>
   <translation tag="The updater stopped. Try the update again." zh="更新程序已停止。请重新尝试更新。"/>
+  <translation tag="The weight was saved on the lane, but not in the spool registry." zh="重量已保存到耗材通道，但未保存到料盘注册表。"/>
   <translation tag="The {0} motor was not measured: {1}." zh="{0} 电机未测量：{1}。"/>
   <translation tag="The {1} accelerometer did not answer with its expected ID. It is most likely unplugged, its cable is damaged, or its SPI pins are wrong." zh="{1} 加速度计未返回预期的 ID。很可能是未插好、线缆损坏，或 SPI 引脚错误。"/>
   <translation tag="The {1} macro stopped with this message." zh="宏 {1} 已停止，并给出了此消息。"/>
@@ -6214,6 +6218,7 @@
   <translation tag="Try adjusting your search or filters" zh="尝试调整搜索或筛选条件"/>
   <translation tag="Try again" zh="重试"/>
   <translation tag="Try again in a moment." zh="请稍后再试。"/>
+  <translation tag="Try again." zh="请重试。"/>
   <translation tag="Try again. If it keeps happening, reseat the accelerometer cable." zh="请重试。如果反复出现，请重新插好加速度计线缆。"/>
   <translation tag="Try higher" zh="试试更高"/>
   <translation tag="Try lower" zh="试试更低"/>
@@ -6927,6 +6932,7 @@
   <translation tag="tall" zh="高"/>
   <translation tag="target {}%" zh="目标 {}%"/>
   <translation tag="target {}°" zh="目标 {}°"/>
+  <translation tag="that place is no longer there" zh="该位置已不存在"/>
   <translation tag="the ACE can&apos;t store &apos;%&apos; in a material name" zh="ACE 无法在材料名称中保存“%”"/>
   <translation tag="the ACE can&apos;t store an apostrophe in a material name" zh="ACE 无法在材料名称中保存 &apos; 字符"/>
   <translation tag="the ACE can&apos;t store control characters in a material name" zh="ACE 无法在材料名称中保存控制字符"/>
@@ -6937,6 +6943,7 @@
   <translation tag="the extruder" zh="挤出机"/>
   <translation tag="the left belt" zh="左皮带"/>
   <translation tag="the lower belt" zh="下皮带"/>
+  <translation tag="the printer changed" zh="打印机已更改"/>
   <translation tag="the printer did not confirm it" zh="打印机未确认"/>
   <translation tag="the printer refused it" zh="打印机拒绝了"/>
   <translation tag="the right belt" zh="右皮带"/>
@@ -7167,6 +7174,7 @@
   <translation tag="{} turn" zh="{} 圈"/>
   <translation tag="{} turns" zh="{} 圈"/>
   <translation tag="{} updated" zh="{} 已更新"/>
+  <translation tag="{} was left without its spool." zh="{} 现在没有料盘。"/>
   <translation tag="{} widgets" zh="{} 个小组件"/>
   <translation tag="{} width sensor" zh="{} 宽度传感器"/>
   <translation tag="{} will switch to a slot whose filament type AND color both match the active spool and whose own port sensor reads filament present." zh="{} 将切换到耗材类型与颜色都与当前料盘一致、且其端口传感器检测到有耗材的槽位。"/>

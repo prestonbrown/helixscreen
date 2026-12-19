@@ -336,6 +336,7 @@ translations:
   AFC buffer: AFC-buffer
   AFC failure reset complete: AFC-storing gereset
   AFC failure reset failed: AFC-storing resetten mislukt
+  AFC has no Spoolman. Set it up in Moonraker, then restart Klipper: 'AFC heeft geen Spoolman. Stel het in Moonraker in en herstart Klipper'
   AFC has no tip forming routine set (form_tip_cmd): AFC heeft geen tipvormroutine ingesteld (form_tip_cmd)
   AFC has no tip forming section in its config: AFC heeft geen tipvormsectie in de configuratie
   AFC recovery complete: AFC-herstel voltooid
@@ -1529,7 +1530,6 @@ translations:
   "Couldn't add the spool.": "Kon de spoel niet toevoegen."
   "Couldn't add the spool. Nothing changed on this printer.": "Kon de spoel niet toevoegen. Er is niets veranderd op deze printer."
   "Couldn't archive the spool": "Kon de spoel niet archiveren"
-  Couldn't archive the spool in Spoolman: Kon de spoel niet archiveren in Spoolman
   Couldn't assign the tool: Kon de tool niet toewijzen
   Couldn't clear the printer's gate map: Kon de gate-map van de printer niet wissen
   Couldn't load spools — tap to retry: Kon spoelen niet laden — tik om opnieuw te proberen
@@ -1972,7 +1972,6 @@ translations:
   External Filament: Extern filament
   External Spool: Externe spoel
   External spool cleared: Externe spoel gewist
-  External spool updated: Externe spoel bijgewerkt
   Extr.: Extr.
   Extra distance to move once sensors clear: Extra afstand nadat de sensoren vrij zijn
   Extra prime to compensate ooze: Extra primen om lekken te compenseren
@@ -3804,6 +3803,7 @@ translations:
   Not a tool: Geen tool
   'Not a tool: tool changes and per-tool filament won''t include this extruder': 'Geen tool: toolwissels en filament per tool gelden niet voor deze extruder'
   Not added: Niet toegevoegd
+  'Not all of it was saved: {}': 'Niet alles is opgeslagen: {}'
   Not available here. Update from a terminal.: Hier niet beschikbaar. Werk bij via een terminal.
   Not available now: Nu niet beschikbaar
   Not calibrated: Niet gekalibreerd
@@ -3834,7 +3834,8 @@ translations:
   Not run: Niet uitgevoerd
   'Not saved: a different spool is here now.': 'Niet opgeslagen: er zit hier nu een andere spoel.'
   'Not saved: the printer changed.': 'Niet opgeslagen: de printer is gewijzigd.'
-  'Not saved: {}. Try again.': 'Niet opgeslagen: {}. Probeer opnieuw.'
+  'Not saved: {} is still saving. Try again.': 'Niet opgeslagen: {} is nog aan het opslaan. Probeer opnieuw.'
+  'Not saved: {}.': 'Niet opgeslagen: {}.'
   Not set: Niet ingesteld
   'Not undone: the lane changed since that save.': 'Niet ongedaan gemaakt: de baan is gewijzigd sinds die opslag.'
   'Not undone: the printer changed since that save.': 'Niet ongedaan gemaakt: de printer is gewijzigd sinds die opslag.'
@@ -3989,7 +3990,6 @@ translations:
   OpenAMS manages this spool's link: OpenAMS beheert de koppeling van deze spoel
   This filament system has no tip forming to tune: Dit filamentsysteem heeft geen tipvorming om af te stellen
   This filament system keeps its own spool records: Dit filamentsysteem houdt zijn eigen spoelgegevens bij
-  AFC has no Spoolman configured: AFC heeft geen Spoolman geconfigureerd
   Opened: Geopend
   Operation: Bewerking
   Operation already in progress: Bewerking al bezig
@@ -4980,6 +4980,8 @@ translations:
   Saved {} mm, {} mm after Save: '{} mm opgeslagen, {} mm na Opslaan'
   Saved for {}. Every {} print starts with it.: Opgeslagen voor {}. Elke {}-print begint ermee.
   Saved offset: Opgeslagen offset
+  Saved on this printer only. Spoolman is offline, so price, location, lot and notes stay here unsaved.: 'Alleen op deze printer opgeslagen. Spoolman is offline, dus prijs, locatie, lot en notities blijven hier niet-opgeslagen staan.'
+  'Saved on this printer only: Spoolman is offline.': 'Alleen op deze printer opgeslagen: Spoolman is offline.'
   Saved to Spoolman, but the spool's price, location, lot and notes didn't save.: Opgeslagen in Spoolman, maar prijs, locatie, lot en notities van de spoel zijn niet opgeslagen.
   Saved to crash_report.txt (QR not available): Opgeslagen in crash_report.txt (QR niet beschikbaar)
   Saved to printer configuration.: Opgeslagen in printerconfiguratie.
@@ -4988,7 +4990,6 @@ translations:
   Saved values, and whether to ask before running: Opgeslagen waarden, en of er gevraagd wordt voor het uitvoeren
   Saved, but Spoolman is offline, so price, location, lot and notes weren't.: 'Opgeslagen, maar Spoolman is offline, dus prijs, locatie, lot en notities niet.'
   Saved, but {} could not be cleared and still shows this spool.: 'Opgeslagen, maar {} kon niet worden gewist en toont deze spoel nog.'
-  Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved.: Opgeslagen. Spoolman is offline, dus prijs, locatie, lot en notities blijven hier onopgeslagen.
   Saved. The Calibration screen shows the new results.: Opgeslagen. Het kalibratiescherm toont de nieuwe resultaten.
   Saves a camera photo after layer 2 and when each print ends, shown in print history.: Slaat na laag 2 en aan het eind van elke print een camerafoto op, te zien in de printgeschiedenis.
   Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear.: Slaat de printpositie ongeveer eens per seconde op zodat een print na een stroomstoring kan hervatten. Op een SD-kaart geeft dit extra slijtage.
@@ -6123,7 +6124,9 @@ translations:
   The slot chosen for this tool change has no filament at its inlet.: Het slot dat voor deze toolwissel is gekozen heeft geen filament bij de inlaat.
   The speed of one fan you choose: Het toerental van één gekozen ventilator
   The spool could not be put back on {}.: 'De spoel kon niet worden teruggezet op {}.'
+  "The spool was added, but the lane didn't take it: {}.": 'De spoel is toegevoegd, maar de baan nam hem niet over: {}.'
   The spool's record was saved, but a different spool is here now.: 'De gegevens van de spoel zijn opgeslagen, maar er zit hier nu een andere spoel.'
+  "The spool's record was saved, but not the lane: {}.": 'De gegevens van de spoel zijn opgeslagen, maar de baan niet: {}.'
   The step didn't finish: De stap is niet voltooid
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: Het subnetmasker is ongeldig. Gebruik een vorm als 255.255.255.0 of 24.
   The temperature was changed elsewhere.: De temperatuur is elders gewijzigd.
@@ -6183,6 +6186,7 @@ translations:
   The update failed: De update is mislukt
   The updater couldn't join WiFi. Try again when it's back.: 'De updater kon geen verbinding maken met WiFi. Probeer het opnieuw zodra het terug is.'
   The updater stopped. Try the update again.: 'De updater is gestopt. Probeer de update opnieuw.'
+  The weight was saved on the lane, but not in the spool registry.: 'Het gewicht is op de baan opgeslagen, maar niet in het spoelenregister.'
   'The {0} motor was not measured: {1}.': 'De {0}-motor is niet gemeten: {1}.'
   'The update stopped reporting. Its result is unknown: check the printer before using it.': 'De update meldt niets meer. Het resultaat is onbekend: controleer de printer voordat je hem gebruikt.'
   The update's result is unknown: Het resultaat van de update is onbekend
@@ -6576,6 +6580,7 @@ translations:
   Try Again: Opnieuw proberen
   Try again: Opnieuw proberen
   Try again in a moment.: Probeer het zo opnieuw.
+  Try again.: 'Probeer opnieuw.'
   Try again. If it keeps happening, reseat the accelerometer cable.: Probeer opnieuw. Blijft het gebeuren, plaats de accelerometerkabel dan opnieuw.
   Try higher: Probeer hoger
   Try lower: Probeer lager
@@ -7292,6 +7297,7 @@ translations:
   tall: hoog
   target {}%: doel {}%
   target {}°: doel {}°
+  that place is no longer there: 'die plek bestaat niet meer'
   the ACE can't store '%' in a material name: de ACE kan geen '%' in een materiaalnaam opslaan
   the ACE can't store an apostrophe in a material name: de ACE kan geen apostrof in een materiaalnaam opslaan
   the ACE can't store control characters in a material name: de ACE kan geen stuurtekens in een materiaalnaam opslaan
@@ -7302,6 +7308,7 @@ translations:
   the extruder: de extruder
   the left belt: de linkerriem
   the lower belt: de onderste riem
+  the printer changed: 'de printer is gewijzigd'
   the printer did not confirm it: de printer heeft het niet bevestigd
   the printer refused it: de printer heeft het geweigerd
   the right belt: de rechterriem
@@ -7535,6 +7542,7 @@ translations:
   '{} turn': '{} slag'
   '{} turns': '{} slagen'
   '{} updated': '{} bijgewerkt'
+  '{} was left without its spool.': '{} bleef achter zonder spoel.'
   '{} widgets': '{} widgets'
   ? '{} will switch to a slot whose filament type AND color both match the active spool and whose own port sensor reads filament present.'
   : '{} wisselt naar een slot waarvan filamenttype ÉN kleur allebei overeenkomen met de actieve spoel en waarvan de eigen poortsensor filament detecteert.'

@@ -306,7 +306,7 @@
   <translation tag="AFC buffer" en="AFC buffer"/>
   <translation tag="AFC failure reset complete" en="AFC failure reset complete"/>
   <translation tag="AFC failure reset failed" en="AFC failure reset failed"/>
-  <translation tag="AFC has no Spoolman configured" en="AFC has no Spoolman configured"/>
+  <translation tag="AFC has no Spoolman. Set it up in Moonraker, then restart Klipper" en="AFC has no Spoolman. Set it up in Moonraker, then restart Klipper"/>
   <translation tag="AFC has no tip forming routine set (form_tip_cmd)" en="AFC has no tip forming routine set (form_tip_cmd)"/>
   <translation tag="AFC has no tip forming section in its config" en="AFC has no tip forming section in its config"/>
   <translation tag="AFC recovery complete" en="AFC recovery complete"/>
@@ -1429,7 +1429,6 @@
   <translation tag="Couldn&apos;t add the spool." en="Couldn&apos;t add the spool."/>
   <translation tag="Couldn&apos;t add the spool. Nothing changed on this printer." en="Couldn&apos;t add the spool. Nothing changed on this printer."/>
   <translation tag="Couldn&apos;t archive the spool" en="Couldn&apos;t archive the spool"/>
-  <translation tag="Couldn&apos;t archive the spool in Spoolman" en="Couldn&apos;t archive the spool in Spoolman"/>
   <translation tag="Couldn&apos;t assign the tool" en="Couldn&apos;t assign the tool"/>
   <translation tag="Couldn&apos;t clear the printer&apos;s gate map" en="Couldn&apos;t clear the printer&apos;s gate map"/>
   <translation tag="Couldn&apos;t load spools — tap to retry" en="Couldn&apos;t load spools — tap to retry"/>
@@ -1874,7 +1873,6 @@
   <translation tag="External Filament" en="External Filament"/>
   <translation tag="External Spool" en="External Spool"/>
   <translation tag="External spool cleared" en="External spool cleared"/>
-  <translation tag="External spool updated" en="External spool updated"/>
   <translation tag="Extr." en="Extr."/>
   <translation tag="Extra distance to move once sensors clear" en="Extra distance to move once sensors clear"/>
   <translation tag="Extra prime to compensate ooze" en="Extra prime to compensate ooze"/>
@@ -3586,6 +3584,7 @@
   <translation tag="Not a tool" en="Not a tool"/>
   <translation tag="Not a tool: tool changes and per-tool filament won&apos;t include this extruder" en="Not a tool: tool changes and per-tool filament won&apos;t include this extruder"/>
   <translation tag="Not added" en="Not added"/>
+  <translation tag="Not all of it was saved: {}" en="Not all of it was saved: {}"/>
   <translation tag="Not available here. Update from a terminal." en="Not available here. Update from a terminal."/>
   <translation tag="Not available now" en="Not available now"/>
   <translation tag="Not calibrated" en="Not calibrated"/>
@@ -3614,7 +3613,8 @@
   <translation tag="Not run" en="Not run"/>
   <translation tag="Not saved: a different spool is here now." en="Not saved: a different spool is here now."/>
   <translation tag="Not saved: the printer changed." en="Not saved: the printer changed."/>
-  <translation tag="Not saved: {}. Try again." en="Not saved: {}. Try again."/>
+  <translation tag="Not saved: {} is still saving. Try again." en="Not saved: {} is still saving. Try again."/>
+  <translation tag="Not saved: {}." en="Not saved: {}."/>
   <translation tag="Not set" en="Not set"/>
   <translation tag="Not set (limited)" en="Not set (limited)"/>
   <translation tag="Not set up for this printer model yet." en="Not set up for this printer model yet."/>
@@ -4731,6 +4731,8 @@
   <translation tag="Saved for the mounted head; other heads keep their own" en="Saved for the mounted head; other heads keep their own"/>
   <translation tag="Saved for {}. Every {} print starts with it." en="Saved for {}. Every {} print starts with it."/>
   <translation tag="Saved offset" en="Saved offset"/>
+  <translation tag="Saved on this printer only. Spoolman is offline, so price, location, lot and notes stay here unsaved." en="Saved on this printer only. Spoolman is offline, so price, location, lot and notes stay here unsaved."/>
+  <translation tag="Saved on this printer only: Spoolman is offline." en="Saved on this printer only: Spoolman is offline."/>
   <translation tag="Saved to Spoolman, but the spool&apos;s price, location, lot and notes didn&apos;t save." en="Saved to Spoolman, but the spool&apos;s price, location, lot and notes didn&apos;t save."/>
   <translation tag="Saved to crash_report.txt (QR not available)" en="Saved to crash_report.txt (QR not available)"/>
   <translation tag="Saved to printer configuration." en="Saved to printer configuration."/>
@@ -4742,7 +4744,6 @@
   <translation tag="Saved {} mm, {} mm after Save" en="Saved {} mm, {} mm after Save"/>
   <translation tag="Saved, but Spoolman is offline, so price, location, lot and notes weren&apos;t." en="Saved, but Spoolman is offline, so price, location, lot and notes weren&apos;t."/>
   <translation tag="Saved, but {} could not be cleared and still shows this spool." en="Saved, but {} could not be cleared and still shows this spool."/>
-  <translation tag="Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved." en="Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved."/>
   <translation tag="Saved. The Calibration screen shows the new results." en="Saved. The Calibration screen shows the new results."/>
   <translation tag="Saves a camera photo after layer 2 and when each print ends, shown in print history." en="Saves a camera photo after layer 2 and when each print ends, shown in print history."/>
   <translation tag="Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear." en="Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear."/>
@@ -5838,7 +5839,9 @@
   <translation tag="The slot chosen for this tool change has no filament at its inlet." en="The slot chosen for this tool change has no filament at its inlet."/>
   <translation tag="The speed of one fan you choose" en="The speed of one fan you choose"/>
   <translation tag="The spool could not be put back on {}." en="The spool could not be put back on {}."/>
+  <translation tag="The spool was added, but the lane didn&apos;t take it: {}." en="The spool was added, but the lane didn&apos;t take it: {}."/>
   <translation tag="The spool&apos;s record was saved, but a different spool is here now." en="The spool&apos;s record was saved, but a different spool is here now."/>
+  <translation tag="The spool&apos;s record was saved, but not the lane: {}." en="The spool&apos;s record was saved, but not the lane: {}."/>
   <translation tag="The step didn&apos;t finish" en="The step didn&apos;t finish"/>
   <translation tag="The subnet mask is not valid. Use a form such as 255.255.255.0 or 24." en="The subnet mask is not valid. Use a form such as 255.255.255.0 or 24."/>
   <translation tag="The temperature was changed elsewhere." en="The temperature was changed elsewhere."/>
@@ -5891,6 +5894,7 @@
   <translation tag="The update&apos;s result is unknown" en="The update&apos;s result is unknown"/>
   <translation tag="The updater couldn&apos;t join WiFi. Try again when it&apos;s back." en="The updater couldn&apos;t join WiFi. Try again when it&apos;s back."/>
   <translation tag="The updater stopped. Try the update again." en="The updater stopped. Try the update again."/>
+  <translation tag="The weight was saved on the lane, but not in the spool registry." en="The weight was saved on the lane, but not in the spool registry."/>
   <translation tag="The {0} motor was not measured: {1}." en="The {0} motor was not measured: {1}."/>
   <translation tag="The {1} accelerometer did not answer with its expected ID. It is most likely unplugged, its cable is damaged, or its SPI pins are wrong." en="The {1} accelerometer did not answer with its expected ID. It is most likely unplugged, its cable is damaged, or its SPI pins are wrong."/>
   <translation tag="The {1} macro stopped with this message." en="The {1} macro stopped with this message."/>
@@ -6214,6 +6218,7 @@
   <translation tag="Try adjusting your search or filters" en="Try adjusting your search or filters"/>
   <translation tag="Try again" en="Try again"/>
   <translation tag="Try again in a moment." en="Try again in a moment."/>
+  <translation tag="Try again." en="Try again."/>
   <translation tag="Try again. If it keeps happening, reseat the accelerometer cable." en="Try again. If it keeps happening, reseat the accelerometer cable."/>
   <translation tag="Try higher" en="Try higher"/>
   <translation tag="Try lower" en="Try lower"/>
@@ -6927,6 +6932,7 @@
   <translation tag="tall" en="tall"/>
   <translation tag="target {}%" en="target {}%"/>
   <translation tag="target {}°" en="target {}°"/>
+  <translation tag="that place is no longer there" en="that place is no longer there"/>
   <translation tag="the ACE can&apos;t store &apos;%&apos; in a material name" en="the ACE can&apos;t store &apos;%&apos; in a material name"/>
   <translation tag="the ACE can&apos;t store an apostrophe in a material name" en="the ACE can&apos;t store an apostrophe in a material name"/>
   <translation tag="the ACE can&apos;t store control characters in a material name" en="the ACE can&apos;t store control characters in a material name"/>
@@ -6937,6 +6943,7 @@
   <translation tag="the extruder" en="the extruder"/>
   <translation tag="the left belt" en="the left belt"/>
   <translation tag="the lower belt" en="the lower belt"/>
+  <translation tag="the printer changed" en="the printer changed"/>
   <translation tag="the printer did not confirm it" en="the printer did not confirm it"/>
   <translation tag="the printer refused it" en="the printer refused it"/>
   <translation tag="the right belt" en="the right belt"/>
@@ -7167,6 +7174,7 @@
   <translation tag="{} turn" en="{} turn"/>
   <translation tag="{} turns" en="{} turns"/>
   <translation tag="{} updated" en="{} updated"/>
+  <translation tag="{} was left without its spool." en="{} was left without its spool."/>
   <translation tag="{} widgets" en="{} widgets"/>
   <translation tag="{} width sensor" en="{} width sensor"/>
   <translation tag="{} will switch to a slot whose filament type AND color both match the active spool and whose own port sensor reads filament present." en="{} will switch to a slot whose filament type AND color both match the active spool and whose own port sensor reads filament present."/>

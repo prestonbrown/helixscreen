@@ -17,6 +17,7 @@
 #include "../test_helpers/print_state_test_drivers.h"
 #include "../test_helpers/scoped_moonraker_client.h"
 #include "../test_helpers/sound_manager_test_access.h"
+#include "../test_helpers/toast_log.h"
 #include "ams_backend_afc.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
@@ -38,6 +39,7 @@
 #include "printer_state.h"
 #include "printer_temperature_state.h"
 #include "sound_manager.h"
+#include "spool_save_queue.h"
 #include "spool_source_registry.h"
 #include "spool_tag_service.h"
 
@@ -145,6 +147,28 @@ TEST_CASE_METHOD(RetargetFixture, "Retarget: the old printer's spool source goes
     REQUIRE(helix::retarget_printer_connection());
     CHECK(helix::registry_spool_source() == nullptr);
     helix::spool_tags::detach_printer();
+}
+
+TEST_CASE_METHOD(RetargetFixture, "Retarget: a spool change still on its way ends, and says so",
+                 "[multi-printer][retarget][live_save]") {
+    MoonrakerAPI api{*client_, get_printer_state()};
+    const helix::test::ToastLog toasts;
+    helix::ui::SpoolChange change;
+    change.slot_index = 0;
+    change.lane_label = "Gate 1";
+    change.backend_generation = helix::AmsState::instance().backend_generation();
+    change.api = &api;
+    change.seen = change.base = change.wanted =
+        helix::AmsState::instance().get_backend()->get_slot_info(0);
+    change.details_patch["location"] = "Shelf B"; // the fake client never answers it
+    auto& queue = helix::ui::SpoolSaveQueue::instance();
+    queue.submit(change);
+    REQUIRE(queue.busy(0));
+
+    REQUIRE(helix::retarget_printer_connection());
+    CHECK_FALSE(queue.busy(0));
+    REQUIRE(toasts.shown.size() == 1);
+    CHECK(toasts.shown[0].message == "Gate 1: Not saved: the printer changed.");
 }
 
 TEST_CASE_METHOD(RetargetFixture, "Retarget: a transport that cannot start reports failure",

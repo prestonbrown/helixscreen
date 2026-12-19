@@ -9,6 +9,8 @@
 #include "../test_helpers/afc_test_access.h"
 #include "../test_helpers/gcode_recording_api.h"
 #include "../test_helpers/mock_client_subclass.h"
+#include "../test_helpers/notice_capture.h"
+#include "../test_helpers/toast_log.h"
 #include "../test_helpers/toolchanger_test_access.h"
 #include "../ui_test_utils.h"
 #include "ams_backend_afc.h"
@@ -22,6 +24,7 @@
 #include "moonraker_client_mock.h"
 #include "printer_capabilities_state.h"
 #include "printer_state.h"
+#include "spool_save_queue.h"
 #include "spool_source_registry.h"
 #include "spool_tag_controller.h"
 #include "spool_tag_service.h"
@@ -843,6 +846,7 @@ class FailingClient : public helix::testing::MockClientSubclass {
     using MockClientSubclass::MockClientSubclass;
     using MoonrakerClientMock::send_jsonrpc;
     std::string failing;
+    std::string forgetting; ///< does what it is asked, and its answer never arrives
 
     helix::RequestId send_jsonrpc(
         const std::string& method, const json& params, helix::SharedCallback<void(const json&)> ok,
@@ -854,6 +858,10 @@ class FailingClient : public helix::testing::MockClientSubclass {
             err.message = "connection lost";
             fail(err);
             return helix::RequestId{};
+        }
+        if (!forgetting.empty() && method.find(forgetting) != std::string::npos) {
+            const auto lost = fail;
+            ok = [lost](const json&) { lost(MoonrakerError::unknown("timed out")); };
         }
         return MoonrakerClientMock::send_jsonrpc(method, params, std::move(ok), std::move(fail),
                                                  timeout_ms, silent, intent);
@@ -1013,6 +1021,88 @@ TEST_CASE_METHOD(SessionRig,
         CHECK(removed);
         CHECK(helix::registry_spool_source()->held().find(id) == nullptr);
     }
+}
+
+TEST_CASE_METHOD(SessionRig, "a registry request still out when its session ends fails, once",
+                 "[spool_tags][local_spools][live_save]") {
+    const std::shared_ptr<RegistrySpoolSource> source = helix::registry_spool_source();
+    const SpoolInfo held = source->held().spools().begin()->second.info;
+    SpoolInfo edited = held;
+    edited.remaining_weight_g = held.remaining_weight_g - 50.0;
+    int saved = 0;
+    int failed = 0;
+    const std::string method = "printer.lanetag_klipper.spool_set";
+    client.defer_next(method);
+    source->edit(held, edited, [&] { ++saved; }, [&](const std::string&) { ++failed; });
+    settle();
+    REQUIRE(failed == 0);
+
+    SECTION("the printer is discovered again") {
+        st::attach_printer(api);
+    }
+    SECTION("another printer") {
+        st::detach_printer();
+    }
+    CHECK(failed == 1);
+    client.fire_deferred(method);
+    settle();
+    CHECK(saved == 0);
+    CHECK(failed == 1);
+}
+
+TEST_CASE_METHOD(SessionRig, "a weight the registry does not take is said on screen",
+                 "[spool_tags][local_spools][live_save]") {
+    const int id = helix::registry_spool_source()->held().spools().begin()->first;
+    pick(0, id);
+    const helix::test::ScopedNoticeCapture notices;
+    client.failing = "spool_set";
+    const SlotInfo before = slot(0);
+    SlotInfo after = before;
+    after.remaining_weight_g = before.remaining_weight_g - 100.0f;
+    const bool by_user = GENERATE(true, false);
+    REQUIRE(helix::AmsState::instance()
+                .commit_slot_edit(0, before, after,
+                                  by_user ? SlotEditOrigin::User : SlotEditOrigin::Automatic)
+                .success());
+    settle();
+    CHECK(notices.all().size() == (by_user ? 1U : 0U));
+}
+
+TEST_CASE_METHOD(SessionRig,
+                 "adding again after an answer that never came makes one registry spool",
+                 "[spool_tags][local_spools][live_save]") {
+    helix::ui::SpoolChange add;
+    add.slot_index = 0;
+    add.lane_label = "T0";
+    add.backend_generation = helix::AmsState::instance().backend_generation();
+    add.api = &api;
+    add.commit = [](const SlotInfo& info) {
+        auto& ams = helix::AmsState::instance();
+        ams.commit_slot_edit(0, ams.get_backend()->get_slot_info(0), info);
+        return true;
+    };
+    add.seen = add.base = add.wanted = slot(0);
+    add.wanted.material = "ABS";
+    add.wanted.brand = "Polymaker";
+    add.wanted.color_rgb = 0x12F0A0;
+    add.wanted.total_weight_g = add.wanted.remaining_weight_g = 1000.0f;
+    add.op = helix::ui::SpoolOp::CreateRegistry;
+    const helix::test::ToastLog toasts;
+    const std::size_t before = helix::registry_spool_source()->held().spools().size();
+
+    client.forgetting = "spool_set";
+    helix::ui::SpoolSaveQueue::instance().submit(add);
+    frames();
+    REQUIRE_FALSE(helix::ui::SpoolSaveQueue::instance().busy(0));
+    REQUIRE(slot(0).local_spool_id == 0);
+    client.forgetting.clear();
+
+    helix::ui::SpoolSaveQueue::instance().submit(add);
+    frames();
+    CHECK(helix::registry_spool_source()->held().spools().size() == before + 1);
+    CHECK(slot(0).local_spool_id > 0);
+    helix::ui::SpoolSaveQueue::instance().abandon_all();
+    helix::ui::SpoolSaveQueue::instance().show_abandoned();
 }
 
 TEST_CASE_METHOD(SessionRig, "a scanned tag's spool is remembered, weight and all",

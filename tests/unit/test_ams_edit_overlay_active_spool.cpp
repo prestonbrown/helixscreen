@@ -24,6 +24,7 @@
 #include "printer_capabilities_state.h"
 #include "printer_state.h"
 #include "settings_manager.h"
+#include "spool_assigned_notice.h"
 #include "spoolman_manager.h"
 #include "spoolman_slot_saver.h"
 #include "test_helpers/scoped_printer_discovery.h"
@@ -114,22 +115,6 @@ class AmsEditOverlayTestAccess {
     /// it back as cleared, which is a logistics edit.
     void set_detail_original_location(const std::string& location) {
         overlay_.detail_original_.location = location;
-    }
-
-    /// A new spool's label print in flight, as print_new_spool_label leaves it.
-    std::shared_ptr<LabelOutcomeHold> hold_new_spool_label() {
-        overlay_.new_spool_label_ = std::make_shared<LabelOutcomeHold>();
-        return overlay_.new_spool_label_;
-    }
-    bool holds_new_spool_label() const {
-        return overlay_.new_spool_label_ != nullptr;
-    }
-    void call_show_assigned_toast(const SlotInfo& before, const SlotInfo& after, bool created,
-                                  bool undoable) {
-        overlay_.show_assigned_toast(before, after, created, undoable);
-    }
-    void call_on_dismissed() {
-        overlay_.on_dismissed();
     }
 
   private:
@@ -839,7 +824,9 @@ int add_new_spool_from_editor(OverlayCommitFixture& f, int slot) {
         AmsState::instance().commit_slot_edit(result.slot_index, pre_edit, result.slot_info);
     });
     access.call_handle_add_to_spoolman();
-    UpdateQueue::instance().drain();
+    for (int i = 0; i < 4; ++i) {
+        UpdateQueue::instance().drain();
+    }
     return committed_id;
 }
 
@@ -982,23 +969,24 @@ TEST_CASE_METHOD(OverlayCommitFixture,
 // closed without a toast still reports on its own.
 
 namespace {
-SlotInfo new_external_spool() {
-    SlotInfo after;
-    after.slot_index = -2;
-    after.spoolman_id = 153;
-    after.brand = "Generic";
-    after.material = "ASA";
-    return after;
+AssignedSpool new_external_spool() {
+    AssignedSpool spool;
+    spool.slot_index = -2;
+    spool.place = "External Filament";
+    spool.after.slot_index = -2;
+    spool.after.spoolman_id = 153;
+    spool.after.brand = "Generic";
+    spool.after.material = "ASA";
+    spool.created = true;
+    return spool;
 }
 } // namespace
 
 TEST_CASE_METHOD(LVGLTestFixture, "a label that answers within the grace rides in the one toast",
                  "[label_outcome][ams_edit_overlay]") {
-    AmsEditOverlayTestAccess access(get_ams_edit_overlay());
-    access.set_slot_index(-2);
     helix::test::ToastLog toasts;
-    auto hold = access.hold_new_spool_label();
-    access.call_show_assigned_toast(SlotInfo{}, new_external_spool(), true, false);
+    auto hold = std::make_shared<LabelOutcomeHold>();
+    show_assigned_toast(new_external_spool(), hold);
     CHECK(toasts.shown.empty());
 
     hold->settle(true, "");
@@ -1010,11 +998,9 @@ TEST_CASE_METHOD(LVGLTestFixture, "a label that answers within the grace rides i
 
 TEST_CASE_METHOD(LVGLTestFixture, "a slow label printer does not hold back the save's toast",
                  "[label_outcome][ams_edit_overlay]") {
-    AmsEditOverlayTestAccess access(get_ams_edit_overlay());
-    access.set_slot_index(-2);
     helix::test::ToastLog toasts;
-    auto hold = access.hold_new_spool_label();
-    access.call_show_assigned_toast(SlotInfo{}, new_external_spool(), true, false);
+    auto hold = std::make_shared<LabelOutcomeHold>();
+    show_assigned_toast(new_external_spool(), hold);
 
     process_lvgl(2000);
     REQUIRE(toasts.shown.size() == 1);
@@ -1027,16 +1013,12 @@ TEST_CASE_METHOD(LVGLTestFixture, "a slow label printer does not hold back the s
     CHECK(toasts.shown[1].message != toasts.shown[0].message);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "a label whose editor closed without a toast reports on its own",
+TEST_CASE_METHOD(LVGLTestFixture, "a label no toast carries reports on its own",
                  "[label_outcome][ams_edit_overlay]") {
-    AmsEditOverlayTestAccess access(get_ams_edit_overlay());
     helix::test::ToastLog toasts;
-    auto hold = access.hold_new_spool_label();
-    access.set_completion_callback([](const auto&) {});
-    access.call_on_dismissed();
-    // Nothing is left for the next editor session to report late.
-    CHECK_FALSE(access.holds_new_spool_label());
-
+    auto hold = std::make_shared<LabelOutcomeHold>();
+    report_label_alone(hold);
+    CHECK(toasts.shown.empty());
     hold->settle(true, "");
     REQUIRE(toasts.shown.size() == 1);
     CHECK_FALSE(toasts.shown[0].message.empty());
@@ -1063,7 +1045,10 @@ TEST_CASE_METHOD(OverlayCommitFixture,
     AmsEditOverlay::SpoolTarget target;
     target.label = "Chamber A · Left";
     target.read = [&place]() { return place; };
-    target.commit = [&place](const SlotInfo& spool) { place = spool; };
+    target.commit = [&place](const SlotInfo& spool) {
+        place = spool;
+        return true;
+    };
 
     AmsEditOverlay overlay;
     AmsEditOverlayTestAccess access(overlay);
@@ -1073,11 +1058,6 @@ TEST_CASE_METHOD(OverlayCommitFixture,
     access.set_api(&api);
     access.set_slot_index(AmsEditOverlay::kSpoolTargetSlot);
     access.set_target(target);
-    access.set_completion_callback([&target](const AmsEditOverlay::EditResult& result) {
-        if (result.saved) {
-            target.commit(result.slot_info);
-        }
-    });
     access.call_handle_link_to_spoolman();
     UpdateQueue::instance().drain_until_empty();
 

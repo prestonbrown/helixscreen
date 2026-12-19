@@ -403,7 +403,7 @@ AmsEditOverlay::SpoolTarget DryerSpoolPlaces::editor_target(int place,
     auto replaced = std::make_shared<std::optional<standalone_dryer::SpoolPosition>>();
     target.commit = [this, tok, place, dryer, replaced](const SlotInfo& spool) {
         if (tok.expired() || dryer != dryer_id_ || place >= static_cast<int>(positions_.size())) {
-            return;
+            return false;
         }
         *replaced = positions_[static_cast<size_t>(place)];
         standalone_dryer::SpoolPosition p;
@@ -412,6 +412,7 @@ AmsEditOverlay::SpoolTarget DryerSpoolPlaces::editor_target(int place,
             p.spool = spool;
         }
         set_place(place, p);
+        return true;
     };
     target.undo = [this, tok, place, dryer, replaced]() {
         if (tok.expired() || dryer != dryer_id_ || !replaced->has_value()) {

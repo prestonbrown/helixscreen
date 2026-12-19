@@ -155,6 +155,9 @@ class AmsEditOverlayViewTestAccess {
     void call_switch_lane(int index) {
         overlay_.switch_lane(index);
     }
+    void call_handle_link_to_spoolman() {
+        overlay_.handle_link_to_spoolman();
+    }
     void call_assign_local() {
         overlay_.handle_assign_local();
     }

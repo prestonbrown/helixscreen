@@ -77,8 +77,10 @@ struct RegistryEditorFixture : OverlayConsumerCommitFixture {
         return shown;
     }
     void settle() {
-        UpdateQueue::instance().drain();
-        process_lvgl(10);
+        for (int i = 0; i < 4; ++i) {
+            UpdateQueue::instance().drain();
+            process_lvgl(10);
+        }
     }
     /// The registry spool lane @p slot holds, 0 for none.
     int local_spool_in(int slot) {

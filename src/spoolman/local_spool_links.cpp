@@ -2,6 +2,7 @@
 #include "local_spool_links.h"
 
 #include "ams_backend.h"
+#include "core/error_reporting.h"
 #include "filament_slot_override_store.h"
 #include "json_utils.h"
 #include "lane_status_parse.h"
@@ -22,6 +23,9 @@ using ams::kBypassSlotIndex;
 
 /// A weight edit finer than this is float noise, as in the lane editor.
 constexpr float kWeightEpsilonG = 0.1f;
+
+constexpr const char* kWeightOnLaneOnly =
+    TR_NOOP("The weight was saved on the lane, but not in the spool registry.");
 
 std::unique_ptr<LocalSpoolLinks> s_links;
 LocalSpoolLinks::Unsettled s_unsettled;
@@ -200,24 +204,30 @@ void LocalSpoolLinks::on_lane_edit(int slot_index, const SlotInfo& before, const
     }
     if (now > 0 && after.remaining_weight_g >= 0.0f &&
         std::fabs(after.remaining_weight_g - before.remaining_weight_g) > kWeightEpsilonG) {
-        write_weight(now, after.remaining_weight_g);
+        write_weight(now, after.remaining_weight_g, origin == SlotEditOrigin::User);
     }
 }
 
-void LocalSpoolLinks::write_weight(int spool, float weight_g) {
+void LocalSpoolLinks::write_weight(int spool, float weight_g, bool by_user) {
     const spool_registry::Record* held = source_->held().find(spool);
     if (held == nullptr || !active_()) {
         spdlog::warn("[LocalSpools] Spool {}'s weight stays with the lane: no registry to write "
                      "it to",
                      spool);
+        if (by_user) {
+            NOTIFY_WARNING("{}", lv_tr(kWeightOnLaneOnly));
+        }
         return;
     }
     SpoolInfo edited = held->info;
     edited.remaining_weight_g = weight_g;
     source_->edit(
         held->info, edited, [] {},
-        [spool](const std::string& message) {
+        [spool, by_user](const std::string& message) {
             spdlog::warn("[LocalSpools] Spool {}'s weight was not written: {}", spool, message);
+            if (by_user) {
+                NOTIFY_WARNING("{}", lv_tr(kWeightOnLaneOnly));
+            }
         });
 }
 

@@ -339,6 +339,7 @@ translations:
   AFC buffer: Bufor AFC
   AFC failure reset complete: Reset błędu AFC zakończony
   AFC failure reset failed: Reset błędu AFC nieudany
+  AFC has no Spoolman. Set it up in Moonraker, then restart Klipper: 'AFC nie ma Spoolmana. Skonfiguruj go w Moonraker, a potem uruchom ponownie Klippera'
   AFC has no tip forming routine set (form_tip_cmd): 'AFC nie ma ustawionej procedury formowania końcówki (form_tip_cmd)'
   AFC has no tip forming section in its config: 'AFC nie ma sekcji formowania końcówki w konfiguracji'
   AFC recovery complete: Odzyskiwanie AFC zakończone
@@ -1533,7 +1534,6 @@ translations:
   "Couldn't add the spool.": "Nie udało się dodać szpuli."
   "Couldn't add the spool. Nothing changed on this printer.": "Nie udało się dodać szpuli. Nic się nie zmieniło w tej drukarce."
   "Couldn't archive the spool": "Nie udało się zarchiwizować szpuli"
-  Couldn't archive the spool in Spoolman: Nie udało się zarchiwizować szpuli w Spoolman
   Couldn't assign the tool: Nie udało się przypisać narzędzia
   Couldn't clear the printer's gate map: Nie udało się wyczyścić mapy gate'ów drukarki
   Couldn't load spools — tap to retry: Nie udało się wczytać szpul — dotknij, aby ponowić
@@ -1976,7 +1976,6 @@ translations:
   External Filament: Filament zewnętrzny
   External Spool: Szpula zewnętrzna
   External spool cleared: Wyczyszczono szpulę zewnętrzną
-  External spool updated: Zaktualizowano szpulę zewnętrzną
   Extr.: Ekstr.
   Extra distance to move once sensors clear: Dodatkowy dystans ruchu po zwolnieniu czujników
   Extra prime to compensate ooze: Dodatkowe napełnienie kompensujące wyciek
@@ -3798,6 +3797,7 @@ translations:
   Not a tool: 'Nie narzędzie'
   "Not a tool: tool changes and per-tool filament won't include this extruder": 'Nie narzędzie: zmiany narzędzi i filament na narzędzie nie uwzględnią tego ekstrudera'
   Not added: Nie dodano
+  'Not all of it was saved: {}': 'Nie wszystko zapisano: {}'
   Not available here. Update from a terminal.: Niedostępne tutaj. Zaktualizuj z terminala.
   Not available now: Teraz niedostępne
   Not calibrated: Nieskalibrowany
@@ -3828,7 +3828,8 @@ translations:
   Not run: Nie uruchomiono
   'Not saved: a different spool is here now.': 'Nie zapisano: jest tu teraz inna szpula.'
   'Not saved: the printer changed.': 'Nie zapisano: zmieniono drukarkę.'
-  'Not saved: {}. Try again.': 'Nie zapisano: {}. Spróbuj ponownie.'
+  'Not saved: {} is still saving. Try again.': 'Nie zapisano: {} jeszcze się zapisuje. Spróbuj ponownie.'
+  'Not saved: {}.': 'Nie zapisano: {}.'
   Not set: Nie ustawiono
   'Not undone: the lane changed since that save.': 'Nie cofnięto: tor zmienił się od tego zapisu.'
   'Not undone: the printer changed since that save.': 'Nie cofnięto: drukarka zmieniła się od tego zapisu.'
@@ -3983,7 +3984,6 @@ translations:
   OpenAMS manages this spool's link: OpenAMS zarządza powiązaniem tej szpuli
   This filament system has no tip forming to tune: 'Ten system filamentu nie ma formowania końcówki do dostrojenia'
   This filament system keeps its own spool records: Ten system filamentu prowadzi własne zapisy szpul
-  AFC has no Spoolman configured: AFC nie ma skonfigurowanego Spoolman
   Opened: Otwarty
   Operation: Operacja
   Operation already in progress: Operacja już trwa
@@ -4974,6 +4974,8 @@ translations:
   Saved {} mm, {} mm after Save: Zapisano {} mm, {} mm po zapisie
   Saved for {}. Every {} print starts with it.: Zapisano dla {}. Każdy druk {} zaczyna się z tą wartością.
   Saved offset: Zapisany offset
+  Saved on this printer only. Spoolman is offline, so price, location, lot and notes stay here unsaved.: 'Zapisano tylko na tej drukarce. Spoolman jest offline, więc cena, lokalizacja, partia i notatki pozostają tu niezapisane.'
+  'Saved on this printer only: Spoolman is offline.': 'Zapisano tylko na tej drukarce: Spoolman jest offline.'
   Saved to Spoolman, but the spool's price, location, lot and notes didn't save.: Zapisano w Spoolman, ale cena, lokalizacja, partia i notatki szpuli nie zostały zapisane.
   Saved to crash_report.txt (QR not available): Zapisano w crash_report.txt (QR niedostępny)
   Saved to printer configuration.: Zapisano w konfiguracji drukarki.
@@ -4982,7 +4984,6 @@ translations:
   Saved values, and whether to ask before running: Zapisane wartości i czy pytać przed uruchomieniem
   Saved, but Spoolman is offline, so price, location, lot and notes weren't.: 'Zapisano, ale Spoolman jest offline, więc cena, lokalizacja, partia i notatki nie zostały zapisane.'
   Saved, but {} could not be cleared and still shows this spool.: 'Zapisano, ale nie udało się wyczyścić {} i nadal pokazuje tę szpulę.'
-  Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved.: Zapisano. Spoolman jest offline, więc cena, lokalizacja, partia i notatki zostają tutaj niezapisane.
   Saved. The Calibration screen shows the new results.: Zapisano. Ekran Kalibracja pokazuje nowe wyniki.
   Saves a camera photo after layer 2 and when each print ends, shown in print history.: Zapisuje zdjęcie z kamery po 2. warstwie i na końcu każdego wydruku, widoczne w historii wydruków.
   Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear.: Zapisuje pozycję druku mniej więcej co sekundę, aby wydruk mógł być wznowiony po zaniku zasilania. Na karcie SD zwiększa to zużycie.
@@ -6115,7 +6116,9 @@ translations:
   The slot chosen for this tool change has no filament at its inlet.: Slot wybrany do tej zmiany narzędzia nie ma filamentu na wejściu.
   The speed of one fan you choose: Prędkość wybranego wentylatora
   The spool could not be put back on {}.: 'Nie udało się przywrócić szpuli na {}.'
+  "The spool was added, but the lane didn't take it: {}.": 'Szpula została dodana, ale tor jej nie przyjął: {}.'
   The spool's record was saved, but a different spool is here now.: 'Zapisano dane szpuli, ale jest tu teraz inna szpula.'
+  "The spool's record was saved, but not the lane: {}.": 'Zapisano dane szpuli, ale nie tor: {}.'
   The step didn't finish: Krok się nie zakończył
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: Maska podsieci jest nieprawidłowa. Użyj formy 255.255.255.0 lub 24.
   The temperature was changed elsewhere.: Temperatura została zmieniona gdzie indziej.
@@ -6175,6 +6178,7 @@ translations:
   The update failed: Aktualizacja nieudana
   The updater couldn't join WiFi. Try again when it's back.: 'Aktualizator nie mógł połączyć się z Wi-Fi. Spróbuj ponownie, gdy sieć wróci.'
   The updater stopped. Try the update again.: 'Aktualizator przerwał pracę. Spróbuj zaktualizować ponownie.'
+  The weight was saved on the lane, but not in the spool registry.: 'Waga została zapisana na torze, ale nie w rejestrze szpul.'
   'The {0} motor was not measured: {1}.': 'Silnik {0} nie został zmierzony: {1}.'
   'The update stopped reporting. Its result is unknown: check the printer before using it.': 'Aktualizacja przestała raportować. Jej wynik jest nieznany: sprawdź drukarkę przed użyciem.'
   The update's result is unknown: Wynik aktualizacji jest nieznany
@@ -6564,6 +6568,7 @@ translations:
   Try Again: Spróbuj ponownie
   Try again: 'Spróbuj ponownie'
   Try again in a moment.: 'Spróbuj za chwilę.'
+  Try again.: 'Spróbuj ponownie.'
   Try again. If it keeps happening, reseat the accelerometer cable.: Spróbuj ponownie. Jeśli się powtarza, osadź ponownie kabel akcelerometru.
   Try higher: Spróbuj wyżej
   Try lower: Spróbuj niżej
@@ -7280,6 +7285,7 @@ translations:
   tall: wysokości
   target {}%: cel {}%
   target {}°: cel {}°
+  that place is no longer there: 'tego miejsca już nie ma'
   the ACE can't store '%' in a material name: "ACE nie może zapisać znaku '%' w nazwie materiału"
   the ACE can't store an apostrophe in a material name: "ACE nie może zapisać apostrofu w nazwie materiału"
   the ACE can't store control characters in a material name: "ACE nie może zapisać znaków sterujących w nazwie materiału"
@@ -7290,6 +7296,7 @@ translations:
   the extruder: ekstruder
   the left belt: lewy pas
   the lower belt: dolny pas
+  the printer changed: 'zmieniono drukarkę'
   the printer did not confirm it: drukarka tego nie potwierdziła
   the printer refused it: drukarka to odrzuciła
   the right belt: prawy pas
@@ -7523,6 +7530,7 @@ translations:
   '{} turn': '{} obrót'
   '{} turns': 'Obroty: {}'
   '{} updated': Zaktualizowano {}
+  '{} was left without its spool.': '{} pozostał bez swojej szpuli.'
   '{} widgets': 'Widżety: {}'
   ? '{} will switch to a slot whose filament type AND color both match the active spool and whose own port sensor reads filament present.'
   : '{} przełączy na slot, którego typ ORAZ kolor filamentu pasują do aktywnej szpuli, a jego czujnik portu wykrywa filament.'

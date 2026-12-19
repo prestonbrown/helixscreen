@@ -1840,8 +1840,12 @@ read out of two ids. An edit that would put another filament on a tracked spool 
 `SpoolSaveQueue` (`include/spool_save_queue.h#SpoolSaveQueue`) then owns it. Each lane has
 one queue, which outlives the editor:
 
-1. The lane must still hold the spool the user saw. Checked again before every later write.
+1. The lane must still hold the spool the user saw (`spool_change::still_holds()`: the same
+   link, or for a spool no tracker knows the same material, brand and color). Checked again
+   before every later write.
 2. The Details fields, then the spool's record in Spoolman or the registry, or a new spool.
+   A tracker is asked for its spools before one is added: when an earlier try got no answer,
+   the spool it made is taken (`lost_spool()`), and only one newer than that try counts.
 3. The lane is written through the opener's callback and its echo awaited. Fields the user
    did not touch keep what the lane reads now (`lane_write()`).
 4. The lane a taken spool came from is cleared, once the new one has confirmed. A clear that
@@ -1854,7 +1858,21 @@ one queue, which outlives the editor:
 that confirmed it (`show_outcome()`), else as a toast that names the lane. A failure drops
 the changes waiting behind it, each with its own message. A printer switch settles
 everything as not saved, said once the new printer's screen is up (`abandon_all()` and
-`show_abandoned()`, both called by `PrinterSwitchFlow`).
+`show_abandoned()`, both called by `PrinterSwitchFlow`). A host change
+(`retarget_printer_connection()`) does the same on the screen that stays up, app shutdown
+logs each one, and the end of a registry session fails its open requests.
+
+The message says what was saved when only a part was: the spool's record or the new spool but
+not the lane (`not_saved_message()`), or the lane without something its firmware cannot hold
+(`AmsError::partially_applied`). "Try again" stands only where the answer was missing; a
+refusal gives its own suggestion.
+
+Clear is a change too, built when its question opens, so another spool put in behind the
+question is refused. The spool is archived once the printer has confirmed the clear.
+
+A spool that went in from Assign Spool or Add New Spool also gets its lane history entry, its
+label and the toast with Undo from the queue (`announce()`,
+`include/spool_assigned_notice.h`), so leaving the editor loses none of them.
 
 In the editor a failed edit keeps the user's values for another try; a failed link change,
 or any change whose spool is gone, shows the lane again. A spool that was created but did
@@ -2104,16 +2122,14 @@ and **Clear** / **Cancel**. Where the lane holds a Spoolman spool and Spoolman i
 pre-checked when the lane's sensor reads empty or the spool has less than
 `spool_assign::kArchiveBelowGrams` (20 g) left. Three rules keep the archive safe:
 
-- The checkbox is keyed on `original_info_.spoolman_id`, the spool the lane held when the
-  editor opened or after its last commit, never a spool staged in the form.
-- `handle_clear_confirm()` reads the archive id before the clear and archives only when
-  `handle_clear_spool()` reports that `clear_slot_spool()` took. A refused clear (the
-  print draws from the lane, the backend says no) has said why and archives nothing.
-- A confirmation left open while the editor closed or moved to another lane is ignored
-  (`clear_session_` against `session_`).
+- The clear is built when the question opens (`show_clear_confirm()`), so the spool asked about
+  is the one cleared and archived. Another spool in the lane by then is refused with a message.
+- The queue archives only once the printer has confirmed the clear. A refused or unanswered
+  clear says why and archives nothing.
+- A confirmation left open while the editor closed or moved to another lane does nothing.
 
-The archive is a Spoolman PATCH of `archived: true` (`archive_spool()`); a failure toasts
-"Couldn't archive the spool in Spoolman" and leaves the clear standing. After a clear the
+The archive is a PATCH of `archived: true` in Spoolman, or the registry's own archive call; a
+failure toasts "Couldn't archive the spool" and leaves the clear standing. After a clear the
 editor stays open on the empty page in `kModeAssign`, remembering the spool that came out,
 so **Same Filament, New Spool** puts in a fresh one.
 
@@ -2148,15 +2164,13 @@ print's answer, `when_settled()` hands the toast the outcome at once or when it
 comes, and only the first presentation runs. The closing toast then carries
 "Label printed" or "The label didn't print: <reason>" in its detail line, and
 the print's own "Printing label..." / "Label printed" toasts never stack on it.
-The toast waits at most `kNewSpoolLabelGraceMs` (1.5 s,
-`include/ui_ams_edit_overlay.h#kNewSpoolLabelGraceMs`): a slow printer (a
+The toast waits at most `kLabelGraceMs` (1.5 s,
+`src/ui/filament/spool_assigned_notice.cpp#kLabelGraceMs`): a slow printer (a
 sleeping Bluetooth one takes about 25 s) must not hold back the save's toast and
 its Undo, so past the grace `stop_waiting()` swaps in the standalone toasts
 (`label_outcome_toasts()`) and the closing toast shows alone. A held outcome with
-no closing toast to carry it (a save that did not stick, the editor dismissed or
-reopened before the save echoes, a late save landing after the editor closed)
-goes the same way through `release_new_spool_label()`, so a label's outcome never
-surfaces in the next editor session. A manual **Print Label** tap and the IPP
+no closing toast to carry it (the lane refused the new spool, or it was filed from the
+summary) goes the same way through `report_label_alone()`. A manual **Print Label** tap and the IPP
 sheet dialog always report through the standalone toasts.
 
 On a Spoolman-linked slot an identity change (material, brand or color) asks **Different

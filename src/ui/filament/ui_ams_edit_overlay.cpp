@@ -50,6 +50,7 @@
 #include "printer_discovery.h"
 #include "printer_print_state.h"
 #include "spool_assign.h"
+#include "spool_assigned_notice.h"
 #include "spool_change.h"
 #include "spool_registry.h"
 #include "spool_remaining_format.h"
@@ -313,16 +314,8 @@ bool AmsEditOverlay::show_for_target(lv_obj_t* parent, SpoolTarget target, IMoon
     SlotInfo initial = target.read ? target.read() : SlotInfo{};
     initial.slot_index = kSpoolTargetSlot;
     initial.global_index = kSpoolTargetSlot;
-    auto commit = target.commit;
     target_ = std::move(target);
-    const bool shown = show_for_slot(
-        parent, kSpoolTargetSlot, initial, api,
-        [commit](const EditResult& result) {
-            if (result.saved && commit) {
-                commit(result.slot_info);
-            }
-        },
-        open_on_picker);
+    const bool shown = show_for_slot(parent, kSpoolTargetSlot, initial, api, {}, open_on_picker);
     if (shown && open_on_add_form) {
         handle_add_new_spool();
     }
@@ -346,9 +339,6 @@ bool AmsEditOverlay::show_for_slot(lv_obj_t* parent, int slot_index, const SlotI
     if (completion_callback_) {
         fire_completion(false);
     }
-#if HELIX_HAS_LABEL_PRINTER
-    release_new_spool_label();
-#endif
     slot_index_ = slot_index;
     if (slot_index != kSpoolTargetSlot) {
         target_ = {};
@@ -400,6 +390,7 @@ void AmsEditOverlay::start_lane_session(const SlotInfo& info) {
     added_spool_ = {};
     ++session_;
     original_info_ = info;
+    lane_baseline_ = info;
     last_held_ = info;
     working_info_ = info;
     held_form_.reset();
@@ -776,10 +767,6 @@ lv_obj_t* AmsEditOverlay::create(lv_obj_t* parent) {
 void AmsEditOverlay::on_ui_destroyed() {}
 
 void AmsEditOverlay::on_dismissed() {
-#if HELIX_HAS_LABEL_PRINTER
-    // A save still waiting on its echo closes with no toast to carry the label.
-    release_new_spool_label();
-#endif
     lane_observer_.reset();
     // Idempotent: Save and Back have already fired it on their own paths.
     fire_completion(false);
@@ -2150,166 +2137,6 @@ void AmsEditOverlay::handle_assign_local() {
         working_info_.clear_spoolman_link();
     }
     confirm(change_from_form(SpoolOp::Untracked), AfterSave::closing(true));
-}
-
-void AmsEditOverlay::show_assigned_toast(const SlotInfo& before, const SlotInfo& after,
-                                         bool created, bool undoable) {
-    const int slot = slot_index_;
-    const std::string lane = editor_lane_label(slot);
-    const std::string name =
-        helix::compose_filament_label(after.brand, after.spool_name, after.material, " ");
-    const std::string message = lane + ": " + name;
-    std::string base_detail;
-    if (created && after.spoolman_id > 0) {
-        base_detail =
-            fmt::format(fmt::runtime(lv_tr("Added to Spoolman as #{}")), after.spoolman_id);
-    }
-    // Print Label, where a label printer is set up and the spool is Spoolman's
-    // (a new one already printed its label; this is the reprint).
-    bool offer_label = false;
-    SpoolInfo label;
-#if HELIX_HAS_LABEL_PRINTER
-    if (after.spoolman_id > 0 && helix::LabelPrinterSettingsManager::instance().is_configured()) {
-        offer_label = true;
-        label = label_spool(working_info_);
-    }
-#endif
-
-    // Everything the toast says is captured here: a new spool's toast waits for
-    // its label print, and by then this editor may show another slot.
-    auto present = [slot, before, after, undoable, message, base_detail, offer_label, label,
-                    target = target_](const std::string& label_note) {
-        struct Payload {
-            int slot_index = -1;
-            SlotInfo before;
-            SlotInfo after;
-            SpoolInfo label;    ///< the spool Print Label prints
-            SpoolTarget target; ///< where a target's Undo goes
-            /// AmsState::backend_generation() when the save closed: a backend
-            /// change since means the slot index may name another printer's lane.
-            uint64_t backend_generation = 0;
-        };
-        // Each toast gets its own payload: toasts stack, and Undo or Print Label on
-        // an older one must act on its own lane. Payloads outlive their toasts (a
-        // tap's action runs deferred); the oldest go once more are kept than the
-        // toast stack can show.
-        static std::deque<std::unique_ptr<Payload>> s_payloads;
-        constexpr size_t kKeptPayloads = 8;
-        s_payloads.push_back(
-            std::make_unique<Payload>(Payload{slot, before, after, label, target}));
-        while (s_payloads.size() > kKeptPayloads) {
-            s_payloads.pop_front();
-        }
-        Payload* payload = s_payloads.back().get();
-        payload->backend_generation = AmsState::instance().backend_generation();
-
-        std::string detail = base_detail;
-        if (!label_note.empty()) {
-            detail = detail.empty() ? label_note : detail + "\n" + label_note;
-        }
-
-        helix::ToastAction print_label;
-#if HELIX_HAS_LABEL_PRINTER
-        if (offer_label) {
-            print_label = helix::ToastAction{
-                lv_tr("Print Label"),
-                [](void* user_data) { print_label_for(static_cast<Payload*>(user_data)->label); },
-                payload};
-        }
-#else
-        (void)offer_label;
-#endif
-        const char* detail_text = detail.empty() ? nullptr : detail.c_str();
-        // A save that rewrote a Spoolman record cannot be undone from the lane
-        // alone: putting the lane back would leave it contradicting its spool.
-        if (!undoable) {
-            if (print_label.callback) {
-                ToastManager::instance().show_with_action(
-                    ToastSeverity::SUCCESS, message.c_str(), print_label.text, print_label.callback,
-                    print_label.user_data, 6000, nullptr, {}, detail_text);
-            } else if (detail_text) {
-                ToastManager::instance().show_with_detail(ToastSeverity::SUCCESS, message.c_str(),
-                                                          detail_text, 6000);
-            } else {
-                ToastManager::instance().show(ToastSeverity::SUCCESS, message.c_str(), 6000);
-            }
-            return;
-        }
-        ToastManager::instance().show_with_action(
-            ToastSeverity::SUCCESS, message.c_str(), lv_tr("Undo"),
-            [](void* user_data) {
-                const auto* undo = static_cast<Payload*>(user_data);
-                AmsBackend* backend = AmsState::instance().get_backend();
-                if (undo->slot_index == -1) {
-                    return;
-                }
-                const bool target = undo->slot_index == kSpoolTargetSlot;
-                if (undo->slot_index != -2 && !target &&
-                    (!backend ||
-                     AmsState::instance().backend_generation() != undo->backend_generation)) {
-                    ToastManager::instance().show(
-                        ToastSeverity::WARNING,
-                        lv_tr("Not undone: the printer changed since that save."), 4000);
-                    return;
-                }
-                // Undo puts back what was there only while the lane still holds
-                // what this save put in: anything that changed it since wins.
-                const SlotInfo now = spool_change::read_place(undo->slot_index, undo->target.read)
-                                         .value_or(SlotInfo{});
-                if (!spool_assign::undo_still_applies(now, undo->after)) {
-                    ToastManager::instance().show(
-                        ToastSeverity::WARNING,
-                        lv_tr("Not undone: the lane changed since that save."), 4000);
-                    return;
-                }
-                spdlog::info("[AmsEditOverlay] Undo assign on slot {}", undo->slot_index);
-                if (undo->slot_index == -2) {
-                    // The external spool has a commit of its own.
-                    AmsState::instance().commit_external_spool_edit(undo->before);
-                    return;
-                }
-                if (target) {
-                    if (undo->target.undo) {
-                        undo->target.undo();
-                    }
-                    return;
-                }
-                const AmsError err = AmsState::instance().commit_slot_edit(
-                    undo->slot_index, undo->after, undo->before, SlotEditOrigin::User);
-                if (!err.success() && !err.partially_applied) {
-                    ToastManager::instance().show(
-                        ToastSeverity::WARNING,
-                        fmt::format(fmt::runtime(lv_tr("Not undone: {}")), err.user_msg).c_str(),
-                        4000);
-                }
-            },
-            payload, 6000, nullptr, print_label, detail_text);
-    };
-
-#if HELIX_HAS_LABEL_PRINTER
-    // A spool this save created printed its label at once: the one toast
-    // reports how that went, after the print answers.
-    if (created && new_spool_label_) {
-        auto hold = std::exchange(new_spool_label_, nullptr);
-        hold->when_settled([present](const helix::LabelOutcomeHold::Outcome& outcome) {
-            present(new_spool_label_note(outcome));
-        });
-        // A printer that is slow to answer (a sleeping Bluetooth one takes
-        // ~25 s) must not hold back the save's toast and its Undo: past a short
-        // grace the toast shows alone and the label reports on its own.
-        if (!hold->settled()) {
-            helix::run_after_ms(kNewSpoolLabelGraceMs, [hold, present]() {
-                if (hold->stop_waiting([](const helix::LabelOutcomeHold::Outcome& outcome) {
-                        label_outcome_toasts(outcome.printed, outcome.error);
-                    })) {
-                    present({});
-                }
-            });
-        }
-        return;
-    }
-#endif
-    present({});
 }
 
 void AmsEditOverlay::fetch_recents() {
@@ -3830,88 +3657,10 @@ void AmsEditOverlay::handle_scan_qr() {
 
 #if HELIX_HAS_LABEL_PRINTER
 void AmsEditOverlay::handle_print_label() {
-    print_label_for(label_spool(working_info_));
+    const SpoolInfo* known = listed_spool(working_info_.spoolman_id);
+    print_spool_label(known ? *known : label_spool(working_info_));
 }
 
-SpoolInfo AmsEditOverlay::label_spool(const SlotInfo& lane) const {
-    SpoolInfo spool_info;
-    bool found = false;
-    for (const auto& spool : cached_spools_) {
-        if (spool.id == lane.spoolman_id) {
-            spool_info = spool;
-            found = true;
-            break;
-        }
-    }
-
-    if (!found) {
-        spool_info.id = lane.spoolman_id;
-        spool_info.vendor = lane.brand;
-        spool_info.material = lane.material;
-        spool_info.filament_name = lane.spool_name;
-        spool_info.remaining_weight_g = lane.remaining_weight_g;
-        spool_info.initial_weight_g = lane.total_weight_g;
-    }
-    return spool_info;
-}
-
-void AmsEditOverlay::print_label_for(const SpoolInfo& spool_info) {
-    auto& settings = helix::LabelPrinterSettingsManager::instance();
-    if (!settings.is_configured()) {
-        ToastManager::instance().show(ToastSeverity::INFO,
-                                      lv_tr("Set up your label printer in Settings"), 3000);
-        return;
-    }
-
-    if (!helix::maybe_show_ipp_print_modal(spool_info, label_outcome_toasts)) {
-        ToastManager::instance().show(ToastSeverity::INFO, helix::printing_label_message().c_str(),
-                                      2000);
-        helix::print_spool_label(spool_info, label_outcome_toasts);
-    }
-}
-
-void AmsEditOverlay::label_outcome_toasts(bool success, const std::string& error) {
-    if (success) {
-        ToastManager::instance().show(ToastSeverity::SUCCESS, lv_tr("Label printed"), 2000);
-    } else {
-        spdlog::error("[AmsEditOverlay] Print failed: {}", error);
-        ToastManager::instance().show(ToastSeverity::ERROR,
-                                      helix::friendly_label_printer_error(error).c_str(), 5000);
-    }
-}
-
-std::string AmsEditOverlay::new_spool_label_note(const helix::LabelOutcomeHold::Outcome& outcome) {
-    if (outcome.printed) {
-        return lv_tr("Label printed");
-    }
-    spdlog::error("[AmsEditOverlay] New spool's label failed: {}", outcome.error);
-    return fmt::format(fmt::runtime(lv_tr("The label didn't print: {}")),
-                       helix::friendly_label_printer_error(outcome.error));
-}
-
-void AmsEditOverlay::print_new_spool_label(const SlotInfo& lane) {
-    const SpoolInfo spool_info = label_spool(lane);
-    // An IPP printer asks for copies and size first: that dialog is the user's
-    // own print, and it reports its own outcome.
-    if (helix::maybe_show_ipp_print_modal(spool_info, label_outcome_toasts)) {
-        return;
-    }
-    release_new_spool_label();
-    auto hold = std::make_shared<helix::LabelOutcomeHold>();
-    new_spool_label_ = hold;
-    helix::print_spool_label(spool_info, [hold](bool success, const std::string& error) {
-        hold->settle(success, error);
-    });
-}
-
-void AmsEditOverlay::release_new_spool_label() {
-    // No closing toast will carry this print's outcome: it reports on its own.
-    if (auto hold = std::exchange(new_spool_label_, nullptr)) {
-        hold->when_settled([](const helix::LabelOutcomeHold::Outcome& outcome) {
-            label_outcome_toasts(outcome.printed, outcome.error);
-        });
-    }
-}
 #endif
 
 // Save Orchestration
@@ -4122,6 +3871,9 @@ void AmsEditOverlay::handle_back() {
         // Back leaves the whole Filament form: what was changed saves now. A brand still
         // waiting for its material is dropped, never saved with an assumed one.
         set_page(kPageSummary);
+        if (brand_awaits_material_) {
+            brand_awaits_material_->working = working_info_; // only the brand waits
+        }
         put_back(brand_awaits_material_);
         commit_live_if_dirty();
         return;
@@ -4372,8 +4124,22 @@ void AmsEditOverlay::handle_link_to_spoolman() {
 }
 
 void AmsEditOverlay::commit_live_if_dirty() {
+    // A brand still waiting for its material stays on the form and out of what is saved.
+    std::optional<PanelUndo> waiting = std::exchange(brand_awaits_material_, std::nullopt);
+    const SpoolEditSelection picked = sel_;
+    if (waiting) {
+        sel_ = waiting->sel;
+        selection_moved_ = waiting->selection_moved;
+    }
     if (keeps_editor_open() && is_dirty()) {
         handle_save();
+    }
+    if (waiting) {
+        sel_ = picked;
+        selection_moved_ = true;
+        brand_awaits_material_ = std::move(waiting);
+        rebuild_option_lists();
+        update_summary();
     }
 }
 
@@ -4434,7 +4200,8 @@ void AmsEditOverlay::handle_save(SpoolOp op) {
     if (lv_subject_get_int(&mode_subject_) == kModeAssign) {
         stage_assign_form();
     } else {
-        stage_shown_selection();
+        // A lane with no material keeps none: the form's first choice is nobody's.
+        stage_selection_into_working();
         stage_pending_color_into_working();
     }
     // The lane's settings go to the backend, not to Spoolman, so they land
@@ -4457,6 +4224,13 @@ void AmsEditOverlay::handle_save(SpoolOp op) {
     confirm(change_from_form(op), after);
 }
 
+const SpoolInfo* AmsEditOverlay::listed_spool(int spoolman_id) const {
+    const auto it =
+        std::find_if(cached_spools_.begin(), cached_spools_.end(),
+                     [spoolman_id](const SpoolInfo& spool) { return spool.id == spoolman_id; });
+    return spoolman_id > 0 && it != cached_spools_.end() ? &*it : nullptr;
+}
+
 SpoolChange AmsEditOverlay::change_from_form(SpoolOp op) const {
     SpoolChange change;
     change.slot_index = slot_index_;
@@ -4464,11 +4238,20 @@ SpoolChange AmsEditOverlay::change_from_form(SpoolOp op) const {
     change.backend_generation = AmsState::instance().backend_generation();
     change.api = api_;
     change.read_target = target_.read;
-    change.commit = [owed = completion_callback_, slot = slot_index_](const SlotInfo& info) {
-        if (owed) {
-            owed(EditResult{true, slot, info});
-        }
-    };
+    if (slot_index_ == kSpoolTargetSlot) {
+        change.commit = target_.commit;
+        change.undo_target = target_.undo;
+    } else {
+        change.commit = [owed = completion_callback_, slot = slot_index_](const SlotInfo& info) {
+            if (owed) {
+                owed(EditResult{true, slot, info});
+            }
+            return true;
+        };
+    }
+    if (const SpoolInfo* listed = listed_spool(working_info_.spoolman_id)) {
+        change.listed = *listed;
+    }
     change.seen = lane_baseline_;
     change.base = original_info_;
     change.wanted = working_info_;
@@ -4495,6 +4278,9 @@ SpoolChange AmsEditOverlay::change_from_form(SpoolOp op) const {
 
 void AmsEditOverlay::confirm(SpoolChange change, AfterSave after) {
     after.session = session_;
+    // A target that holds nothing (the panel's Add) has no place to name; the spool shows in
+    // its list.
+    change.announce = after.closes && (slot_index_ != kSpoolTargetSlot || target_.commit);
     if (!spool_change::must_ask_identity(change, spoolman_set_up())) {
         send(std::move(change), after);
         return;
@@ -4576,20 +4362,16 @@ bool AmsEditOverlay::show_outcome(const AfterSave& after, const SpoolSaveReport&
         // Its values are still on the form, beside the reason the one ahead of it failed.
         return is_dirty();
     }
-#if HELIX_HAS_LABEL_PRINTER
-    // A spool new to Spoolman gets its label printed at once.
-    if (report.created.spoolman_id > 0 &&
-        helix::LabelPrinterSettingsManager::instance().is_configured()) {
-        print_new_spool_label(report.wanted);
+    if (report.saved) {
+        added_spool_ = {}; // it is in the lane: the next add is another spool
     }
-#endif
     if (report.saved && after.closes) {
-        close_saved(report);
-        return true;
+        set_save_state(kSaveIdle);
+        // The callback already has the edit: close without firing it again.
+        completion_fired_ = true;
+        helix::nav::go_back();
+        return false; // the toast over the next screen says how it went
     }
-#if HELIX_HAS_LABEL_PRINTER
-    release_new_spool_label(); // no closing toast will carry the label
-#endif
     if (!report.saved) {
         lane_baseline_ = report.lane;
         if (report.created.any()) {
@@ -4603,9 +4385,10 @@ bool AmsEditOverlay::show_outcome(const AfterSave& after, const SpoolSaveReport&
         } else if (after.revert_on_failure || report.other_spool) {
             show_lane(report.lane);
         } else {
-            // The user's values stay, over what they were made over, so the next confirm sends
-            // them again.
-            original_info_ = report.base;
+            // The user's changes stay, over the lane as it reads now, so the next confirm sends
+            // them again and nothing the lane has moved on from.
+            working_info_ = spool_change::rebase_edits(report.base, working_info_, report.lane);
+            original_info_ = report.lane;
             reload_form();
         }
         set_save_state(kSaveIdle);
@@ -4635,38 +4418,12 @@ bool AmsEditOverlay::show_outcome(const AfterSave& after, const SpoolSaveReport&
             2500);
     }
     if (report.details_held_back) {
-        show_save_problem(lv_tr("Saved. Spoolman is offline, so price, location, lot "
-                                "and notes stay here unsaved."));
+        show_save_problem(lv_tr("Saved on this printer only. Spoolman is offline, so price, "
+                                "location, lot and notes stay here unsaved."));
     } else if (!report.message.empty()) {
         ToastManager::instance().show(ToastSeverity::WARNING, report.message.c_str(), 4000);
     }
     return true;
-}
-
-void AmsEditOverlay::close_saved(const SpoolSaveReport& report) {
-    set_save_state(kSaveIdle);
-    working_info_ = report.wanted;
-    // The callback already has the edit: close without firing it again.
-    completion_fired_ = true;
-    helix::nav::go_back();
-    // Every saved assignment joins the printer's lane history, the list
-    // Assign Spool offers without Spoolman.
-    if (api_) {
-        lane_spool_history::record(*api_, working_info_);
-    }
-    if (!report.message.empty()) {
-        ToastManager::instance().show(ToastSeverity::WARNING, report.message.c_str(), 4000);
-    }
-    // Undo reverts the lane: a save that changed nothing on it (notes,
-    // price, location, lot) or rewrote a Spoolman record has nothing it
-    // can put back.
-    const bool undoable =
-        !report.record_edited && spool_assign::save_changed_lane(original_info_, report.lane);
-    // A target that holds nothing (the panel's Add) has no place to name; the spool shows
-    // in its list.
-    if (slot_index_ != kSpoolTargetSlot || target_.commit) {
-        show_assigned_toast(original_info_, report.lane, report.created.spoolman_id > 0, undoable);
-    }
 }
 
 void AmsEditOverlay::set_save_state(int state, const std::string& error) {

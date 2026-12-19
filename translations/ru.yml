@@ -341,6 +341,7 @@ translations:
   AFC buffer: Буфер AFC
   AFC failure reset complete: Сброс ошибки AFC завершён
   AFC failure reset failed: Ошибка сброса ошибки AFC
+  AFC has no Spoolman. Set it up in Moonraker, then restart Klipper: 'В AFC нет Spoolman. Настройте его в Moonraker и перезапустите Klipper'
   AFC has no tip forming routine set (form_tip_cmd): 'В AFC не задана процедура формирования кончика (form_tip_cmd)'
   AFC has no tip forming section in its config: 'В конфигурации AFC нет раздела формирования кончика'
   AFC recovery complete: Восстановление AFC завершено
@@ -1529,7 +1530,6 @@ translations:
   "Couldn't add the spool.": "Не удалось добавить катушку."
   "Couldn't add the spool. Nothing changed on this printer.": "Не удалось добавить катушку. На этом принтере ничего не изменилось."
   "Couldn't archive the spool": "Не удалось архивировать катушку"
-  Couldn't archive the spool in Spoolman: 'Не удалось архивировать катушку в Spoolman'
   Couldn't assign the tool: Не удалось назначить инструмент
   Couldn't clear the printer's gate map: Не удалось очистить карту шлюзов принтера
   Couldn't load spools — tap to retry: Не удалось загрузить катушки — нажмите, чтобы повторить
@@ -1979,7 +1979,6 @@ translations:
   External Filament: Внешний филамент
   External Spool: Внешняя катушка
   External spool cleared: Внешняя катушка удалена
-  External spool updated: Внешняя катушка обновлена
   Extr.: "Экстр."
   Extra distance to move once sensors clear: 'Дополнительное расстояние после освобождения датчиков'
   Extra prime to compensate ooze: Дополнительная подача для компенсации вытекания
@@ -3717,6 +3716,7 @@ translations:
   Not a tool: 'Не инструмент'
   "Not a tool: tool changes and per-tool filament won't include this extruder": 'Не инструмент: смены инструмента и филамент по инструментам не будут учитывать этот экструдер'
   Not added: Не добавлено
+  'Not all of it was saved: {}': 'Сохранено не всё: {}'
   Not available here. Update from a terminal.: Здесь недоступно. Обновите через терминал.
   Not available now: Сейчас недоступно
   Not calibrated: Не откалиброван
@@ -3747,7 +3747,8 @@ translations:
   Not run: 'Не выполнено'
   'Not saved: a different spool is here now.': 'Не сохранено: сейчас здесь другая катушка.'
   'Not saved: the printer changed.': 'Не сохранено: принтер изменился.'
-  'Not saved: {}. Try again.': "Не сохранено: {}. Попробуйте ещё раз."
+  'Not saved: {} is still saving. Try again.': 'Не сохранено: {} ещё сохраняется. Попробуйте снова.'
+  'Not saved: {}.': 'Не сохранено: {}.'
   Not set: Не задана
   'Not undone: the lane changed since that save.': 'Не отменено: канал изменился после сохранения.'
   'Not undone: the printer changed since that save.': 'Не отменено: принтер сменился после сохранения.'
@@ -3903,7 +3904,6 @@ translations:
   OpenAMS manages this spool's link: "Привязкой этой катушки управляет OpenAMS"
   This filament system has no tip forming to tune: 'У этой системы подачи нет настраиваемого формирования кончика'
   This filament system keeps its own spool records: "Эта система подачи филамента сама ведёт записи о катушках"
-  AFC has no Spoolman configured: "В AFC не настроен Spoolman"
   Opened: Открыта
   Operation: 'Операция'
   Operation already in progress: Операция уже выполняется
@@ -4885,6 +4885,8 @@ translations:
   "Saved {} mm, {} mm after Save": "Сохранено {} мм, {} мм после сохранения"
   Saved for {}. Every {} print starts with it.: 'Сохранено для {}. Каждая печать {} начинается с этим значением.'
   Saved offset: "Сохранённое смещение"
+  Saved on this printer only. Spoolman is offline, so price, location, lot and notes stay here unsaved.: 'Сохранено только на этом принтере. Spoolman не в сети, поэтому цена, расположение, партия и заметки остаются здесь несохранёнными.'
+  'Saved on this printer only: Spoolman is offline.': 'Сохранено только на этом принтере: Spoolman не в сети.'
   Saved to Spoolman, but the spool's price, location, lot and notes didn't save.: 'Сохранено в Spoolman, но цена, расположение, партия и заметки катушки не сохранились.'
   Saved to crash_report.txt (QR not available): Сохранено в crash_report.txt (QR недоступен)
   Saved to printer configuration.: Сохранено в конфигурацию принтера.
@@ -4893,7 +4895,6 @@ translations:
   Saved values, and whether to ask before running: 'Сохранённые значения и запрос перед запуском'
   Saved, but Spoolman is offline, so price, location, lot and notes weren't.: 'Сохранено, но Spoolman не в сети, поэтому цена, расположение, партия и заметки не сохранены.'
   Saved, but {} could not be cleared and still shows this spool.: 'Сохранено, но {} не удалось очистить, и там всё ещё показана эта катушка.'
-  Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved.: 'Сохранено. Spoolman не в сети, поэтому цена, расположение, партия и заметки остаются здесь несохранёнными.'
   Saved. The Calibration screen shows the new results.: 'Сохранено. На экране калибровки показаны новые результаты.'
   Saves a camera photo after layer 2 and when each print ends, shown in print history.: 'Сохраняет снимок камеры после 2-го слоя и в конце каждой печати; он показывается в истории печати.'
   Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear.: Сохраняет позицию печати примерно раз в секунду, чтобы печать можно было продолжить после отключения питания. На SD-карте это увеличивает износ.
@@ -6032,7 +6033,9 @@ translations:
   The slot chosen for this tool change has no filament at its inlet.: У слота, выбранного для этой смены инструмента, нет филамента на входе.
   The speed of one fan you choose: Скорость выбранного вентилятора
   The spool could not be put back on {}.: 'Не удалось вернуть катушку на {}.'
+  "The spool was added, but the lane didn't take it: {}.": 'Катушка добавлена, но канал её не принял: {}.'
   The spool's record was saved, but a different spool is here now.: 'Запись катушки сохранена, но сейчас здесь другая катушка.'
+  "The spool's record was saved, but not the lane: {}.": 'Запись катушки сохранена, а канал нет: {}.'
   The step didn't finish: "Шаг не завершён"
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: 'Недопустимая маска подсети. Используйте формат вроде 255.255.255.0 или 24.'
   The temperature was changed elsewhere.: "Температуру изменили в другом месте."
@@ -6092,6 +6095,7 @@ translations:
   The update failed: 'Обновление не удалось'
   The updater couldn't join WiFi. Try again when it's back.: 'Программа обновления не смогла подключиться к WiFi. Повторите попытку, когда сеть появится.'
   The updater stopped. Try the update again.: 'Программа обновления остановилась. Повторите обновление.'
+  The weight was saved on the lane, but not in the spool registry.: 'Вес сохранён в канале, но не в реестре катушек.'
   'The {0} motor was not measured: {1}.': 'Мотор {0} не измерен: {1}.'
   'The update stopped reporting. Its result is unknown: check the printer before using it.': 'Обновление перестало сообщать о ходе работы. Результат неизвестен: проверьте принтер перед использованием.'
   The update's result is unknown: 'Результат обновления неизвестен'
@@ -6464,6 +6468,7 @@ translations:
   Try Again: 'Повторить'
   Try again: 'Повторить'
   Try again in a moment.: 'Повторите попытку через минуту.'
+  Try again.: 'Попробуйте снова.'
   Try again. If it keeps happening, reseat the accelerometer cable.: Попробуйте снова. Если ошибка повторяется, переподключите кабель акселерометра.
   Try higher: Попробовать выше
   Try lower: Попробовать ниже
@@ -7173,6 +7178,7 @@ translations:
   tall: высотой
   target {}%: 'цель {}%'
   target {}°: 'цель {}°'
+  that place is no longer there: 'этого места больше нет'
   the ACE can't store '%' in a material name: "ACE не может сохранить «%» в названии материала"
   the ACE can't store an apostrophe in a material name: "ACE не может сохранить апостроф в названии материала"
   the ACE can't store control characters in a material name: "ACE не может сохранить управляющие символы в названии материала"
@@ -7183,6 +7189,7 @@ translations:
   the extruder: экструдер
   the left belt: "левый ремень"
   the lower belt: "нижний ремень"
+  the printer changed: 'принтер изменился'
   the printer did not confirm it: "принтер не подтвердил"
   the printer refused it: "принтер отклонил"
   the right belt: "правый ремень"
@@ -7416,6 +7423,7 @@ translations:
   '{} turn': "{} об."
   '{} turns': "{} об."
   '{} updated': '{}: обновлено'
+  '{} was left without its spool.': '{} остаётся без своей катушки.'
   '{} widgets': 'Виджетов: {}'
   '{} width sensor': 'Датчик диаметра {}'
   ? '{} will switch to a slot whose filament type AND color both match the active spool and whose own port sensor reads filament present.'

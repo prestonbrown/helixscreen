@@ -306,7 +306,7 @@
   <translation tag="AFC buffer" tr="AFC tamponu"/>
   <translation tag="AFC failure reset complete" tr="AFC hata sıfırlama tamamlandı"/>
   <translation tag="AFC failure reset failed" tr="AFC hata sıfırlama başarısız"/>
-  <translation tag="AFC has no Spoolman configured" tr="AFC&apos;de Spoolman yapılandırılmamış"/>
+  <translation tag="AFC has no Spoolman. Set it up in Moonraker, then restart Klipper" tr="AFC&apos;de Spoolman yok. Moonraker&apos;da ayarlayın, ardından Klipper&apos;ı yeniden başlatın"/>
   <translation tag="AFC has no tip forming routine set (form_tip_cmd)" tr="AFC için uç şekillendirme işlemi ayarlanmamış (form_tip_cmd)"/>
   <translation tag="AFC has no tip forming section in its config" tr="AFC yapılandırmasında uç şekillendirme bölümü yok"/>
   <translation tag="AFC recovery complete" tr="AFC kurtarma tamamlandı"/>
@@ -1429,7 +1429,6 @@
   <translation tag="Couldn&apos;t add the spool." tr="Makara eklenemedi."/>
   <translation tag="Couldn&apos;t add the spool. Nothing changed on this printer." tr="Makara eklenemedi. Bu yazıcıda hiçbir şey değişmedi."/>
   <translation tag="Couldn&apos;t archive the spool" tr="Makara arşivlenemedi"/>
-  <translation tag="Couldn&apos;t archive the spool in Spoolman" tr="Makara Spoolman&apos;da arşivlenemedi"/>
   <translation tag="Couldn&apos;t assign the tool" tr="Baskı kafası atanamadı"/>
   <translation tag="Couldn&apos;t clear the printer&apos;s gate map" tr="Yazıcının geçit eşleştirmesi temizlenemedi"/>
   <translation tag="Couldn&apos;t load spools — tap to retry" tr="Makaralar yüklenemedi — yeniden denemek için dokunun"/>
@@ -1874,7 +1873,6 @@
   <translation tag="External Filament" tr="Harici Filament"/>
   <translation tag="External Spool" tr="Harici Makara"/>
   <translation tag="External spool cleared" tr="Harici makara temizlendi"/>
-  <translation tag="External spool updated" tr="Harici makara güncellendi"/>
   <translation tag="Extr." tr="Ekstr."/>
   <translation tag="Extra distance to move once sensors clear" tr="Sensörler boşa çıktıktan sonra gidilecek ek mesafe"/>
   <translation tag="Extra prime to compensate ooze" tr="Sızmayı telafi etmek için ek filament verme"/>
@@ -3586,6 +3584,7 @@
   <translation tag="Not a tool" tr="Baskı kafası değil"/>
   <translation tag="Not a tool: tool changes and per-tool filament won&apos;t include this extruder" tr="Baskı kafası değil: Bu ekstrüder kafa değişimlerine ve kafa başına filament hesabına dahil edilmez"/>
   <translation tag="Not added" tr="Eklenmedi"/>
+  <translation tag="Not all of it was saved: {}" tr="Tamamı kaydedilmedi: {}"/>
   <translation tag="Not available here. Update from a terminal." tr="Buradan kullanılamıyor. Terminalden güncelleyin."/>
   <translation tag="Not available now" tr="Şu anda kullanılamıyor"/>
   <translation tag="Not calibrated" tr="Kalibre edilmedi"/>
@@ -3614,7 +3613,8 @@
   <translation tag="Not run" tr="Çalıştırılmadı"/>
   <translation tag="Not saved: a different spool is here now." tr="Kaydedilemedi: burada artık başka bir makara var."/>
   <translation tag="Not saved: the printer changed." tr="Kaydedilemedi: yazıcı değişti."/>
-  <translation tag="Not saved: {}. Try again." tr="Kaydedilemedi: {}. Yeniden deneyin."/>
+  <translation tag="Not saved: {} is still saving. Try again." tr="Kaydedilemedi: {} hâlâ kaydediliyor. Tekrar deneyin."/>
+  <translation tag="Not saved: {}." tr="Kaydedilemedi: {}."/>
   <translation tag="Not set" tr="Ayarlanmadı"/>
   <translation tag="Not set (limited)" tr="Ayarlanmamış (sınırlı)"/>
   <translation tag="Not set up for this printer model yet." tr="Bu yazıcı modeli için henüz ayarlanmadı."/>
@@ -4731,6 +4731,8 @@
   <translation tag="Saved for the mounted head; other heads keep their own" tr="Takılı kafa için kaydedildi; diğer kafaların ayarları ayrı tutulur"/>
   <translation tag="Saved for {}. Every {} print starts with it." tr="{} için kaydedildi. Her {} baskısı bu değerle başlar."/>
   <translation tag="Saved offset" tr="Kayıtlı ofset"/>
+  <translation tag="Saved on this printer only. Spoolman is offline, so price, location, lot and notes stay here unsaved." tr="Yalnızca bu yazıcıda kaydedildi. Spoolman çevrimdışı olduğundan fiyat, konum, parti numarası ve notlar burada kaydedilmemiş olarak kalır."/>
+  <translation tag="Saved on this printer only: Spoolman is offline." tr="Yalnızca bu yazıcıda kaydedildi: Spoolman çevrimdışı."/>
   <translation tag="Saved to Spoolman, but the spool&apos;s price, location, lot and notes didn&apos;t save." tr="Spoolman&apos;a kaydedildi; ancak makaranın fiyatı, konumu, parti numarası ve notları kaydedilemedi."/>
   <translation tag="Saved to crash_report.txt (QR not available)" tr="crash_report.txt dosyasına kaydedildi (QR kullanılamıyor)"/>
   <translation tag="Saved to printer configuration." tr="Yazıcı yapılandırmasına kaydedildi."/>
@@ -4742,7 +4744,6 @@
   <translation tag="Saved {} mm, {} mm after Save" tr="{} mm kaydedildi, Kaydet&apos;ten sonra {} mm"/>
   <translation tag="Saved, but Spoolman is offline, so price, location, lot and notes weren&apos;t." tr="Kaydedildi, ancak Spoolman çevrimdışı olduğundan fiyat, konum, parti numarası ve notlar kaydedilmedi."/>
   <translation tag="Saved, but {} could not be cleared and still shows this spool." tr="Kaydedildi, ancak {} temizlenemedi ve hâlâ bu makarayı gösteriyor."/>
-  <translation tag="Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved." tr="Kaydedildi. Spoolman çevrimdışı olduğundan fiyat, konum, parti numarası ve notlar burada kaydedilmeden kaldı."/>
   <translation tag="Saved. The Calibration screen shows the new results." tr="Kaydedildi. Yeni sonuçlar Kalibrasyon ekranında gösterilir."/>
   <translation tag="Saves a camera photo after layer 2 and when each print ends, shown in print history." tr="2. katmandan sonra ve her baskının sonunda kamera fotoğrafı kaydeder; baskı geçmişinde gösterilir."/>
   <translation tag="Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear." tr="Elektrik kesintisinden sonra baskının sürdürülebilmesi için baskı konumunu yaklaşık saniyede bir kaydeder. SD kartta yıpranmaya yol açabilir."/>
@@ -5838,7 +5839,9 @@
   <translation tag="The slot chosen for this tool change has no filament at its inlet." tr="Bu kafa değişimi için seçilen yuvanın girişinde filament yok."/>
   <translation tag="The speed of one fan you choose" tr="Seçtiğiniz tek bir fanın hızı"/>
   <translation tag="The spool could not be put back on {}." tr="Makara {} konumuna geri konulamadı."/>
+  <translation tag="The spool was added, but the lane didn&apos;t take it: {}." tr="Makara eklendi, ancak kanal onu kabul etmedi: {}."/>
   <translation tag="The spool&apos;s record was saved, but a different spool is here now." tr="Makaranın kaydı saklandı, ancak burada artık başka bir makara var."/>
+  <translation tag="The spool&apos;s record was saved, but not the lane: {}." tr="Makaranın kaydı saklandı, ancak kanal kaydedilmedi: {}."/>
   <translation tag="The step didn&apos;t finish" tr="Adım tamamlanmadı"/>
   <translation tag="The subnet mask is not valid. Use a form such as 255.255.255.0 or 24." tr="Alt ağ maskesi geçersiz. 255.255.255.0 veya 24 gibi bir biçim kullanın."/>
   <translation tag="The temperature was changed elsewhere." tr="Sıcaklık başka bir yerden değiştirildi."/>
@@ -5891,6 +5894,7 @@
   <translation tag="The update&apos;s result is unknown" tr="Güncellemenin sonucu bilinmiyor"/>
   <translation tag="The updater couldn&apos;t join WiFi. Try again when it&apos;s back." tr="Güncelleyici Wi-Fi&apos;ye bağlanamadı. Wi-Fi geri geldiğinde tekrar deneyin."/>
   <translation tag="The updater stopped. Try the update again." tr="Güncelleyici durdu. Güncellemeyi tekrar deneyin."/>
+  <translation tag="The weight was saved on the lane, but not in the spool registry." tr="Ağırlık kanala kaydedildi, ancak makara kayıt defterine kaydedilmedi."/>
   <translation tag="The {0} motor was not measured: {1}." tr="{0} motoru ölçülemedi: {1}."/>
   <translation tag="The {1} accelerometer did not answer with its expected ID. It is most likely unplugged, its cable is damaged, or its SPI pins are wrong." tr="{1} ivmeölçeri beklenen kimlikle yanıt vermedi. Büyük olasılıkla bağlantısı çıkmış, kablosu hasarlı veya SPI pinleri yanlış."/>
   <translation tag="The {1} macro stopped with this message." tr="{1} makrosu şu mesajla durdu."/>
@@ -6214,6 +6218,7 @@
   <translation tag="Try adjusting your search or filters" tr="Aramanızı veya filtrelerinizi değiştirmeyi deneyin"/>
   <translation tag="Try again" tr="Tekrar dene"/>
   <translation tag="Try again in a moment." tr="Biraz sonra tekrar deneyin."/>
+  <translation tag="Try again." tr="Tekrar deneyin."/>
   <translation tag="Try again. If it keeps happening, reseat the accelerometer cable." tr="Tekrar deneyin. Sorun sürerse ivmeölçer kablosunu çıkarıp yeniden takın."/>
   <translation tag="Try higher" tr="Daha yüksek dene"/>
   <translation tag="Try lower" tr="Daha düşük dene"/>
@@ -6927,6 +6932,7 @@
   <translation tag="tall" tr="yüksek"/>
   <translation tag="target {}%" tr="hedef %{}"/>
   <translation tag="target {}°" tr="hedef {}°"/>
+  <translation tag="that place is no longer there" tr="o yer artık yok"/>
   <translation tag="the ACE can&apos;t store &apos;%&apos; in a material name" tr="ACE malzeme adında &apos;%&apos; karakterini saklayamaz"/>
   <translation tag="the ACE can&apos;t store an apostrophe in a material name" tr="ACE malzeme adında kesme işareti saklayamaz"/>
   <translation tag="the ACE can&apos;t store control characters in a material name" tr="ACE malzeme adında kontrol karakterlerini saklayamaz"/>
@@ -6937,6 +6943,7 @@
   <translation tag="the extruder" tr="ekstrüder"/>
   <translation tag="the left belt" tr="sol kayış"/>
   <translation tag="the lower belt" tr="alt kayış"/>
+  <translation tag="the printer changed" tr="yazıcı değişti"/>
   <translation tag="the printer did not confirm it" tr="yazıcı bunu doğrulamadı"/>
   <translation tag="the printer refused it" tr="yazıcı bunu reddetti"/>
   <translation tag="the right belt" tr="sağ kayış"/>
@@ -7167,6 +7174,7 @@
   <translation tag="{} turn" tr="{} tur"/>
   <translation tag="{} turns" tr="{} tur"/>
   <translation tag="{} updated" tr="{} güncellendi"/>
+  <translation tag="{} was left without its spool." tr="{} makarasız kaldı."/>
   <translation tag="{} widgets" tr="{} bileşen"/>
   <translation tag="{} width sensor" tr="{} genişlik sensörü"/>
   <translation tag="{} will switch to a slot whose filament type AND color both match the active spool and whose own port sensor reads filament present." tr="{} etkin makarayla hem filament türü hem de rengi eşleşen ve kendi giriş sensöründe filament algılanan bir yuvaya geçecek."/>

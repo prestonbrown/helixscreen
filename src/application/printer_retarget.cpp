@@ -20,6 +20,7 @@
 #include "printer_state.h"
 #include "printer_temperature_state.h"
 #include "sound_manager.h"
+#include "spool_save_queue.h"
 #include "spool_tag_service.h"
 #include "utils/network_validation.h"
 #if !defined(HELIX_PLATFORM_ESP32)
@@ -247,6 +248,10 @@ void forget_loopback_refusals() {
 }
 
 bool retarget_printer_connection() {
+    // A spool change still on its way belongs to the printer being left. The screen stays up
+    // through this, so each one is said here.
+    ui::SpoolSaveQueue::instance().abandon_all();
+    ui::SpoolSaveQueue::instance().show_abandoned();
     // Before the disconnect: the tag source's lease goes back over this connection.
     spool_tags::detach_printer();
     IMoonrakerClient* client = disconnect_for_retarget();

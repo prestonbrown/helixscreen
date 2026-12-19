@@ -341,6 +341,7 @@ translations:
   AFC buffer: Buffer AFC
   AFC failure reset complete: Reset errore AFC completato
   AFC failure reset failed: Reset errore AFC fallito
+  AFC has no Spoolman. Set it up in Moonraker, then restart Klipper: 'AFC non ha Spoolman. Configuralo in Moonraker, poi riavvia Klipper'
   AFC has no tip forming routine set (form_tip_cmd): 'AFC non ha una routine di formatura della punta impostata (form_tip_cmd)'
   AFC has no tip forming section in its config: 'AFC non ha una sezione di formatura della punta nella configurazione'
   AFC recovery complete: Recupero AFC completato
@@ -1529,7 +1530,6 @@ translations:
   "Couldn't add the spool.": "Impossibile aggiungere la bobina."
   "Couldn't add the spool. Nothing changed on this printer.": "Impossibile aggiungere la bobina. Nulla è cambiato su questa stampante."
   "Couldn't archive the spool": "Impossibile archiviare la bobina"
-  Couldn't archive the spool in Spoolman: 'Impossibile archiviare la bobina in Spoolman'
   Couldn't assign the tool: Impossibile assegnare lo strumento
   Couldn't clear the printer's gate map: Impossibile svuotare la mappa dei gate della stampante
   Couldn't load spools — tap to retry: Impossibile caricare le bobine — tocca per riprovare
@@ -1979,7 +1979,6 @@ translations:
   External Filament: Filamento esterno
   External Spool: Bobina esterna
   External spool cleared: Bobina esterna rimossa
-  External spool updated: Bobina esterna aggiornata
   Extr.: "Estr."
   Extra distance to move once sensors clear: 'Distanza aggiuntiva da percorrere quando i sensori si liberano'
   Extra prime to compensate ooze: Priming extra per compensare la fuoriuscita
@@ -3717,6 +3716,7 @@ translations:
   Not a tool: 'Non è uno strumento'
   "Not a tool: tool changes and per-tool filament won't include this extruder": 'Non è uno strumento: i cambi strumento e il filamento per strumento non includeranno questo estrusore'
   Not added: Non aggiunto
+  'Not all of it was saved: {}': 'Non è stato salvato tutto: {}'
   Not available here. Update from a terminal.: Non disponibile qui. Aggiorna da un terminale.
   Not available now: Non disponibile ora
   Not calibrated: Non calibrato
@@ -3747,7 +3747,8 @@ translations:
   Not run: 'Non eseguito'
   'Not saved: a different spool is here now.': 'Non salvato: ora qui c''è un''altra bobina.'
   'Not saved: the printer changed.': 'Non salvato: la stampante è cambiata.'
-  'Not saved: {}. Try again.': "Non salvato: {}. Riprova."
+  'Not saved: {} is still saving. Try again.': 'Non salvato: {} sta ancora salvando. Riprova.'
+  'Not saved: {}.': 'Non salvato: {}.'
   Not set: Non impostato
   'Not undone: the lane changed since that save.': 'Non annullato: la corsia è cambiata da quel salvataggio.'
   'Not undone: the printer changed since that save.': 'Non annullato: la stampante è cambiata da quel salvataggio.'
@@ -3903,7 +3904,6 @@ translations:
   OpenAMS manages this spool's link: "OpenAMS gestisce il collegamento di questa bobina"
   This filament system has no tip forming to tune: 'Questo sistema di filamento non ha una formatura della punta da regolare'
   This filament system keeps its own spool records: "Questo sistema di filamento gestisce da sé i dati delle bobine"
-  AFC has no Spoolman configured: "AFC non ha Spoolman configurato"
   Opened: Aperta
   Operation: 'Operazione'
   Operation already in progress: Operazione già in corso
@@ -4885,6 +4885,8 @@ translations:
   "Saved {} mm, {} mm after Save": "Salvato {} mm, {} mm dopo il salvataggio"
   Saved for {}. Every {} print starts with it.: 'Salvato per {}. Ogni stampa in {} parte con questo valore.'
   Saved offset: "Offset salvato"
+  Saved on this printer only. Spoolman is offline, so price, location, lot and notes stay here unsaved.: 'Salvato solo su questa stampante. Spoolman è offline, quindi prezzo, posizione, lotto e note restano qui non salvati.'
+  'Saved on this printer only: Spoolman is offline.': 'Salvato solo su questa stampante: Spoolman è offline.'
   Saved to Spoolman, but the spool's price, location, lot and notes didn't save.: 'Salvato in Spoolman, ma prezzo, posizione, lotto e note della bobina non sono stati salvati.'
   Saved to crash_report.txt (QR not available): Salvato in crash_report.txt (QR non disponibile)
   Saved to printer configuration.: Salvato nella configurazione stampante.
@@ -4893,7 +4895,6 @@ translations:
   Saved values, and whether to ask before running: 'Valori salvati e se chiedere prima di eseguire'
   Saved, but Spoolman is offline, so price, location, lot and notes weren't.: 'Salvato, ma Spoolman è offline, quindi prezzo, posizione, lotto e note no.'
   Saved, but {} could not be cleared and still shows this spool.: 'Salvato, ma non è stato possibile svuotare {}, che mostra ancora questa bobina.'
-  Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved.: 'Salvato. Spoolman è offline, quindi prezzo, posizione, lotto e note restano qui non salvati.'
   Saved. The Calibration screen shows the new results.: 'Salvato. La schermata Calibrazione mostra i nuovi risultati.'
   Saves a camera photo after layer 2 and when each print ends, shown in print history.: 'Salva una foto della telecamera dopo lo strato 2 e alla fine di ogni stampa, visibile nella cronologia stampe.'
   Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear.: Salva la posizione di stampa circa una volta al secondo, così una stampa può riprendere dopo un'interruzione di corrente. Su una scheda SD questo aumenta l'usura.
@@ -6032,7 +6033,9 @@ translations:
   The slot chosen for this tool change has no filament at its inlet.: Lo slot scelto per questo cambio utensile non ha filamento all'ingresso.
   The speed of one fan you choose: La velocità di una ventola a scelta
   The spool could not be put back on {}.: 'Impossibile riassegnare la bobina a {}.'
+  "The spool was added, but the lane didn't take it: {}.": 'La bobina è stata aggiunta, ma la corsia non l''ha accettata: {}.'
   The spool's record was saved, but a different spool is here now.: 'La scheda della bobina è stata salvata, ma ora qui c''è un''altra bobina.'
+  "The spool's record was saved, but not the lane: {}.": 'La scheda della bobina è stata salvata, ma non la corsia: {}.'
   The step didn't finish: "Il passaggio non è stato completato"
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: 'La subnet mask non è valida. Usa una forma come 255.255.255.0 o 24.'
   The temperature was changed elsewhere.: "La temperatura è stata modificata altrove."
@@ -6092,6 +6095,7 @@ translations:
   The update failed: 'L''aggiornamento non è riuscito'
   The updater couldn't join WiFi. Try again when it's back.: 'Il programma di aggiornamento non è riuscito a connettersi al WiFi. Riprova quando torna disponibile.'
   The updater stopped. Try the update again.: 'Il programma di aggiornamento si è interrotto. Riprova l''aggiornamento.'
+  The weight was saved on the lane, but not in the spool registry.: 'Il peso è stato salvato sulla corsia, ma non nel registro delle bobine.'
   'The {0} motor was not measured: {1}.': 'Il motore {0} non è stato misurato: {1}.'
   'The update stopped reporting. Its result is unknown: check the printer before using it.': 'L''aggiornamento non dà più notizie. Il risultato è sconosciuto: controlla la stampante prima di usarla.'
   The update's result is unknown: 'Il risultato dell''aggiornamento è sconosciuto'
@@ -6464,6 +6468,7 @@ translations:
   Try Again: 'Riprova'
   Try again: 'Riprova'
   Try again in a moment.: 'Riprova tra un momento.'
+  Try again.: 'Riprova.'
   Try again. If it keeps happening, reseat the accelerometer cable.: Riprova. Se continua a succedere, reinserisci il cavo dell'accelerometro.
   Try higher: Prova più in alto
   Try lower: Prova più in basso
@@ -7173,6 +7178,7 @@ translations:
   tall: di altezza
   target {}%: 'target {}%'
   target {}°: 'target {}°'
+  that place is no longer there: 'quel posto non esiste più'
   the ACE can't store '%' in a material name: "l'ACE non può salvare '%' nel nome di un materiale"
   the ACE can't store an apostrophe in a material name: "l'ACE non può salvare un apostrofo nel nome di un materiale"
   the ACE can't store control characters in a material name: "l'ACE non può salvare caratteri di controllo nel nome di un materiale"
@@ -7183,6 +7189,7 @@ translations:
   the extruder: l'estrusore
   the left belt: "cinghia sinistra"
   the lower belt: "cinghia inferiore"
+  the printer changed: 'la stampante è cambiata'
   the printer did not confirm it: "la stampante non l'ha confermato"
   the printer refused it: "la stampante l'ha rifiutato"
   the right belt: "cinghia destra"
@@ -7416,6 +7423,7 @@ translations:
   '{} turn': "{} giro"
   '{} turns': "{} giri"
   '{} updated': 'Aggiornamento di {}'
+  '{} was left without its spool.': '{} è rimasto senza la sua bobina.'
   '{} widgets': '{} widget'
   '{} width sensor': 'Sensore di larghezza {}'
   ? '{} will switch to a slot whose filament type AND color both match the active spool and whose own port sensor reads filament present.'

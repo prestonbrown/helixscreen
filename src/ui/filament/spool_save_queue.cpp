@@ -12,20 +12,26 @@
 #include "app_globals.h"
 #include "color_recents.h"
 #include "color_utils.h"
+#include "core/text_io.h"
 #include "display_numbering.h"
 #include "external_spool_slot.h"
 #include "filament_op_slot_resolver.h"
 #include "i_moonraker_api.h"
+#include "lane_spool_history.h"
 #include "lane_translation.h"
 #include "lvgl.h"
 #include "printer_discovery.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "spool_assign.h"
+#include "spool_assigned_notice.h"
 #include "spool_source_registry.h"
 #include "spool_tag_controller.h"
 #include "spoolman_manager.h"
 #include "system/usage_actions.h"
+#if HELIX_HAS_LABEL_PRINTER
+#include "label_printer_settings.h"
+#endif
 
 #include <spdlog/spdlog.h>
 
@@ -57,7 +63,9 @@ std::string lane_name(const AmsBackend& backend, int slot) {
 /// How a write to a place ended.
 struct Written {
     PendingOutcome outcome = PendingOutcome::Echoed;
-    std::string reason; ///< why it did not land, or what a landed write left out
+    std::string reason;     ///< why it did not land
+    std::string suggestion; ///< what helps
+    AmsError left_out;      ///< a landed write's part that was not taken; success for none
 };
 using WrittenDone = std::function<void(const Written&)>;
 
@@ -73,14 +81,46 @@ void write_and_await(int slot, const std::function<AmsError()>& write, const Wri
     // only this result: nothing is pending, which reads as echoed.
     const AmsError err = write();
     if (!err.success() && !err.partially_applied) {
-        done({PendingOutcome::Failed, err.user_msg});
+        done({PendingOutcome::Failed, err.user_msg, err.suggestion, {}});
         return;
     }
     // A write that fails at once has ended before this waits; filed_before lets the store
     // report it.
-    helix::ams::await_pending(
-        lane, filed_before,
-        [done](PendingOutcome outcome, const std::string& reason) { done({outcome, reason}); });
+    helix::ams::await_pending(lane, filed_before,
+                              [done, err](PendingOutcome outcome, const std::string& reason) {
+                                  done({outcome, reason.empty() ? err.user_msg : reason, {}, err});
+                              });
+}
+
+std::string without_period(std::string text) {
+    if (!text.empty() && text.back() == '.') {
+        text.pop_back();
+    }
+    return text;
+}
+
+/// @p text and @p next as two sentences, when there are two.
+std::string sentences(const std::string& text, const std::string& next) {
+    return next.empty() ? text : without_period(text) + ". " + next;
+}
+
+/// The spool ids a tracker lists grow with each spool added.
+int newest_id(const std::vector<SpoolInfo>& spools) {
+    int newest = 0;
+    for (const SpoolInfo& spool : spools) {
+        newest = std::max(newest, spool.id);
+    }
+    return newest;
+}
+
+/// Whether @p spool reads as the record @p draft asks for.
+bool made_from(const SpoolInfo& spool, const SpoolInfo& draft) {
+    const auto hex = [](const std::string& color) {
+        return helix::spoolman::normalize_color_hex(color).substr(0, 6);
+    };
+    return helix::text_io::equals_ignore_case(spool.material, draft.material) &&
+           helix::text_io::equals_ignore_case(spool.vendor, draft.vendor) &&
+           hex(spool.color_hex) == hex(draft.color_hex);
 }
 
 /// Clear @p slot and call @p done once the printer confirms or refuses it.
@@ -109,8 +149,9 @@ AmsError commit_change(const SpoolChange& change, const SlotInfo& info) {
     // Only a result this write leaves is its own: one an earlier caller left on the slot and
     // never took says nothing about it.
     (void)ams.take_slot_edit_result(change.slot_index);
-    if (change.commit) {
-        change.commit(info);
+    if (change.commit && !change.commit(info)) {
+        return AmsError(AmsResult::INVALID_SLOT, "the place is gone",
+                        lv_tr("that place is no longer there"));
     }
     return ams.take_slot_edit_result(change.slot_index).value_or(AmsErrorHelper::success());
 }
@@ -134,7 +175,7 @@ void archive_spool(const SpoolChange& change) {
     }
 #if !defined(HELIX_PLATFORM_ESP32) // the K-Touch image has no spool registry
     if (const int id = change.archive.local_spool_id; id > 0) {
-        if (const auto source = helix::registry_spool_source()) {
+        if (const std::shared_ptr<helix::ISpoolSource> source = helix::registry_spool_source()) {
             spdlog::info("[SpoolSaveQueue] Archiving registry spool {}", id);
             source->archive(id, [] {}, failed);
         }
@@ -192,6 +233,22 @@ void offer_similar_filament(const FilamentInfo& similar, int slot_index,
 
 } // namespace
 
+std::string not_saved_message(PendingOutcome outcome, const std::string& reason,
+                              const std::string& suggestion, SavedPart saved) {
+    const bool unanswered = outcome == PendingOutcome::TimedOut;
+    std::string why = without_period(reason);
+    if (why.empty()) {
+        why =
+            unanswered ? lv_tr("the printer did not confirm it") : lv_tr("the printer refused it");
+    }
+    const char* head =
+        saved == SavedPart::Spool ? lv_tr("The spool was added, but the lane didn't take it: {}.")
+        : saved == SavedPart::Record ? lv_tr("The spool's record was saved, but not the lane: {}.")
+                                     : lv_tr("Not saved: {}.");
+    return sentences(fmt::format(fmt::runtime(head), why),
+                     suggestion.empty() && unanswered ? lv_tr("Try again.") : suggestion);
+}
+
 struct SpoolSaveQueue::Run {
     SpoolChange change;
     SpoolSaveReport report;
@@ -199,14 +256,29 @@ struct SpoolSaveQueue::Run {
     std::optional<SpoolInfo> repointed;
     bool spoolman_written = false;
     bool settled = false;
+    SlotInfo before; ///< the place just before it was written
     /// The lane a spool being taken comes from, and what it held; -1 for none.
     int from = -1;
     SlotInfo from_held;
+    std::string from_name;
     bool from_cleared = false; ///< emptied before the spool's new lane has it
+    int newest_before = 0;     ///< the newest spool in the tracker before this one is added
 
     /// Part of the change is already in a tracker.
     [[nodiscard]] bool record_written() const {
         return report.details_saved || report.record_edited || report.created.any();
+    }
+    [[nodiscard]] std::string still_on_old_lane() const {
+        return fmt::format(fmt::runtime(lv_tr("Saved, but {} could not be cleared and still "
+                                              "shows this spool.")),
+                           from_name);
+    }
+    /// Why the lane did not take the change, after what of it was saved.
+    [[nodiscard]] std::string refused(const Written& written) const {
+        return not_saved_message(written.outcome, written.reason, written.suggestion,
+                                 report.created.any() ? SavedPart::Spool
+                                 : record_written()   ? SavedPart::Record
+                                                      : SavedPart::None);
     }
 };
 
@@ -303,12 +375,19 @@ void SpoolSaveQueue::patch_details(const std::shared_ptr<Run>& run) {
 }
 
 void SpoolSaveQueue::write_record(const std::shared_ptr<Run>& run) {
-    const SpoolChange& change = run->change;
+    SpoolChange& change = run->change;
+    if (change.files_lane_spool) {
+        // The record describes the spool in the lane as it is now, filament used since the
+        // form was filled included.
+        const SlotInfo now = read_place(change).value_or(change.seen);
+        change.wanted = spool_change::lane_write(change, now);
+        change.base = change.seen = now;
+    }
     const bool spoolman = change.api && get_printer_state().is_spoolman_available();
     switch (change.op) {
     case SpoolOp::CreateSpoolman:
         if (change.api) {
-            save_to_spoolman(run, SpoolmanSlotSaver::LinkIntent::CreateAndRebind);
+            add_to_spoolman(run);
         } else {
             fail(run, lv_tr("Couldn't save to Spoolman. Nothing changed on this printer."));
         }
@@ -341,6 +420,59 @@ void SpoolSaveQueue::write_record(const std::shared_ptr<Run>& run) {
     write_lane(run);
 }
 
+std::optional<SpoolInfo> SpoolSaveQueue::lost_spool(const std::shared_ptr<Run>& run,
+                                                    const std::vector<SpoolInfo>& spools) {
+    run->newest_before = newest_id(spools);
+    const SpoolChange& change = run->change;
+    const std::optional<LostAdd>& lost = lanes_[change.slot_index].lost_add;
+    if (!lost || spool_change::contents_differ(lost->wanted, change.wanted)) {
+        return std::nullopt; // nothing was lost, or another spool is being added now
+    }
+    const SpoolInfo draft = spool_assign::spool_drafted_from_lane(lost->wanted);
+    for (const SpoolInfo& spool : spools) {
+        const bool same = lost->filament_id > 0 ? spool.filament_id == lost->filament_id
+                                                : made_from(spool, draft);
+        if (spool.id > lost->newest_before && same &&
+            std::abs(spool.initial_weight_g - draft.initial_weight_g) < 1.0 &&
+            spool_change::lane_holding_spool(spool.link(), change.slot_index) < 0) {
+            spdlog::info("[SpoolSaveQueue] Spool {} was made by the try that got no answer",
+                         spool.id);
+            return spool;
+        }
+    }
+    return std::nullopt;
+}
+
+void SpoolSaveQueue::note_lost_add(const Run& run, int filament_id) {
+    std::optional<LostAdd>& lost = lanes_[run.change.slot_index].lost_add;
+    if (!lost || spool_change::contents_differ(lost->wanted, run.change.wanted)) {
+        lost = LostAdd{run.change.wanted, filament_id, run.newest_before};
+    }
+}
+
+void SpoolSaveQueue::add_to_spoolman(const std::shared_ptr<Run>& run) {
+    run->change.api->spoolman().get_spoolman_spools(
+        reply("SpoolSaveQueue::spools_before_add",
+              [this, run](const std::vector<SpoolInfo>& spools) {
+                  const std::optional<SpoolInfo> made = lost_spool(run, spools);
+                  if (!made) {
+                      save_to_spoolman(run, SpoolmanSlotSaver::LinkIntent::CreateAndRebind);
+                      return;
+                  }
+                  SaveResult found;
+                  found.success = true;
+                  found.created_new_spool = true;
+                  found.new_spool_id = made->id;
+                  found.new_filament_id = made->filament_id;
+                  found.new_vendor_id = made->vendor_id;
+                  spoolman_answered(run, found);
+              }),
+        reply("SpoolSaveQueue::no_spools_before_add", [this, run](const MoonrakerError& err) {
+            spdlog::error("[SpoolSaveQueue] Spoolman did not list its spools: {}", err.message);
+            fail(run, lv_tr("Couldn't save to Spoolman. Nothing changed on this printer."));
+        }));
+}
+
 void SpoolSaveQueue::save_to_spoolman(const std::shared_ptr<Run>& run,
                                       SpoolmanSlotSaver::LinkIntent intent) {
     const SpoolChange& change = run->change;
@@ -371,6 +503,9 @@ void SpoolSaveQueue::spoolman_answered(const std::shared_ptr<Run>& run, const Sa
         return;
     }
     if (!result.success) {
+        if (run->change.op == SpoolOp::CreateSpoolman && result.new_filament_id > 0) {
+            note_lost_add(*run, result.new_filament_id);
+        }
         run->report.declined = result.cancelled;
         if (!result.cancelled) {
             spdlog::error("[SpoolSaveQueue] Spoolman save failed; nothing written");
@@ -474,27 +609,43 @@ void SpoolSaveQueue::create_registry_record(const std::shared_ptr<Run>& run) {
         fail(run, lv_tr("Couldn't add the spool."));
         return;
     }
-    source->create(
-        spool_assign::spool_drafted_from_lane(run->change.wanted),
-        reply("SpoolSaveQueue::registry_created",
-              [this, run](const SpoolInfo& made) {
-                  // The spool as the registry holds it is linked whole, as a pick is.
-                  apply_spool_to_slot(run->change.wanted, made);
-                  run->report.created = spool_link_of(run->change.wanted);
-                  write_lane(run);
-              }),
-        reply("SpoolSaveQueue::registry_create_failed", [this, run](const std::string& message) {
-            spdlog::warn("[SpoolSaveQueue] The registry did not add the spool: {}", message);
-            fail(run, lv_tr("Couldn't add the spool. Nothing changed on this "
-                            "printer."));
-        }));
+    const auto failed = [this, run](const std::string& message) {
+        spdlog::warn("[SpoolSaveQueue] The registry did not add the spool: {}", message);
+        fail(run, lv_tr("Couldn't add the spool. Nothing changed on this "
+                        "printer."));
+    };
+    source->list(reply("SpoolSaveQueue::registry_before_add",
+                       [this, run, source, failed](const helix::SpoolListing& listing) {
+                           if (const auto made = lost_spool(run, listing.spools)) {
+                               registry_created(run, *made);
+                               return;
+                           }
+                           source->create(spool_assign::spool_drafted_from_lane(run->change.wanted),
+                                          reply("SpoolSaveQueue::registry_created",
+                                                [this, run](const SpoolInfo& made) {
+                                                    registry_created(run, made);
+                                                }),
+                                          reply("SpoolSaveQueue::registry_create_failed",
+                                                [this, run, failed](const std::string& message) {
+                                                    note_lost_add(*run, 0);
+                                                    failed(message);
+                                                }));
+                       }),
+                 reply("SpoolSaveQueue::registry_not_listed", failed));
+}
+
+void SpoolSaveQueue::registry_created(const std::shared_ptr<Run>& run, const SpoolInfo& made) {
+    // The spool as the registry holds it is linked whole, as a pick is.
+    apply_spool_to_slot(run->change.wanted, made);
+    run->report.created = spool_link_of(run->change.wanted);
+    write_lane(run);
 }
 #endif
 
 void SpoolSaveQueue::clear_lane(const std::shared_ptr<Run>& run) {
     clear_and_await(run->change.slot_index, lifetime_.token(), [this, run](const Written& cleared) {
         if (cleared.outcome != PendingOutcome::Echoed) {
-            fail(run, not_saved_message(cleared.outcome, cleared.reason));
+            fail(run, run->refused(cleared));
             return;
         }
         run->report.saved = true;
@@ -518,8 +669,8 @@ void SpoolSaveQueue::write_lane(const std::shared_ptr<Run>& run) {
 void SpoolSaveQueue::put_in_lane(const std::shared_ptr<Run>& run) {
     SpoolChange& change = run->change;
     const int slot = change.slot_index;
-    const SlotInfo write =
-        spool_change::lane_write(change, read_place(change).value_or(change.seen));
+    run->before = read_place(change).value_or(change.seen);
+    const SlotInfo write = spool_change::lane_write(change, run->before);
 #if !defined(HELIX_PLATFORM_ESP32) // spoolman_manager.cpp is scoped out of the K-Touch image
     if (AmsBackend* backend = AmsState::instance().get_backend();
         run->repointed && backend && slot >= 0) {
@@ -534,9 +685,24 @@ void SpoolSaveQueue::put_in_lane(const std::shared_ptr<Run>& run) {
         slot, [&change, &write] { return commit_change(change, write); },
         reply("SpoolSaveQueue::lane_settled", [this, run](const Written& written) {
             if (written.outcome == PendingOutcome::Echoed) {
+                // A lane keeping what its spool states is no loss once the spool's own record
+                // has the change.
+                const AmsError& left = written.left_out;
+                if (!left.success() &&
+                    !(run->record_written() && left.result == AmsResult::WRONG_STATE)) {
+                    run->report.message =
+                        sentences(fmt::format(fmt::runtime(lv_tr("Not all of it was saved: {}")),
+                                              left.user_msg),
+                                  left.suggestion);
+                }
                 finish_move(run);
             } else {
-                undo_move(run, not_saved_message(written.outcome, written.reason));
+                // Until it is repainted the lane shows the edit that did not land.
+                if (AmsBackend* backend = AmsState::instance().get_backend();
+                    backend && run->change.slot_index >= 0 && same_printer(run->change)) {
+                    backend->repaint_slot_from_lane(run->change.slot_index);
+                }
+                undo_move(run, run->refused(written));
             }
         }));
     if (run->spoolman_written) {
@@ -574,6 +740,11 @@ bool SpoolSaveQueue::start_move(const std::shared_ptr<Run>& run) {
     }
     run->from = from;
     run->from_held = backend->get_slot_info(from);
+    run->from_name = lane_name(*backend, from);
+    if (run->from_held.remaining_weight_g >= 0.0f) {
+        // What is left on the spool is what its lane says now, not what the list said.
+        run->change.wanted.remaining_weight_g = run->from_held.remaining_weight_g;
+    }
     lanes_[from].gives_spool = true;
     spdlog::info("[SpoolSaveQueue] Moving a spool from slot {} to slot {}", from,
                  change.slot_index);
@@ -582,7 +753,7 @@ bool SpoolSaveQueue::start_move(const std::shared_ptr<Run>& run) {
     }
     clear_and_await(from, lifetime_.token(), [this, run](const Written& cleared) {
         if (cleared.outcome != PendingOutcome::Echoed) {
-            fail(run, not_saved_message(cleared.outcome, cleared.reason));
+            fail(run, run->refused(cleared));
             return;
         }
         run->from_cleared = true;
@@ -608,12 +779,8 @@ void SpoolSaveQueue::finish_move(const std::shared_ptr<Run>& run) {
         return;
     }
     clear_and_await(run->from, lifetime_.token(), [this, run](const Written& cleared) {
-        const AmsBackend* lanes = AmsState::instance().get_backend();
-        if (cleared.outcome != PendingOutcome::Echoed && lanes) {
-            run->report.message =
-                fmt::format(fmt::runtime(lv_tr("Saved, but {} could not be cleared and still "
-                                               "shows this spool.")),
-                            lane_name(*lanes, run->from));
+        if (cleared.outcome != PendingOutcome::Echoed) {
+            run->report.message = run->still_on_old_lane();
         }
         // Clearing the old lane forgets what is known of the spool, which the new one shows.
         SpoolmanManager::refresh_spool(spool_link_of(run->from_held).spoolman_id);
@@ -630,8 +797,7 @@ void SpoolSaveQueue::undo_move(const std::shared_ptr<Run>& run, const std::strin
     }
     const std::string not_put_back =
         message + " " +
-        fmt::format(fmt::runtime(lv_tr("The spool could not be put back on {}.")),
-                    lane_name(*backend, from));
+        fmt::format(fmt::runtime(lv_tr("The spool could not be put back on {}.")), run->from_name);
     const SlotInfo now = backend->get_slot_info(from);
     if (!still_let_go(now, run->from_held)) {
         fail(run, not_put_back); // the lane holds something else by now
@@ -665,6 +831,9 @@ void SpoolSaveQueue::settle(const std::shared_ptr<Run>& run) {
     if (!report.saved) {
         report.wanted = change.wanted;
     }
+    if (report.saved) {
+        lanes_[slot].lost_add.reset();
+    }
     report.base = change.base;
     report.lane = read_place(change).value_or(report.saved ? report.wanted : change.base);
 
@@ -674,13 +843,20 @@ void SpoolSaveQueue::settle(const std::shared_ptr<Run>& run) {
     if (!report.saved) {
         dropped.swap(lane.waiting);
     } else {
-        if (!lane.waiting.empty()) {
+        // A lane that holds another spool by now is left for the next change to find.
+        if (!lane.waiting.empty() && spool_link_of(report.lane) == spool_link_of(report.wanted)) {
             spool_change::follow(lane.waiting.front(), report.lane);
         }
         helix::ColorRecents::remember_all(helix::ColorRecents::Kind::Filament,
                                           change.picked_colors);
-        if (change.details_held_back) {
-            report.details_held_back = true;
+        report.details_held_back = change.details_held_back;
+        const bool spoolman_missed =
+            change.op == SpoolOp::Edit && change.wanted.spoolman_id > 0 &&
+            !get_printer_state().is_spoolman_available() &&
+            SpoolmanSlotSaver::detect_changes(change.base, change.wanted).any();
+        if (spoolman_missed && report.message.empty()) {
+            report.message = lv_tr("Saved on this printer only: Spoolman is offline.");
+        } else if (change.details_held_back) {
             report.message = lv_tr("Saved, but Spoolman is offline, so price, location, lot and "
                                    "notes weren't.");
         }
@@ -690,6 +866,7 @@ void SpoolSaveQueue::settle(const std::shared_ptr<Run>& run) {
         lanes_[run->from].gives_spool = false;
     }
     tell(change, report);
+    announce(*run);
     for (const SpoolChange& waited : dropped) {
         SpoolSaveReport never_ran;
         never_ran.dropped = true;
@@ -701,6 +878,44 @@ void SpoolSaveQueue::settle(const std::shared_ptr<Run>& run) {
     if (run->from >= 0) {
         start_next(run->from);
     }
+}
+
+void SpoolSaveQueue::announce(const Run& run) {
+    const SpoolChange& change = run.change;
+    const SpoolSaveReport& report = run.report;
+    const SpoolInfo label = change.listed ? *change.listed : label_spool(report.wanted);
+    std::shared_ptr<helix::LabelOutcomeHold> printed;
+#if HELIX_HAS_LABEL_PRINTER
+    // A spool new to Spoolman gets its label printed at once, also when its lane refused it.
+    if (report.created.spoolman_id > 0 &&
+        helix::LabelPrinterSettingsManager::instance().is_configured()) {
+        printed = print_new_spool_label(label_spool(report.wanted));
+    }
+    if (!report.saved || !change.announce) {
+        report_label_alone(printed);
+    }
+#endif
+    if (!report.saved || !change.announce) {
+        return;
+    }
+    // Every assignment joins the printer's lane history, the list Assign Spool offers
+    // without Spoolman.
+    if (change.api) {
+        lane_spool_history::record(*change.api, report.wanted);
+    }
+    AssignedSpool in;
+    in.slot_index = change.slot_index;
+    in.place = change.lane_label;
+    in.before = run.before;
+    in.after = report.lane;
+    in.label = label;
+    in.created = report.created.spoolman_id > 0;
+    // Undo reverts the lane: a save that changed nothing on it, or rewrote a Spoolman record,
+    // has nothing it can put back.
+    in.undoable = !report.record_edited && spool_assign::save_changed_lane(run.before, report.lane);
+    in.read_target = change.read_target;
+    in.undo_target = change.undo_target;
+    show_assigned_toast(in, printed);
 }
 
 void SpoolSaveQueue::tell(const SpoolChange& change, const SpoolSaveReport& report) {
@@ -716,7 +931,7 @@ void SpoolSaveQueue::tell(const SpoolChange& change, const SpoolSaveReport& repo
                     5000);
         return;
     }
-    if (report.created.spoolman_id > 0) {
+    if (report.created.spoolman_id > 0 && !(report.saved && change.announce)) {
         toasts.show(ToastSeverity::INFO, lv_tr("Added to Spoolman"), 2500);
     }
     if (!report.message.empty()) {
@@ -727,17 +942,29 @@ void SpoolSaveQueue::tell(const SpoolChange& change, const SpoolSaveReport& repo
 
 void SpoolSaveQueue::abandon_all() {
     lifetime_.invalidate(); // a late reply belongs to the printer that is going away
-    const auto keep = [this](const SpoolChange& change) {
-        abandoned_.push_back(
-            about_lane(change.lane_label, lv_tr("Not saved: the printer changed.")));
+    const auto keep = [this](const SpoolChange& change, const std::string& message) {
+        abandoned_.push_back(about_lane(change.lane_label, message));
+        spdlog::warn("[SpoolSaveQueue] Abandoned: {}", abandoned_.back());
     };
     for (auto& [slot, lane] : lanes_) {
         if (lane.run) {
+            const Run& run = *lane.run;
             lane.run->settled = true;
-            keep(lane.run->change);
+            if (run.report.saved) {
+                keep(run.change, run.still_on_old_lane()); // the old lane's clear is still out
+            } else {
+                const std::string why =
+                    run.refused({PendingOutcome::Failed, lv_tr("the printer changed"), {}, {}});
+                keep(run.change,
+                     run.from_cleared
+                         ? why + " " +
+                               fmt::format(fmt::runtime(lv_tr("{} was left without its spool.")),
+                                           run.from_name)
+                         : why);
+            }
         }
         for (const SpoolChange& waiting : lane.waiting) {
-            keep(waiting);
+            keep(waiting, lv_tr("Not saved: the printer changed."));
         }
     }
     lanes_.clear();
@@ -747,15 +974,6 @@ void SpoolSaveQueue::show_abandoned() {
     for (const std::string& message : std::exchange(abandoned_, {})) {
         ToastManager::instance().show(ToastSeverity::ERROR, message.c_str(), 5000);
     }
-}
-
-std::string not_saved_message(PendingOutcome outcome, const std::string& reason) {
-    std::string why = reason;
-    if (why.empty()) {
-        why = outcome == PendingOutcome::TimedOut ? lv_tr("the printer did not confirm it")
-                                                  : lv_tr("the printer refused it");
-    }
-    return fmt::format(fmt::runtime(lv_tr("Not saved: {}. Try again.")), why);
 }
 
 bool ask_different_filament(bool registry, std::function<void()> on_update,
