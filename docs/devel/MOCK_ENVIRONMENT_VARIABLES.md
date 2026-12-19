@@ -333,6 +333,22 @@ Serve a JSON file as the result of `server.helix.3mf_conversions`, the printer-s
 | **Default** | unset (no converter) |
 | **File** | `src/mock/moonraker_client_mock_files.cpp` |
 
+### `HELIX_MOCK_CONFIG_DIR`
+
+Serve the mock printer's Klipper config root from a local directory, and write every config save back into it, so a `--test` run's Save edits files you can read afterwards.
+
+| Property | Value |
+|----------|-------|
+| **Values** | path to a directory (each file under it is served as `config/<relative path>`) |
+| **Default** | unset (the config root is empty unless a mock printer injects files) |
+| **File** | `src/mock/moonraker_api_mock.cpp` (`MoonrakerAPIMock`, `MoonrakerFileTransferAPIMock::upload_file`) |
+
+Put a `printer.cfg` (with its includes) in the directory, and the config editor reads, backs up and rewrites it as it would on a printer; the backups land under `.helix_backups/` only in the mock's memory, the rewritten files on disk. The mock still reports its own live settings, so a restart-checked save reports what the mock holds, not what the files say.
+
+```bash
+HELIX_MOCK_CONFIG_DIR=/tmp/mock-config ./build/bin/helix-screen --test -vv
+```
+
 ### `HELIX_MOCK_PLUGINS_DIR`
 
 Serve the `config/helixscreen/plugins/` folder of the mock printer from a local directory, so a `--test` run lists and downloads plugins exactly like a printer would.
