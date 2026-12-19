@@ -5,8 +5,8 @@
 <component>
   <!-- Dialog card (backdrop created programmatically) -->
   <view name="plugin_install_modal"
-        extends="ui_dialog" width="85%" height="content" align="center" flex_flow="column" style_flex_main_place="start"
-        style_pad_gap="0">
+        extends="ui_dialog" width="85%" height="content" style_max_width="480" align="center" flex_flow="column"
+        style_flex_main_place="start" style_pad_gap="0">
     <!-- ============================================================ -->
     <!-- Content area -->
     <!-- ============================================================ -->
@@ -50,7 +50,7 @@
       <!-- Installing state (spinner) -->
       <lv_obj name="installing_container"
               width="100%" height="content" style_pad_all="#space_lg" flex_flow="column" style_flex_cross_place="center"
-              style_pad_gap="#space_md" hidden="true">
+              style_flex_track_place="center" style_pad_gap="#space_md" hidden="true">
         <spinner size="lg"/>
         <text_heading text="Installing..." style_text_align="center"/>
         <text_small text="This may take up to 30 seconds"/>
