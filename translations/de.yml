@@ -2182,6 +2182,7 @@ translations:
   Filament Humidity: Filamentfeuchtigkeit
   Filament In The Toolhead: Filament im Werkzeugkopf
   Filament Jam: 'Filamentstau'
+  Filament Management: 'Filamentverwaltung'
   Filament Mapping: Filament-Zuordnung
   Filament Mapping is not available on this device.: Die Filament-Zuordnung ist auf diesem Gerät nicht verfügbar.
   Filament Mapping is unavailable: Filament-Zuordnung ist nicht verfügbar
@@ -2192,7 +2193,6 @@ translations:
   Filament Sensor: Filamentsensor
   Filament Sensors: 'Filamentsensoren'
   Filament System Error: Filamentsystemfehler
-  Filament Tracking: 'Filamentverfolgung'
   Filament Used: Filament verwendet
   Filament already exists: Filament bereits vorhanden
   Filament buffer failure during feed: Filamentpuffer-Fehler beim Zuführen
@@ -3411,8 +3411,8 @@ translations:
   ? Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it.
   : 'Moonraker wurde auf diesem Drucker beendet, und HelixScreen kann es hier nicht neu starten. Schalten Sie den Drucker aus und wieder ein, um es neu zu starten.'
   Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect.: 'Moonraker wurde auf diesem Drucker beendet, daher erreicht HelixScreen Klipper nicht. Starten Sie es neu, um die Verbindung wiederherzustellen.'
-  ? Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Filament Tracking screen.
-  : 'Moonraker ist mit Spoolman verbunden, das deine Spulen und das restliche Filament erfasst. Durchsuche sie im Bildschirm Filamentverfolgung.'
+  ? Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Filament Management screen.
+  : 'Moonraker ist mit Spoolman verbunden, das deine Spulen und das restliche Filament erfasst. Durchsuche sie im Bildschirm Filamentverwaltung.'
   Moonraker is not responding at {}. It runs on this printer, so check that the Klipper and Moonraker services started.: Moonraker antwortet nicht unter {}. Es läuft auf diesem Drucker, prüfe also, ob die Dienste Klipper und Moonraker gestartet sind.
   Moonraker isn't running on {}. Restart it on that machine, or turn the printer off and on again.: 'Moonraker läuft auf {} nicht. Starten Sie es auf diesem Rechner neu, oder schalten Sie den Drucker aus und wieder ein.'
   Moonraker keeps a queue of prints to run one after another. View it in the job queue.: 'Moonraker führt eine Warteschlange von Drucken, die nacheinander laufen. Sieh sie in der Auftragswarteschlange an.'

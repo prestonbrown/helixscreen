@@ -2191,6 +2191,7 @@ translations:
   Filament Humidity: Filamentvochtigheid
   Filament In The Toolhead: Filament in de printkop
   Filament Jam: Filamentblokkade
+  Filament Management: 'Filamentbeheer'
   Filament Mapping: Filamenttoewijzing
   Filament Mapping is not available on this device.: Filamenttoewijzing is niet beschikbaar op dit apparaat.
   Filament Mapping is unavailable: Filamenttoewijzing is niet beschikbaar
@@ -2201,7 +2202,6 @@ translations:
   Filament Sensor: Filamentsensor
   Filament Sensors: Filamentsensoren
   Filament System Error: Fout in filamentsysteem
-  Filament Tracking: 'Filament bijhouden'
   Filament Used: Filament gebruikt
   Filament already exists: Filament bestaat al
   Filament buffer failure during feed: Filamentbufferfout tijdens toevoer
@@ -3484,8 +3484,8 @@ translations:
   ? Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it.
   : Moonraker is gestopt op deze printer en HelixScreen kan het hier niet herstarten. Zet de printer uit en weer aan om het te herstarten.
   Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect.: Moonraker is gestopt op deze printer, dus HelixScreen kan Klipper niet bereiken. Herstart het om opnieuw te verbinden.
-  ? Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Filament Tracking screen.
-  : 'Moonraker is verbonden met Spoolman, dat je spoelen bijhoudt en hoeveel filament er nog over is. Bekijk ze op het scherm Filament bijhouden.'
+  ? Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Filament Management screen.
+  : 'Moonraker is verbonden met Spoolman, dat je spoelen bijhoudt en hoeveel filament er nog over is. Bekijk ze op het scherm Filamentbeheer.'
   Moonraker is not responding at {}. It runs on this printer, so check that the Klipper and Moonraker services started.: Moonraker reageert niet op {}. Het draait op deze printer, dus controleer of de Klipper- en Moonraker-services zijn gestart.
   Moonraker isn't running on {}. Restart it on that machine, or turn the printer off and on again.: Moonraker draait niet op {}. Herstart het op die machine, of zet de printer uit en weer aan.
   Moonraker keeps a queue of prints to run one after another. View it in the job queue.: Moonraker houdt een wachtrij bij van prints die na elkaar worden uitgevoerd. Bekijk die in de printwachtrij.

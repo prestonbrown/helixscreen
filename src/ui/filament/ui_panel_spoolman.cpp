@@ -41,7 +41,7 @@
 #include <cstring>
 
 namespace {
-constexpr const char* kPanelTitle = "Filament Tracking";
+constexpr const char* kPanelTitle = "Filament Management";
 } // namespace
 
 // Constructor
@@ -293,7 +293,7 @@ bool SpoolmanPanel::add_spool_by_hand() {
     // The spool belongs to no lane and no place: the editor saves it with the source's
     // create, and the source's change notice refreshes the list.
     helix::ui::AmsEditOverlay::SpoolTarget target;
-    target.label = lv_tr("Filament Tracking");
+    target.label = lv_tr("Filament Management");
     target.read = []() { return helix::SlotInfo{}; };
     helix::ui::get_ams_edit_overlay().show_for_target(lv_screen_active(), std::move(target),
                                                       get_moonraker_api(), /*open_on_picker=*/false,
@@ -374,7 +374,7 @@ void SpoolmanPanel::show_spool_list() {
 
 void SpoolmanPanel::update_spool_count() {
     if (cached_spools_.empty()) {
-        lv_subject_set_string(&header_title_subject_, lv_tr("Filament Tracking"));
+        lv_subject_set_string(&header_title_subject_, lv_tr("Filament Management"));
     } else if (filtered_spools_.size() != cached_spools_.size()) {
         // Show filtered count: "5/19 Spools". The count alone: with Spoolman's three header
         // buttons a longer title is cut at 480px wide.

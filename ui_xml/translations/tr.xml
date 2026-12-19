@@ -2074,6 +2074,7 @@
   <translation tag="Filament Humidity" tr="Filament Nemi"/>
   <translation tag="Filament In The Toolhead" tr="Baskı Kafasında Filament Var"/>
   <translation tag="Filament Jam" tr="Filament Sıkışması"/>
+  <translation tag="Filament Management" tr="Filament yönetimi"/>
   <translation tag="Filament Mapping" tr="Filament Eşleştirmesi"/>
   <translation tag="Filament Mapping at print start" tr="Baskı başlangıcında filament eşleştirmesi"/>
   <translation tag="Filament Mapping cannot rewrite this .3mf. Print it without remapping." tr="Filament eşleştirmesi bu .3mf dosyasını yeniden düzenleyemiyor. Eşleştirmeyi değiştirmeden yazdırın."/>
@@ -2086,7 +2087,6 @@
   <translation tag="Filament Sensor" tr="Filament Sensörü"/>
   <translation tag="Filament Sensors" tr="Filament Sensörleri"/>
   <translation tag="Filament System Error" tr="Filament Sistemi Hatası"/>
-  <translation tag="Filament Tracking" tr="Filament takibi"/>
   <translation tag="Filament Used" tr="Kullanılan Filament"/>
   <translation tag="Filament already exists" tr="Filament zaten mevcut"/>
   <translation tag="Filament buffer failure during feed" tr="Besleme sırasında filament tamponu arızası"/>
@@ -3279,7 +3279,7 @@
   <translation tag="Moonraker has no G-code folder." tr="Moonraker&apos;da G-code klasörü yok."/>
   <translation tag="Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it." tr="Moonraker bu yazıcıda durdu ve HelixScreen burada onu yeniden başlatamıyor. Yeniden başlatmak için yazıcıyı kapatıp açın."/>
   <translation tag="Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect." tr="Moonraker bu yazıcıda durdu; HelixScreen Klipper&apos;a ulaşamıyor. Yeniden bağlanmak için Moonraker&apos;ı yeniden başlatın."/>
-  <translation tag="Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Filament Tracking screen." tr="Moonraker, makaralarınızı ve kalan filament miktarını izleyen Spoolman&apos;a bağlı. Makaraları Filament takibi ekranından görüntüleyin."/>
+  <translation tag="Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Filament Management screen." tr="Moonraker, makaralarınızı ve kalan filament miktarını izleyen Spoolman&apos;a bağlı. Makaraları Filament yönetimi ekranından görüntüleyin."/>
   <translation tag="Moonraker is not responding at {}. It runs on this printer, so check that the Klipper and Moonraker services started." tr="{} adresindeki Moonraker yanıt vermiyor. Klipper ve Moonraker servislerinin başlatıldığını kontrol edin."/>
   <translation tag="Moonraker isn&apos;t running on {}. Restart it on that machine, or turn the printer off and on again." tr="Moonraker {} üzerinde çalışmıyor. O cihazda yeniden başlatın veya yazıcıyı kapatıp açın."/>
   <translation tag="Moonraker keeps a queue of prints to run one after another. View it in the job queue." tr="Moonraker, baskıları sırayla çalıştırmak için kuyrukta tutar. İş kuyruğundan görüntüleyin."/>

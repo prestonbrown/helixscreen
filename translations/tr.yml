@@ -2162,6 +2162,7 @@ translations:
   "Filament Humidity": "Filament Nemi"
   "Filament In The Toolhead": "Baskı Kafasında Filament Var"
   "Filament Jam": "Filament Sıkışması"
+  Filament Management: "Filament yönetimi"
   "Filament Mapping": "Filament Eşleştirmesi"
   "Filament Mapping is not available on this device.": "Bu cihazda filament eşleştirmesi kullanılamıyor."
   "Filament Mapping is unavailable": "Filament eşleştirmesi kullanılamıyor"
@@ -2172,7 +2173,6 @@ translations:
   "Filament Sensor": "Filament Sensörü"
   "Filament Sensors": "Filament Sensörleri"
   "Filament System Error": "Filament Sistemi Hatası"
-  Filament Tracking: "Filament takibi"
   "Filament Used": "Kullanılan Filament"
   "Filament already exists": "Filament zaten mevcut"
   "Filament buffer failure during feed": "Besleme sırasında filament tamponu arızası"
@@ -3362,8 +3362,8 @@ translations:
   ? "Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it."
   : "Moonraker bu yazıcıda durdu ve HelixScreen burada onu yeniden başlatamıyor. Yeniden başlatmak için yazıcıyı kapatıp açın."
   "Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect.": "Moonraker bu yazıcıda durdu; HelixScreen Klipper'a ulaşamıyor. Yeniden bağlanmak için Moonraker'ı yeniden başlatın."
-  ? Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Filament Tracking screen.
-  : "Moonraker, makaralarınızı ve kalan filament miktarını izleyen Spoolman'a bağlı. Makaraları Filament takibi ekranından görüntüleyin."
+  ? Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Filament Management screen.
+  : "Moonraker, makaralarınızı ve kalan filament miktarını izleyen Spoolman'a bağlı. Makaraları Filament yönetimi ekranından görüntüleyin."
   "Moonraker is not responding at {}. It runs on this printer, so check that the Klipper and Moonraker services started.": "{} adresindeki Moonraker yanıt vermiyor. Klipper ve Moonraker servislerinin başlatıldığını kontrol edin."
   "Moonraker isn't running on {}. Restart it on that machine, or turn the printer off and on again.": "Moonraker {} üzerinde çalışmıyor. O cihazda yeniden başlatın veya yazıcıyı kapatıp açın."
   "Moonraker keeps a queue of prints to run one after another. View it in the job queue.": "Moonraker, baskıları sırayla çalıştırmak için kuyrukta tutar. İş kuyruğundan görüntüleyin."

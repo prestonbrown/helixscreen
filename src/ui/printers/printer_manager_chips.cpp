@@ -324,7 +324,7 @@ constexpr std::array<CapChipSpec, kCapChipCount> kSpecs = {{
      nullptr},
     {C::Spoolman, "pm_chip_spoolman", "pm_chip_text_spoolman", TR_NOOP("Spoolman"),
      TR_NOOP("Moonraker is connected to Spoolman, which tracks your spools and how much "
-             "filament is left. Browse them on the Filament Tracking screen."),
+             "filament is left. Browse them on the Filament Management screen."),
      PM_DESKTOP_SCREEN(open_spoolman)},
     {C::Timelapse, "pm_chip_timelapse", "pm_chip_text_timelapse", TR_NOOP("Timelapse"),
      TR_NOOP("The Moonraker timelapse plugin is installed. Set how it records in the timelapse "
