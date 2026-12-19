@@ -1493,8 +1493,12 @@ bool klippy_needs_firmware_restart(std::optional<KlippyState> state, const std::
 
 void KlipperConfigEditor::revert_after_failed_restart(
     IMoonrakerAPI& api, const RestartRecovery& recovery, ErrorCallback on_error,
-    const std::string& problem, bool firmware_restart, int restart_timeout_ms,
+    const std::string& problem_text, bool firmware_restart, int restart_timeout_ms,
     std::chrono::milliseconds poll_interval, std::shared_ptr<std::atomic<bool>> cancel) {
+    // Every message below continues the problem with a sentence of its own.
+    const std::string problem = !problem_text.empty() && problem_text.back() == '.'
+                                    ? problem_text.substr(0, problem_text.size() - 1)
+                                    : problem_text;
     const auto report = [&on_error](const std::string& text) {
         if (on_error)
             on_error(text);

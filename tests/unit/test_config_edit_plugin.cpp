@@ -602,6 +602,7 @@ TEST_CASE_METHOD(
 
     CHECK_FALSE(run.succeeded);
     CHECK(run.error.find("Original config restored") != std::string::npos);
+    CHECK(run.error.find("..") == std::string::npos);
     CHECK(client.params_of("printer.firmware_restart").size() == (shutdown ? 1u : 0u));
     CHECK(client.params_of("printer.restart").size() == (shutdown ? 1u : 2u));
 }
