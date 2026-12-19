@@ -892,6 +892,7 @@
   <translation tag="Calibration may still be running — response timed out" nl="Kalibratie loopt mogelijk nog — time-out bij antwoord"/>
   <translation tag="Calibration move may still be running — printer connection was interrupted" nl="Kalibratiebeweging loopt mogelijk nog — verbinding met printer is onderbroken"/>
   <translation tag="Calibration request not valid" nl="Kalibratieverzoek ongeldig"/>
+  <translation tag="Calibration results are waiting to be saved; saving this restarts Klipper." nl="Kalibratieresultaten wachten op opslaan; opslaan herstart Klipper."/>
   <translation tag="Calibration runs at {}, about {} min" nl="Kalibratie draait op {}, ongeveer {} min"/>
   <translation tag="Calibration saved" nl="Kalibratie opgeslagen"/>
   <translation tag="Calibration saved but cannot apply on SDL display" nl="Kalibratie opgeslagen maar kan niet worden toegepast op SDL-scherm"/>
@@ -2840,6 +2841,7 @@
   <translation tag="Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper&apos;s message below lists the boards." nl="Klipper op de host is bijgewerkt en de firmware op een of meer controllerboards is ouder. De melding van Klipper hieronder noemt de boards."/>
   <translation tag="Klipper or Moonraker may restart while it updates." nl="Klipper of Moonraker kan herstarten tijdens het bijwerken."/>
   <translation tag="Klipper ready" nl="Klipper gereed"/>
+  <translation tag="Klipper reported an error: {}" nl="Klipper meldde een fout: {}"/>
   <translation tag="Klipper reserves &apos;default&apos; for new calibrations. Choose another name." nl="Klipper reserveert &apos;default&apos; voor nieuwe kalibraties. Kies een andere naam."/>
   <translation tag="Klipper restarting - macros activating" nl="Klipper herstart - macro&apos;s worden geactiveerd"/>
   <translation tag="Klipper restarting..." nl="Klipper herstart..."/>
@@ -2850,6 +2852,7 @@
   <translation tag="Klipper stopped reporting progress. Its analysis can run out of memory on small printers and leave Klipper stuck, where a firmware restart cannot reach it. Power-cycle the printer (or restart Klipper over SSH), then try again." nl="Klipper meldt geen voortgang meer. De analyse kan op kleine printers het geheugen uitputten en Klipper laten vastlopen, waar een firmwareherstart het niet bereikt. Zet de printer uit en weer aan (of herstart Klipper via SSH) en probeer het opnieuw."/>
   <translation tag="Klipper stopped reporting progress. Its analysis can run out of memory on small printers; restart Klipper, then try again." nl="Klipper meldt geen voortgang meer. De analyse kan op kleine printers het geheugen uitputten; herstart Klipper en probeer het opnieuw."/>
   <translation tag="Klipper stopped while the printer was finishing a step, so the remaining steps did not run." nl="Klipper stopte terwijl de printer een stap afrondde, dus de resterende stappen zijn niet uitgevoerd."/>
+  <translation tag="Klipper was not ready {}s after the restart" nl="Klipper was {}s na de herstart niet gereed"/>
   <translation tag="Klipper will restart to apply changes." nl="Klipper herstart om de wijzigingen toe te passen."/>
   <translation tag="Klipper will restart to apply new settings." nl="Klipper herstart om de nieuwe instellingen toe te passen."/>
   <translation tag="Klipper: " nl="Klipper: "/>
@@ -5067,6 +5070,7 @@
   <translation tag="Soft filament is never unloaded" nl="Zacht filament wordt nooit ontladen"/>
   <translation tag="Software Updates" nl="Software-updates"/>
   <translation tag="Solid" nl="Effen"/>
+  <translation tag="Some backup files could not be restored." nl="Sommige back-upbestanden konden niet worden hersteld."/>
   <translation tag="Some filaments don&apos;t match the slicer&apos;s intent." nl="Sommige filamenten komen niet overeen met de slicer."/>
   <translation tag="Some mapped slots are short on filament:" nl="Sommige toegewezen slots hebben te weinig filament:"/>
   <translation tag="Some settings will take effect after restart." nl="Sommige instellingen werken pas na herstart."/>
@@ -5514,9 +5518,13 @@
   <translation tag="The chamber temperature reading is out of range: its sensor is loose or damaged." nl="De kamertemperatuurmeting is buiten bereik: de sensor zit los of is beschadigd."/>
   <translation tag="The chamber wait already ended; nothing was stopped." nl="Het wachten op de kamer was al afgelopen; er is niets gestopt."/>
   <translation tag="The chamber&apos;s circulation fan is on but reads no speed." nl="De circulatieventilator van de kamer staat aan maar meldt geen toerental."/>
+  <translation tag="The change could not be checked: the printer&apos;s settings could not be read" nl="De wijziging kon niet worden gecontroleerd: de instellingen van de printer konden niet worden gelezen"/>
   <translation tag="The change takes effect after Klipper restarts. This will restart Klipper firmware. Any active operations will be interrupted." nl="De wijziging werkt na het herstarten van Klipper. Dit herstart de Klipper-firmware. Lopende handelingen worden onderbroken."/>
   <translation tag="The change takes effect after Klipper restarts. This will restart Klipper. Any active operations will be interrupted." nl="De wijziging werkt na het herstarten van Klipper. Dit herstart Klipper. Lopende handelingen worden onderbroken."/>
   <translation tag="The change was not applied: the current settings could not be saved for a revert." nl="De wijziging is niet toegepast: de huidige instellingen konden niet worden bewaard om terug te zetten."/>
+  <translation tag="The change was not applied: the printer still uses the old value" nl="De wijziging is niet toegepast: de printer gebruikt nog steeds de oude waarde"/>
+  <translation tag="The change was not saved. Your config was not changed." nl="De wijziging is niet opgeslagen. Je configuratie is niet gewijzigd."/>
+  <translation tag="The change was not saved. Your config was put back." nl="De wijziging is niet opgeslagen. Je configuratie is teruggezet."/>
   <translation tag="The coach listens for a message the printer sends as each strip starts, and this printer&apos;s configuration does not load the module that sends it. Add this line to printer.cfg, restart Klipper, and try again: [respond]" nl="De coach wacht op een bericht dat de printer bij de start van elke strook stuurt, en de configuratie van deze printer laadt de module niet die het stuurt. Voeg deze regel toe aan printer.cfg, herstart Klipper en probeer het opnieuw: [respond]"/>
   <translation tag="The colors this head was printed in" nl="De kleuren waarin deze kop geprint is"/>
   <translation tag="The colors this unit was printed in" nl="De kleuren waarin deze unit geprint is"/>
@@ -5724,6 +5732,7 @@
   <translation tag="The printer did not change its bed check" nl="De printer heeft zijn bedcontrole niet gewijzigd"/>
   <translation tag="The printer did not change its bed check: {}" nl="De printer heeft zijn bedcontrole niet gewijzigd: {}"/>
   <translation tag="The printer did not confirm the calibration." nl="De printer heeft de kalibratie niet bevestigd."/>
+  <translation tag="The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again." nl="De printer bevestigde de wijziging niet, dus mogelijk is die wel opgeslagen. Controleer de instelling voordat je opnieuw opslaat."/>
   <translation tag="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again." nl="De printer bevestigde niet dat de print is gestart ({}). Hij kan nog starten: controleer de printer voordat je hem opnieuw start."/>
   <translation tag="The printer did not finish the calibration." nl="De printer heeft de kalibratie niet afgerond."/>
   <translation tag="The printer did not report its toolhead limits." nl="De printer heeft de limieten van zijn printkop niet gemeld."/>
@@ -5805,6 +5814,7 @@
   <translation tag="The printer swaps between several toolheads. Manage the tools on the filament system screen." nl="De printer wisselt tussen meerdere printkoppen. Beheer de tools op het scherm Filamentsysteem."/>
   <translation tag="The printer was stopped" nl="De printer is gestopt"/>
   <translation tag="The printer&apos;s computer fell behind" nl="De computer van de printer liep achter"/>
+  <translation tag="The printer&apos;s config could not be read, so nothing was changed." nl="De configuratie van de printer kon niet worden gelezen, dus er is niets gewijzigd."/>
   <translation tag="The printer&apos;s firmware chooses where to switch on runout" nl="De firmware van de printer kiest waarheen bij runout gewisseld wordt"/>
   <translation tag="The printer&apos;s firmware sets this nozzle size" nl="De firmware van de printer bepaalt deze nozzlediameter"/>
   <translation tag="The printer&apos;s map changed" nl="De tabel op de printer is gewijzigd"/>
@@ -6672,6 +6682,7 @@
   <translation tag="Your PID values are kept. You can switch back here any time." nl="Je PID-waarden blijven bewaard. Je kunt hier altijd terugschakelen."/>
   <translation tag="Your arrangement on this page is replaced. Widget settings stay." nl="Je indeling van deze pagina wordt vervangen. Widgetinstellingen blijven behouden."/>
   <translation tag="Your completed prints will appear here" nl="Je voltooide prints verschijnen hier"/>
+  <translation tag="Your config could not be put back: {}" nl="Je configuratie kon niet worden teruggezet: {}"/>
   <translation tag="Your filament system" nl="Je filamentsysteem"/>
   <translation tag="Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)." nl="Je bestand vraagt buitenwanden op {0:.0f} mm/s. Deze printer trilde het hardst op {1:.0f}-{2:.0f} mm/s bij de laatste verticale-artefactencheck, wat fijne verticale lijnen op wanden langs X of Y kan geven. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)."/>
   <translation tag="Your files" nl="Je bestanden"/>
@@ -7183,6 +7194,11 @@
   <translation tag="{}% left" nl="{}% over"/>
   <translation tag="{}&apos;s nozzle is still heating" nl="nozzle van {} warmt nog op"/>
   <translation tag="{}, {}" nl="{}, {}"/>
+  <translation tag="{}. Your config could not be put back: {}" nl="{}. Je configuratie kon niet worden teruggezet: {}"/>
+  <translation tag="{}. Your config was put back, but Klipper did not come back ready. Restart it from the printer." nl="{}. Je configuratie is teruggezet, maar Klipper werd niet weer gereed. Herstart het vanaf de printer."/>
+  <translation tag="{}. Your config was put back, but Klipper was not restarted: {}" nl="{}. Je configuratie is teruggezet, maar Klipper is niet herstart: {}"/>
+  <translation tag="{}. Your config was put back, but the restart did not go through. Restart Klipper from the printer." nl="{}. Je configuratie is teruggezet, maar de herstart is niet gelukt. Herstart Klipper vanaf de printer."/>
+  <translation tag="{}. Your config was put back." nl="{}. Je configuratie is teruggezet."/>
   <translation tag="{}/{} · needs you" nl="{}/{} · heeft je nodig"/>
   <translation tag="{}: the tag names Spoolman spool #{}, which doesn&apos;t exist" nl="{}: de tag noemt Spoolman-spoel #{}, die niet bestaat"/>
   <translation tag="{}: {} at {}°C" nl="{}: {} op {}°C"/>

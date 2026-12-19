@@ -201,8 +201,8 @@ void SettingApplier::continue_live(IMoonrakerAPI& api, std::shared_ptr<const Set
         spdlog::info("[SettingApply] [{}] has staged values: a restart is needed", shared->section);
         finish(done, result_of(shared->can_ask_to_restart ? Outcome::NeedsRestart : Outcome::Failed,
                                Route::Restart,
-                               "Calibration results are waiting to be saved; saving this "
-                               "restarts Klipper."));
+                               lv_tr(TR_NOOP("Calibration results are waiting to be saved; "
+                                             "saving this restarts Klipper."))));
         return;
     }
     auto restarting = std::make_shared<SettingChange>(*shared);

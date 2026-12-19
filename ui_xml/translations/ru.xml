@@ -943,6 +943,7 @@
   <translation tag="Calibration may still be running — response timed out" ru="Калибровка может ещё выполняться — время ожидания истекло"/>
   <translation tag="Calibration move may still be running — printer connection was interrupted" ru="Движение калибровки может ещё выполняться — соединение с принтером прервано"/>
   <translation tag="Calibration request not valid" ru="Недопустимый запрос калибровки"/>
+  <translation tag="Calibration results are waiting to be saved; saving this restarts Klipper." ru="Результаты калибровки ожидают сохранения; сохранение перезапустит Klipper."/>
   <translation tag="Calibration runs at {}, about {} min" ru="Калибровка при {}, около {} мин"/>
   <translation tag="Calibration saved" ru="Калибровка сохранена"/>
   <translation tag="Calibration saved but cannot apply on SDL display" ru="Калибровка сохранена, но не может быть применена на SDL дисплее"/>
@@ -2900,6 +2901,7 @@
   <translation tag="Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper&apos;s message below lists the boards." ru="Klipper на хосте обновлён, а прошивка на одной или нескольких платах управления старше. Платы перечислены в сообщении Klipper ниже."/>
   <translation tag="Klipper or Moonraker may restart while it updates." ru="Во время обновления Klipper или Moonraker могут перезапуститься."/>
   <translation tag="Klipper ready" ru="Klipper готов"/>
+  <translation tag="Klipper reported an error: {}" ru="Klipper сообщил об ошибке: {}"/>
   <translation tag="Klipper reserves &apos;default&apos; for new calibrations. Choose another name." ru="Klipper резервирует &apos;default&apos; для новых калибровок. Выберите другое имя."/>
   <translation tag="Klipper restarting - macros activating" ru="Перезапуск Klipper - активация макросов"/>
   <translation tag="Klipper restarting..." ru="Klipper перезапускается..."/>
@@ -2910,6 +2912,7 @@
   <translation tag="Klipper stopped reporting progress. Its analysis can run out of memory on small printers and leave Klipper stuck, where a firmware restart cannot reach it. Power-cycle the printer (or restart Klipper over SSH), then try again." ru="Klipper перестал сообщать о ходе. На небольших принтерах его анализу может не хватить памяти, и Klipper зависнет так, что перезапуск прошивки до него не дойдёт. Выключите и снова включите принтер (или перезапустите Klipper по SSH), затем повторите попытку."/>
   <translation tag="Klipper stopped reporting progress. Its analysis can run out of memory on small printers; restart Klipper, then try again." ru="Klipper перестал сообщать о ходе. На небольших принтерах его анализу может не хватить памяти; перезапустите Klipper и повторите попытку."/>
   <translation tag="Klipper stopped while the printer was finishing a step, so the remaining steps did not run."/>
+  <translation tag="Klipper was not ready {}s after the restart" ru="Klipper не был готов через {} с после перезапуска"/>
   <translation tag="Klipper will restart to apply changes." ru="Klipper перезапустится для применения изменений."/>
   <translation tag="Klipper will restart to apply new settings." ru="Klipper перезапустится для применения новых настроек."/>
   <translation tag="Klipper: " ru="Klipper: "/>
@@ -5139,6 +5142,7 @@
   <translation tag="Soft filament is never unloaded" ru="Мягкий филамент никогда не выгружается"/>
   <translation tag="Software Updates" ru="Обновления ПО"/>
   <translation tag="Solid" ru="Заливка"/>
+  <translation tag="Some backup files could not be restored." ru="Не удалось восстановить некоторые файлы резервной копии."/>
   <translation tag="Some filaments don&apos;t match the slicer&apos;s intent." ru="Некоторые филаменты не соответствуют замыслу слайсера."/>
   <translation tag="Some mapped slots are short on filament:" ru="В некоторых сопоставленных слотах мало филамента:"/>
   <translation tag="Some settings will take effect after restart." ru="Некоторые настройки вступят в силу после перезапуска."/>
@@ -5586,9 +5590,13 @@
   <translation tag="The chamber temperature reading is out of range: its sensor is loose or damaged." ru="Показание температуры камеры вне диапазона: датчик отошёл или повреждён."/>
   <translation tag="The chamber wait already ended; nothing was stopped." ru="Ожидание камеры уже закончилось; ничего не остановлено."/>
   <translation tag="The chamber&apos;s circulation fan is on but reads no speed." ru="Вентилятор циркуляции камеры включён, но скорость не определяется."/>
+  <translation tag="The change could not be checked: the printer&apos;s settings could not be read" ru="Не удалось проверить изменение: настройки принтера не прочитаны"/>
   <translation tag="The change takes effect after Klipper restarts. This will restart Klipper firmware. Any active operations will be interrupted." ru="Изменение вступает в силу после перезапуска Klipper. Прошивка Klipper будет перезапущена. Активные операции будут прерваны."/>
   <translation tag="The change takes effect after Klipper restarts. This will restart Klipper. Any active operations will be interrupted." ru="Изменение вступает в силу после перезапуска Klipper. Klipper будет перезапущен. Активные операции будут прерваны."/>
   <translation tag="The change was not applied: the current settings could not be saved for a revert." ru="Изменение не применено: не удалось сохранить текущие настройки для отката."/>
+  <translation tag="The change was not applied: the printer still uses the old value" ru="Изменение не применено: принтер по-прежнему использует старое значение"/>
+  <translation tag="The change was not saved. Your config was not changed." ru="Изменение не сохранено. Ваша конфигурация не изменена."/>
+  <translation tag="The change was not saved. Your config was put back." ru="Изменение не сохранено. Ваша конфигурация восстановлена."/>
   <translation tag="The coach listens for a message the printer sends as each strip starts, and this printer&apos;s configuration does not load the module that sends it. Add this line to printer.cfg, restart Klipper, and try again: [respond]" ru="Помощник ждёт сообщение, которое принтер отправляет в начале каждой полоски, а конфигурация этого принтера не загружает модуль, который его отправляет. Добавьте эту строку в printer.cfg, перезапустите Klipper и попробуйте снова: [respond]"/>
   <translation tag="The colors this head was printed in" ru="Цвета, в которых напечатана эта печатающая головка"/>
   <translation tag="The colors this unit was printed in" ru="Цвета, в которых напечатан этот блок"/>
@@ -5796,6 +5804,7 @@
   <translation tag="The printer did not change its bed check" ru="Принтер не изменил проверку стола"/>
   <translation tag="The printer did not change its bed check: {}" ru="Принтер не изменил проверку стола: {}"/>
   <translation tag="The printer did not confirm the calibration." ru="Принтер не подтвердил калибровку."/>
+  <translation tag="The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again." ru="Принтер не подтвердил изменение, поэтому оно могло сохраниться. Проверьте настройку перед повторным сохранением."/>
   <translation tag="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again." ru="Принтер не подтвердил начало печати ({}). Печать ещё может начаться: проверьте принтер, прежде чем запускать её снова."/>
   <translation tag="The printer did not finish the calibration." ru="Принтер не завершил калибровку."/>
   <translation tag="The printer did not report its toolhead limits." ru="Принтер не сообщил пределы печатающей головки."/>
@@ -5877,6 +5886,7 @@
   <translation tag="The printer swaps between several toolheads. Manage the tools on the filament system screen." ru="Принтер переключается между несколькими печатающими головками. Инструментами можно управлять на экране системы филамента."/>
   <translation tag="The printer was stopped" ru="Принтер был остановлен"/>
   <translation tag="The printer&apos;s computer fell behind" ru="Компьютер принтера не успевает"/>
+  <translation tag="The printer&apos;s config could not be read, so nothing was changed." ru="Не удалось прочитать конфигурацию принтера, поэтому ничего не изменено."/>
   <translation tag="The printer&apos;s firmware chooses where to switch on runout" ru="Прошивка принтера сама выбирает, на что переключиться при обрыве"/>
   <translation tag="The printer&apos;s firmware sets this nozzle size" ru="Размер этого сопла задаёт прошивка принтера"/>
   <translation tag="The printer&apos;s map changed" ru="Карта на принтере изменилась"/>
@@ -6744,6 +6754,7 @@
   <translation tag="Your PID values are kept. You can switch back here any time." ru="Ваши значения PID сохраняются. Вернуться можно здесь в любой момент."/>
   <translation tag="Your arrangement on this page is replaced. Widget settings stay." ru="Ваша раскладка этой страницы будет заменена. Настройки виджетов сохранятся."/>
   <translation tag="Your completed prints will appear here" ru="Ваши завершённые печати появятся здесь"/>
+  <translation tag="Your config could not be put back: {}" ru="Не удалось восстановить вашу конфигурацию: {}"/>
   <translation tag="Your filament system" ru="Ваша система филамента"/>
   <translation tag="Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)." ru="В файле внешние стенки печатаются на {0:.0f} mm/s. При последней проверке вертикальных артефактов этот принтер сильнее всего трясло на {1:.0f}-{2:.0f} mm/s, что может оставлять тонкие вертикальные линии на стенках вдоль X или Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)."/>
   <translation tag="Your files" ru="Ваши файлы"/>
@@ -7285,6 +7296,11 @@
   <translation tag="{}% left" ru="Осталось {}%"/>
   <translation tag="{}&apos;s nozzle is still heating" ru="Сопло {} всё ещё нагревается"/>
   <translation tag="{}, {}" ru="{}, {}"/>
+  <translation tag="{}. Your config could not be put back: {}" ru="{}. Не удалось восстановить вашу конфигурацию: {}"/>
+  <translation tag="{}. Your config was put back, but Klipper did not come back ready. Restart it from the printer." ru="{}. Ваша конфигурация восстановлена, но Klipper не вернулся в готовность. Перезапустите его на принтере."/>
+  <translation tag="{}. Your config was put back, but Klipper was not restarted: {}" ru="{}. Ваша конфигурация восстановлена, но Klipper не был перезапущен: {}"/>
+  <translation tag="{}. Your config was put back, but the restart did not go through. Restart Klipper from the printer." ru="{}. Ваша конфигурация восстановлена, но перезапуск не удался. Перезапустите Klipper на принтере."/>
+  <translation tag="{}. Your config was put back." ru="{}. Ваша конфигурация восстановлена."/>
   <translation tag="{}/{} · needs you" ru="{}/{} · нужны вы"/>
   <translation tag="{}: the tag names Spoolman spool #{}, which doesn&apos;t exist" ru="{}: метка указывает катушку Spoolman #{}, которой не существует"/>
   <translation tag="{}: {} at {}°C" ru="{}: {} при {}°C"/>

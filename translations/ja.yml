@@ -928,6 +928,7 @@ translations:
   Calibration may still be running — response timed out: 'キャリブレーションがまだ実行中の可能性があります — 応答タイムアウト'
   Calibration move may still be running — printer connection was interrupted: 'キャリブレーション移動がまだ実行中の可能性があります — プリンター接続が中断されました'
   Calibration request not valid: 'キャリブレーション要求が不正です'
+  Calibration results are waiting to be saved; saving this restarts Klipper.: "キャリブレーション結果が保存待ちです。保存するとKlipperが再起動します。"
   Calibration runs at {}, about {} min: '{}でキャリブレーション、約{}分'
   Calibration saved: 校正を保存しました
   Calibration saved but cannot apply on SDL display: キャリブレーションは保存されましたが SDL ディスプレイには適用できません
@@ -1474,6 +1475,7 @@ translations:
   Use {}: "{} を使用"
   Used when a material has no entry: "素材に項目がない場合に使用"
   "User Guide": "ユーザーガイド"
+  'Your config could not be put back: {}': "設定を元に戻せませんでした: {}"
   "Your filament system": "フィラメントシステム"
   '{} could not be checked from Home - review it and tap Print': '{} をホームから確認できませんでした – 内容を確認して印刷をタップしてください'
   Could not apply the new IPv4 settings.: '新しいIPv4設定を適用できませんでした。'
@@ -2968,6 +2970,7 @@ translations:
   : ホストの Klipper が更新され、1 台以上の制御ボードのファームウェアが古くなっています。対象のボードは下の Klipper のメッセージに示されています。
   Klipper or Moonraker may restart while it updates.: '更新中に Klipper または Moonraker が再起動する場合があります。'
   Klipper ready: Klipper準備完了
+  'Klipper reported an error: {}': "Klipperがエラーを報告しました: {}"
   Klipper reserves 'default' for new calibrations. Choose another name.: "Klipper は 'default' を新しいキャリブレーション用に予約しています。別の名前を選んでください。"
   Klipper restarting - macros activating: 'Klipper を再起動しています - マクロを有効化中'
   Klipper restarting...: "Klipper を再起動中..."
@@ -2979,6 +2982,7 @@ translations:
   : "Klipperが進捗の報告を停止しました。小型のプリンターでは解析でメモリが不足し、Klipperが停止したままになることがあり、その場合はファームウェア再起動では復旧できません。プリンターの電源を入れ直して（またはSSHでKlipperを再起動して）から再試行してください。"
   Klipper stopped reporting progress. Its analysis can run out of memory on small printers; restart Klipper, then try again.: "Klipperが進捗の報告を停止しました。小型のプリンターでは解析でメモリが不足することがあります。Klipperを再起動してから再試行してください。"
   Klipper stopped while the printer was finishing a step, so the remaining steps did not run.: ''
+  Klipper was not ready {}s after the restart: "再起動から{}秒後もKlipperの準備ができませんでした"
   Klipper will restart to apply changes.: 変更を適用するために Klipper が再起動します。
   Klipper will restart to apply new settings.: 新しい設定を適用するためKlipperが再起動します。
   'Klipper: ': 'Klipper: '
@@ -5228,6 +5232,7 @@ translations:
   Soft filament is never unloaded: "ソフトフィラメントは排出されません"
   Software Updates: ソフトウェア更新
   Solid: '塗りつぶし'
+  Some backup files could not be restored.: "一部のバックアップファイルを復元できませんでした。"
   Some filaments don't match the slicer's intent.: 一部のフィラメントがスライサーの設定と一致しません。
   'Some mapped slots are short on filament:': '一部の割り当て済みスロットのフィラメントが不足しています:'
   Some settings will take effect after restart.: 一部の設定は再起動後に有効になります。
@@ -5697,10 +5702,14 @@ translations:
   'The chamber temperature reading is out of range: its sensor is loose or damaged.': 'チャンバー温度の読み取り値が範囲外です: センサーの緩みか損傷です。'
   The chamber wait already ended; nothing was stopped.: 'チャンバーの待機はすでに終了しました。何も停止していません。'
   The chamber's circulation fan is on but reads no speed.: 'チャンバーの循環ファンはオンですが、回転数が検出されません。'
+  "The change could not be checked: the printer's settings could not be read": "変更を確認できませんでした: プリンターの設定を読み取れませんでした"
   ? The change takes effect after Klipper restarts. This will restart Klipper firmware. Any active operations will be interrupted.
   : 変更は Klipper の再起動後に反映されます。Klipperファームウェアを再起動します。実行中の操作は中断されます。
   The change takes effect after Klipper restarts. This will restart Klipper. Any active operations will be interrupted.: "変更は Klipper の再起動後に反映されます。Klipper を再起動します。実行中の操作は中断されます。"
   'The change was not applied: the current settings could not be saved for a revert.': '変更は適用されませんでした: 復元用に現在の設定を保存できませんでした。'
+  'The change was not applied: the printer still uses the old value': "変更は適用されませんでした: プリンターは引き続き元の値を使用しています"
+  The change was not saved. Your config was not changed.: "変更は保存されませんでした。設定は変更されていません。"
+  The change was not saved. Your config was put back.: "変更は保存されませんでした。設定は元に戻されました。"
   ? 'The coach listens for a message the printer sends as each strip starts, and this printer''s configuration does not load the module that sends it. Add this line to printer.cfg, restart Klipper, and try again: [respond]'
   : 'コーチは各ストリップの開始時にプリンターが送るメッセージを待ちますが、このプリンターの設定はそれを送るモジュールを読み込んでいません。printer.cfg にこの行を追加し、Klipperを再起動してからもう一度お試しください: [respond]'
   The colors this head was printed in: 'このツールヘッドを印刷した色'
@@ -5924,6 +5933,7 @@ translations:
   The printer did not change its bed check: 'プリンターはベッドチェックを変更しませんでした'
   'The printer did not change its bed check: {}': 'プリンターはベッドチェックを変更しませんでした：{}'
   The printer did not confirm the calibration.: "プリンターがキャリブレーションを確認しませんでした。"
+  The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again.: "プリンターが変更を確認しなかったため、保存されている可能性があります。もう一度保存する前に設定を確認してください。"
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': 'プリンターが印刷開始を確認しませんでした ({})。まだ開始する可能性があります。もう一度開始する前にプリンターを確認してください。'
   The printer did not finish the calibration.: "プリンターがキャリブレーションを完了しませんでした。"
   The printer did not report its toolhead limits.: 'プリンターがツールヘッドの限界値を報告しませんでした。'
@@ -6011,6 +6021,7 @@ translations:
   The printer swaps between several toolheads. Manage the tools on the filament system screen.: 'プリンターは複数のツールヘッドを切り替えます。ツールはフィラメントシステム画面で管理できます。'
   The printer was stopped: 'プリンターが停止されました'
   The printer's computer fell behind: プリンターのコンピューターの処理が遅れました
+  The printer's config could not be read, so nothing was changed.: "プリンターの設定を読み取れなかったため、何も変更されていません。"
   The printer's firmware chooses where to switch on runout: フィラメント切れ時の切り替え先はプリンターのファームウェアが選びます
   ? The remaining steps will not run. The printer finishes the command it is running first, and its heaters stay on until then.
   : "残りのステップは実行されません。プリンターは実行中のコマンドを先に終え、それまでヒーターはオンのままです。"
@@ -7432,6 +7443,11 @@ translations:
   '{} → {}: no filament loaded.': '{} → {}: フィラメントが装填されていません。'
   "{}'s nozzle is still heating": '{}のノズルはまだ加熱中です'
   '{}, {}': '{}、{}'
+  '{}. Your config could not be put back: {}': "{}。設定を元に戻せませんでした: {}"
+  '{}. Your config was put back, but Klipper did not come back ready. Restart it from the printer.': "{}。設定は元に戻されましたが、Klipperが準備完了に戻りませんでした。プリンターから再起動してください。"
+  '{}. Your config was put back, but Klipper was not restarted: {}': "{}。設定は元に戻されましたが、Klipperは再起動されませんでした: {}"
+  '{}. Your config was put back, but the restart did not go through. Restart Klipper from the printer.': "{}。設定は元に戻されましたが、再起動が完了しませんでした。プリンターからKlipperを再起動してください。"
+  '{}. Your config was put back.': "{}。設定は元に戻されました。"
   '{}/{} · needs you': "{}/{} · 操作が必要"
   "{}: the tag names Spoolman spool #{}, which doesn't exist": '{}: タグが示す Spoolman スプール #{} は存在しません'
   '{}: {} at {}°C': '{}: {}（{}°C）'

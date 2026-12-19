@@ -337,6 +337,8 @@ Serve a JSON file as the result of `server.helix.3mf_conversions`, the printer-s
 
 Serve the mock printer's Klipper config root from a local directory, and write every config save back into it, so a `--test` run's Save edits files you can read afterwards.
 
+A Klipper restart re-reads `[extruder]` (including a `#*# ` SAVE_CONFIG block, which wins) from the file last written, so `nozzle_diameter` follows the config. Config backups and restores copy files inside the directory; the backups stay there as `.helix_backups/`.
+
 | Property | Value |
 |----------|-------|
 | **Values** | path to a directory (each file under it is served as `config/<relative path>`) |

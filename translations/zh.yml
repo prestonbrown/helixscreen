@@ -928,6 +928,7 @@ translations:
   Calibration may still be running — response timed out: '校准可能仍在运行 — 响应超时'
   Calibration move may still be running — printer connection was interrupted: '校准移动可能仍在运行 — 打印机连接已中断'
   Calibration request not valid: '校准请求无效'
+  Calibration results are waiting to be saved; saving this restarts Klipper.: "校准结果正等待保存;保存会重启 Klipper。"
   Calibration runs at {}, about {} min: 在 {} 下校准，约 {} 分钟
   Calibration saved: 校准已保存
   Calibration saved but cannot apply on SDL display: 校准已保存，但无法在 SDL 显示上应用
@@ -1474,6 +1475,7 @@ translations:
   Use {}: "使用 {}"
   Used when a material has no entry: "材料没有条目时使用"
   "User Guide": "用户指南"
+  'Your config could not be put back: {}': "无法恢复您的配置:{}"
   "Your filament system": "您的耗材系统"
   '{} could not be checked from Home - review it and tap Print': '无法从主页检查 {} – 请查看后点按打印'
   Could not apply the new IPv4 settings.: '无法应用新的 IPv4 设置。'
@@ -2968,6 +2970,7 @@ translations:
   : 主机上的 Klipper 已更新，但一块或多块控制板上的固件较旧。下方 Klipper 的消息列出了这些主板。
   Klipper or Moonraker may restart while it updates.: '更新期间 Klipper 或 Moonraker 可能会重启。'
   Klipper ready: Klipper就绪
+  'Klipper reported an error: {}': "Klipper 报告了错误:{}"
   Klipper reserves 'default' for new calibrations. Choose another name.: "Klipper 将 'default' 保留用于新的校准。请选择其他名称。"
   Klipper restarting - macros activating: '正在重启 Klipper - 正在启用宏'
   Klipper restarting...: "Klipper 重启中..."
@@ -2979,6 +2982,7 @@ translations:
   : "Klipper 停止报告进度。在小型打印机上，其分析可能耗尽内存并使 Klipper 卡住，此时固件重启无法到达。请将打印机断电重启（或通过 SSH 重启 Klipper），然后重试。"
   Klipper stopped reporting progress. Its analysis can run out of memory on small printers; restart Klipper, then try again.: "Klipper 停止报告进度。在小型打印机上，其分析可能耗尽内存；请重启 Klipper 后重试。"
   Klipper stopped while the printer was finishing a step, so the remaining steps did not run.: ''
+  Klipper was not ready {}s after the restart: "重启 {} 秒后 Klipper 仍未就绪"
   Klipper will restart to apply changes.: Klipper 将重启以应用更改。
   Klipper will restart to apply new settings.: Klipper 将重启以应用新设置。
   'Klipper: ': 'Klipper: '
@@ -5228,6 +5232,7 @@ translations:
   Soft filament is never unloaded: "软性耗材不会卸载"
   Software Updates: 软件更新
   Solid: '实心'
+  Some backup files could not be restored.: "部分备份文件无法恢复。"
   Some filaments don't match the slicer's intent.: 部分耗材与切片软件的设定不一致。
   'Some mapped slots are short on filament:': '部分已映射槽位耗材不足：'
   Some settings will take effect after restart.: 某些设置将在重启后生效。
@@ -5697,10 +5702,14 @@ translations:
   'The chamber temperature reading is out of range: its sensor is loose or damaged.': '腔体温度读数超出范围：其传感器松动或损坏。'
   The chamber wait already ended; nothing was stopped.: '腔体等待已经结束，未停止任何操作。'
   The chamber's circulation fan is on but reads no speed.: '腔体循环风扇已开启，但读不到转速。'
+  "The change could not be checked: the printer's settings could not be read": "无法确认此更改:读取不到打印机的设置"
   ? The change takes effect after Klipper restarts. This will restart Klipper firmware. Any active operations will be interrupted.
   : 更改在 Klipper 重启后生效。将重启 Klipper 固件。所有正在进行的操作将被中断。
   The change takes effect after Klipper restarts. This will restart Klipper. Any active operations will be interrupted.: "更改在 Klipper 重启后生效。将重启 Klipper。所有正在进行的操作将被中断。"
   'The change was not applied: the current settings could not be saved for a revert.': '未应用更改：无法保存当前设置以便还原。'
+  'The change was not applied: the printer still uses the old value': "更改未生效:打印机仍在使用旧值"
+  The change was not saved. Your config was not changed.: "更改未保存。您的配置没有被修改。"
+  The change was not saved. Your config was put back.: "更改未保存。您的配置已恢复。"
   ? 'The coach listens for a message the printer sends as each strip starts, and this printer''s configuration does not load the module that sends it. Add this line to printer.cfg, restart Klipper, and try again: [respond]'
   : 教练需要接收打印机在每条测试条开始时发送的消息，而这台打印机的配置没有加载发送该消息的模块。请在 printer.cfg 中添加这一行，重启 Klipper 后再试：[respond]
   The colors this head was printed in: '这个工具头打印时使用的颜色'
@@ -5924,6 +5933,7 @@ translations:
   The printer did not change its bed check: '打印机未更改热床检查'
   'The printer did not change its bed check: {}': '打印机未更改热床检查：{}'
   The printer did not confirm the calibration.: "打印机未确认校准。"
+  The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again.: "打印机未确认此更改,因此它可能已保存。再次保存前请检查该设置。"
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': '打印机未确认打印已开始 ({})。它仍可能开始：再次开始前请检查打印机。'
   The printer did not finish the calibration.: "打印机未完成校准。"
   The printer did not report its toolhead limits.: '打印机未报告其工具头限制。'
@@ -6011,6 +6021,7 @@ translations:
   The printer swaps between several toolheads. Manage the tools on the filament system screen.: '打印机在多个工具头之间切换。在耗材系统界面管理工具。'
   The printer was stopped: '打印机已停止'
   The printer's computer fell behind: 打印机的主机处理滞后
+  The printer's config could not be read, so nothing was changed.: "无法读取打印机的配置,因此未做任何更改。"
   The printer's firmware chooses where to switch on runout: 耗材用尽时切换到哪里由打印机固件自行选择
   ? The remaining steps will not run. The printer finishes the command it is running first, and its heaters stay on until then.
   : "其余步骤不会运行。打印机会先完成正在运行的命令，在此之前加热器保持开启。"
@@ -7432,6 +7443,11 @@ translations:
   '{} → {}: no filament loaded.': '{} → {}: 未加载耗材。'
   "{}'s nozzle is still heating": '{}的喷嘴仍在加热'
   '{}, {}': '{}、{}'
+  '{}. Your config could not be put back: {}': "{}。无法恢复您的配置:{}"
+  '{}. Your config was put back, but Klipper did not come back ready. Restart it from the printer.': "{}。您的配置已恢复,但 Klipper 未恢复就绪。请在打印机上重启它。"
+  '{}. Your config was put back, but Klipper was not restarted: {}': "{}。您的配置已恢复,但 Klipper 未重启:{}"
+  '{}. Your config was put back, but the restart did not go through. Restart Klipper from the printer.': "{}。您的配置已恢复,但重启未完成。请在打印机上重启 Klipper。"
+  '{}. Your config was put back.': "{}。您的配置已恢复。"
   '{}/{} · needs you': "{}/{} · 需要你操作"
   "{}: the tag names Spoolman spool #{}, which doesn't exist": '{}：标签指定的 Spoolman 料盘 #{} 不存在'
   '{}: {} at {}°C': '{}：{}，{}°C'

@@ -892,6 +892,7 @@
   <translation tag="Calibration may still be running — response timed out" tr="Kalibrasyon hâlâ sürüyor olabilir — yanıt zaman aşımına uğradı"/>
   <translation tag="Calibration move may still be running — printer connection was interrupted" tr="Yazıcı bağlantısı kesildi; kalibrasyon hareketi hâlâ sürüyor olabilir"/>
   <translation tag="Calibration request not valid" tr="Kalibrasyon isteği geçersiz"/>
+  <translation tag="Calibration results are waiting to be saved; saving this restarts Klipper." tr="Kalibrasyon sonuçları kaydedilmeyi bekliyor; kaydetmek Klipper&apos;ı yeniden başlatır."/>
   <translation tag="Calibration runs at {}, about {} min" tr="Kalibrasyon {} konumunda başlar, yaklaşık {} dk sürer"/>
   <translation tag="Calibration saved" tr="Kalibrasyon kaydedildi"/>
   <translation tag="Calibration saved but cannot apply on SDL display" tr="Kalibrasyon kaydedildi ancak SDL ekranına uygulanamıyor"/>
@@ -2840,6 +2841,7 @@
   <translation tag="Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper&apos;s message below lists the boards." tr="Ana bilgisayardaki Klipper güncellendi ancak bazı kontrol kartlarının firmware’i daha eski. İlgili kartlar aşağıdaki Klipper mesajında listeleniyor."/>
   <translation tag="Klipper or Moonraker may restart while it updates." tr="Güncelleme sırasında Klipper veya Moonraker yeniden başlayabilir."/>
   <translation tag="Klipper ready" tr="Klipper hazır"/>
+  <translation tag="Klipper reported an error: {}" tr="Klipper bir hata bildirdi: {}"/>
   <translation tag="Klipper reserves &apos;default&apos; for new calibrations. Choose another name." tr="Klipper yeni kalibrasyonlar için &apos;default&apos; adını ayırır. Başka bir ad seçin."/>
   <translation tag="Klipper restarting - macros activating" tr="Klipper yeniden başlıyor — makrolar etkinleştiriliyor"/>
   <translation tag="Klipper restarting..." tr="Klipper yeniden başlatılıyor..."/>
@@ -2850,6 +2852,7 @@
   <translation tag="Klipper stopped reporting progress. Its analysis can run out of memory on small printers and leave Klipper stuck, where a firmware restart cannot reach it. Power-cycle the printer (or restart Klipper over SSH), then try again." tr="Klipper ilerleme bildirmeyi durdurdu. Küçük sistemlerde analiz sırasında bellek tükenebilir ve Klipper yanıt vermeyebilir. Yazıcının gücünü kapatıp açın (veya SSH ile Klipper’ı yeniden başlatın), ardından tekrar deneyin."/>
   <translation tag="Klipper stopped reporting progress. Its analysis can run out of memory on small printers; restart Klipper, then try again." tr="Klipper ilerleme bildirimini durdurdu. Küçük sistemlerde analiz sırasında bellek tükenebilir; Klipper’ı yeniden başlatıp tekrar deneyin."/>
   <translation tag="Klipper stopped while the printer was finishing a step, so the remaining steps did not run." tr="Yazıcı bir adımı tamamlarken Klipper durduğundan kalan adımlar çalıştırılmadı."/>
+  <translation tag="Klipper was not ready {}s after the restart" tr="Klipper yeniden başlatmadan {} sn sonra hazır değildi"/>
   <translation tag="Klipper will restart to apply changes." tr="Değişiklikleri uygulamak için Klipper yeniden başlayacak."/>
   <translation tag="Klipper will restart to apply new settings." tr="Yeni ayarları uygulamak için Klipper yeniden başlayacak."/>
   <translation tag="Klipper: " tr="Klipper: "/>
@@ -5067,6 +5070,7 @@
   <translation tag="Soft filament is never unloaded" tr="Yumuşak filament hiçbir zaman geri boşaltılmaz"/>
   <translation tag="Software Updates" tr="Yazılım Güncellemeleri"/>
   <translation tag="Solid" tr="Dolgulu"/>
+  <translation tag="Some backup files could not be restored." tr="Bazı yedek dosyaları geri yüklenemedi."/>
   <translation tag="Some filaments don&apos;t match the slicer&apos;s intent." tr="Bazı filamentler dilimleyicide belirlenen malzemelerle eşleşmiyor."/>
   <translation tag="Some mapped slots are short on filament:" tr="Eşleştirilmiş bazı yuvalardaki filament miktarı yetersiz:"/>
   <translation tag="Some settings will take effect after restart." tr="Bazı ayarlar yeniden başlatmadan sonra geçerli olacak."/>
@@ -5514,9 +5518,13 @@
   <translation tag="The chamber temperature reading is out of range: its sensor is loose or damaged." tr="Kabin sıcaklık ölçümü aralık dışında: sensör gevşemiş veya hasar görmüş olabilir."/>
   <translation tag="The chamber wait already ended; nothing was stopped." tr="Kabin bekleme süresi zaten sona erdi; hiçbir işlem durdurulmadı."/>
   <translation tag="The chamber&apos;s circulation fan is on but reads no speed." tr="Kabin sirkülasyon fanı açık ancak devir bilgisi okunmuyor."/>
+  <translation tag="The change could not be checked: the printer&apos;s settings could not be read" tr="Değişiklik doğrulanamadı: yazıcının ayarları okunamadı"/>
   <translation tag="The change takes effect after Klipper restarts. This will restart Klipper firmware. Any active operations will be interrupted." tr="Değişiklik Klipper yeniden başlatıldığında uygulanır. Klipper ürün yazılımı yeniden başlayacak ve etkin işlemler kesintiye uğrayacak."/>
   <translation tag="The change takes effect after Klipper restarts. This will restart Klipper. Any active operations will be interrupted." tr="Değişiklik Klipper yeniden başlatıldıktan sonra geçerli olur. Klipper yeniden başlatılacak. Etkin işlemler kesintiye uğrayacak."/>
   <translation tag="The change was not applied: the current settings could not be saved for a revert." tr="Değişiklik uygulanmadı: geri almak için mevcut ayarlar kaydedilemedi."/>
+  <translation tag="The change was not applied: the printer still uses the old value" tr="Değişiklik uygulanmadı: yazıcı hâlâ eski değeri kullanıyor"/>
+  <translation tag="The change was not saved. Your config was not changed." tr="Değişiklik kaydedilmedi. Yapılandırmanız değiştirilmedi."/>
+  <translation tag="The change was not saved. Your config was put back." tr="Değişiklik kaydedilmedi. Yapılandırmanız geri yüklendi."/>
   <translation tag="The coach listens for a message the printer sends as each strip starts, and this printer&apos;s configuration does not load the module that sends it. Add this line to printer.cfg, restart Klipper, and try again: [respond]" tr="Rehber, her şerit başladığında yazıcının gönderdiği mesajı bekler. Yazıcı yapılandırması bu mesajı gönderen modülü yüklemiyor. printer.cfg dosyasına şu satırı ekleyin, Klipper&apos;ı yeniden başlatın ve tekrar deneyin: [respond]"/>
   <translation tag="The colors this head was printed in" tr="Bu kafanın basıldığı renkler"/>
   <translation tag="The colors this unit was printed in" tr="Bu ünitenin basıldığı renkler"/>
@@ -5724,6 +5732,7 @@
   <translation tag="The printer did not change its bed check" tr="Yazıcı tabla kontrol ayarını değiştirmedi"/>
   <translation tag="The printer did not change its bed check: {}" tr="Yazıcı tabla kontrol ayarını değiştirmedi: {}"/>
   <translation tag="The printer did not confirm the calibration." tr="Yazıcı kalibrasyonu onaylamadı."/>
+  <translation tag="The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again." tr="Yazıcı değişikliği onaylamadı, bu yüzden kaydedilmiş olabilir. Tekrar kaydetmeden önce ayarı kontrol edin."/>
   <translation tag="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again." tr="Yazıcı baskının başladığını doğrulamadı ({}). Baskı yine de başlayabilir; yeniden başlatmadan önce yazıcıyı kontrol edin."/>
   <translation tag="The printer did not finish the calibration." tr="Yazıcı kalibrasyonu tamamlamadı."/>
   <translation tag="The printer did not report its toolhead limits." tr="Yazıcı, baskı kafası sınırlarını bildirmedi."/>
@@ -5805,6 +5814,7 @@
   <translation tag="The printer swaps between several toolheads. Manage the tools on the filament system screen." tr="Yazıcı birden çok baskı kafası arasında geçiş yapar. Kafaları filament sistemi ekranından yönetin."/>
   <translation tag="The printer was stopped" tr="Yazıcı durduruldu"/>
   <translation tag="The printer&apos;s computer fell behind" tr="Yazıcı bilgisayarı işlemlere yetişemedi"/>
+  <translation tag="The printer&apos;s config could not be read, so nothing was changed." tr="Yazıcının yapılandırması okunamadı, bu yüzden hiçbir şey değiştirilmedi."/>
   <translation tag="The printer&apos;s firmware chooses where to switch on runout" tr="Filament bittiğinde geçişin nerede yapılacağını yazıcının ürün yazılımı belirler"/>
   <translation tag="The printer&apos;s firmware sets this nozzle size" tr="Bu nozul boyutunu yazıcının ürün yazılımı belirler"/>
   <translation tag="The printer&apos;s map changed" tr="Yazıcının haritası değişti"/>
@@ -6672,6 +6682,7 @@
   <translation tag="Your PID values are kept. You can switch back here any time." tr="PID değerleriniz korundu. İstediğiniz zaman buradan geri dönebilirsiniz."/>
   <translation tag="Your arrangement on this page is replaced. Widget settings stay." tr="Bu sayfadaki düzeniniz değiştirilecek. Widget ayarları korunur."/>
   <translation tag="Your completed prints will appear here" tr="Tamamlanan baskılarınız burada görünecek"/>
+  <translation tag="Your config could not be put back: {}" tr="Yapılandırmanız geri yüklenemedi: {}"/>
   <translation tag="Your filament system" tr="Filament sisteminiz"/>
   <translation tag="Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)." tr="Dosyanız dış duvarlar için {0:.0f} mm/sn hız istiyor. Son Dikey İz Kontrolünde bu yazıcının en çok titreştiği hız aralığı {1:.0f}-{2:.0f} mm/sn idi. Bu durum X veya Y yönündeki duvarlarda ince dikey çizgiler oluşturabilir. {3} (Orca: Dış duvar hızı; PrusaSlicer: Dış çevreler)."/>
   <translation tag="Your files" tr="Dosyalarınız"/>
@@ -7183,6 +7194,11 @@
   <translation tag="{}% left" tr="{}% kaldı"/>
   <translation tag="{}&apos;s nozzle is still heating" tr="{} nozulunun ısınması sürüyor"/>
   <translation tag="{}, {}" tr="{}, {}"/>
+  <translation tag="{}. Your config could not be put back: {}" tr="{}. Yapılandırmanız geri yüklenemedi: {}"/>
+  <translation tag="{}. Your config was put back, but Klipper did not come back ready. Restart it from the printer." tr="{}. Yapılandırmanız geri yüklendi, ancak Klipper hazır duruma dönmedi. Yazıcıdan yeniden başlatın."/>
+  <translation tag="{}. Your config was put back, but Klipper was not restarted: {}" tr="{}. Yapılandırmanız geri yüklendi, ancak Klipper yeniden başlatılmadı: {}"/>
+  <translation tag="{}. Your config was put back, but the restart did not go through. Restart Klipper from the printer." tr="{}. Yapılandırmanız geri yüklendi, ancak yeniden başlatma tamamlanmadı. Klipper&apos;ı yazıcıdan yeniden başlatın."/>
+  <translation tag="{}. Your config was put back." tr="{}. Yapılandırmanız geri yüklendi."/>
   <translation tag="{}/{} · needs you" tr="{}/{} · sizden işlem bekleniyor"/>
   <translation tag="{}: the tag names Spoolman spool #{}, which doesn&apos;t exist" tr="{}: etikette Spoolman makarası #{} belirtiliyor ancak böyle bir makara yok"/>
   <translation tag="{}: {} at {}°C" tr="{}: {} · {}°C"/>

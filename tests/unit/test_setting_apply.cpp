@@ -395,7 +395,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     } else {
         // Klipper came back with another value: the file is put back.
         CHECK(bench.seen.results[0].outcome == Outcome::Failed);
-        CHECK(bench.seen.results[0].error.find("Original config restored") != std::string::npos);
+        CHECK(bench.seen.results[0].error.find("Your config was put back") != std::string::npos);
     }
 }
 
@@ -995,6 +995,49 @@ TEST_CASE_METHOD(LVGLTestFixture,
     }
 }
 
+TEST_CASE_METHOD(LVGLTestFixture, "a restart reads the nozzle size from the file it wrote",
+                 "[settings_apply][restart]") {
+    Bench bench("[extruder]\nnozzle_diameter: 0.400  # stock\nstep_pin: PA1\n");
+    SettingApplier applier;
+    applier.set_restart_timeout_ms(3000);
+    applier.editor().set_restart_poll_interval(std::chrono::milliseconds(1));
+    REQUIRE(applier.apply(
+        bench.api,
+        rules::restart_only("extruder", {{ConfigEdit::Type::ADD_KEY, "nozzle_diameter", "0.5"}}),
+        bench.recorder()));
+    REQUIRE(wait_for_result(*this, bench));
+
+    CHECK(bench.seen.results[0].outcome == Outcome::Applied);
+    CHECK(bench.config_now().find("nozzle_diameter: 0.5") != std::string::npos);
+    CHECK(bench.config_now().find("# stock") != std::string::npos);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "a nozzle size the SAVE_CONFIG block overrides fails in words about the setting",
+                 "[settings_apply][restart]") {
+    const std::string config = "[extruder]\nnozzle_diameter: 0.400  # stock\nstep_pin: PA1\n"
+                               "\n#*# <---- SAVE_CONFIG ---->\n#*# DO NOT EDIT THIS BLOCK\n#*#\n"
+                               "#*# [extruder]\n#*# nozzle_diameter = 0.4\n";
+    Bench bench(config);
+    SettingApplier applier;
+    applier.set_restart_timeout_ms(3000);
+    applier.editor().set_restart_poll_interval(std::chrono::milliseconds(1));
+    REQUIRE(applier.apply(
+        bench.api,
+        rules::restart_only("extruder", {{ConfigEdit::Type::ADD_KEY, "nozzle_diameter", "0.5"}}),
+        bench.recorder()));
+    REQUIRE(wait_for_result(*this, bench));
+
+    CHECK(bench.seen.results[0].outcome == Outcome::Failed);
+    const std::string& shown = bench.seen.results[0].error;
+    CHECK(shown.find("still uses the old value") != std::string::npos);
+    CHECK(shown.find("Your config was put back") != std::string::npos);
+    // The screen says what happened to the setting; section, key and SAVE_CONFIG are for the log.
+    CHECK(shown.find("nozzle_diameter") == std::string::npos);
+    CHECK(shown.find("SAVE_CONFIG") == std::string::npos);
+    CHECK(bench.client.copied_over("config/printer.cfg"));
+}
+
 TEST_CASE_METHOD(LVGLTestFixture, "a RESTART that is refused leaves the edit saved, not failed",
                  "[settings_apply][restart]") {
     Bench bench;
@@ -1036,7 +1079,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(bench.seen.results[0].outcome == Outcome::Failed);
     INFO("error: " << bench.seen.results[0].error);
     CHECK(bench.client.count("printer.firmware_restart") == 1);
-    CHECK(bench.seen.results[0].error.find("Original config restored.") != std::string::npos);
+    CHECK(bench.seen.results[0].error.find("Your config was put back.") != std::string::npos);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "an undo that does not bring Klippy back is not reported as done",
@@ -1057,7 +1100,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "an undo that does not bring Klippy back is no
 
     CHECK(bench.seen.results[0].outcome == Outcome::Failed);
     CHECK(bench.seen.results[0].error.find("did not come back ready") != std::string::npos);
-    CHECK(bench.seen.results[0].error.find("Original config restored.") == std::string::npos);
+    CHECK(bench.seen.results[0].error.find("Your config was put back.") == std::string::npos);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,

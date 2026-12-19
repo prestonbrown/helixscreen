@@ -470,8 +470,10 @@ class KlipperConfigEditor {
     LifetimeToken lifetime_token_;
 
     /// True, after reporting it through @p on_error, while a restart is refused.
-    bool refuse_while_restart_blocked(const std::string& section,
-                                      const ErrorCallback& on_error) const;
+    /// A save that sends no restart is refused only while a print runs, in words that say
+    /// the change, not a restart, is what the print blocks.
+    bool refuse_while_restart_blocked(const std::string& section, const ErrorCallback& on_error,
+                                      RestartKind restart = RestartKind::Klipper) const;
 
     std::chrono::milliseconds restart_poll_interval_{500};
     std::string restart_announcement_;

@@ -26,6 +26,8 @@
 #include "notice.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
+#include "spool_latch_gate.h"
+#include "src/api/moonraker_gcode_guards.h"
 #include "test_helpers/mock_client_subclass.h"
 
 #include <algorithm>
@@ -601,7 +603,7 @@ TEST_CASE_METHOD(
     helix::ui::UpdateQueue::instance().drain();
 
     CHECK_FALSE(run.succeeded);
-    CHECK(run.error.find("Original config restored") != std::string::npos);
+    CHECK(run.error.find("Your config was put back") != std::string::npos);
     CHECK(run.error.find("..") == std::string::npos);
     CHECK(client.params_of("printer.firmware_restart").size() == (shutdown ? 1u : 0u));
     CHECK(client.params_of("printer.restart").size() == (shutdown ? 1u : 2u));
@@ -752,6 +754,38 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(client.params_of("server.helix.config_edit").empty());
     CHECK(api.get_uploaded_config("printer.cfg") == kShaperRoot);
     CHECK_FALSE(restart_sent(client));
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "a save that sends no restart is refused for the print, not for a restart",
+                 "[plugin_config_edit][config][editor][job_guard]") {
+    PrinterState state;
+    helix::testing::ShutdownFirst<ConfigPluginMockClient> client;
+    MoonrakerAPIMock api(client, state);
+    api.set_config_files({{"printer.cfg", kShaperRoot}});
+    MoonrakerClientTestAccess::force_connection_state(client, ConnectionState::CONNECTED);
+    KlipperConfigEditor editor;
+    editor.set_feature_state_source([]() { return PluginFeatureState::Absent; });
+    const std::vector<ConfigEdit> edits = {{ConfigEdit::Type::ADD_KEY, "shaper_freq_x", "41.6"}};
+
+    SECTION("a running print refuses in words about the change") {
+        editor.set_restart_refusal_source(
+            []() -> const char* { return helix::restart_while_printing_message(); });
+        EditorRun run;
+        run_multi_edit(*this, editor, api, "input_shaper", edits, run, 300, RestartKind::None);
+        CHECK_FALSE(run.succeeded);
+        CHECK(run.error == "Can't change this while a print is running.");
+        CHECK(api.get_uploaded_config("printer.cfg") == kShaperRoot);
+    }
+    SECTION("a spool latch guards restarts only, so a save without one goes through") {
+        editor.set_restart_refusal_source(
+            []() -> const char* { return helix::spool_latch_restart_message(); });
+        EditorRun run;
+        run_multi_edit(*this, editor, api, "input_shaper", edits, run, 300, RestartKind::None);
+        CHECK(run.succeeded);
+        CHECK(api.get_uploaded_config("printer.cfg").value_or("").find("shaper_freq_x: 41.6") !=
+              std::string::npos);
+    }
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
@@ -1057,7 +1091,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
                    {{ConfigEdit::Type::SET_VALUE, "shaper_freq_x", "41.6"}}, run);
 
     CHECK_FALSE(run.succeeded);
-    CHECK(run.error.find("Original config restored") != std::string::npos);
+    CHECK(run.error.find("Your config was put back") != std::string::npos);
     CHECK(run.error.find("heater_power' is not valid") != std::string::npos);
     auto copies = client.params_of("server.files.copy");
     REQUIRE(copies.size() == 1);
@@ -1171,8 +1205,8 @@ TEST_CASE_METHOD(LVGLTestFixture, "an expected setting the restart did not take 
     helix::ui::UpdateQueue::instance().drain();
 
     CHECK_FALSE(run.succeeded);
-    CHECK(run.error.find("[extruder] control is 'pid', not 'mpc'") != std::string::npos);
-    CHECK(run.error.find("Original config restored") != std::string::npos);
+    CHECK(run.error.find("still uses the old value") != std::string::npos);
+    CHECK(run.error.find("Your config was put back") != std::string::npos);
     auto copies = client.params_of("server.files.copy");
     REQUIRE(copies.size() == 1);
     CHECK(copies[0]["source"] == "config/machine.cfg.helixbak-1");
@@ -1215,14 +1249,14 @@ TEST_CASE_METHOD(LVGLTestFixture, "a PID to MPC migration calibrates only on a c
         client.set_klippy_error_message("Option 'heater_power' is not valid in section 'extruder'");
         migrate();
         CHECK(panel.get_state() == PIDCalibrationPanel::State::ERROR);
-        CHECK(Access::error_message(panel).find("Original config restored") != std::string::npos);
+        CHECK(Access::error_message(panel).find("Your config was put back") != std::string::npos);
         CHECK(client.params_of("server.files.copy").size() == 1);
     }
     SECTION("Klippy ready but still on PID: no calibration, the edit reverted") {
         client.settings_reply = extruder_settings("pid");
         migrate();
         CHECK(panel.get_state() == PIDCalibrationPanel::State::ERROR);
-        CHECK(Access::error_message(panel).find("control is 'pid'") != std::string::npos);
+        CHECK(Access::error_message(panel).find("still uses the old value") != std::string::npos);
         CHECK(client.params_of("server.files.copy").size() == 1);
     }
     SECTION("Klippy ready on MPC: calibration starts") {

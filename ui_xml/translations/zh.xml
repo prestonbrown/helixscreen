@@ -892,6 +892,7 @@
   <translation tag="Calibration may still be running — response timed out" zh="校准可能仍在运行 — 响应超时"/>
   <translation tag="Calibration move may still be running — printer connection was interrupted" zh="校准移动可能仍在运行 — 打印机连接已中断"/>
   <translation tag="Calibration request not valid" zh="校准请求无效"/>
+  <translation tag="Calibration results are waiting to be saved; saving this restarts Klipper." zh="校准结果正等待保存;保存会重启 Klipper。"/>
   <translation tag="Calibration runs at {}, about {} min" zh="在 {} 下校准，约 {} 分钟"/>
   <translation tag="Calibration saved" zh="校准已保存"/>
   <translation tag="Calibration saved but cannot apply on SDL display" zh="校准已保存，但无法在 SDL 显示上应用"/>
@@ -2840,6 +2841,7 @@
   <translation tag="Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper&apos;s message below lists the boards." zh="主机上的 Klipper 已更新，但一块或多块控制板上的固件较旧。下方 Klipper 的消息列出了这些主板。"/>
   <translation tag="Klipper or Moonraker may restart while it updates." zh="更新期间 Klipper 或 Moonraker 可能会重启。"/>
   <translation tag="Klipper ready" zh="Klipper就绪"/>
+  <translation tag="Klipper reported an error: {}" zh="Klipper 报告了错误:{}"/>
   <translation tag="Klipper reserves &apos;default&apos; for new calibrations. Choose another name." zh="Klipper 将 &apos;default&apos; 保留用于新的校准。请选择其他名称。"/>
   <translation tag="Klipper restarting - macros activating" zh="正在重启 Klipper - 正在启用宏"/>
   <translation tag="Klipper restarting..." zh="Klipper 重启中..."/>
@@ -2850,6 +2852,7 @@
   <translation tag="Klipper stopped reporting progress. Its analysis can run out of memory on small printers and leave Klipper stuck, where a firmware restart cannot reach it. Power-cycle the printer (or restart Klipper over SSH), then try again." zh="Klipper 停止报告进度。在小型打印机上，其分析可能耗尽内存并使 Klipper 卡住，此时固件重启无法到达。请将打印机断电重启（或通过 SSH 重启 Klipper），然后重试。"/>
   <translation tag="Klipper stopped reporting progress. Its analysis can run out of memory on small printers; restart Klipper, then try again." zh="Klipper 停止报告进度。在小型打印机上，其分析可能耗尽内存；请重启 Klipper 后重试。"/>
   <translation tag="Klipper stopped while the printer was finishing a step, so the remaining steps did not run."/>
+  <translation tag="Klipper was not ready {}s after the restart" zh="重启 {} 秒后 Klipper 仍未就绪"/>
   <translation tag="Klipper will restart to apply changes." zh="Klipper 将重启以应用更改。"/>
   <translation tag="Klipper will restart to apply new settings." zh="Klipper 将重启以应用新设置。"/>
   <translation tag="Klipper: " zh="Klipper: "/>
@@ -5067,6 +5070,7 @@
   <translation tag="Soft filament is never unloaded" zh="软性耗材不会卸载"/>
   <translation tag="Software Updates" zh="软件更新"/>
   <translation tag="Solid" zh="实心"/>
+  <translation tag="Some backup files could not be restored." zh="部分备份文件无法恢复。"/>
   <translation tag="Some filaments don&apos;t match the slicer&apos;s intent." zh="部分耗材与切片软件的设定不一致。"/>
   <translation tag="Some mapped slots are short on filament:" zh="部分已映射槽位耗材不足："/>
   <translation tag="Some settings will take effect after restart." zh="某些设置将在重启后生效。"/>
@@ -5514,9 +5518,13 @@
   <translation tag="The chamber temperature reading is out of range: its sensor is loose or damaged." zh="腔体温度读数超出范围：其传感器松动或损坏。"/>
   <translation tag="The chamber wait already ended; nothing was stopped." zh="腔体等待已经结束，未停止任何操作。"/>
   <translation tag="The chamber&apos;s circulation fan is on but reads no speed." zh="腔体循环风扇已开启，但读不到转速。"/>
+  <translation tag="The change could not be checked: the printer&apos;s settings could not be read" zh="无法确认此更改:读取不到打印机的设置"/>
   <translation tag="The change takes effect after Klipper restarts. This will restart Klipper firmware. Any active operations will be interrupted." zh="更改在 Klipper 重启后生效。将重启 Klipper 固件。所有正在进行的操作将被中断。"/>
   <translation tag="The change takes effect after Klipper restarts. This will restart Klipper. Any active operations will be interrupted." zh="更改在 Klipper 重启后生效。将重启 Klipper。所有正在进行的操作将被中断。"/>
   <translation tag="The change was not applied: the current settings could not be saved for a revert." zh="未应用更改：无法保存当前设置以便还原。"/>
+  <translation tag="The change was not applied: the printer still uses the old value" zh="更改未生效:打印机仍在使用旧值"/>
+  <translation tag="The change was not saved. Your config was not changed." zh="更改未保存。您的配置没有被修改。"/>
+  <translation tag="The change was not saved. Your config was put back." zh="更改未保存。您的配置已恢复。"/>
   <translation tag="The coach listens for a message the printer sends as each strip starts, and this printer&apos;s configuration does not load the module that sends it. Add this line to printer.cfg, restart Klipper, and try again: [respond]" zh="教练需要接收打印机在每条测试条开始时发送的消息，而这台打印机的配置没有加载发送该消息的模块。请在 printer.cfg 中添加这一行，重启 Klipper 后再试：[respond]"/>
   <translation tag="The colors this head was printed in" zh="这个工具头打印时使用的颜色"/>
   <translation tag="The colors this unit was printed in" zh="这台设备打印时使用的颜色"/>
@@ -5724,6 +5732,7 @@
   <translation tag="The printer did not change its bed check" zh="打印机未更改热床检查"/>
   <translation tag="The printer did not change its bed check: {}" zh="打印机未更改热床检查：{}"/>
   <translation tag="The printer did not confirm the calibration." zh="打印机未确认校准。"/>
+  <translation tag="The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again." zh="打印机未确认此更改,因此它可能已保存。再次保存前请检查该设置。"/>
   <translation tag="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again." zh="打印机未确认打印已开始 ({})。它仍可能开始：再次开始前请检查打印机。"/>
   <translation tag="The printer did not finish the calibration." zh="打印机未完成校准。"/>
   <translation tag="The printer did not report its toolhead limits." zh="打印机未报告其工具头限制。"/>
@@ -5805,6 +5814,7 @@
   <translation tag="The printer swaps between several toolheads. Manage the tools on the filament system screen." zh="打印机在多个工具头之间切换。在耗材系统界面管理工具。"/>
   <translation tag="The printer was stopped" zh="打印机已停止"/>
   <translation tag="The printer&apos;s computer fell behind" zh="打印机的主机处理滞后"/>
+  <translation tag="The printer&apos;s config could not be read, so nothing was changed." zh="无法读取打印机的配置,因此未做任何更改。"/>
   <translation tag="The printer&apos;s firmware chooses where to switch on runout" zh="耗材用尽时切换到哪里由打印机固件自行选择"/>
   <translation tag="The printer&apos;s firmware sets this nozzle size" zh="此喷嘴尺寸由打印机固件设定"/>
   <translation tag="The printer&apos;s map changed" zh="打印机的映射已更改"/>
@@ -6672,6 +6682,7 @@
   <translation tag="Your PID values are kept. You can switch back here any time." zh="您的 PID 值会保留。随时可以在这里切换回来。"/>
   <translation tag="Your arrangement on this page is replaced. Widget settings stay." zh="此页面上的布局将被替换。小部件设置会保留。"/>
   <translation tag="Your completed prints will appear here" zh="您完成的打印将显示在此处"/>
+  <translation tag="Your config could not be put back: {}" zh="无法恢复您的配置:{}"/>
   <translation tag="Your filament system" zh="您的耗材系统"/>
   <translation tag="Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)." zh="您的文件要求外墙速度为 {0:.0f} mm/s。此打印机在上次垂直纹路检查中于 {1:.0f}-{2:.0f} mm/s 抖动最强，这可能会在沿 X 或 Y 的墙面上印出细小的竖线。{3}（Orca: Outer wall speed; PrusaSlicer: External perimeters）。"/>
   <translation tag="Your files" zh="您的文件"/>
@@ -7183,6 +7194,11 @@
   <translation tag="{}% left" zh="剩余 {}%"/>
   <translation tag="{}&apos;s nozzle is still heating" zh="{}的喷嘴仍在加热"/>
   <translation tag="{}, {}" zh="{}、{}"/>
+  <translation tag="{}. Your config could not be put back: {}" zh="{}。无法恢复您的配置:{}"/>
+  <translation tag="{}. Your config was put back, but Klipper did not come back ready. Restart it from the printer." zh="{}。您的配置已恢复,但 Klipper 未恢复就绪。请在打印机上重启它。"/>
+  <translation tag="{}. Your config was put back, but Klipper was not restarted: {}" zh="{}。您的配置已恢复,但 Klipper 未重启:{}"/>
+  <translation tag="{}. Your config was put back, but the restart did not go through. Restart Klipper from the printer." zh="{}。您的配置已恢复,但重启未完成。请在打印机上重启 Klipper。"/>
+  <translation tag="{}. Your config was put back." zh="{}。您的配置已恢复。"/>
   <translation tag="{}/{} · needs you" zh="{}/{} · 需要你操作"/>
   <translation tag="{}: the tag names Spoolman spool #{}, which doesn&apos;t exist" zh="{}：标签指定的 Spoolman 料盘 #{} 不存在"/>
   <translation tag="{}: {} at {}°C" zh="{}：{}，{}°C"/>

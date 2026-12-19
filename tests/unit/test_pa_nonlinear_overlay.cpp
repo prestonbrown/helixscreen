@@ -1536,7 +1536,7 @@ TEST_CASE_METHOD(SaveWiringFixture, "nonlinear Save to Config: a failed save sta
             helix::ui::UpdateQueue::instance().drain();
             return overlay.stage() == PaNonlinearOverlay::RESULT &&
                    std::string(lv_subject_get_string(lv_xml_get_subject(nullptr, "pa_nl_error")))
-                           .find("disk full") != std::string::npos;
+                           .find("was not saved") != std::string::npos;
         },
         15000));
     CHECK(toasts.empty());

@@ -31,9 +31,10 @@
  * half a second.
  */
 
+#include "ui_modal.h"
 #include "ui_panel_input_shaper.h"
 
-#include "../lvgl_test_fixture.h"
+#include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/input_shaper_panel_test_access.h"
 #include "../test_helpers/moonraker_client_mock_test_access.h"
 #include "../test_helpers/moonraker_client_test_access.h"
@@ -150,7 +151,7 @@ class ToastRecorder {
     std::vector<std::string> messages_;
 };
 
-class SaveConfigFixture : public LVGLTestFixture {
+class SaveConfigFixture : public LVGLUITestFixture {
   public:
     SaveConfigFixture() : api_(client_, state_), panel_(get_global_input_shaper_panel()) {
         MoonrakerClientTestAccess::force_connection_state(client_, ConnectionState::CONNECTED);
@@ -159,6 +160,7 @@ class SaveConfigFixture : public LVGLTestFixture {
 
         seed_config({{kRootPath, kRootCfg}, {kOptionsPath, kOptionsCfg}});
 
+        helix::ui::modal_init_subjects();
         panel_.init_subjects();
         panel_.set_api(&client_, &api_);
         ::InputShaperPanelTestAccess::set_save_restart_timeout_ms(panel_, kRestartTimeoutMs);
@@ -168,6 +170,10 @@ class SaveConfigFixture : public LVGLTestFixture {
     }
 
     ~SaveConfigFixture() override {
+        while (lv_obj_t* top = Modal::get_top()) {
+            Modal::hide(top);
+            UpdateQueue::instance().drain();
+        }
         // Never leave a worker holding &api_ / &panel_.config_editor_ - the
         // fixture members below are about to be destroyed. A case that already
         // called settle() finds this a no-op.
@@ -473,6 +479,71 @@ TEST_CASE_METHOD(SaveConfigFixture,
     }
     // Waiting on the user's yes: no restart went out either.
     CHECK_FALSE(toasts.saw("restarting"));
+}
+
+namespace {
+
+/// A shaper save over values the calibration staged for SAVE_CONFIG: the panel asks first.
+void seed_staged_save(SaveConfigFixture& f, MoonrakerClientMock& client, InputShaperPanel& panel) {
+    InputShaperConfig before;
+    before.is_configured = true;
+    before.shaper_type_x = "mzv";
+    before.shaper_freq_x = 47.4f;
+    ::InputShaperPanelTestAccess::seed_config_before(panel, before);
+    ::InputShaperPanelTestAccess::seed_axis(panel, 'X', make_x_result(), make_curves(), kMzvChip);
+    ::InputShaperPanelTestAccess::seed_axis(panel, 'Y', make_y_result(), make_curves(), kMzvChip);
+    helix::MoonrakerClientMockTestAccess::stage_config_change(client, "input_shaper",
+                                                              "shaper_type_x", "2hump_ei");
+    client.clear_gcode_script_history();
+    (void)f;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(SaveConfigFixture, "the staged-values question: Save and Restart saves the pick",
+                 "[input_shaper][save_config][staged][modal]") {
+    seed_staged_save(*this, client_, panel_);
+    ::InputShaperPanelTestAccess::save(panel_);
+    UpdateQueue::instance().drain_until_empty();
+    process_lvgl(50);
+
+    lv_obj_t* dialog = Modal::get_top();
+    REQUIRE(dialog != nullptr);
+    CHECK_FALSE(has_substr(uploaded(kOptionsPath), "shaper_freq_x: 41.6"));
+
+    lv_obj_t* yes = lv_obj_find_by_name(dialog, "btn_primary");
+    REQUIRE(yes != nullptr);
+    lv_obj_send_event(yes, LV_EVENT_CLICKED, nullptr);
+    UpdateQueue::instance().drain();
+    panel_.on_deactivate(DeactivateReason::NavigateAway);
+    REQUIRE(settle());
+
+    CHECK(has_substr(uploaded(kOptionsPath), "shaper_freq_x: 41.6"));
+    CHECK(has_substr(uploaded(kOptionsPath), "shaper_type_x: mzv"));
+}
+
+TEST_CASE_METHOD(SaveConfigFixture,
+                 "the staged-values question: Cancel leaves everything as it was",
+                 "[input_shaper][save_config][staged][modal]") {
+    seed_staged_save(*this, client_, panel_);
+    ::InputShaperPanelTestAccess::save(panel_);
+    UpdateQueue::instance().drain_until_empty();
+    process_lvgl(50);
+
+    lv_obj_t* dialog = Modal::get_top();
+    REQUIRE(dialog != nullptr);
+    lv_obj_t* no = lv_obj_find_by_name(dialog, "btn_secondary");
+    REQUIRE(no != nullptr);
+    lv_obj_send_event(no, LV_EVENT_CLICKED, nullptr);
+    UpdateQueue::instance().drain();
+    REQUIRE(settle());
+
+    CHECK(Modal::get_top() == nullptr);
+    CHECK(uploaded(kOptionsPath) == kOptionsCfg);
+    for (const auto& script : client_.gcode_script_history()) {
+        CHECK_FALSE(has_substr(script, "SET_INPUT_SHAPER"));
+        CHECK_FALSE(has_substr(script, "RESTART"));
+    }
 }
 
 TEST_CASE_METHOD(SaveConfigFixture,

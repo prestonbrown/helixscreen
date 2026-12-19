@@ -892,6 +892,7 @@
   <translation tag="Calibration may still be running — response timed out" it="Calibrazione potrebbe essere ancora in corso — tempo di risposta scaduto"/>
   <translation tag="Calibration move may still be running — printer connection was interrupted" it="Movimento calibrazione potrebbe essere ancora in corso — connessione alla stampante interrotta"/>
   <translation tag="Calibration request not valid" it="Richiesta di calibrazione non valida"/>
+  <translation tag="Calibration results are waiting to be saved; saving this restarts Klipper." it="I risultati della calibrazione attendono di essere salvati; salvare riavvia Klipper."/>
   <translation tag="Calibration runs at {}, about {} min" it="Calibrazione a {}, circa {} min"/>
   <translation tag="Calibration saved" it="Calibrazione salvata"/>
   <translation tag="Calibration saved but cannot apply on SDL display" it="Calibrazione salvata ma non applicabile su display SDL"/>
@@ -2840,6 +2841,7 @@
   <translation tag="Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper&apos;s message below lists the boards." it="Klipper sull&apos;host è stato aggiornato e il firmware di una o più schede di controllo è più vecchio. Il messaggio di Klipper qui sotto elenca le schede."/>
   <translation tag="Klipper or Moonraker may restart while it updates." it="Klipper o Moonraker potrebbero riavviarsi durante l&apos;aggiornamento."/>
   <translation tag="Klipper ready" it="Klipper pronto"/>
+  <translation tag="Klipper reported an error: {}" it="Klipper ha segnalato un errore: {}"/>
   <translation tag="Klipper reserves &apos;default&apos; for new calibrations. Choose another name." it="Klipper riserva &apos;default&apos; alle nuove calibrazioni. Scegli un altro nome."/>
   <translation tag="Klipper restarting - macros activating" it="Riavvio di Klipper - attivazione delle macro"/>
   <translation tag="Klipper restarting..." it="Riavvio Klipper..."/>
@@ -2850,6 +2852,7 @@
   <translation tag="Klipper stopped reporting progress. Its analysis can run out of memory on small printers and leave Klipper stuck, where a firmware restart cannot reach it. Power-cycle the printer (or restart Klipper over SSH), then try again." it="Klipper non segnala più i progressi. La sua analisi può esaurire la memoria sulle stampanti piccole e bloccare Klipper, che un riavvio firmware non riesce più a raggiungere. Spegni e riaccendi la stampante (o riavvia Klipper via SSH), quindi riprova."/>
   <translation tag="Klipper stopped reporting progress. Its analysis can run out of memory on small printers; restart Klipper, then try again." it="Klipper non segnala più i progressi. La sua analisi può esaurire la memoria sulle stampanti piccole; riavvia Klipper e riprova."/>
   <translation tag="Klipper stopped while the printer was finishing a step, so the remaining steps did not run."/>
+  <translation tag="Klipper was not ready {}s after the restart" it="Klipper non era pronto {} s dopo il riavvio"/>
   <translation tag="Klipper will restart to apply changes." it="Klipper si riavvierà per applicare le modifiche."/>
   <translation tag="Klipper will restart to apply new settings." it="Klipper si riavvierà per applicare le nuove impostazioni."/>
   <translation tag="Klipper: " it="Klipper: "/>
@@ -5067,6 +5070,7 @@
   <translation tag="Soft filament is never unloaded" it="Il filamento morbido non viene mai scaricato"/>
   <translation tag="Software Updates" it="Aggiornamenti software"/>
   <translation tag="Solid" it="Pieno"/>
+  <translation tag="Some backup files could not be restored." it="Alcuni file di backup non sono stati ripristinati."/>
   <translation tag="Some filaments don&apos;t match the slicer&apos;s intent." it="Alcuni filamenti non corrispondono alle intenzioni dello slicer."/>
   <translation tag="Some mapped slots are short on filament:" it="Alcuni slot assegnati hanno poco filamento:"/>
   <translation tag="Some settings will take effect after restart." it="Alcune impostazioni avranno effetto dopo il riavvio."/>
@@ -5514,9 +5518,13 @@
   <translation tag="The chamber temperature reading is out of range: its sensor is loose or damaged." it="La lettura della temperatura della camera è fuori intervallo: il suo sensore è allentato o danneggiato."/>
   <translation tag="The chamber wait already ended; nothing was stopped." it="L&apos;attesa della camera è già terminata; non è stato fermato nulla."/>
   <translation tag="The chamber&apos;s circulation fan is on but reads no speed." it="La ventola di circolazione della camera è accesa ma non rileva alcuna velocità."/>
+  <translation tag="The change could not be checked: the printer&apos;s settings could not be read" it="Non è stato possibile verificare la modifica: le impostazioni della stampante non sono leggibili"/>
   <translation tag="The change takes effect after Klipper restarts. This will restart Klipper firmware. Any active operations will be interrupted." it="La modifica ha effetto dopo il riavvio di Klipper. Il firmware Klipper verrà riavviato. Le operazioni attive saranno interrotte."/>
   <translation tag="The change takes effect after Klipper restarts. This will restart Klipper. Any active operations will be interrupted." it="La modifica ha effetto dopo il riavvio di Klipper. Klipper verrà riavviato. Le operazioni attive saranno interrotte."/>
   <translation tag="The change was not applied: the current settings could not be saved for a revert." it="La modifica non è stata applicata: impossibile salvare le impostazioni attuali per il ripristino."/>
+  <translation tag="The change was not applied: the printer still uses the old value" it="La modifica non è stata applicata: la stampante usa ancora il valore precedente"/>
+  <translation tag="The change was not saved. Your config was not changed." it="La modifica non è stata salvata. La tua configurazione non è stata modificata."/>
+  <translation tag="The change was not saved. Your config was put back." it="La modifica non è stata salvata. La tua configurazione è stata ripristinata."/>
   <translation tag="The coach listens for a message the printer sends as each strip starts, and this printer&apos;s configuration does not load the module that sends it. Add this line to printer.cfg, restart Klipper, and try again: [respond]" it="Il coach attende un messaggio che la stampante invia all&apos;inizio di ogni striscia, e la configurazione di questa stampante non carica il modulo che lo invia. Aggiungi questa riga a printer.cfg, riavvia Klipper e riprova: [respond]"/>
   <translation tag="The colors this head was printed in" it="I colori in cui è stata stampata questa testina"/>
   <translation tag="The colors this unit was printed in" it="I colori in cui è stata stampata questa unità"/>
@@ -5724,6 +5732,7 @@
   <translation tag="The printer did not change its bed check" it="La stampante non ha modificato il controllo del piano"/>
   <translation tag="The printer did not change its bed check: {}" it="La stampante non ha modificato il controllo del piano: {}"/>
   <translation tag="The printer did not confirm the calibration." it="La stampante non ha confermato la calibrazione."/>
+  <translation tag="The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again." it="La stampante non ha confermato la modifica, quindi potrebbe essere salvata o no. Controlla l&apos;impostazione prima di salvare di nuovo."/>
   <translation tag="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again." it="La stampante non ha confermato l&apos;avvio della stampa ({}). Potrebbe comunque avviarsi: controlla la stampante prima di avviarla di nuovo."/>
   <translation tag="The printer did not finish the calibration." it="La stampante non ha completato la calibrazione."/>
   <translation tag="The printer did not report its toolhead limits." it="La stampante non ha comunicato i limiti della testina."/>
@@ -5805,6 +5814,7 @@
   <translation tag="The printer swaps between several toolheads. Manage the tools on the filament system screen." it="La stampante cambia tra più testine. Gestisci gli strumenti nella schermata del sistema filamento."/>
   <translation tag="The printer was stopped" it="La stampante è stata fermata"/>
   <translation tag="The printer&apos;s computer fell behind" it="Il computer della stampante è rimasto indietro"/>
+  <translation tag="The printer&apos;s config could not be read, so nothing was changed." it="Non è stato possibile leggere la configurazione della stampante, quindi non è cambiato nulla."/>
   <translation tag="The printer&apos;s firmware chooses where to switch on runout" it="Il firmware della stampante sceglie dove passare a filamento esaurito"/>
   <translation tag="The printer&apos;s firmware sets this nozzle size" it="Il firmware della stampante imposta questa dimensione dell&apos;ugello"/>
   <translation tag="The printer&apos;s map changed" it="La mappa della stampante è cambiata"/>
@@ -6672,6 +6682,7 @@
   <translation tag="Your PID values are kept. You can switch back here any time." it="I tuoi valori PID vengono mantenuti. Puoi tornare indietro qui in qualsiasi momento."/>
   <translation tag="Your arrangement on this page is replaced. Widget settings stay." it="La tua disposizione di questa pagina verrà sostituita. Le impostazioni dei widget restano."/>
   <translation tag="Your completed prints will appear here" it="Le stampe completate appariranno qui"/>
+  <translation tag="Your config could not be put back: {}" it="Non è stato possibile ripristinare la tua configurazione: {}"/>
   <translation tag="Your filament system" it="Il tuo sistema filamento"/>
   <translation tag="Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)." it="Il file richiede pareti esterne a {0:.0f} mm/s. Nell&apos;ultima Verifica artefatti verticali questa stampante ha vibrato di più a {1:.0f}-{2:.0f} mm/s, il che può lasciare sottili linee verticali sulle pareti lungo X o Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)."/>
   <translation tag="Your files" it="I tuoi file"/>
@@ -7183,6 +7194,11 @@
   <translation tag="{}% left" it="{}% rimanente"/>
   <translation tag="{}&apos;s nozzle is still heating" it="L&apos;ugello di {} si sta ancora riscaldando"/>
   <translation tag="{}, {}" it="{}, {}"/>
+  <translation tag="{}. Your config could not be put back: {}" it="{}. Non è stato possibile ripristinare la tua configurazione: {}"/>
+  <translation tag="{}. Your config was put back, but Klipper did not come back ready. Restart it from the printer." it="{}. La tua configurazione è stata ripristinata, ma Klipper non è tornato pronto. Riavvialo dalla stampante."/>
+  <translation tag="{}. Your config was put back, but Klipper was not restarted: {}" it="{}. La tua configurazione è stata ripristinata, ma Klipper non è stato riavviato: {}"/>
+  <translation tag="{}. Your config was put back, but the restart did not go through. Restart Klipper from the printer." it="{}. La tua configurazione è stata ripristinata, ma il riavvio non è andato a buon fine. Riavvia Klipper dalla stampante."/>
+  <translation tag="{}. Your config was put back." it="{}. La tua configurazione è stata ripristinata."/>
   <translation tag="{}/{} · needs you" it="{}/{} · serve il tuo intervento"/>
   <translation tag="{}: the tag names Spoolman spool #{}, which doesn&apos;t exist" it="{}: il tag indica la bobina Spoolman #{}, che non esiste"/>
   <translation tag="{}: {} at {}°C" it="{}: {} a {}°C"/>

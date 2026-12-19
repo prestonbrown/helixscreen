@@ -881,6 +881,6 @@ TEST_CASE_METHOD(SaveWiringFixture, "a Save to Config that fails gives the butto
     mock_api.transfers_mock().set_config_upload_error("printer.cfg",
                                                       MoonrakerError::unknown("disk full"));
     overlay.save_to_config_for_test();
-    REQUIRE(saved_text_is("disk full"));
+    REQUIRE(saved_text_is("The change was not saved. Your config was put back."));
     CHECK(flag("pa_tune_can_save_config") == 1);
 }

@@ -929,6 +929,7 @@ translations:
   Calibration may still be running — response timed out: Kalibratie loopt mogelijk nog — time-out bij antwoord
   Calibration move may still be running — printer connection was interrupted: Kalibratiebeweging loopt mogelijk nog — verbinding met printer is onderbroken
   Calibration request not valid: Kalibratieverzoek ongeldig
+  Calibration results are waiting to be saved; saving this restarts Klipper.: "Kalibratieresultaten wachten op opslaan; opslaan herstart Klipper."
   Calibration runs at {}, about {} min: Kalibratie draait op {}, ongeveer {} min
   Calibration saved: Kalibratie opgeslagen
   Calibration saved but cannot apply on SDL display: Kalibratie opgeslagen maar kan niet worden toegepast op SDL-scherm
@@ -1473,6 +1474,7 @@ translations:
   Use {}: '{} gebruiken'
   Used when a material has no entry: Gebruikt als een materiaal geen invoer heeft
   User Guide: Gebruikershandleiding
+  'Your config could not be put back: {}': "Je configuratie kon niet worden teruggezet: {}"
   Your filament system: Je filamentsysteem
   '{} could not be checked from Home - review it and tap Print': '{} kon niet vanaf Home worden gecontroleerd - controleer het en tik op Printen'
   Could not apply the new IPv4 settings.: Kon de nieuwe IPv4-instellingen niet toepassen.
@@ -2983,6 +2985,7 @@ translations:
   : Klipper op de host is bijgewerkt en de firmware op een of meer controllerboards is ouder. De melding van Klipper hieronder noemt de boards.
   Klipper or Moonraker may restart while it updates.: Klipper of Moonraker kan herstarten tijdens het bijwerken.
   Klipper ready: Klipper gereed
+  'Klipper reported an error: {}': "Klipper meldde een fout: {}"
   Klipper reserves 'default' for new calibrations. Choose another name.: Klipper reserveert 'default' voor nieuwe kalibraties. Kies een andere naam.
   Klipper restarting - macros activating: Klipper herstart - macro's worden geactiveerd
   Klipper restarting...: "Klipper herstart..."
@@ -2994,6 +2997,7 @@ translations:
   : Klipper meldt geen voortgang meer. De analyse kan op kleine printers het geheugen uitputten en Klipper laten vastlopen, waar een firmwareherstart het niet bereikt. Zet de printer uit en weer aan (of herstart Klipper via SSH) en probeer het opnieuw.
   Klipper stopped reporting progress. Its analysis can run out of memory on small printers; restart Klipper, then try again.: Klipper meldt geen voortgang meer. De analyse kan op kleine printers het geheugen uitputten; herstart Klipper en probeer het opnieuw.
   Klipper stopped while the printer was finishing a step, so the remaining steps did not run.: Klipper stopte terwijl de printer een stap afrondde, dus de resterende stappen zijn niet uitgevoerd.
+  Klipper was not ready {}s after the restart: "Klipper was {}s na de herstart niet gereed"
   Klipper will restart to apply changes.: Klipper herstart om de wijzigingen toe te passen.
   Klipper will restart to apply new settings.: Klipper herstart om de nieuwe instellingen toe te passen.
   'Klipper: ': 'Klipper: '
@@ -5322,6 +5326,7 @@ translations:
   Soft filament is never unloaded: Zacht filament wordt nooit ontladen
   Software Updates: Software-updates
   Solid: Effen
+  Some backup files could not be restored.: "Sommige back-upbestanden konden niet worden hersteld."
   Some filaments don't match the slicer's intent.: Sommige filamenten komen niet overeen met de slicer.
   'Some mapped slots are short on filament:': 'Sommige toegewezen slots hebben te weinig filament:'
   Some settings will take effect after restart.: Sommige instellingen werken pas na herstart.
@@ -5790,10 +5795,14 @@ translations:
   'The chamber temperature reading is out of range: its sensor is loose or damaged.': 'De kamertemperatuurmeting is buiten bereik: de sensor zit los of is beschadigd.'
   The chamber wait already ended; nothing was stopped.: Het wachten op de kamer was al afgelopen; er is niets gestopt.
   The chamber's circulation fan is on but reads no speed.: De circulatieventilator van de kamer staat aan maar meldt geen toerental.
+  "The change could not be checked: the printer's settings could not be read": "De wijziging kon niet worden gecontroleerd: de instellingen van de printer konden niet worden gelezen"
   ? The change takes effect after Klipper restarts. This will restart Klipper firmware. Any active operations will be interrupted.
   : De wijziging werkt na het herstarten van Klipper. Dit herstart de Klipper-firmware. Lopende handelingen worden onderbroken.
   The change takes effect after Klipper restarts. This will restart Klipper. Any active operations will be interrupted.: "De wijziging werkt na het herstarten van Klipper. Dit herstart Klipper. Lopende handelingen worden onderbroken."
   'The change was not applied: the current settings could not be saved for a revert.': 'De wijziging is niet toegepast: de huidige instellingen konden niet worden bewaard om terug te zetten.'
+  'The change was not applied: the printer still uses the old value': "De wijziging is niet toegepast: de printer gebruikt nog steeds de oude waarde"
+  The change was not saved. Your config was not changed.: "De wijziging is niet opgeslagen. Je configuratie is niet gewijzigd."
+  The change was not saved. Your config was put back.: "De wijziging is niet opgeslagen. Je configuratie is teruggezet."
   ? 'The coach listens for a message the printer sends as each strip starts, and this printer''s configuration does not load the module that sends it. Add this line to printer.cfg, restart Klipper, and try again: [respond]'
   : 'De coach wacht op een bericht dat de printer bij de start van elke strook stuurt, en de configuratie van deze printer laadt de module niet die het stuurt. Voeg deze regel toe aan printer.cfg, herstart Klipper en probeer het opnieuw: [respond]'
   The colors this head was printed in: De kleuren waarin deze kop geprint is
@@ -6017,6 +6026,7 @@ translations:
   The printer did not change its bed check: De printer heeft zijn bedcontrole niet gewijzigd
   'The printer did not change its bed check: {}': 'De printer heeft zijn bedcontrole niet gewijzigd: {}'
   The printer did not confirm the calibration.: De printer heeft de kalibratie niet bevestigd.
+  The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again.: "De printer bevestigde de wijziging niet, dus mogelijk is die wel opgeslagen. Controleer de instelling voordat je opnieuw opslaat."
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': 'De printer bevestigde niet dat de print is gestart ({}). Hij kan nog starten: controleer de printer voordat je hem opnieuw start.'
   The printer did not finish the calibration.: De printer heeft de kalibratie niet afgerond.
   The printer did not report its toolhead limits.: De printer heeft de limieten van zijn printkop niet gemeld.
@@ -6102,6 +6112,7 @@ translations:
   The printer swaps between several toolheads. Manage the tools on the filament system screen.: De printer wisselt tussen meerdere printkoppen. Beheer de tools op het scherm Filamentsysteem.
   The printer was stopped: De printer is gestopt
   The printer's computer fell behind: De computer van de printer liep achter
+  The printer's config could not be read, so nothing was changed.: "De configuratie van de printer kon niet worden gelezen, dus er is niets gewijzigd."
   The printer's firmware chooses where to switch on runout: De firmware van de printer kiest waarheen bij runout gewisseld wordt
   ? The remaining steps will not run. The printer finishes the command it is running first, and its heaters stay on until then.
   : De overige stappen worden niet uitgevoerd. De printer rondt eerst het lopende commando af, en zijn verwarmingen blijven tot dan aan.
@@ -7551,6 +7562,11 @@ translations:
   '{} → {}: no filament loaded.': '{} → {}: geen filament geladen.'
   '{}''s nozzle is still heating': nozzle van {} warmt nog op
   '{}, {}': '{}, {}'
+  '{}. Your config could not be put back: {}': "{}. Je configuratie kon niet worden teruggezet: {}"
+  '{}. Your config was put back, but Klipper did not come back ready. Restart it from the printer.': "{}. Je configuratie is teruggezet, maar Klipper werd niet weer gereed. Herstart het vanaf de printer."
+  '{}. Your config was put back, but Klipper was not restarted: {}': "{}. Je configuratie is teruggezet, maar Klipper is niet herstart: {}"
+  '{}. Your config was put back, but the restart did not go through. Restart Klipper from the printer.': "{}. Je configuratie is teruggezet, maar de herstart is niet gelukt. Herstart Klipper vanaf de printer."
+  '{}. Your config was put back.': "{}. Je configuratie is teruggezet."
   '{}/{} · needs you': '{}/{} · heeft je nodig'
   '{}: the tag names Spoolman spool #{}, which doesn''t exist': '{}: de tag noemt Spoolman-spoel #{}, die niet bestaat'
   '{}: {} at {}°C': '{}: {} op {}°C'
