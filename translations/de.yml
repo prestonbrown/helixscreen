@@ -4651,6 +4651,7 @@ translations:
   Restart Firmware?: Firmware neu starten?
   Restart HelixScreen: HelixScreen neu starten
   Restart Klipper: Klipper neu starten
+  Restart Klipper to save?: "Zum Speichern Klipper neu starten?"
   Restart Klipper without rebooting: Klipper ohne Systemneustart neu starten
   Restart Klipper?: 'Klipper neu starten?'
   Restart Moonraker: Moonraker neu starten
@@ -4854,6 +4855,7 @@ translations:
   Save Z-Offset?: Z-Offset speichern?
   Save a support bundle: Support-Paket speichern
   Save all: 'Alle speichern'
+  Save and Restart: "Speichern und neu starten"
   Save and restart Klipper: Speichern und Klipper neu starten
   Save as {} mesh?: "Als {}-Netz speichern?"
   Save calibration: Kalibrierung speichern
@@ -5678,6 +5680,7 @@ translations:
   The buffer saw no movement for 16 seconds. Check for a blockage between the CFS and the extruder, or a stuck buffer: Der Puffer hat 16 Sekunden lang keine Bewegung erkannt. Auf eine Blockade zwischen CFS und Extruder oder einen klemmenden Puffer prüfen
   The build plate should be on the bed but reads as removed.: 'Die Druckplatte sollte auf dem Bett liegen, gilt aber als entfernt.'
   The calibration was asked for with invalid settings.: 'Die Kalibrierung wurde mit ungültigen Einstellungen angefordert.'
+  The calibration's results are still waiting to be saved. Saving your pick now restarts Klipper and drops them.: "Die Ergebnisse der Kalibrierung warten noch auf das Speichern. Wenn Sie Ihre Auswahl jetzt speichern, wird Klipper neu gestartet und sie gehen verloren."
   The camera did not confirm that timelapse recording started.: 'Die Kamera hat den Start der Zeitrafferaufnahme nicht bestätigt.'
   The camera saw filament stuck to the nozzle.: 'Die Kamera hat an der Düse klebendes Filament erkannt.'
   The camera saw material where it should not be.: 'Die Kamera hat Material an einer Stelle erkannt, an der keines sein sollte.'

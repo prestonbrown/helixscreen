@@ -4503,6 +4503,7 @@
   <translation tag="Restart Firmware?" tr="Firmware yeniden başlatılsın mı?"/>
   <translation tag="Restart HelixScreen" tr="HelixScreen&apos;i Yeniden Başlat"/>
   <translation tag="Restart Klipper" tr="Klipper&apos;ı Yeniden Başlat"/>
+  <translation tag="Restart Klipper to save?" tr="Kaydetmek için Klipper yeniden başlatılsın mı?"/>
   <translation tag="Restart Klipper without rebooting" tr="Yazıcıyı yeniden başlatmadan Klipper&apos;ı yeniden başlat"/>
   <translation tag="Restart Klipper?" tr="Klipper yeniden başlatılsın mı?"/>
   <translation tag="Restart Moonraker" tr="Moonraker&apos;ı Yeniden Başlat"/>
@@ -4701,6 +4702,7 @@
   <translation tag="Save Z-Offset?" tr="Z Ofseti Kaydedilsin mi?"/>
   <translation tag="Save a support bundle" tr="Destek paketi kaydet"/>
   <translation tag="Save all" tr="Tümünü Kaydet"/>
+  <translation tag="Save and Restart" tr="Kaydet ve Yeniden Başlat"/>
   <translation tag="Save and restart Klipper" tr="Kaydet ve Klipper&apos;ı Yeniden Başlat"/>
   <translation tag="Save as {} mesh?" tr="{} ağı olarak kaydedilsin mi?"/>
   <translation tag="Save calibration" tr="Kalibrasyonu kaydet"/>
@@ -5496,6 +5498,7 @@
   <translation tag="The buffer saw no movement for 16 seconds. Check for a blockage between the CFS and the extruder, or a stuck buffer" tr="Tampon ünitesi 16 saniye boyunca hareket algılamadı. CFS ile ekstrüder arasındaki tıkanmayı veya tampon sıkışmasını kontrol edin."/>
   <translation tag="The build plate should be on the bed but reads as removed." tr="Baskı plakası tablaya takılı olmalı, ancak çıkarılmış olarak algılanıyor."/>
   <translation tag="The calibration was asked for with invalid settings." tr="Kalibrasyon geçersiz ayarlarla başlatılmak istendi."/>
+  <translation tag="The calibration&apos;s results are still waiting to be saved. Saving your pick now restarts Klipper and drops them." tr="Kalibrasyon sonuçları hâlâ kaydedilmeyi bekliyor. Seçiminizi şimdi kaydetmek Klipper&apos;ı yeniden başlatır ve sonuçları atar."/>
   <translation tag="The camera did not confirm that timelapse recording started." tr="Kamera, hızlandırılmış video kaydının başladığını doğrulamadı."/>
   <translation tag="The camera saw filament stuck to the nozzle." tr="Kamera nozula yapışmış filament algıladı."/>
   <translation tag="The camera saw material where it should not be." tr="Kamera olmaması gereken yerde malzeme algıladı."/>

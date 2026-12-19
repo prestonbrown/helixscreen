@@ -4503,6 +4503,7 @@
   <translation tag="Restart Firmware?" de="Firmware neu starten?"/>
   <translation tag="Restart HelixScreen" de="HelixScreen neu starten"/>
   <translation tag="Restart Klipper" de="Klipper neu starten"/>
+  <translation tag="Restart Klipper to save?" de="Zum Speichern Klipper neu starten?"/>
   <translation tag="Restart Klipper without rebooting" de="Klipper ohne Systemneustart neu starten"/>
   <translation tag="Restart Klipper?" de="Klipper neu starten?"/>
   <translation tag="Restart Moonraker" de="Moonraker neu starten"/>
@@ -4701,6 +4702,7 @@
   <translation tag="Save Z-Offset?" de="Z-Offset speichern?"/>
   <translation tag="Save a support bundle" de="Support-Paket speichern"/>
   <translation tag="Save all" de="Alle speichern"/>
+  <translation tag="Save and Restart" de="Speichern und neu starten"/>
   <translation tag="Save and restart Klipper" de="Speichern und Klipper neu starten"/>
   <translation tag="Save as {} mesh?" de="Als {}-Netz speichern?"/>
   <translation tag="Save calibration" de="Kalibrierung speichern"/>
@@ -5496,6 +5498,7 @@
   <translation tag="The buffer saw no movement for 16 seconds. Check for a blockage between the CFS and the extruder, or a stuck buffer" de="Der Puffer hat 16 Sekunden lang keine Bewegung erkannt. Auf eine Blockade zwischen CFS und Extruder oder einen klemmenden Puffer prüfen"/>
   <translation tag="The build plate should be on the bed but reads as removed." de="Die Druckplatte sollte auf dem Bett liegen, gilt aber als entfernt."/>
   <translation tag="The calibration was asked for with invalid settings." de="Die Kalibrierung wurde mit ungültigen Einstellungen angefordert."/>
+  <translation tag="The calibration&apos;s results are still waiting to be saved. Saving your pick now restarts Klipper and drops them." de="Die Ergebnisse der Kalibrierung warten noch auf das Speichern. Wenn Sie Ihre Auswahl jetzt speichern, wird Klipper neu gestartet und sie gehen verloren."/>
   <translation tag="The camera did not confirm that timelapse recording started." de="Die Kamera hat den Start der Zeitrafferaufnahme nicht bestätigt."/>
   <translation tag="The camera saw filament stuck to the nozzle." de="Die Kamera hat an der Düse klebendes Filament erkannt."/>
   <translation tag="The camera saw material where it should not be." de="Die Kamera hat Material an einer Stelle erkannt, an der keines sein sollte."/>

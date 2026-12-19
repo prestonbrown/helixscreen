@@ -71,6 +71,8 @@ SettingChange input_shaper(const std::vector<ConfigEdit>& edits, bool section_co
     SettingChange change;
     change.section = "input_shaper";
     change.edits = edits;
+    change.any_staged_blocks = true;
+    change.can_ask_to_restart = true;
     if (!section_configured) {
         return change;
     }
@@ -86,8 +88,9 @@ SettingChange input_shaper(const std::vector<ConfigEdit>& edits, bool section_co
     return change;
 }
 
-InputShaperConfig shaper_config_from_edits(const std::vector<ConfigEdit>& edits) {
-    InputShaperConfig config;
+InputShaperConfig shaper_config_from_edits(const std::vector<ConfigEdit>& edits,
+                                           const InputShaperConfig* base) {
+    InputShaperConfig config = base ? *base : InputShaperConfig{};
     for (const auto& edit : edits) {
         if (edit.type != ConfigEdit::Type::ADD_KEY) {
             continue;

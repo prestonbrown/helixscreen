@@ -4623,6 +4623,7 @@ translations:
   Restart Firmware?: '펌웨어를 재시작할까요?'
   Restart HelixScreen: 'HelixScreen 재시작'
   Restart Klipper: 'Klipper 재시작'
+  Restart Klipper to save?: "저장하려면 Klipper를 재시작할까요?"
   Restart Klipper without rebooting: '시스템 재부팅 없이 Klipper만 재시작'
   Restart Klipper?: 'Klipper를 재시작할까요?'
   Restart Moonraker: 'Moonraker 재시작'
@@ -4825,6 +4826,7 @@ translations:
   Save Z-Offset?: 'Z 오프셋을 저장할까요?'
   Save a support bundle: '지원 번들 저장'
   Save all: '모두 저장'
+  Save and Restart: "저장 후 재시작"
   Save and restart Klipper: '저장 후 Klipper 재시작'
   Save as {} mesh?: '{} 메시로 저장할까요?'
   Save calibration: '보정 저장'
@@ -5644,6 +5646,7 @@ translations:
   The buffer saw no movement for 16 seconds. Check for a blockage between the CFS and the extruder, or a stuck buffer: '16초 동안 버퍼에서 움직임이 감지되지 않았습니다. CFS와 익스트루더 사이의 막힘 또는 버퍼 걸림을 확인하세요'
   The build plate should be on the bed but reads as removed.: '빌드 플레이트가 베드 위에 있어야 하지만 분리된 상태로 감지됩니다.'
   The calibration was asked for with invalid settings.: '잘못된 설정으로 보정이 요청되었습니다.'
+  The calibration's results are still waiting to be saved. Saving your pick now restarts Klipper and drops them.: "캘리브레이션 결과가 아직 저장 대기 중입니다. 지금 선택을 저장하면 Klipper가 재시작되고 결과는 버려집니다."
   The camera did not confirm that timelapse recording started.: '카메라에서 타임랩스 녹화 시작이 확인되지 않았습니다.'
   The camera saw filament stuck to the nozzle.: '카메라에서 노즐에 필라멘트가 달라붙은 것이 감지되었습니다.'
   The camera saw material where it should not be.: '카메라에서 의도하지 않은 위치에 필라멘트 잔여물이 감지되었습니다.'

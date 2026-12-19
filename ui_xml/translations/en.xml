@@ -4503,6 +4503,7 @@
   <translation tag="Restart Firmware?" en="Restart Firmware?"/>
   <translation tag="Restart HelixScreen" en="Restart HelixScreen"/>
   <translation tag="Restart Klipper" en="Restart Klipper"/>
+  <translation tag="Restart Klipper to save?" en="Restart Klipper to save?"/>
   <translation tag="Restart Klipper without rebooting" en="Restart Klipper without rebooting"/>
   <translation tag="Restart Klipper?" en="Restart Klipper?"/>
   <translation tag="Restart Moonraker" en="Restart Moonraker"/>
@@ -4701,6 +4702,7 @@
   <translation tag="Save Z-Offset?" en="Save Z-Offset?"/>
   <translation tag="Save a support bundle" en="Save a support bundle"/>
   <translation tag="Save all" en="Save all"/>
+  <translation tag="Save and Restart" en="Save and Restart"/>
   <translation tag="Save and restart Klipper" en="Save and restart Klipper"/>
   <translation tag="Save as {} mesh?" en="Save as {} mesh?"/>
   <translation tag="Save calibration" en="Save calibration"/>
@@ -5496,6 +5498,7 @@
   <translation tag="The buffer saw no movement for 16 seconds. Check for a blockage between the CFS and the extruder, or a stuck buffer" en="The buffer saw no movement for 16 seconds. Check for a blockage between the CFS and the extruder, or a stuck buffer"/>
   <translation tag="The build plate should be on the bed but reads as removed." en="The build plate should be on the bed but reads as removed."/>
   <translation tag="The calibration was asked for with invalid settings." en="The calibration was asked for with invalid settings."/>
+  <translation tag="The calibration&apos;s results are still waiting to be saved. Saving your pick now restarts Klipper and drops them." en="The calibration&apos;s results are still waiting to be saved. Saving your pick now restarts Klipper and drops them."/>
   <translation tag="The camera did not confirm that timelapse recording started." en="The camera did not confirm that timelapse recording started."/>
   <translation tag="The camera saw filament stuck to the nozzle." en="The camera saw filament stuck to the nozzle."/>
   <translation tag="The camera saw material where it should not be." en="The camera saw material where it should not be."/>

@@ -78,6 +78,35 @@ std::string readback_mismatch(const nlohmann::json& response,
     return {};
 }
 
+/// Whether a calibration has staged a value this change would meet at the next SAVE_CONFIG.
+bool staged_clash(const SettingChange& change, const nlohmann::json& items) {
+    const nlohmann::json* staged = json_util::find_object(items, change.section.c_str());
+    if (!staged || staged->empty()) {
+        return false;
+    }
+    if (change.any_staged_blocks) {
+        return true;
+    }
+    return std::any_of(change.edits.begin(), change.edits.end(),
+                       [&](const system::ConfigEdit& e) { return staged->contains(e.key); });
+}
+
+/// What configfile.settings must hold after the restart: the change's own list, or the values
+/// its edits write.
+std::vector<system::ExpectedSetting> expected_after_restart(const SettingChange& change) {
+    if (!change.expected.empty()) {
+        return change.expected;
+    }
+    std::vector<system::ExpectedSetting> expected;
+    for (const auto& e : change.edits) {
+        if (e.type == system::ConfigEdit::Type::ADD_KEY ||
+            e.type == system::ConfigEdit::Type::SET_VALUE) {
+            expected.push_back({change.section, e.key, e.value});
+        }
+    }
+    return expected;
+}
+
 bool klippy_ready() {
     return lv_subject_get_int(get_printer_state().network_state().get_klippy_state_subject()) ==
            static_cast<int>(KlippyState::READY);
@@ -141,42 +170,43 @@ bool SettingApplier::apply(IMoonrakerAPI& api, SettingChange change, Done done) 
         return true;
     }
 
-    // A value the SAVE_CONFIG block also holds can win at the next start. Such a change is
-    // not applied live: it restarts Klipper, which checks the value took and undoes the
-    // edit when it did not.
-    editor_.load_config_files(
-        api,
-        [this, &api, token, shared, done,
-         on_error](std::map<std::string, system::SectionLocation>) {
-            token.defer("SettingApplier::loaded", [this, &api, shared, done]() {
-                const std::string root =
-                    editor_.get_cached_file("printer.cfg").value_or(std::string());
-                const bool shadowed = std::any_of(
-                    shared->edits.begin(), shared->edits.end(), [&](const system::ConfigEdit& e) {
-                        return e.type == system::ConfigEdit::Type::ADD_KEY &&
-                               system::save_config_defines(root, shared->section, e.key);
-                    });
-                if (!shadowed) {
-                    save_then_apply(api, shared, done);
-                    return;
-                }
-                spdlog::info("[SettingApply] [{}] is also set in the SAVE_CONFIG block: "
-                             "restarting to check it took",
-                             shared->section);
-                auto restarting = std::make_shared<SettingChange>(*shared);
-                if (restarting->expected.empty()) {
-                    for (const auto& e : restarting->edits) {
-                        if (e.type == system::ConfigEdit::Type::ADD_KEY) {
-                            restarting->expected.push_back({restarting->section, e.key, e.value});
-                        }
-                    }
-                }
-                restarting->live_gcode.clear();
-                run_restart(api, restarting, done);
+    // Klipper reads a regular definition over a SAVE_CONFIG one, so that block never needs
+    // the restart route. A calibration's staged values do: they would win at the next
+    // SAVE_CONFIG, and only a restart drops them.
+    api.advanced().get_save_config_pending_items(
+        [this, &api, token, shared, done](const nlohmann::json& items) {
+            token.defer("SettingApplier::staged", [this, &api, shared, done, items]() {
+                continue_live(api, shared, done, staged_clash(*shared, items));
             });
         },
-        on_error);
+        [this, &api, token, shared, done](const MoonrakerError& err) {
+            token.defer("SettingApplier::staged_unknown", [this, &api, shared, done,
+                                                           message = err.message]() {
+                // Not knowing what is staged is not a reason to save over it.
+                spdlog::warn("[SettingApply] Could not read the staged values: {}", message);
+                continue_live(api, shared, done, true);
+            });
+        });
     return true;
+}
+
+void SettingApplier::continue_live(IMoonrakerAPI& api, std::shared_ptr<const SettingChange> shared,
+                                   Done done, bool clash) {
+    if (!clash) {
+        save_then_apply(api, shared, done);
+        return;
+    }
+    if (!shared->restart_confirmed) {
+        spdlog::info("[SettingApply] [{}] has staged values: a restart is needed", shared->section);
+        finish(done, result_of(shared->can_ask_to_restart ? Outcome::NeedsRestart : Outcome::Failed,
+                               Route::Restart,
+                               "Calibration results are waiting to be saved; saving this "
+                               "restarts Klipper."));
+        return;
+    }
+    auto restarting = std::make_shared<SettingChange>(*shared);
+    restarting->live_gcode.clear();
+    run_restart(api, restarting, done);
 }
 
 void SettingApplier::run_restart(IMoonrakerAPI& api, std::shared_ptr<const SettingChange> shared,
@@ -195,7 +225,8 @@ void SettingApplier::run_restart(IMoonrakerAPI& api, std::shared_ptr<const Setti
                 finish(done, result_of(Outcome::Applied, Route::Restart));
             });
         },
-        on_error, restart_timeout_ms_, shared->expected, system::RestartKind::Klipper);
+        on_error, restart_timeout_ms_, expected_after_restart(*shared),
+        system::RestartKind::Klipper);
 }
 
 void SettingApplier::save_then_apply(IMoonrakerAPI& api,

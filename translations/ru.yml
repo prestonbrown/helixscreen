@@ -4651,6 +4651,7 @@ translations:
   Restart Firmware?: Перезапустить прошивку?
   Restart HelixScreen: Перезапустить HelixScreen
   Restart Klipper: Перезапустить Klipper
+  Restart Klipper to save?: "Перезапустить Klipper для сохранения?"
   Restart Klipper without rebooting: Перезапуск Klipper без перезагрузки
   Restart Klipper?: 'Перезапустить Klipper?'
   Restart Moonraker: Перезапустить Moonraker
@@ -4854,6 +4855,7 @@ translations:
   Save Z-Offset?: Сохранить Z-Offset?
   Save a support bundle: Сохранить пакет для поддержки
   Save all: 'Сохранить все'
+  Save and Restart: "Сохранить и перезапустить"
   Save and restart Klipper: Сохранить и перезапустить Klipper
   Save as {} mesh?: "Сохранить как сетку {}?"
   Save calibration: Сохранить калибровку
@@ -5678,6 +5680,7 @@ translations:
   The buffer saw no movement for 16 seconds. Check for a blockage between the CFS and the extruder, or a stuck buffer: Буфер не фиксировал движение 16 секунд. Проверьте засор между CFS и экструдером или заклинивший буфер
   The build plate should be on the bed but reads as removed.: 'Печатная пластина должна быть на столе, но числится снятой.'
   The calibration was asked for with invalid settings.: 'Калибровка запрошена с недопустимыми настройками.'
+  The calibration's results are still waiting to be saved. Saving your pick now restarts Klipper and drops them.: "Результаты калибровки ещё ждут сохранения. Если сохранить ваш выбор сейчас, Klipper перезапустится, а они будут отброшены."
   The camera did not confirm that timelapse recording started.: 'Камера не подтвердила начало записи таймлапса.'
   The camera saw filament stuck to the nozzle.: 'Камера заметила филамент, налипший на сопло.'
   The camera saw material where it should not be.: 'Камера заметила материал там, где его быть не должно.'

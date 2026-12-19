@@ -1112,10 +1112,19 @@ void InputShaperPanel::save_configuration() {
     // The panel is usually closed (handle_save_clicked() calls go_back() the moment this
     // returns), but the applier lives as long as the panel does and answers on the main
     // thread, so the verdict still reaches the user: the toast is theirs only to see.
+    apply_shaper_change(helix::settings_apply::rules::input_shaper(edits, section_configured),
+                        edits);
+}
+
+void InputShaperPanel::apply_shaper_change(helix::settings_apply::SettingChange change,
+                                           std::vector<helix::system::ConfigEdit> edits) {
     const bool started = applier_.apply(
-        *api_, helix::settings_apply::rules::input_shaper(edits, section_configured),
-        [this, edits](const helix::settings_apply::Result& result) {
+        *api_, change, [this, change, edits](const helix::settings_apply::Result& result) {
             using helix::settings_apply::Outcome;
+            if (result.outcome == Outcome::NeedsRestart) {
+                ask_restart_to_save(change, edits);
+                return;
+            }
             if (result.outcome == Outcome::Failed) {
                 spdlog::error("[InputShaper] Failed to save input shaper config: {}", result.error);
                 ToastManager::instance().show(ToastSeverity::ERROR,
@@ -1129,8 +1138,11 @@ void InputShaperPanel::save_configuration() {
                 return;
             }
             if (result.route == helix::settings_apply::Route::Live) {
+                // Merged over the config the run started from: a one-axis save leaves the
+                // other axis and the damping ratios as the printer holds them.
                 get_printer_state().calibration_state().note_input_shaper_applied(
-                    helix::settings_apply::rules::shaper_config_from_edits(edits));
+                    helix::settings_apply::rules::shaper_config_from_edits(
+                        edits, has_config_before_ ? &config_before_ : nullptr));
             }
             spdlog::info("[InputShaper] Input shaper settings saved ({})",
                          result.route == helix::settings_apply::Route::Live ? "live"
@@ -1153,6 +1165,24 @@ void InputShaperPanel::save_configuration() {
         ToastManager::instance().show(ToastSeverity::ERROR, lv_tr("Failed to save configuration"),
                                       3000);
     }
+}
+
+void InputShaperPanel::ask_restart_to_save(helix::settings_apply::SettingChange change,
+                                           std::vector<helix::system::ConfigEdit> edits) {
+    helix::ui::ConfirmOptions options;
+    options.owner_token = lifetime_.token();
+    change.restart_confirmed = true;
+    helix::ui::modal_confirm(
+        lv_tr("Restart Klipper to save?"),
+        lv_tr("The calibration's results are still waiting to be saved. Saving your pick now "
+              "restarts Klipper and drops them."),
+        ModalSeverity::Warning, lv_tr("Save and Restart"),
+        [this, change, edits]() { // L081_OK: main thread, a modal's own handler
+            if (api_) {
+                apply_shaper_change(change, edits);
+            }
+        },
+        options);
 }
 
 // RESULT CALLBACKS (from API)

@@ -976,11 +976,6 @@ std::string config_edit_target_file(const std::map<std::string, SectionLocation>
     return location.file_path;
 }
 
-bool save_config_defines(const std::string& root_content, const std::string& section,
-                         const std::string& key) {
-    return autosave_structure(root_content).find_key(section, key).has_value();
-}
-
 // Routing between the plugin and the file API
 
 ConfigEditRoute config_edit_route(PluginFeatureState state) {

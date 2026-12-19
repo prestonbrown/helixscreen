@@ -4503,6 +4503,7 @@
   <translation tag="Restart Firmware?" ja="ファームウェアを再起動しますか？"/>
   <translation tag="Restart HelixScreen" ja="HelixScreen を再起動"/>
   <translation tag="Restart Klipper" ja="Klipper を再起動"/>
+  <translation tag="Restart Klipper to save?" ja="保存のため Klipper を再起動しますか？"/>
   <translation tag="Restart Klipper without rebooting" ja="ホストを再起動せずに Klipper を再起動"/>
   <translation tag="Restart Klipper?" ja="Klipper を再起動しますか？"/>
   <translation tag="Restart Moonraker" ja="Moonraker を再起動"/>
@@ -4701,6 +4702,7 @@
   <translation tag="Save Z-Offset?" ja="Z-Offset を保存しますか？"/>
   <translation tag="Save a support bundle" ja="サポートバンドルを保存"/>
   <translation tag="Save all" ja="すべて保存"/>
+  <translation tag="Save and Restart" ja="保存して再起動"/>
   <translation tag="Save and restart Klipper" ja="保存してKlipperを再起動"/>
   <translation tag="Save as {} mesh?" ja="{} のメッシュとして保存しますか？"/>
   <translation tag="Save calibration" ja="校正を保存"/>
@@ -5496,6 +5498,7 @@
   <translation tag="The buffer saw no movement for 16 seconds. Check for a blockage between the CFS and the extruder, or a stuck buffer" ja="バッファーが 16 秒間動きを検出しませんでした。CFS とエクストルーダーの間の詰まり、またはバッファーの固着を確認してください"/>
   <translation tag="The build plate should be on the bed but reads as removed." ja="ビルドプレートはベッドにあるはずですが、外れていると検出されています。"/>
   <translation tag="The calibration was asked for with invalid settings." ja="不正な設定でキャリブレーションが要求されました。"/>
+  <translation tag="The calibration&apos;s results are still waiting to be saved. Saving your pick now restarts Klipper and drops them." ja="キャリブレーションの結果はまだ保存待ちです。今選択を保存すると Klipper が再起動し、結果は破棄されます。"/>
   <translation tag="The camera did not confirm that timelapse recording started." ja="カメラからタイムラプス録画開始の確認がありませんでした。"/>
   <translation tag="The camera saw filament stuck to the nozzle." ja="カメラがノズルに付着したフィラメントを検出しました。"/>
   <translation tag="The camera saw material where it should not be." ja="カメラが本来ない場所に素材を検出しました。"/>

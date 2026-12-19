@@ -4503,6 +4503,7 @@
   <translation tag="Restart Firmware?" nl="Firmware herstarten?"/>
   <translation tag="Restart HelixScreen" nl="HelixScreen herstarten"/>
   <translation tag="Restart Klipper" nl="Klipper herstarten"/>
+  <translation tag="Restart Klipper to save?" nl="Klipper herstarten om op te slaan?"/>
   <translation tag="Restart Klipper without rebooting" nl="Klipper herstarten zonder reboot"/>
   <translation tag="Restart Klipper?" nl="Klipper herstarten?"/>
   <translation tag="Restart Moonraker" nl="Moonraker herstarten"/>
@@ -4701,6 +4702,7 @@
   <translation tag="Save Z-Offset?" nl="Z-offset opslaan?"/>
   <translation tag="Save a support bundle" nl="Supportbundel opslaan"/>
   <translation tag="Save all" nl="Alles opslaan"/>
+  <translation tag="Save and Restart" nl="Opslaan en herstarten"/>
   <translation tag="Save and restart Klipper" nl="Opslaan en Klipper herstarten"/>
   <translation tag="Save as {} mesh?" nl="Opslaan als {}-mesh?"/>
   <translation tag="Save calibration" nl="Kalibratie opslaan"/>
@@ -5496,6 +5498,7 @@
   <translation tag="The buffer saw no movement for 16 seconds. Check for a blockage between the CFS and the extruder, or a stuck buffer" nl="De buffer zag 16 seconden geen beweging. Controleer op een blokkade tussen de CFS en de extruder, of een vastzittende buffer"/>
   <translation tag="The build plate should be on the bed but reads as removed." nl="De printplaat zou op het bed moeten liggen, maar staat als verwijderd."/>
   <translation tag="The calibration was asked for with invalid settings." nl="De kalibratie is aangevraagd met ongeldige instellingen."/>
+  <translation tag="The calibration&apos;s results are still waiting to be saved. Saving your pick now restarts Klipper and drops them." nl="De resultaten van de kalibratie wachten nog op opslag. Als u uw keuze nu opslaat, herstart Klipper en vervallen ze."/>
   <translation tag="The camera did not confirm that timelapse recording started." nl="De camera bevestigde niet dat de timelapse-opname is gestart."/>
   <translation tag="The camera saw filament stuck to the nozzle." nl="De camera zag filament aan de nozzle plakken."/>
   <translation tag="The camera saw material where it should not be." nl="De camera zag materiaal waar het niet hoort."/>

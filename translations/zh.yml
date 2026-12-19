@@ -4651,6 +4651,7 @@ translations:
   Restart Firmware?: 重启固件？
   Restart HelixScreen: 重启 HelixScreen
   Restart Klipper: 重启 Klipper
+  Restart Klipper to save?: "重启 Klipper 以保存？"
   Restart Klipper without rebooting: 无需重启主机即可重启 Klipper
   Restart Klipper?: '重启 Klipper？'
   Restart Moonraker: 重启 Moonraker
@@ -4854,6 +4855,7 @@ translations:
   Save Z-Offset?: 保存 Z 偏移？
   Save a support bundle: 保存支持包
   Save all: '全部保存'
+  Save and Restart: "保存并重启"
   Save and restart Klipper: 保存并重启 Klipper
   Save as {} mesh?: "另存为 {} 网格？"
   Save calibration: 保存校准
@@ -5678,6 +5680,7 @@ translations:
   The buffer saw no movement for 16 seconds. Check for a blockage between the CFS and the extruder, or a stuck buffer: 缓冲器已 16 秒未检测到运动。请检查 CFS 与挤出机之间是否堵塞，或缓冲器是否卡住
   The build plate should be on the bed but reads as removed.: '打印板应在热床上，却显示为已取下。'
   The calibration was asked for with invalid settings.: '校准请求的设置无效。'
+  The calibration's results are still waiting to be saved. Saving your pick now restarts Klipper and drops them.: "校准结果仍在等待保存。现在保存您的选择会重启 Klipper，并丢弃这些结果。"
   The camera did not confirm that timelapse recording started.: '摄像头未确认延时摄影已开始录制。'
   The camera saw filament stuck to the nozzle.: '摄像头发现耗材粘在喷嘴上。'
   The camera saw material where it should not be.: '摄像头在不该有材料的地方发现了材料。'

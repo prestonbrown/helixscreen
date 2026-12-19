@@ -4651,6 +4651,7 @@ translations:
   Restart Firmware?: ファームウェアを再起動しますか？
   Restart HelixScreen: HelixScreen を再起動
   Restart Klipper: Klipper を再起動
+  Restart Klipper to save?: "保存のため Klipper を再起動しますか？"
   Restart Klipper without rebooting: ホストを再起動せずに Klipper を再起動
   Restart Klipper?: 'Klipper を再起動しますか？'
   Restart Moonraker: Moonraker を再起動
@@ -4854,6 +4855,7 @@ translations:
   Save Z-Offset?: Z-Offset を保存しますか？
   Save a support bundle: サポートバンドルを保存
   Save all: 'すべて保存'
+  Save and Restart: "保存して再起動"
   Save and restart Klipper: 保存してKlipperを再起動
   Save as {} mesh?: "{} のメッシュとして保存しますか？"
   Save calibration: 校正を保存
@@ -5678,6 +5680,7 @@ translations:
   The buffer saw no movement for 16 seconds. Check for a blockage between the CFS and the extruder, or a stuck buffer: バッファーが 16 秒間動きを検出しませんでした。CFS とエクストルーダーの間の詰まり、またはバッファーの固着を確認してください
   The build plate should be on the bed but reads as removed.: 'ビルドプレートはベッドにあるはずですが、外れていると検出されています。'
   The calibration was asked for with invalid settings.: '不正な設定でキャリブレーションが要求されました。'
+  The calibration's results are still waiting to be saved. Saving your pick now restarts Klipper and drops them.: "キャリブレーションの結果はまだ保存待ちです。今選択を保存すると Klipper が再起動し、結果は破棄されます。"
   The camera did not confirm that timelapse recording started.: 'カメラからタイムラプス録画開始の確認がありませんでした。'
   The camera saw filament stuck to the nozzle.: 'カメラがノズルに付着したフィラメントを検出しました。'
   The camera saw material where it should not be.: 'カメラが本来ない場所に素材を検出しました。'

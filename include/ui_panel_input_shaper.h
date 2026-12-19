@@ -240,6 +240,11 @@ class InputShaperPanel : public OverlayBase {
     void cancel_calibration();
     void apply_recommendation();
     void save_configuration();
+    /// Applies the shaper save; a result that needs a restart asks first.
+    void apply_shaper_change(helix::settings_apply::SettingChange change,
+                             std::vector<helix::system::ConfigEdit> edits);
+    void ask_restart_to_save(helix::settings_apply::SettingChange change,
+                             std::vector<helix::system::ConfigEdit> edits);
 
     // Pre-flight noise check + calibration chain
     void start_with_preflight(char axis);

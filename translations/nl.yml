@@ -4745,6 +4745,7 @@ translations:
   Restart Firmware?: Firmware herstarten?
   Restart HelixScreen: HelixScreen herstarten
   Restart Klipper: Klipper herstarten
+  Restart Klipper to save?: "Klipper herstarten om op te slaan?"
   Restart Klipper without rebooting: Klipper herstarten zonder reboot
   Restart Klipper?: Klipper herstarten?
   Restart Moonraker: Moonraker herstarten
@@ -4947,6 +4948,7 @@ translations:
   Save Z-Offset?: Z-offset opslaan?
   Save a support bundle: Supportbundel opslaan
   Save all: Alles opslaan
+  Save and Restart: "Opslaan en herstarten"
   Save and restart Klipper: Opslaan en Klipper herstarten
   Save as {} mesh?: Opslaan als {}-mesh?
   Save calibration: Kalibratie opslaan
@@ -5771,6 +5773,7 @@ translations:
   The buffer saw no movement for 16 seconds. Check for a blockage between the CFS and the extruder, or a stuck buffer: De buffer zag 16 seconden geen beweging. Controleer op een blokkade tussen de CFS en de extruder, of een vastzittende buffer
   The build plate should be on the bed but reads as removed.: De printplaat zou op het bed moeten liggen, maar staat als verwijderd.
   The calibration was asked for with invalid settings.: De kalibratie is aangevraagd met ongeldige instellingen.
+  The calibration's results are still waiting to be saved. Saving your pick now restarts Klipper and drops them.: "De resultaten van de kalibratie wachten nog op opslag. Als u uw keuze nu opslaat, herstart Klipper en vervallen ze."
   The camera did not confirm that timelapse recording started.: De camera bevestigde niet dat de timelapse-opname is gestart.
   The camera saw filament stuck to the nozzle.: De camera zag filament aan de nozzle plakken.
   The camera saw material where it should not be.: De camera zag materiaal waar het niet hoort.

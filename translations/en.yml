@@ -4626,6 +4626,7 @@ translations:
   Restart Firmware?: Restart Firmware?
   Restart HelixScreen: Restart HelixScreen
   Restart Klipper: Restart Klipper
+  Restart Klipper to save?: Restart Klipper to save?
   Restart Klipper without rebooting: Restart Klipper without rebooting
   Restart Klipper?: Restart Klipper?
   Restart Moonraker: Restart Moonraker
@@ -4828,6 +4829,7 @@ translations:
   Save Z-Offset?: Save Z-Offset?
   Save a support bundle: Save a support bundle
   Save all: Save all
+  Save and Restart: Save and Restart
   Save and restart Klipper: Save and restart Klipper
   Save as {} mesh?: Save as {} mesh?
   Save calibration: Save calibration
@@ -5646,6 +5648,7 @@ translations:
   The buffer saw no movement for 16 seconds. Check for a blockage between the CFS and the extruder, or a stuck buffer: The buffer saw no movement for 16 seconds. Check for a blockage between the CFS and the extruder, or a stuck buffer
   The build plate should be on the bed but reads as removed.: The build plate should be on the bed but reads as removed.
   The calibration was asked for with invalid settings.: The calibration was asked for with invalid settings.
+  The calibration's results are still waiting to be saved. Saving your pick now restarts Klipper and drops them.: The calibration's results are still waiting to be saved. Saving your pick now restarts Klipper and drops them.
   The camera did not confirm that timelapse recording started.: The camera did not confirm that timelapse recording started.
   The camera saw filament stuck to the nozzle.: The camera saw filament stuck to the nozzle.
   The camera saw material where it should not be.: The camera saw material where it should not be.

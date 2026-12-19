@@ -47,6 +47,9 @@ class SettingMockClient : public helix::testing::MockClientSubclass {
     bool fail_status_query = false;
     /// configfile.settings a restart's verification reads; null leaves it to the mock.
     json settings_reply;
+    /// configfile.save_config_pending_items: the values a calibration staged. Null answers none.
+    json pending_reply;
+    bool fail_pending_query = false;
     /// Runs when the live command arrives.
     std::function<void()> on_gcode;
     /// Runs on every request, with its method, before it is answered.
@@ -107,6 +110,21 @@ class SettingMockClient : public helix::testing::MockClientSubclass {
         }
         if (method == "printer.objects.query" && params.contains("objects")) {
             const bool config = params["objects"].contains("configfile");
+            if (config && params["objects"]["configfile"].dump().find("save_config_pending") !=
+                              std::string::npos) {
+                if (fail_pending_query) {
+                    if (error_cb)
+                        error_cb(MoonrakerError::unknown("no answer", method));
+                    return 0;
+                }
+                if (success_cb) {
+                    json items = pending_reply.is_null() ? json::object() : pending_reply;
+                    success_cb(
+                        {{"result",
+                          {{"status", {{"configfile", {{"save_config_pending_items", items}}}}}}}});
+                }
+                return 0;
+            }
             if (config && !settings_reply.is_null()) {
                 if (success_cb)
                     success_cb({{"result",
@@ -530,31 +548,105 @@ const std::string kSaveConfigBlock =
 
 } // namespace
 
-TEST_CASE_METHOD(
-    LVGLTestFixture,
-    "a value the SAVE_CONFIG block also holds is checked by a restart, not applied live",
-    "[settings_apply][shadow]") {
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "a value the SAVE_CONFIG block also holds is changed live: the regular line wins",
+                 "[settings_apply][shadow]") {
     Bench bench(kConfig + kSaveConfigBlock);
-    const bool takes = GENERATE(true, false);
-    CAPTURE(takes);
-    bench.client.settings_reply = {{"extruder", {{"pressure_advance", takes ? 0.0375 : 0.05}}}};
     SettingApplier applier;
-    applier.set_restart_timeout_ms(400);
-    applier.editor().set_restart_poll_interval(std::chrono::milliseconds(1));
     REQUIRE(applier.apply(bench.api, pa_change(), bench.recorder()));
     REQUIRE(wait_for_result(*this, bench));
 
-    CHECK(bench.client.scripts().empty());
-    // A value that did not take is put back with a second restart.
-    CHECK(bench.client.count("printer.restart") == (takes ? 1 : 2));
-    CHECK(bench.seen.results[0].route == Route::Restart);
-    if (takes) {
-        CHECK(bench.seen.results[0].outcome == Outcome::Applied);
-    } else {
-        // The block won: the file is put back rather than reported as applied.
-        CHECK(bench.seen.results[0].outcome == Outcome::Failed);
-        CHECK(bench.seen.results[0].error.find("Original config restored") != std::string::npos);
+    CHECK(bench.seen.results[0].outcome == Outcome::Applied);
+    CHECK(bench.seen.results[0].route == Route::Live);
+    CHECK(bench.client.scripts().size() == 1);
+    CHECK(bench.client.count("printer.restart") == 0);
+}
+
+namespace {
+
+/// What SHAPER_CALIBRATE leaves staged for SAVE_CONFIG.
+const json kStagedShaper = {
+    {"input_shaper", {{"shaper_type_x", "mzv"}, {"shaper_freq_x", "52.4"}}}};
+
+SettingChange shaper_change() {
+    return rules::input_shaper({{ConfigEdit::Type::ADD_KEY, "shaper_type_x", "ei"},
+                                {ConfigEdit::Type::ADD_KEY, "shaper_freq_x", "61.0"}},
+                               /*section_configured=*/true);
+}
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "a shaper save over a calibration's staged values asks before it restarts",
+                 "[settings_apply][staged]") {
+    const std::string original = "[printer]\nkinematics: corexy\n[input_shaper]\n"
+                                 "shaper_type_x: mzv\nshaper_freq_x: 40\n";
+    Bench bench(original);
+    bench.client.pending_reply = kStagedShaper;
+    SettingApplier applier;
+    applier.set_restart_timeout_ms(400);
+    applier.editor().set_restart_poll_interval(std::chrono::milliseconds(1));
+
+    SECTION("nothing is written or sent until the user agrees") {
+        REQUIRE(applier.apply(bench.api, shaper_change(), bench.recorder()));
+        REQUIRE(wait_for_result(*this, bench));
+        CHECK(bench.seen.results[0].outcome == Outcome::NeedsRestart);
+        CHECK(bench.client.scripts().empty());
+        CHECK(bench.client.count("printer.restart") == 0);
+        CHECK(bench.config_now() == original);
     }
+    SECTION("after the user agrees it restarts, which drops the staged values") {
+        auto change = shaper_change();
+        change.restart_confirmed = true;
+        bench.client.settings_reply = {
+            {"input_shaper", {{"shaper_type_x", "ei"}, {"shaper_freq_x", 61.0}}}};
+        REQUIRE(applier.apply(bench.api, change, bench.recorder()));
+        REQUIRE(wait_for_result(*this, bench));
+        CHECK(bench.seen.results[0].outcome == Outcome::Applied);
+        CHECK(bench.seen.results[0].route == Route::Restart);
+        CHECK(bench.client.scripts().empty());
+        CHECK(bench.client.count("printer.restart") == 1);
+        CHECK(bench.config_now().find("shaper_freq_x: 61.0") != std::string::npos);
+    }
+    SECTION("a caller that cannot ask is refused") {
+        auto change = shaper_change();
+        change.can_ask_to_restart = false;
+        REQUIRE(applier.apply(bench.api, change, bench.recorder()));
+        REQUIRE(wait_for_result(*this, bench));
+        CHECK(bench.seen.results[0].outcome == Outcome::Failed);
+        CHECK(bench.client.count("printer.restart") == 0);
+    }
+    SECTION("staged values it cannot read count as staged") {
+        bench.client.pending_reply = nullptr;
+        bench.client.fail_pending_query = true;
+        REQUIRE(applier.apply(bench.api, shaper_change(), bench.recorder()));
+        REQUIRE(wait_for_result(*this, bench));
+        CHECK(bench.seen.results[0].outcome == Outcome::NeedsRestart);
+    }
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "staged values that do not meet the edit leave the live route",
+                 "[settings_apply][staged]") {
+    Bench bench;
+    // A PID calibration staged the heater's own keys; pressure advance does not meet them.
+    bench.client.pending_reply = {{"extruder", {{"control", "pid"}, {"pid_kp", "22.1"}}}};
+    SettingApplier applier;
+    REQUIRE(applier.apply(bench.api, pa_change(), bench.recorder()));
+    REQUIRE(wait_for_result(*this, bench));
+    CHECK(bench.seen.results[0].outcome == Outcome::Applied);
+    CHECK(bench.seen.results[0].route == Route::Live);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "a staged value for a key the edit writes is not saved over",
+                 "[settings_apply][staged]") {
+    Bench bench;
+    bench.client.pending_reply = {{"extruder", {{"pressure_advance", "0.05"}}}};
+    SettingApplier applier;
+    REQUIRE(applier.apply(bench.api, pa_change(), bench.recorder()));
+    REQUIRE(wait_for_result(*this, bench));
+    CHECK(bench.seen.results[0].outcome == Outcome::Failed);
+    CHECK(bench.client.scripts().empty());
+    CHECK(bench.config_now() == kConfig);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,

@@ -46,6 +46,16 @@ struct SettingChange {
     std::string live_gcode;
     /// Empty when the firmware reports the value nowhere (input shaper).
     std::vector<Readback> readbacks;
+    /// A calibration's staged values for this section (configfile.save_config_pending_items)
+    /// clash with the edit at the next SAVE_CONFIG: they win over the regular lines, or fail
+    /// it against an included value. Only a restart drops them. By default a clash means a
+    /// staged key the edit writes; set, any staged value for the section does.
+    bool any_staged_blocks = false;
+    /// The caller can ask the user and apply again with restart_confirmed. Without it a
+    /// clash ends as Failed.
+    bool can_ask_to_restart = false;
+    /// The user agreed to the restart a NeedsRestart result named.
+    bool restart_confirmed = false;
 };
 
 /// How a change reaches the running Klipper.
@@ -60,6 +70,7 @@ enum class Outcome {
     Applied,             ///< saved and in effect
     SavedForNextRestart, ///< saved; the printer refused the command or did not take the value
     Failed,              ///< not saved, or undone; `error` says why
+    NeedsRestart,        ///< nothing written: only a restart can apply it; ask, then repeat
 };
 
 struct Result {
@@ -100,6 +111,9 @@ class SettingApplier {
   private:
     /// The restart route: save, RESTART, check the expected values, undo on a miss.
     void run_restart(IMoonrakerAPI& api, std::shared_ptr<const SettingChange> change, Done done);
+    /// The live route once the staged values are known: restart over a clash, else save.
+    void continue_live(IMoonrakerAPI& api, std::shared_ptr<const SettingChange> change, Done done,
+                       bool clash);
     /// The live route's first half: save the file with no restart, then send_live_command().
     void save_then_apply(IMoonrakerAPI& api, std::shared_ptr<const SettingChange> change,
                          Done done);

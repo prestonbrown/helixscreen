@@ -4503,6 +4503,7 @@
   <translation tag="Restart Firmware?" pt="Reiniciar firmware?"/>
   <translation tag="Restart HelixScreen" pt="Reiniciar HelixScreen"/>
   <translation tag="Restart Klipper" pt="Reiniciar Klipper"/>
+  <translation tag="Restart Klipper to save?" pt="Reiniciar o Klipper para salvar?"/>
   <translation tag="Restart Klipper without rebooting" pt="Reiniciar o Klipper sem reiniciar o host"/>
   <translation tag="Restart Klipper?" pt="Reiniciar o Klipper?"/>
   <translation tag="Restart Moonraker" pt="Reiniciar Moonraker"/>
@@ -4701,6 +4702,7 @@
   <translation tag="Save Z-Offset?" pt="Salvar Z-Offset?"/>
   <translation tag="Save a support bundle" pt="Guardar um pacote de suporte"/>
   <translation tag="Save all" pt="Salvar tudo"/>
+  <translation tag="Save and Restart" pt="Salvar e reiniciar"/>
   <translation tag="Save and restart Klipper" pt="Salvar e reiniciar o Klipper"/>
   <translation tag="Save as {} mesh?" pt="Salvar como malha de {}?"/>
   <translation tag="Save calibration" pt="Salvar calibração"/>
@@ -5496,6 +5498,7 @@
   <translation tag="The buffer saw no movement for 16 seconds. Check for a blockage between the CFS and the extruder, or a stuck buffer" pt="O buffer não detectou movimento por 16 segundos. Verifique se há obstrução entre o CFS e o extrusor, ou um buffer travado"/>
   <translation tag="The build plate should be on the bed but reads as removed." pt="A placa deveria estar na mesa, mas aparece como retirada."/>
   <translation tag="The calibration was asked for with invalid settings." pt="A calibração foi pedida com configurações inválidas."/>
+  <translation tag="The calibration&apos;s results are still waiting to be saved. Saving your pick now restarts Klipper and drops them." pt="Os resultados da calibração ainda aguardam para ser salvos. Salvar sua escolha agora reinicia o Klipper e os descarta."/>
   <translation tag="The camera did not confirm that timelapse recording started." pt="A câmera não confirmou o início da gravação do timelapse."/>
   <translation tag="The camera saw filament stuck to the nozzle." pt="A câmera viu filamento grudado no bico."/>
   <translation tag="The camera saw material where it should not be." pt="A câmera viu material onde não deveria haver."/>

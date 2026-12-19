@@ -97,12 +97,6 @@ std::string config_edit_target_file(const std::map<std::string, SectionLocation>
                                     const std::string& root_content, const std::string& section,
                                     const std::vector<ConfigEdit>& edits);
 
-/// Whether the root file's SAVE_CONFIG block defines @p key in @p section. On a build
-/// where that block wins, such a value overrides whatever a regular definition says at the
-/// next start.
-bool save_config_defines(const std::string& root_content, const std::string& section,
-                         const std::string& key);
-
 /// A value a safe edit expects Klipper's configfile.settings to hold once the
 /// restart is done. A restart that leaves it otherwise failed the edit: the
 /// value was shadowed (a SAVE_CONFIG copy on a build that lets the block win)

@@ -4575,6 +4575,7 @@
   <translation tag="Restart Firmware?" ru="Перезапустить прошивку?"/>
   <translation tag="Restart HelixScreen" ru="Перезапустить HelixScreen"/>
   <translation tag="Restart Klipper" ru="Перезапустить Klipper"/>
+  <translation tag="Restart Klipper to save?" ru="Перезапустить Klipper для сохранения?"/>
   <translation tag="Restart Klipper without rebooting" ru="Перезапуск Klipper без перезагрузки"/>
   <translation tag="Restart Klipper?" ru="Перезапустить Klipper?"/>
   <translation tag="Restart Moonraker" ru="Перезапустить Moonraker"/>
@@ -4773,6 +4774,7 @@
   <translation tag="Save Z-Offset?" ru="Сохранить Z-Offset?"/>
   <translation tag="Save a support bundle" ru="Сохранить пакет для поддержки"/>
   <translation tag="Save all" ru="Сохранить все"/>
+  <translation tag="Save and Restart" ru="Сохранить и перезапустить"/>
   <translation tag="Save and restart Klipper" ru="Сохранить и перезапустить Klipper"/>
   <translation tag="Save as {} mesh?" ru="Сохранить как сетку {}?"/>
   <translation tag="Save calibration" ru="Сохранить калибровку"/>
@@ -5568,6 +5570,7 @@
   <translation tag="The buffer saw no movement for 16 seconds. Check for a blockage between the CFS and the extruder, or a stuck buffer" ru="Буфер не фиксировал движение 16 секунд. Проверьте засор между CFS и экструдером или заклинивший буфер"/>
   <translation tag="The build plate should be on the bed but reads as removed." ru="Печатная пластина должна быть на столе, но числится снятой."/>
   <translation tag="The calibration was asked for with invalid settings." ru="Калибровка запрошена с недопустимыми настройками."/>
+  <translation tag="The calibration&apos;s results are still waiting to be saved. Saving your pick now restarts Klipper and drops them." ru="Результаты калибровки ещё ждут сохранения. Если сохранить ваш выбор сейчас, Klipper перезапустится, а они будут отброшены."/>
   <translation tag="The camera did not confirm that timelapse recording started." ru="Камера не подтвердила начало записи таймлапса."/>
   <translation tag="The camera saw filament stuck to the nozzle." ru="Камера заметила филамент, налипший на сопло."/>
   <translation tag="The camera saw material where it should not be." ru="Камера заметила материал там, где его быть не должно."/>

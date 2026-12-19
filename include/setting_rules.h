@@ -37,9 +37,11 @@ namespace helix::settings_apply::rules {
 /// (a command alone, a vendor call, a refusal): those are not saved by this layer.
 [[nodiscard]] std::optional<SettingChange> nozzle_size(const nozzle_size::ChangePlan& plan);
 
-/// The shaper those @p edits set, in the shape the shaper readers use.
+/// The shaper those @p edits set, in the shape the shaper readers use. Over @p base when
+/// given: an edit of one axis leaves the other axis and the damping ratios as they were.
 [[nodiscard]] InputShaperConfig
-shaper_config_from_edits(const std::vector<system::ConfigEdit>& edits);
+shaper_config_from_edits(const std::vector<system::ConfigEdit>& edits,
+                         const InputShaperConfig* base = nullptr);
 
 /// A change only a restart applies: @p edits to @p section, then RESTART, with @p expected
 /// read back from configfile.settings once Klipper is up.
