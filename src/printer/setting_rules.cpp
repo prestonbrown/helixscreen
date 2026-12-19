@@ -7,21 +7,11 @@
 
 #include <spdlog/fmt/fmt.h>
 
-#include <cctype>
-
 namespace helix::settings_apply::rules {
 
 using system::ConfigEdit;
 
 namespace {
-
-/// The command argument `shaper_freq_x` is spelled as: SHAPER_FREQ_X.
-std::string upper(std::string text) {
-    for (char& c : text) {
-        c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-    }
-    return text;
-}
 
 bool is_shaper_key(const std::string& key) {
     return key == "shaper_type_x" || key == "shaper_type_y" || key == "shaper_freq_x" ||
@@ -79,7 +69,7 @@ SettingChange input_shaper(const std::vector<ConfigEdit>& edits, bool section_co
     std::string command;
     for (const auto& edit : edits) {
         if (edit.type == ConfigEdit::Type::ADD_KEY && is_shaper_key(edit.key)) {
-            command += " " + upper(edit.key) + "=" + edit.value;
+            command += " " + helix::text_io::to_upper(edit.key) + "=" + edit.value;
         }
     }
     if (!command.empty()) {
