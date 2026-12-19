@@ -109,6 +109,8 @@ class ConfigPluginMockClient : public helix::testing::MockClientSubclass {
     bool fail_read = false;
     /// Called when the edit is written: a plugin config_edit or a backup copy.
     std::function<void()> on_write;
+    /// Called when a RESTART arrives.
+    std::function<void()> on_restart;
     /// Answer every request, and run its callbacks, on a worker thread the way
     /// libhv does, so a main-thread-only read in a write callback is caught.
     bool callbacks_on_thread = false;
@@ -159,6 +161,9 @@ class ConfigPluginMockClient : public helix::testing::MockClientSubclass {
                 success_cb({{"result", config_reply}});
             }
             return 0;
+        }
+        if (on_restart && method == "printer.restart") {
+            on_restart();
         }
         if (on_write && (method == "server.helix.config_edit" || method == "server.files.copy")) {
             on_write();
@@ -1265,4 +1270,147 @@ TEST_CASE_METHOD(LVGLTestFixture, "the --test Kalico printer on PID switches to 
     CHECK(written->find("control: mpc") != std::string::npos);
     process_lvgl(50);
     helix::ui::UpdateQueue::instance().drain();
+}
+
+// The plugin route checks the merged config too
+
+namespace {
+
+json option_in(const std::string& value, const std::string& file) {
+    return {{"value", value}, {"file", file}, {"line", 2}, {"autosave", false}};
+}
+
+const std::vector<ConfigEdit> kNonlinearEdits = {
+    {ConfigEdit::Type::REMOVE_KEY, "pressure_advance", ""},
+    {ConfigEdit::Type::ADD_KEY, "pressure_advance_model", "tanh"}};
+
+struct PluginBench {
+    PrinterState state;
+    helix::testing::ShutdownFirst<ConfigPluginMockClient> client;
+    MoonrakerAPIMock api{client, state};
+    KlipperConfigEditor editor;
+
+    PluginBench(std::map<std::string, std::string> files, json options) {
+        api.set_config_files(std::move(files));
+        MoonrakerClientTestAccess::force_connection_state(client, ConnectionState::CONNECTED);
+        client.config_reply = read_result("extruder", std::move(options));
+        editor.set_feature_state_source([]() { return PluginFeatureState::Ready; });
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "the plugin route does not leave another file's copy of a removed key",
+                 "[plugin_config_edit][config][editor][merged]") {
+    PluginBench bench({{"printer.cfg", "[include early.cfg]\n[extruder]\nstep_pin: PA1\n"},
+                       {"early.cfg", "[extruder]\npressure_advance: 0.04\n"}},
+                      {{"pressure_advance", option_in("0.04", "early.cfg")}});
+    EditorRun run;
+    run_multi_edit(*this, bench.editor, bench.api, "extruder", kNonlinearEdits, run);
+
+    CHECK(run.error.empty());
+    CHECK(run.succeeded);
+    // Two files change, which the plugin cannot write as one edit.
+    CHECK(bench.client.params_of("server.helix.config_edit").empty());
+    CHECK(bench.api.get_uploaded_config("early.cfg").value_or("").find("#pressure_advance: 0.04") !=
+          std::string::npos);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "the plugin route comments out every repeat of a removed key",
+                 "[plugin_config_edit][config][editor][merged]") {
+    PluginBench bench(
+        {{"printer.cfg",
+          "[extruder]\npressure_advance: 0.04\nstep_pin: PA1\npressure_advance: 0.05\n"}},
+        {{"pressure_advance", option_in("0.05", "printer.cfg")}});
+    EditorRun run;
+    run_multi_edit(*this, bench.editor, bench.api, "extruder", kNonlinearEdits, run);
+
+    CHECK(run.succeeded);
+    CHECK(bench.client.params_of("server.helix.config_edit").empty());
+    const std::string written = bench.api.get_uploaded_config("printer.cfg").value_or("");
+    CHECK(written.find("#pressure_advance: 0.04") != std::string::npos);
+    CHECK(written.find("#pressure_advance: 0.05") != std::string::npos);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "the plugin route refuses a removal the SAVE_CONFIG block undoes",
+                 "[plugin_config_edit][config][editor][merged]") {
+    const std::string root = "[extruder]\npressure_advance: 0.04\n\n"
+                             "#*# <---------------------- SAVE_CONFIG ---------------------->\n"
+                             "#*# DO NOT EDIT THIS BLOCK OR BELOW.  The contents are "
+                             "auto-generated.\n#*#\n#*# [extruder]\n#*# pressure_advance = 0.05\n";
+    PluginBench bench({{"printer.cfg", root}},
+                      {{"pressure_advance", option_in("0.04", "printer.cfg")}});
+    EditorRun run;
+    run_multi_edit(*this, bench.editor, bench.api, "extruder", kNonlinearEdits, run);
+
+    CHECK_FALSE(run.succeeded);
+    CHECK(run.error.find("SAVE_CONFIG") != std::string::npos);
+    CHECK(bench.client.params_of("server.helix.config_edit").empty());
+    CHECK(bench.client.params_of("printer.restart").empty());
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "a plugin edit whose RESTART is refused is saved, not failed",
+                 "[plugin_config_edit][config][editor][restart_watch]") {
+    PluginBench bench({{"printer.cfg", kShaperRoot}}, {{"shaper_freq_x", option("40")}});
+    bench.client.config_reply = read_result("input_shaper", {{"shaper_freq_x", option("40")}});
+    bench.client.fail_next("printer.restart");
+    EditorRun run;
+    run_multi_edit(*this, bench.editor, bench.api, "input_shaper",
+                   {{ConfigEdit::Type::ADD_KEY, "shaper_freq_x", "41.6"}}, run, 600);
+
+    CHECK_FALSE(run.succeeded);
+    CHECK(run.error == kSavedWithoutRestartError);
+    CHECK(bench.client.params_of("server.helix.config_edit").size() == 1);
+    // Nothing is restored: the edit is on disk for the next restart.
+    CHECK(bench.client.params_of("server.files.copy").empty());
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "a print that starts while a plugin edit is judged gets no second restart",
+                 "[plugin_config_edit][config][editor][job_guard]") {
+    auto& ps = get_printer_state();
+    PrinterStateTestAccess::reset(ps);
+    ps.init_subjects(false);
+    ps.set_klippy_state_sync(KlippyState::READY);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    PluginBench bench({{"printer.cfg", kShaperRoot}}, {{"shaper_freq_x", option("40")}});
+    bench.client.config_reply = read_result("input_shaper", {{"shaper_freq_x", option("40")}});
+    bench.client.settings_reply = {{"input_shaper", {{"shaper_freq_x", 40.0}}}};
+    bench.client.edit_reply = {
+        {"dry_run", false},
+        {"files", json::array()},
+        {"backups", {{{"file", "printer.cfg"}, {"backup", "printer.cfg.helixbak-1"}}}}};
+    bool started = false;
+    bench.client.on_restart = [&started, &ps]() {
+        if (!started) {
+            started = true;
+            helix::ui::queue_update("test::print_starts", [&ps]() {
+                helix::test::set_wire_state(ps, PrintJobState::PRINTING);
+            });
+        }
+    };
+    bench.editor.set_restart_poll_interval(std::chrono::milliseconds(1));
+    EditorRun run;
+    bench.editor.safe_multi_edit(
+        bench.api, "input_shaper", {{ConfigEdit::Type::ADD_KEY, "shaper_freq_x", "41.6"}},
+        [&run]() { run.succeeded = true; }, [&run](const std::string& err) { run.error = err; },
+        3000, {{"input_shaper", "shaper_freq_x", "41.6"}}, RestartKind::Klipper);
+    REQUIRE(wait_until(
+        [&]() {
+            helix::ui::UpdateQueue::instance().drain();
+            return !run.error.empty() || run.succeeded;
+        },
+        15000));
+
+    CHECK(started);
+    CHECK_FALSE(run.succeeded);
+    CHECK(run.error.find("not restarted") != std::string::npos);
+    CHECK(bench.client.params_of("printer.restart").size() == 1);
+    // The plugin's own backup is put back.
+    const auto copies = bench.client.params_of("server.files.copy");
+    REQUIRE(copies.size() == 1);
+    CHECK(copies[0].value("dest", "") == "config/printer.cfg");
+    REQUIRE(wait_until([]() { return helix::http::HttpExecutor::fast().inflight() == 0; }, 15000));
+    PrinterStateTestAccess::reset(ps);
 }

@@ -394,6 +394,18 @@ class KlipperConfigEditor {
                            ErrorCallback on_error, int restart_timeout_ms,
                            std::vector<ExpectedSetting> expected, RestartKind restart);
 
+    /// Write @p files (path, whole new content) through the file API, then restart.
+    void write_and_restart(IMoonrakerAPI& api,
+                           std::vector<std::pair<std::string, std::string>> files,
+                           SuccessCallback on_success, ErrorCallback on_error,
+                           int restart_timeout_ms, std::vector<ExpectedSetting> expected,
+                           RestartKind restart);
+
+    /// Send the plugin's config_edit list, then restart. Its own backups are the recovery.
+    void send_plugin_edits(IMoonrakerAPI& api, nlohmann::json edits, SuccessCallback on_success,
+                           ErrorCallback on_error, int restart_timeout_ms,
+                           std::vector<ExpectedSetting> expected, RestartKind restart);
+
     /// Send @p restart and watch Klipper come back (judge_restart_poll());
     /// @p recovery undoes the edit when it does not come back READY with every
     /// @p expected setting within @p restart_timeout_ms.
