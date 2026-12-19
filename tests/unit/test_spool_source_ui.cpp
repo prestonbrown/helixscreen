@@ -256,7 +256,11 @@ struct RegistryPrinter {
         db["meta"]["next_id"] = 6;
         producer.seed({{"registry", "active"}, {"contract", "1.1"}});
         producer.seed_registry(db);
-
+        connect();
+    }
+    /// The printer is discovered: its session starts, in place of any before it.
+    void connect() {
+        helix::detach_registry_source();
         st::controller().attach(
             [this](const std::string& method, const json& params,
                    std::function<void(const json&)> ok,
@@ -305,6 +309,56 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     printer.producer.set_registry_mode(helix::mock::LanetagMockProducer::RegistryMode::Spoolman);
     printer.push();
     CHECK(st::spool_source_kind() == helix::SpoolSourceKind::None);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "Spool panel: an open panel follows the registry after a menu and a reconnect",
+                 "[spool_source][panel]") {
+    RegistryPrinter printer;
+    SpoolmanPanel& panel = get_global_spoolman_panel();
+    panel.init_subjects();
+    panel.register_callbacks();
+    REQUIRE(panel.create(test_screen()) != nullptr);
+    panel.on_activate();
+    settle(*this);
+    lv_obj_t* list = lv_obj_find_by_name(panel.get_panel(), "spool_list");
+    REQUIRE(list != nullptr);
+    const auto row_of = [&](int id) -> lv_obj_t* {
+        for (uint32_t i = 0; i < lv_obj_get_child_count(list); ++i) {
+            lv_obj_t* child = lv_obj_get_child(list, i);
+            if (!lv_obj_is_hidden(child) &&
+                reinterpret_cast<intptr_t>(lv_obj_get_user_data(child)) == id) {
+                return child;
+            }
+        }
+        return nullptr;
+    };
+    REQUIRE(row_of(3) != nullptr);
+    REQUIRE(row_of(5) != nullptr);
+
+    SECTION("a row's menu was opened and closed") {
+        lv_obj_send_event(row_of(3), LV_EVENT_CLICKED, nullptr);
+        settle(*this);
+        lv_obj_t* backdrop = widget("context_menu");
+        REQUIRE(backdrop != nullptr);
+    }
+    SECTION("the printer reconnected") {
+        printer.connect();
+        settle(*this);
+    }
+    printer.producer.call("spool_delete", {{"id", "5"}});
+    printer.push();
+    settle(*this);
+    CHECK(row_of(5) == nullptr);
+    CHECK(row_of(3) != nullptr);
+
+    panel.on_deactivating(DeactivateReason::NavigateAway);
+    const int reads_when_closed = printer.reads;
+    printer.connect();
+    printer.producer.call("spool_delete", {{"id", "4"}});
+    printer.push();
+    settle(*this);
+    CHECK(printer.reads == reads_when_closed);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "Spool panel: lists the registry's spools and updates in place",

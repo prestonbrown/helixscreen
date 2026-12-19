@@ -94,6 +94,8 @@ class SpoolmanPanel : public OverlayBase {
 
     // State
     std::shared_ptr<helix::ISpoolSource> source_;
+    /// Set while the panel is open.
+    ObserverGuard source_observer_;
     std::vector<SpoolInfo> cached_spools_;
     std::vector<SpoolInfo> filtered_spools_; ///< Filtered view of cached_spools_
     int active_spool_id_ = -1;
@@ -126,6 +128,8 @@ class SpoolmanPanel : public OverlayBase {
 
     /// The source the printer's spools come from now; remembered for the actions that follow.
     std::shared_ptr<helix::ISpoolSource> select_source();
+    /// The source of the rows on screen, whose ids a row's action acts on.
+    std::shared_ptr<helix::ISpoolSource> shown_source();
     /// Read the spools. @p quiet keeps the list on screen while it reads, for a change the
     /// source reports.
     void load_spools(bool quiet);

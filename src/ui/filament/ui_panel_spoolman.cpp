@@ -13,6 +13,7 @@
 
 #include "ams_state.h"
 #include "app_globals.h"
+#include "core/observer_factory.h"
 #include "core/static_panel_registry.h"
 #include "core/update_queue.h"
 #include "system/subject_registry.h"
@@ -28,7 +29,9 @@
 #include "i_moonraker_api.h"
 #include "lvgl.h"
 #include "printer_state.h"
+#include "spool_source_registry.h"
 #include "spool_source_spoolman.h"
+#include "spool_tag_service.h"
 #include "spoolman_manager.h"
 #include "spoolman_types.h" // apply_spool_to_slot
 #include "theme_manager.h"
@@ -220,6 +223,21 @@ void SpoolmanPanel::on_activate() {
     // Refresh spool list when panel becomes visible
     refresh_spools();
 
+    // A reconnect starts the registry's session again with a source of its own.
+    if (lv_subject_t* available = helix::spool_tags::spool_source_available_subject()) {
+        source_observer_ = helix::ui::observe<int>(
+            available, this,
+            [](SpoolmanPanel* self, int) {
+                const auto registry = helix::registry_spool_source();
+                if (helix::spool_tags::spool_source_kind() == helix::SpoolSourceKind::Registry &&
+                    self->source_ != registry) {
+                    self->preserve_scroll_ = true;
+                    self->load_spools(/*quiet=*/true);
+                }
+            },
+            helix::spool_tags::subjects_lifetime());
+    }
+
     // Start Spoolman polling for weight updates
     SpoolmanManager::instance().start_spoolman_polling();
 }
@@ -231,8 +249,11 @@ void SpoolmanPanel::on_ui_destroyed() {
 
 void SpoolmanPanel::on_deactivating(DeactivateReason) {
     SpoolmanManager::instance().stop_spoolman_polling();
+    source_observer_.reset();
     if (source_) {
         source_->set_on_change({});
+        // The printer may change before the panel opens again.
+        source_.reset();
     }
 
     search_debounce_.cancel();
@@ -249,16 +270,22 @@ void SpoolmanPanel::refresh_spools() {
     load_spools(/*quiet=*/false);
 }
 
+std::shared_ptr<helix::ISpoolSource> SpoolmanPanel::shown_source() {
+    return source_ ? source_ : select_source();
+}
+
 std::shared_ptr<helix::ISpoolSource> SpoolmanPanel::select_source() {
-    if (source_) {
-        source_->set_on_change({});
-    }
     // The panel opens only while a source is selected; one that went away mid-session
     // answers as the panel always did, from Spoolman.
-    source_ = helix::current_spool_source();
-    if (!source_) {
-        source_ = std::make_shared<helix::SpoolmanSpoolSource>();
+    std::shared_ptr<helix::ISpoolSource> selected = helix::current_spool_source();
+    if (!selected) {
+        selected = std::make_shared<helix::SpoolmanSpoolSource>();
     }
+    // Selecting the same source again leaves the panel listening to it.
+    if (source_ && source_ != selected) {
+        source_->set_on_change({});
+    }
+    source_ = std::move(selected);
     const helix::SpoolSourceCaps& caps = source_->caps();
     lv_subject_set_int(&can_add_subject_, (caps.catalog || caps.create) ? 1 : 0);
     lv_subject_set_int(&has_server_subject_, caps.server ? 1 : 0);
@@ -528,7 +555,7 @@ void SpoolmanPanel::handle_spool_clicked(lv_obj_t* row) {
     // Show the context menu around the row. Archive is withheld for the
     // active spool — it is feeding the printer.
     context_menu_.show_for_spool(lv_screen_active(), *spool, row, spool_id != active_spool_id_,
-                                 currency_, select_source()->caps());
+                                 currency_, shown_source()->caps());
 }
 
 void SpoolmanPanel::handle_context_action(helix::ui::SpoolmanContextMenu::MenuAction action,
@@ -639,7 +666,7 @@ void SpoolmanPanel::show_edit_modal(int spool_id) {
         }
     });
 
-    edit_modal_.show_for_source(lv_screen_active(), *spool, select_source());
+    edit_modal_.show_for_source(lv_screen_active(), *spool, shown_source());
 }
 
 // Delete Spool
@@ -703,7 +730,7 @@ std::string SpoolmanPanel::confirmation_spool_desc(int spool_id) const {
 }
 
 void SpoolmanPanel::archive_spool(int spool_id) {
-    const std::shared_ptr<helix::ISpoolSource> source = select_source();
+    const std::shared_ptr<helix::ISpoolSource> source = shown_source();
     std::string message = confirmation_spool_desc(spool_id) + "\n";
     message += source->caps().server ? lv_tr("It can be un-archived in Spoolman's web UI.")
                                      : lv_tr("It will be hidden from this list.");
@@ -737,7 +764,7 @@ void SpoolmanPanel::archive_spool(int spool_id) {
 }
 
 void SpoolmanPanel::delete_spool(int spool_id) {
-    const std::shared_ptr<helix::ISpoolSource> source = select_source();
+    const std::shared_ptr<helix::ISpoolSource> source = shown_source();
     std::string message =
         confirmation_spool_desc(spool_id) + "\n" + lv_tr("This cannot be undone.");
 
