@@ -364,7 +364,7 @@ class UpdateChecker {
     static std::vector<std::string> download_dir_candidates(const helix::ChildEnvironment& env);
 
     /// Free space an in-app download needs before it starts: the archive, plus
-    /// what install.sh then needs beside it to extract (three times the archive
+    /// what install.sh then needs beside it to extract (twice the archive
     /// plus 20 MB, in scripts/lib/installer/release.sh) and 8 MB more for the
     /// installer's rounding and the script it extracts first. An unknown size
     /// takes the largest archive a release ships. Never under 50 MB.
