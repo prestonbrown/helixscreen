@@ -68,9 +68,10 @@ headless_socket() {
     printf '%s\n' "$output" > "$log"
 
     [ "$status" -ne 139 ]
-    # 137 = SIGKILL from timeout, i.e. it was still running happily. Any other
-    # non-zero status means it exited early on its own.
-    [ "$status" -eq 137 ] || [ "$status" -eq 0 ]
+    # timeout had to kill it, i.e. it was still running happily: GNU's reports
+    # 137 (SIGKILL), uutils' 124. Any other non-zero status means it exited
+    # early on its own.
+    [ "$status" -eq 137 ] || [ "$status" -eq 124 ] || [ "$status" -eq 0 ]
 }
 
 @test "headless boot creates an SDL display via the software renderer" {
