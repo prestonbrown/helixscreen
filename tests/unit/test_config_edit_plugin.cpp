@@ -732,7 +732,8 @@ TEST_CASE_METHOD(LVGLTestFixture,
     helix::testing::ShutdownFirst<ConfigPluginMockClient> client;
     MoonrakerAPIMock api(client, state);
     const std::string backup = config_backup_path("printer.cfg");
-    // The editor's own backup of printer.cfg is in the config root, as restore_backups() finds it.
+    // The editor's own backup of printer.cfg is in the config root, where the restore copies it
+    // back from.
     api.set_config_files({{"printer.cfg", kShaperRoot}, {backup, kShaperRoot}});
     MoonrakerClientTestAccess::force_connection_state(client, ConnectionState::CONNECTED);
     client.config_reply = read_result("input_shaper", {{"shaper_freq_x", option("40")}});
@@ -1151,28 +1152,6 @@ TEST_CASE("config backups live under .helix_backups at the file's own path",
     CHECK_FALSE(config_backup_original("printer.cfg.helix_backup"));
     CHECK_FALSE(config_backup_original(".helix_backups/printer.cfg.helixbak-20261022-101500"));
     CHECK_FALSE(config_backup_original(".helix_backups/.helix_backup"));
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "cleanup_backups deletes only the editor's own backups",
-                 "[plugin_config_edit][config]") {
-    PrinterState state;
-    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
-    MoonrakerAPIMock api(client, state);
-    // A .helix_backup outside .helix_backups is a file the user named, not
-    // one restore_backups() would ever restore.
-    api.set_config_files({{"printer.cfg", "[printer]\n"},
-                          {"printer.cfg.helix_backup", "[printer]\n"},
-                          {".helix_backups/printer.cfg.helix_backup", "[printer]\n"},
-                          {".helix_backups/conf.d/a.cfg.helix_backup", "[a]\n"}});
-
-    KlipperConfigEditor editor;
-    bool completed = false;
-    editor.cleanup_backups(api, [&completed]() { completed = true; });
-
-    CHECK(completed);
-    CHECK(api.files_mock().deleted_files() ==
-          std::vector<std::string>{"config/.helix_backups/conf.d/a.cfg.helix_backup",
-                                   "config/.helix_backups/printer.cfg.helix_backup"});
 }
 
 namespace {

@@ -18,6 +18,7 @@
 #include "setting_rules.h"
 #include "test_helpers/mock_client_subclass.h"
 
+#include <algorithm>
 #include <functional>
 #include <mutex>
 #include <optional>
@@ -668,4 +669,111 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(written->find("0.06") == std::string::npos);
     CHECK(bench.api.get_uploaded_config("printer.cfg").value_or("") == root);
     CHECK(bench.client.scripts().size() == 1);
+}
+
+namespace {
+
+/// The nonlinear PA edit: the old linear key out, the model keys in.
+SettingChange nonlinear_change() {
+    SettingChange change;
+    change.section = "extruder";
+    change.edits = {{ConfigEdit::Type::REMOVE_KEY, "pressure_advance", ""},
+                    {ConfigEdit::Type::ADD_KEY, "pressure_advance_model", "tanh"}};
+    change.live_gcode = "SET_PRESSURE_ADVANCE EXTRUDER=extruder MODEL=tanh";
+    return change;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "a removed key that an earlier include also defines is commented out there too",
+                 "[settings_apply][merged]") {
+    Bench bench;
+    bench.api.set_config_files({{"printer.cfg", "[include early.cfg]\n[extruder]\nstep_pin: PA1\n"},
+                                {"early.cfg", "[extruder]\npressure_advance: 0.04\n"}});
+    SettingApplier applier;
+    REQUIRE(applier.apply(bench.api, nonlinear_change(), bench.recorder()));
+    REQUIRE(wait_for_result(*this, bench));
+
+    CHECK(bench.seen.results[0].outcome == Outcome::Applied);
+    // Kalico refuses to start with a pressure_advance the model never reads.
+    const auto early = bench.api.get_uploaded_config("early.cfg");
+    REQUIRE(early.has_value());
+    CHECK(early->find("#pressure_advance: 0.04") != std::string::npos);
+    CHECK(bench.config_now().find("pressure_advance_model: tanh") != std::string::npos);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "a removed key repeated in one file is commented out everywhere",
+                 "[settings_apply][merged]") {
+    Bench bench("[extruder]\npressure_advance: 0.04\nstep_pin: PA1\npressure_advance: 0.05\n");
+    SettingApplier applier;
+    REQUIRE(applier.apply(bench.api, nonlinear_change(), bench.recorder()));
+    REQUIRE(wait_for_result(*this, bench));
+
+    CHECK(bench.seen.results[0].outcome == Outcome::Applied);
+    const std::string written = bench.config_now();
+    CHECK(written.find("\npressure_advance:") == std::string::npos);
+    CHECK(written.find("#pressure_advance: 0.04") != std::string::npos);
+    CHECK(written.find("#pressure_advance: 0.05") != std::string::npos);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "a removed key the SAVE_CONFIG block holds is refused before anything is written",
+                 "[settings_apply][merged]") {
+    Bench bench("[extruder]\npressure_advance: 0.04\n\n"
+                "#*# <---------------------- SAVE_CONFIG ---------------------->\n"
+                "#*# DO NOT EDIT THIS BLOCK OR BELOW.  The contents are auto-generated.\n"
+                "#*#\n#*# [extruder]\n#*# pressure_advance = 0.05\n");
+    const std::string original = bench.config_now();
+    SettingApplier applier;
+    REQUIRE(applier.apply(bench.api, nonlinear_change(), bench.recorder()));
+    REQUIRE(wait_for_result(*this, bench));
+
+    CHECK(bench.seen.results[0].outcome == Outcome::Failed);
+    CHECK(bench.seen.results[0].error.find("SAVE_CONFIG") != std::string::npos);
+    CHECK(bench.config_now() == original);
+    CHECK(bench.client.scripts().empty());
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "a written key that a later include redefines is set there too",
+                 "[settings_apply][merged]") {
+    Bench bench;
+    // The section's last definition is in later.cfg, so the edit is written there.
+    bench.api.set_config_files(
+        {{"printer.cfg", "[include late.cfg]\n[extruder]\npressure_advance: 0.04\n"
+                         "[include later.cfg]\n"},
+         {"late.cfg", "[heater_bed]\nmax_temp: 120\n"},
+         {"later.cfg", "[extruder]\npressure_advance: 0.09\n"}});
+    SettingApplier applier;
+    REQUIRE(applier.apply(bench.api, pa_change(), bench.recorder()));
+    REQUIRE(wait_for_result(*this, bench));
+
+    CHECK(bench.seen.results[0].outcome == Outcome::Applied);
+    const auto later = bench.api.get_uploaded_config("later.cfg");
+    REQUIRE(later.has_value());
+    CHECK(later->find("pressure_advance: 0.0375") != std::string::npos);
+    CHECK(later->find("0.09") == std::string::npos);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "a failed edit puts back and forgets only the files it changed",
+                 "[settings_apply][backups]") {
+    Bench bench;
+    // An earlier failed edit left a backup of another file, and that file has since changed.
+    bench.api.set_config_files(
+        {{"printer.cfg", kConfig},
+         {"other.cfg", "[heater_bed]\nmax_temp: 130\n"},
+         {".helix_backups/other.cfg.helix_backup", "[heater_bed]\nmax_temp: 100\n"}});
+    bench.api.transfers_mock().set_config_upload_error(
+        "printer.cfg", MoonrakerError::unknown("disk full", "upload"));
+    SettingApplier applier;
+    REQUIRE(applier.apply(bench.api, pa_change(), bench.recorder()));
+    REQUIRE(wait_for_result(*this, bench));
+
+    CHECK(bench.seen.results[0].outcome == Outcome::Failed);
+    CHECK_FALSE(bench.client.copied_over("config/other.cfg"));
+    const auto deleted = bench.api.files_mock().deleted_files();
+    CHECK(std::find(deleted.begin(), deleted.end(),
+                    "config/.helix_backups/printer.cfg.helix_backup") != deleted.end());
+    CHECK(std::find(deleted.begin(), deleted.end(),
+                    "config/.helix_backups/other.cfg.helix_backup") == deleted.end());
 }

@@ -280,12 +280,6 @@ class KlipperConfigEditor {
     void backup_file(IMoonrakerAPI& api, const std::string& file_path, SuccessCallback on_success,
                      ErrorCallback on_error);
 
-    /// Copy every config_backup_path() backup back over its file
-    void restore_backups(IMoonrakerAPI& api, SuccessCallback on_complete, ErrorCallback on_error);
-
-    /// Delete every config_backup_path() backup (cleanup after successful edit)
-    void cleanup_backups(IMoonrakerAPI& api, SuccessCallback on_complete);
-
     /// Get cached section map from last load_config_files() call
     std::map<std::string, SectionLocation> get_section_map() const;
 
@@ -331,6 +325,22 @@ class KlipperConfigEditor {
                          const std::string& new_value, SuccessCallback on_success,
                          ErrorCallback on_error,
                          int restart_timeout_ms = kSafeEditRestartTimeoutMs);
+
+    /// The files an edit list changes, whole, once every copy of a key is accounted for.
+    struct MergedEditPlan {
+        std::vector<std::pair<std::string, std::string>> files; ///< path, new content
+        std::string error; ///< why no safe edit exists; empty when `files` is the answer
+    };
+
+    /// Apply @p edits to @p target_file and then check the merged config in the order Klipper
+    /// reads it over @p contents (every active file): no removed key may remain anywhere, and
+    /// the last definition of each written key is the new value. Another copy is commented
+    /// out or set in its own file; a copy that cannot be reached, or a removed key the
+    /// SAVE_CONFIG block would bring back, is an error and nothing is to be written.
+    [[nodiscard]] MergedEditPlan plan_edit(const std::map<std::string, std::string>& contents,
+                                           const std::string& target_file,
+                                           const std::string& section,
+                                           const std::vector<ConfigEdit>& edits) const;
 
     /// Apply multiple edits to the same section atomically.
     /// All edits are applied to the in-memory content string before uploading.
@@ -398,8 +408,14 @@ class KlipperConfigEditor {
                                             ErrorCallback on_error, const std::string& problem,
                                             bool klippy_shut_down);
 
-    /// Undo by copying each .helix_backup over its file; clean up by deleting them.
-    RestartRecovery file_api_recovery();
+    /// Undo by copying the backup of each of @p files over it, then forgetting those
+    /// backups; clean up by deleting them. Backups of any other edit are left alone.
+    RestartRecovery file_api_recovery(std::vector<std::string> files);
+
+    /// Back up each of @p files, then upload it. A failure at any point puts back the files
+    /// already uploaded, deletes this edit's backups and reports through @p on_error.
+    void write_files(IMoonrakerAPI& api, std::vector<std::pair<std::string, std::string>> files,
+                     SuccessCallback on_written, ErrorCallback on_error);
 
     /// Copy each (backup, file) pair the plugin reported back over its file.
     static void

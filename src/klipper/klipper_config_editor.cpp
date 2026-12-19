@@ -590,6 +590,67 @@ std::optional<std::string> config_backup_original(const std::string& path) {
     return path.substr(prefix.size(), path.size() - prefix.size() - suffix.size());
 }
 
+namespace {
+
+void restore_config_backups(IMoonrakerAPI& api, std::vector<std::string> files,
+                            helix::SharedCallback<void()> done,
+                            helix::SharedCallback<void(const std::string&)> fail) {
+    if (files.empty()) {
+        if (done)
+            done();
+        return;
+    }
+    auto pending = std::make_shared<std::atomic<size_t>>(files.size());
+    auto had_error = std::make_shared<std::atomic<bool>>(false);
+    auto settle = [pending, had_error, done, fail]() {
+        if (pending->fetch_sub(1) - 1 != 0)
+            return;
+        if (had_error->load()) {
+            if (fail)
+                fail("Failed to restore one or more backup files");
+        } else if (done) {
+            done();
+        }
+    };
+    for (const auto& file : files) {
+        const std::string source = "config/" + config_backup_path(file);
+        spdlog::info("[ConfigEditor] Restoring {} -> {}", source, file);
+        api.files().copy_file(
+            source, "config/" + file, [settle]() { settle(); },
+            [settle, had_error, source](const MoonrakerError& err) {
+                spdlog::error("[ConfigEditor] Failed to restore {}: {}", source, err.message);
+                had_error->store(true);
+                settle();
+            });
+    }
+}
+
+void delete_config_backups(IMoonrakerAPI& api, std::vector<std::string> files,
+                           helix::SharedCallback<void()> done) {
+    if (files.empty()) {
+        if (done)
+            done();
+        return;
+    }
+    auto pending = std::make_shared<std::atomic<size_t>>(files.size());
+    auto settle = [pending, done]() {
+        if (pending->fetch_sub(1) - 1 == 0 && done)
+            done();
+    };
+    for (const auto& file : files) {
+        const std::string backup = "config/" + config_backup_path(file);
+        api.files().delete_file(
+            backup, [settle]() { settle(); },
+            [settle, backup](const MoonrakerError& err) {
+                // Non-fatal: the backup is left, and the next edit overwrites it.
+                spdlog::warn("[ConfigEditor] Failed to delete backup {}: {}", backup, err.message);
+                settle();
+            });
+    }
+}
+
+} // namespace
+
 void KlipperConfigEditor::backup_file(IMoonrakerAPI& api, const std::string& file_path,
                                       SuccessCallback on_success, ErrorCallback on_error) {
     const std::string backup = config_backup_path(file_path);
@@ -647,7 +708,14 @@ void KlipperConfigEditor::edit_value(IMoonrakerAPI& api, const std::string& sect
     // Step 1: Create backup of the file
     backup_file(
         api, file_path,
-        [this, &api, file_path, section, key, new_value, on_success, on_error]() {
+        [this, &api, file_path, section, key, new_value, on_success, on_error_plain = on_error]() {
+            // A failure from here on leaves the file as it was, so the backup has no use.
+            auto on_error = [&api, file_path, on_error_plain](const std::string& error) {
+                delete_config_backups(api, {file_path}, [on_error_plain, error]() {
+                    if (on_error_plain)
+                        on_error_plain(error);
+                });
+            };
             // Step 2: Get content (from cache or re-download)
             std::optional<std::string> cached_content;
             {
@@ -664,8 +732,7 @@ void KlipperConfigEditor::edit_value(IMoonrakerAPI& api, const std::string& sect
                 if (!modified.has_value()) {
                     spdlog::error("[ConfigEditor] set_value failed for [{}] {} in {}", section, key,
                                   file_path);
-                    if (on_error)
-                        on_error("Failed to set [" + section + "] " + key + " in " + file_path);
+                    on_error("Failed to set [" + section + "] " + key + " in " + file_path);
                     return;
                 }
 
@@ -685,8 +752,7 @@ void KlipperConfigEditor::edit_value(IMoonrakerAPI& api, const std::string& sect
                     [file_path, on_error](const MoonrakerError& err) {
                         spdlog::error("[ConfigEditor] Failed to upload modified {}: {}", file_path,
                                       err.message);
-                        if (on_error)
-                            on_error("Failed to upload " + file_path + ": " + err.message);
+                        on_error("Failed to upload " + file_path + ": " + err.message);
                     });
             };
 
@@ -700,127 +766,11 @@ void KlipperConfigEditor::edit_value(IMoonrakerAPI& api, const std::string& sect
                     [file_path, on_error](const MoonrakerError& err) {
                         spdlog::error("[ConfigEditor] Failed to download {}: {}", file_path,
                                       err.message);
-                        if (on_error)
-                            on_error("Failed to download " + file_path + ": " + err.message);
+                        on_error("Failed to download " + file_path + ": " + err.message);
                     });
             }
         },
         on_error);
-}
-
-void KlipperConfigEditor::restore_backups(IMoonrakerAPI& api, SuccessCallback on_complete,
-                                          ErrorCallback on_error) {
-    spdlog::info("[ConfigEditor] Restoring backup files");
-
-    api.files().list_files(
-        "config", "", true,
-        [&api, on_complete, on_error](const std::vector<FileInfo>& files) {
-            std::vector<std::pair<std::string, std::string>> backup_files;
-            for (const auto& f : files) {
-                std::string path = f.path.empty() ? f.filename : f.path;
-                if (auto original = config_backup_original(path)) {
-                    backup_files.emplace_back(path, *original);
-                }
-            }
-
-            if (backup_files.empty()) {
-                spdlog::debug("[ConfigEditor] No backup files to restore");
-                if (on_complete)
-                    on_complete();
-                return;
-            }
-
-            auto pending =
-                std::make_shared<std::atomic<int>>(static_cast<int>(backup_files.size()));
-            auto had_error = std::make_shared<std::atomic<bool>>(false);
-
-            for (const auto& entry : backup_files) {
-                const std::string& backup_path = entry.first;
-                const std::string& original = entry.second;
-                std::string source = "config/" + backup_path;
-                std::string dest = "config/" + original;
-
-                spdlog::info("[ConfigEditor] Restoring {} -> {}", source, dest);
-
-                api.files().copy_file(
-                    source, dest,
-                    [pending, on_complete, backup_path]() {
-                        spdlog::debug("[ConfigEditor] Restored {}", backup_path);
-                        int remaining = pending->fetch_sub(1) - 1;
-                        if (remaining == 0 && on_complete)
-                            on_complete();
-                    },
-                    [pending, had_error, on_complete, on_error,
-                     backup_path](const MoonrakerError& err) {
-                        spdlog::error("[ConfigEditor] Failed to restore {}: {}", backup_path,
-                                      err.message);
-                        had_error->store(true);
-                        int remaining = pending->fetch_sub(1) - 1;
-                        if (remaining == 0) {
-                            if (on_error)
-                                on_error("Failed to restore one or more backup files");
-                        }
-                    });
-            }
-        },
-        [on_error](const MoonrakerError& err) {
-            spdlog::error("[ConfigEditor] Failed to list files for restore: {}", err.message);
-            if (on_error)
-                on_error("Failed to list config files: " + err.message);
-        });
-}
-
-void KlipperConfigEditor::cleanup_backups(IMoonrakerAPI& api, SuccessCallback on_complete) {
-    spdlog::debug("[ConfigEditor] Cleaning up backup files");
-
-    api.files().list_files(
-        "config", "", true,
-        [&api, on_complete](const std::vector<FileInfo>& files) {
-            std::vector<std::string> backup_files;
-            for (const auto& f : files) {
-                std::string path = f.path.empty() ? f.filename : f.path;
-                if (config_backup_original(path)) {
-                    backup_files.push_back(path);
-                }
-            }
-
-            if (backup_files.empty()) {
-                spdlog::debug("[ConfigEditor] No backup files to clean up");
-                if (on_complete)
-                    on_complete();
-                return;
-            }
-
-            auto pending =
-                std::make_shared<std::atomic<int>>(static_cast<int>(backup_files.size()));
-
-            for (const auto& backup_path : backup_files) {
-                std::string full_path = "config/" + backup_path;
-
-                api.files().delete_file(
-                    full_path,
-                    [pending, on_complete, backup_path]() {
-                        spdlog::debug("[ConfigEditor] Deleted backup {}", backup_path);
-                        int remaining = pending->fetch_sub(1) - 1;
-                        if (remaining == 0 && on_complete)
-                            on_complete();
-                    },
-                    [pending, on_complete, backup_path](const MoonrakerError& err) {
-                        // Non-fatal: log and continue
-                        spdlog::warn("[ConfigEditor] Failed to delete backup {}: {}", backup_path,
-                                     err.message);
-                        int remaining = pending->fetch_sub(1) - 1;
-                        if (remaining == 0 && on_complete)
-                            on_complete();
-                    });
-            }
-        },
-        [on_complete](const MoonrakerError&) {
-            // Non-fatal: cleanup is best-effort
-            spdlog::warn("[ConfigEditor] Failed to list files for cleanup");
-            if (on_complete)
-                on_complete();
-        });
 }
 
 std::optional<std::string>
@@ -925,6 +875,126 @@ KlipperConfigEditor::apply_edits(const std::string& content, const std::string& 
     }
 
     return current;
+}
+
+namespace {
+
+ConfigStructure autosave_structure(const std::string& root_content);
+
+struct KeyDefinition {
+    std::string file;
+    std::string value;
+};
+
+/// Every definition of [section] @p key in Klipper's read order, repeats included.
+std::vector<KeyDefinition> key_definitions(const std::map<std::string, std::string>& files,
+                                           const std::vector<ConfigSegment>& read_order,
+                                           const std::string& section, const std::string& key) {
+    std::vector<KeyDefinition> found;
+    for (const auto& segment : read_order) {
+        const std::string text =
+            files.at(segment.file).substr(segment.begin, segment.end - segment.begin);
+        const ConfigStructure structure = KlipperConfigEditor::parse_structure(text);
+        const auto it = structure.sections.find(section);
+        if (it == structure.sections.end())
+            continue;
+        for (const auto& candidate : it->second.keys) {
+            if (candidate.name == key) {
+                found.push_back({segment.file, std::string(helix::text_io::trim(candidate.value))});
+            }
+        }
+    }
+    return found;
+}
+
+} // namespace
+
+KlipperConfigEditor::MergedEditPlan
+KlipperConfigEditor::plan_edit(const std::map<std::string, std::string>& contents,
+                               const std::string& target_file, const std::string& section,
+                               const std::vector<ConfigEdit>& edits) const {
+    MergedEditPlan plan;
+    const auto target = contents.find(target_file);
+    if (target == contents.end()) {
+        plan.error = "File " + target_file + " not in cache";
+        return plan;
+    }
+    auto applied = apply_edits(target->second, section, edits);
+    if (!applied) {
+        plan.error = "Failed to apply edits to [" + section + "]";
+        return plan;
+    }
+    std::map<std::string, std::string> work = contents;
+    work[target_file] = *applied;
+
+    // A removed key must stay gone: the SAVE_CONFIG block is Klipper's, and a value it holds
+    // comes back as soon as the regular line that hid it is commented out.
+    if (const auto root = work.find(kRootConfigFile); root != work.end()) {
+        const ConfigStructure autosave = autosave_structure(root->second);
+        for (const auto& edit : edits) {
+            if (edit.type == ConfigEdit::Type::REMOVE_KEY && autosave.find_key(section, edit.key)) {
+                plan.error = "[" + section + "] " + edit.key +
+                             " is also saved in the SAVE_CONFIG block of printer.cfg, which would "
+                             "bring it back";
+                return plan;
+            }
+        }
+    }
+
+    // Klipper reads every active file in order and the last definition of a key wins. Every
+    // copy a removed key has is commented out, and a written key's last definition is made
+    // the new value in whichever file holds it.
+    constexpr int kMaxPasses = 64;
+    bool settled = false;
+    for (int pass = 0; pass < kMaxPasses && !settled; ++pass) {
+        std::vector<ConfigSegment> read_order;
+        (void)resolve_active_files(work, kRootConfigFile, 5, &read_order);
+        settled = true;
+        for (const auto& edit : edits) {
+            if (edit.type == ConfigEdit::Type::ADD_IF_ABSENT)
+                continue;
+            const auto defs = key_definitions(work, read_order, section, edit.key);
+            if (edit.type == ConfigEdit::Type::REMOVE_KEY) {
+                if (defs.empty())
+                    continue;
+                auto removed = remove_key(work[defs.back().file], section, edit.key);
+                if (!removed) {
+                    plan.error =
+                        "Cannot remove [" + section + "] " + edit.key + " from " + defs.back().file;
+                    return plan;
+                }
+                work[defs.back().file] = *removed;
+                settled = false;
+                continue;
+            }
+            if (defs.empty()) {
+                plan.error = "[" + section + "] " + edit.key + " is not set after the edit";
+                return plan;
+            }
+            if (defs.back().value == helix::text_io::trim(edit.value))
+                continue;
+            if (defs.back().file == target_file) {
+                plan.error = "[" + section + "] " + edit.key + " would not read as " + edit.value;
+                return plan;
+            }
+            auto fixed = set_value(work[defs.back().file], section, edit.key, edit.value);
+            if (!fixed) {
+                plan.error = "Cannot set [" + section + "] " + edit.key + " in " + defs.back().file;
+                return plan;
+            }
+            work[defs.back().file] = *fixed;
+            settled = false;
+        }
+    }
+    if (!settled) {
+        plan.error = "[" + section + "] could not be made to read as the edit asks";
+        return plan;
+    }
+    for (const auto& [path, content] : work) {
+        if (content != contents.at(path))
+            plan.files.emplace_back(path, content);
+    }
+    return plan;
 }
 
 namespace {
@@ -1467,62 +1537,130 @@ void KlipperConfigEditor::file_api_multi_edit(IMoonrakerAPI& api, const std::str
             }
             spdlog::debug("[ConfigEditor] Editing [{}] in {}", section, file_path);
 
-            // Step 3: Get the file content from cache
-            auto cached = get_cached_file(file_path);
-            if (!cached.has_value()) {
-                spdlog::error("[ConfigEditor] File {} not in cache", file_path);
+            // Steps 3-4: Apply the edits, then make the merged config read as asked. Every
+            // other copy of a key is edited or removed here, or the edit is refused.
+            std::map<std::string, std::string> cached;
+            {
+                std::lock_guard<std::mutex> lock(cache_mutex_);
+                cached = file_cache_;
+            }
+            const MergedEditPlan plan = plan_edit(cached, file_path, section, edits);
+            if (!plan.error.empty()) {
+                spdlog::error("[ConfigEditor] Edit of [{}] refused: {}", section, plan.error);
                 if (on_error)
-                    on_error("File " + file_path + " not in cache");
+                    on_error(plan.error);
                 return;
             }
+            std::vector<std::string> written;
+            for (const auto& file : plan.files)
+                written.push_back(file.first);
 
-            // Step 4: Apply all edits to the content
-            auto modified = apply_edits(*cached, section, edits);
-            if (!modified.has_value()) {
-                spdlog::error("[ConfigEditor] apply_edits failed for [{}]", section);
-                if (on_error)
-                    on_error("Failed to apply edits to [" + section + "]");
-                return;
-            }
-
-            // Step 5: Backup the file, then upload, then restart
-            backup_file(
-                api, file_path,
-                [this, &api, section, file_path, modified, on_success, on_error, restart_timeout_ms,
-                 expected, restart]() {
-                    // Step 6: Upload modified content
-                    api.transfers().upload_file(
-                        "config", file_path, *modified,
-                        [this, &api, file_path, modified, on_success, on_error, restart_timeout_ms,
-                         expected, restart]() {
-                            {
-                                std::lock_guard<std::mutex> lock(cache_mutex_);
-                                file_cache_[file_path] = *modified;
-                            }
-                            spdlog::info("[ConfigEditor] Multi-edit written, restart: {}",
-                                         restart_command_name(restart));
-                            restart_and_monitor(api, file_api_recovery(), on_success, on_error,
-                                                restart_timeout_ms, expected, restart);
-                        },
-                        [file_path, on_error](const MoonrakerError& err) {
-                            spdlog::error("[ConfigEditor] Failed to upload modified {}: {}",
-                                          file_path, err.message);
-                            if (on_error)
-                                on_error("Failed to upload " + file_path + ": " + err.message);
-                        });
+            // Steps 5-6: Back up each file, upload each, then restart
+            write_files(
+                api, plan.files,
+                [this, &api, written, on_success, on_error, restart_timeout_ms, expected,
+                 restart]() {
+                    spdlog::info("[ConfigEditor] Multi-edit written ({} file(s)), restart: {}",
+                                 written.size(), restart_command_name(restart));
+                    restart_and_monitor(api, file_api_recovery(written), on_success, on_error,
+                                        restart_timeout_ms, expected, restart);
                 },
                 on_error);
         },
         on_error);
 }
 
-KlipperConfigEditor::RestartRecovery KlipperConfigEditor::file_api_recovery() {
-    RestartRecovery recovery;
-    recovery.restore = [this](IMoonrakerAPI& api, SuccessCallback done, ErrorCallback fail) {
-        restore_backups(api, std::move(done), std::move(fail));
+void KlipperConfigEditor::write_files(IMoonrakerAPI& api,
+                                      std::vector<std::pair<std::string, std::string>> files,
+                                      SuccessCallback on_written, ErrorCallback on_error) {
+    if (files.empty()) {
+        // The merged config already reads as asked: nothing to write.
+        if (on_written)
+            on_written();
+        return;
+    }
+    struct Job {
+        std::vector<std::pair<std::string, std::string>> files;
+        SuccessCallback on_written;
+        ErrorCallback on_error;
     };
-    recovery.cleanup = [this](IMoonrakerAPI& api, SuccessCallback done) {
-        cleanup_backups(api, std::move(done));
+    auto job =
+        std::make_shared<Job>(Job{std::move(files), std::move(on_written), std::move(on_error)});
+    auto names = [](const Job& j, size_t count) {
+        std::vector<std::string> out;
+        for (size_t i = 0; i < count && i < j.files.size(); ++i)
+            out.push_back(j.files[i].first);
+        return out;
+    };
+    // A failure puts back what was already written and forgets the backups of this edit,
+    // and nothing else: a backup an earlier failed edit left is not this edit's to restore.
+    auto abandon = [&api, job, names](size_t backed_up, size_t uploaded, const std::string& why) {
+        auto fail = [job, why]() {
+            if (job->on_error)
+                job->on_error(why);
+        };
+        auto drop = [&api, job, names, backed_up, fail]() {
+            delete_config_backups(api, names(*job, backed_up), fail);
+        };
+        restore_config_backups(api, names(*job, uploaded), drop,
+                               [drop](const std::string&) { drop(); });
+    };
+
+    // The upload step is the one that runs once every file has a backup.
+    auto upload = std::make_shared<std::function<void(size_t)>>();
+    *upload = [this, &api, job, abandon, upload](size_t index) {
+        if (index == job->files.size()) {
+            *upload = nullptr; // the chain is done: break the cycle through `upload`
+            if (job->on_written)
+                job->on_written();
+            return;
+        }
+        const auto& [path, content] = job->files[index];
+        api.transfers().upload_file(
+            "config", path, content,
+            [this, job, upload, index]() {
+                {
+                    std::lock_guard<std::mutex> lock(cache_mutex_);
+                    file_cache_[job->files[index].first] = job->files[index].second;
+                }
+                (*upload)(index + 1);
+            },
+            [job, abandon, index](const MoonrakerError& err) {
+                spdlog::error("[ConfigEditor] Failed to upload modified {}: {}",
+                              job->files[index].first, err.message);
+                abandon(job->files.size(), index + 1,
+                        "Failed to upload " + job->files[index].first + ": " + err.message);
+            });
+    };
+
+    auto backup = std::make_shared<std::function<void(size_t)>>();
+    *backup = [this, &api, job, abandon, upload, backup](size_t index) {
+        if (index == job->files.size()) {
+            *backup = nullptr;
+            (*upload)(0);
+            return;
+        }
+        backup_file(
+            api, job->files[index].first, [backup, index]() { (*backup)(index + 1); },
+            [job, abandon, index](const std::string& err) { abandon(index + 1, 0, err); });
+    };
+    (*backup)(0);
+}
+
+KlipperConfigEditor::RestartRecovery
+KlipperConfigEditor::file_api_recovery(std::vector<std::string> files) {
+    RestartRecovery recovery;
+    recovery.restore = [files](IMoonrakerAPI& api, SuccessCallback done, ErrorCallback fail) {
+        restore_config_backups(
+            api, files, [&api, files, done]() { delete_config_backups(api, files, done); },
+            // A backup that could not be put back is the only copy left: it stays.
+            [fail](const std::string& err) {
+                if (fail)
+                    fail(err);
+            });
+    };
+    recovery.cleanup = [files](IMoonrakerAPI& api, SuccessCallback done) {
+        delete_config_backups(api, files, std::move(done));
     };
     return recovery;
 }
@@ -1719,14 +1857,22 @@ void KlipperConfigEditor::safe_edit_value(IMoonrakerAPI& api, const std::string&
         return;
     }
 
+    std::string file_path;
+    {
+        std::lock_guard<std::mutex> lock(cache_mutex_);
+        const auto it = section_map_.find(section);
+        if (it != section_map_.end())
+            file_path = it->second.file_path;
+    }
+
     // Step 1: Apply the edit (backup + write)
     edit_value(
         api, section, key, new_value,
-        [this, &api, on_success, on_error, restart_timeout_ms]() {
+        [this, &api, file_path, on_success, on_error, restart_timeout_ms]() {
             // Step 2: Edit succeeded, send RESTART and watch it
             spdlog::info("[ConfigEditor] Edit written, sending RESTART");
-            restart_and_monitor(api, file_api_recovery(), on_success, on_error, restart_timeout_ms,
-                                {}, RestartKind::Klipper);
+            restart_and_monitor(api, file_api_recovery({file_path}), on_success, on_error,
+                                restart_timeout_ms, {}, RestartKind::Klipper);
         },
         on_error);
 }
