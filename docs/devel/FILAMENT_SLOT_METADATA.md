@@ -480,7 +480,8 @@ local id never goes to Spoolman or to firmware.
 - **AFC, Happy Hare and AD5X IFS on a firmware that writes `lane_data`.** The
   firmware's record cannot hold the link, so it lives in the extras record and in the
   registry's `lanes` map. A change in that map moves the lane's link, which is also how
-  a lane gets it back after a restart.
+  a lane gets it back after a restart. A link change the backend refuses for good is asked
+  of it once; one refused because it is busy or not connected goes again.
 - **Scans.** A pick for a tag with no spool sends `create_spool` first, so every scanned
   spool is remembered, and a known tag's spool is linked with the weight the registry
   has, not the tag's. If that fails the tag's own data goes on the lane.

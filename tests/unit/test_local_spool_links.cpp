@@ -122,6 +122,15 @@ class Changer : public helix::AmsBackendToolChanger {
 /// AFC with two lanes, whose own store has no field for a registry spool.
 class Afc : public helix::AmsBackendAfc {
   public:
+    /// What each lane edit is answered with while set, changing nothing.
+    std::optional<helix::AmsError> refusal;
+    /// The lane edits asked for, refused or not.
+    int edits_asked = 0;
+
+    helix::AmsError apply_user_edit(int slot_index, const SlotInfo& info) override {
+        ++edits_asked;
+        return refusal ? *refusal : helix::AmsBackendAfc::apply_user_edit(slot_index, info);
+    }
     explicit Afc(helix::IMoonrakerAPI* api) : helix::AmsBackendAfc(api, nullptr) {
         helix::AfcTestAccess::initialize_slots(*this, std::vector<std::string>{"lane1", "lane2"});
         running_ = true;
@@ -695,6 +704,39 @@ TEST_CASE_METHOD(AfcRig, "an AFC lane takes its registry link back from the owne
         CHECK(slot(0).local_spool_id == kBlue);
     }
     CHECK(source->held().since().has_value());
+}
+
+TEST_CASE_METHOD(AfcRig, "a lane map link the backend refuses is not asked for again",
+                 "[spool_tags][local_spools][afc]") {
+    producer.seed_registry(registry({{"lane2", "371"}}));
+    backend = std::make_unique<helix::test::RegisteredBackend<Afc>>(&api);
+    (*backend)->begin();
+    Afc& afc = **backend;
+    const auto passes = [this] {
+        for (int i = 0; i < 3; ++i) {
+            links->tick();
+            settle();
+        }
+    };
+    SECTION("for good") {
+        afc.refusal = helix::AmsError(helix::AmsResult::COMMAND_FAILED, "not here", "");
+        attach();
+        CHECK(afc.edits_asked == 1);
+        passes();
+        owner("spool_set", {{"id", "372"}, {"set", {{"remaining_weight", 10.0}}}});
+        CHECK(afc.edits_asked == 1);
+        // Another spool for the lane is another question.
+        owner("spool_lane", {{"lane", "lane2"}, {"id", "372"}});
+        CHECK(afc.edits_asked == 2);
+    }
+    SECTION("unless it was only busy") {
+        afc.refusal = helix::AmsError(helix::AmsResult::BUSY, "not yet", "");
+        attach();
+        CHECK(slot(1).local_spool_id == 0);
+        afc.refusal.reset();
+        passes();
+        CHECK(slot(1).local_spool_id == kRed);
+    }
 }
 
 TEST_CASE_METHOD(AfcRig, "an AFC lane linked to a Spoolman spool keeps it over the lane map",

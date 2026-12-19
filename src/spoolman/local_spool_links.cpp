@@ -95,11 +95,21 @@ bool LocalSpoolLinks::commit(int slot_index, const SlotInfo& before, const SlotI
         ams.commit_external_spool_edit(after, SlotEditOrigin::Registry);
         return true;
     }
+    const std::pair change{spool_link_of(before), spool_link_of(after)};
+    if (const auto refused = refused_.find(slot_index);
+        refused != refused_.end() && refused->second == change) {
+        return false;
+    }
     const AmsError err = ams.commit_slot_edit(slot_index, before, after, SlotEditOrigin::Registry);
     if (!err.success() && !err.partially_applied) {
         spdlog::info("[LocalSpools] Slot {} not changed: {}", slot_index, err.technical_msg);
+        // A backend that is busy or not there yet takes the same change later.
+        if (err.result != AmsResult::BUSY && err.result != AmsResult::NOT_CONNECTED) {
+            refused_[slot_index] = change;
+        }
         return false;
     }
+    refused_.erase(slot_index);
     return true;
 }
 
@@ -121,11 +131,11 @@ void LocalSpoolLinks::keep_in_one_lane(int spool, int kept) {
         if (slot_index == kept || local_spool_in(held) != spool) {
             return;
         }
-        spdlog::info("[LocalSpools] Spool {} moved from slot {} to slot {}", spool, slot_index,
-                     kept);
         SlotInfo without = *held;
         without.clear_spoolman_link();
         if (commit(slot_index, *held, without)) {
+            spdlog::info("[LocalSpools] Spool {} moved from slot {} to slot {}", spool, slot_index,
+                         kept);
             // The owner takes a spool out of its old lane when it hears of the new one.
             tells_.erase(registry_lane_name(slot_index));
         }
@@ -293,9 +303,9 @@ void LocalSpoolLinks::adopt_lane_map() {
                 continue;
             }
             apply_spool_to_slot(after, record->info);
-            spdlog::info("[LocalSpools] Slot {} holds spool {}, by the registry's lane map", i,
-                         now);
             if (commit(i, *held, after)) {
+                spdlog::info("[LocalSpools] Slot {} holds spool {}, by the registry's lane map", i,
+                             now);
                 map_seen_[name] = now;
                 keep_in_one_lane(now, i);
             }
@@ -319,9 +329,10 @@ void LocalSpoolLinks::adopt_lane_map() {
             continue;
         }
         after.clear_spoolman_link();
-        spdlog::info("[LocalSpools] Slot {} no longer holds spool {}, by the registry's lane map",
-                     i, linked);
         if (commit(i, *held, after)) {
+            spdlog::info("[LocalSpools] Slot {} no longer holds spool {}, by the registry's lane "
+                         "map",
+                         i, linked);
             map_seen_[name] = now;
         }
     }
@@ -332,7 +343,6 @@ void LocalSpoolLinks::follow(int slot_index) {
     const int spool = local_spool_in(held);
     Seen* seen = see(slot_index, spool);
     if (seen == nullptr) {
-        drop_refused_.erase(slot_index);
         return;
     }
     const spool_registry::SpoolList& list = source_->held();
@@ -352,17 +362,12 @@ void LocalSpoolLinks::follow(int slot_index) {
         }
         return;
     }
-    if (const auto refused = drop_refused_.find(slot_index);
-        refused != drop_refused_.end() && refused->second == spool) {
-        return;
-    }
-    spdlog::info("[LocalSpools] The registry no longer has spool {}: slot {} keeps its "
-                 "description and loses the link",
-                 spool, slot_index);
     SlotInfo after = *held;
     after.clear_spoolman_link();
-    if (!commit(slot_index, *held, after)) {
-        drop_refused_[slot_index] = spool;
+    if (commit(slot_index, *held, after)) {
+        spdlog::info("[LocalSpools] The registry no longer has spool {}: slot {} keeps its "
+                     "description and loses the link",
+                     spool, slot_index);
     }
 }
 
@@ -462,10 +467,11 @@ void LocalSpoolLinks::repoint(const std::map<int, int>& to_spoolman) {
         }
         SlotInfo after = *held;
         set_spool_link(after, LinkedSpool::spoolman(became->second));
-        spdlog::info("[LocalSpools] Slot {} holds Spoolman spool {}: its local spool {} was "
-                     "copied there",
-                     slot_index, became->second, local);
-        commit(slot_index, *held, after);
+        if (commit(slot_index, *held, after)) {
+            spdlog::info("[LocalSpools] Slot {} holds Spoolman spool {}: its local spool {} was "
+                         "copied there",
+                         slot_index, became->second, local);
+        }
     };
     for (int i = 0, n = slot_count(); i < n; ++i) {
         repoint_slot(i);

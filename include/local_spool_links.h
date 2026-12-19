@@ -7,6 +7,7 @@
 // back from the registry's lane map. Main thread only.
 
 #include "ams_state.h"
+#include "linked_spool.h"
 #include "spool_source_registry.h"
 
 #include <cstdint>
@@ -15,6 +16,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 
 namespace helix {
 
@@ -84,7 +86,8 @@ class LocalSpoolLinks {
     void keep_in_one_lane(int spool, int kept);
     /// Slot @p slot_index holds @p spool, nullptr for no registry spool.
     Seen* see(int slot_index, int spool);
-    /// Commit @p after to @p slot_index as the registry's doing.
+    /// Commit @p after to @p slot_index as the registry's doing. A link change the backend
+    /// refuses for good is asked of it once.
     bool commit(int slot_index, const SlotInfo& before, const SlotInfo& after);
     /// What @p slot_index (kBypassSlotIndex: the external spool) holds; nullopt for nothing.
     [[nodiscard]] std::optional<SlotInfo> lane(int slot_index) const;
@@ -100,8 +103,8 @@ class LocalSpoolLinks {
     /// put back.
     std::map<std::string, int> map_seen_;
     std::map<int, Seen> seen_;
-    /// Links the backend refused to drop, by slot: tried once per link.
-    std::map<int, int> drop_refused_;
+    /// The link change (from, to) each slot's backend last refused for good.
+    std::map<int, std::pair<LinkedSpool, LinkedSpool>> refused_;
     bool syncing_ = false;
     /// A list was read during a pass, which may have judged by the one before it.
     bool sync_again_ = false;
