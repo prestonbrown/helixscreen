@@ -5708,6 +5708,7 @@ translations:
   The change takes effect after Klipper restarts. This will restart Klipper. Any active operations will be interrupted.: "変更は Klipper の再起動後に反映されます。Klipper を再起動します。実行中の操作は中断されます。"
   'The change was not applied: the current settings could not be saved for a revert.': '変更は適用されませんでした: 復元用に現在の設定を保存できませんでした。'
   'The change was not applied: the printer still uses the old value': "変更は適用されませんでした: プリンターは引き続き元の値を使用しています"
+  The change was not saved, and {} could not be put back. Its backup is kept in {}.: "変更は保存されず、{}を元に戻せませんでした。バックアップは{}にあります。"
   The change was not saved. Your config was not changed.: "変更は保存されませんでした。設定は変更されていません。"
   The change was not saved. Your config was put back.: "変更は保存されませんでした。設定は元に戻されました。"
   ? 'The coach listens for a message the printer sends as each strip starts, and this printer''s configuration does not load the module that sends it. Add this line to printer.cfg, restart Klipper, and try again: [respond]'

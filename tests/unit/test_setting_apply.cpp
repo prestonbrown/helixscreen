@@ -7,6 +7,7 @@
 #include "../test_helpers/moonraker_client_test_access.h"
 #include "../test_helpers/print_state_test_drivers.h"
 #include "../test_helpers/printer_state_test_access.h"
+#include "../test_helpers/scoped_env.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "mock/moonraker_client_mock_impl.h"
@@ -901,7 +902,11 @@ TEST_CASE_METHOD(LVGLTestFixture,
     REQUIRE(wait_for_result(*this, bench));
 
     CHECK(bench.seen.results[0].outcome == Outcome::Failed);
-    CHECK(bench.seen.results[0].error.find("early.cfg") != std::string::npos);
+    const std::string& shown = bench.seen.results[0].error;
+    CHECK(shown.rfind("The change was not saved, and early.cfg could not be put back.", 0) == 0);
+    // One sentence about the config, never "put back" and "could not be put back" together.
+    CHECK(shown.find("Your config was put back") == std::string::npos);
+    CHECK(shown.find("disk full") == std::string::npos);
     const auto deleted = bench.api.files_mock().deleted_files();
     CHECK(std::find(deleted.begin(), deleted.end(),
                     "config/.helix_backups/early.cfg.helix_backup") == deleted.end());
@@ -1013,11 +1018,10 @@ TEST_CASE_METHOD(LVGLTestFixture, "a restart reads the nozzle size from the file
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
-                 "a nozzle size the SAVE_CONFIG block overrides fails in words about the setting",
+                 "a nozzle size the restart does not take fails in words about the setting",
                  "[settings_apply][restart]") {
-    const std::string config = "[extruder]\nnozzle_diameter: 0.400  # stock\nstep_pin: PA1\n"
-                               "\n#*# <---- SAVE_CONFIG ---->\n#*# DO NOT EDIT THIS BLOCK\n#*#\n"
-                               "#*# [extruder]\n#*# nozzle_diameter = 0.4\n";
+    helix::ScopedEnv keeps("HELIX_MOCK_RESTART_KEEPS_OLD_VALUES", "1");
+    const std::string config = "[extruder]\nnozzle_diameter: 0.400  # stock\nstep_pin: PA1\n";
     Bench bench(config);
     SettingApplier applier;
     applier.set_restart_timeout_ms(3000);
@@ -1032,9 +1036,8 @@ TEST_CASE_METHOD(LVGLTestFixture,
     const std::string& shown = bench.seen.results[0].error;
     CHECK(shown.find("still uses the old value") != std::string::npos);
     CHECK(shown.find("Your config was put back") != std::string::npos);
-    // The screen says what happened to the setting; section, key and SAVE_CONFIG are for the log.
+    // The screen says what happened to the setting; section and key are for the log.
     CHECK(shown.find("nozzle_diameter") == std::string::npos);
-    CHECK(shown.find("SAVE_CONFIG") == std::string::npos);
     CHECK(bench.client.copied_over("config/printer.cfg"));
 }
 

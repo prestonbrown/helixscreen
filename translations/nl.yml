@@ -5801,6 +5801,7 @@ translations:
   The change takes effect after Klipper restarts. This will restart Klipper. Any active operations will be interrupted.: "De wijziging werkt na het herstarten van Klipper. Dit herstart Klipper. Lopende handelingen worden onderbroken."
   'The change was not applied: the current settings could not be saved for a revert.': 'De wijziging is niet toegepast: de huidige instellingen konden niet worden bewaard om terug te zetten.'
   'The change was not applied: the printer still uses the old value': "De wijziging is niet toegepast: de printer gebruikt nog steeds de oude waarde"
+  The change was not saved, and {} could not be put back. Its backup is kept in {}.: "De wijziging is niet opgeslagen en {} kon niet worden teruggezet. De back-up staat in {}."
   The change was not saved. Your config was not changed.: "De wijziging is niet opgeslagen. Je configuratie is niet gewijzigd."
   The change was not saved. Your config was put back.: "De wijziging is niet opgeslagen. Je configuratie is teruggezet."
   ? 'The coach listens for a message the printer sends as each strip starts, and this printer''s configuration does not load the module that sends it. Add this line to printer.cfg, restart Klipper, and try again: [respond]'

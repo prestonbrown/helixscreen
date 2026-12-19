@@ -122,8 +122,7 @@ namespace {
 /// The one-line options of a config file's [extruder] section, by lowercased
 /// name, as a restart reads them; nullopt when the file has no [extruder].
 /// Enough for the keys a mock restart reads back, not a config parser.
-std::optional<std::map<std::string, std::string>>
-plain_extruder_options(const std::string& content) {
+std::optional<std::map<std::string, std::string>> extruder_options(const std::string& content) {
     std::optional<std::map<std::string, std::string>> options;
     bool in_extruder = false;
     std::istringstream lines(content);
@@ -151,32 +150,6 @@ plain_extruder_options(const std::string& content) {
     return options;
 }
 
-/// The options a restart reads: the file's own, overridden by the SAVE_CONFIG block at its
-/// end (`#*# ` lines), which Klipper loads after everything else.
-std::optional<std::map<std::string, std::string>> extruder_options(const std::string& content) {
-    static constexpr std::string_view kMarker = "#*# <---- SAVE_CONFIG ---->";
-    const auto at = content.find(kMarker);
-    if (at == std::string::npos) {
-        return plain_extruder_options(content);
-    }
-    auto options = plain_extruder_options(content.substr(0, at));
-    std::string saved;
-    std::istringstream lines(content.substr(at + kMarker.size()));
-    std::string raw;
-    while (std::getline(lines, raw)) {
-        saved += (raw.rfind("#*# ", 0) == 0 ? raw.substr(4) : std::string()) + "\n";
-    }
-    if (const auto overrides = plain_extruder_options(saved)) {
-        if (!options) {
-            options.emplace();
-        }
-        for (const auto& [key, value] : *overrides) {
-            (*options)[key] = value;
-        }
-    }
-    return options;
-}
-
 } // namespace
 
 void MoonrakerClientMock::Impl::simulate_config_file_written_body(const std::string& path,
@@ -191,7 +164,14 @@ void MoonrakerClientMock::Impl::apply_written_config() {
         std::lock_guard<std::mutex> lock(written_config_mutex_);
         written.swap(written_config_);
     }
+    // A mock switch for the failure a real restart can show: Klipper comes back ready on a
+    // config whose values differ from what the edit wrote.
+    const bool keeps_old_values = helix::env_flag("HELIX_MOCK_RESTART_KEEPS_OLD_VALUES");
     for (const auto& [path, content] : written) {
+        if (keeps_old_values) {
+            spdlog::info("[MoonrakerClientMock] Restart keeps the old values of {}", path);
+            continue;
+        }
         const auto extruder = extruder_options(content);
         if (!extruder) {
             continue;

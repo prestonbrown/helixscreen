@@ -5523,6 +5523,7 @@
   <translation tag="The change takes effect after Klipper restarts. This will restart Klipper. Any active operations will be interrupted." ko="변경 사항은 Klipper 재시작 후 적용됩니다. Klipper가 재시작되며 진행 중인 모든 작업이 중단됩니다."/>
   <translation tag="The change was not applied: the current settings could not be saved for a revert." ko="변경 사항이 적용되지 않았습니다: 복원을 위해 현재 설정을 저장할 수 없었습니다."/>
   <translation tag="The change was not applied: the printer still uses the old value" ko="변경이 적용되지 않았습니다: 프린터가 여전히 이전 값을 사용합니다"/>
+  <translation tag="The change was not saved, and {} could not be put back. Its backup is kept in {}." ko="변경이 저장되지 않았고 {}을(를) 되돌리지 못했습니다. 백업은 {}에 보관되어 있습니다."/>
   <translation tag="The change was not saved. Your config was not changed." ko="변경이 저장되지 않았습니다. 설정은 바뀌지 않았습니다."/>
   <translation tag="The change was not saved. Your config was put back." ko="변경이 저장되지 않았습니다. 설정을 되돌렸습니다."/>
   <translation tag="The coach listens for a message the printer sends as each strip starts, and this printer&apos;s configuration does not load the module that sends it. Add this line to printer.cfg, restart Klipper, and try again: [respond]" ko="첫 레이어 코치는 각 스트립이 시작될 때 프린터가 보내는 메시지를 수신해야 하지만, 현재 프린터 구성에 해당 모듈이 로드되어 있지 않습니다. printer.cfg에 다음 줄을 추가하고 Klipper를 재시작한 후 다시 시도하세요: [respond]"/>

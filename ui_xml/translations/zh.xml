@@ -5523,6 +5523,7 @@
   <translation tag="The change takes effect after Klipper restarts. This will restart Klipper. Any active operations will be interrupted." zh="更改在 Klipper 重启后生效。将重启 Klipper。所有正在进行的操作将被中断。"/>
   <translation tag="The change was not applied: the current settings could not be saved for a revert." zh="未应用更改：无法保存当前设置以便还原。"/>
   <translation tag="The change was not applied: the printer still uses the old value" zh="更改未生效:打印机仍在使用旧值"/>
+  <translation tag="The change was not saved, and {} could not be put back. Its backup is kept in {}." zh="更改未保存,且 {} 无法恢复。其备份保存在 {}。"/>
   <translation tag="The change was not saved. Your config was not changed." zh="更改未保存。您的配置没有被修改。"/>
   <translation tag="The change was not saved. Your config was put back." zh="更改未保存。您的配置已恢复。"/>
   <translation tag="The coach listens for a message the printer sends as each strip starts, and this printer&apos;s configuration does not load the module that sends it. Add this line to printer.cfg, restart Klipper, and try again: [respond]" zh="教练需要接收打印机在每条测试条开始时发送的消息，而这台打印机的配置没有加载发送该消息的模块。请在 printer.cfg 中添加这一行，重启 Klipper 后再试：[respond]"/>

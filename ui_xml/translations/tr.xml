@@ -5523,6 +5523,7 @@
   <translation tag="The change takes effect after Klipper restarts. This will restart Klipper. Any active operations will be interrupted." tr="Değişiklik Klipper yeniden başlatıldıktan sonra geçerli olur. Klipper yeniden başlatılacak. Etkin işlemler kesintiye uğrayacak."/>
   <translation tag="The change was not applied: the current settings could not be saved for a revert." tr="Değişiklik uygulanmadı: geri almak için mevcut ayarlar kaydedilemedi."/>
   <translation tag="The change was not applied: the printer still uses the old value" tr="Değişiklik uygulanmadı: yazıcı hâlâ eski değeri kullanıyor"/>
+  <translation tag="The change was not saved, and {} could not be put back. Its backup is kept in {}." tr="Değişiklik kaydedilmedi ve {} geri yüklenemedi. Yedeği {} içinde duruyor."/>
   <translation tag="The change was not saved. Your config was not changed." tr="Değişiklik kaydedilmedi. Yapılandırmanız değiştirilmedi."/>
   <translation tag="The change was not saved. Your config was put back." tr="Değişiklik kaydedilmedi. Yapılandırmanız geri yüklendi."/>
   <translation tag="The coach listens for a message the printer sends as each strip starts, and this printer&apos;s configuration does not load the module that sends it. Add this line to printer.cfg, restart Klipper, and try again: [respond]" tr="Rehber, her şerit başladığında yazıcının gönderdiği mesajı bekler. Yazıcı yapılandırması bu mesajı gönderen modülü yüklemiyor. printer.cfg dosyasına şu satırı ekleyin, Klipper&apos;ı yeniden başlatın ve tekrar deneyin: [respond]"/>

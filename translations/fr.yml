@@ -5711,6 +5711,7 @@ translations:
   The change takes effect after Klipper restarts. This will restart Klipper. Any active operations will be interrupted.: "Le changement prend effet après le redémarrage de Klipper. Klipper sera redémarré. Les opérations actives seront interrompues."
   'The change was not applied: the current settings could not be saved for a revert.': 'La modification n''a pas été appliquée : les paramètres actuels n''ont pas pu être enregistrés pour une restauration.'
   'The change was not applied: the printer still uses the old value': "Le changement n'a pas été appliqué : l'imprimante utilise toujours l'ancienne valeur"
+  The change was not saved, and {} could not be put back. Its backup is kept in {}.: "Le changement n'a pas été enregistré, et {} n'a pas pu être restauré. Sa sauvegarde est conservée dans {}."
   The change was not saved. Your config was not changed.: "Le changement n'a pas été enregistré. Votre configuration n'a pas été modifiée."
   The change was not saved. Your config was put back.: "Le changement n'a pas été enregistré. Votre configuration a été restaurée."
   ? 'The coach listens for a message the printer sends as each strip starts, and this printer''s configuration does not load the module that sends it. Add this line to printer.cfg, restart Klipper, and try again: [respond]'

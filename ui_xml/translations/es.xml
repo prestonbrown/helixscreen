@@ -5523,6 +5523,7 @@
   <translation tag="The change takes effect after Klipper restarts. This will restart Klipper. Any active operations will be interrupted." es="El cambio surte efecto cuando Klipper se reinicie. Se reiniciará Klipper. Las operaciones activas se interrumpirán."/>
   <translation tag="The change was not applied: the current settings could not be saved for a revert." es="El cambio no se aplicó: no se pudo guardar la configuración actual para revertirla."/>
   <translation tag="The change was not applied: the printer still uses the old value" es="El cambio no se aplicó: la impresora sigue usando el valor anterior"/>
+  <translation tag="The change was not saved, and {} could not be put back. Its backup is kept in {}." es="El cambio no se guardó, y no se pudo restaurar {}. Su copia de respaldo está en {}."/>
   <translation tag="The change was not saved. Your config was not changed." es="El cambio no se guardó. Tu configuración no se modificó."/>
   <translation tag="The change was not saved. Your config was put back." es="El cambio no se guardó. Tu configuración se restauró."/>
   <translation tag="The coach listens for a message the printer sends as each strip starts, and this printer&apos;s configuration does not load the module that sends it. Add this line to printer.cfg, restart Klipper, and try again: [respond]" es="El asistente espera un mensaje que la impresora envía al empezar cada tira, y la configuración de esta impresora no carga el módulo que lo envía. Añade esta línea a printer.cfg, reinicia Klipper y vuelve a intentarlo: [respond]"/>

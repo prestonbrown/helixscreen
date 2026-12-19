@@ -7385,6 +7385,7 @@ translations:
   "Strip {} of {}": "Şerit {} / {}"
   "The bed is too small for the test strips, or its size is unknown.": "Tabla test şeritleri için çok küçük veya boyutu bilinmiyor."
   'The change was not applied: the printer still uses the old value': "Değişiklik uygulanmadı: yazıcı hâlâ eski değeri kullanıyor"
+  The change was not saved, and {} could not be put back. Its backup is kept in {}.: "Değişiklik kaydedilmedi ve {} geri yüklenemedi. Yedeği {} içinde duruyor."
   The change was not saved. Your config was not changed.: "Değişiklik kaydedilmedi. Yapılandırmanız değiştirilmedi."
   The change was not saved. Your config was put back.: "Değişiklik kaydedilmedi. Yapılandırmanız geri yüklendi."
   ? "The coach listens for a message the printer sends as each strip starts, and this printer's configuration does not load the module that sends it. Add this line to printer.cfg, restart Klipper, and try again: [respond]"

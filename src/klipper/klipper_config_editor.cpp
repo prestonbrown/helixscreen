@@ -698,6 +698,19 @@ std::string restore_failure_text(const std::vector<std::string>& failed) {
                        kConfigBackupDir);
 }
 
+/// The edit stopped and some of what it had written could not be put back.
+std::string not_saved_restore_failure_text(const std::string& detail,
+                                           const std::vector<std::string>& failed) {
+    spdlog::warn("[ConfigEditor] Edit not saved: {}", detail);
+    std::string names;
+    for (const auto& file : failed)
+        names += (names.empty() ? "" : ", ") + file;
+    return fmt::format(
+        fmt::runtime(lv_tr("The change was not saved, and {} could not be put back. Its backup "
+                           "is kept in {}.")),
+        names, kConfigBackupDir);
+}
+
 void restore_config_backups(IMoonrakerAPI& api, std::vector<std::string> files,
                             helix::SharedCallback<void()> done,
                             helix::SharedCallback<void(const std::string&)> fail) {
@@ -1972,19 +1985,22 @@ void KlipperConfigEditor::write_files(IMoonrakerAPI& api,
     // A failure puts back what was already written and forgets the backups of this edit,
     // and nothing else: a backup an earlier failed edit left is not this edit's to restore.
     const auto abandon = [&api, names](const std::shared_ptr<Job>& j, size_t backed_up,
-                                       size_t uploaded, const std::string& why) {
+                                       size_t uploaded, const std::string& detail) {
         // A file that could not be put back keeps its backup, which is then the only good
         // copy; every other backup of this edit is dropped.
         restore_config_backups_each(
             api, names(*j, uploaded),
-            [&api, j, names, backed_up, why](const std::vector<std::string>& failed) {
+            [&api, j, names, backed_up, uploaded, detail](const std::vector<std::string>& failed) {
                 std::vector<std::string> drop_these;
                 for (const auto& file : names(*j, backed_up)) {
                     if (std::find(failed.begin(), failed.end(), file) == failed.end())
                         drop_these.push_back(file);
                 }
-                const std::string message =
-                    failed.empty() ? why : why + " " + restore_failure_text(failed);
+                // The sentence is chosen once the restore result is known.
+                const std::string message = !failed.empty()
+                                                ? not_saved_restore_failure_text(detail, failed)
+                                            : uploaded > 0 ? not_saved_put_back_text(detail)
+                                                           : not_saved_text(detail);
                 delete_config_backups(api, drop_these, [j, message]() {
                     if (j->on_error)
                         j->on_error(message);
@@ -2013,8 +2029,7 @@ void KlipperConfigEditor::write_files(IMoonrakerAPI& api,
                 spdlog::error("[ConfigEditor] Failed to upload modified {}: {}",
                               j->files[index].first, err.message);
                 abandon(j, j->files.size(), index + 1,
-                        not_saved_put_back_text("Failed to upload " + j->files[index].first + ": " +
-                                                err.message));
+                        "Failed to upload " + j->files[index].first + ": " + err.message);
             });
     };
     job->backup_step = [this, &api, abandon](const std::shared_ptr<Job>& j, size_t index) {
@@ -2024,9 +2039,7 @@ void KlipperConfigEditor::write_files(IMoonrakerAPI& api,
         }
         backup_file(
             api, j->files[index].first, [j, index]() { j->backup_step(j, index + 1); },
-            [j, abandon, index](const std::string& err) {
-                abandon(j, index + 1, 0, not_saved_text(err));
-            });
+            [j, abandon, index](const std::string& err) { abandon(j, index + 1, 0, err); });
     };
     job->backup_step(job, 0);
 }
@@ -2206,11 +2219,8 @@ void KlipperConfigEditor::send_restart_and_monitor(IMoonrakerAPI& api, RestartRe
                             });
                             return;
                         }
-                        // Detail for the log: a SAVE_CONFIG value in printer.cfg may
-                        // override what the edit wrote.
                         spdlog::warn("[ConfigEditor] Klipper restarted but {} ({}ms)",
-                                     settings ? mismatch + "; a SAVE_CONFIG value may override it"
-                                              : "its settings could not be read",
+                                     settings ? mismatch : "its settings could not be read",
                                      elapsed);
                         problem =
                             settings

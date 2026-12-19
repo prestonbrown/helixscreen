@@ -5595,6 +5595,7 @@
   <translation tag="The change takes effect after Klipper restarts. This will restart Klipper. Any active operations will be interrupted." ru="Изменение вступает в силу после перезапуска Klipper. Klipper будет перезапущен. Активные операции будут прерваны."/>
   <translation tag="The change was not applied: the current settings could not be saved for a revert." ru="Изменение не применено: не удалось сохранить текущие настройки для отката."/>
   <translation tag="The change was not applied: the printer still uses the old value" ru="Изменение не применено: принтер по-прежнему использует старое значение"/>
+  <translation tag="The change was not saved, and {} could not be put back. Its backup is kept in {}." ru="Изменение не сохранено, а {} не удалось восстановить. Резервная копия хранится в {}."/>
   <translation tag="The change was not saved. Your config was not changed." ru="Изменение не сохранено. Ваша конфигурация не изменена."/>
   <translation tag="The change was not saved. Your config was put back." ru="Изменение не сохранено. Ваша конфигурация восстановлена."/>
   <translation tag="The coach listens for a message the printer sends as each strip starts, and this printer&apos;s configuration does not load the module that sends it. Add this line to printer.cfg, restart Klipper, and try again: [respond]" ru="Помощник ждёт сообщение, которое принтер отправляет в начале каждой полоски, а конфигурация этого принтера не загружает модуль, который его отправляет. Добавьте эту строку в printer.cfg, перезапустите Klipper и попробуйте снова: [respond]"/>
