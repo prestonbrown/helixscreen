@@ -255,6 +255,39 @@ TEST_CASE_METHOD(LinkedLaneEditor, "a change confirmed for a spool that was swap
     leave();
 }
 
+TEST_CASE_METHOD(LinkedLaneEditor, "Clear takes out the spool it asked about, or none",
+                 "[ams_edit_overlay][live_save][clear_spool]") {
+    put_in_lane(0, 7, 15.0f); // all but gone: the archive box opens ticked
+    open(0);
+    access.click("btn_clear_spool");
+    settle();
+    REQUIRE(ModalStack::instance().top_dialog() != nullptr);
+    const bool swapped = GENERATE(true, false);
+    if (swapped) {
+        put_in_lane(0, 9, 850.0f);
+    }
+    helix::test::answer_top_modal("btn_primary");
+    settle();
+
+    std::vector<int> archived;
+    for (const auto& update : client.spoolman_mock().spool_updates) {
+        if (update.patch.value("archived", false)) {
+            archived.push_back(update.spool_id);
+        }
+    }
+    if (swapped) {
+        CHECK(backend->get_slot_info(0).spoolman_id == 9);
+        CHECK(archived.empty());
+        CHECK(access.save_state() == AmsEditOverlayViewTestAccess::kSaveFailed);
+        CHECK(access.working_info().spoolman_id == 9);
+    } else {
+        CHECK(backend->get_slot_info(0).spoolman_id == 0);
+        CHECK(archived == std::vector<int>{7});
+        CHECK(access.page() == AmsEditOverlay::kPageEmpty);
+    }
+    leave();
+}
+
 TEST_CASE_METHOD(LinkedLaneEditor, "the external spool's editor follows filament used from it",
                  "[ams_edit_overlay][live_save]") {
     SlotInfo external = backend->get_slot_info(0);

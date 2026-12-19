@@ -163,7 +163,7 @@ class AmsEditOverlayViewTestAccess {
     }
     /// Clear Lane, confirmed.
     void clear_lane() {
-        overlay_.handle_clear_spool();
+        overlay_.send_clear(overlay_.clear_from_form());
     }
     void call_add_new_spool() {
         overlay_.handle_add_new_spool();

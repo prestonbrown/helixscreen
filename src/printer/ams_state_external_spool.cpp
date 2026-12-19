@@ -195,6 +195,13 @@ void AmsState::restart_bypass_reads() {
         bypass_poll_.reset(lv_timer_create(
             [](lv_timer_t*) {
                 AmsState& self = AmsState::instance();
+                // An edit nothing answered ends here, also when no screen reads the spool.
+                if (!helix::ams::expire_pending(std::chrono::steady_clock::now(),
+                                                {helix::ams::kBypassLaneId})
+                         .empty()) {
+                    self.notify_external_spool_changed(
+                        self.get_external_spool_info().value_or(SlotInfo{}));
+                }
                 self.refresh_bypass_record();
                 // A handover waiting on the holder retries off the holder's
                 // own reads, which raise no event when nothing changed.

@@ -57,6 +57,8 @@ struct SpoolChange {
     SlotInfo base;   ///< what the form showed: `wanted` minus `base` is what the user changed
     SlotInfo wanted; ///< the form as confirmed
     SpoolOp op = SpoolOp::Edit;
+    /// A Clear's spool, archived in its tracker once the lane has let go of it.
+    LinkedSpool archive;
     /// The spool's own record, on a lane whose firmware identity contradicts it: the record is
     /// then edited from its own values, so the lane's never reach it.
     std::optional<SpoolInfo> contradicting_record;
@@ -83,8 +85,6 @@ struct SpoolSaveReport {
     bool dropped = false;
     /// Another change for this lane is still waiting to run.
     bool more_waiting = false;
-    /// The refusal has already been shown (a blocked clear says why itself).
-    bool already_told = false;
     bool other_spool = false;       ///< the lane holds another spool than the user saw
     bool declined = false;          ///< the user turned the save down at a question it asked
     bool details_held_back = false; ///< saved, but the More fields were not written
@@ -111,6 +111,15 @@ namespace spool_change {
 
 /// Whether @p a and @p b are one spool with, at most, a different amount left on it.
 [[nodiscard]] bool only_weight_differs(const SlotInfo& a, const SlotInfo& b);
+
+/// Whether @p a and @p b are the same filament in the same place, whatever is left of it: both
+/// hold something or neither does, and material, brand and color agree.
+[[nodiscard]] bool same_filament(const SlotInfo& a, const SlotInfo& b);
+
+/// Whether the place @p change was made for, which now reads @p now, still holds the spool the
+/// user saw. A link says so by itself. Without one the filament has to match, except for a
+/// spool going in, which replaces whatever is there.
+[[nodiscard]] bool still_holds(const SpoolChange& change, const SlotInfo& now);
 
 /// @p onto with every field the user edits (identity, color, temperatures, weights) that
 /// @p edited changed from @p base. Never the link.

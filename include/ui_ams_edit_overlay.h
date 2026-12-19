@@ -561,13 +561,11 @@ class AmsEditOverlay : public OverlayBase {
     helix::Subject clear_blocked_subject_{};     ///< 1 = the print draws from this lane
     helix::Subject clear_hint_subject_{};        ///< why Clear is greyed
     char clear_hint_buf_[160] = {0};
-    /// The session a Clear confirmation was opened for, while one is open.
-    std::optional<uint32_t> clear_session_;
+    /// The clear the open confirmation asks about, as the lane read when it opened.
+    std::optional<SpoolChange> pending_clear_;
     /// Where the spool the lane holds can be archived: 1 in Spoolman (the lane holds a
     /// Spoolman spool and Spoolman is there), 2 in the registry, 0 nowhere.
     [[nodiscard]] int lane_spool_archive_home() const;
-    /// Archive registry spool @p spool_id; a refusal says so in a toast.
-    void archive_registry_spool(int spool_id);
     helix::Subject clear_title_subject_{}; ///< "Clear Lane 3?" ("ams_edit_clear_title")
     char product_line_buf_[128] = {0};
     char material_line_buf_[128] = {0};
@@ -630,7 +628,6 @@ class AmsEditOverlay : public OverlayBase {
     [[nodiscard]] bool spoolman_set_up() const;
     /// File the staged spool going in: in Spoolman and the lane, or the lane alone.
     void save_new_spool(bool add_to_spoolman);
-    void archive_spool(int spool_id);
     /// Show a lane-setting pick as staged; Save writes it.
     void stage_lane_settings();
     void handle_add_new_spool();
@@ -920,8 +917,11 @@ class AmsEditOverlay : public OverlayBase {
     /// The summary's Add to Spoolman: files the lane's untracked spool in
     /// Spoolman as it stands and links the lane to it, keeping the editor.
     void handle_link_to_spoolman();
-    void handle_reset_to_tag();             ///< Reset every tag-stated field to the tag
-    bool handle_clear_spool();              ///< Take the spool off the slot and close
+    void handle_reset_to_tag(); ///< Reset every tag-stated field to the tag
+    /// Take the spool the form shows off its lane.
+    [[nodiscard]] SpoolChange clear_from_form() const;
+    void send_clear(SpoolChange change);
+    void show_cleared(const SpoolSaveReport& report);
     void handle_reapply_linked_spool();     ///< Write the linked spool's identity to the lane
     void handle_unlink_disagreeing_spool(); ///< Keep the lane's identity, drop the link
 

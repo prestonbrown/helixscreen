@@ -1784,38 +1784,39 @@ UnitLane unit_furthest_lane(const AmsBackend& backend, const AmsUnit& unit) {
     return lane;
 }
 
-bool clear_slot_spool(int slot) {
-    // This function is public and takes a raw slot index, so the bypass sentinel
-    // reaches it. The external spool is not one of the backend's lanes: it carries
-    // no number to name, apply_user_edit() refuses the index, and a printer with no
-    // filament system has one too, so it clears through its own store first.
+std::string clear_slot_refusal(int slot) {
+    const AmsBackend* backend = AmsState::instance().get_backend();
+    if (slot == kExternalSpoolSlot || !backend) {
+        return {};
+    }
+    // The menu greys its Clear button for this case, but a caller can hold a
+    // menu built before the print started, so the guard here is the authority:
+    // the lane a job is drawing from is the lane whose material and colour the
+    // print's own surfaces are displaying (prestonbrown/helixscreen#1661).
+    if (clear_spool_blocked_by_print(get_printer_state().print_state().get_print_lifecycle(),
+                                     backend->slot_is_actively_loaded(slot))) {
+        return clear_spool_blocked_hint(helix::lane_noun_for(*backend, slot), slot);
+    }
+    return backend->clear_spool_refusal(slot);
+}
+
+AmsError start_slot_clear(int slot, SlotClear& clear) {
+    clear.slot = slot;
+    // The external spool is not one of the backend's lanes: apply_user_edit()
+    // refuses its index, and a printer with no filament system has one too, so
+    // it clears through its own store.
     if (slot == kExternalSpoolSlot) {
         AmsState::instance().commit_external_spool_edit(SlotInfo{});
-        NOTIFY_INFO(lv_tr("External spool cleared"));
-        return true;
+        return AmsErrorHelper::success();
     }
-    auto* backend = helix::AmsState::instance().get_backend();
+    const AmsBackend* backend = AmsState::instance().get_backend();
     if (!backend) {
-        NOTIFY_WARNING(lv_tr("Multi-Filament System not available"));
-        return false;
+        return AmsError(AmsResult::NO_AMS_DETECTED, "no AMS backend",
+                        lv_tr("Multi-Filament System not available"));
     }
-    // The menu greys its Clear button for this case, but this function is
-    // public and its callers can hold a menu built before the print
-    // started, so the guard here is the authority: the lane a job is
-    // drawing from is the lane whose material and colour the print's own
-    // surfaces are displaying (prestonbrown/helixscreen#1661).
-    if (helix::ui::clear_spool_blocked_by_print(
-            get_printer_state().print_state().get_print_lifecycle(),
-            backend->slot_is_actively_loaded(slot))) {
-        NOTIFY_WARNING(
-            "{}", helix::ui::clear_spool_blocked_hint(helix::lane_noun_for(*backend, slot), slot));
-        return false;
-    }
-    // The menu greys Clear with this reason; a caller holding an older
-    // menu is refused here, quietly, since the reason is already shown.
-    if (const std::string refusal = backend->clear_spool_refusal(slot); !refusal.empty()) {
+    if (const std::string refusal = clear_slot_refusal(slot); !refusal.empty()) {
         spdlog::info("[AMS] Clear of slot {} refused: {}", slot, refusal);
-        return false;
+        return AmsError(AmsResult::WRONG_STATE, "clear refused", refusal, "", slot);
     }
 
     // Clear spool assignment: reset material/color/spool data, keep slot status.
@@ -1824,8 +1825,8 @@ bool clear_slot_spool(int slot) {
     // server-side is re-asserted into the UI on the next start. The
     // PRE-WIPE info is passed as `original` because the commit's unlink
     // arm keys off original.spoolman_id.
-    SlotInfo original = backend->get_slot_info(slot);
-    SlotInfo cleared = original;
+    clear.original = backend->get_slot_info(slot);
+    SlotInfo& cleared = clear.cleared = clear.original;
     cleared.material.clear();
     cleared.color_rgb = kAmsDefaultSlotColor;
     cleared.color_name.clear();
@@ -1841,29 +1842,50 @@ bool clear_slot_spool(int slot) {
     cleared.clear_spoolman_link();
     cleared.remaining_weight_g = -1;
     cleared.total_weight_g = -1;
-    auto error = AmsState::instance().commit_slot_edit(slot, original, cleared);
-    if (error.success() || error.partially_applied) {
-        helix::ui::offer_edit_follow_up(slot, original, cleared);
-        // The commit clears what an edit can state - and, unlinked, a
-        // colour pick, a typed weight or a colour name never engages as a
-        // clear, so the statement leaves the lane's standing user record
-        // holding them. Dropping that record whole is what makes the live
-        // lane read what a restart would show (prestonbrown/helixscreen#1661).
-        // A partial commit has already written HelixScreen's own layer and
-        // its message says so, so the record drops for it too.
-        // clear_slot_override() carries no server unlink and no ToolState
-        // clear, which is why it rides behind the commit, never instead
-        // of it. Backends whose firmware keeps its own per-slot profile
-        // clear that here too.
-        backend->clear_slot_override(slot);
+    return AmsState::instance().commit_slot_edit(slot, clear.original, cleared);
+}
+
+void finish_slot_clear(const SlotClear& clear) {
+    if (clear.slot == kExternalSpoolSlot) {
+        NOTIFY_INFO(lv_tr("External spool cleared"));
+        return;
     }
-    if (error.success()) {
-        NOTIFY_INFO(lv_tr("{} spool cleared"),
-                    helix::ui::active_tool_lane_label(helix::lane_noun_for(*backend, slot), slot));
-    } else {
+    AmsBackend* backend = AmsState::instance().get_backend();
+    if (!backend) {
+        return;
+    }
+    helix::ui::offer_edit_follow_up(clear.slot, clear.original, clear.cleared);
+    // The commit clears what an edit can state - and, unlinked, a
+    // colour pick, a typed weight or a colour name never engages as a
+    // clear, so the statement leaves the lane's standing user record
+    // holding them. Dropping that record whole is what makes the live
+    // lane read what a restart would show (prestonbrown/helixscreen#1661).
+    // A partial commit has already written HelixScreen's own layer and
+    // its message says so, so the record drops for it too.
+    // clear_slot_override() carries no server unlink and no ToolState
+    // clear, which is why it rides behind the commit, never instead
+    // of it. Backends whose firmware keeps its own per-slot profile
+    // clear that here too.
+    backend->clear_slot_override(clear.slot);
+    NOTIFY_INFO(lv_tr("{} spool cleared"),
+                active_tool_lane_label(helix::lane_noun_for(*backend, clear.slot), clear.slot));
+}
+
+bool clear_slot_spool(int slot) {
+    if (const std::string refusal = clear_slot_refusal(slot); !refusal.empty()) {
+        NOTIFY_WARNING("{}", refusal);
+        return false;
+    }
+    SlotClear clear;
+    const AmsError error = start_slot_clear(slot, clear);
+    const bool cleared = error.success() || error.partially_applied;
+    if (cleared) {
+        finish_slot_clear(clear);
+    }
+    if (!error.success()) {
         notify_ams_error(error, lv_tr("Clear failed"));
     }
-    return error.success() || error.partially_applied;
+    return cleared;
 }
 
 bool ams_dispatch_backend_action(AmsContextMenu::MenuAction action, int slot, lv_obj_t* path_canvas,

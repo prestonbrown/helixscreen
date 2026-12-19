@@ -68,9 +68,9 @@ class AmsEditOverlayTestAccess {
         see_lane();
         overlay_.handle_link_to_spoolman();
     }
-    bool call_handle_clear_spool() {
+    void clear_lane() {
         see_lane();
-        return overlay_.handle_clear_spool();
+        overlay_.send_clear(overlay_.clear_from_form());
     }
     void set_target(AmsEditOverlay::SpoolTarget target) {
         overlay_.target_ = std::move(target);
@@ -1103,7 +1103,7 @@ TEST_CASE_METHOD(OverlayCommitFixture, "Clear never reaches the backend from a d
     access.set_original_info(place);
     access.set_working_info(place);
     access.set_slot_index(AmsEditOverlay::kSpoolTargetSlot);
-    CHECK_FALSE(access.call_handle_clear_spool());
+    access.clear_lane();
     UpdateQueue::instance().drain();
     CHECK(toasts.shown.empty());
     // No lane edit was attempted under the target's slot number.

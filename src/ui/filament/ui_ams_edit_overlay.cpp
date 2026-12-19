@@ -356,6 +356,7 @@ bool AmsEditOverlay::show_for_slot(lv_obj_t* parent, int slot_index, const SlotI
     api_ = api;
     completion_callback_ = std::move(on_complete);
     completion_fired_ = false;
+    pending_clear_.reset();
     // The previous session's lane stops being followed before this one opens.
     lane_observer_.reset();
     start_lane_session(initial_info);
@@ -1540,6 +1541,9 @@ void AmsEditOverlay::show_clear_confirm() {
     lv_subject_set_string(&clear_title_subject_, clear_title_buf_);
     // Pre-checked when the spool ran out (the lane reads empty while still
     // linked) or Spoolman says it is all but gone.
+    // The change is built now, from the lane the question describes: another spool going in
+    // behind the question is never the one cleared or archived.
+    pending_clear_ = clear_from_form();
     const int archive_home = lane_spool_archive_home();
     const bool can_archive = archive_home != 0;
     lv_subject_set_int(&clear_can_archive_subject_, archive_home);
@@ -1548,8 +1552,6 @@ void AmsEditOverlay::show_clear_confirm() {
                         (original_info_.remaining_weight_g >= 0 &&
                          original_info_.remaining_weight_g < spool_assign::kArchiveBelowGrams));
     lv_subject_set_int(&clear_archive_subject_, nearly_empty ? 1 : 0);
-    // The confirmation belongs to this session of this lane.
-    clear_session_ = session_;
     if (!Modal::show_owned(std::make_unique<ClearLaneModal>(), lv_screen_active())) {
         spdlog::error("[AmsEditOverlay] Failed to show ams_clear_lane_modal");
     }
@@ -1564,40 +1566,15 @@ void AmsEditOverlay::handle_clear_confirm() {
     handle_clear_cancel();
     // A confirmation left open while the editor closed or moved to another
     // lane answers nothing.
-    if (clear_session_ != session_ || completion_fired_) {
+    std::optional<SpoolChange> change = std::exchange(pending_clear_, std::nullopt);
+    if (!change || completion_fired_ || change->slot_index != slot_index_) {
         spdlog::info("[AmsEditOverlay] Clear confirmation outlived its session; ignored");
         return;
     }
-    clear_session_.reset();
-    // Archived only from the box the user saw, and only once the lane let go.
-    const int archive_home =
-        lv_subject_get_int(&clear_archive_subject_) == 1 ? lane_spool_archive_home() : 0;
-    const helix::LinkedSpool held = spool_link_of(original_info_);
-    if (!handle_clear_spool()) {
-        return;
+    if (lv_subject_get_int(&clear_archive_subject_) == 1) {
+        change->archive = spool_link_of(change->base);
     }
-    if (archive_home == 1) {
-        archive_spool(held.spoolman_id);
-    } else if (archive_home == 2) {
-#if !defined(HELIX_PLATFORM_ESP32)
-        archive_registry_spool(held.local_spool_id);
-#endif
-    }
-}
-
-void AmsEditOverlay::archive_spool(int spool_id) {
-    spdlog::info("[AmsEditOverlay] Archiving Spoolman spool {}", spool_id);
-    nlohmann::json patch;
-    patch["archived"] = true;
-    api_->spoolman().update_spoolman_spool(
-        spool_id, patch, [] {},
-        [spool_id](const MoonrakerError& err) {
-            spdlog::error("[AmsEditOverlay] Archiving spool {} failed: {}", spool_id, err.message);
-            helix::ui::queue_update("AmsEditOverlay::archive_failed", [] {
-                ToastManager::instance().show(
-                    ToastSeverity::WARNING, lv_tr("Couldn't archive the spool in Spoolman"), 3000);
-            });
-        });
+    send_clear(std::move(*change));
 }
 
 void AmsEditOverlay::handle_different_spool() {
@@ -4016,33 +3993,40 @@ void AmsEditOverlay::close_editor(bool saved) {
 
 // Event Handlers
 
-bool AmsEditOverlay::handle_clear_spool() {
-    // A target is no lane: its owner clears it, never the backend.
-    if (save_running() || slot_index_ == kSpoolTargetSlot) {
-        return false;
-    }
-    // The lane menus' Clear, so a slot clears the same way from either place. It
-    // needs no Spoolman: the slot's record is ours.
-    spdlog::info("[AmsEditOverlay] Clear spool for slot {}", slot_index_);
+SpoolChange AmsEditOverlay::clear_from_form() const {
     SpoolChange change = change_from_form(SpoolOp::Clear);
     change.picked_colors.clear();
-    bool cleared = false;
-    // Nothing is running for this lane, so a clear is over before submit() returns.
-    change.on_settled = [this, &cleared](const SpoolSaveReport& report) {
-        cleared = report.saved;
-        lane_baseline_ = report.lane;
-        if (!report.saved && !report.already_told) {
-            show_lane(report.lane);
-            show_save_problem(report.message);
+    return change;
+}
+
+void AmsEditOverlay::send_clear(SpoolChange change) {
+    // A target is no lane: its owner clears it, never the backend.
+    if (change.slot_index == kSpoolTargetSlot) {
+        return;
+    }
+    spdlog::info("[AmsEditOverlay] Clear spool for slot {}", change.slot_index);
+    set_save_state(kSaveWaiting);
+    change.on_settled = [this, token = object_lifetime_.token(),
+                         session = session_](const SpoolSaveReport& report) {
+        if (!token || session != session_ || completion_fired_) {
+            return false;
         }
+        show_cleared(report);
         return true;
     };
     SpoolSaveQueue::instance().submit(std::move(change));
-    if (!cleared) {
-        return false;
+}
+
+void AmsEditOverlay::show_cleared(const SpoolSaveReport& report) {
+    set_save_state(kSaveIdle);
+    lane_baseline_ = report.lane;
+    if (!report.saved) {
+        show_lane(report.lane);
+        show_save_problem(report.message);
+        return;
     }
     // The lane opens on its empty page, remembering the spool that came out.
-    last_held_ = original_info_;
+    last_held_ = report.base;
     SlotInfo empty;
     empty.slot_index = original_info_.slot_index;
     empty.global_index = original_info_.global_index;
@@ -4061,7 +4045,6 @@ bool AmsEditOverlay::handle_clear_spool() {
     update_ui();
     update_empty_page();
     set_page(kPageEmpty);
-    return true;
 }
 
 int AmsEditOverlay::lane_spool_archive_home() const {
@@ -4076,25 +4059,6 @@ int AmsEditOverlay::lane_spool_archive_home() const {
 #endif
     return 0;
 }
-
-#if !defined(HELIX_PLATFORM_ESP32)
-void AmsEditOverlay::archive_registry_spool(int spool_id) {
-    const std::shared_ptr<helix::ISpoolSource> source = registry_picker_source();
-    if (source == nullptr) {
-        return;
-    }
-    spdlog::info("[AmsEditOverlay] Archiving registry spool {}", spool_id);
-    source->archive(
-        spool_id, [] {},
-        [](const std::string& message) {
-            spdlog::error("[AmsEditOverlay] Archiving the registry spool failed: {}", message);
-            helix::ui::queue_update("AmsEditOverlay::archive_failed", [] {
-                ToastManager::instance().show(ToastSeverity::WARNING,
-                                              lv_tr("Couldn't archive the spool"), 3000);
-            });
-        });
-}
-#endif
 
 void AmsEditOverlay::handle_reapply_linked_spool() {
     if (save_running() || !lane_contradicts_linked_spool()) {
@@ -4645,7 +4609,7 @@ bool AmsEditOverlay::show_outcome(const AfterSave& after, const SpoolSaveReport&
             reload_form();
         }
         set_save_state(kSaveIdle);
-        if (report.already_told || (report.declined && !report.details_saved)) {
+        if (report.declined && !report.details_saved) {
             return true;
         }
         if (after.failure_as_toast) {

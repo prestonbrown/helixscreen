@@ -36,7 +36,7 @@ class SpoolSaveQueue {
     /// Run @p change now, or after the ones already waiting for its lane.
     void submit(SpoolChange change);
 
-    /// A change for @p slot_index is running or waiting.
+    /// A change for @p slot_index is running or waiting, or its spool is moving away.
     [[nodiscard]] bool busy(int slot_index) const;
 
     /// The printer is going away: settle everything as not saved. The messages wait for
@@ -50,6 +50,9 @@ class SpoolSaveQueue {
     struct Lane {
         std::deque<SpoolChange> waiting;
         std::shared_ptr<Run> run; ///< the change under way
+        /// Its spool is moving to another place, whose change clears this lane: its own
+        /// changes wait.
+        bool gives_spool = false;
     };
 
     void start_next(int slot_index);
@@ -65,14 +68,18 @@ class SpoolSaveQueue {
     void create_registry_record(const std::shared_ptr<Run>& run);
 #endif
     void clear_lane(const std::shared_ptr<Run>& run);
+    /// The last steps: the lane still as seen, a spool another lane holds on its way over,
+    /// then put_in_lane().
     void write_lane(const std::shared_ptr<Run>& run);
-    /// A spool another lane holds moves: note that lane, and clear it now only where the
-    /// firmware refuses one spool on two lanes. False, with @p run settled, when the spool
-    /// cannot leave it.
+    void put_in_lane(const std::shared_ptr<Run>& run);
+    /// A spool another lane holds moves: note that lane and hold its changes. False when the
+    /// spool cannot leave it (@p run is settled), and where the firmware refuses one spool on
+    /// two lanes: that lane is cleared first, and put_in_lane() follows its echo.
     bool start_move(const std::shared_ptr<Run>& run);
     /// The lane holds the spool: clear the one it came from.
     void finish_move(const std::shared_ptr<Run>& run);
-    /// The lane did not take the spool: the one it came from has it again, then @p message.
+    /// The lane did not take the spool: one that was cleared for it has it again, unless it
+    /// holds something else by now. Then @p message.
     void undo_move(const std::shared_ptr<Run>& run, const std::string& message);
     /// A reply for @p run, run on the main thread unless the queue was abandoned meanwhile.
     template <typename F> auto reply(const char* tag, F fn);
