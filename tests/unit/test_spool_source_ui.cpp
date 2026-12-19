@@ -411,7 +411,8 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "Spool panel: a registry row's menu offers only what the registry does",
                  "[spool_source][panel][context_menu]") {
     RegistryPrinter printer;
-    SpoolmanPanel panel;
+    // A row's click is routed to the global panel.
+    SpoolmanPanel& panel = get_global_spoolman_panel();
     panel.init_subjects();
     panel.register_callbacks();
     REQUIRE(panel.create(test_screen()) != nullptr);

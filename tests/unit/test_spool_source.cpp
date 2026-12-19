@@ -4,6 +4,7 @@
 // against the contract's producer (LanetagMockProducer, which the contract vectors pin).
 
 #include "../test_helpers/golden_json.h"
+#include "core/update_queue.h"
 #include "mock/lanetag_mock_producer.h"
 #include "spool_source.h"
 #include "spool_source_registry.h"
@@ -534,6 +535,7 @@ TEST_CASE("Spool source: a call answered after the printer switched does nothing
         [&](const std::string& m) { refusal = m; });
     CHECK_FALSE(refusal.empty());
     CHECK(answered == 0);
+    helix::ui::UpdateQueue::instance().drain();
 }
 
 TEST_CASE("Spool source: only the registry makes a spool from its fields", "[spool_source]") {
