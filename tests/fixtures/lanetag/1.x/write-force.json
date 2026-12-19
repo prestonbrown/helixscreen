@@ -1,0 +1,65 @@
+{
+  "contract": "1.0",
+  "case": "force must be a bool: anything else is refused and starts no write; true is shown in the write status",
+  "status": {
+    "lanetag_klipper": {
+      "contract": "1.0",
+      "pending": false,
+      "state": "connected",
+      "write": null
+    }
+  },
+  "calls": [
+    {
+      "method": "printer.lanetag_klipper.write",
+      "params": {
+        "material": "PLA",
+        "force": "yes"
+      },
+      "error": true
+    },
+    {
+      "advance": 0,
+      "status": {
+        "lanetag_klipper": {
+          "write": null
+        }
+      }
+    },
+    {
+      "method": "printer.lanetag_klipper.write",
+      "params": {
+        "material": "PLA"
+      },
+      "result": {
+        "write": {
+          "state": "waiting",
+          "force": false
+        }
+      }
+    },
+    {
+      "method": "printer.lanetag_klipper.write",
+      "params": {
+        "material": "PLA",
+        "force": true
+      },
+      "result": {
+        "write": {
+          "state": "waiting",
+          "force": true,
+          "slot": null
+        }
+      }
+    }
+  ],
+  "after": {
+    "lanetag_klipper": {
+      "write": {
+        "state": "waiting",
+        "force": true
+      }
+    }
+  },
+  "lane_data_written": false
+}

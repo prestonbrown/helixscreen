@@ -112,24 +112,53 @@ PrinterDiscovery discovery_with(std::vector<std::string> objects) {
     return hw;
 }
 
-/// Whether every key of @p want's lanetag_klipper object has that value in @p have.
-bool holds(const json& have, const json& want) {
-    const auto it = want.find(kObject);
-    if (it == want.end()) {
-        return true;
+/// Whether @p have holds everything @p want states: an object recursively by key (a key
+/// that wants null may be absent), anything else equal.
+bool partial_match(const json& have, const json& want) {
+    if (!want.is_object() || !have.is_object()) {
+        return have == want;
     }
-    for (auto kv = it->begin(); kv != it->end(); ++kv) {
-        if (!have.contains(kv.key()) || have[kv.key()] != kv.value()) {
+    for (auto kv = want.begin(); kv != want.end(); ++kv) {
+        const auto it = have.find(kv.key());
+        if (it == have.end()) {
+            if (!kv.value().is_null()) {
+                return false;
+            }
+            continue;
+        }
+        if (!partial_match(*it, kv.value())) {
             return false;
         }
     }
     return true;
 }
 
-/// Whether every key of @p want has that value in @p have.
-bool has_all(const json& have, const json& want) {
+/// Whether the producer's status holds every key of @p want's lanetag_klipper object.
+bool holds(const json& have, const json& want) {
+    const auto it = want.find(kObject);
+    return it == want.end() || partial_match(have, *it);
+}
+
+/// Whether the registry keys a vector's `registry_after` lists hold: a record by the fields
+/// it names, and a top-level key or a `lanes` entry that wants null is gone.
+bool registry_holds(const json& have, const json& want) {
     for (auto kv = want.begin(); kv != want.end(); ++kv) {
-        if (!have.contains(kv.key()) || have[kv.key()] != kv.value()) {
+        const auto it = have.find(kv.key());
+        if (kv.value().is_null()) {
+            if (it != have.end()) {
+                return false;
+            }
+        } else if (it == have.end()) {
+            return false;
+        } else if (kv.key() == "lanes") {
+            for (auto lane = kv.value().begin(); lane != kv.value().end(); ++lane) {
+                const auto held = it->find(lane.key());
+                const bool want_gone = lane.value().is_null();
+                if (want_gone ? held != it->end() : (held == it->end() || *held != lane.value())) {
+                    return false;
+                }
+            }
+        } else if (!partial_match(*it, kv.value())) {
             return false;
         }
     }
@@ -153,7 +182,7 @@ st::Scan scan_of(json last) {
 TEST_CASE("Spool tags: every contract vector's status frames read as the vector states them",
           "[spool_tags]") {
     const auto vectors = contract_vectors();
-    REQUIRE(vectors.size() >= 13);
+    REQUIRE(vectors.size() >= 29);
     helix::test::SampleChecks samples;
     std::size_t checks = 0;
     for (const auto& v : vectors) {
@@ -373,9 +402,18 @@ TEST_CASE("Spool tags: the mock producer answers every contract vector as laneta
           "[spool_tags]") {
     helix::test::SampleChecks samples;
     std::size_t checks = 0;
+    std::size_t registry_cases = 0;
     for (const auto& v : contract_vectors()) {
         helix::mock::LanetagMockProducer producer;
         producer.seed(v.body["status"][kObject]);
+        const bool registry_case = v.body.contains("registry_before");
+        if (registry_case) {
+            producer.seed_registry(v.body["registry_before"]);
+            ++registry_cases;
+        }
+        if (v.body.contains("scan") && !v.body["scan"].is_null()) {
+            producer.scan(v.body["scan"]);
+        }
         for (const auto& call : v.body["calls"]) {
             if (call.contains("advance")) {
                 producer.advance(call["advance"].get<double>());
@@ -387,11 +425,15 @@ TEST_CASE("Spool tags: the mock producer answers every contract vector as laneta
                 continue;
             }
             const std::string method = call["method"].get<std::string>();
+            const json before = producer.registry();
             const auto reply = producer.call(method.substr(method.rfind('.') + 1), call["params"]);
             if (call.contains("error")) {
                 SAMPLE_CHECK(samples, !reply.ok, v.name + " refuses " + call["params"].dump());
+                SAMPLE_CHECK(samples, producer.registry() == before,
+                             v.name + " leaves the registry alone for " + call["params"].dump());
+                ++checks;
             } else {
-                SAMPLE_CHECK(samples, (reply.ok && has_all(reply.result, call["result"])),
+                SAMPLE_CHECK(samples, (reply.ok && partial_match(reply.result, call["result"])),
                              v.name + " " + call["params"].dump() + " -> " + reply.result.dump());
             }
             ++checks;
@@ -401,6 +443,12 @@ TEST_CASE("Spool tags: the mock producer answers every contract vector as laneta
                      producer.lane_data_written() == v.body["lane_data_written"].get<bool>(),
                      v.name + " lane_data");
         checks += 2;
+        if (registry_case) {
+            SAMPLE_CHECK(samples, registry_holds(producer.registry(), v.body["registry_after"]),
+                         v.name + " registry after: " + producer.registry().dump());
+            ++checks;
+        }
     }
+    CHECK(registry_cases >= 12);
     samples.done(checks);
 }

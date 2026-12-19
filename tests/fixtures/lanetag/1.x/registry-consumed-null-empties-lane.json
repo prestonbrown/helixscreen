@@ -1,0 +1,110 @@
+{
+  "contract": "1.1",
+  "case": "A tag put into a lane without a spool takes the old spool out of that lane",
+  "status": {
+    "lanetag_klipper": {
+      "contract": "1.1",
+      "pending": true,
+      "screen": "helixscreen-native",
+      "registry": "active",
+      "registry_revision": 7
+    }
+  },
+  "scan": {
+    "uid": "04A1B2C3D4E5F6",
+    "format": "openspool",
+    "title": "Snapmaker PLA",
+    "material": "PLA",
+    "color": "080A0D",
+    "spool_id": null,
+    "spool_ref": null,
+    "filament": {
+      "brand": "Snapmaker",
+      "material": "PLA",
+      "color": "080A0D",
+      "diameter": 1.75,
+      "weight": 500
+    }
+  },
+  "registry_before": {
+    "meta": {
+      "format": "1.0",
+      "owner": "lanetag-klipper",
+      "next_id": 4,
+      "revision": 7
+    },
+    "lanes": {
+      "lane1": "3"
+    },
+    "spool_3": {
+      "id": "3",
+      "registered": "2026-12-18T20:00:00Z",
+      "first_used": null,
+      "last_used": null,
+      "initial_weight": 1000,
+      "spool_weight": null,
+      "used_weight": 100,
+      "location": null,
+      "lot_nr": null,
+      "comment": null,
+      "archived": false,
+      "tags": [],
+      "last_lane": "lane1",
+      "exported": null,
+      "updated": "2026-12-18T20:00:00Z",
+      "filament": {
+        "name": "PLA Basic",
+        "material": "PLA",
+        "density": 1.24,
+        "diameter": 1.75,
+        "weight": 1000,
+        "spool_weight": null,
+        "color_hex": "1E88E5",
+        "multi_color_hexes": null,
+        "multi_color_direction": null,
+        "settings_extruder_temp": null,
+        "settings_bed_temp": null,
+        "orca_filament_id": null,
+        "vendor": {
+          "name": "Example",
+          "empty_spool_weight": null
+        }
+      }
+    }
+  },
+  "calls": [
+    {
+      "method": "printer.lanetag_klipper.consumed",
+      "params": {
+        "lane": "lane1",
+        "uid": "04A1B2C3D4E5F6",
+        "spool": null
+      },
+      "result": {
+        "uid": "04A1B2C3D4E5F6",
+        "bind": false,
+        "spool_ref": null
+      }
+    }
+  ],
+  "after": {
+    "lanetag_klipper": {
+      "pending": false,
+      "registry": "active"
+    }
+  },
+  "registry_after": {
+    "meta": {
+      "next_id": 4
+    },
+    "lanes": {
+      "lane1": null
+    },
+    "spool_3": {
+      "last_lane": "lane1",
+      "tags": []
+    },
+    "spool_4": null
+  },
+  "lane_data_written": false
+}
