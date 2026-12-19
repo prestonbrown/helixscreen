@@ -52,6 +52,11 @@ std::string clear_refusal(int slot) {
     return slot >= 0 && backend ? backend->clear_spool_refusal(slot) : std::string();
 }
 
+/// @p slot as the editor and the clear toast name it.
+std::string lane_name(const AmsBackend& backend, int slot) {
+    return active_tool_lane_label(helix::lane_noun_for(backend, slot), slot);
+}
+
 /// Why the spool in @p slot cannot leave it now, "" when it can: a print draws from the lane,
 /// or the filament system refuses the clear.
 std::string move_refusal(const AmsBackend& backend, int slot) {
@@ -520,7 +525,7 @@ void SpoolSaveQueue::finish_move(const std::shared_ptr<Run>& run) {
             run->report.message =
                 fmt::format(fmt::runtime(lv_tr("Saved, but {} could not be cleared and still "
                                                "shows this spool.")),
-                            helix::ui::backend_lane_label(*backend, run->from));
+                            lane_name(*backend, run->from));
         }
         // Clearing the old lane forgets what is known of the spool, which the new one shows.
         SpoolmanManager::refresh_spool(spool_link_of(run->from_held).spoolman_id);
@@ -543,8 +548,8 @@ void SpoolSaveQueue::undo_move(const std::shared_ptr<Run>& run, const std::strin
             AmsState::instance().commit_slot_edit(from, now, held);
         },
         reply("SpoolSaveQueue::spool_put_back",
-              [this, run, message, lane = helix::ui::backend_lane_label(*backend, from)](
-                  PendingOutcome outcome, const std::string&) {
+              [this, run, message, lane = lane_name(*backend, from)](PendingOutcome outcome,
+                                                                     const std::string&) {
                   fail(run, outcome == PendingOutcome::Echoed
                                 ? message
                                 : message + " " +
