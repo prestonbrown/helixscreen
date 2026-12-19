@@ -1313,7 +1313,8 @@ class HelixAnalysis(file_queue.FileTracker):
             # Switched off: the queue drops; the next request while on backfills.
             self._stale = True
             return False
-        if self._resume is not None:
+        # wait() can return after a print has cleared the event again.
+        while self._resume is not None and not self._resume.is_set():
             await self._resume.wait()
         return True
 
