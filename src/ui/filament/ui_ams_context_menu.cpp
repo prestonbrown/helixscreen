@@ -999,23 +999,7 @@ void open_slot_editor(lv_obj_t* parent_screen, IMoonrakerAPI* api, int slot_inde
     get_ams_edit_overlay().show_for_slot(
         parent_screen, slot_index, backend->get_slot_info(slot_index), api,
         [](const AmsEditOverlay::EditResult& result) {
-            if (!result.saved || result.slot_index < 0) {
-                return;
-            }
-            AmsBackend* backend = AmsState::instance().get_backend();
-            if (!backend) {
-                return;
-            }
-            // Capture the pre-edit slot BEFORE the commit: its unlink arm (clear the
-            // server active spool) needs the old link.
-            SlotInfo original = backend->get_slot_info(result.slot_index);
-            AmsError err = AmsState::instance().commit_slot_edit(
-                result.slot_index, original, result.slot_info, SlotEditOrigin::User);
-            // The editor reports the outcome inline: it closes once the lane
-            // holds the edit and stays open saying why when it does not.
-            if (err.success() || err.partially_applied) {
-                offer_edit_follow_up(result.slot_index, original, result.slot_info);
-            }
+            AmsEditOverlay::commit_result_to_lane(result);
         },
         open_on_picker);
 }

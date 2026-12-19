@@ -7,6 +7,7 @@
 #include "ui_ams_detail.h"
 #include "ui_ams_device_operations_overlay.h"
 #include "ui_ams_edit_filament_panel.h"
+#include "ui_ams_edit_follow_up.h"
 #include "ui_ams_lane_settings.h"
 #include "ui_button.h"
 #include "ui_callback_helpers.h"
@@ -3344,6 +3345,25 @@ void AmsEditOverlay::set_draft_colors(const std::vector<uint32_t>& picked) {
     }
     selected_seg_ = std::clamp(selected_seg_, 0, shown_colors() - 1);
     update_summary();
+}
+
+void AmsEditOverlay::commit_result_to_lane(const EditResult& result) {
+    if (!result.saved || result.slot_index < 0) {
+        return;
+    }
+    AmsBackend* backend = AmsState::instance().get_backend();
+    if (!backend) {
+        return;
+    }
+    // The lane as it is before the commit: its unlink arm (clear the server's active
+    // spool) needs the old link.
+    const SlotInfo original = backend->get_slot_info(result.slot_index);
+    const AmsError err = AmsState::instance().commit_slot_edit(
+        result.slot_index, original, result.slot_info, SlotEditOrigin::User);
+    // The editor reports the outcome inline.
+    if (err.success() || err.partially_applied) {
+        offer_edit_follow_up(result.slot_index, original, result.slot_info);
+    }
 }
 
 void AmsEditOverlay::restore_color_draft() {

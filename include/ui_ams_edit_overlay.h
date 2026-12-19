@@ -95,6 +95,10 @@ class AmsEditOverlay : public OverlayBase {
 
     using CompletionCallback = std::function<void(const EditResult& result)>;
 
+    /// The consumer every lane editor opened on a lane uses: writes the result to the lane
+    /// it names, which is not the lane the editor opened on once the strip moved it.
+    static void commit_result_to_lane(const EditResult& result);
+
     /// The slot index of a spool no lane holds, such as a dryer place (show_for_target()).
     static constexpr int kSpoolTargetSlot = -3;
 

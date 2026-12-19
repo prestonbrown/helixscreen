@@ -4720,6 +4720,43 @@ TEST_CASE_METHOD(SaveAckFixture,
     close_editor_overlay();
 }
 
+TEST_CASE_METHOD(SaveAckFixture, "a color confirmed after a strip switch lands on the lane shown",
+                 "[ams_edit_overlay][save_ack][lane_strip]") {
+    AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());
+    // The editor as Home's Active Spool opens it: on the loaded lane, with the shared consumer.
+    REQUIRE(get_ams_edit_overlay().show_for_slot(
+        test_screen(), 1, backend->get_slot_info(1), &api,
+        [](const AmsEditOverlay::EditResult& r) { AmsEditOverlay::commit_result_to_lane(r); }));
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    settle();
+    const uint32_t lane1_before = backend->get_slot_info(1).color_rgb;
+    const uint32_t lane0_before = backend->get_slot_info(0).color_rgb;
+    const uint32_t picked = helix::color_palette(helix::ColorPalette::Filament)[31];
+    REQUIRE(picked != lane1_before);
+    REQUIRE(picked != lane0_before);
+
+    // Tap lane 1's chip in the strip.
+    lv_obj_t* strip = access.widget("lane_strip");
+    REQUIRE(strip != nullptr);
+    lv_obj_send_event(lv_obj_get_child(strip, 0), LV_EVENT_CLICKED, nullptr);
+    settle();
+    REQUIRE(access.subject_int("ams_edit_lane_selected") == 0);
+
+    access.call_open_color_page();
+    settle();
+    auto& page = helix::ui::get_color_picker_page();
+    REQUIRE(page.view().attached());
+    page.view().pick_cell(31);
+    page.confirm();
+    settle();
+    process_lvgl(400);
+    settle();
+    CHECK(backend->get_slot_info(0).color_rgb == picked);
+    CHECK(backend->get_slot_info(1).color_rgb == lane1_before);
+    close_editor_overlay();
+}
+
 TEST_CASE_METHOD(EditorFixture, "a lane nobody described reads Not set, not Generic PLA",
                  "[ams_edit_overlay][lane_strip]") {
     AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());
@@ -5861,7 +5898,7 @@ TEST_CASE_METHOD(OverlayConsumerCommitFixture,
     lv_obj_t* list = access.widget("picker_spool_list");
     REQUIRE(unusable_spool_ids(list, access.listed_ids()).empty());
 
-    SlotInfo lane3 = backend->get_slot_info(3);
+    SlotInfo lane3 = backend->get_slot_info(0);
     lane3.spoolman_id = 22;
     REQUIRE(helix::test::apply_edit(*backend, 3, lane3).success());
     access.call_apply_color(0x1A1A2E);

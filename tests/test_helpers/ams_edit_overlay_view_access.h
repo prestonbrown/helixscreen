@@ -570,12 +570,6 @@ struct OverlayConsumerCommitFixture : EditorFixture {
     /// AmsOverviewPanel): capture the pre-edit slot BEFORE the commit — its
     /// unlink arm (clear the server active spool) needs the old link.
     void commit_like_consumer(const AmsEditOverlay::EditResult& r) {
-        if (!r.saved || r.slot_index < 0)
-            return;
-        AmsBackend* commit_backend = AmsState::instance().get_backend();
-        REQUIRE(commit_backend);
-        SlotInfo original = commit_backend->get_slot_info(r.slot_index);
-        AmsError err = AmsState::instance().commit_slot_edit(r.slot_index, original, r.slot_info);
-        REQUIRE(err.success());
+        AmsEditOverlay::commit_result_to_lane(r);
     }
 };
