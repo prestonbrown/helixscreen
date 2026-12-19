@@ -1907,7 +1907,7 @@ place (`rebuild_option_lists()`):
   (`FilamentCatalogPickerModal::set_seed_vendor()` with
   `FilamentCatalogSelector::favorites_vendor()`), and a pick there applies as any catalog
   pick does (`apply_catalog_pick()`). A value the catalog lacks stays in the list,
-  selected, so an untouched open and Save round-trips it.
+  selected, so an untouched open rewrites nothing.
 - **Product**, under a named brand: that brand's catalog lines the firmware accepts, then
   "Other…". A product carries its own material and type, so a product pick sets both.
   Firmware that names a product without a catalog id (the CFS fork's `NAME`) opens on the
@@ -1946,7 +1946,7 @@ the editor was built. The color row and the color page it opens are described un
 **Color and the color page.** A recent or palette chip stages its color in the editor's draft
 at once. Tapping the selected dot or the rainbow tile pushes the color page (`ColorPickerPage`,
 `COLOR_SWATCHES.md` § "The color picker"), which edits the same draft live: Back keeps it and
-only Save commits it, adding every color to the filament recents in one write
+the lane takes it when the page confirms, adding every color to the filament recents in one write
 (`ColorRecents::remember_all()`) once the lane holds the save. The spool card shows the draft.
 
 **Multi-color.** A lane can keep several colors where `multi_color_capable()` holds:
@@ -1969,7 +1969,7 @@ keeps its later colors; only the first four show as dots. Where the lane cannot 
 colors, a multi-color spool shows its first color as one dot, the spool drawing shows its
 colors, and a pick replaces them.
 
-Save writes `SlotInfo::multi_color_hexes` and `SlotInfo::color_mode` (`"gradient"` or
+A confirm writes `SlotInfo::multi_color_hexes` and `SlotInfo::color_mode` (`"gradient"` or
 `"coaxial"`, empty for one color; `include/filament_color_mode.h`), which the lane record carries
 as `colors` and `color_mode` (`FILAMENT_SLOT_METADATA.md`, `docs/specs/filament_slots.md` §3). On
 a linked spool `SpoolmanSlotSaver` (`src/spoolman/spoolman_slot_saver.cpp`) finds or creates the
@@ -1995,7 +1995,7 @@ and 480x272) the grid is hidden and one row of up to four favorite tiles shows i
 only while there are favorites (`favorite_spools`, on `ams_edit_has_favorites`). That row
 shows before the color row is measured, so the swatches give up a row for it. The page
 also shows, where Spoolman is set up, the **Add to Spoolman** checkbox (checked by
-default), which decides whether the summary's Save files the new spool in Spoolman
+default), which decides whether the summary's **Assign Spool** button files the new spool in Spoolman
 (`CreateAndRebind`) or assigns it to the lane alone (`handle_assign_local()`, which also
 drops any link the lane had). On a linked lane the **Spoolman Details** row ("Price,
 location, lot, notes") opens page 5.
@@ -2014,14 +2014,15 @@ backend with no list offers the whole catalog.
 #### Held edits
 
 The Filament and Spoolman Details pages edit a draft, not the lane: the selection
-(`sel_`), the draft colors and the detail fields stay staged until the summary's
-**Save**. Back from Filament or Lane Settings returns to the summary, and Back from
-Details returns to Filament, with every edit kept. `selection_moved_` records whether
-the user moved a dropdown or a color, so an untouched open and Save rewrites no
-identity. The summary's **New Spool** snapshots the form (`capture_form()` into
+(`sel_`), the draft colors and the detail fields stay staged until a confirm
+writes them: on a spool already on the lane, leaving the Filament form (Back from it or
+from Details lands on the summary) or confirming a panel, a color or a weight saves what
+changed; on a spool being added (`ams_edit_adding`), nothing is written until the summary's
+**Assign Spool** button. `selection_moved_` records whether the user moved a dropdown or a
+color, so an untouched open rewrites no identity. The summary's **New Spool** snapshots the form (`capture_form()` into
 `held_form_`), and Back from the list puts it back exactly. Back from the summary of a
 spool going into an empty lane, unsaved, drops it and returns to the empty page. Back
-from the summary or the empty page with unsaved edits asks Save or Discard; a dismissal
+from the summary of a spool being added with unsaved edits asks to save or discard; a dismissal
 keeps the editor open.
 
 #### Following the lane
@@ -2042,16 +2043,15 @@ difference between the backend and the slot the opener passed. The mock scenario
 
 The lane's own settings are not spool data, so they never enter `SlotInfo`, but they
 save with the spool. A dropdown pick only stages `lane_working_` (`stage_lane_settings()`
-redraws the lane line and enables Save); the one check made at the pick is
-`lane_settings::backup_refused()`, which toasts and puts the dropdown back. Save writes
+redraws the lane line and saves what changed); the one check made at the pick is
+`lane_settings::backup_refused()`, which toasts and puts the dropdown back. A save writes
 the difference through `helix::ui::lane_settings` (`commit_assigned_tool()`,
 `commit_backup()`) via `commit_lane_settings_for_save()`, before the slot's commit; the
-New Spool list's actions do the same through `commit_lane_settings_for_assign()`. A Save
-that changed only lane settings closes without a slot edit. A refused write toasts why,
-rolls that field back to `lane_original_`, and stops the Save, so the spool's edits stay
-staged and the save line says the spool was not saved. Leaving without Save drops staged
-lane settings like any other held edit: `is_dirty()` counts `lane_settings_dirty()`, so
-Back asks Save or Discard.
+New Spool list's actions do the same through `commit_lane_settings_for_assign()`. A save
+that changed only lane settings writes no slot edit. A refused write toasts why,
+rolls that field back to `lane_original_`, and stops the save, so the spool's edits stay
+staged and the save line says the spool was not saved. Staged lane settings count in
+`is_dirty()` like any other held edit.
 
 - **Feeds Tool** ("The toolhead this lane loads into") shows only where
   `helix::printer::can_write_mapping_table()` says a mapping write lands
@@ -2138,8 +2138,8 @@ Details fields (price, location, lot, notes) PATCH the spool the slot names, and
 that spool's record has landed: a QR scan blanks them until the new record arrives, and a
 late record for a spool the slot no longer names is dropped. A QR scan (**Scan Label**) stages the
 scanned spool in `kModeEdit` for review (`apply_scanned_spool()`), and a scan from the
-empty page or the New Spool list moves to the summary, where Save is. A scan never
-commits on its own; the summary's Save commits it.
+empty page or the New Spool list moves to the summary; on a spool already on the lane the
+scan is saved at once, like a confirm.
 
 On a backend whose firmware owns lane identity
 (`BackendTraits::firmware_owns_lane_identity`, CFS only) the box wins: when the linked
@@ -2161,7 +2161,7 @@ the one showing. Back, the weight keypad and the scanner stay shut while a save 
 flight, so its completion never pops something pushed on top. While a save for a slot is
 still running, that slot's editor does not reopen ("Still saving this spool…"), so a newer
 session never edits the pre-save slot or races the late commit. A record landing after
-Reset to tag leaves the reset alone. Save with Details edits whose record never loaded
+Reset to tag leaves the reset alone. A save with Details edits whose record never loaded
 keeps them and says so; with Spoolman offline it commits the slot's own edits and keeps
 the Details edits in the editor. A Details PATCH that fails, or lands ahead of a Spoolman
 save that fails, is named in the toast. The Details fields are all spool-level, so the

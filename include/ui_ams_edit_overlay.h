@@ -340,6 +340,8 @@ class AmsEditOverlay : public OverlayBase {
     /// The save under way is a live edit, which leaves the editor open; an assignment closes it.
     bool keep_after_save_ = false;
     SlotInfo queued_edit_;
+    mutable std::vector<uint32_t>
+        queued_picked_colors_; ///< the queued confirm's colors, for the recents
     SlotInfo queued_base_;
     /// A confirm that waited for a running save when its editor session ended (the editor
     /// closed or moved to another lane): delivered to ITS lane when that save settles.

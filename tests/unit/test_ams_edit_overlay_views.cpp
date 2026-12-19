@@ -2525,9 +2525,7 @@ TEST_CASE_METHOD(EditorFixture, "the Spoolman Details page shows its fields whol
     CHECK(field.y2 <= box.y2);
     CHECK(lv_obj_get_scroll_bottom(content) <= 0);
 
-    // Back returns to the Filament screen, then the summary.
-    access.call_handle_back();
-    CHECK(access.page() == AmsEditOverlay::kPageFilament);
+    // Back leaves the whole form: the summary, in one step.
     access.call_handle_back();
     CHECK(access.page() == AmsEditOverlay::kPageSummary);
 
@@ -5162,6 +5160,70 @@ TEST_CASE_METHOD(SaveAckFixture,
     CHECK(backend->get_slot_info(1).material == "PETG");
     CHECK(backend->get_slot_info(1).remaining_weight_g == Catch::Approx(500.0f));
     CHECK_FALSE(access.dirty());
+    close_editor_overlay();
+}
+
+TEST_CASE_METHOD(SaveAckFixture, "the colors of a confirm that waited join the recents",
+                 "[ams_edit_overlay][save_ack][color_picker]") {
+    AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());
+    client.defer_next("server.database.post_item");
+    save_petg(access);
+    REQUIRE(access.save_state() == 1);
+    access.call_open_color_page();
+    settle();
+    auto& page = helix::ui::get_color_picker_page();
+    page.view().pick_cell(31);
+    page.confirm();
+    settle();
+    process_lvgl(400);
+    const uint32_t picked = helix::color_palette(helix::ColorPalette::Filament)[31];
+    client.fire_deferred("server.database.post_item");
+    settle();
+    settle();
+    CHECK(backend->get_slot_info(1).color_rgb == picked);
+    const auto recents = helix::ColorRecents::list(helix::ColorRecents::Kind::Filament);
+    CHECK(std::find(recents.begin(), recents.end(), picked) == recents.begin());
+    close_editor_overlay();
+}
+
+TEST_CASE_METHOD(SaveAckFixture, "a Filament panel confirm during a save keeps the waiting line",
+                 "[ams_edit_overlay][save_ack][filament_panel]") {
+    AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());
+    client.defer_next("server.database.post_item");
+    save_petg(access);
+    REQUIRE(access.save_state() == 1);
+    access.click("filament_tile");
+    settle();
+    REQUIRE(access.brand_panel_open());
+    access.call_brand_chip(0);
+    access.call_product_chip(0);
+    access.call_confirm_panel();
+    settle();
+    CHECK(access.save_state() == 1);
+    client.fire_deferred("server.database.post_item");
+    settle();
+    settle();
+    close_editor_overlay();
+}
+
+TEST_CASE_METHOD(SaveAckFixture, "a refusal raised over the summary is toasted, one on it is not",
+                 "[ams_edit_overlay][save_ack]") {
+    AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());
+    std::vector<std::string> toasts;
+    helix::ui::set_test_toast_hook(
+        [&](ToastSeverity, const std::string& msg, uint32_t) { toasts.push_back(msg); });
+    save_petg(access);
+    settle();
+    access.report_save_problem(true, "A spool needs a material.");
+    CHECK(toasts.empty()); // the summary's own line says it
+    access.call_open_color_page();
+    settle();
+    access.report_save_problem(true, "A spool needs a material.");
+    CHECK(toasts.size() == 1);
+    helix::ui::set_test_toast_hook(nullptr);
+    NavigationManager::instance().go_back();
+    settle();
+    process_lvgl(400);
     close_editor_overlay();
 }
 

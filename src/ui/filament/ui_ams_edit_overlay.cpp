@@ -16,6 +16,7 @@
 #include "ui_error_reporting.h"
 #include "ui_filament_catalog_picker.h"
 #include "ui_nav.h"
+#include "ui_nav_manager.h"
 #include "ui_row_text.h"
 #include "ui_swatch.h"
 #include "ui_utils.h"
@@ -2904,7 +2905,9 @@ void AmsEditOverlay::confirm_brand_panel() {
         return;
     }
     const PanelUndo before{working_info_, sel_, selection_moved_};
-    set_save_state(kSaveIdle);
+    if (!save_in_flight_) {
+        set_save_state(kSaveIdle);
+    }
     const std::string brand = panel_brands_[static_cast<size_t>(panel_brand_)];
     if (panel_product_ < static_cast<int>(panel_products_.size())) {
         const auto ef = *panel_products_[static_cast<size_t>(panel_product_)];
@@ -3256,7 +3259,7 @@ bool AmsEditOverlay::commit_lane_settings_for_save() {
     populate_lane_dropdowns();
     update_lane_line();
     report_save_problem(true, is_dirty() ? lv_tr("The lane settings weren't changed, and the spool "
-                                                 "wasn't saved. Press Save to save the spool.")
+                                                 "wasn't saved. Change the spool again to save it.")
                                          : lv_tr("The lane settings weren't changed."));
     return false;
 }
@@ -4167,7 +4170,9 @@ void AmsEditOverlay::handle_back() {
         }
         return;
     case kPageDetails:
-        set_page(kPageFilament);
+        // Back leaves the whole Filament form: what was changed saves now.
+        set_page(kPageSummary);
+        commit_live_if_dirty();
         return;
     case kPageList:
         if (list_return_page_ == kPageSummary && held_form_) {
@@ -4563,6 +4568,9 @@ void AmsEditOverlay::commit_live() {
         queued_base_ = last_saving_;
     }
     queued_edit_ = working_info_;
+    if (details_color_set_ || multi_set_) {
+        queued_picked_colors_ = draft_colors(); // the draft is reset before the resend
+    }
     resave_queued_ = true;
     spdlog::info("[AmsEditOverlay] Slot {}: a save is running, the next change waits for it",
                  slot_index_);
@@ -4690,7 +4698,7 @@ void AmsEditOverlay::handle_save() {
         // diff them against. Keep them, ask for the record again, and say so
         // rather than closing on a Save that wrote them nowhere.
         report_save_problem(
-            true, lv_tr("This spool's details haven't loaded from Spoolman yet. Try Save again."));
+            true, lv_tr("This spool's details haven't loaded from Spoolman yet. Try again."));
         if (!linked_fetch_pending_) {
             fetch_linked_spool();
         }
@@ -4803,7 +4811,10 @@ AmsEditOverlay::SaveCapture AmsEditOverlay::capture_save() const {
     cap.owed = completion_callback_;
     if (details_color_set_ || multi_set_) {
         cap.picked_colors = draft_colors();
+    } else if (!queued_picked_colors_.empty()) {
+        cap.picked_colors = std::move(queued_picked_colors_);
     }
+    queued_picked_colors_.clear();
     cap.chained_spool_id = detail_working_.id;
     // The More fields ride the Update arm when the identity prompt owns this
     // save, so a combined material+Notes Save loses nothing. They are all
@@ -5184,6 +5195,11 @@ void AmsEditOverlay::report_save_problem(bool live, const char* message) {
         restore_form_after_note_action();
         keep_queued_edit_after_failure();
         set_save_state(kSaveFailed, message);
+        // A panel, the color page or the keypad covers the summary's line: say it there too.
+        lv_obj_t* top = NavigationManager::instance().top_overlay();
+        if (top != nullptr && top != overlay_root_) {
+            ToastManager::instance().show(ToastSeverity::WARNING, message, 4000);
+        }
         return;
     }
     ToastManager::instance().show(ToastSeverity::WARNING, message, 4000);

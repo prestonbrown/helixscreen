@@ -125,6 +125,9 @@ class AmsEditOverlayViewTestAccess {
     void call_confirm_panel() {
         overlay_.confirm_brand_panel();
     }
+    void report_save_problem(bool live, const char* message) {
+        overlay_.report_save_problem(live, message);
+    }
     bool brand_panel_open() const {
         return overlay_.brand_panel_open();
     }
