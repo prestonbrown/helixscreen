@@ -88,8 +88,10 @@ toolhead_axis_maximum(const helix::mock::PersonaDescriptor& persona) {
     if (at == std::string::npos) {
         return std::nullopt;
     }
-    const size_t start = at + needle.size();
-    const size_t end = gcode.find_first_of(" \t", start);
+    // Quotes hold a value with spaces and are not part of it, as Klipper reads them.
+    const bool quoted = gcode.compare(at + needle.size(), 1, "\"") == 0;
+    const size_t start = at + needle.size() + (quoted ? 1 : 0);
+    const size_t end = gcode.find_first_of(quoted ? "\"" : " \t", start);
     return gcode.substr(start, end == std::string::npos ? std::string::npos : end - start);
 }
 

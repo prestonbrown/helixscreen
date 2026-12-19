@@ -185,6 +185,17 @@ TEST_CASE_METHOD(HappyHareMock,
         "endless_spool_auto_groups"));
 }
 
+// A value cut at its first space never echoes the write, so a spool from a two-word brand
+// reads as unconfirmed.
+TEST_CASE_METHOD(HappyHareMock, "Happy Hare mock: a quoted gate map value keeps its spaces",
+                 "[ams][mock][happy_hare]") {
+    REQUIRE(mock->gcode_script("MMU_GATE_MAP GATE=1 VENDOR=\"Bambu Lab\" MATERIAL=PLA") == 0);
+    const auto d = helix::happy_hare::parse_mmu_status(mmu());
+    REQUIRE(d.identity.vendor);
+    CHECK((*d.identity.vendor)[1] == "Bambu Lab");
+    CHECK((*d.identity.material)[1] == "PLA");
+}
+
 TEST_CASE("Happy Hare mock: HELIX_MOCK_HH_DEVELOPMENT publishes development-only fields",
           "[ams][mock][happy_hare]") {
     helix::ScopedEnv development{"HELIX_MOCK_HH_DEVELOPMENT", "1"};
