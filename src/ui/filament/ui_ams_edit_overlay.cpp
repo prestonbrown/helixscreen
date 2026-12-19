@@ -3185,9 +3185,9 @@ void AmsEditOverlay::handle_backup_selected(int index) {
 }
 
 void AmsEditOverlay::stage_lane_settings() {
-    // Lane settings save with the spool: a pick is staged here, Save writes
-    // it, and leaving without Save drops it.
+    // A lone dropdown saves when it changes.
     update_lane_line();
+    commit_live_if_dirty();
 }
 
 bool AmsEditOverlay::commit_lane_settings_for_save() {
@@ -4076,8 +4076,10 @@ void AmsEditOverlay::handle_unlink_disagreeing_spool() {
 void AmsEditOverlay::handle_back() {
     int view = lv_subject_get_int(&view_mode_subject_);
     switch (lv_subject_get_int(&page_subject_)) {
-    case kPageFilament:
     case kPageLane:
+        set_page(kPageSummary);
+        return;
+    case kPageFilament:
         set_page(kPageSummary);
         commit_live_if_dirty();
         return;

@@ -3960,10 +3960,9 @@ void set_material(AmsBackendMock& backend, int slot, const char* material) {
 
 } // namespace
 
-TEST_CASE_METHOD(
-    OverlayConsumerCommitFixture,
-    "an Assigned Tool pick is staged, and leaving its page writes it through the backend",
-    "[ams_edit_overlay][lane_settings]") {
+TEST_CASE_METHOD(OverlayConsumerCommitFixture,
+                 "an Assigned Tool pick writes through the backend as soon as it is picked",
+                 "[ams_edit_overlay][lane_settings]") {
     REQUIRE(helix::ui::lane_settings::show_tool_row(backend));
     std::vector<std::pair<ToastSeverity, std::string>> toasts;
     helix::ui::set_test_toast_hook([&](ToastSeverity sev, const std::string& msg, uint32_t) {
@@ -3989,28 +3988,22 @@ TEST_CASE_METHOD(
     REQUIRE(t0_before != 2);
     CHECK(access.dropdown_selected("tool_dropdown") == "T2");
 
-    // The pick is staged: nothing reaches the backend until Save.
+    // A lone dropdown saves when it changes: the same backend call the slot menu makes,
+    // and the shared-lane warning naming both tools by their labels.
     REQUIRE(access.pick_dropdown("tool_dropdown", "T0"));
     UpdateQueue::instance().drain();
     process_lvgl(10);
-    CHECK(backend->get_tool_mapping()[0] == t0_before);
-    CHECK(access.is_dirty());
-    CHECK(access.subject_text("ams_edit_lane_line").rfind("Assigned T0", 0) == 0);
-    CHECK(toasts.empty());
-
-    // Leaving the page writes it: the same backend call the slot menu makes, and the
-    // shared-lane warning naming both tools by their labels.
-    access.call_handle_back();
-    REQUIRE(access.page() == AmsEditOverlay::kPageSummary);
-    UpdateQueue::instance().drain();
-    process_lvgl(10);
     CHECK(backend->get_tool_mapping()[0] == 2);
+    CHECK_FALSE(access.is_dirty());
+    CHECK(access.subject_text("ams_edit_lane_line").rfind("Assigned T0", 0) == 0);
     helix::ui::set_test_toast_hook(nullptr);
     REQUIRE(toasts.size() == 1);
     CHECK(toasts[0].first == ToastSeverity::WARNING);
     CHECK(toasts[0].second.find("T0") != std::string::npos);
     CHECK(toasts[0].second.find("T2") != std::string::npos);
-    // Nothing of the slot's own changed: the editor stays open and no slot edit is sent.
+    // Back changes nothing more; no slot edit is sent.
+    access.call_handle_back();
+    REQUIRE(access.page() == AmsEditOverlay::kPageSummary);
     CHECK(completions == 0);
     close_editor_overlay();
 }
@@ -4028,13 +4021,8 @@ TEST_CASE_METHOD(BoxWinsFixture,
     const std::string before = access.dropdown_selected("tool_dropdown");
     REQUIRE(access.pick_dropdown("tool_dropdown", "T1"));
     settle();
-    // Staged, not yet refused: the backend has not been asked.
-    CHECK(access.dropdown_selected("tool_dropdown") == "T1");
-    CHECK(access.dirty());
-
+    // The pick is written at once and refused: the lane goes back.
     SECTION("only the lane changed") {
-        access.call_handle_back();
-        settle();
         CHECK(access.dropdown_selected("tool_dropdown") == before);
         CHECK_FALSE(access.dirty());
         CHECK(access.save_state() == AmsEditOverlayViewTestAccess::kSaveFailed);
@@ -4199,7 +4187,7 @@ TEST_CASE_METHOD(OverlayConsumerCommitFixture,
 }
 
 TEST_CASE_METHOD(OverlayConsumerCommitFixture,
-                 "a Runout Backup pick is staged until Save and the page says what a runout does",
+                 "a Runout Backup pick saves at once and the page says what a runout does",
                  "[ams_edit_overlay][lane_settings][endless_spool]") {
     set_material(*backend, 1, "PLA");
     set_material(*backend, 2, "PLA");
@@ -4216,14 +4204,14 @@ TEST_CASE_METHOD(OverlayConsumerCommitFixture,
     CHECK(access.subject_text("ams_edit_runout_text") ==
           "When this spool runs out, the print pauses.");
 
-    SECTION("a compatible lane is staged at the pick and written by Save") {
+    SECTION("a compatible lane is written at the pick") {
         AmsState::instance().init_subjects(true);
         lv_subject_t* endless = lv_xml_get_subject(nullptr, "ams_endless_state");
         REQUIRE(endless != nullptr);
         lv_subject_set_int(endless, static_cast<int>(printer::EndlessSpoolStatusKind::On));
         REQUIRE(access.pick_dropdown("backup_dropdown", "Gate 3"));
         UpdateQueue::instance().drain();
-        CHECK(helix::ui::lane_settings::backup_of(*backend, 1) == -1);
+        CHECK(helix::ui::lane_settings::backup_of(*backend, 1) == 2);
         CHECK(access.subject_text("ams_edit_runout_text") ==
               "When this spool runs out, printing continues from Gate 3.");
         // Switching off at the printer leaves a backup that does nothing.
@@ -4232,7 +4220,6 @@ TEST_CASE_METHOD(OverlayConsumerCommitFixture,
         CHECK(access.subject_text("ams_edit_runout_text") ==
               "When this spool runs out, the print pauses.");
         access.call_handle_back();
-        access.call_handle_save();
         UpdateQueue::instance().drain();
         CHECK(helix::ui::lane_settings::backup_of(*backend, 1) == 2);
     }
