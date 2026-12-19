@@ -13,6 +13,7 @@
 
 #include <spdlog/spdlog.h>
 
+#include <chrono>
 #include <cstdlib>
 #include <string>
 
@@ -40,7 +41,9 @@ nlohmann::json test_tag(const std::string& gcode) {
         {"title", param("TITLE", "Generic PETG")},
         {"material", material},
         {"color", color},
-        {"time", 0.0},
+        // Each read has its own time, so the same tag tapped twice is two scans.
+        {"time", std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch())
+                     .count()},
         {"filament",
          {{"brand", "Generic"},
           {"nozzle_min", 230},
