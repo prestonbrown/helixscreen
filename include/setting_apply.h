@@ -1,0 +1,88 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+
+// One way to change a Klipper setting from the screen.
+//
+// A caller describes the change (SettingChange): the config edits that keep it and,
+// where the firmware has one, the command that makes it effective now. SettingApplier
+// picks the gentlest way that works: save and send the command, or save and RESTART.
+// It owns the order, the refusals, the readback and the wording of the result, so a
+// panel never sends a config edit or a restart itself.
+//
+// Which command a setting has on which printer is decided in src/printer/setting_rules.cpp
+// (nozzle size keeps its own table in nozzle_size.cpp), by capability and never by a
+// firmware's name.
+
+#include "klipper_config_editor.h"
+
+#include <functional>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace helix {
+class IMoonrakerAPI;
+}
+
+namespace helix::settings_apply {
+
+/// Where the printer reports a value after a live change. configfile.settings keeps
+/// the startup value until a restart, so it can never be the readback.
+struct Readback {
+    std::string object; ///< "extruder"
+    std::string field;  ///< "pressure_advance"
+    double value = 0.0;
+    double tolerance = 1e-6;
+};
+
+struct SettingChange {
+    std::string section; ///< config section the edits go to
+    std::vector<system::ConfigEdit> edits;
+    /// What configfile.settings must hold after a restart. Unused on the live path.
+    std::vector<system::ExpectedSetting> expected;
+    /// The command that makes the value effective now; empty when only a restart can.
+    std::string live_gcode;
+    /// Empty when the firmware reports the value nowhere (input shaper).
+    std::vector<Readback> readbacks;
+};
+
+/// How a change reaches the running Klipper.
+enum class Route {
+    Live,    ///< save, then the command; nothing restarts
+    Restart, ///< save, then RESTART; a Klipper that does not come back is reverted
+};
+
+[[nodiscard]] Route route_for(const SettingChange& change);
+
+enum class Outcome {
+    Applied,             ///< saved and in effect
+    SavedForNextRestart, ///< saved; the printer refused the command or did not take the value
+    Failed,              ///< not saved, or undone; `error` says why
+};
+
+struct Result {
+    Outcome outcome = Outcome::Failed;
+    Route route = Route::Restart;
+    std::string error; ///< untranslated detail for Failed
+};
+
+/// Applies one change at a time. A member of the panel that uses it, like the config
+/// editor it owns: destroying it cancels what is in flight and no callback follows.
+/// Main thread only; the callback arrives on the main thread.
+class SettingApplier {
+  public:
+    using Done = std::function<void(const Result&)>;
+
+    /// False, with @p done not called, while an earlier change is still in flight.
+    bool apply(IMoonrakerAPI& api, SettingChange change, Done done);
+
+    [[nodiscard]] bool busy() const {
+        return busy_;
+    }
+
+  private:
+    system::KlipperConfigEditor editor_;
+    bool busy_ = false;
+};
+
+} // namespace helix::settings_apply
