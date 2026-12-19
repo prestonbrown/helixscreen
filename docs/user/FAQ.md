@@ -114,11 +114,11 @@ For an exact layer count and a steady time-remaining estimate, your slicer has t
 | | HelixScreen | KlipperScreen | GuppyScreen |
 |---|---|---|---|
 | **Toolkit** | LVGL 9, with layouts in XML | GTK 3 (Python) | LVGL 8 (C) |
-| **Memory** | About 15MB once running, about 20MB just after it starts | Not measured | Not measured |
+| **Memory** | About 15MB once running, about 20MB just after it starts | About 50MB with its X server | About 7-8MB, as GrumpyScreen |
 | **3D G-code preview** | Yes | 2D layers | No |
 | **3D bed mesh** | Yes | 2D heatmap | 2D heatmap |
 
-The memory figures are for 32-bit printers: the median our telemetry reports for the AD5M, Centauri Carbon and K1, and a measurement on a Centauri Carbon two minutes after it started. Most of the total is program code, which the system can drop and reload when it needs room. A 64-bit Raspberry Pi uses several times more. We have not measured KlipperScreen or GuppyScreen.
+The memory figures are for 32-bit printers. HelixScreen's are the median our telemetry reports for the AD5M, Centauri Carbon and K1, and a measurement on a Centauri Carbon two minutes after it started. Most of the total is program code, which the system can drop and reload when it needs room. A 64-bit Raspberry Pi uses several times more. KlipperScreen's figure includes its X server and was measured on a FlashForge Adventurer 5M Pro in February 2026. GuppyScreen's was measured on GrumpyScreen, the actively developed fork of the same code.
 
 HelixScreen's layouts are XML files, so the look of the interface can change without recompiling. It also has a home screen you design yourself, a database of more than 100 printers for automatic setup, support for the filament systems listed above, and 9 languages (English, German, Spanish, French, Italian, Japanese, Portuguese, Russian and Chinese).
 
