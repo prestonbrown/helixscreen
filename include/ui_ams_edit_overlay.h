@@ -743,14 +743,17 @@ class AmsEditOverlay : public OverlayBase {
         bool selection_moved = false;
     };
     std::optional<PanelUndo> panel_undo_;
-    /// Set while confirmed changes to a lane with no material wait for one: the page to
-    /// return to once it is picked.
-    std::optional<int> material_wait_page_;
+    /// Set while a confirmed change to a lane with no material waits for one.
+    struct MaterialWait {
+        int page = 0;               ///< shown again once it is picked
+        SpoolOp op = SpoolOp::Edit; ///< what the pick then sends: Edit or Unlink
+    };
+    std::optional<MaterialWait> material_wait_;
     /// The lane's filament has no material and none has been picked.
     [[nodiscard]] bool lacks_material() const;
     /// Say that a material is needed and open the list of them; what was confirmed stays on
     /// the form, unsaved.
-    void ask_for_material();
+    void ask_for_material(SpoolOp op = SpoolOp::Edit);
     void open_material_list();
     /// The list was left without a pick: the form goes back to the lane, and says so.
     void drop_for_no_material();
@@ -932,6 +935,7 @@ class AmsEditOverlay : public OverlayBase {
     void show_cleared(const SpoolSaveReport& report);
     void handle_reapply_linked_spool();     ///< Write the linked spool's identity to the lane
     void handle_unlink_disagreeing_spool(); ///< Keep the lane's identity, drop the link
+    void send_unlink();
 
     static constexpr int kSaveIdle = 0;
     static constexpr int kSaveWaiting = 1;

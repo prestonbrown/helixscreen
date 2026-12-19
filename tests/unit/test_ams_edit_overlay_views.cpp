@@ -451,6 +451,54 @@ TEST_CASE_METHOD(BoxWinsFixture, "the summary says when the printer holds no mat
     lv_subject_set_int(endless, endless_before);
 }
 
+TEST_CASE_METHOD(BoxWinsFixture, "settling a disagreement on a lane with no material waits for one",
+                 "[ams_edit_overlay][box_wins][live_save]") {
+    const bool unlink = GENERATE(true, false);
+    const bool pick = GENERATE(true, false);
+    CAPTURE(unlink, pick);
+    if (!unlink) {
+        // The spool's own record names no material to take over.
+        client.spoolman_mock().get_mock_spools().back().material.clear();
+    }
+    SlotInfo lane = box_lane();
+    lane.material.clear();
+    open(true, lane);
+    REQUIRE(access.spool_disagrees() == 1);
+
+    tap(unlink ? "btn_unlink_disagreeing" : "btn_reapply_spool");
+    settle();
+    CHECK_FALSE(fired); // a color with no material reaches no lane
+    CHECK(lv_dropdown_is_open(access.widget("dropdown_material")));
+
+    if (pick) {
+        REQUIRE(access.pick_dropdown("dropdown_material", "PETG"));
+        settle();
+        if (!unlink) {
+            // A material the spool's record does not state: update the record?
+            CHECK_FALSE(fired);
+            lv_obj_t* dialog = ModalStack::instance().top_dialog();
+            REQUIRE(dialog != nullptr);
+            lv_obj_send_event(lv_obj_find_by_name(dialog, "btn_primary"), LV_EVENT_CLICKED,
+                              nullptr);
+            for (int i = 0; i < 5 && !fired; ++i) {
+                settle();
+            }
+        }
+        REQUIRE(fired);
+        CHECK(captured.slot_info.material == "PETG");
+        CHECK(captured.slot_info.spoolman_id == (unlink ? 0 : 149));
+        CHECK(captured.slot_info.color_rgb == (unlink ? 0xFF0000U : 0x000000U));
+    } else {
+        access.call_handle_back();
+        settle();
+        CHECK_FALSE(fired);
+        CHECK(access.save_state() == AmsEditOverlayViewTestAccess::kSaveFailed);
+        CHECK(access.working_info().spoolman_id == 149);
+        CHECK(access.working_info().color_rgb == 0xFF0000U);
+    }
+    close_editor_overlay();
+}
+
 TEST_CASE_METHOD(BoxWinsFixture,
                  "re-applying keeps the lane's product and temperatures only for its own vendor",
                  "[ams_edit_overlay][box_wins]") {

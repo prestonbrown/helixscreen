@@ -398,7 +398,7 @@ bool AmsEditOverlay::show_for_slot(lv_obj_t* parent, int slot_index, const SlotI
 }
 
 void AmsEditOverlay::start_lane_session(const SlotInfo& info) {
-    material_wait_page_.reset();
+    material_wait_.reset();
     added_spool_ = {};
     ++session_;
     original_info_ = info;
@@ -781,14 +781,14 @@ void AmsEditOverlay::on_ui_destroyed() {}
 
 void AmsEditOverlay::on_dismissed() {
     lane_observer_.reset();
-    if (!completion_fired_ && lacks_material() && is_dirty()) {
+    if (!completion_fired_ && lacks_material() && (is_dirty() || material_wait_)) {
         ToastManager::instance().show(
             ToastSeverity::WARNING,
             (editor_lane_label(slot_index_) + ": " + lv_tr("Not saved: no material was chosen."))
                 .c_str(),
             5000);
     }
-    material_wait_page_.reset();
+    material_wait_.reset();
     // Idempotent: Save and Back have already fired it on their own paths.
     fire_completion(false);
 }
@@ -1279,16 +1279,21 @@ void AmsEditOverlay::selection_changed() {
     update_temp_display();
     if (lacks_material()) {
         ask_for_material(); // a brand alone
-    } else if (material_wait_page_) {
+    } else if (material_wait_) {
         // Everything that waited for the material saves with it, in one change.
-        set_page(*std::exchange(material_wait_page_, std::nullopt));
-        handle_save();
+        const MaterialWait waited = *std::exchange(material_wait_, std::nullopt);
+        set_page(waited.page);
+        if (waited.op == SpoolOp::Unlink) {
+            send_unlink();
+        } else {
+            handle_save();
+        }
     }
 }
 
-void AmsEditOverlay::ask_for_material() {
-    if (!material_wait_page_) {
-        material_wait_page_ = lv_subject_get_int(&page_subject_);
+void AmsEditOverlay::ask_for_material(SpoolOp op) {
+    if (!material_wait_) {
+        material_wait_ = MaterialWait{lv_subject_get_int(&page_subject_), op};
     }
     spdlog::info("[AmsEditOverlay] Slot {}: the change waits for a material", slot_index_);
     set_page(kPageFilament);
@@ -1315,7 +1320,7 @@ void AmsEditOverlay::drop_for_no_material() {
     if (lv_obj_t* list = find_widget("dropdown_material")) {
         lv_dropdown_close(list);
     }
-    material_wait_page_.reset();
+    material_wait_.reset();
     restore_original_values();
     set_page(kPageSummary);
     show_save_problem(lv_tr("Not saved: no material was chosen."));
@@ -2703,7 +2708,7 @@ void AmsEditOverlay::handle_brand_panel_closed() {
         drop_brand_panel_pick();
     }
     brand_panel_confirmed_ = false;
-    if (material_wait_page_) {
+    if (material_wait_) {
         open_material_list();
     }
 }
@@ -3898,6 +3903,10 @@ void AmsEditOverlay::handle_reapply_linked_spool() {
     rest_selection();
     selection_moved_ = false;
     reset_color_draft();
+    if (lacks_material()) {
+        ask_for_material(); // the spool's record names none either
+        return;
+    }
     confirm(change_from_form(SpoolOp::Edit), AfterSave::reverting());
 }
 
@@ -3907,6 +3916,14 @@ void AmsEditOverlay::handle_unlink_disagreeing_spool() {
     }
     spdlog::info("[AmsEditOverlay] Unlinking disagreeing spool {} from slot {}",
                  working_info_.spoolman_id, slot_index_);
+    if (lacks_material()) {
+        ask_for_material(SpoolOp::Unlink);
+        return;
+    }
+    send_unlink();
+}
+
+void AmsEditOverlay::send_unlink() {
     stage_selection_into_working();
     stage_pending_color_into_working();
     working_info_.unlink_as_different_filament(original_info_);
@@ -3921,12 +3938,12 @@ void AmsEditOverlay::handle_back() {
         return;
     case kPageFilament:
     case kPageDetails:
-        if (material_wait_page_ && lacks_material()) {
+        if (material_wait_ && lacks_material()) {
             drop_for_no_material();
             return;
         }
         // Back leaves the whole Filament form: what was changed saves now.
-        material_wait_page_.reset();
+        material_wait_.reset();
         set_page(kPageSummary);
         commit_live_if_dirty();
         return;
