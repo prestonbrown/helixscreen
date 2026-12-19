@@ -1294,3 +1294,28 @@ TEST_CASE("AD5X IFS lane truth: a reading with no color leaves an edit waiting f
     REQUIRE(record.has_value());
     CHECK(record->translucent == std::optional<bool>(true));
 }
+
+TEST_CASE(
+    "AD5X IFS lane truth: an edit the printer never echoed leaves nothing on the next filament",
+    "[ams][ad5x_ifs][filament_slot_override][multi_color]") {
+    const bool cleared = GENERATE(false, true);
+    CAPTURE(cleared);
+    IfsLaneTruth h("unechoed_edit");
+    SlotInfo edit = h.backend.get_slot_info(0);
+    edit.color_rgb = 0xF2C200;
+    edit.multi_color_hexes = "#F2C200,#1E88E5";
+    edit.color_mode = "coaxial";
+    helix::test::edit_slot_as_user(h.backend, 0, edit);
+    IfsLaneTruth::drain();
+
+    if (cleared) {
+        // Even a filament of the edit's own color is another one after a clear.
+        h.backend.clear_slot_override(0);
+        IfsLaneTruth::drain();
+    }
+    h.firmware(cleared ? "#F2C200" : "#0055FF", "PLA");
+    IfsLaneTruth::drain();
+    const auto record = Ad5xIfsTestAccess::get_override(h.backend, 0);
+    REQUIRE(record.has_value());
+    CHECK(record->multi_color_hexes.empty());
+}

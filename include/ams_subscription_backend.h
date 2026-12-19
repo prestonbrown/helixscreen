@@ -695,7 +695,7 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// firmware will store them (@p material normalized, @p color snapped, the
     /// weights rounded), so the edit stands until those echo rather than for
     /// the whole pending timeout. Only a field the pending edit holds, and
-    /// holds differently, is restated.
+    /// holds differently, is restated. Takes mutex_ when @p color is given.
     void restate_pending_as_stored(int slot_index, std::optional<uint32_t> color,
                                    const std::string& material,
                                    std::optional<float> remaining_weight_g = std::nullopt,
@@ -828,6 +828,9 @@ class AmsSubscriptionBackend : public AmsBackend {
     uint64_t lane_record_reads_ = 0;
     /// What an edit that moved the color said beside it.
     struct EditAwaitingEcho {
+        /// The color the firmware will state for the edit (0xRRGGBB): the
+        /// edit's own, or where the firmware snaps colors, the snapped one.
+        uint32_t color_rgb = 0;
         /// Set only where the firmware states no alpha of its own.
         std::optional<bool> translucent;
         /// The color list and its mode. Held here because a record states no
@@ -835,10 +838,10 @@ class AmsSubscriptionBackend : public AmsBackend {
         std::string multi_color_hexes;
         std::string color_mode;
     };
-    /// Per slot, the edit whose color the firmware has yet to echo: the next
-    /// color it reports is that echo, which keeps the edit's color list and
-    /// translucency rather than clearing them as another filament's. Guarded
-    /// by mutex_.
+    /// Per slot, the edit whose color the firmware has yet to echo. Only that
+    /// color is the echo, and it keeps the edit's color list and translucency;
+    /// any other color is another filament's, or a reading from before the
+    /// edit, and clears them. Guarded by mutex_.
     std::unordered_map<int, EditAwaitingEcho> edit_awaiting_echo_;
     /// One firmware write from record_once_written(): whether a Clear waits on it.
     struct FirmwareEditFate {

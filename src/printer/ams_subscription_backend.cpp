@@ -197,6 +197,7 @@ void AmsSubscriptionBackend::note_local_link_dropped_locked(int slot_index) {
 
 void AmsSubscriptionBackend::clear_override_locked(int slot_index, SlotInfo* slot) {
     note_local_link_dropped_locked(slot_index);
+    edit_awaiting_echo_.erase(slot_index);
     overrides_.erase(slot_index);
     // The next read counts as a change, so a clear that did not land repaints
     // the record it left.
@@ -595,11 +596,12 @@ void AmsSubscriptionBackend::persist_record_beside_firmware_locked(int slot_inde
     // not know to be an edit's echo.
     if (helix::ams::is_declarable_color(info.color_rgb) &&
         (!color_set || (color & 0xFFFFFFu) != (info.color_rgb & 0xFFFFFFu))) {
-        edit_awaiting_echo_[slot_index] = {firmware_states_translucency()
-                                               ? std::optional<bool>{}
-                                               : std::optional<bool>(info.translucent),
-                                           {},
-                                           {}};
+        EditAwaitingEcho awaiting;
+        awaiting.color_rgb = info.color_rgb & 0xFFFFFFu;
+        if (!firmware_states_translucency()) {
+            awaiting.translucent = info.translucent;
+        }
+        edit_awaiting_echo_[slot_index] = std::move(awaiting);
     } else {
         edit_awaiting_echo_.erase(slot_index);
     }
@@ -623,12 +625,12 @@ void AmsSubscriptionBackend::persist_record_beside_firmware_locked(int slot_inde
 
 void AmsSubscriptionBackend::lane_emptied(int slot_index, bool keep_identity) {
     std::lock_guard<std::mutex> lock(mutex_);
+    // A spool that left takes any edit still waiting for its echo with it.
+    edit_awaiting_echo_.erase(slot_index);
     const auto it = overrides_.find(slot_index);
     if (it == overrides_.end()) {
         return;
     }
-    // A spool that left takes any edit still waiting for its echo with it.
-    edit_awaiting_echo_.erase(slot_index);
     if (!keep_identity) {
         // Lane Status Surface: an empty lane keeps its record, with nothing known. The
         // lane's sources and the painted slot let go of the spool at once, as
@@ -665,13 +667,10 @@ bool AmsSubscriptionBackend::mirror_firmware_identity_locked(int slot_index, uin
                              override_store_->holds_extras_only()))) {
         return false;
     }
-    // The first color change after an edit that moved the color is that
-    // edit's echo: it keeps the edit's color list and translucency. Any later
-    // one, with no edit behind it, is another filament and clears them. A
-    // reading that states no color is neither, so the edit goes on waiting.
     bool edit_echo = false;
     if (const auto awaiting = edit_awaiting_echo_.find(slot_index);
-        awaiting != edit_awaiting_echo_.end() && helix::ams::is_declarable_color(color)) {
+        awaiting != edit_awaiting_echo_.end() &&
+        awaiting->second.color_rgb == (color & 0xFFFFFFu)) {
         const auto record = overrides_.find(slot_index);
         edit_echo = record == overrides_.end() || !record->second.color_set ||
                     (record->second.color_rgb & 0xFFFFFFu) != (color & 0xFFFFFFu);
@@ -699,6 +698,13 @@ void AmsSubscriptionBackend::restate_pending_as_stored(int slot_index,
                                                        const std::string& material,
                                                        std::optional<float> remaining_weight_g,
                                                        std::optional<float> total_weight_g) {
+    if (color) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (const auto awaiting = edit_awaiting_echo_.find(slot_index);
+            awaiting != edit_awaiting_echo_.end()) {
+            awaiting->second.color_rgb = *color & 0xFFFFFFu;
+        }
+    }
     const helix::ams::LaneId lane = lane_id(slot_index);
     const auto pending = helix::ams::lane_sources(lane).pending;
     if (!pending.has_value()) {
