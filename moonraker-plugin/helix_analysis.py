@@ -74,8 +74,9 @@ Cost: the file pass runs in a worker process, this module run as a script
 (`main()`), one file at a time, at nice 19 and idle I/O priority where the host
 has them, so it never holds the GIL Moonraker's event loop needs. The queue,
 backfill and print policy stay in Moonraker: while a print runs, analysis runs
-only on a multi-core host (helix_gcode_reader.whole_file_analysis_allowed), and
-a print starting on a one-core host kills the worker and queues its file again.
+only on a multi-core host with enough memory
+(helix_gcode_reader.whole_file_analysis_allowed), and a print starting on any
+other host kills the worker and queues its file again.
 """
 
 from __future__ import annotations
@@ -1218,12 +1219,14 @@ def _log_task_failure(task: "asyncio.Future") -> None:
 class HelixAnalysis(file_queue.FileTracker):
     """Analyzes G-code files one at a time and answers for their records."""
 
-    def __init__(self, helix: Any, cpu_count: Optional[int] = None) -> None:
+    def __init__(self, helix: Any, cpu_count: Optional[int] = None,
+                 memory_kb: Optional[int] = None) -> None:
         self.helix = helix
         self.server = helix.server
         self.records = {}  # type: Dict[str, Dict[str, Any]]
         self.printing = False
         self.cpu_count = os.cpu_count() if cpu_count is None else cpu_count
+        self.memory_kb = reader.host_memory_kb() if memory_kb is None else memory_kb
         self._queue = file_queue.WorkQueue(self._analyze_queued, self._queue_ready, "analysis")
         database = lambda: getattr(self.helix, "database", None)  # noqa: E731
         self._store = file_queue.RecordStore(database, DB_NAMESPACE, "the analysis")
@@ -1258,6 +1261,7 @@ class HelixAnalysis(file_queue.FileTracker):
         self.server.register_event_handler("file_manager:filelist_changed",
                                            self.on_filelist_changed)
         self.server.register_event_handler("job_state:state_changed", self.on_job_state_changed)
+        self.server.register_event_handler("server:klippy_ready", self.on_klippy_ready)
         register = getattr(self.server, "register_notification", None)
         if register is not None:
             register(READY_EVENT)
@@ -1296,7 +1300,8 @@ class HelixAnalysis(file_queue.FileTracker):
 
     def _set_printing(self, printing: bool) -> None:
         self.printing = printing
-        allowed = reader.whole_file_analysis_allowed(printing, self.cpu_count)
+        allowed = reader.whole_file_analysis_allowed(
+            printing, self.cpu_count, self.memory_kb)
         if self._resume is None:
             return
         if allowed:
@@ -1312,6 +1317,12 @@ class HelixAnalysis(file_queue.FileTracker):
             self._set_printing(True)
         elif state in file_queue.IDLE_JOB_STATES:
             self._set_printing(False)
+
+    async def on_klippy_ready(self, *args: Any) -> None:
+        """Moonraker sends no job event for a print Klipper's restart ended,
+        so a held queue is released by reading the state again."""
+        if self.started:
+            await self._read_print_state()
 
     # -- events --------------------------------------------------------------
 
@@ -1362,7 +1373,7 @@ class HelixAnalysis(file_queue.FileTracker):
         """The current record of `path`, analyzing it ahead of the queue when
         it has none. None when no record arrives within `timeout` seconds: the
         file is gone, its analysis failed, or the queue is held (switched off,
-        or a print running on a one-core host)."""
+        or a print running on a host that holds it)."""
         if self.gc_path is None or not is_analyzable(path):
             return None
         try:
@@ -1389,8 +1400,8 @@ class HelixAnalysis(file_queue.FileTracker):
                 self._waiters.pop(path, None)
 
     def queue_held(self) -> bool:
-        """Whether analysis waits now (a print running on a one-core host), so a
-        record asked for cannot arrive until it ends."""
+        """Whether analysis waits now (a print running on a one-core or
+        low-memory host), so a record asked for cannot arrive until it ends."""
         return self._resume is not None and not self._resume.is_set()
 
     def _answer_waiters(self, path: str, record: Optional[Dict[str, Any]]) -> None:
@@ -1419,7 +1430,7 @@ class HelixAnalysis(file_queue.FileTracker):
         try:
             await self.analyze(path)
         except reader.ScanCancelled:
-            # A print started on a one-core host: back of the queue, run later.
+            # A print started on a host that holds analysis: back of the queue.
             self.enqueue(path)
         except WorkerFailed as e:
             if await self._note_failure(path):
@@ -1528,7 +1539,7 @@ class HelixAnalysis(file_queue.FileTracker):
     async def _run_worker(self, path: str, metadata: Dict[str, Any],
                           size: int) -> AnalysisOutput:
         """One file's pass in the worker process. Raises ScanCancelled when a
-        print starting on a one-core host stopped it, else WorkerFailed."""
+        print starting on a one-core or low-memory host stopped it, else WorkerFailed."""
         try:
             out = await self._runner.run(
                 worker_command(self.gc_path, path),
