@@ -2735,6 +2735,10 @@ translations:
   Idle timeout in {}: Idle timeout in {}
   If Moonraker is local or your screen is attached to the printer directly, we'll connect automatically: If Moonraker is local or your screen is attached to the printer directly, we'll connect automatically
   If Moonraker is local or your screen is attached to the printer, we'll connect automatically: If Moonraker is local or your screen is attached to the printer, we'll connect automatically
+  Sliced for a {:g} mm nozzle; the printer has {:g} mm.: Sliced for a {:g} mm nozzle; the printer has {:g} mm.
+  If a {:g} mm nozzle is fitted, set it in Settings > Printing > Toolhead.: If a {:g} mm nozzle is fitted, set it in Settings > Printing > Toolhead.
+  If the nozzles are fitted as the file says, set them in Settings > Printing > Toolhead.: If the nozzles are fitted as the file says, set them in Settings > Printing > Toolhead.
+  The size is saved and takes effect at the next Klipper restart.: The size is saved and takes effect at the next Klipper restart.
   If the extruder has no tension lever, see your printer's manual.: If the extruder has no tension lever, see your printer's manual.
   Ignore: Ignore
   Ignore the click that fires when you lift after scrolling: Ignore the click that fires when you lift after scrolling
@@ -6741,8 +6745,8 @@ translations:
   What happens next: What happens next
   What happens when a print ends: What happens when a print ends
   What it does: What it does
-  ? When a slicer uploads and starts a file that moves past this printer's travel, heats past its limits or uses a missing tool, keep the file but do not start it.
-  : When a slicer uploads and starts a file that moves past this printer's travel, heats past its limits or uses a missing tool, keep the file but do not start it.
+  ? When a slicer uploads and starts a file that moves past this printer's travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it.
+  : When a slicer uploads and starts a file that moves past this printer's travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it.
   When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs.: When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs.
   When it is safe, restart the firmware.: When it is safe, restart the firmware.
   When this spool runs out, printing continues from {}.: When this spool runs out, printing continues from {}.

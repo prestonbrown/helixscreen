@@ -2627,7 +2627,9 @@
   <translation tag="Idle timeout in {}" it="Timeout di inattività tra {}"/>
   <translation tag="If Moonraker is local or your screen is attached to the printer directly, we&apos;ll connect automatically" it="Se Moonraker è locale o lo schermo è collegato direttamente alla stampante, la connessione sarà automatica"/>
   <translation tag="If Moonraker is local or your screen is attached to the printer, we&apos;ll connect automatically" it="Se Moonraker è locale o lo schermo è collegato alla stampante, la connessione sarà automatica"/>
+  <translation tag="If a {:g} mm nozzle is fitted, set it in Settings &gt; Printing &gt; Toolhead." it="Se è montato un ugello da {:g} mm, impostalo in Impostazioni &gt; Stampa &gt; Testina."/>
   <translation tag="If the extruder has no tension lever, see your printer&apos;s manual." it="Se l&apos;estrusore non ha una leva di tensione, consultare il manuale della stampante."/>
+  <translation tag="If the nozzles are fitted as the file says, set them in Settings &gt; Printing &gt; Toolhead." it="Se gli ugelli montati sono quelli indicati dal file, impostali in Impostazioni &gt; Stampa &gt; Testina."/>
   <translation tag="Ignore" it="Ignora"/>
   <translation tag="Ignore the click that fires when you lift after scrolling" it="Ignora il clic che si attiva al rilascio dopo lo scorrimento"/>
   <translation tag="Ignored: never warns" it="Ignorato: non avvisa mai"/>
@@ -5026,6 +5028,7 @@
   <translation tag="Sliced for a High Flow nozzle on T{}; the printer has a standard one." it="Elaborato per un ugello High Flow su T{}; la stampante ha un ugello standard."/>
   <translation tag="Sliced for a standard nozzle on T{}; the printer has High Flow." it="Elaborato per un ugello standard su T{}; la stampante ha High Flow."/>
   <translation tag="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm." it="Preparato per un ugello da {:g} mm su T{}; la stampante ha {:g} mm."/>
+  <translation tag="Sliced for a {:g} mm nozzle; the printer has {:g} mm." it="Preparato per un ugello da {:g} mm; la stampante ha {:g} mm."/>
   <translation tag="Sliced for {}, not {}." it="Preparato per {}, non per {}."/>
   <translation tag="Slicer" it="Slicer"/>
   <translation tag="Slide the paper back and forth." it="Fai scorrere la carta avanti e indietro."/>
@@ -5818,6 +5821,7 @@
   <translation tag="The shell could not start: {}" it="Impossibile avviare la shell: {}"/>
   <translation tag="The shell exited. Tap the terminal to start a new one." it="La shell è terminata. Tocca il terminale per avviarne una nuova."/>
   <translation tag="The sides should converge at the same height. Apart means the {} is a little off." it="I lati dovrebbero convergere alla stessa altezza. Se divergono, {} è un po&apos; fuori."/>
+  <translation tag="The size is saved and takes effect at the next Klipper restart." it="La dimensione è salvata e avrà effetto al prossimo riavvio di Klipper."/>
   <translation tag="The slot asked to eject still has its filament loaded in the toolhead." it="Lo slot da espellere ha ancora il suo filamento caricato nella testina."/>
   <translation tag="The slot chosen for this tool change has no filament at its inlet." it="Lo slot scelto per questo cambio utensile non ha filamento all&apos;ingresso."/>
   <translation tag="The speed of one fan you choose" it="La velocità di una ventola a scelta"/>
@@ -6533,7 +6537,7 @@
   <translation tag="What happens next" it="Cosa succede dopo"/>
   <translation tag="What happens when a print ends" it="Cosa succede al termine di una stampa"/>
   <translation tag="What it does" it="Cosa fa"/>
-  <translation tag="When a slicer uploads and starts a file that moves past this printer&apos;s travel, heats past its limits or uses a missing tool, keep the file but do not start it." it="Quando uno slicer carica e avvia un file che va oltre la corsa di questa stampante, scalda oltre i suoi limiti o usa uno strumento mancante, mantieni il file ma non avviarlo."/>
+  <translation tag="When a slicer uploads and starts a file that moves past this printer&apos;s travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it." it="Quando uno slicer carica e avvia un file che va oltre la corsa di questa stampante, scalda oltre i suoi limiti, usa uno strumento mancante o è stato elaborato per un&apos;altra dimensione ugello, mantieni il file ma non avviarlo."/>
   <translation tag="When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs." it="Se abilitato, viene eseguita solo la macro. Se disabilitato, le temperature vengono impostate prima, poi la macro viene eseguita."/>
   <translation tag="When it is safe, restart the firmware." it="Quando è sicuro, riavvia il firmware."/>
   <translation tag="When this spool runs out, printing continues from {}." it="Quando questa bobina si esaurisce, la stampa continua da {}."/>

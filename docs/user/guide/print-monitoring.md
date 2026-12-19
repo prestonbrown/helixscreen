@@ -180,6 +180,8 @@ A file sliced for another printer can ask for moves this printer cannot make, or
 
 A file sliced for a different nozzle size gets the softer **Sliced for a Different Setup** warning with **Start Anyway**. A different printer model in the slicer profile is only noted in the file details. The findings also show in the file's details before you tap Print; see [Does the file fit this printer?](printing.md#does-the-file-fit-this-printer).
 
+A print started somewhere else (a slicer, Mainsail, Fluidd or the job queue) skips these checks, but the nozzle size is still checked. If the file was sliced for a different nozzle size than the printer's setting, **Sliced for a Different Setup** appears once for that print, naming both sizes and pointing at **Settings > Printing > Toolhead** for when the file's nozzle is the one that is fitted. **Cancel Print** stops the print; **Keep Printing** closes the message. Nothing stops or pauses on its own, the message does not come back after a pause, and it closes itself when the print ends. A print already running when HelixScreen starts or reconnects gets no message. A file that does not state its nozzle size gets none.
+
 ---
 
 ## Filament Runout During a Print

@@ -2746,6 +2746,10 @@ translations:
   Idle timeout in {}: 'Тайм-аут простоя через {}'
   If Moonraker is local or your screen is attached to the printer directly, we'll connect automatically: Если Moonraker локальный или экран подключён к принтеру напрямую, подключение произойдёт автоматически
   If Moonraker is local or your screen is attached to the printer, we'll connect automatically: Если Moonraker локальный или экран подключён к принтеру, подключение произойдёт автоматически
+  Sliced for a {:g} mm nozzle; the printer has {:g} mm.: 'Нарезано для сопла {:g} мм; у принтера {:g} мм.'
+  If a {:g} mm nozzle is fitted, set it in Settings > Printing > Toolhead.: 'Если установлено сопло {:g} мм, укажите его в Настройки > Печать > Печатающая головка.'
+  If the nozzles are fitted as the file says, set them in Settings > Printing > Toolhead.: 'Если установлены сопла, указанные в файле, укажите их в Настройки > Печать > Печатающая головка.'
+  The size is saved and takes effect at the next Klipper restart.: 'Размер сохранён и вступит в силу при следующем перезапуске Klipper.'
   If the extruder has no tension lever, see your printer's manual.: "Если у экструдера нет рычага прижима, см. руководство к принтеру."
   Ignore: Игнорировать
   Ignore the click that fires when you lift after scrolling: Игнорировать клик, возникающий при отпускании после прокрутки
@@ -6773,8 +6777,8 @@ translations:
   What happens next: 'Что будет дальше'
   What happens when a print ends: 'Что происходит по окончании печати'
   What it does: Что делает
-  ? When a slicer uploads and starts a file that moves past this printer's travel, heats past its limits or uses a missing tool, keep the file but do not start it.
-  : 'Если слайсер загружает и запускает файл, который выходит за ход этого принтера, нагревает выше его пределов или использует отсутствующий инструмент, сохранить файл, но не запускать печать.'
+  ? When a slicer uploads and starts a file that moves past this printer's travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it.
+  : 'Если слайсер загружает и запускает файл, который выходит за ход этого принтера, нагревает выше его пределов, использует отсутствующий инструмент или нарезан под другой размер сопла, сохранить файл, но не запускать печать.'
   When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs.: Когда включено, запускается только макрос. Когда выключено, сначала задаются температуры, затем запускается макрос.
   When it is safe, restart the firmware.: Когда это будет безопасно, перезапустите прошивку.
   When this spool runs out, printing continues from {}.: 'Когда эта катушка закончится, печать продолжится с {}.'

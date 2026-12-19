@@ -2731,6 +2731,10 @@ translations:
   Idle timeout in {}: '{} 후 유휴 시간 초과'
   If Moonraker is local or your screen is attached to the printer directly, we'll connect automatically: 'Moonraker가 로컬에서 실행 중이거나 화면이 프린터에 직접 연결되어 있으면 자동으로 연결됩니다'
   If Moonraker is local or your screen is attached to the printer, we'll connect automatically: If Moonraker is local or your screen is attached to the printer, we'll connect automatically
+  Sliced for a {:g} mm nozzle; the printer has {:g} mm.: '{:g} mm 노즐용으로 슬라이싱되었으나 프린터는 {:g} mm입니다.'
+  If a {:g} mm nozzle is fitted, set it in Settings > Printing > Toolhead.: '{:g} mm 노즐이 장착되어 있다면 설정 > 출력 중 > 툴헤드에서 설정하세요.'
+  If the nozzles are fitted as the file says, set them in Settings > Printing > Toolhead.: '파일에 지정된 노즐이 장착되어 있다면 설정 > 출력 중 > 툴헤드에서 설정하세요.'
+  The size is saved and takes effect at the next Klipper restart.: '크기가 저장되었으며 다음 Klipper 재시작 때 적용됩니다.'
   If the extruder has no tension lever, see your printer's manual.: '익스트루더에 장력 레버가 없는 경우 프린터 설명서를 참조하세요.'
   Ignore: '무시'
   Ignore the click that fires when you lift after scrolling: '스크롤 후 손을 뗄 때 발생하는 클릭 입력 무시'
@@ -6740,8 +6744,8 @@ translations:
   What happens next: '다음 진행 단계'
   What happens when a print ends: '출력이 끝날 때 실행할 동작'
   What it does: '기능 설명'
-  ? When a slicer uploads and starts a file that moves past this printer's travel, heats past its limits or uses a missing tool, keep the file but do not start it.
-  : '슬라이서에서 업로드하고 시작한 파일이 이 프린터의 이동 범위를 벗어나거나, 온도 한계를 초과하거나, 존재하지 않는 툴을 사용하는 경우 파일을 보관하되 출력을 시작하지 않습니다.'
+  ? When a slicer uploads and starts a file that moves past this printer's travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it.
+  : '슬라이서에서 업로드하고 시작한 파일이 이 프린터의 이동 범위를 벗어나거나, 온도 한계를 초과하거나, 존재하지 않는 툴을 사용하거나, 다른 노즐 크기용으로 슬라이스된 경우 파일을 보관하되 출력을 시작하지 않습니다.'
   When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs.: '활성화하면 매크로만 실행됩니다. 비활성화하면 먼저 목표 온도를 설정한 후 매크로가 실행됩니다.'
   When it is safe, restart the firmware.: '안전한 상태가 되면 펌웨어를 재시작하세요.'
   When this spool runs out, printing continues from {}.: '이 스풀이 소진되면 {}에서 출력을 이어갑니다.'

@@ -2635,7 +2635,9 @@
   <translation tag="Idle timeout in {}" fr="Délai d&apos;inactivité dans {}"/>
   <translation tag="If Moonraker is local or your screen is attached to the printer directly, we&apos;ll connect automatically" fr="Si Moonraker est local ou si votre écran est connecté directement à l&apos;imprimante, la connexion sera automatique"/>
   <translation tag="If Moonraker is local or your screen is attached to the printer, we&apos;ll connect automatically" fr="Si Moonraker est local ou si votre écran est connecté à l&apos;imprimante, la connexion sera automatique"/>
+  <translation tag="If a {:g} mm nozzle is fitted, set it in Settings &gt; Printing &gt; Toolhead." fr="Si une buse de {:g} mm est montée, indiquez-la dans Paramètres &gt; Impression &gt; Tête d&apos;outil."/>
   <translation tag="If the extruder has no tension lever, see your printer&apos;s manual." fr="Si l&apos;extrudeur n&apos;a pas de levier de tension, consultez le manuel de votre imprimante."/>
+  <translation tag="If the nozzles are fitted as the file says, set them in Settings &gt; Printing &gt; Toolhead." fr="Si les buses montées sont celles du fichier, indiquez-les dans Paramètres &gt; Impression &gt; Tête d&apos;outil."/>
   <translation tag="Ignore" fr="Ignorer"/>
   <translation tag="Ignore the click that fires when you lift after scrolling" fr="Ignorer le clic déclenché au relâchement après un défilement"/>
   <translation tag="Ignored: never warns" fr="Ignoré : n&apos;avertit jamais"/>
@@ -5034,6 +5036,7 @@
   <translation tag="Sliced for a High Flow nozzle on T{}; the printer has a standard one." fr="Découpé pour une buse High Flow sur T{} ; l&apos;imprimante a une buse standard."/>
   <translation tag="Sliced for a standard nozzle on T{}; the printer has High Flow." fr="Découpé pour une buse standard sur T{} ; l&apos;imprimante a une buse High Flow."/>
   <translation tag="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm." fr="Tranché pour une buse de {:g} mm sur T{} ; l&apos;imprimante a {:g} mm."/>
+  <translation tag="Sliced for a {:g} mm nozzle; the printer has {:g} mm." fr="Tranché pour une buse de {:g} mm ; l&apos;imprimante a {:g} mm."/>
   <translation tag="Sliced for {}, not {}." fr="Tranché pour {}, pas pour {}."/>
   <translation tag="Slicer" fr="Trancheur"/>
   <translation tag="Slide the paper back and forth." fr="Fais glisser le papier d&apos;avant en arrière."/>
@@ -5826,6 +5829,7 @@
   <translation tag="The shell could not start: {}" fr="Le shell n&apos;a pas pu démarrer : {}"/>
   <translation tag="The shell exited. Tap the terminal to start a new one." fr="Le shell s&apos;est terminé. Touchez le terminal pour en démarrer un nouveau."/>
   <translation tag="The sides should converge at the same height. Apart means the {} is a little off." fr="Les côtés doivent converger à la même hauteur. Un écart signifie que {} est légèrement décalé."/>
+  <translation tag="The size is saved and takes effect at the next Klipper restart." fr="La taille est enregistrée et prendra effet au prochain redémarrage de Klipper."/>
   <translation tag="The slot asked to eject still has its filament loaded in the toolhead." fr="Le slot à éjecter a encore son filament chargé dans la tête d&apos;outil."/>
   <translation tag="The slot chosen for this tool change has no filament at its inlet." fr="Le slot choisi pour ce changement d&apos;outil n&apos;a pas de filament à son entrée."/>
   <translation tag="The speed of one fan you choose" fr="La vitesse d&apos;un ventilateur choisi"/>
@@ -6541,7 +6545,7 @@
   <translation tag="What happens next" fr="Ce qui se passe ensuite"/>
   <translation tag="What happens when a print ends" fr="Ce qui se passe à la fin d&apos;une impression"/>
   <translation tag="What it does" fr="Ce que ça fait"/>
-  <translation tag="When a slicer uploads and starts a file that moves past this printer&apos;s travel, heats past its limits or uses a missing tool, keep the file but do not start it." fr="Quand un trancheur envoie et lance un fichier qui dépasse la course de cette imprimante, chauffe au-delà de ses limites ou utilise un outil absent, garder le fichier sans le lancer."/>
+  <translation tag="When a slicer uploads and starts a file that moves past this printer&apos;s travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it." fr="Quand un trancheur envoie et lance un fichier qui dépasse la course de cette imprimante, chauffe au-delà de ses limites, utilise un outil absent ou a été tranché pour une autre taille de buse, garder le fichier sans le lancer."/>
   <translation tag="When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs." fr="Quand activé, seule la macro s&apos;exécute. Quand désactivé, les températures sont définies d&apos;abord, puis la macro s&apos;exécute."/>
   <translation tag="When it is safe, restart the firmware." fr="Quand vous pouvez le faire sans risque, redémarrez le firmware."/>
   <translation tag="When this spool runs out, printing continues from {}." fr="Quand cette bobine est vide, l&apos;impression reprend depuis {}."/>

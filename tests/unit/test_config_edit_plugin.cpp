@@ -411,11 +411,12 @@ struct EditorRun {
 
 void run_multi_edit(LVGLTestFixture& fixture, KlipperConfigEditor& editor, MoonrakerAPIMock& api,
                     const std::string& section, const std::vector<ConfigEdit>& edits,
-                    EditorRun& run, int restart_timeout_ms = 300) {
+                    EditorRun& run, int restart_timeout_ms = 300,
+                    RestartKind restart = RestartKind::Firmware) {
     editor.set_restart_poll_interval(std::chrono::milliseconds(1));
     editor.safe_multi_edit(
         api, section, edits, [&run]() { run.succeeded = true; },
-        [&run](const std::string& err) { run.error = err; }, restart_timeout_ms);
+        [&run](const std::string& err) { run.error = err; }, restart_timeout_ms, {}, restart);
     helix::ui::UpdateQueue::instance().drain_until_empty();
     // The health monitor holds `api` and `editor` by reference: never leave it running.
     REQUIRE(fixture.wait_until([]() { return helix::http::HttpExecutor::fast().inflight() == 0; },
@@ -469,6 +470,45 @@ TEST_CASE_METHOD(LVGLTestFixture, "safe_multi_edit writes through the plugin whe
     // The screen wrote nothing itself: no upload, no .helix_backup copy.
     CHECK(api.get_uploaded_config("printer.cfg") == kShaperRoot);
     CHECK(client.params_of("server.files.copy").empty());
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "safe_multi_edit sends the restart it is asked for, FIRMWARE_RESTART by default",
+                 "[plugin_config_edit][config][editor][restart_kind]") {
+    const RestartKind kind =
+        GENERATE(RestartKind::Firmware, RestartKind::Klipper, RestartKind::None);
+    const PluginFeatureState route =
+        GENERATE(PluginFeatureState::Absent, PluginFeatureState::Ready);
+    CAPTURE(static_cast<int>(kind), route);
+    PrinterState state;
+    helix::testing::ShutdownFirst<ConfigPluginMockClient> client;
+    MoonrakerAPIMock api(client, state);
+    api.set_config_files({{"printer.cfg", kShaperRoot}});
+    MoonrakerClientTestAccess::force_connection_state(client, ConnectionState::CONNECTED);
+    client.config_reply = read_result("input_shaper", {{"shaper_freq_x", option("40")}});
+
+    KlipperConfigEditor editor;
+    editor.set_feature_state_source([route]() { return route; });
+    EditorRun run;
+    run_multi_edit(*this, editor, api, "input_shaper",
+                   {{ConfigEdit::Type::ADD_KEY, "shaper_freq_x", "41.6"}}, run, 300, kind);
+
+    CHECK(run.error.empty());
+    REQUIRE(run.succeeded);
+    const bool firmware = kind == RestartKind::Firmware;
+    const bool plain = kind == RestartKind::Klipper;
+    CHECK(client.params_of("printer.firmware_restart").size() == (firmware ? 1u : 0u));
+    CHECK(client.params_of("printer.restart").size() == (plain ? 1u : 0u));
+    if (kind == RestartKind::None) {
+        // The edit still went out, and nothing undid it.
+        if (route == PluginFeatureState::Ready) {
+            CHECK(client.params_of("server.helix.config_edit").size() == 1u);
+        } else {
+            const auto written = api.get_uploaded_config("printer.cfg");
+            REQUIRE(written.has_value());
+            CHECK(written->find("shaper_freq_x: 41.6") != std::string::npos);
+        }
+    }
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "safe_multi_edit keeps the file API when the plugin is not ready",
@@ -810,6 +850,12 @@ TEST_CASE("judge_restart_poll counts a READY or ERROR only once the restart show
     SECTION("a restart too fast to see still counts once it settles") {
         RestartWatch watch = restart_watch_for(30000);
         CHECK(judge_restart_poll(watch, KlippyState::READY, 1999) == RestartVerdict::Waiting);
+        CHECK(judge_restart_poll(watch, KlippyState::READY, 2000) == RestartVerdict::Ready);
+    }
+    SECTION("a plain RESTART that is ready within a second is never read as no restart") {
+        RestartWatch watch = restart_watch_for(kSafeEditRestartTimeoutMs);
+        CHECK(watch.settle_ms == 2000);
+        CHECK(judge_restart_poll(watch, KlippyState::READY, 800) == RestartVerdict::Waiting);
         CHECK(judge_restart_poll(watch, KlippyState::READY, 2000) == RestartVerdict::Ready);
     }
     SECTION("a Klippy still starting gets the allowance, then fails") {

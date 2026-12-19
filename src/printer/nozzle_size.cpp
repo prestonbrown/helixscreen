@@ -139,6 +139,12 @@ Capability nozzle_capability(const PrinterInputs& in) {
                    tool == 0) {
             h.mechanism = Mechanism::KlipperCommand;
             h.idle_only = true;
+        } else if (in.size_command == CommandProbe::Present && in.size_command_runtime_only &&
+                   !in.config_supervised && has_config_section) {
+            // The command is addressed by extruder name, so it reaches every head; it holds
+            // only until the next restart, so the config is written too.
+            h.mechanism = Mechanism::ConfigAndCommand;
+            h.idle_only = true;
         } else if (reports_live && in.size_command == CommandProbe::Absent) {
             // No command: the firmware keeps the value (a firmware that registers the command
             // for another head reports one too, and its heads fall through to the config).
@@ -307,6 +313,13 @@ ChangePlan plan_change(const PrinterInputs& in, int extruder_index, double mm) {
         wanted.diameter = mm;
         return vendor_plan(in, *h, wanted);
     }
+    case Mechanism::ConfigAndCommand:
+        plan.kind = ChangePlan::Kind::ConfigThenCommand;
+        plan.section = h->extruder;
+        plan.key = "nozzle_diameter";
+        plan.value = size_text(mm);
+        plan.gcode = "SET_NOZZLE_DIAMETER EXTRUDER=" + h->extruder + " DIAMETER=" + size_text(mm);
+        return plan;
     case Mechanism::ConfigEdit:
         plan.kind = ChangePlan::Kind::ConfigEdit;
         plan.section = h->extruder;
@@ -385,6 +398,7 @@ std::optional<std::string> confirm_message(const ChangePlan& plan, double mm) {
                            "it again.");
         }
         return std::nullopt;
+    case ChangePlan::Kind::ConfigThenCommand: // nothing restarts: no question
     case ChangePlan::Kind::StoredFlow:
     case ChangePlan::Kind::Refused:
         break;

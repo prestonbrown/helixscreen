@@ -2627,7 +2627,9 @@
   <translation tag="Idle timeout in {}" tr="Boşta zaman aşımı {} içinde"/>
   <translation tag="If Moonraker is local or your screen is attached to the printer directly, we&apos;ll connect automatically" tr="Moonraker yerelse veya ekran doğrudan yazıcıya bağlıysa otomatik bağlanacağız"/>
   <translation tag="If Moonraker is local or your screen is attached to the printer, we&apos;ll connect automatically" tr="Moonraker yerelse veya ekran yazıcıya bağlıysa otomatik bağlanacağız"/>
+  <translation tag="If a {:g} mm nozzle is fitted, set it in Settings &gt; Printing &gt; Toolhead." tr="{:g} mm nozul takılıysa, bunu Ayarlar &gt; Yazdırılıyor &gt; Baskı Kafası bölümünde ayarlayın."/>
   <translation tag="If the extruder has no tension lever, see your printer&apos;s manual." tr="Ekstrüderde gerginlik kolu yoksa yazıcının kılavuzuna bakın."/>
+  <translation tag="If the nozzles are fitted as the file says, set them in Settings &gt; Printing &gt; Toolhead." tr="Dosyada belirtilen nozullar takılıysa, bunları Ayarlar &gt; Yazdırılıyor &gt; Baskı Kafası bölümünde ayarlayın."/>
   <translation tag="Ignore" tr="Yoksay"/>
   <translation tag="Ignore the click that fires when you lift after scrolling" tr="Kaydırmadan sonra parmağınızı kaldırırken oluşan tıklamayı yok say"/>
   <translation tag="Ignored: never warns" tr="Yok sayıldı: uyarı vermez"/>
@@ -5026,6 +5028,7 @@
   <translation tag="Sliced for a High Flow nozzle on T{}; the printer has a standard one." tr="T{} üzerinde Yüksek Akışlı nozul için dilimlenmiş; yazıcıda standart nozul takılı."/>
   <translation tag="Sliced for a standard nozzle on T{}; the printer has High Flow." tr="T{} üzerinde standart nozul için dilimlenmiş; yazıcıda Yüksek Akışlı nozul takılı."/>
   <translation tag="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm." tr="{:g} mm nozul için T{} üzerinde dilimlenmiş; yazıcıda {:g} mm nozul takılı."/>
+  <translation tag="Sliced for a {:g} mm nozzle; the printer has {:g} mm." tr="{:g} mm nozul için dilimlenmiş; yazıcıda {:g} mm nozul takılı."/>
   <translation tag="Sliced for {}, not {}." tr="{} için dilimlenmiş; {} için değil."/>
   <translation tag="Slicer" tr="Dilimleyici"/>
   <translation tag="Slide the paper back and forth." tr="Kâğıdı ileri geri hareket ettirin."/>
@@ -5818,6 +5821,7 @@
   <translation tag="The shell could not start: {}" tr="Kabuk başlatılamadı: {}"/>
   <translation tag="The shell exited. Tap the terminal to start a new one." tr="Kabuk oturumu kapandı. Yeni oturum başlatmak için terminale dokunun."/>
   <translation tag="The sides should converge at the same height. Apart means the {} is a little off." tr="İki taraf aynı yükseklikte birleşmelidir. Ayrı kalmaları {} ayarının biraz hatalı olduğunu gösterir."/>
+  <translation tag="The size is saved and takes effect at the next Klipper restart." tr="Boyut kaydedildi ve Klipper&apos;ın bir sonraki yeniden başlatılmasında geçerli olur."/>
   <translation tag="The slot asked to eject still has its filament loaded in the toolhead." tr="Çıkarılması istenen yuvanın filamenti hâlâ baskı kafasında yüklü."/>
   <translation tag="The slot chosen for this tool change has no filament at its inlet." tr="Bu kafa değişimi için seçilen yuvanın girişinde filament yok."/>
   <translation tag="The speed of one fan you choose" tr="Seçtiğiniz tek bir fanın hızı"/>
@@ -6533,7 +6537,7 @@
   <translation tag="What happens next" tr="Sonra ne olacak"/>
   <translation tag="What happens when a print ends" tr="Baskı bittiğinde ne olur"/>
   <translation tag="What it does" tr="Ne işe yarar"/>
-  <translation tag="When a slicer uploads and starts a file that moves past this printer&apos;s travel, heats past its limits or uses a missing tool, keep the file but do not start it." tr="Dilimleyici, yazıcının hareket veya sıcaklık sınırlarını aşan ya da bulunmayan bir kafa kullanan dosya gönderirse dosyayı sakla fakat baskıyı başlatma."/>
+  <translation tag="When a slicer uploads and starts a file that moves past this printer&apos;s travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it." tr="Dilimleyici, yazıcının hareket veya sıcaklık sınırlarını aşan, bulunmayan bir kafa kullanan ya da başka bir nozul boyutu için dilimlenmiş dosya gönderirse dosyayı sakla fakat baskıyı başlatma."/>
   <translation tag="When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs." tr="Etkinse yalnızca makro çalışır. Devre dışıysa önce sıcaklıklar ayarlanır, sonra makro çalıştırılır."/>
   <translation tag="When it is safe, restart the firmware." tr="Güvenli olduğunda firmware&apos;i yeniden başlatın."/>
   <translation tag="When this spool runs out, printing continues from {}." tr="Bu makara bittiğinde baskı {} üzerinden devam eder."/>

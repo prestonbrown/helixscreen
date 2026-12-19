@@ -373,7 +373,8 @@ and the files.
 ### File-fits-printer check (`fit_check_blocks_autostart`)
 
 Holds a slicer's upload-and-print (an upload carrying `print=true`, as OrcaSlicer's
-**Print** button sends) while the file breaks a limit of this printer. Off until the user
+**Print** button sends) while the file breaks a limit of this printer or was sliced for another
+nozzle size than the printer's. Off until the user
 opts in; the screen's switch is Settings > Safety & Alerts.
 
 With the feature on, `helix_fitcheck.py` stores an upload of any extension Moonraker prints
@@ -391,11 +392,11 @@ Moonraker's would. With the analysis queue held the start goes ahead unchecked. 
 or paused right now (`print_stats.state` and `filename`), already in the job queue, or with a
 start already under way in this process is never started or queued again. A check that raises
 starts unchecked. Only uploads carrying `print=true` reach the hook: a client that uploads and then
-sends `SDCARD_PRINT_FILE` itself (OrcaSlicer's Moonraker printer agent) is not held. With no blocking finding the print starts through Moonraker's own rules (started,
+sends `SDCARD_PRINT_FILE` itself (OrcaSlicer's Moonraker printer agent) is not held. With no holding finding the print starts through Moonraker's own rules (started,
 or queued when the printer is busy and `queue_gcode_uploads` is on); with one, nothing starts,
 the file stays uploaded, the upload response says `print_started: false`, and a
 `helix:fit_check_refused` notification (`notify_fit_check_refused` to clients) names the file
-and the blocking findings:
+and the holding findings (every block, and a `nozzle_mismatch`, which keeps its `warn` severity):
 
 ```json
 {"filename": "big_part.gcode",
@@ -418,8 +419,9 @@ The checker compares a file analysis record (`bounds`, `header`, tools) with Kli
 | `nozzle_mismatch` | warn | `tool`, `file`, `printer` | The slicer's nozzle for an extruder differs from that extruder's `nozzle_diameter` by more than 0.005 mm |
 | `printer_model_mismatch` | note | `file`, `printer` | Neither model name contains the other, ignoring case and punctuation. The file's model is the slicer's `printer_model` (Cura: its machine name), never a preset name; the printer's comes from the screen, so the plugin never reports this one |
 
-A block stops a start; a warn asks before one on the screen; a note is only shown. Neither a
-warn nor a note holds a slicer's start. The screen runs the same checker as print-start gates
+A block stops a start; a warn asks before one on the screen; a note is only shown. A slicer's
+start is held for a block and for a `nozzle_mismatch`: the screen answers that warn with Start
+Anyway, and a slicer's start has no one to ask. A flow-type or printer-model finding never holds it. The screen runs the same checker as print-start gates
 (`src/printer/fit_check.cpp`); `tests/fixtures/fit_check/cases.json` holds both to one table.
 
 ### Power-loss recovery (`plr`)
