@@ -121,7 +121,7 @@ inline constexpr int kSafeEditRestartTimeoutMs = 15000;
 /// host reads needs RESTART; FIRMWARE_RESTART also resets the MCUs, which some
 /// printers do not survive cleanly. The restart that undoes a failed edit is
 /// always a FIRMWARE_RESTART. None saves the file and sends no restart; the backup
-/// is kept.
+/// is removed once the file is written.
 enum class RestartKind {
     Firmware, ///< FIRMWARE_RESTART: host and MCUs
     Klipper,  ///< RESTART: the host reloads its config

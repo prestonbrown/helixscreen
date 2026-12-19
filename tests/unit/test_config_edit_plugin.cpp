@@ -494,7 +494,9 @@ TEST_CASE_METHOD(LVGLTestFixture,
     PrinterState state;
     helix::testing::ShutdownFirst<ConfigPluginMockClient> client;
     MoonrakerAPIMock api(client, state);
-    api.set_config_files({{"printer.cfg", kShaperRoot}});
+    // The copy the editor makes is not simulated, so the file it would leave is seeded.
+    api.set_config_files(
+        {{"printer.cfg", kShaperRoot}, {config_backup_path("printer.cfg"), kShaperRoot}});
     MoonrakerClientTestAccess::force_connection_state(client, ConnectionState::CONNECTED);
     client.config_reply = read_result("input_shaper", {{"shaper_freq_x", option("40")}});
 
@@ -532,6 +534,11 @@ TEST_CASE_METHOD(LVGLTestFixture,
             const auto written = api.get_uploaded_config("printer.cfg");
             REQUIRE(written.has_value());
             CHECK(written->find("shaper_freq_x: 41.6") != std::string::npos);
+            // Its backup is gone: left behind, a later failed edit would restore it over
+            // whatever was saved since.
+            const auto deleted = api.files_mock().deleted_files();
+            CHECK(std::find(deleted.begin(), deleted.end(),
+                            "config/" + config_backup_path("printer.cfg")) != deleted.end());
         }
     }
 }
