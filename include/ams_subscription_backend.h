@@ -826,11 +826,20 @@ class AmsSubscriptionBackend : public AmsBackend {
     bool lane_records_unread_ = false;
     /// Reads filed since the store opened (lane_record_reads()).
     uint64_t lane_record_reads_ = 0;
-    /// Per slot, the translucency of an edit that moved the colour, on a
-    /// backend whose firmware states no alpha: the next colour the firmware
-    /// reports is that edit's echo, which keeps it rather than clearing it as
-    /// another filament's. Guarded by mutex_.
-    std::unordered_map<int, bool> translucency_awaiting_echo_;
+    /// What an edit that moved the color said beside it.
+    struct EditAwaitingEcho {
+        /// Set only where the firmware states no alpha of its own.
+        std::optional<bool> translucent;
+        /// The color list and its mode. Held here because a record states no
+        /// list before it has a color, so a read of it back drops them.
+        std::string multi_color_hexes;
+        std::string color_mode;
+    };
+    /// Per slot, the edit whose color the firmware has yet to echo: the next
+    /// color it reports is that echo, which keeps the edit's color list and
+    /// translucency rather than clearing them as another filament's. Guarded
+    /// by mutex_.
+    std::unordered_map<int, EditAwaitingEcho> edit_awaiting_echo_;
     /// One firmware write from record_once_written(): whether a Clear waits on it.
     struct FirmwareEditFate {
         bool clear_after = false;

@@ -590,19 +590,27 @@ void AmsSubscriptionBackend::persist_record_beside_firmware_locked(int slot_inde
                                             : had_prior ? prior->second.translucent
                                                         : std::optional<bool>{};
 
-    if (!firmware_states_translucency()) {
-        // The firmware's echo of a new colour carries no alpha, and the mirror
-        // clears a translucency the colour change would otherwise orphan.
-        if (helix::ams::is_declarable_color(info.color_rgb) &&
-            (!color_set || (color & 0xFFFFFFu) != (info.color_rgb & 0xFFFFFFu))) {
-            translucency_awaiting_echo_[slot_index] = info.translucent;
-        } else {
-            translucency_awaiting_echo_.erase(slot_index);
-        }
+    // The firmware's echo of a new color carries no color list, and no alpha
+    // where it states none. The mirror clears both on a color change it does
+    // not know to be an edit's echo.
+    if (helix::ams::is_declarable_color(info.color_rgb) &&
+        (!color_set || (color & 0xFFFFFFu) != (info.color_rgb & 0xFFFFFFu))) {
+        edit_awaiting_echo_[slot_index] = {firmware_states_translucency()
+                                               ? std::optional<bool>{}
+                                               : std::optional<bool>(info.translucent),
+                                           {},
+                                           {}};
+    } else {
+        edit_awaiting_echo_.erase(slot_index);
     }
 
     helix::ams::FilamentSlotOverride& staged =
         helix::ams::stage_user_override(overrides_, slot_index, info);
+    if (const auto awaiting = edit_awaiting_echo_.find(slot_index);
+        awaiting != edit_awaiting_echo_.end()) {
+        awaiting->second.multi_color_hexes = staged.multi_color_hexes;
+        awaiting->second.color_mode = staged.color_mode;
+    }
     staged.color_rgb = color;
     staged.color_set = color_set;
     staged.translucent = translucent;
@@ -620,7 +628,7 @@ void AmsSubscriptionBackend::lane_emptied(int slot_index, bool keep_identity) {
         return;
     }
     // A spool that left takes any edit still waiting for its echo with it.
-    translucency_awaiting_echo_.erase(slot_index);
+    edit_awaiting_echo_.erase(slot_index);
     if (!keep_identity) {
         // Lane Status Surface: an empty lane keeps its record, with nothing known. The
         // lane's sources and the painted slot let go of the spool at once, as
@@ -643,7 +651,7 @@ void AmsSubscriptionBackend::lane_emptied(int slot_index, bool keep_identity) {
 
 void AmsSubscriptionBackend::forget_edit_awaiting_echo(int slot_index) {
     std::lock_guard<std::mutex> lock(mutex_);
-    translucency_awaiting_echo_.erase(slot_index);
+    edit_awaiting_echo_.erase(slot_index);
 }
 
 bool AmsSubscriptionBackend::mirror_firmware_identity_locked(int slot_index, uint32_t color,
@@ -657,23 +665,33 @@ bool AmsSubscriptionBackend::mirror_firmware_identity_locked(int slot_index, uin
                              override_store_->holds_extras_only()))) {
         return false;
     }
-    // The first colour change after an edit that moved the colour is that
-    // edit's echo: it keeps the edit's translucency. Any later one, with no
-    // edit behind it, is another filament and clears it.
-    if (!translucent) {
-        const auto awaiting = translucency_awaiting_echo_.find(slot_index);
+    // The first color change after an edit that moved the color is that
+    // edit's echo: it keeps the edit's color list and translucency. Any later
+    // one, with no edit behind it, is another filament and clears them. A
+    // reading that states no color is neither, so the edit goes on waiting.
+    bool edit_echo = false;
+    if (const auto awaiting = edit_awaiting_echo_.find(slot_index);
+        awaiting != edit_awaiting_echo_.end() && helix::ams::is_declarable_color(color)) {
         const auto record = overrides_.find(slot_index);
-        const bool color_moves = record == overrides_.end() || !record->second.color_set ||
-                                 (record->second.color_rgb & 0xFFFFFFu) != (color & 0xFFFFFFu);
-        if (awaiting != translucency_awaiting_echo_.end() && color_moves) {
-            translucent = awaiting->second;
-            translucency_awaiting_echo_.erase(awaiting);
+        edit_echo = record == overrides_.end() || !record->second.color_set ||
+                    (record->second.color_rgb & 0xFFFFFFu) != (color & 0xFFFFFFu);
+        if (edit_echo) {
+            if (!translucent) {
+                translucent = awaiting->second.translucent;
+            }
+            if (!awaiting->second.multi_color_hexes.empty()) {
+                helix::ams::FilamentSlotOverride& ovr = overrides_[slot_index];
+                ovr.multi_color_hexes = awaiting->second.multi_color_hexes;
+                ovr.color_mode = awaiting->second.color_mode;
+                ovr.colors_stated = true;
+            }
+            edit_awaiting_echo_.erase(awaiting);
         }
     }
     return helix::ams::mirror_firmware_to_lane_data(
         override_store_.get(), overrides_, slot_index, color, material,
         /*slot_has_filament=*/true, helix::ams::MirrorPolicy::OverwriteAlways, backend_log_tag(),
-        translucent);
+        translucent, /*keeps_color_list=*/edit_echo);
 }
 
 void AmsSubscriptionBackend::restate_pending_as_stored(int slot_index,
