@@ -4843,6 +4843,26 @@ TEST_CASE_METHOD(SaveAckFixture, "a refused save of a lane the editor left toast
     close_editor_overlay();
 }
 
+TEST_CASE_METHOD(SaveAckFixture, "a scanned label is saved to the lane, not only staged",
+                 "[ams_edit_overlay][save_ack][live_save]") {
+    AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());
+    save_petg(access);
+    settle();
+    REQUIRE(backend->get_slot_info(1).material == "PETG");
+    SpoolInfo scanned;
+    scanned.vendor = "Polymaker";
+    scanned.material = "ABS";
+    scanned.color_hex = "#FF0000";
+    scanned.remaining_weight_g = 800.0f;
+    scanned.initial_weight_g = 1000.0f;
+    access.scan_spool(scanned);
+    settle();
+    CHECK(backend->get_slot_info(1).material == "ABS");
+    CHECK(backend->get_slot_info(1).brand == "Polymaker");
+    CHECK_FALSE(access.dirty());
+    close_editor_overlay();
+}
+
 TEST_CASE_METHOD(EditorFixture, "a lane nobody described reads Not set, not Generic PLA",
                  "[ams_edit_overlay][lane_strip]") {
     AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());

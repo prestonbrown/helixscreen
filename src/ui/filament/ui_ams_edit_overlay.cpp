@@ -670,7 +670,9 @@ void AmsEditOverlay::apply_scanned_spool(const SpoolInfo& spool) {
     scanned.slot_index = working_info_.slot_index;
     scanned.global_index = working_info_.global_index;
     working_info_ = scanned;
-    // A scanned spool is known whole: it opens on Edit Spool for review.
+    // A scanned spool is known whole: it opens on Edit Spool and is saved like any
+    // other confirmed choice.
+    lv_subject_set_int(&adding_subject_, 0);
     set_mode(kModeEdit);
     load_swapped_spool();
     // Scanned from the empty page or the New Spool list, the spool is
@@ -679,6 +681,7 @@ void AmsEditOverlay::apply_scanned_spool(const SpoolInfo& spool) {
     if (page == kPageEmpty || page == kPageList) {
         set_page(kPageSummary);
     }
+    commit_live_if_dirty();
 }
 
 void AmsEditOverlay::load_swapped_spool() {
@@ -3808,7 +3811,8 @@ void AmsEditOverlay::handle_scan_qr() {
                     return;
                 }
                 editor.apply_scanned_spool(spool);
-                NOTIFY_INFO("{} {} scanned — review and Save", spool.vendor, spool.material);
+                NOTIFY_INFO("{}", fmt::format(fmt::runtime(lv_tr("{} {} scanned")), spool.vendor,
+                                              spool.material));
             });
         },
         []() { spdlog::debug("[AmsEditOverlay] QR scan cancelled - editor resumes"); });
