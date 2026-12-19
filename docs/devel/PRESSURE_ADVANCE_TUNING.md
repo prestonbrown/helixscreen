@@ -284,8 +284,9 @@ Firmware behavior the overlay is built around:
 - **Save** writes `pa::nonlinear_config_keys` into the extruder's section through
   `settings_apply` (`rules::nonlinear_pressure_advance`) and comments out `pressure_advance`,
   which Klipper refuses once nothing reads it. The model's `SET_PRESSURE_ADVANCE_MODEL`
-  command applies the values live, with no restart. A `pressure_advance` in another file's
-  `[extruder]` is not reached; Klipper then complains at its next restart.
+  command applies the values live, with no restart. Every other copy of
+  `pressure_advance` (an include, or a repeat in the same file) is commented out too; one the
+  SAVE_CONFIG block holds refuses the save.
 
 Not yet verified on hardware: nothing in the fleet runs bleeding-edge-v2.
 

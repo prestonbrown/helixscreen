@@ -47,7 +47,8 @@ other code resets the G-code offset that would stand in for it. Existing SAVE_CO
 
 After a live change `configfile.settings` holds the startup value until a restart.
 
-- `stale_latch_recovery_gcode` (flashforge_pa_sweep.cpp) restores PA and limits from it: use the
-  live extruder and toolhead fields.
+- `stale_latch_recovery_gcode` (flashforge_pa_sweep.cpp) restores PA and limits from the record
+  the sweep saves in the Moonraker database before its first command (the live fields hold the
+  sweep's own values by then); without one it uses `configfile.settings` for the mounted extruder.
 - `get_input_shaper_config` is the only source for the shaper, and Klipper reports no live one:
   remember what was applied and answer with it until Klippy restarts.
