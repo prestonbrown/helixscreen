@@ -1163,15 +1163,15 @@ static constexpr uint64_t kDownloadSpaceFloorBytes = 50ULL * 1024 * 1024;
 // filesystem with the archive already on disk: this many times the archive,
 // plus a margin (scripts/lib/installer/release.sh). The staging directory sits
 // beside the download, so both land on one filesystem.
-constexpr uint64_t kInstallerExtractFactor = 2;
-constexpr uint64_t kInstallerExtractMarginBytes = 20ULL * 1024 * 1024;
+static constexpr uint64_t kInstallerExtractFactor = 2;
+static constexpr uint64_t kInstallerExtractMarginBytes = 20ULL * 1024 * 1024;
 // Room on top of that for the installer's whole-megabyte arithmetic, which
 // rounds the archive up and the free space down, and for the install.sh it
 // extracts beside the archive before its own check.
-constexpr uint64_t kInstallerSlackBytes = 8ULL * 1024 * 1024;
+static constexpr uint64_t kInstallerSlackBytes = 8ULL * 1024 * 1024;
 // The largest archive a current release ships (x86, 79 MB in 1.1.4), rounded
 // up: what an unknown remote size is taken to be. Bump when archives grow.
-constexpr uint64_t kLargestReleaseArchiveBytes = 80ULL * 1024 * 1024;
+static constexpr uint64_t kLargestReleaseArchiveBytes = 80ULL * 1024 * 1024;
 // Used when the caller doesn't know the remote size (a manifest asset that
 // lists neither size nor zip_size): the rule below for that largest archive.
 static constexpr uint64_t kDownloadSpaceDefaultBytes =
