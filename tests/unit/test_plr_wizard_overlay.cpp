@@ -42,6 +42,7 @@
 #include "printer_plugin_status_state.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
+#include "standing_print_options.h"
 #include "system/usage_actions.h"
 #include "test_helpers/mock_client_subclass.h"
 
@@ -819,6 +820,18 @@ TEST_CASE_METHOD(PlrWizardFixture, "PLR prompt: Resume on a plugin plan opens th
     CHECK(client.count(helix::kPlrPlanRpc) == 1);
     CHECK(client.count("printer.gcode.script") == 0);
     CHECK(wizard_step() == PlrWizardStep::Checks);
+}
+
+TEST_CASE_METHOD(PlrWizardFixture, "PLR prompt: a gcode resume counts as started on this screen",
+                 "[plr][prompt][external_nozzle]") {
+    helix::PlrRecoveryPlan plan;
+    plan.resume_gcode = "RESUME_INTERRUPTED";
+    REQUIRE(plan.resume_allowed());
+    // Its job lands in history without this screen's own start call: the ledger knows it.
+    CHECK_FALSE(helix::screen_start_ledger().withdraw_any());
+    helix::ui::run_plr_resume(&api, plan);
+    settle();
+    CHECK(helix::screen_start_ledger().claim("part.gcode"));
 }
 
 TEST_CASE_METHOD(PlrWizardFixture,

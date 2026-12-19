@@ -877,6 +877,9 @@ TEST_CASE("CFS flat: runout.chain is the loaded slot's backup edge",
         CHECK(backend.get_endless_spool_config().empty());
         CHECK(backend.get_endless_spool_capabilities().enabled ==
               EndlessSpoolEnabled::OnWithoutBackup);
+        // Only the loaded lane is covered, so this must not claim that no
+        // lanes match.
+        CHECK(backend.get_endless_spool_capabilities().backup_loaded_only);
     }
 
     SECTION("only the chain head is a backup; the tail is not a succession") {

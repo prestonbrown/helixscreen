@@ -58,7 +58,20 @@ std::optional<nlohmann::json> cfs_fork_clog_detection_json(const char* mode) {
     return clog;
 }
 
-nlohmann::json cfs_fork_box_status_json(const char* boxes) {
+// What box 1 holds in HELIX_MOCK_CFS_FORK=k2plus: a K2 Plus with named third-party
+// spools, lane 2 loaded and the swap plan empty (lanes 3 and 4 match, 2 has no twin).
+struct CfsMockLane {
+    const char* color;
+    const char* material;
+    const char* brand;
+    const char* name;
+};
+constexpr CfsMockLane kCfsK2PlusLanes[] = {{"#F2F2F2", "PLA", "Elegoo", "Rapid PLA+"},
+                                           {"#C12E1F", "PLA", "Creality", "PLA"},
+                                           {"#1A1A1A", "ASA", "Polymaker", "PolyLite ASA"},
+                                           {"#1A1A1A", "ASA", "Elegoo", "ASA"}};
+
+nlohmann::json cfs_fork_box_status_json(const char* boxes, bool k2plus) {
     static constexpr const char* kColors[] = {"#0E8E4F", "#F2F2F2", "#C12E1F", "#0A2989"};
     static constexpr const char* kMaterials[] = {"PLA", "PLA", "PETG", "ABS"};
     nlohmann::json slots = nlohmann::json::array();
@@ -74,14 +87,19 @@ nlohmann::json cfs_fork_box_status_json(const char* boxes) {
         for (int local = 0; local < 4; ++local) {
             const int index = (address - 1) * 4 + local;
             highest = std::max(highest, index);
+            const bool lane_k2 = k2plus && address == 1;
             slots.push_back({{"index", index},
                              {"external", false},
                              {"present", address == 1},
-                             {"loaded", false},
-                             {"material", address == 1 ? kMaterials[local] : ""},
-                             {"color", address == 1 ? kColors[local] : ""},
-                             {"brand", "Creality"},
-                             {"name", ""}});
+                             {"loaded", lane_k2 && local == 1},
+                             {"material", lane_k2        ? kCfsK2PlusLanes[local].material
+                                          : address == 1 ? kMaterials[local]
+                                                         : ""},
+                             {"color", lane_k2        ? kCfsK2PlusLanes[local].color
+                                       : address == 1 ? kColors[local]
+                                                      : ""},
+                             {"brand", lane_k2 ? kCfsK2PlusLanes[local].brand : "Creality"},
+                             {"name", lane_k2 ? kCfsK2PlusLanes[local].name : ""}});
         }
     }
     slots.push_back({{"index", highest + 1},
@@ -90,9 +108,18 @@ nlohmann::json cfs_fork_box_status_json(const char* boxes) {
                      {"loaded", false},
                      {"material", ""},
                      {"color", ""}});
-    nlohmann::json box = {{"api_version", 1},     {"api_revision", 4}, {"data_ready", true},
-                          {"driver_ready", true}, {"loaded_slot", -1}, {"state", "IDLE"},
-                          {"status", "OK"},       {"slots", slots}};
+    nlohmann::json box = {{"api_version", 1},
+                          {"api_revision", 4},
+                          {"data_ready", true},
+                          {"driver_ready", true},
+                          {"loaded_slot", k2plus ? 1 : -1},
+                          {"state", "IDLE"},
+                          {"status", "OK"},
+                          {"slots", slots}};
+    if (k2plus) {
+        box["runout_swap_enabled"] = true;
+        box["runout"] = {{"chain", nlohmann::json::array()}, {"loaded_slot", 1}};
+    }
     if (auto clog = cfs_fork_clog_detection_json(std::getenv("HELIX_MOCK_CFS_CLOG"))) {
         box["load_path"] = {{"clog_detection", *clog}};
     }
@@ -103,8 +130,9 @@ nlohmann::json cfs_fork_box_status_json(const char* boxes) {
 
 nlohmann::json MoonrakerClientMock::Impl::cfs_box_status_json() const {
     if (const char* fork = std::getenv("HELIX_MOCK_CFS_FORK");
-        fork && std::string_view(fork) == "1") {
-        return cfs_fork_box_status_json(std::getenv("HELIX_MOCK_CFS_BOXES"));
+        fork && (std::string_view(fork) == "1" || std::string_view(fork) == "k2plus")) {
+        return cfs_fork_box_status_json(std::getenv("HELIX_MOCK_CFS_BOXES"),
+                                        std::string_view(fork) == "k2plus");
     }
     // Stock K1 `box` frame: T1 = unit 1, one array entry per bay. Bay A
     // carries a spool; the others report the "none"/-1 sentinels. Same shape

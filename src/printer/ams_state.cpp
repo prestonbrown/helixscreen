@@ -1911,6 +1911,9 @@ void AmsState::sync_endless_spool_from_backend(AmsBackend* backend) {
     if (strcmp(lv_subject_get_string(&ams_endless_text_), status.text.c_str()) != 0) {
         lv_subject_set_string(&ams_endless_text_, status.text.c_str());
     }
+    if (strcmp(lv_subject_get_string(&ams_endless_headline_), status.headline.c_str()) != 0) {
+        lv_subject_set_string(&ams_endless_headline_, status.headline.c_str());
+    }
 }
 
 void AmsState::bump_slots_version() {

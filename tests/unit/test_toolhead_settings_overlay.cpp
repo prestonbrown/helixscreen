@@ -71,7 +71,8 @@ struct ToolheadFixture : LVGLUITestFixture {
     /// Opens the overlay on a printer with @p extruders whose config names the nozzle
     /// sizes in @p sizes ({"extruder": {"nozzle_diameter": 0.4}, ...}); the printer reports
     /// no live diameter, as stock Klipper does.
-    void configure(const std::vector<std::string>& extruders, const nlohmann::json& sizes) {
+    void configure(const std::vector<std::string>& extruders, const nlohmann::json& sizes,
+                   bool kalico = false) {
         auto& state = get_printer_state();
         // A printer whose command probe has not been run is a plain one: no size command.
         if (helix::nozzle_size::size_command_state() == helix::nozzle_size::CommandProbe::Unknown) {
@@ -81,15 +82,18 @@ struct ToolheadFixture : LVGLUITestFixture {
         for (const auto& [name, section] : sizes.items()) {
             settings[name] = {{"max_temp", 300.0}, {"nozzle_diameter", section["nozzle_diameter"]}};
         }
+        state.set_klippy_state_sync(KlippyState::READY);
         helix::PrinterDiscovery hw;
         hw.parse_fit_limits(settings);
+        hw.set_is_kalico(kalico);
         state.set_hardware(hw);
         state.temperature_state().init_extruders(extruders);
         helix::ui::UpdateQueue::instance().drain();
     }
 
-    void open(const std::vector<std::string>& extruders, const nlohmann::json& sizes) {
-        configure(extruders, sizes);
+    void open(const std::vector<std::string>& extruders, const nlohmann::json& sizes,
+              bool kalico = false) {
+        configure(extruders, sizes, kalico);
         REQUIRE(helix::settings::get_toolhead_settings_overlay().show(lv_screen_active()));
         helix::ui::UpdateQueue::instance().drain();
         process_lvgl(20);
@@ -206,8 +210,8 @@ TEST_CASE_METHOD(ToolheadFixture, "toolhead settings: every head's card is title
 
 namespace {
 
-/// Picks 0.6 mm in head_0's size dropdown; its confirmation is up when this returns.
-void ask_06() {
+/// Picks 0.6 mm in head_0's size dropdown.
+void pick_06() {
     lv_obj_t* card = lv_obj_find_by_name(lv_screen_active(), "head_0");
     lv_obj_t* row = card ? lv_obj_find_by_name(card, "size_row") : nullptr;
     lv_obj_t* dd = row ? lv_obj_find_by_name(row, "dropdown") : nullptr;
@@ -215,6 +219,11 @@ void ask_06() {
     lv_dropdown_set_selected(dd, 5); // 0.6 mm
     lv_obj_send_event(dd, LV_EVENT_VALUE_CHANGED, nullptr);
     helix::ui::UpdateQueue::instance().drain();
+}
+
+/// Picks 0.6 mm; its confirmation is up when this returns.
+void ask_06() {
+    pick_06();
     REQUIRE(ModalStack::instance().top_dialog() != nullptr);
 }
 
@@ -267,6 +276,155 @@ TEST_CASE_METHOD(ToolheadFixture,
     set_moonraker_api(nullptr);
     StaticPanelRegistry::instance().destroy_all();
     helix::ui::UpdateQueue::instance().drain();
+}
+
+namespace {
+
+bool tree_has_text(lv_obj_t* obj, const std::string& needle) {
+    if (lv_obj_check_type(obj, &lv_label_class)) {
+        const char* text = lv_label_get_text(obj);
+        if (text && std::string(text).find(needle) != std::string::npos) {
+            return true;
+        }
+    }
+    for (uint32_t i = 0; i < lv_obj_get_child_count(obj); ++i) {
+        if (tree_has_text(lv_obj_get_child(obj, i), needle)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool toast_says(const std::string& needle) {
+    return tree_has_text(lv_layer_top(), needle) || tree_has_text(lv_layer_sys(), needle) ||
+           tree_has_text(lv_screen_active(), needle);
+}
+
+constexpr const char* kKalicoCfg =
+    "[printer]\nkinematics: corexy\n[extruder]\nnozzle_diameter: 0.4\n";
+constexpr const char* kKalicoCommand = "SET_NOZZLE_DIAMETER EXTRUDER=extruder DIAMETER=0.6";
+
+bool sent_gcode(const MoonrakerClientMock& client, const std::string& gcode) {
+    const auto& history = client.gcode_script_history();
+    return std::find(history.begin(), history.end(), gcode) != history.end();
+}
+
+struct KalicoRun {
+    MoonrakerClientMock client;
+    MoonrakerAPIMock api;
+    KlippyState klippy_before = KlippyState::READY;
+    KalicoRun() : api(client, get_printer_state()) {
+        api.set_config_files({{"printer.cfg", kKalicoCfg}});
+        client.connect("ws://mock/websocket", []() {}, []() {});
+        klippy_before = static_cast<KlippyState>(
+            lv_subject_get_int(get_printer_state().network_state().get_klippy_state_subject()));
+        get_printer_state().set_klippy_state_sync(KlippyState::READY);
+        helix::http::HttpExecutor::fast().start();
+        set_moonraker_api(&api);
+        helix::nozzle_size::set_size_command_state(helix::nozzle_size::CommandProbe::Present);
+    }
+    ~KalicoRun() {
+        set_moonraker_api(nullptr);
+        client.disconnect();
+        get_printer_state().set_klippy_state_sync(klippy_before);
+        StaticPanelRegistry::instance().destroy_all();
+        helix::ui::UpdateQueue::instance().drain();
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(ToolheadFixture,
+                 "toolhead settings: on Kalico the size is saved and then sent with no question",
+                 "[toolhead_settings][nozzle_size]") {
+    KalicoRun run;
+    open({"extruder"}, {{"extruder", {{"nozzle_diameter", 0.4}}}}, true);
+    pick_06();
+
+    // No confirmation: nothing restarts.
+    CHECK(ModalStack::instance().top_dialog() == nullptr);
+    CHECK(wait_until([&run]() { return sent_gcode(run.client, kKalicoCommand); }, 5000));
+    const auto cfg = run.api.get_uploaded_config("printer.cfg");
+    REQUIRE(cfg.has_value());
+    CHECK(cfg->find("nozzle_diameter: 0.6") != std::string::npos);
+    // The write is first and complete when the command goes out, and no restart follows.
+    CHECK(run.api.transfers_mock().config_uploads().size() == 1);
+    CHECK_FALSE(sent_gcode(run.client, "RESTART"));
+    CHECK_FALSE(sent_gcode(run.client, "FIRMWARE_RESTART"));
+}
+
+TEST_CASE_METHOD(ToolheadFixture,
+                 "toolhead settings: on Kalico a print that starts during the save gets no command",
+                 "[toolhead_settings][nozzle_size]") {
+    KalicoRun run;
+    ToastManager::instance().init();
+    run.api.transfers_mock().mock_hold_config_uploads();
+    open({"extruder"}, {{"extruder", {{"nozzle_diameter", 0.4}}}}, true);
+    pick_06();
+    REQUIRE(
+        wait_until([&run]() { return run.api.transfers_mock().held_config_uploads() == 1; }, 5000));
+    job_starts("printing");
+    run.api.transfers_mock().release_held_config_uploads();
+
+    CHECK(wait_until(
+        []() {
+            helix::ui::UpdateQueue::instance().drain();
+            return toast_says("saved and takes effect at the next Klipper restart");
+        },
+        5000));
+    CHECK_FALSE(sent_gcode(run.client, kKalicoCommand));
+    job_ends();
+}
+
+TEST_CASE_METHOD(ToolheadFixture,
+                 "toolhead settings: a shut-down Klippy refuses the change before any question",
+                 "[toolhead_settings][nozzle_size]") {
+    open({"extruder"}, {{"extruder", {{"nozzle_diameter", 0.4}}}});
+    get_printer_state().set_klippy_state_sync(KlippyState::SHUTDOWN);
+    pick_06();
+    CHECK(ModalStack::instance().top_dialog() == nullptr);
+    get_printer_state().set_klippy_state_sync(KlippyState::READY);
+}
+
+TEST_CASE_METHOD(ToolheadFixture, "toolhead settings: on Kalico a failed save sends nothing",
+                 "[toolhead_settings][nozzle_size]") {
+    KalicoRun run;
+    run.api.transfers_mock().set_config_upload_error("printer.cfg",
+                                                     MoonrakerError::unknown("disk full"));
+    open({"extruder"}, {{"extruder", {{"nozzle_diameter", 0.4}}}}, true);
+    pick_06();
+
+    CHECK(
+        wait_until([&run]() { return !run.api.transfers_mock().config_uploads().empty(); }, 5000));
+    helix::ui::UpdateQueue::instance().drain();
+    process_lvgl(50);
+    CHECK_FALSE(sent_gcode(run.client, kKalicoCommand));
+}
+
+TEST_CASE_METHOD(ToolheadFixture,
+                 "toolhead settings: on Kalico a refused command leaves the saved size, no restart",
+                 "[toolhead_settings][nozzle_size]") {
+    KalicoRun run;
+    ToastManager::instance().init();
+    run.client.fail_next("printer.gcode.script");
+    open({"extruder"}, {{"extruder", {{"nozzle_diameter", 0.4}}}}, true);
+    pick_06();
+
+    CHECK(
+        wait_until([&run]() { return !run.api.transfers_mock().config_uploads().empty(); }, 5000));
+    CHECK(wait_until(
+        []() {
+            helix::ui::UpdateQueue::instance().drain();
+            return toast_says("saved and takes effect at the next Klipper restart");
+        },
+        5000));
+    // Not reverted, not restarted.
+    const auto cfg = run.api.get_uploaded_config("printer.cfg");
+    REQUIRE(cfg.has_value());
+    CHECK(cfg->find("nozzle_diameter: 0.6") != std::string::npos);
+    CHECK(run.api.transfers_mock().config_uploads().size() == 1);
+    CHECK_FALSE(sent_gcode(run.client, "RESTART"));
+    CHECK_FALSE(sent_gcode(run.client, "FIRMWARE_RESTART"));
 }
 
 TEST_CASE_METHOD(ToolheadFixture,

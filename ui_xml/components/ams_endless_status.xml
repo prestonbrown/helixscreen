@@ -28,6 +28,10 @@
   strings from clipping at 480x272 — they gain a second line instead of a
   truncated first one.
 
+  text_subject: the string subject the label shows. The AMS panel passes
+  ams_endless_headline, the sentence without its restriction reason, so the line
+  costs the diagram one or two rows; the default carries the reason on its own line.
+
   One binding owns the hidden flag for both conditions: flag bindings set AND
   clear on every subject change, so a second bind_flag_if_eq for the On case
   would fight this one and the last-registered would win in every state.
@@ -35,6 +39,7 @@
 <component>
   <api>
     <prop name="hide_when_healthy" type="int" default="0"/>
+    <prop name="text_subject" type="string" default="ams_endless_text"/>
   </api>
   <view extends="lv_obj"
         width="100%" height="content" style_pad_all="0" style_pad_gap="#space_xs" scrollable="false" clickable="false"
@@ -42,6 +47,6 @@
     <bind_flag_if flag="hidden" cond="ams_endless_state eq 0 or (${hide_when_healthy} and ams_endless_state eq 1)"/>
     <icon src="infinity" size="xs" variant="secondary"/>
     <text_small name="endless_status_text"
-                bind_text="ams_endless_text" flex_grow="1" long_mode="wrap" style_text_color="#text_muted"/>
+                bind_text="${text_subject}" flex_grow="1" long_mode="wrap" style_text_color="#text_muted"/>
   </view>
 </component>

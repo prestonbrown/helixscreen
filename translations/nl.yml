@@ -1869,6 +1869,7 @@ translations:
   Endless Spool change failed: Wijzigen eindeloze spoel mislukt
   Endless Spool is configured in its package, not from here: Eindeloze spoel wordt in het eigen pakket geconfigureerd, niet hier
   Endless Spool is on but no two slots hold matching filament, so nothing will switch on runout: Eindeloze spoel staat aan, maar geen twee slots bevatten passend filament, dus bij runout wordt niets gewisseld
+  Endless Spool is on, loaded spool has no backup: 'Eindeloze spoel staat aan, de geladen spoel heeft geen reserve'
   Endless Spool is turned off: "Eindeloze spoel staat uit"
   Endless Spool is turned off on this MMU: Eindeloze spoel staat uit op deze MMU
   Endless Spool state unknown: Status eindeloze spoel onbekend
@@ -2759,6 +2760,10 @@ translations:
   Idle timeout in {}: 'Inactiviteitstime-out over {}'
   If Moonraker is local or your screen is attached to the printer directly, we'll connect automatically: Als Moonraker lokaal draait of je scherm direct op de printer is aangesloten, maken we automatisch verbinding
   If Moonraker is local or your screen is attached to the printer, we'll connect automatically: Als Moonraker lokaal draait of je scherm op de printer is aangesloten, maken we automatisch verbinding
+  Sliced for a {:g} mm nozzle; the printer has {:g} mm.: 'Geslicet voor een {:g} mm-nozzle; de printer heeft {:g} mm.'
+  If a {:g} mm nozzle is fitted, set it in Settings > Printing > Toolhead.: 'Is een {:g} mm-nozzle gemonteerd, stel die dan in bij Instellingen > Printen > Printkop.'
+  If the nozzles are fitted as the file says, set them in Settings > Printing > Toolhead.: 'Zijn de nozzles gemonteerd zoals het bestand aangeeft, stel ze dan in bij Instellingen > Printen > Printkop.'
+  The size is saved and takes effect at the next Klipper restart.: 'De maat is opgeslagen en gaat in bij de volgende herstart van Klipper.'
   If the extruder has no tension lever, see your printer's manual.: Heeft de extruder geen spanhendel, zie dan de handleiding van je printer.
   Ignore: Negeren
   Ignore the click that fires when you lift after scrolling: Negeer de klik die volgt als je na het scrollen loslaat
@@ -5277,6 +5282,11 @@ translations:
   Sliced for a Different Setup: Geslicet voor andere opstelling
   Sliced for a High Flow nozzle on T{}; the printer has a standard one.: Geslicet voor een High Flow-nozzle op T{}; de printer heeft een standaard nozzle.
   Sliced for a standard nozzle on T{}; the printer has High Flow.: Geslicet voor een standaard nozzle op T{}; de printer heeft High Flow.
+  Sliced for a High Flow nozzle; the printer has a standard one.: 'Geslicet voor een High Flow-nozzle; de printer heeft een standaard nozzle.'
+  Sliced for a standard nozzle; the printer has High Flow.: 'Geslicet voor een standaard nozzle; de printer heeft High Flow.'
+  Klipper restarting...: 'Klipper herstart...'
+  The print changed while you were deciding, so nothing was canceled.: 'De print is veranderd terwijl u koos, dus er is niets geannuleerd.'
+  Klipper isn't ready, so the nozzle size can't be changed: 'Klipper is niet gereed, dus de nozzlemaat kan niet worden gewijzigd'
   Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.: Geslicet voor een {:g} mm-nozzle op T{}; de printer heeft {:g} mm.
   Sliced for {}, not {}.: Geslicet voor {}, niet {}.
   Slicer: Slicer
@@ -6891,8 +6901,8 @@ translations:
   What happens next: Wat er nu gebeurt
   What happens when a print ends: Wat er gebeurt als een print eindigt
   What it does: Wat het doet
-  ? When a slicer uploads and starts a file that moves past this printer's travel, heats past its limits or uses a missing tool, keep the file but do not start it.
-  : Als een slicer een bestand uploadt en start dat buiten het bereik van deze printer beweegt, boven de limieten verwarmt of een ontbrekende tool gebruikt, bewaar het bestand dan maar start het niet.
+  ? When a slicer uploads and starts a file that moves past this printer's travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it.
+  : 'Als een slicer een bestand uploadt en start dat buiten het bereik van deze printer beweegt, boven de limieten verwarmt, een ontbrekende tool gebruikt of voor een andere nozzlemaat is geslicet, bewaar het bestand dan maar start het niet.'
   When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs.: Indien ingeschakeld draait alleen de macro. Indien uitgeschakeld worden eerst de temperaturen ingesteld en daarna draait de macro.
   When it is safe, restart the firmware.: Herstart de firmware zodra het veilig is.
   When this spool runs out, printing continues from {}.: Als deze spoel op is, gaat het printen verder vanaf {}.

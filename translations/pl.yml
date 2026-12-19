@@ -1873,6 +1873,7 @@ translations:
   Endless Spool change failed: Zmiana Nieskończonej szpuli nieudana
   Endless Spool is configured in its package, not from here: Nieskończona szpula jest konfigurowana w swoim pakiecie, nie tutaj
   Endless Spool is on but no two slots hold matching filament, so nothing will switch on runout: Nieskończona szpula jest włączona, ale żadne dwa sloty nie mają pasującego filamentu, więc po skończeniu filamentu nic się nie przełączy
+  Endless Spool is on, loaded spool has no backup: 'Nieskończona szpula jest włączona, załadowana szpula nie ma zapasowej'
   Endless Spool is turned off: "Nieskończona szpula jest wyłączona"
   Endless Spool is turned off on this MMU: Nieskończona szpula jest wyłączona w tym MMU
   Endless Spool state unknown: Nieznany stan Nieskończonej szpuli
@@ -2763,6 +2764,10 @@ translations:
   Idle timeout in {}: 'Limit bezczynności za {}'
   If Moonraker is local or your screen is attached to the printer directly, we'll connect automatically: Jeśli Moonraker jest lokalny lub ekran jest podłączony bezpośrednio do drukarki, połączymy się automatycznie
   If Moonraker is local or your screen is attached to the printer, we'll connect automatically: Jeśli Moonraker jest lokalny lub ekran jest podłączony do drukarki, połączymy się automatycznie
+  Sliced for a {:g} mm nozzle; the printer has {:g} mm.: 'Pokrojony dla dyszy {:g} mm; drukarka ma {:g} mm.'
+  If a {:g} mm nozzle is fitted, set it in Settings > Printing > Toolhead.: 'Jeśli zamontowana jest dysza {:g} mm, ustaw ją w Ustawienia > Drukuje > Głowica.'
+  If the nozzles are fitted as the file says, set them in Settings > Printing > Toolhead.: 'Jeśli zamontowane dysze są takie, jak w pliku, ustaw je w Ustawienia > Drukuje > Głowica.'
+  The size is saved and takes effect at the next Klipper restart.: 'Rozmiar został zapisany i zacznie obowiązywać po następnym restarcie Klippera.'
   If the extruder has no tension lever, see your printer's manual.: Jeśli ekstruder nie ma dźwigni docisku, zajrzyj do instrukcji drukarki.
   Ignore: Ignoruj
   Ignore the click that fires when you lift after scrolling: Ignoruj kliknięcie po podniesieniu palca przy przewijaniu
@@ -5271,6 +5276,11 @@ translations:
   Sliced for a Different Setup: Pokrojony dla innej konfiguracji
   Sliced for a High Flow nozzle on T{}; the printer has a standard one.: Pokrojony dla dyszy High Flow na T{}; drukarka ma standardową.
   Sliced for a standard nozzle on T{}; the printer has High Flow.: Pokrojony dla standardowej dyszy na T{}; drukarka ma High Flow.
+  Sliced for a High Flow nozzle; the printer has a standard one.: 'Pokrojony dla dyszy High Flow; drukarka ma standardową.'
+  Sliced for a standard nozzle; the printer has High Flow.: 'Pokrojony dla standardowej dyszy; drukarka ma High Flow.'
+  Klipper restarting...: 'Restart Klippera...'
+  The print changed while you were deciding, so nothing was canceled.: 'Wydruk zmienił się w trakcie decyzji, więc nic nie zostało anulowane.'
+  Klipper isn't ready, so the nozzle size can't be changed: 'Klipper nie jest gotowy, więc nie można zmienić rozmiaru dyszy'
   Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.: Pokrojony dla dyszy {:g} mm na T{}; drukarka ma {:g} mm.
   Sliced for {}, not {}.: Pokrojony dla {}, nie {}.
   Slicer: Slicer
@@ -6879,8 +6889,8 @@ translations:
   What happens next: Co dalej
   What happens when a print ends: Co się dzieje po zakończeniu druku
   What it does: Co to robi
-  ? When a slicer uploads and starts a file that moves past this printer's travel, heats past its limits or uses a missing tool, keep the file but do not start it.
-  : Gdy slicer prześle i uruchomi plik, który wyjeżdża poza zakres ruchu tej drukarki, grzeje ponad jej limity albo używa nieistniejącego narzędzia, zachowaj plik, ale go nie uruchamiaj.
+  ? When a slicer uploads and starts a file that moves past this printer's travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it.
+  : 'Gdy slicer prześle i uruchomi plik, który wyjeżdża poza zakres ruchu tej drukarki, grzeje ponad jej limity, używa nieistniejącego narzędzia albo został pocięty dla innego rozmiaru dyszy, zachowaj plik, ale go nie uruchamiaj.'
   When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs.: Gdy włączone, uruchamia się tylko makro. Gdy wyłączone, najpierw ustawiane są temperatury, potem uruchamia się makro.
   When it is safe, restart the firmware.: Gdy będzie to bezpieczne, zrestartuj firmware.
   When this spool runs out, printing continues from {}.: Gdy ta szpula się skończy, druk będzie kontynuowany z {}.

@@ -1281,6 +1281,10 @@ this mode, and `HELIX_MOCK_CFS_BOXES=none` is not: box 1 is always on the bus he
 HELIX_MOCK_PRINTER=k2 HELIX_MOCK_CFS_FORK=1 ./build/bin/helix-screen --test -s 800x480 -vv
 ```
 
+`HELIX_MOCK_CFS_FORK=k2plus` is the same frame for a K2 Plus with named third-party spools in
+box 1 (Elegoo Rapid PLA+ white, Creality PLA red, Polymaker PolyLite ASA black, Elegoo ASA black),
+lane 2 loaded and the fork's swap plan empty for it (the loaded lane has no twin).
+
 `HELIX_MOCK_CFS_CLOG` adds the fork's `load_path.clog_detection` to that frame, so the clog
 meter has the box detector to read: `off` is enabled but not counting (state `inactive`, as an
 external spool or a runout's tube tail leaves it), `counting` has the extruder 20 mm into the

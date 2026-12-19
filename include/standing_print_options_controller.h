@@ -30,8 +30,17 @@ class StandingPrintOptionsController {
     /// The options every backend asks for now, rendered.
     static std::string render_now();
 
-    /// History added a job for @p filename. Main thread.
-    void on_job_added(const std::string& filename);
+    /// History added a job for @p filename. True when this screen started it.
+    /// Main thread.
+    bool on_job_added(const std::string& filename);
+
+    /// Told of each job some other client started (never one this screen started)
+    /// and of each job's end. Set once, before the first job.
+    using ExternalJobFn = std::function<void(const HistoryJobEvent& event)>;
+    void set_external_job_handlers(ExternalJobFn on_started, ExternalJobFn on_finished) {
+        on_external_started_ = std::move(on_started);
+        on_job_finished_ = std::move(on_finished);
+    }
 
   private:
     /// The plugin answered a status probe: a new connection, or its feature
@@ -69,6 +78,8 @@ class StandingPrintOptionsController {
     /// Rewrites the presence record while this screen is on the printer's host.
     ui::LvglTimerGuard presence_timer_;
     HistoryJobEvents history_events_;
+    ExternalJobFn on_external_started_;
+    ExternalJobFn on_job_finished_;
 };
 
 } // namespace helix

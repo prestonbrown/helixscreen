@@ -26,6 +26,10 @@ class JobQueueModalTestAccess {
         modal.start_job(job_id, filename);
     }
 
+    static void toggle_queue(helix::JobQueueModal& modal) {
+        modal.toggle_queue();
+    }
+
     static void register_callbacks() {
         helix::JobQueueModal::register_callbacks();
     }
