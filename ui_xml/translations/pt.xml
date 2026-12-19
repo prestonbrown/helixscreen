@@ -2627,8 +2627,9 @@
   <translation tag="Idle timeout in {}" pt="Tempo limite de inatividade em {}"/>
   <translation tag="If Moonraker is local or your screen is attached to the printer directly, we&apos;ll connect automatically" pt="Se o Moonraker for local ou sua tela estiver conectada diretamente à impressora, conectaremos automaticamente"/>
   <translation tag="If Moonraker is local or your screen is attached to the printer, we&apos;ll connect automatically" pt="Se o Moonraker for local ou sua tela estiver conectada à impressora, conectaremos automaticamente"/>
-  <translation tag="If that nozzle is what is fitted, change the nozzle size in Settings &gt; Printing &gt; Toolhead." pt="Se esse bico for o instalado, altere o tamanho do bico em Configurações &gt; Impressão &gt; Cabeçote."/>
+  <translation tag="If a {:g} mm nozzle is fitted, set it in Settings &gt; Printing &gt; Toolhead." pt="Se um bico de {:g} mm estiver instalado, defina-o em Configurações &gt; Impressão &gt; Cabeçote."/>
   <translation tag="If the extruder has no tension lever, see your printer&apos;s manual." pt="Se a extrusora não tiver alavanca de tensão, consulte o manual da impressora."/>
+  <translation tag="If the nozzles are fitted as the file says, set them in Settings &gt; Printing &gt; Toolhead." pt="Se os bicos instalados forem os do arquivo, defina-os em Configurações &gt; Impressão &gt; Cabeçote."/>
   <translation tag="Ignore" pt="Ignorar"/>
   <translation tag="Ignore the click that fires when you lift after scrolling" pt="Ignora o clique que ocorre ao soltar após rolagem"/>
   <translation tag="Ignored: never warns" pt="Ignorado: nunca avisa"/>
@@ -5027,6 +5028,7 @@
   <translation tag="Sliced for a High Flow nozzle on T{}; the printer has a standard one." pt="Fatiado para um bico High Flow em T{}; a impressora tem um bico padrão."/>
   <translation tag="Sliced for a standard nozzle on T{}; the printer has High Flow." pt="Fatiado para um bico padrão em T{}; a impressora tem High Flow."/>
   <translation tag="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm." pt="Fatiado para um bico de {:g} mm em T{}; a impressora tem {:g} mm."/>
+  <translation tag="Sliced for a {:g} mm nozzle; the printer has {:g} mm." pt="Fatiado para um bico de {:g} mm; a impressora tem {:g} mm."/>
   <translation tag="Sliced for {}, not {}." pt="Fatiado para {}, não para {}."/>
   <translation tag="Slicer" pt="Fatiador"/>
   <translation tag="Slide the paper back and forth." pt="Deslize o papel para frente e para trás."/>

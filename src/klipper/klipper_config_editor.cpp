@@ -1131,7 +1131,7 @@ ConfigEditRoute KlipperConfigEditor::route() const {
                                                    : PluginFeatureState::Absent);
 }
 
-// Judging a FIRMWARE_RESTART
+// Judging a restart
 
 namespace {
 
@@ -1402,9 +1402,8 @@ void KlipperConfigEditor::plugin_multi_edit(IMoonrakerAPI& api, const std::strin
                         helix::json_util::find_member(edit_response, "result");
                     auto backups = plugin_config_edit_backups(
                         edit_result ? *edit_result : nlohmann::json::object());
-                    spdlog::info("[ConfigEditor] Plugin wrote {} file(s), sending "
-                                 "FIRMWARE_RESTART",
-                                 backups.size());
+                    spdlog::info("[ConfigEditor] Plugin wrote {} file(s), sending {}",
+                                 backups.size(), restart_command_name(restart));
                     RestartRecovery recovery;
                     recovery.restore = [backups](IMoonrakerAPI& a, SuccessCallback done,
                                                  ErrorCallback fail) {
@@ -1491,8 +1490,8 @@ void KlipperConfigEditor::file_api_multi_edit(IMoonrakerAPI& api, const std::str
                                 std::lock_guard<std::mutex> lock(cache_mutex_);
                                 file_cache_[file_path] = *modified;
                             }
-                            spdlog::info("[ConfigEditor] Multi-edit written, sending "
-                                         "FIRMWARE_RESTART");
+                            spdlog::info("[ConfigEditor] Multi-edit written, sending {}",
+                                         restart_command_name(restart));
                             restart_and_monitor(api, file_api_recovery(), on_success, on_error,
                                                 restart_timeout_ms, expected, restart);
                         },
@@ -1598,15 +1597,16 @@ void KlipperConfigEditor::send_restart_and_monitor(IMoonrakerAPI& api, RestartRe
                                                    std::vector<ExpectedSetting> expected,
                                                    RestartKind restart) {
     announce_expected_restart(api, restart_announcement_);
+    const char* command = restart_command_name(restart);
     auto on_sent = [this, &api, recovery, on_success, on_error, restart_timeout_ms, expected,
-                    poll_interval = restart_poll_interval_]() {
+                    command, poll_interval = restart_poll_interval_]() {
         // HttpExecutor::fast(), never a raw std::thread: a spawn failure is
         // std::terminate on AD5M (#724, #837). The future goes to
         // track_restart_monitor() so ~KlipperConfigEditor() can wait this
         // loop out: it holds `this` and `api` by reference and outlives neither.
         track_restart_monitor(helix::http::HttpExecutor::fast().submit(
-            [&api, recovery, on_success, on_error, restart_timeout_ms, expected, poll_interval,
-             cancel = monitor_cancel_]() {
+            [&api, recovery, on_success, on_error, restart_timeout_ms, expected, command,
+             poll_interval, cancel = monitor_cancel_]() {
                 const auto start = std::chrono::steady_clock::now();
                 RestartWatch watch = restart_watch_for(restart_timeout_ms);
                 std::string problem;
@@ -1629,17 +1629,16 @@ void KlipperConfigEditor::send_restart_and_monitor(IMoonrakerAPI& api, RestartRe
 
                     if (verdict == RestartVerdict::Ready) {
                         if (expected.empty()) {
-                            spdlog::info("[ConfigEditor] Klippy ready {}ms after "
-                                         "FIRMWARE_RESTART",
-                                         elapsed);
+                            spdlog::info("[ConfigEditor] Klippy ready {}ms after {}", elapsed,
+                                         command);
                             break;
                         }
                         const auto settings = query_config_settings(api);
                         std::string mismatch;
                         if (settings && settings_hold(*settings, expected, &mismatch)) {
-                            spdlog::info("[ConfigEditor] Klippy ready {}ms after "
-                                         "FIRMWARE_RESTART with the new settings",
-                                         elapsed);
+                            spdlog::info("[ConfigEditor] Klippy ready {}ms after {} with the "
+                                         "new settings",
+                                         elapsed, command);
                             break;
                         }
                         problem = settings ? "Klipper restarted, but " + mismatch +
@@ -1657,9 +1656,9 @@ void KlipperConfigEditor::send_restart_and_monitor(IMoonrakerAPI& api, RestartRe
                             problem = fmt::format("Klipper was not ready {}s after the "
                                                   "restart (state '{}')",
                                                   elapsed / 1000, last_state);
-                        spdlog::error("[ConfigEditor] Config edit failed after "
-                                      "FIRMWARE_RESTART ({}ms): {}; reverting",
-                                      elapsed, problem);
+                        spdlog::error("[ConfigEditor] Config edit failed after {} ({}ms): {}; "
+                                      "reverting",
+                                      command, elapsed, problem);
                         revert_after_failed_restart(api, recovery, on_error, problem);
                         return;
                     }
@@ -1673,7 +1672,6 @@ void KlipperConfigEditor::send_restart_and_monitor(IMoonrakerAPI& api, RestartRe
                 });
             }));
     };
-    const char* command = restart == RestartKind::Klipper ? "RESTART" : "FIRMWARE_RESTART";
     auto on_send_error = [on_error, command](const MoonrakerError& err) {
         spdlog::error("[ConfigEditor] {} failed: {}", command, err.message);
         if (on_error)

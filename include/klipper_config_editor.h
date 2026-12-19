@@ -126,14 +126,19 @@ enum class RestartKind {
     Klipper,  ///< RESTART: the host reloads its config
 };
 
-/// What the FIRMWARE_RESTART monitor makes of one printer.info poll.
+/// The command @p restart sends, for logs and error text.
+[[nodiscard]] inline const char* restart_command_name(RestartKind restart) {
+    return restart == RestartKind::Klipper ? "RESTART" : "FIRMWARE_RESTART";
+}
+
+/// What the restart monitor makes of one printer.info poll.
 enum class RestartVerdict {
     Waiting, ///< poll again
     Ready,   ///< Klippy is ready on the restarted config
     Failed,  ///< the restart left Klippy in error, or not ready in time
 };
 
-/// The FIRMWARE_RESTART monitor's memory across polls. Right after the restart
+/// The restart monitor's memory across polls. Right after the restart
 /// is accepted, printer.info can still answer with the old Klippy's state, so
 /// a READY or ERROR counts only once a poll has seen the restart (Klippy
 /// starting, or Moonraker without a Klippy) or `settle_ms` have passed.
@@ -206,7 +211,7 @@ class KlipperConfigEditor {
 
     KlipperConfigEditor();
 
-    /// Cancels any in-flight FIRMWARE_RESTART health monitor and waits for it to
+    /// Cancels any in-flight restart health monitor and waits for it to
     /// unwind. The monitor polls on an HttpExecutor::fast() worker while holding
     /// `this` and the IMoonrakerAPI by reference, and this editor is a member of
     /// InputShaperPanel / PIDCalibrationPanel — both destroyed by
@@ -298,13 +303,13 @@ class KlipperConfigEditor {
     /// must run on the main thread; elsewhere it refuses.
     void set_restart_refusal_source(RestartRefusalSource source);
 
-    /// How often the FIRMWARE_RESTART health monitor polls Klippy's state and
+    /// How often the restart health monitor polls Klippy's state and
     /// the cancel flag. A monitor already running keeps the interval it started with.
     void set_restart_poll_interval(std::chrono::milliseconds interval) {
         restart_poll_interval_ = interval;
     }
 
-    /// The toast that announces the editor's FIRMWARE_RESTART, untranslated
+    /// The toast that announces the editor's restart, untranslated
     /// English. Empty, the default, shows the generic "Firmware restarting...".
     void set_restart_announcement(std::string message) {
         restart_announcement_ = std::move(message);

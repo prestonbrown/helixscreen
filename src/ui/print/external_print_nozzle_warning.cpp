@@ -21,14 +21,14 @@ bool should_ask_about_external_job(bool screen_started, const std::string& job_i
     return !screen_started && !job_id.empty() && job_id != asked_job_id;
 }
 
-std::optional<FitFinding> external_job_nozzle_finding(const std::optional<FitMachine>& machine,
-                                                      const std::optional<FitFile>& record,
-                                                      const std::optional<FileMetadata>& metadata) {
+std::vector<FitFinding> external_job_nozzle_findings(const std::optional<FitMachine>& machine,
+                                                     const std::optional<FitFile>& record,
+                                                     const std::optional<FileMetadata>& metadata) {
     if (!machine) {
-        return std::nullopt;
+        return {};
     }
-    return fit_nozzle_mismatch(*machine,
-                               fit_file_from_sources(record, nullptr, metadata, std::nullopt, {}));
+    return fit_nozzle_mismatches(
+        *machine, fit_file_from_sources(record, nullptr, metadata, std::nullopt, {}));
 }
 
 ExternalPrintNozzleWarning::ExternalPrintNozzleWarning(IMoonrakerAPI* api,
@@ -104,22 +104,24 @@ void ExternalPrintNozzleWarning::on_facts(const std::string& job_id, const std::
     if (live_job_id_ != job_id) {
         return;
     }
-    const std::optional<FitFinding> finding =
-        external_job_nozzle_finding(current_fit_machine(), record, metadata);
-    if (!finding) {
+    const std::vector<FitFinding> mismatches =
+        external_job_nozzle_findings(current_fit_machine(), record, metadata);
+    if (mismatches.empty()) {
         spdlog::debug("[ExternalPrintNozzle] Job {} '{}': no nozzle mismatch to report", job_id,
                       filename);
         live_job_id_.clear();
         return;
     }
-    ask(job_id, *finding);
+    ask(job_id, mismatches);
 }
 
-void ExternalPrintNozzleWarning::ask(const std::string& job_id, const FitFinding& finding) {
+void ExternalPrintNozzleWarning::ask(const std::string& job_id,
+                                     const std::vector<FitFinding>& mismatches) {
     live_job_id_ = job_id;
     close();
-    spdlog::info("[ExternalPrintNozzle] Job {}: file sliced for {:g} mm, printer set to {:g} mm",
-                 job_id, finding.value, finding.limit);
+    spdlog::info("[ExternalPrintNozzle] Job {}: {} nozzle mismatch(es), first: file {:g} mm, "
+                 "printer {:g} mm",
+                 job_id, mismatches.size(), mismatches.front().value, mismatches.front().limit);
 
     ui::ConfirmOptions options;
     options.cancel_text = lv_tr("Keep Printing");
@@ -134,7 +136,7 @@ void ExternalPrintNozzleWarning::ask(const std::string& job_id, const FitFinding
         dialog_.reset();
     };
     dialog_ = ui::modal_confirm(
-        lv_tr("Sliced for a Different Setup"), fit_nozzle_mismatch_text(finding).c_str(),
+        lv_tr("Sliced for a Different Setup"), fit_nozzle_mismatch_text(mismatches).c_str(),
         ModalSeverity::Warning, lv_tr("Cancel Print"),
         [this, job_id]() {
             dialog_.reset();

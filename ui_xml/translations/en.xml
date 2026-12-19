@@ -2627,8 +2627,9 @@
   <translation tag="Idle timeout in {}" en="Idle timeout in {}"/>
   <translation tag="If Moonraker is local or your screen is attached to the printer directly, we&apos;ll connect automatically" en="If Moonraker is local or your screen is attached to the printer directly, we&apos;ll connect automatically"/>
   <translation tag="If Moonraker is local or your screen is attached to the printer, we&apos;ll connect automatically" en="If Moonraker is local or your screen is attached to the printer, we&apos;ll connect automatically"/>
-  <translation tag="If that nozzle is what is fitted, change the nozzle size in Settings &gt; Printing &gt; Toolhead." en="If that nozzle is what is fitted, change the nozzle size in Settings &gt; Printing &gt; Toolhead."/>
+  <translation tag="If a {:g} mm nozzle is fitted, set it in Settings &gt; Printing &gt; Toolhead." en="If a {:g} mm nozzle is fitted, set it in Settings &gt; Printing &gt; Toolhead."/>
   <translation tag="If the extruder has no tension lever, see your printer&apos;s manual." en="If the extruder has no tension lever, see your printer&apos;s manual."/>
+  <translation tag="If the nozzles are fitted as the file says, set them in Settings &gt; Printing &gt; Toolhead." en="If the nozzles are fitted as the file says, set them in Settings &gt; Printing &gt; Toolhead."/>
   <translation tag="Ignore" en="Ignore"/>
   <translation tag="Ignore the click that fires when you lift after scrolling" en="Ignore the click that fires when you lift after scrolling"/>
   <translation tag="Ignored: never warns" en="Ignored: never warns"/>
@@ -5027,6 +5028,7 @@
   <translation tag="Sliced for a High Flow nozzle on T{}; the printer has a standard one." en="Sliced for a High Flow nozzle on T{}; the printer has a standard one."/>
   <translation tag="Sliced for a standard nozzle on T{}; the printer has High Flow." en="Sliced for a standard nozzle on T{}; the printer has High Flow."/>
   <translation tag="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm." en="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm."/>
+  <translation tag="Sliced for a {:g} mm nozzle; the printer has {:g} mm." en="Sliced for a {:g} mm nozzle; the printer has {:g} mm."/>
   <translation tag="Sliced for {}, not {}." en="Sliced for {}, not {}."/>
   <translation tag="Slicer" en="Slicer"/>
   <translation tag="Slide the paper back and forth." en="Slide the paper back and forth."/>

@@ -2627,8 +2627,9 @@
   <translation tag="Idle timeout in {}" tr="Boşta zaman aşımı {} içinde"/>
   <translation tag="If Moonraker is local or your screen is attached to the printer directly, we&apos;ll connect automatically" tr="Moonraker yerelse veya ekran doğrudan yazıcıya bağlıysa otomatik bağlanacağız"/>
   <translation tag="If Moonraker is local or your screen is attached to the printer, we&apos;ll connect automatically" tr="Moonraker yerelse veya ekran yazıcıya bağlıysa otomatik bağlanacağız"/>
-  <translation tag="If that nozzle is what is fitted, change the nozzle size in Settings &gt; Printing &gt; Toolhead." tr="Takılı olan nozul buysa, nozul boyutunu Ayarlar &gt; Yazdırılıyor &gt; Baskı Kafası bölümünden değiştirin."/>
+  <translation tag="If a {:g} mm nozzle is fitted, set it in Settings &gt; Printing &gt; Toolhead." tr="{:g} mm nozul takılıysa, bunu Ayarlar &gt; Yazdırılıyor &gt; Baskı Kafası bölümünde ayarlayın."/>
   <translation tag="If the extruder has no tension lever, see your printer&apos;s manual." tr="Ekstrüderde gerginlik kolu yoksa yazıcının kılavuzuna bakın."/>
+  <translation tag="If the nozzles are fitted as the file says, set them in Settings &gt; Printing &gt; Toolhead." tr="Dosyada belirtilen nozullar takılıysa, bunları Ayarlar &gt; Yazdırılıyor &gt; Baskı Kafası bölümünde ayarlayın."/>
   <translation tag="Ignore" tr="Yoksay"/>
   <translation tag="Ignore the click that fires when you lift after scrolling" tr="Kaydırmadan sonra parmağınızı kaldırırken oluşan tıklamayı yok say"/>
   <translation tag="Ignored: never warns" tr="Yok sayıldı: uyarı vermez"/>
@@ -5027,6 +5028,7 @@
   <translation tag="Sliced for a High Flow nozzle on T{}; the printer has a standard one." tr="T{} üzerinde Yüksek Akışlı nozul için dilimlenmiş; yazıcıda standart nozul takılı."/>
   <translation tag="Sliced for a standard nozzle on T{}; the printer has High Flow." tr="T{} üzerinde standart nozul için dilimlenmiş; yazıcıda Yüksek Akışlı nozul takılı."/>
   <translation tag="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm." tr="{:g} mm nozul için T{} üzerinde dilimlenmiş; yazıcıda {:g} mm nozul takılı."/>
+  <translation tag="Sliced for a {:g} mm nozzle; the printer has {:g} mm." tr="{:g} mm nozul için dilimlenmiş; yazıcıda {:g} mm nozul takılı."/>
   <translation tag="Sliced for {}, not {}." tr="{} için dilimlenmiş; {} için değil."/>
   <translation tag="Slicer" tr="Dilimleyici"/>
   <translation tag="Slide the paper back and forth." tr="Kâğıdı ileri geri hareket ettirin."/>

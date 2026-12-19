@@ -2713,7 +2713,9 @@ translations:
   Idle timeout in {}: 'Boşta zaman aşımı {} içinde'
   "If Moonraker is local or your screen is attached to the printer directly, we'll connect automatically": "Moonraker yerelse veya ekran doğrudan yazıcıya bağlıysa otomatik bağlanacağız"
   "If Moonraker is local or your screen is attached to the printer, we'll connect automatically": "Moonraker yerelse veya ekran yazıcıya bağlıysa otomatik bağlanacağız"
-  If that nozzle is what is fitted, change the nozzle size in Settings > Printing > Toolhead.: 'Takılı olan nozul buysa, nozul boyutunu Ayarlar > Yazdırılıyor > Baskı Kafası bölümünden değiştirin.'
+  Sliced for a {:g} mm nozzle; the printer has {:g} mm.: '{:g} mm nozul için dilimlenmiş; yazıcıda {:g} mm nozul takılı.'
+  If a {:g} mm nozzle is fitted, set it in Settings > Printing > Toolhead.: '{:g} mm nozul takılıysa, bunu Ayarlar > Yazdırılıyor > Baskı Kafası bölümünde ayarlayın.'
+  If the nozzles are fitted as the file says, set them in Settings > Printing > Toolhead.: 'Dosyada belirtilen nozullar takılıysa, bunları Ayarlar > Yazdırılıyor > Baskı Kafası bölümünde ayarlayın.'
   "If the extruder has no tension lever, see your printer's manual.": "Ekstrüderde gerginlik kolu yoksa yazıcının kılavuzuna bakın."
   "Ignore": "Yoksay"
   "Ignore the click that fires when you lift after scrolling": "Kaydırmadan sonra parmağınızı kaldırırken oluşan tıklamayı yok say"

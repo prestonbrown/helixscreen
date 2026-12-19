@@ -840,6 +840,12 @@ TEST_CASE("judge_restart_poll counts a READY or ERROR only once the restart show
         CHECK(judge_restart_poll(watch, KlippyState::READY, 1999) == RestartVerdict::Waiting);
         CHECK(judge_restart_poll(watch, KlippyState::READY, 2000) == RestartVerdict::Ready);
     }
+    SECTION("a plain RESTART that is ready within a second is never read as no restart") {
+        RestartWatch watch = restart_watch_for(kSafeEditRestartTimeoutMs);
+        CHECK(watch.settle_ms == 2000);
+        CHECK(judge_restart_poll(watch, KlippyState::READY, 800) == RestartVerdict::Waiting);
+        CHECK(judge_restart_poll(watch, KlippyState::READY, 2000) == RestartVerdict::Ready);
+    }
     SECTION("a Klippy still starting gets the allowance, then fails") {
         RestartWatch watch = restart_watch_for(10000);
         CHECK(judge_restart_poll(watch, KlippyState::STARTUP, 15000) == RestartVerdict::Waiting);

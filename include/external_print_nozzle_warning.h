@@ -17,6 +17,7 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace helix {
 
@@ -27,13 +28,13 @@ class IMoonrakerAPI;
 [[nodiscard]] bool should_ask_about_external_job(bool screen_started, const std::string& job_id,
                                                  const std::string& asked_job_id);
 
-/// The nozzle-size finding of a file on the connected printer, from the plugin's
-/// record when it holds one, else Moonraker's metadata. Unset when the machine,
+/// The nozzle-size findings of a file on the connected printer, from the plugin's
+/// record when it holds one, else Moonraker's metadata. Empty when the machine,
 /// or either side's nozzle size, is unknown.
-[[nodiscard]] std::optional<FitFinding>
-external_job_nozzle_finding(const std::optional<FitMachine>& machine,
-                            const std::optional<FitFile>& record,
-                            const std::optional<FileMetadata>& metadata);
+[[nodiscard]] std::vector<FitFinding>
+external_job_nozzle_findings(const std::optional<FitMachine>& machine,
+                             const std::optional<FitFile>& record,
+                             const std::optional<FileMetadata>& metadata);
 
 class ExternalPrintNozzleWarning {
   public:
@@ -49,9 +50,9 @@ class ExternalPrintNozzleWarning {
     /// Main thread.
     void on_external_job(const std::string& job_id, const std::string& filename);
 
-    /// Open the question for @p job_id about @p finding, replacing one still open.
-    /// Main thread.
-    void ask(const std::string& job_id, const FitFinding& finding);
+    /// Open the question for @p job_id about @p mismatches (at least one), replacing
+    /// one still open. Main thread.
+    void ask(const std::string& job_id, const std::vector<FitFinding>& mismatches);
 
     /// History finished @p job_id: its question, if open, goes away. Main thread.
     void on_job_finished(const std::string& job_id);

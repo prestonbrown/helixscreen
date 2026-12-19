@@ -104,6 +104,8 @@ struct FitFinding {
     /// TooManyTools: the highest tool; NozzleMismatch and NozzleFlowMismatch:
     /// the file's tool number.
     int tool = -1;
+    /// NozzleMismatch: the printer has more than one extruder, so the tool is worth naming.
+    bool several_tools = false;
     std::string file_model;
     std::string printer_model;
     std::string file_volume_type;    ///< NozzleFlowMismatch: "standard" or "high_flow"
@@ -181,14 +183,15 @@ struct FitLiveNozzle {
 [[nodiscard]] std::string fit_findings_text(const std::vector<FitFinding>& findings,
                                             FitSeverity at_least);
 
-/// The first nozzle-size finding check_fit() gives @p file on @p machine; nullopt
-/// when every judged nozzle fits or the file or the printer names none.
-[[nodiscard]] std::optional<FitFinding> fit_nozzle_mismatch(const FitMachine& machine,
+/// Every nozzle-size finding check_fit() gives @p file on @p machine; empty when
+/// every judged nozzle fits or the file or the printer names none.
+[[nodiscard]] std::vector<FitFinding> fit_nozzle_mismatches(const FitMachine& machine,
                                                             const FitFile& file);
 
-/// What to tell a user whose print started with @p finding (a NozzleMismatch):
-/// the finding's sentence, then where the printer's nozzle size is set.
-[[nodiscard]] std::string fit_nozzle_mismatch_text(const FitFinding& finding);
+/// What to tell a user whose print started with @p mismatches (NozzleMismatch
+/// findings, at least one): each finding's sentence, then where the printer's
+/// nozzle size is set, naming the file's size when every finding has the same one.
+[[nodiscard]] std::string fit_nozzle_mismatch_text(const std::vector<FitFinding>& mismatches);
 
 /// What the first kPrinterStopScanBytes of a file declare without the
 /// plugin: its slicer's printer and nozzles, and the hottest targets its

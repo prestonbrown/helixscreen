@@ -2687,8 +2687,9 @@
   <translation tag="Idle timeout in {}" pl="Limit bezczynności za {}"/>
   <translation tag="If Moonraker is local or your screen is attached to the printer directly, we&apos;ll connect automatically" pl="Jeśli Moonraker jest lokalny lub ekran jest podłączony bezpośrednio do drukarki, połączymy się automatycznie"/>
   <translation tag="If Moonraker is local or your screen is attached to the printer, we&apos;ll connect automatically" pl="Jeśli Moonraker jest lokalny lub ekran jest podłączony do drukarki, połączymy się automatycznie"/>
-  <translation tag="If that nozzle is what is fitted, change the nozzle size in Settings &gt; Printing &gt; Toolhead." pl="Jeśli ta dysza jest zamontowana, zmień rozmiar dyszy w Ustawienia &gt; Drukuje &gt; Głowica."/>
+  <translation tag="If a {:g} mm nozzle is fitted, set it in Settings &gt; Printing &gt; Toolhead." pl="Jeśli zamontowana jest dysza {:g} mm, ustaw ją w Ustawienia &gt; Drukuje &gt; Głowica."/>
   <translation tag="If the extruder has no tension lever, see your printer&apos;s manual." pl="Jeśli ekstruder nie ma dźwigni docisku, zajrzyj do instrukcji drukarki."/>
+  <translation tag="If the nozzles are fitted as the file says, set them in Settings &gt; Printing &gt; Toolhead." pl="Jeśli zamontowane dysze są takie, jak w pliku, ustaw je w Ustawienia &gt; Drukuje &gt; Głowica."/>
   <translation tag="Ignore" pl="Ignoruj"/>
   <translation tag="Ignore the click that fires when you lift after scrolling" pl="Ignoruj kliknięcie po podniesieniu palca przy przewijaniu"/>
   <translation tag="Ignored: never warns" pl="Zignorowano: nigdy nie ostrzega"/>
@@ -5099,6 +5100,7 @@
   <translation tag="Sliced for a High Flow nozzle on T{}; the printer has a standard one." pl="Pokrojony dla dyszy High Flow na T{}; drukarka ma standardową."/>
   <translation tag="Sliced for a standard nozzle on T{}; the printer has High Flow." pl="Pokrojony dla standardowej dyszy na T{}; drukarka ma High Flow."/>
   <translation tag="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm." pl="Pokrojony dla dyszy {:g} mm na T{}; drukarka ma {:g} mm."/>
+  <translation tag="Sliced for a {:g} mm nozzle; the printer has {:g} mm." pl="Pokrojony dla dyszy {:g} mm; drukarka ma {:g} mm."/>
   <translation tag="Sliced for {}, not {}." pl="Pokrojony dla {}, nie {}."/>
   <translation tag="Slicer" pl="Slicer"/>
   <translation tag="Slide the paper back and forth." pl="Przesuwaj kartkę w przód i w tył."/>

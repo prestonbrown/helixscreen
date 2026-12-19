@@ -2746,7 +2746,9 @@ translations:
   Idle timeout in {}: 'Timeout di inattività tra {}'
   If Moonraker is local or your screen is attached to the printer directly, we'll connect automatically: Se Moonraker è locale o lo schermo è collegato direttamente alla stampante, la connessione sarà automatica
   If Moonraker is local or your screen is attached to the printer, we'll connect automatically: Se Moonraker è locale o lo schermo è collegato alla stampante, la connessione sarà automatica
-  If that nozzle is what is fitted, change the nozzle size in Settings > Printing > Toolhead.: 'Se questo è l''ugello montato, cambia la dimensione ugello in Impostazioni > Stampa > Testina.'
+  Sliced for a {:g} mm nozzle; the printer has {:g} mm.: 'Preparato per un ugello da {:g} mm; la stampante ha {:g} mm.'
+  If a {:g} mm nozzle is fitted, set it in Settings > Printing > Toolhead.: 'Se è montato un ugello da {:g} mm, impostalo in Impostazioni > Stampa > Testina.'
+  If the nozzles are fitted as the file says, set them in Settings > Printing > Toolhead.: 'Se gli ugelli montati sono quelli indicati dal file, impostali in Impostazioni > Stampa > Testina.'
   If the extruder has no tension lever, see your printer's manual.: "Se l'estrusore non ha una leva di tensione, consultare il manuale della stampante."
   Ignore: Ignora
   Ignore the click that fires when you lift after scrolling: Ignora il clic che si attiva al rilascio dopo lo scorrimento

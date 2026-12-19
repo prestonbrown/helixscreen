@@ -2746,7 +2746,9 @@ translations:
   Idle timeout in {}: '{} 後にアイドルタイムアウト'
   If Moonraker is local or your screen is attached to the printer directly, we'll connect automatically: Moonraker がローカルまたは画面がプリンターに直接接続されている場合、自動的に接続します
   If Moonraker is local or your screen is attached to the printer, we'll connect automatically: Moonraker がローカルまたは画面がプリンターに接続されている場合、自動的に接続します
-  If that nozzle is what is fitted, change the nozzle size in Settings > Printing > Toolhead.: 'そのノズルが実際に取り付けられている場合は、設定 > 印刷 > ツールヘッドでノズルサイズを変更してください。'
+  Sliced for a {:g} mm nozzle; the printer has {:g} mm.: '{:g} mmノズル用にスライスされています。プリンターは{:g} mmです。'
+  If a {:g} mm nozzle is fitted, set it in Settings > Printing > Toolhead.: '{:g} mmのノズルが取り付けられている場合は、設定 > 印刷 > ツールヘッドで設定してください。'
+  If the nozzles are fitted as the file says, set them in Settings > Printing > Toolhead.: 'ファイルの指定どおりのノズルが取り付けられている場合は、設定 > 印刷 > ツールヘッドで設定してください。'
   If the extruder has no tension lever, see your printer's manual.: "エクストルーダーにテンションレバーがない場合は、プリンターのマニュアルを参照してください。"
   Ignore: 無視
   Ignore the click that fires when you lift after scrolling: スクロール後に指を離したときに発生するクリックを無視

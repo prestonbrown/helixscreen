@@ -589,16 +589,16 @@ bool show_demo_overlay(const std::string& name, std::string* error) {
         // the printer's own nozzle.
         FileMetadata metadata;
         metadata.nozzle_diameter = 0.6;
-        const auto finding =
-            helix::external_job_nozzle_finding(current_fit_machine(), std::nullopt, metadata);
-        if (!finding) {
+        const auto mismatches =
+            helix::external_job_nozzle_findings(current_fit_machine(), std::nullopt, metadata);
+        if (mismatches.empty()) {
             if (error != nullptr) {
                 *error = name + ": the printer's nozzle size is not known, or is already 0.6 mm";
             }
             return false;
         }
         static helix::ExternalPrintNozzleWarning demo(nullptr, nullptr);
-        demo.ask("demo", *finding);
+        demo.ask("demo", mismatches);
         return true;
     }
 
