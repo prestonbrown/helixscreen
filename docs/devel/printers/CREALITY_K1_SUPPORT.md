@@ -57,7 +57,7 @@ Running HelixScreen on a K1 SE? Report what works and what does not in a [new is
 
 ### Notes
 
-- **256 MB RAM** — Memory-constrained. Moonraker + Klipper + HelixScreen leaves ~80-100 MB free. Creality warns about excessive memory usage.
+- **256 MB RAM** — Memory-constrained. Moonraker + Klipper + HelixScreen leaves about 114 MB available (telemetry median; the worst 10% have 96 MB or less). Creality warns about excessive memory usage.
 - **MIPS32r2** — Unusual architecture for 3D printers. Requires MIPS cross-compilation toolchain.
 - **480x800 display** — Portrait framebuffer, same as K2 series. Requires software rotation to landscape (800x480). Uses the `standard` breakpoint.
 - **No stock Moonraker** — Must install community firmware (Simple AF or Guilouz) for Moonraker access.

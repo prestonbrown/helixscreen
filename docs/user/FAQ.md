@@ -19,7 +19,7 @@ Highlights:
 - 18 color themes in dark and light, and 9 languages
 - Sound, timelapse, label printing, exclude objects and input shaper calibration
 - A layout that adapts to screens from 480x320 up to ultrawide and portrait panels
-- A small memory footprint: about 15MB of RAM on printers like the Creality K1 and FlashForge AD5M, so the hardware you already own is enough
+- A small memory footprint: about 15MB of RAM once it is running on printers like the Creality K1, FlashForge AD5M and Elegoo Centauri Carbon, so the hardware you already own is enough
 
 ### Which printers are supported?
 
@@ -113,14 +113,16 @@ For an exact layer count and a steady time-remaining estimate, your slicer has t
 
 ### How is this different from KlipperScreen and GuppyScreen?
 
-| | HelixScreen | KlipperScreen | GuppyScreen |
-|---|---|---|---|
-| **Toolkit** | LVGL 9, with layouts in XML | GTK 3 (Python) | LVGL 8 (C) |
-| **Memory** | About 15MB on 32-bit embedded targets | About 50MB | About 15-20MB |
-| **3D G-code preview** | Yes | 2D layers | No |
-| **3D bed mesh** | Yes | 2D heatmap | 2D heatmap |
+| | HelixScreen | KlipperScreen | GuppyScreen | GrumpyScreen |
+|---|---|---|---|---|
+| **Toolkit** | LVGL 9, with layouts in XML | GTK 3 (Python) | LVGL 8 (C) | LVGL 8 (C) |
+| **Memory** | About 15MB once running, up to about 21MB just after it starts | About 50MB with its X server | About 7-8MB, as GrumpyScreen | About 7-8MB |
+| **3D G-code preview** | Yes | 2D layers | No | Not checked |
+| **3D bed mesh** | Yes | 2D heatmap | 2D heatmap | Not checked |
 
-GrumpyScreen is an actively developed fork of GuppyScreen, built specifically for Simple AF and OpenCentauri COSMOS. Like its parent it uses LVGL 8, and it supports Spoolman and the AFC and Happy Hare multi-material systems. We have not measured its memory or disk use, so it does not have a column in the table above.
+The HelixScreen and GrumpyScreen memory figures were measured on the same Elegoo Centauri Carbon in December 2026, idle on the home screen, and HelixScreen's matches the median from our telemetry on the AD5M, CC1 and K1. About 5MB of HelixScreen's total is its own data, against about 3MB for GrumpyScreen. The rest is program code, which the system can drop and reload when it needs room. KlipperScreen's figure includes its X server and was measured on a FlashForge Adventurer 5M Pro in February 2026. GuppyScreen's was measured on GrumpyScreen, the actively developed fork of the same code.
+
+GrumpyScreen is an actively developed fork of GuppyScreen, built specifically for Simple AF and OpenCentauri COSMOS. Like its parent it uses LVGL 8, and it supports Spoolman and the AFC and Happy Hare multi-material systems. It uses about half the memory HelixScreen does and has fewer features.
 
 HelixScreen's layouts are XML files, so the look of the interface can change without recompiling. It also has a home screen you design yourself, a database of more than 100 printers for automatic setup, support for the filament systems listed above, and 9 languages (English, German, Spanish, French, Italian, Japanese, Portuguese, Russian and Chinese), with English in both US and UK spelling.
 
