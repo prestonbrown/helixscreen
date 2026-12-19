@@ -4495,7 +4495,11 @@ void AmsEditOverlay::finish_awaited_save(const SaveCapture& cap, helix::ams::Pen
         // can put back.
         const bool undoable =
             !edited_spoolman_record_ && spool_assign::save_changed_lane(original_info_, settled);
-        show_assigned_toast(original_info_, settled, created_spool_id_ > 0, undoable);
+        // A target that holds nothing (the panel's Add) has no place to name; the spool shows
+        // in its list.
+        if (slot_index_ != kSpoolTargetSlot || target_.commit) {
+            show_assigned_toast(original_info_, settled, created_spool_id_ > 0, undoable);
+        }
         return;
     }
     spdlog::warn("[AmsEditOverlay] Save for slot {} did not stick: {}", cap.slot_index,

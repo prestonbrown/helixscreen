@@ -99,7 +99,8 @@ class AmsEditOverlay : public OverlayBase {
 
     /// A spool the editor edits that no lane holds: the name the editor gives it, what it
     /// holds now, where a save goes, and what Undo puts back. The editor offers no Clear
-    /// for it, and choosing a spool another lane holds leaves that lane as it is.
+    /// for it, and choosing a spool another lane holds leaves that lane as it is. A target with
+    /// no commit holds nothing: a spool made in the editor goes to its source alone.
     struct SpoolTarget {
         std::string label;
         std::function<SlotInfo()> read;

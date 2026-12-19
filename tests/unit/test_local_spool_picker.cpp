@@ -7,6 +7,7 @@
 #include "ui_panel_spoolman.h"
 
 #include "../test_helpers/ams_edit_overlay_view_access.h"
+#include "../test_helpers/toast_log.h"
 #include "local_spool_links.h"
 #include "mock/lanetag_mock_producer.h"
 #include "spool_source_registry.h"
@@ -250,6 +251,7 @@ TEST_CASE_METHOD(RegistryEditorFixture, "the spool panel adds a registry spool t
     REQUIRE(rows_before == 5);
     const json lanes_before = producer.registry()["lanes"];
     const int before = spool_count();
+    helix::test::ToastLog toasts;
     REQUIRE(panel.add_spool_by_hand());
     settle();
     auto& overlay = get_ams_edit_overlay();
@@ -271,6 +273,8 @@ TEST_CASE_METHOD(RegistryEditorFixture, "the spool panel adds a registry spool t
     // The editor is closed and the panel's list holds the new spool.
     CHECK_FALSE(NavigationManager::instance().is_panel_in_stack(overlay.get_root()));
     CHECK(listed_rows() == rows_before + 1);
+    // No place was assigned, so no toast names one.
+    CHECK(toasts.shown.empty());
 }
 
 namespace {
