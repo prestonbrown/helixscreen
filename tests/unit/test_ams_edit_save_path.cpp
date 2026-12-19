@@ -11,6 +11,7 @@
 #include "../test_helpers/toast_log.h"
 #include "ams_error.h"
 #include "color_picker_model.h"
+#include "label_printer_settings.h"
 #include "lane_spool_history.h"
 #include "moonraker_client_mock_spoolman.h"
 
@@ -319,6 +320,48 @@ TEST_CASE_METHOD(LinkedLaneEditor,
     settle();
     CHECK(backend->get_slot_info(0).spoolman_id == 0);
 }
+
+#if HELIX_HAS_LABEL_PRINTER
+TEST_CASE_METHOD(LinkedLaneEditor, "a spool added and left with Back still prints its label",
+                 "[ams_edit_overlay][live_save][label_outcome]") {
+    // A sheet printer asks for its copies first, so its dialog shows the print began.
+    auto& printer = helix::LabelPrinterSettingsManager::instance();
+    const std::string type = printer.get_printer_type();
+    const std::string protocol = printer.get_printer_protocol();
+    const std::string address = printer.get_printer_address();
+    printer.set_printer_type("network");
+    printer.set_printer_protocol("ipp");
+    printer.set_printer_address("127.0.0.1");
+
+    put_in_lane(0, 0, 850.0f);
+    open(0);
+    client.spoolman_mock().next_created_spool_id = 500;
+    access.call_add_new_spool();
+    settle();
+    REQUIRE(access.pick_dropdown("dropdown_brand", "Generic"));
+    REQUIRE(access.pick_dropdown("dropdown_material", "ABS"));
+    access.call_apply_color(0x12F0A0);
+    client.defer_next(kProxy);
+    access.call_handle_save();
+    settle();
+    while (NavigationManager::instance().is_panel_in_stack(overlay.get_root())) {
+        access.call_handle_back();
+        settle();
+    }
+    REQUIRE(ModalStack::instance().empty());
+
+    client.fire_deferred(kProxy);
+    settle();
+    CHECK(backend->get_slot_info(0).spoolman_id == 500);
+    lv_obj_t* dialog = ModalStack::instance().top_dialog();
+    CHECK(dialog != nullptr);
+    CHECK((dialog && lv_obj_find_by_name(dialog, "template_name")));
+
+    printer.set_printer_address(address);
+    printer.set_printer_protocol(protocol);
+    printer.set_printer_type(type);
+}
+#endif
 
 TEST_CASE_METHOD(LinkedLaneEditor,
                  "a color confirmed while a brand waits for its material saves alone",
