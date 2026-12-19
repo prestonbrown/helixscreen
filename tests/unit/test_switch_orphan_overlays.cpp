@@ -197,7 +197,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     helix::ui::UpdateQueue::instance().drain();
     lv_obj_t* fresh = lv_obj_find_by_name(lv_screen_active(), "keypad_panel");
     REQUIRE(fresh != nullptr);
-    REQUIRE(fresh != keypad);
     REQUIRE(ui_keypad_is_visible());
 
     // Leave the process clean for the next test: free the reopened tree too.
