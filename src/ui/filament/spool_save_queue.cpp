@@ -96,8 +96,7 @@ struct SpoolSaveQueue::Run {
 
     /// Part of the change is already in a tracker.
     [[nodiscard]] bool record_written() const {
-        return report.details_saved || report.record_edited || report.created_spoolman_id > 0 ||
-               (change.op == SpoolOp::CreateRegistry && has_tracked_spool(change.wanted));
+        return report.details_saved || report.record_edited || report.created.any();
     }
 };
 
@@ -164,6 +163,7 @@ bool SpoolSaveQueue::link_still_as_seen(const std::shared_ptr<Run>& run) {
     }
     spdlog::warn("[SpoolSaveQueue] Slot {} no longer holds the spool this change was made for",
                  change.slot_index);
+    run->report.other_spool = same_printer;
     if (!same_printer) {
         fail(run, lv_tr("Not saved: the printer changed."));
     } else if (run->record_written()) {
@@ -197,7 +197,7 @@ void SpoolSaveQueue::write_record(const std::shared_ptr<Run>& run) {
     const bool spoolman = change.api && get_printer_state().is_spoolman_available();
     switch (change.op) {
     case SpoolOp::CreateSpoolman:
-        if (spoolman) {
+        if (change.api) {
             save_to_spoolman(run, SpoolmanSlotSaver::LinkIntent::CreateAndRebind);
         } else {
             fail(run, lv_tr("Couldn't save to Spoolman. Nothing changed on this printer."));
@@ -284,7 +284,7 @@ void SpoolSaveQueue::spoolman_answered(const std::shared_ptr<Run>& run, const Sa
         change.wanted.color_rgb = confirmed.color_rgb;
     }
     if (result.created_new_spool) {
-        run->report.created_spoolman_id = change.wanted.spoolman_id;
+        run->report.created = LinkedSpool::spoolman(change.wanted.spoolman_id);
     } else {
         run->report.record_edited = true;
     }
@@ -370,6 +370,7 @@ void SpoolSaveQueue::create_registry_record(const std::shared_ptr<Run>& run) {
               [this, run](const SpoolInfo& made) {
                   // The spool as the registry holds it is linked whole, as a pick is.
                   apply_spool_to_slot(run->change.wanted, made);
+                  run->report.created = spool_link_of(run->change.wanted);
                   write_lane(run);
               }),
         reply("SpoolSaveQueue::registry_create_failed", [this, run](const std::string& message) {
@@ -473,6 +474,7 @@ void SpoolSaveQueue::settle(const std::shared_ptr<Run>& run) {
     if (!report.saved) {
         report.wanted = change.wanted;
     }
+    report.base = change.base;
     report.lane = read_place(change).value_or(report.saved ? report.wanted : change.base);
 
     Lane& lane = lanes_[slot];
@@ -517,7 +519,7 @@ void SpoolSaveQueue::tell(const SpoolChange& change, const SpoolSaveReport& repo
                     5000);
         return;
     }
-    if (report.created_spoolman_id > 0) {
+    if (report.created.spoolman_id > 0) {
         toasts.show(ToastSeverity::INFO, lv_tr("Added to Spoolman"), 2500);
     }
     if (!report.already_told && !report.message.empty()) {

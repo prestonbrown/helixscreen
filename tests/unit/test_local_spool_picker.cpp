@@ -125,6 +125,30 @@ TEST_CASE_METHOD(RegistryEditorFixture,
     CHECK(producer.registry()["lanes"].value(lane, "") == "3");
 }
 
+TEST_CASE_METHOD(RegistryEditorFixture, "a registry spool picked right after Clear Lane is linked",
+                 "[local_spools][ams_edit_overlay]") {
+    backend->force_slot_status(2, SlotStatus::UNKNOWN); // a lane with no presence sensor
+    REQUIRE(open_picker(2));
+    AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());
+    access.call_row_use(row_of(access, "3"));
+    settle();
+    REQUIRE(local_spool_in(2) == 3);
+    process_lvgl(400);
+
+    REQUIRE(open_picker(2));
+    access.call_handle_back();
+    REQUIRE(access.page() == AmsEditOverlay::kPageSummary);
+    access.clear_lane();
+    settle();
+    REQUIRE(local_spool_in(2) == 0);
+    access.click("btn_choose_spool");
+    settle();
+    access.call_row_use(row_of(access, "1"));
+    settle();
+    CHECK(local_spool_in(2) == 1);
+    CHECK(producer.registry()["lanes"].value(helix::registry_lane_name(2), "") == "1");
+}
+
 TEST_CASE_METHOD(RegistryEditorFixture,
                  "a spool another lane holds is shown there, and picking it moves it",
                  "[local_spools][ams_edit_overlay]") {
@@ -386,7 +410,7 @@ TEST_CASE_METHOD(LocalLaneEditor,
     CHECK(backend->get_slot_info(lane).material == "PLA");
 
     // "Update spool": the record and the lane take the new filament, and the link stays.
-    access.call_registry_save();
+    helix::test::answer_top_modal("btn_primary");
     settle();
     CHECK(record(1)["filament"]["material"] == "PETG");
     CHECK(local_spool_in(lane) == 1);

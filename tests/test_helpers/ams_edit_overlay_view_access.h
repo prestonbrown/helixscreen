@@ -19,6 +19,8 @@
 #include "moonraker_client_mock.h"
 #include "printer_capabilities_state.h"
 #include "printer_state.h"
+#include "spool_op_between.h"
+#include "spool_save_queue.h"
 #include "spoolman_manager.h"
 #include "spoolman_slot_saver.h"
 #include "spoolman_types.h"
@@ -100,8 +102,11 @@ class AmsEditOverlayViewTestAccess {
     void call_enter_editor() {
         overlay_.enter_editor();
     }
+    /// Confirm the form. A test that staged another link with set_working_info() stands for the
+    /// control that names that operation.
     void call_handle_save() {
-        overlay_.handle_save();
+        overlay_.handle_save(
+            helix::test::op_between(overlay_.original_info_, overlay_.working_info_));
     }
     /// What a QR scan's result does to the open editor.
     void scan_spool(const SpoolInfo& spool) {
@@ -125,8 +130,8 @@ class AmsEditOverlayViewTestAccess {
     void call_confirm_panel() {
         overlay_.confirm_brand_panel();
     }
-    void report_save_problem(bool live, const char* message) {
-        overlay_.report_save_problem(live, message);
+    void show_save_problem(const char* message) {
+        overlay_.show_save_problem(message);
     }
     bool brand_panel_open() const {
         return overlay_.brand_panel_open();
@@ -156,9 +161,9 @@ class AmsEditOverlayViewTestAccess {
     void call_row_use(size_t row) {
         overlay_.handle_row_use(row);
     }
-    /// The Update arm of the different-filament question, for a lane on a registry spool.
-    void call_registry_save() {
-        overlay_.run_registry_save(overlay_.capture_save());
+    /// Clear Lane, confirmed.
+    void clear_lane() {
+        overlay_.handle_clear_spool();
     }
     void call_add_new_spool() {
         overlay_.handle_add_new_spool();
@@ -347,9 +352,15 @@ class AmsEditOverlayViewTestAccess {
     bool is_dirty() {
         return overlay_.is_dirty();
     }
-    /// What the identity prompt's "It's a new spool" button runs.
-    void call_do_spoolman_save(helix::SpoolmanSlotSaver::LinkIntent intent) {
-        overlay_.do_spoolman_save(intent);
+    /// The form confirmed with "Different filament?" already answered "update the spool".
+    void save_to_record() {
+        SpoolChange change = overlay_.change_from_form(SpoolOp::Edit);
+        change.update_record = true;
+        send(std::move(change));
+    }
+    /// The form confirmed as a new Spoolman spool, whatever it is still missing.
+    void save_as_new_spool() {
+        send(overlay_.change_from_form(SpoolOp::CreateSpoolman));
     }
     void call_repopulate() {
         overlay_.repopulate();
@@ -452,14 +463,7 @@ class AmsEditOverlayViewTestAccess {
     }
     /// The slot a Save would commit now.
     SlotInfo saving() const {
-        return overlay_.capture_save().saving;
-    }
-    static std::string not_saved_message(helix::ams::PendingOutcome outcome,
-                                         const std::string& reason) {
-        return AmsEditOverlay::not_saved_message(outcome, reason);
-    }
-    void set_save_in_flight(bool in_flight) {
-        overlay_.save_in_flight_ = in_flight;
+        return overlay_.change_from_form(SpoolOp::Edit).wanted;
     }
     /// What a cover (keypad, scanner pushed on top) does to screen-scoped work.
     void drop_screen_lifetime() {
@@ -487,6 +491,11 @@ class AmsEditOverlayViewTestAccess {
     }
 
   private:
+    void send(SpoolChange change) {
+        auto after = AmsEditOverlay::AfterSave::closing(!overlay_.keeps_editor_open());
+        after.session = overlay_.session_;
+        overlay_.send(std::move(change), after);
+    }
     AmsEditOverlay& overlay_;
 };
 

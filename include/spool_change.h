@@ -60,6 +60,8 @@ struct SpoolChange {
     /// The spool's own record, on a lane whose firmware identity contradicts it: the record is
     /// then edited from its own values, so the lane's never reach it.
     std::optional<SpoolInfo> contradicting_record;
+    /// CreateSpoolman files the spool already in the lane: its contents stay as the lane has them.
+    bool files_lane_spool = false;
     /// The user answered "Different filament?" with "update the spool".
     bool update_record = false;
 
@@ -83,13 +85,15 @@ struct SpoolSaveReport {
     bool more_waiting = false;
     /// The refusal has already been shown (a blocked clear says why itself).
     bool already_told = false;
+    bool other_spool = false;       ///< the lane holds another spool than the user saw
     bool declined = false;          ///< the user turned the save down at a question it asked
     bool details_held_back = false; ///< saved, but the More fields were not written
     bool details_saved = false;     ///< the record took the More fields
     bool record_edited = false;     ///< the linked spool's record was rewritten
-    int created_spoolman_id = 0;    ///< a spool this change added to Spoolman
+    LinkedSpool created;            ///< a spool this change added to a tracker
     /// What to tell the user: why it was not saved, or what a save left out.
     std::string message;
+    SlotInfo base;   ///< what the change was made over, as it ran
     SlotInfo wanted; ///< the change as written, with any id it was given
     SlotInfo lane;   ///< the lane as it reads now
 };

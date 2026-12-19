@@ -8,6 +8,7 @@
 #include "../lvgl_test_fixture.h"
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/backend_user_edit.h"
+#include "../test_helpers/spool_op_between.h"
 #include "../test_helpers/toast_log.h"
 #include "ams_backend_mock.h"
 #include "ams_error.h"
@@ -60,12 +61,15 @@ class AmsEditOverlayTestAccess {
         // Add-to-Spoolman link, which sets the create intent directly.
     }
     void call_handle_add_to_spoolman() {
+        see_lane();
         overlay_.handle_add_to_spoolman();
     }
     void call_handle_link_to_spoolman() {
+        see_lane();
         overlay_.handle_link_to_spoolman();
     }
     bool call_handle_clear_spool() {
+        see_lane();
         return overlay_.handle_clear_spool();
     }
     void set_target(AmsEditOverlay::SpoolTarget target) {
@@ -88,7 +92,9 @@ class AmsEditOverlayTestAccess {
         return lv_subject_get_int(&overlay_.mode_subject_);
     }
     void call_handle_save() {
-        overlay_.handle_save();
+        see_lane();
+        overlay_.handle_save(
+            helix::test::op_between(overlay_.original_info_, overlay_.working_info_));
     }
     void call_handle_back() {
         overlay_.handle_back();
@@ -110,20 +116,6 @@ class AmsEditOverlayTestAccess {
         overlay_.detail_original_.location = location;
     }
 
-    // Forward the private static create-gate predicate (friend access).
-    static bool should_create_new_spool(const SlotInfo& working_info, bool save_to_spoolman) {
-        return AmsEditOverlay::should_create_new_spool(working_info, save_to_spoolman);
-    }
-    static bool is_material_identity_change(const SlotInfo& original, const SlotInfo& edited) {
-        return AmsEditOverlay::is_material_identity_change(original, edited);
-    }
-    static bool needs_identity_confirmation(const SlotInfo& original, const SlotInfo& edited) {
-        return AmsEditOverlay::needs_identity_confirmation(original, edited);
-    }
-    static bool may_write_spoolman_now(const SlotInfo& original, const SlotInfo& edited) {
-        return AmsEditOverlay::may_write_spoolman_now(original, edited);
-    }
-
     /// A new spool's label print in flight, as print_new_spool_label leaves it.
     std::shared_ptr<LabelOutcomeHold> hold_new_spool_label() {
         overlay_.new_spool_label_ = std::make_shared<LabelOutcomeHold>();
@@ -141,6 +133,12 @@ class AmsEditOverlayTestAccess {
     }
 
   private:
+    /// The form was filled by hand: the lane as it reads now is what the user saw.
+    void see_lane() {
+        overlay_.lane_baseline_ =
+            spool_change::read_place(overlay_.slot_index_, overlay_.target_.read)
+                .value_or(overlay_.original_info_);
+    }
     AmsEditOverlay& overlay_;
 };
 
@@ -471,95 +469,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "fire_completion is idempotent via completion_
     REQUIRE(fire_count == 1);
 }
 
-// Tests: #1071 create-gate + identity-change predicates
-
-TEST_CASE("AmsEditOverlay::should_create_new_spool is gated by the Save-to-Spoolman toggle",
-          "[ams_edit_overlay][spoolman][toggle]") {
-    // Complete untracked metadata — creation now requires the EXPLICIT opt-in
-    // (spec §3.3 replaces the silent auto-create / user-edit heuristic).
-    SlotInfo working;
-    working.spoolman_id = 0;
-    working.brand = "Generic";
-    working.material = "PLA";
-    working.color_rgb = 0xFF0000;
-    REQUIRE(helix::SpoolmanSlotSaver::is_filament_complete(working));
-
-    // Toggle off -> never create, no matter how complete the fields are.
-    CHECK_FALSE(AmsEditOverlayTestAccess::should_create_new_spool(working,
-                                                                  /*save_to_spoolman=*/false));
-
-    // Toggle on + complete + unlinked -> create.
-    CHECK(AmsEditOverlayTestAccess::should_create_new_spool(working, /*save_to_spoolman=*/true));
-
-    // Already linked -> update path, never create.
-    SlotInfo linked = working;
-    linked.spoolman_id = 99;
-    CHECK_FALSE(AmsEditOverlayTestAccess::should_create_new_spool(linked, true));
-
-    // Incomplete metadata never creates, even opted-in.
-    SlotInfo incomplete;
-    incomplete.spoolman_id = 0;
-    incomplete.material = "PLA"; // no brand, default color
-    REQUIRE_FALSE(helix::SpoolmanSlotSaver::is_filament_complete(incomplete));
-    CHECK_FALSE(AmsEditOverlayTestAccess::should_create_new_spool(incomplete, true));
-}
-
-// Weight staging on the untracked branch of handle_spool_edit_save.
-//
-// The original guard skipped staging entirely when the editor was OPENED on a
-// linked slot, because detail_working_.spool_weight_g is then Spoolman's
-// empty-spool CORE weight (~190g), not the filament total — staging it would
-// clobber a correct 1000g total_weight_g.
-//
-// But that guard threw out remaining_weight_g too, and remaining is NOT
-// ambiguous: it means the same thing whether or not the slot arrived linked.
-// Since AFC's SET_WEIGHT is gated on remaining_weight_g > 0, dropping it meant
-// unlinking-and-entering-a-weight in one save emitted no SET_WEIGHT at all, and
-// the user had to reopen and save a second time. Observed on the .112 BoxTurtle:
-// save at 19:13:24 emitted SET_COLOR + SET_MATERIAL and no SET_WEIGHT; the
-// weight only landed on the following save at 19:13:40.
-TEST_CASE("AmsEditOverlay::may_write_spoolman_now withholds writes until identity is confirmed",
-          "[ams][edit_overlay][spoolman]") {
-    SlotInfo linked;
-    linked.spoolman_id = 86;
-    linked.brand = "Likesilk";
-    linked.material = "ASA";
-    linked.color_rgb = 0x1A1A1A;
-    linked.remaining_weight_g = 509.0f;
-
-    SECTION("materially different identity must not write before the prompt") {
-        SlotInfo edited = linked;
-        edited.material = "PLA";
-        edited.color_rgb = 0xE53935;
-
-        REQUIRE(AmsEditOverlayTestAccess::needs_identity_confirmation(linked, edited));
-        CHECK_FALSE(AmsEditOverlayTestAccess::may_write_spoolman_now(linked, edited));
-    }
-
-    SECTION("weight-only edit on a linked spool writes immediately, no prompt") {
-        SlotInfo edited = linked;
-        edited.remaining_weight_g = 400.0f;
-
-        REQUIRE_FALSE(AmsEditOverlayTestAccess::needs_identity_confirmation(linked, edited));
-        CHECK(AmsEditOverlayTestAccess::may_write_spoolman_now(linked, edited));
-    }
-
-    SECTION("unlinked slot has no spool to clobber, so writes are always allowed") {
-        SlotInfo untracked;
-        untracked.spoolman_id = 0;
-        untracked.material = "PLA";
-        untracked.color_rgb = 0xE53935;
-
-        SlotInfo edited = untracked;
-        edited.material = "PETG";
-
-        CHECK(AmsEditOverlayTestAccess::may_write_spoolman_now(untracked, edited));
-    }
-
-    SECTION("unchanged linked spool writes immediately") {
-        CHECK(AmsEditOverlayTestAccess::may_write_spoolman_now(linked, linked));
-    }
-}
+// Tests: what a save asks about
 
 // Unlink zeroed only spoolman_id, leaving spoolman_filament_id and
 // spoolman_vendor_id behind. Those stale ids then fed the repoint decision in
@@ -631,7 +541,7 @@ TEST_CASE("SlotInfo::unlink_as_different_filament forgets the old spool's weight
     }
 }
 
-TEST_CASE("AmsEditOverlay::needs_identity_confirmation applies to ALL Spoolman backends (§6)",
+TEST_CASE("another material or color on a linked spool is asked about, a weight is not",
           "[ams_edit_overlay][spoolman][identity_confirm]") {
     SlotInfo original;
     original.spoolman_id = 42;
@@ -642,26 +552,26 @@ TEST_CASE("AmsEditOverlay::needs_identity_confirmation applies to ALL Spoolman b
     // Linked + material identity change -> confirm (no AD5X gate anymore).
     SlotInfo diff_mat = original;
     diff_mat.material = "PETG";
-    CHECK(AmsEditOverlayTestAccess::needs_identity_confirmation(original, diff_mat));
+    CHECK(spool_change::needs_identity_confirmation(original, diff_mat));
 
     // Linked + far-apart color -> confirm.
     SlotInfo diff_color = original;
     diff_color.color_rgb = 0x0000FF;
-    CHECK(AmsEditOverlayTestAccess::needs_identity_confirmation(original, diff_color));
+    CHECK(spool_change::needs_identity_confirmation(original, diff_color));
 
     // Linked + same identity (weight-only edit) -> no confirm.
     SlotInfo weight_only = original;
     weight_only.remaining_weight_g = 400.0f;
-    CHECK_FALSE(AmsEditOverlayTestAccess::needs_identity_confirmation(original, weight_only));
+    CHECK_FALSE(spool_change::needs_identity_confirmation(original, weight_only));
 
     // Unlinked working slot -> no linked spool to clobber, no confirm.
     SlotInfo unlinked = diff_mat;
     unlinked.spoolman_id = 0;
-    CHECK_FALSE(AmsEditOverlayTestAccess::needs_identity_confirmation(original, unlinked));
+    CHECK_FALSE(spool_change::needs_identity_confirmation(original, unlinked));
 
     // No changes at all -> no confirm.
     SlotInfo same = original;
-    CHECK_FALSE(AmsEditOverlayTestAccess::needs_identity_confirmation(original, same));
+    CHECK_FALSE(spool_change::needs_identity_confirmation(original, same));
 }
 
 TEST_CASE("a lane on a registry spool asks before another filament is written to it",
@@ -674,22 +584,22 @@ TEST_CASE("a lane on a registry spool asks before another filament is written to
 
     SlotInfo diff_mat = original;
     diff_mat.material = "PETG";
-    CHECK(AmsEditOverlayTestAccess::needs_identity_confirmation(original, diff_mat));
+    CHECK(spool_change::needs_identity_confirmation(original, diff_mat));
 
     // A weight alone is the registry's to take silently.
     SlotInfo weight_only = original;
     weight_only.remaining_weight_g = 400.0f;
-    CHECK_FALSE(AmsEditOverlayTestAccess::needs_identity_confirmation(original, weight_only));
+    CHECK_FALSE(spool_change::needs_identity_confirmation(original, weight_only));
 
     // Linking another registry spool is a relink, not an edit of this one.
     SlotInfo other = diff_mat;
     other.local_spool_id = 6;
-    CHECK_FALSE(AmsEditOverlayTestAccess::needs_identity_confirmation(original, other));
+    CHECK_FALSE(spool_change::needs_identity_confirmation(original, other));
 
     // A lane the person has already unlinked has nothing to confirm.
     SlotInfo unlinked = diff_mat;
     unlinked.local_spool_id = 0;
-    CHECK_FALSE(AmsEditOverlayTestAccess::needs_identity_confirmation(original, unlinked));
+    CHECK_FALSE(spool_change::needs_identity_confirmation(original, unlinked));
 }
 
 TEST_CASE("unlinking a lane from a registry spool as a different filament drops the link and the "
@@ -712,30 +622,24 @@ TEST_CASE("unlinking a lane from a registry spool as a different filament drops 
     CHECK(edited.total_weight_g < 0.0f);
 }
 
-TEST_CASE("AmsEditOverlay::is_material_identity_change flags different-spool edits (#1071)",
+TEST_CASE("only a different filament on a linked spool is asked about",
           "[ams_edit_overlay][spoolman][1071]") {
     SlotInfo original;
+    original.spoolman_id = 42;
     original.material = "PLA";
     original.color_rgb = 0xFF0000;
 
-    SlotInfo same = original;
-    CHECK_FALSE(AmsEditOverlayTestAccess::is_material_identity_change(original, same));
-
     SlotInfo nudged = original;
     nudged.color_rgb = 0xFE0101;
-    CHECK_FALSE(AmsEditOverlayTestAccess::is_material_identity_change(original, nudged));
+    CHECK_FALSE(spool_change::needs_identity_confirmation(original, nudged));
 
     SlotInfo recased = original;
     recased.material = "pla";
-    CHECK_FALSE(AmsEditOverlayTestAccess::is_material_identity_change(original, recased));
+    CHECK_FALSE(spool_change::needs_identity_confirmation(original, recased));
 
-    SlotInfo diff_mat = original;
-    diff_mat.material = "PETG";
-    CHECK(AmsEditOverlayTestAccess::is_material_identity_change(original, diff_mat));
-
-    SlotInfo diff_color = original;
-    diff_color.color_rgb = 0x0000FF;
-    CHECK(AmsEditOverlayTestAccess::is_material_identity_change(original, diff_color));
+    SlotInfo rebranded = original;
+    rebranded.brand = "eSUN";
+    CHECK(spool_change::needs_identity_confirmation(original, rebranded));
 }
 
 // Tests: #1071 initial-view routing on the singleton overlay. show_for_slot

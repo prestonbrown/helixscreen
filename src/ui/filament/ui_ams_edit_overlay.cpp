@@ -51,8 +51,10 @@
 #include "printer_discovery.h"
 #include "printer_print_state.h"
 #include "spool_assign.h"
+#include "spool_change.h"
 #include "spool_registry.h"
 #include "spool_remaining_format.h"
+#include "spool_save_queue.h"
 #include "spool_source_registry.h"
 #include "spool_tag_controller.h"
 #include "spoolman_manager.h"
@@ -139,16 +141,6 @@ namespace {
 
 /// The editor's name for the slot it edits: "External Filament", or the lane
 /// in the active backend's noun and tool style ("Gate 3", "T2").
-/// Whether two reads of one lane hold different spool contents: another spool, or filament
-/// used since (weights within a tenth of a gram are one reading).
-bool lane_contents_differ(const SlotInfo& a, const SlotInfo& b) {
-    return a.spoolman_id != b.spoolman_id || a.material != b.material || a.brand != b.brand ||
-           a.color_rgb != b.color_rgb || a.multi_color_hexes != b.multi_color_hexes ||
-           a.product_name != b.product_name || a.spool_name != b.spool_name ||
-           std::abs(a.remaining_weight_g - b.remaining_weight_g) > 0.1f ||
-           std::abs(a.total_weight_g - b.total_weight_g) > 0.1f;
-}
-
 std::string editor_lane_label(int slot_index) {
     if (slot_index == -2) {
         return lv_tr("External Filament");
@@ -160,22 +152,6 @@ std::string editor_lane_label(int slot_index) {
     return helix::ui::active_tool_lane_label(backend ? helix::lane_noun_for(*backend, slot_index)
                                                      : helix::ui::active_lane_noun(),
                                              slot_index);
-}
-
-/// What @p slot holds now, read where its saves go: the external spool's store, the
-/// target's own read, or the backend's lane. @p fallback when there is nothing to read.
-SlotInfo read_back_slot(int slot, const AmsEditOverlay::SpoolTarget& target,
-                        const SlotInfo& fallback) {
-    if (slot == kExternalSpoolSlot) {
-        return AmsState::instance().get_external_spool_info().value_or(fallback);
-    }
-    if (slot == AmsEditOverlay::kSpoolTargetSlot) {
-        return target.read ? target.read() : fallback;
-    }
-    if (const AmsBackend* backend = AmsState::instance().get_backend()) {
-        return backend->get_slot_info(slot);
-    }
-    return fallback;
 }
 
 /// The Clear Lane confirmation. Its buttons are XML callbacks
@@ -359,7 +335,7 @@ bool AmsEditOverlay::show_for_slot(lv_obj_t* parent, int slot_index, const SlotI
                                    bool open_on_picker) {
     // A save for this slot that outlived its editor has not committed yet;
     // an editor opened now would show, and could save, the pre-save slot.
-    if (save_pending_for(slot_index)) {
+    if (SpoolSaveQueue::instance().busy(slot_index)) {
         ToastManager::instance().show(ToastSeverity::INFO, lv_tr("Still saving this spool…"), 2500);
         return false;
     }
@@ -394,10 +370,8 @@ bool AmsEditOverlay::show_for_slot(lv_obj_t* parent, int slot_index, const SlotI
     history_entries_.clear();
     listed_query_.reset();
     picker_pending_ = false;
-    edited_spoolman_record_ = false;
     spools_from_tracker_ = false;
     picker_search_debounce_.cancel();
-    created_spool_id_ = 0;
 
     // Always prefer the active screen so the overlay renders above everything
     lv_obj_t* screen = lv_screen_active();
@@ -422,16 +396,14 @@ bool AmsEditOverlay::show_for_slot(lv_obj_t* parent, int slot_index, const SlotI
 }
 
 void AmsEditOverlay::start_lane_session(const SlotInfo& info) {
-    park_queued_edit();
-    brand_awaits_material_ = false;
+    brand_awaits_material_.reset();
+    added_spool_ = {};
     ++session_;
     original_info_ = info;
     last_held_ = info;
     working_info_ = info;
-    note_action_form_.reset();
     held_form_.reset();
     color_page_open_ = false;
-    save_in_flight_ = false;
     set_save_state(kSaveIdle);
     editor_entered_ = false;
     sel_ = selection_from_slot(working_info_);
@@ -477,11 +449,10 @@ void AmsEditOverlay::open_lane_page(const SlotInfo& info, bool open_on_picker) {
 }
 
 std::optional<spool_assign::LaneScreen> AmsEditOverlay::lane_screen_now() const {
-    const AmsBackend* backend = AmsState::instance().get_backend();
-    if (!backend || slot_index_ < 0) {
+    if (slot_index_ < 0) {
         return std::nullopt;
     }
-    const SlotInfo lane = backend->get_slot_info(slot_index_);
+    const SlotInfo lane = spool_change::read_place(slot_index_, nullptr).value_or(SlotInfo{});
     if (lane.slot_index < 0 && lane.global_index < 0) {
         return std::nullopt; // the backend has no such lane
     }
@@ -493,21 +464,20 @@ void AmsEditOverlay::observe_lane() {
     // The editor follows changes to the lane from here on, not a difference
     // between what its opener passed and what the backend reads.
     lane_screen_seen_ = lane_screen_now();
+    lane_baseline_ = spool_change::read_place(slot_index_, target_.read).value_or(original_info_);
     auto& ams = AmsState::instance();
-    if (const AmsBackend* backend = ams.get_backend(); backend && slot_index_ >= 0) {
-        lane_baseline_ = backend->get_slot_info(slot_index_);
-    }
-    // The external spool has no sensor to follow.
-    if (slot_index_ < 0 || !ams.are_subjects_initialized()) {
+    if (slot_index_ == kSpoolTargetSlot || !ams.are_subjects_initialized()) {
         return;
     }
+    // The external spool has no sensor, but a print uses it up and other screens edit it.
     lane_observer_ = helix::ui::observe<int>(
-        ams.get_slots_version_subject(), this,
-        [](AmsEditOverlay* self, int) { self->follow_lane(); }, ams.get_subjects_lifetime());
+        slot_index_ == kExternalSpoolSlot ? ams.get_external_spool_color_subject()
+                                          : ams.get_slots_version_subject(),
+        this, [](AmsEditOverlay* self, int) { self->follow_lane(); }, ams.get_subjects_lifetime());
 }
 
 bool AmsEditOverlay::editing_lane() const {
-    return save_in_flight_ || color_page_open_ || is_dirty();
+    return save_running() || color_page_open_ || is_dirty();
 }
 
 void AmsEditOverlay::follow_lane() {
@@ -517,34 +487,21 @@ void AmsEditOverlay::follow_lane() {
         !lane_observer_) {
         return;
     }
+    if (slot_index_ == kExternalSpoolSlot) {
+        show_lane_if_clean();
+        return;
+    }
     refresh_lane_strip();
     const std::optional<spool_assign::LaneScreen> now = lane_screen_now();
     if (!now) {
         return;
     }
     if (now == lane_screen_seen_) {
-        const SlotInfo fresh = AmsState::instance().get_backend()->get_slot_info(slot_index_);
 #if HELIX_HAS_AMS_DEVICE_EXTRAS
         // Same spool in the lane: a scan can still land on it while it is open.
-        update_measured_row(fresh);
+        update_measured_row(AmsState::instance().get_backend()->get_slot_info(slot_index_));
 #endif
-        // A spool swapped or filament used while nothing was being edited: show the lane
-        // as it is, so the next confirm writes against it.
-        if (!editing_lane() && lv_subject_get_int(&save_state_subject_) != kSaveFailed &&
-            lane_contents_differ(fresh, lane_baseline_)) {
-            lane_baseline_ = fresh;
-            spdlog::info("[AmsEditOverlay] Slot {} changed under a clean editor: refreshing",
-                         slot_index_);
-            original_info_ = fresh;
-            working_info_ = fresh;
-            sel_ = selection_from_slot(working_info_);
-            selection_moved_ = false;
-            reset_color_draft();
-            reseed_details_for_spool();
-            update_ui();
-            update_summary();
-            fetch_linked_spool();
-        }
+        show_lane_if_clean();
         return;
     }
     const int page = lv_subject_get_int(&page_subject_);
@@ -570,6 +527,55 @@ void AmsEditOverlay::follow_lane() {
 #endif
     open_lane_page(fresh, false);
     update_ui();
+}
+
+void AmsEditOverlay::show_lane_if_clean() {
+    const std::optional<SlotInfo> now = spool_change::read_place(slot_index_, target_.read);
+    if (!now || editing_lane() || !spool_change::contents_differ(*now, lane_baseline_)) {
+        return;
+    }
+    if (spool_change::only_weight_differs(*now, lane_baseline_)) {
+        // Filament used, spool unchanged: its record and the fields read from it still stand.
+        lane_baseline_ = *now;
+        for (SlotInfo* info : {&original_info_, &working_info_}) {
+            info->remaining_weight_g = now->remaining_weight_g;
+            info->total_weight_g = now->total_weight_g;
+        }
+        update_summary();
+        return;
+    }
+    spdlog::info("[AmsEditOverlay] Slot {} changed under a clean editor: refreshing", slot_index_);
+    lane_baseline_ = *now;
+    show_lane(*now);
+}
+
+void AmsEditOverlay::show_lane(const SlotInfo& lane) {
+    original_info_ = lane;
+    working_info_ = lane;
+    selection_moved_ = false;
+    reset_color_draft();
+    reload_form();
+}
+
+void AmsEditOverlay::reload_form() {
+    if (!selection_moved_) {
+        sel_ = selection_from_slot(working_info_);
+    }
+    // The details fields are the linked spool's: another link empties them until its record
+    // lands.
+    const bool other_spool = detail_original_.id != working_info_.spoolman_id;
+    if (other_spool) {
+        reseed_details_for_spool();
+    }
+    if (!editor_entered_) {
+        return;
+    }
+    rebuild_option_lists();
+    update_ui();
+    if (other_spool) {
+        populate_detail_fields();
+        fetch_linked_spool();
+    }
 }
 
 void AmsEditOverlay::fetch_linked_spool() {
@@ -609,7 +615,8 @@ void AmsEditOverlay::apply_linked_spool(int spool_id, const SpoolInfo& spool) {
     // opened on, so it feeds the original (the diff base) and, unless the
     // user already picked or reset an identity, the working copy. A relinked
     // spool already carries its record's identity.
-    if (original_info_.spoolman_id == spool_id) {
+    // A change on its way to that record already says more than this read of it.
+    if (original_info_.spoolman_id == spool_id && !save_running()) {
         const bool keep_working = selection_moved_ || identity_reset_;
         // Where the lane's firmware owns its identity and this record
         // contradicts it, the lane's values stand and the note names the spool.
@@ -714,7 +721,9 @@ void AmsEditOverlay::apply_scanned_spool(const SpoolInfo& spool) {
     if (page == kPageEmpty || page == kPageList) {
         set_page(kPageSummary);
     }
-    commit_live_if_dirty();
+    if (is_dirty()) {
+        handle_save(spool.id > 0 ? SpoolOp::Take : SpoolOp::Untracked);
+    }
 }
 
 void AmsEditOverlay::load_swapped_spool() {
@@ -772,7 +781,6 @@ void AmsEditOverlay::on_dismissed() {
     release_new_spool_label();
 #endif
     lane_observer_.reset();
-    park_queued_edit();
     // Idempotent: Save and Back have already fired it on their own paths.
     fire_completion(false);
 }
@@ -1215,7 +1223,7 @@ void AmsEditOverlay::handle_option_selected(int row, int index) {
     }
     switch (row) {
     case 0: {
-        brand_awaits_material_ = false; // the material was answered, even if it is the one shown
+        brand_awaits_material_.reset(); // the material was answered, even if it is the one shown
         // A precise type: its family and variant at once.
         if (helix::text_io::equals_ignore_case(option.payload,
                                                material_payload(sel_.family, sel_.variant))) {
@@ -1246,6 +1254,7 @@ void AmsEditOverlay::handle_option_selected(int row, int index) {
                 option.payload.empty() ? nullptr : catalog_->resolve_id(option.payload)) {
             sel_.family = filament::display_family(ef->type);
             sel_.variant = filament::variant_label(ef->type, sel_.family);
+            brand_awaits_material_.reset();
         }
         break;
     default:
@@ -1459,7 +1468,7 @@ void AmsEditOverlay::update_tag_reset() {
 }
 
 void AmsEditOverlay::handle_new_spool() {
-    if (!subjects_initialized_ || save_in_flight_) {
+    if (!subjects_initialized_ || save_running()) {
         return;
     }
     list_return_page_ = lv_subject_get_int(&page_subject_);
@@ -1474,7 +1483,7 @@ void AmsEditOverlay::handle_new_spool() {
 }
 
 void AmsEditOverlay::handle_add_new_spool() {
-    if (!subjects_initialized_ || save_in_flight_) {
+    if (!subjects_initialized_ || save_running()) {
         return;
     }
     // A spool Spoolman does not know: the Filament screen, preset to a full
@@ -1488,7 +1497,7 @@ void AmsEditOverlay::handle_add_new_spool() {
 }
 
 void AmsEditOverlay::handle_same_filament() {
-    if (!subjects_initialized_ || save_in_flight_) {
+    if (!subjects_initialized_ || save_running()) {
         return;
     }
     // One tap: a full spool of the filament the lane last held, created in
@@ -1523,7 +1532,7 @@ void AmsEditOverlay::save_new_spool(bool add_to_spoolman) {
 }
 
 void AmsEditOverlay::show_clear_confirm() {
-    if (save_in_flight_) {
+    if (save_running()) {
         return;
     }
     const std::string title =
@@ -1593,7 +1602,7 @@ void AmsEditOverlay::archive_spool(int spool_id) {
 }
 
 void AmsEditOverlay::handle_different_spool() {
-    if (!subjects_initialized_ || save_in_flight_) {
+    if (!subjects_initialized_ || save_running()) {
         return;
     }
     begin_fresh_assign();
@@ -1617,6 +1626,7 @@ void AmsEditOverlay::begin_fresh_assign() {
     fresh.remaining_weight_g = -1.0f;
     fresh.total_weight_g = -1.0f;
     working_info_ = fresh;
+    added_spool_ = {};
     sel_ = selection_from_slot(working_info_);
     selection_moved_ = false;
     reset_color_draft();
@@ -1815,21 +1825,6 @@ bool AmsEditOverlay::lane_feeds_print(int lane) const {
                backend->slot_is_actively_loaded(lane));
 }
 
-int AmsEditOverlay::lane_holding_spool(const helix::LinkedSpool& link) const {
-    const AmsBackend* backend = AmsState::instance().get_backend();
-    if (backend == nullptr) {
-        return -1;
-    }
-    const AmsSystemInfo info = backend->get_system_info();
-    std::vector<int> keys(static_cast<std::size_t>(std::max(info.total_slots, 0)), 0);
-    for (int i = 0; i < info.total_slots; ++i) {
-        if (const SlotInfo* lane = info.get_slot_global(i)) {
-            keys[static_cast<std::size_t>(i)] = spool_assign::spool_key(spool_link_of(*lane));
-        }
-    }
-    return spool_assign::lane_holding(keys, spool_assign::spool_key(link), slot_index_);
-}
-
 void AmsEditOverlay::refresh_spool_list() {
     if (!overlay_root_ || lv_subject_get_int(&mode_subject_) != kModeAssign ||
         lv_subject_get_int(&picker_state_subject_) == 0 ||
@@ -1914,8 +1909,9 @@ void AmsEditOverlay::render_spool_list(const std::string& filter) {
         const SpoolInfo& spool = cached_spools_[listed_[row].index];
         const bool close = listed_[row].match.kind == spool_assign::MatchKind::Close;
         const int spool_key = spool.id > 0 ? spool_assign::spool_key(spool.link()) : 0;
-        const int held_by =
-            spool_key != 0 && in_use.count(spool_key) > 0 ? lane_holding_spool(spool.link()) : -1;
+        const int held_by = spool_key != 0 && in_use.count(spool_key) > 0
+                                ? spool_change::lane_holding_spool(spool.link(), slot_index_)
+                                : -1;
         const bool is_current = current_key != 0 && spool_key == current_key;
         // A spool the print is drawing from stays where it is. A target that takes no
         // spool from its lane leaves it there anyway.
@@ -2001,7 +1997,7 @@ bool AmsEditOverlay::commit_lane_settings_for_assign() {
 }
 
 void AmsEditOverlay::handle_row_use(size_t row) {
-    if (save_in_flight_ || row >= listed_.size()) {
+    if (save_running() || row >= listed_.size()) {
         return;
     }
     if (!commit_lane_settings_for_assign()) {
@@ -2009,19 +2005,10 @@ void AmsEditOverlay::handle_row_use(size_t row) {
     }
     const size_t index = listed_[row].index;
     const SpoolInfo spool = cached_spools_[index];
-    // A spool another lane holds moves: that lane is cleared first, and only
-    // a clear that took lets the spool link here, so it never sits in two.
-    if (const int from =
-            spool.id > 0 && takes_spools_from_lanes() ? lane_holding_spool(spool.link()) : -1;
-        from >= 0) {
-        spdlog::info("[AmsEditOverlay] Moving spool {} from slot {} to slot {}", spool.id, from,
-                     slot_index_);
-        if (!clear_slot_spool(from)) {
-            return; // refused, and the refusal has said why
-        }
-    }
     spdlog::info("[AmsEditOverlay] Use spool {} ('{}') for slot {}", spool.id, spool.display_name(),
                  slot_index_);
+    // The form keeps what it showed until the spool is in: a refused pick leaves it as it was.
+    const SlotInfo form = working_info_;
     if (spool.id > 0) {
         apply_spool_to_slot(working_info_, spool);
     } else {
@@ -2054,10 +2041,13 @@ void AmsEditOverlay::handle_row_use(size_t row) {
         working_info_.total_weight_g = size_total_g_;
         working_info_.remaining_weight_g = size_remaining_g_;
     }
-    commit_and_close();
+    SpoolChange change = change_from_form(spool.id > 0 ? SpoolOp::Take : SpoolOp::Untracked);
+    working_info_ = form;
+    confirm(std::move(change), AfterSave::closing(true));
 }
 
 void AmsEditOverlay::apply_catalog_pick(const helix::printer::EffectiveFilament& ef) {
+    brand_awaits_material_.reset(); // a product names its material
     const std::string family = filament::display_family(ef.type);
     const std::string variant = filament::variant_label(ef.type, family);
     // Re-picking what is already selected is a no-op, like the dropdowns.
@@ -2121,7 +2111,7 @@ void AmsEditOverlay::handle_star_toggle() {
 }
 
 void AmsEditOverlay::handle_spool_tile(size_t slot) {
-    if (save_in_flight_ || slot >= spool_tiles_.size()) {
+    if (save_running() || slot >= spool_tiles_.size()) {
         return;
     }
     const auto& tile = spool_tiles_[slot];
@@ -2136,7 +2126,7 @@ void AmsEditOverlay::handle_spool_tile(size_t slot) {
 
 void AmsEditOverlay::handle_common_spool(size_t index) {
     const auto& common = spool_assign::common_spools();
-    if (save_in_flight_ || index >= common.size() || !catalog_) {
+    if (save_running() || index >= common.size() || !catalog_) {
         return;
     }
     const auto& pick = common[index];
@@ -2174,7 +2164,7 @@ void AmsEditOverlay::stage_size_into_working() {
 }
 
 void AmsEditOverlay::handle_assign_local() {
-    if (save_in_flight_ || !commit_lane_settings_for_assign()) {
+    if (save_running() || !commit_lane_settings_for_assign()) {
         return;
     }
     stage_assign_form();
@@ -2183,7 +2173,7 @@ void AmsEditOverlay::handle_assign_local() {
     if (has_tracked_spool(working_info_)) {
         working_info_.clear_spoolman_link();
     }
-    commit_and_close();
+    confirm(change_from_form(SpoolOp::Untracked), AfterSave::closing(true));
 }
 
 void AmsEditOverlay::show_assigned_toast(const SlotInfo& before, const SlotInfo& after,
@@ -2205,7 +2195,7 @@ void AmsEditOverlay::show_assigned_toast(const SlotInfo& before, const SlotInfo&
 #if HELIX_HAS_LABEL_PRINTER
     if (after.spoolman_id > 0 && helix::LabelPrinterSettingsManager::instance().is_configured()) {
         offer_label = true;
-        label = label_spool();
+        label = label_spool(working_info_);
     }
 #endif
 
@@ -2288,7 +2278,8 @@ void AmsEditOverlay::show_assigned_toast(const SlotInfo& before, const SlotInfo&
                 }
                 // Undo puts back what was there only while the lane still holds
                 // what this save put in: anything that changed it since wins.
-                const SlotInfo now = read_back_slot(undo->slot_index, undo->target, SlotInfo{});
+                const SlotInfo now = spool_change::read_place(undo->slot_index, undo->target.read)
+                                         .value_or(SlotInfo{});
                 if (!spool_assign::undo_still_applies(now, undo->after)) {
                     ToastManager::instance().show(
                         ToastSeverity::WARNING,
@@ -2452,7 +2443,6 @@ void AmsEditOverlay::reseed_details_for_spool() {
     detail_original_.spool_weight_g = working_info_.total_weight_g;
     detail_working_ = detail_original_;
     details_spool_id_ = 0;
-    logistics_pending_ = false;
 }
 
 void AmsEditOverlay::enter_editor() {
@@ -2905,7 +2895,7 @@ void AmsEditOverlay::confirm_brand_panel() {
         return;
     }
     const PanelUndo before{working_info_, sel_, selection_moved_};
-    if (!save_in_flight_) {
+    if (!save_running()) {
         set_save_state(kSaveIdle);
     }
     const std::string brand = panel_brands_[static_cast<size_t>(panel_brand_)];
@@ -2923,7 +2913,7 @@ void AmsEditOverlay::confirm_brand_panel() {
         if (working_info_.material.empty()) {
             // A brand with no catalog product on a lane with no material: the material is
             // asked for on the Filament form, never assumed.
-            brand_awaits_material_ = true;
+            brand_awaits_material_ = before;
             brand_panel_confirmed_ = true;
             panel_undo_.reset();
             helix::nav::go_back();
@@ -2937,7 +2927,7 @@ void AmsEditOverlay::confirm_brand_panel() {
     }
     // A spool still being added has nowhere to go yet: its Assign button saves it.
     if (keeps_editor_open()) {
-        commit_live();
+        handle_save();
     }
     if (lv_subject_get_int(&save_state_subject_) == kSaveFailed) {
         // Refused: the panel stays, with the reason, until the user backs out.
@@ -2949,16 +2939,21 @@ void AmsEditOverlay::confirm_brand_panel() {
     helix::nav::go_back();
 }
 
-void AmsEditOverlay::drop_brand_panel_pick() {
-    if (panel_undo_) {
-        working_info_ = panel_undo_->working;
-        sel_ = panel_undo_->sel;
-        selection_moved_ = panel_undo_->selection_moved;
-        panel_undo_.reset();
-        rebuild_option_lists();
-        update_summary();
-        update_temp_display();
+void AmsEditOverlay::put_back(std::optional<PanelUndo>& undo) {
+    if (!undo) {
+        return;
     }
+    working_info_ = undo->working;
+    sel_ = undo->sel;
+    selection_moved_ = undo->selection_moved;
+    undo.reset();
+    rebuild_option_lists();
+    update_summary();
+    update_temp_display();
+}
+
+void AmsEditOverlay::drop_brand_panel_pick() {
+    put_back(panel_undo_);
     if (lv_subject_get_int(&save_state_subject_) == kSaveFailed) {
         set_save_state(kSaveIdle);
     }
@@ -2970,17 +2965,10 @@ void AmsEditOverlay::switch_lane(int index) {
         index >= backend->get_system_info().total_slots) {
         return;
     }
-    if (resave_queued_) {
-        // The change that waits for the running save has no session to ride once the lane moves.
-        spdlog::info("[AmsEditOverlay] Not leaving slot {}: a change is still waiting to save",
-                     slot_index_);
-        return;
-    }
-    if (save_pending_for(index)) {
+    if (SpoolSaveQueue::instance().busy(index)) {
         ToastManager::instance().show(ToastSeverity::INFO, lv_tr("Still saving this spool…"), 2500);
         return;
     }
-    // A save still running for the lane left behind finishes from its capture.
     const SlotInfo info = backend->get_slot_info(index);
     spdlog::info("[AmsEditOverlay] Switching from slot {} to slot {}", slot_index_, index);
     slot_index_ = index;
@@ -3147,15 +3135,6 @@ bool AmsEditOverlay::is_dirty() const {
            lane_settings_dirty();
 }
 
-bool AmsEditOverlay::identity_locked(const SlotInfo& original, const SlotInfo& working,
-                                     bool spoolman_available) {
-    if (spoolman_available) {
-        return false;
-    }
-    // Only the spool the editor opened on.
-    return original.spoolman_id > 0 && working.spoolman_id == original.spoolman_id;
-}
-
 // Lane settings: Assigned Tool and Endless Spool backup
 
 void AmsEditOverlay::load_lane_settings() {
@@ -3258,9 +3237,9 @@ bool AmsEditOverlay::commit_lane_settings_for_save() {
     lane_working_ = lane_original_;
     populate_lane_dropdowns();
     update_lane_line();
-    report_save_problem(true, is_dirty() ? lv_tr("The lane settings weren't changed, and the spool "
-                                                 "wasn't saved. Change the spool again to save it.")
-                                         : lv_tr("The lane settings weren't changed."));
+    show_save_problem(is_dirty() ? lv_tr("The lane settings weren't changed, and the spool "
+                                         "wasn't saved. Change the spool again to save it.")
+                                 : lv_tr("The lane settings weren't changed."));
     return false;
 }
 
@@ -3780,7 +3759,7 @@ void AmsEditOverlay::handle_weight_tap() {
 void AmsEditOverlay::apply_weight(float grams) {
     stage_weight(grams);
     if (lv_subject_get_int(&mode_subject_) == kModeEdit) {
-        commit_live();
+        handle_save();
     }
 }
 
@@ -3844,7 +3823,7 @@ void AmsEditOverlay::read_detail_fields() {
 
 void AmsEditOverlay::handle_scan_qr() {
 #if !defined(HELIX_PLATFORM_ESP32)
-    if (save_in_flight_) {
+    if (save_running()) {
         return;
     }
     spdlog::info("[AmsEditOverlay] Scan QR requested for slot {}", slot_index_);
@@ -3857,8 +3836,8 @@ void AmsEditOverlay::handle_scan_qr() {
         [](const SpoolInfo& spool) {
             // Scanner result arrives outside our activation — marshal via the
             // queue and re-validate on the singleton, which lives for the
-            // process. No direct backend write: the editor repopulates and the
-            // user confirms with Save.
+            // process. The scan is the confirm: the editor shows the spool and
+            // saves it to the lane.
             helix::ui::queue_update("AmsEditOverlay::handle_scan_qr", [spool]() {
                 auto& editor = get_ams_edit_overlay();
                 if (!editor.get_root()) {
@@ -3875,14 +3854,14 @@ void AmsEditOverlay::handle_scan_qr() {
 
 #if HELIX_HAS_LABEL_PRINTER
 void AmsEditOverlay::handle_print_label() {
-    print_label_for(label_spool());
+    print_label_for(label_spool(working_info_));
 }
 
-SpoolInfo AmsEditOverlay::label_spool() const {
+SpoolInfo AmsEditOverlay::label_spool(const SlotInfo& lane) const {
     SpoolInfo spool_info;
     bool found = false;
     for (const auto& spool : cached_spools_) {
-        if (spool.id == working_info_.spoolman_id) {
+        if (spool.id == lane.spoolman_id) {
             spool_info = spool;
             found = true;
             break;
@@ -3890,12 +3869,12 @@ SpoolInfo AmsEditOverlay::label_spool() const {
     }
 
     if (!found) {
-        spool_info.id = working_info_.spoolman_id;
-        spool_info.vendor = working_info_.brand;
-        spool_info.material = working_info_.material;
-        spool_info.filament_name = working_info_.spool_name;
-        spool_info.remaining_weight_g = working_info_.remaining_weight_g;
-        spool_info.initial_weight_g = working_info_.total_weight_g;
+        spool_info.id = lane.spoolman_id;
+        spool_info.vendor = lane.brand;
+        spool_info.material = lane.material;
+        spool_info.filament_name = lane.spool_name;
+        spool_info.remaining_weight_g = lane.remaining_weight_g;
+        spool_info.initial_weight_g = lane.total_weight_g;
     }
     return spool_info;
 }
@@ -3934,8 +3913,8 @@ std::string AmsEditOverlay::new_spool_label_note(const helix::LabelOutcomeHold::
                        helix::friendly_label_printer_error(outcome.error));
 }
 
-void AmsEditOverlay::print_new_spool_label() {
-    const SpoolInfo spool_info = label_spool();
+void AmsEditOverlay::print_new_spool_label(const SlotInfo& lane) {
+    const SpoolInfo spool_info = label_spool(lane);
     // An IPP printer asks for copies and size first: that dialog is the user's
     // own print, and it reports its own outcome.
     if (helix::maybe_show_ipp_print_modal(spool_info, label_outcome_toasts)) {
@@ -4040,27 +4019,39 @@ void AmsEditOverlay::close_editor(bool saved) {
 
 bool AmsEditOverlay::handle_clear_spool() {
     // A target is no lane: its owner clears it, never the backend.
-    if (save_in_flight_ || slot_index_ == kSpoolTargetSlot) {
+    if (save_running() || slot_index_ == kSpoolTargetSlot) {
         return false;
     }
     // The lane menus' Clear, so a slot clears the same way from either place. It
-    // needs no Spoolman: the slot's record is ours. The clear is the commit, so
-    // the caller is told nothing saved. A refused clear (the print draws from
-    // the lane, the backend says no) has said why and changes nothing here.
+    // needs no Spoolman: the slot's record is ours.
     spdlog::info("[AmsEditOverlay] Clear spool for slot {}", slot_index_);
-    if (!clear_slot_spool(slot_index_)) {
+    SpoolChange change = change_from_form(SpoolOp::Clear);
+    change.picked_colors.clear();
+    bool cleared = false;
+    // Nothing is running for this lane, so a clear is over before submit() returns.
+    change.on_settled = [this, &cleared](const SpoolSaveReport& report) {
+        cleared = report.saved;
+        lane_baseline_ = report.lane;
+        if (!report.saved && !report.already_told) {
+            show_lane(report.lane);
+            show_save_problem(report.message);
+        }
+        return true;
+    };
+    SpoolSaveQueue::instance().submit(std::move(change));
+    if (!cleared) {
         return false;
     }
     // The lane opens on its empty page, remembering the spool that came out.
     last_held_ = original_info_;
-    SlotInfo cleared;
-    cleared.slot_index = original_info_.slot_index;
-    cleared.global_index = original_info_.global_index;
-    cleared.status = original_info_.status;
-    cleared.color_rgb = kAmsDefaultSlotColor;
-    cleared.mapped_tool = original_info_.mapped_tool;
-    original_info_ = cleared;
-    working_info_ = cleared;
+    SlotInfo empty;
+    empty.slot_index = original_info_.slot_index;
+    empty.global_index = original_info_.global_index;
+    empty.status = original_info_.status;
+    empty.color_rgb = kAmsDefaultSlotColor;
+    empty.mapped_tool = original_info_.mapped_tool;
+    original_info_ = empty;
+    working_info_ = empty;
     sel_ = selection_from_slot(working_info_);
     selection_moved_ = false;
     reset_color_draft();
@@ -4107,10 +4098,12 @@ void AmsEditOverlay::archive_registry_spool(int spool_id) {
 #endif
 
 void AmsEditOverlay::handle_reapply_linked_spool() {
-    if (save_in_flight_ || !lane_contradicts_linked_spool()) {
+    if (save_running() || !lane_contradicts_linked_spool()) {
         return;
     }
-    remember_form_for_note_action();
+    if (!details_can_save()) {
+        return;
+    }
     const SpoolInfo& spool = detail_original_;
     spdlog::info("[AmsEditOverlay] Re-applying spool {} to slot {}", spool.id, slot_index_);
     // The lane's catalog product and its temperatures survive only a fix that keeps
@@ -4140,20 +4133,19 @@ void AmsEditOverlay::handle_reapply_linked_spool() {
     sel_ = selection_from_slot(working_info_);
     selection_moved_ = false;
     reset_color_draft();
-    handle_save();
+    confirm(change_from_form(SpoolOp::Edit), AfterSave::reverting());
 }
 
 void AmsEditOverlay::handle_unlink_disagreeing_spool() {
-    if (save_in_flight_ || !lane_contradicts_linked_spool()) {
+    if (save_running() || !lane_contradicts_linked_spool() || !details_can_save()) {
         return;
     }
     spdlog::info("[AmsEditOverlay] Unlinking disagreeing spool {} from slot {}",
                  working_info_.spoolman_id, slot_index_);
-    remember_form_for_note_action();
     stage_selection_into_working();
     stage_pending_color_into_working();
     working_info_.unlink_as_different_filament(original_info_);
-    handle_save();
+    confirm(change_from_form(SpoolOp::Unlink), AfterSave::reverting());
 }
 
 void AmsEditOverlay::handle_back() {
@@ -4163,15 +4155,11 @@ void AmsEditOverlay::handle_back() {
         set_page(kPageSummary);
         return;
     case kPageFilament:
-        set_page(kPageSummary);
-        // A brand waiting for its material has nothing to write yet.
-        if (!brand_awaits_material_) {
-            commit_live_if_dirty();
-        }
-        return;
     case kPageDetails:
-        // Back leaves the whole Filament form: what was changed saves now.
+        // Back leaves the whole Filament form: what was changed saves now. A brand still
+        // waiting for its material is dropped, never saved with an assumed one.
         set_page(kPageSummary);
+        put_back(brand_awaits_material_);
         commit_live_if_dirty();
         return;
     case kPageList:
@@ -4216,7 +4204,7 @@ void AmsEditOverlay::handle_back() {
         if (back_to_edit_spool()) {
             return;
         }
-        if (save_in_flight_) {
+        if (save_running()) {
             return; // a change is still on its way to the printer
         }
         spdlog::debug("[AmsEditOverlay] Back on editor - cancelling");
@@ -4224,11 +4212,6 @@ void AmsEditOverlay::handle_back() {
         close_editor(false);
         break;
     }
-}
-
-bool AmsEditOverlay::should_create_new_spool(const SlotInfo& working_info, bool add_requested) {
-    return add_requested && working_info.spoolman_id == 0 &&
-           helix::SpoolmanSlotSaver::is_filament_complete(working_info);
 }
 
 AmsEditOverlay::SpoolContradiction
@@ -4252,36 +4235,6 @@ bool AmsEditOverlay::lane_contradicts_linked_spool() const {
     const AmsBackend* backend = AmsState::instance().get_backend();
     return backend && backend->firmware_owns_lane_identity() &&
            contradiction_with_spool(original_info_, detail_original_).any();
-}
-
-AmsEditOverlay::SpoolmanView AmsEditOverlay::spoolman_view() const {
-    SpoolmanView view{original_info_, working_info_};
-    if (!lane_contradicts_linked_spool()) {
-        return view;
-    }
-    const SpoolInfo& spool = detail_original_;
-    if (!spool.material.empty()) {
-        view.base.material = spool.material;
-    }
-    if (!spool.vendor.empty()) {
-        view.base.brand = spool.vendor;
-    }
-    uint32_t rgb = 0;
-    if (!spool.color_hex.empty() && helix::parse_hex_color(spool.color_hex.c_str(), rgb)) {
-        view.base.color_rgb = rgb;
-    }
-    if (working_info_.material == original_info_.material) {
-        view.target.material = view.base.material;
-    }
-    if (working_info_.brand == original_info_.brand) {
-        view.target.brand = view.base.brand;
-    }
-    if (working_info_.color_rgb == original_info_.color_rgb) {
-        view.target.color_rgb = view.base.color_rgb;
-    }
-    view.base.catalog_id = view.target.catalog_id;
-    view.base.product_name = view.target.product_name;
-    return view;
 }
 
 AmsEditOverlay::FormSnapshot AmsEditOverlay::capture_form() const {
@@ -4314,23 +4267,6 @@ void AmsEditOverlay::restore_form(const FormSnapshot& form) {
     size_total_g_ = form.size_total_g;
     lv_subject_set_int(&adding_subject_, form.adding);
     set_mode(form.mode);
-}
-
-void AmsEditOverlay::remember_form_for_note_action() {
-    note_action_form_ = capture_form();
-}
-
-void AmsEditOverlay::restore_form_after_note_action() {
-    if (!note_action_form_) {
-        return;
-    }
-    restore_form(*note_action_form_);
-    note_action_form_.reset();
-    if (editor_entered_) {
-        rebuild_option_lists();
-        update_summary();
-        update_temp_display();
-    }
 }
 
 void AmsEditOverlay::update_spool_disagreement() {
@@ -4369,20 +4305,6 @@ void AmsEditOverlay::update_firmware_material_note() {
     lv_subject_set_int(&firmware_lacks_material_subject_, lacks ? 1 : 0);
 }
 
-bool AmsEditOverlay::needs_identity_confirmation(const SlotInfo& original, const SlotInfo& edited) {
-    if (!has_tracked_spool(edited)) {
-        return false; // nothing linked to clobber
-    }
-    if (spool_link_of(edited) != spool_link_of(original)) {
-        return false; // a relink is not an edit of the linked spool
-    }
-    auto changes = helix::SpoolmanSlotSaver::detect_changes(original, edited);
-    if (!changes.any()) {
-        return false;
-    }
-    return is_material_identity_change(original, edited);
-}
-
 void AmsEditOverlay::stage_pending_color_into_working() {
     if (translucent_set_) {
         working_info_.translucent = draft_translucent_;
@@ -4414,20 +4336,17 @@ void AmsEditOverlay::handle_add_to_spoolman() {
     // Add to Spoolman & Assign: create a Spoolman spool from what the form
     // describes and link the lane to it. Stages the selection first so the
     // created spool carries the dropdowns' identity, not the pre-edit one.
-    if (save_in_flight_) {
+    if (save_running()) {
         return;
     }
     stage_assign_form();
     const helix::MissingFilamentFields missing =
         helix::SpoolmanSlotSaver::missing_filament_fields(working_info_);
     if (missing.any()) {
-        report_save_problem(true, missing_filament_message(missing));
+        show_save_problem(spool_change::missing_filament_message(missing));
         return;
     }
-    if (!commit_lane_settings_for_assign()) {
-        return;
-    }
-    do_spoolman_save(helix::SpoolmanSlotSaver::LinkIntent::CreateAndRebind);
+    add_spool(SpoolOp::CreateSpoolman);
 }
 
 #if !defined(HELIX_PLATFORM_ESP32)
@@ -4435,72 +4354,42 @@ void AmsEditOverlay::handle_add_to_registry() {
     // Add & Assign without Spoolman: make a spool in the printer's registry from what the form
     // describes and link the lane to it. The form's selection is staged first so the spool
     // carries the dropdowns' identity, not the pre-edit one.
-    if (save_in_flight_) {
+    if (save_running()) {
         return;
     }
     stage_assign_form();
     if (working_info_.material.empty()) {
-        report_save_problem(true, lv_tr("A spool needs a material."));
+        show_save_problem(lv_tr("A spool needs a material."));
         return;
     }
     if (!helix::ams::is_declarable_color(working_info_.color_rgb)) {
-        report_save_problem(true, lv_tr("A spool needs a color."));
+        show_save_problem(lv_tr("A spool needs a color."));
         return;
     }
+    add_spool(SpoolOp::CreateRegistry);
+}
+#endif
+
+void AmsEditOverlay::add_spool(SpoolOp create) {
     if (!commit_lane_settings_for_assign()) {
         return;
     }
-    run_registry_create(capture_save());
+    confirm(change_from_form(link_added_spool() ? SpoolOp::Take : create),
+            AfterSave::closing(!keeps_editor_open()));
 }
 
-void AmsEditOverlay::run_registry_create(const SaveCapture& cap) {
-    const std::shared_ptr<helix::ISpoolSource> source = registry_picker_source();
-    if (source == nullptr || !source->caps().create) {
-        report_save_problem(save_is_live(cap), lv_tr("Couldn't add the spool."));
-        return;
+bool AmsEditOverlay::link_added_spool() {
+    if (!added_spool_.any()) {
+        return false;
     }
-    const SpoolInfo draft = spool_assign::spool_drafted_from_lane(cap.saving);
-    auto token = object_lifetime_.token();
-    if (cap.session == session_) {
-        save_in_flight_ = true;
-        set_save_state(kSaveWaiting);
-    }
-    begin_slot_save(cap.slot_index);
-    source->create(
-        draft,
-        [this, token, cap](const SpoolInfo& made) {
-            token.defer("AmsEditOverlay::registry_created", [this, cap, made]() {
-                if (cap.session == session_) {
-                    save_in_flight_ = false;
-                    set_save_state(kSaveIdle);
-                }
-                // The spool as the registry holds it is linked whole, as a pick does.
-                SlotInfo committed = cap.saving;
-                apply_spool_to_slot(committed, made);
-                deliver_commit(cap, committed);
-                end_slot_save(cap.slot_index);
-            });
-        },
-        [this, token, cap](const std::string& message) {
-            spdlog::warn("[AmsEditOverlay] The registry did not add the spool: {}", message);
-            token.defer("AmsEditOverlay::registry_create_failed", [this, cap]() {
-                const bool live = save_is_live(cap);
-                if (cap.session == session_) {
-                    save_in_flight_ = false;
-                    set_save_state(kSaveIdle);
-                }
-                report_save_problem(live, lv_tr("Couldn't add the spool. Nothing changed on this "
-                                                "printer."));
-                end_slot_save(cap.slot_index);
-            });
-        });
+    set_spool_link(working_info_, added_spool_);
+    return true;
 }
-#endif
 
 void AmsEditOverlay::handle_link_to_spoolman() {
     // The spool the lane holds, as it stands: the same find-or-create the
     // Add New Spool path runs, then the summary shows it linked.
-    if (save_in_flight_ || !spoolman_set_up() || working_info_.spoolman_id > 0) {
+    if (save_running() || !spoolman_set_up() || working_info_.spoolman_id > 0) {
         return;
     }
     stage_selection_into_working();
@@ -4509,18 +4398,21 @@ void AmsEditOverlay::handle_link_to_spoolman() {
         helix::SpoolmanSlotSaver::missing_filament_fields(working_info_);
     if (missing.any()) {
         // A toast, like the add's other failures: the summary keeps its rows.
-        report_save_problem(false, missing_filament_message(missing));
+        ToastManager::instance().show(
+            ToastSeverity::WARNING, spool_change::missing_filament_message(missing).c_str(), 4000);
         return;
     }
-    SaveCapture cap = capture_save();
-    cap.keep_editor = true;
-    cap.report_by_toast = true;
-    run_spoolman_save(cap, helix::SpoolmanSlotSaver::LinkIntent::CreateAndRebind);
+    SpoolChange change =
+        change_from_form(link_added_spool() ? SpoolOp::Take : SpoolOp::CreateSpoolman);
+    change.files_lane_spool = true;
+    AfterSave after;
+    after.failure_as_toast = true;
+    confirm(std::move(change), after);
 }
 
 void AmsEditOverlay::commit_live_if_dirty() {
     if (keeps_editor_open() && is_dirty()) {
-        commit_live();
+        handle_save();
     }
 }
 
@@ -4529,391 +4421,291 @@ bool AmsEditOverlay::keeps_editor_open() const {
            lv_subject_get_int(&adding_subject_) == 0;
 }
 
-SlotInfo AmsEditOverlay::rebase_edits(const SlotInfo& base, const SlotInfo& edited, SlotInfo onto) {
-    const auto take = [&](auto SlotInfo::*field) {
-        if (!(base.*field == edited.*field)) {
-            onto.*field = edited.*field;
+bool AmsEditOverlay::save_running() const {
+    return SpoolSaveQueue::instance().busy(slot_index_);
+}
+
+bool AmsEditOverlay::details_changed() const {
+    nlohmann::json spool_patch;
+    nlohmann::json filament_patch;
+    SpoolmanSlotSaver::build_spool_patches(detail_original_, detail_working_, spool_patch,
+                                           filament_patch);
+    return !spool_patch.empty();
+}
+
+bool AmsEditOverlay::details_can_save() {
+    read_detail_fields();
+    if (detail_working_.price < 0) {
+        show_save_problem(lv_tr("Values must not be negative"));
+        return false;
+    }
+    if (working_info_.spoolman_id > 0 && details_spool_id_ != working_info_.spoolman_id &&
+        details_changed() && spoolman_set_up()) {
+        // The record those fields edit has not arrived, so there is nothing to
+        // diff them against. Keep them, ask for the record again, and say so.
+        show_save_problem(
+            lv_tr("This spool's details haven't loaded from Spoolman yet. Try again."));
+        if (!linked_fetch_pending_) {
+            fetch_linked_spool();
         }
-    };
-    take(&SlotInfo::color_name);
-    take(&SlotInfo::color_rgb);
-    take(&SlotInfo::multi_color_hexes);
-    take(&SlotInfo::color_mode);
-    take(&SlotInfo::translucent);
-    take(&SlotInfo::material);
-    take(&SlotInfo::brand);
-    take(&SlotInfo::catalog_id);
-    take(&SlotInfo::product_name);
-    take(&SlotInfo::spool_name);
-    take(&SlotInfo::nozzle_temp_min);
-    take(&SlotInfo::nozzle_temp_max);
-    take(&SlotInfo::nozzle_temp_recommended);
-    take(&SlotInfo::bed_temp);
-    take(&SlotInfo::remaining_weight_g);
-    take(&SlotInfo::total_weight_g);
-    return onto;
+        return false;
+    }
+    return true;
 }
 
-void AmsEditOverlay::commit_live() {
-    if (!save_in_flight_) {
-        handle_save();
-        return;
-    }
-    // A second confirm: staged now, resent when the running save settles.
-    if (lv_subject_get_int(&mode_subject_) == kModeEdit) {
-        stage_shown_selection();
-        stage_pending_color_into_working();
-    }
-    if (!resave_queued_) {
-        queued_base_ = last_saving_;
-    }
-    queued_edit_ = working_info_;
-    if (details_color_set_ || multi_set_) {
-        queued_picked_colors_ = draft_colors(); // the draft is reset before the resend
-    }
-    resave_queued_ = true;
-    spdlog::info("[AmsEditOverlay] Slot {}: a save is running, the next change waits for it",
-                 slot_index_);
-}
-
-void AmsEditOverlay::park_queued_edit() {
-    if (!resave_queued_) {
-        return;
-    }
-    parked_edits_.push_back({session_, slot_index_, queued_base_, queued_edit_});
-    resave_queued_ = false;
-}
-
-void AmsEditOverlay::settle_orphaned_save(const SaveCapture& cap,
-                                          helix::ams::PendingOutcome outcome,
-                                          const std::string& reason) {
-    const std::string lane = editor_lane_label(cap.slot_index);
-    const bool saved = outcome == helix::ams::PendingOutcome::Echoed;
-    const auto parked = std::find_if(parked_edits_.begin(), parked_edits_.end(),
-                                     [&](const ParkedEdit& p) { return p.session == cap.session; });
-    if (!saved) {
-        ToastManager::instance().show(
-            ToastSeverity::ERROR,
-            fmt::format(fmt::runtime(lv_tr("{}: {}")), lane, not_saved_message(outcome, reason))
-                .c_str(),
-            5000);
-    }
-    if (parked == parked_edits_.end()) {
-        return;
-    }
-    const ParkedEdit edit = *parked;
-    parked_edits_.erase(parked);
-    const AmsBackend* backend = AmsState::instance().get_backend();
-    if (saved && cap.owed && backend && cap.slot_index >= 0) {
-        EditResult result;
-        result.saved = true;
-        result.slot_index = cap.slot_index;
-        result.slot_info =
-            rebase_edits(edit.base, edit.edit, backend->get_slot_info(cap.slot_index));
-        spdlog::info("[AmsEditOverlay] Slot {}: sending the change that waited after the editor "
-                     "moved on",
-                     cap.slot_index);
-        cap.owed(result);
-        return;
-    }
-    ToastManager::instance().show(
-        ToastSeverity::WARNING,
-        fmt::format(fmt::runtime(lv_tr("{}: the second change was not saved")), lane).c_str(),
-        5000);
-}
-
-void AmsEditOverlay::resume_queued_save(const SlotInfo& settled) {
-    if (!resave_queued_) {
-        return;
-    }
-    resave_queued_ = false;
-    working_info_ = rebase_edits(queued_base_, queued_edit_, settled);
-    sel_ = selection_from_slot(working_info_);
-    spdlog::info("[AmsEditOverlay] Slot {}: sending the change that waited", slot_index_);
-    handle_save();
-}
-
-void AmsEditOverlay::keep_queued_edit_after_failure() {
-    if (!resave_queued_) {
-        return;
-    }
-    resave_queued_ = false;
-    working_info_ = rebase_edits(queued_base_, queued_edit_, working_info_);
-}
-
-void AmsEditOverlay::handle_save() {
-    // The editor stays open while an async Spoolman save runs; a second Save
-    // from the prompt or the header would start a second find-or-create.
-    if (save_in_flight_) {
-        return;
-    }
-
+void AmsEditOverlay::handle_save(SpoolOp op) {
     spdlog::info("[AmsEditOverlay] Saving edits for slot {}", slot_index_);
-    keep_after_save_ = true;
-
     // A spool going in (Not Listed? Add New Spool) is filed in Spoolman when
     // the Add to Spoolman box is ticked, else assigned to the lane alone.
     if (lv_subject_get_int(&adding_subject_) == 1) {
-        save_new_spool(spoolman_set_up() && lv_subject_get_int(&add_to_spoolman_subject_) == 1);
+        if (!save_running()) {
+            save_new_spool(spoolman_set_up() && lv_subject_get_int(&add_to_spoolman_subject_) == 1);
+        }
         return;
     }
-
-    set_save_state(kSaveIdle);
-    read_detail_fields();
-    if (detail_working_.price < 0) {
-        report_save_problem(true, lv_tr("Values must not be negative"));
+    if (!save_running()) {
+        set_save_state(kSaveIdle);
+    }
+    if (!details_can_save()) {
         return;
     }
-
-    // Assign Spool's Save (Back's unsaved-changes prompt) commits what its
-    // form says, the spool size included, as its own actions do.
+    // Assign Spool commits what its form says, the spool size included.
     if (lv_subject_get_int(&mode_subject_) == kModeAssign) {
         stage_assign_form();
     } else {
         stage_shown_selection();
         stage_pending_color_into_working();
     }
-
-    // The More section's Spoolman-owned fields (price/location/lot/notes):
-    // PATCH the spool record's diff before committing, the way the identity
-    // outcomes write theirs. When the identity prompt owns this save, the
-    // PATCH instead rides the Update arm inside do_spoolman_save - so a
-    // material change and a Notes edit in one Save lose nothing - while
-    // Cancel stays a true abort and the Unlink arm drops logistics by design
-    // (the spool leaves our record). Fields are written only once the record
-    // of the spool the slot now names has landed: before that they hold no
-    // server values to diff against.
-    const bool details_loaded =
-        working_info_.spoolman_id > 0 && details_spool_id_ == working_info_.spoolman_id;
-    const bool has_logistics_diff = [this]() {
-        nlohmann::json a;
-        nlohmann::json b;
-        SpoolmanSlotSaver::build_spool_patches(detail_original_, detail_working_, a, b);
-        return !a.empty() || !b.empty();
-    }();
-    const bool spoolman_reachable = api_ && get_printer_state().is_spoolman_available();
-    if (working_info_.spoolman_id > 0 && !details_loaded && has_logistics_diff &&
-        spoolman_reachable) {
-        // The record those fields edit has not arrived, so there is nothing to
-        // diff them against. Keep them, ask for the record again, and say so
-        // rather than closing on a Save that wrote them nowhere.
-        report_save_problem(
-            true, lv_tr("This spool's details haven't loaded from Spoolman yet. Try again."));
-        if (!linked_fetch_pending_) {
-            fetch_linked_spool();
-        }
-        return;
-    }
-
     // The lane's settings go to the backend, not to Spoolman, so they land
     // whatever the spool's own save does next.
     const bool lane_changed = lane_settings_dirty();
     if (!commit_lane_settings_for_save()) {
         return;
     }
+    const bool closes = !keeps_editor_open();
     if (lane_changed && !is_dirty()) {
         // Only the lane's settings changed: there is no slot edit to commit.
-        if (!keeps_editor_open()) {
+        if (closes) {
             close_editor(false);
         }
         return;
     }
+    brand_awaits_material_.reset();
+    AfterSave after = AfterSave::closing(closes);
+    after.revert_on_failure = op != SpoolOp::Edit;
+    confirm(change_from_form(op), after);
+}
 
-    if (working_info_.spoolman_id > 0 && !details_loaded && has_logistics_diff) {
-        // Spoolman is unreachable, so the record never will arrive. The
-        // slot's own edits commit now; the More edits stay in the editor.
-        SaveCapture cap = capture_save();
-        cap.stay_open = true;
-        commit_capture(cap);
-        return;
+SpoolChange AmsEditOverlay::change_from_form(SpoolOp op) const {
+    SpoolChange change;
+    change.slot_index = slot_index_;
+    change.lane_label = editor_lane_label(slot_index_);
+    change.backend_generation = AmsState::instance().backend_generation();
+    change.api = api_;
+    change.read_target = target_.read;
+    change.commit = [owed = completion_callback_, slot = slot_index_](const SlotInfo& info) {
+        if (owed) {
+            owed(EditResult{true, slot, info});
+        }
+    };
+    change.seen = lane_baseline_;
+    change.base = original_info_;
+    change.wanted = working_info_;
+    change.op = op;
+    if (lane_contradicts_linked_spool()) {
+        change.contradicting_record = detail_original_;
     }
-    const SpoolmanView spoolman = spoolman_view();
-    const bool spoolman_writable = may_write_spoolman_now(spoolman.base, spoolman.target);
-    logistics_pending_ = has_logistics_diff && details_loaded && !spoolman_writable;
-    if (details_loaded && api_ && !logistics_pending_ && spoolman_writable) {
-        nlohmann::json spool_patch;
-        nlohmann::json filament_patch;
-        SpoolmanSlotSaver::build_spool_patches(detail_original_, detail_working_, spool_patch,
-                                               filament_patch);
-        // The More fields are all spool-level (build_spool_patches files only
-        // colour under the filament, and these fields never carry one), so the
-        // shared filament record is never written from here.
-        if (!spool_patch.empty()) {
-            const int spool_id = detail_working_.id;
-            save_in_flight_ = true;
-            set_save_state(kSaveWaiting);
-            // Owed to Spoolman and the slot, not to the screen: the rest of the
-            // save runs from what this Save captured, editor open or not.
-            auto token = object_lifetime_.token();
-            const SaveCapture cap = capture_save();
-            begin_slot_save(cap.slot_index);
-            auto on_saved = [this, token, cap]() {
-                token.defer("AmsEditOverlay::logistics_saved", [this, cap]() {
-                    if (cap.session == session_) {
-                        save_in_flight_ = false;
-                        set_save_state(kSaveIdle);
-                        detail_original_ = detail_working_;
-                    }
-                    SaveCapture next = cap;
-                    next.more_saved = true;
-                    commit_capture(next);
-                    end_slot_save(cap.slot_index);
-                });
-            };
-            auto on_error = [this, token, cap, spool_id](const MoonrakerError& err) {
-                spdlog::error("[AmsEditOverlay] Logistics PATCH for spool {} failed: {}", spool_id,
-                              err.message);
-                token.defer("AmsEditOverlay::logistics_error", [this, cap]() {
-                    if (cap.session == session_) {
-                        save_in_flight_ = false;
-                        set_save_state(kSaveIdle);
-                    }
-                    report_save_problem(save_is_live(cap), lv_tr("Failed to save spool"));
-                    if (cap.session == session_) {
-                    }
-                    end_slot_save(cap.slot_index);
-                });
-            };
-            api_->spoolman().update_spoolman_spool(spool_id, spool_patch, on_saved, on_error);
-            return; // commit continues from the callback
+    if (op == SpoolOp::Edit && working_info_.spoolman_id > 0 && details_changed()) {
+        if (spoolman_set_up() && details_spool_id_ == working_info_.spoolman_id) {
+            // The More fields are all spool-level, so the shared filament record is never
+            // written from here.
+            nlohmann::json filament_patch;
+            SpoolmanSlotSaver::build_spool_patches(detail_original_, detail_working_,
+                                                   change.details_patch, filament_patch);
+        } else {
+            change.details_held_back = true;
         }
     }
-
-    commit_capture(capture_save());
-}
-
-bool AmsEditOverlay::save_pending_for(int slot_index) const {
-    const auto it = pending_saves_.find(slot_index);
-    return it != pending_saves_.end() && it->second > 0;
-}
-
-void AmsEditOverlay::begin_slot_save(int slot_index) {
-    ++pending_saves_[slot_index];
-}
-
-void AmsEditOverlay::end_slot_save(int slot_index) {
-    auto it = pending_saves_.find(slot_index);
-    if (it != pending_saves_.end() && --it->second <= 0) {
-        pending_saves_.erase(it);
-    }
-}
-
-AmsEditOverlay::SaveCapture AmsEditOverlay::capture_save() const {
-    SaveCapture cap;
-    cap.session = session_;
-    cap.slot_index = slot_index_;
-    const SpoolmanView spoolman = spoolman_view();
-    cap.original = spoolman.base;
-    cap.spoolman_target = spoolman.target;
-    cap.saving = working_info_;
-    cap.keep_editor = keep_after_save_ && keeps_editor_open();
-    last_saving_ = working_info_;
-    cap.owed = completion_callback_;
     if (details_color_set_ || multi_set_) {
-        cap.picked_colors = draft_colors();
-    } else if (!queued_picked_colors_.empty()) {
-        cap.picked_colors = std::move(queued_picked_colors_);
+        change.picked_colors = draft_colors();
     }
-    queued_picked_colors_.clear();
-    cap.chained_spool_id = detail_working_.id;
-    // The More fields ride the Update arm when the identity prompt owns this
-    // save, so a combined material+Notes Save loses nothing. They are all
-    // spool-level; the filament half of the diff is always empty here.
-    if (logistics_pending_) {
-        nlohmann::json filament_patch;
-        SpoolmanSlotSaver::build_spool_patches(detail_original_, detail_working_,
-                                               cap.chained_spool_patch, filament_patch);
-    }
-    return cap;
+    return change;
 }
 
-bool AmsEditOverlay::save_is_live(const SaveCapture& cap) const {
-    return cap.session == session_ && !completion_fired_;
-}
-
-void AmsEditOverlay::remember_saved_colors(const SaveCapture& cap) {
-    helix::ColorRecents::remember_all(helix::ColorRecents::Kind::Filament, cap.picked_colors);
-}
-
-SlotInfo AmsEditOverlay::on_lane_as_it_is_now(const SaveCapture& cap,
-                                              const SlotInfo& committed) const {
-    // The edit was made against cap.original. When the lane has moved since (a spool
-    // swapped, filament used), only the fields the user changed go onto it as it is now.
-    const AmsBackend* backend = AmsState::instance().get_backend();
-    if (!backend || cap.slot_index < 0 || cap.session != session_ ||
-        committed.spoolman_id != cap.original.spoolman_id) {
-        return committed;
+void AmsEditOverlay::confirm(SpoolChange change, AfterSave after) {
+    after.session = session_;
+    if (!spool_change::must_ask_identity(change, spoolman_set_up())) {
+        send(std::move(change), after);
+        return;
     }
-    const SlotInfo now = backend->get_slot_info(cap.slot_index);
-    if (!lane_contents_differ(now, lane_baseline_)) {
-        return committed;
-    }
-    spdlog::info("[AmsEditOverlay] Slot {} changed since the edit began: sending only the edited "
-                 "fields",
-                 cap.slot_index);
-    return rebase_edits(cap.original, committed, now);
-}
-
-void AmsEditOverlay::deliver_commit(const SaveCapture& cap, const SlotInfo& committed_edit) {
-    const SlotInfo committed = on_lane_as_it_is_now(cap, committed_edit);
-    // Every save that reaches the slot passes here once, whether the editor
-    // stays open, closes after it, or closed before it finished.
-    helix::usage::count(helix::usage::Action::SlotEditSaved);
-    if (cap.stay_open && save_is_live(cap)) {
-#if HELIX_HAS_LABEL_PRINTER
-        // The editor stays open: no closing toast will carry the label.
-        release_new_spool_label();
-#endif
-        remember_saved_colors(cap);
-        // Commit the slot and keep the editor, holding the edits that could
-        // not be saved.
-        if (cap.owed) {
-            EditResult result;
-            result.saved = true;
-            result.slot_index = cap.slot_index;
-            result.slot_info = committed;
-            cap.owed(result);
+    // The answer carries the change itself, so it counts whether or not the editor is still
+    // open behind the question.
+    auto token = object_lifetime_.token();
+    const auto answer = [this, token](const SpoolChange& answered, const AfterSave& next) {
+        if (token) {
+            send(answered, next);
+        } else {
+            SpoolSaveQueue::instance().submit(answered);
         }
-        original_info_ = committed;
-        working_info_ = committed;
-        sel_ = selection_from_slot(working_info_);
-        selection_moved_ = false;
-        reset_color_draft();
-        update_summary();
-        report_save_problem(true, lv_tr("Saved. Spoolman is offline, so price, location, lot "
-                                        "and notes stay here unsaved."));
-        return;
-    }
-    if (save_is_live(cap)) {
-        working_info_ = committed;
-        commit_then_await(cap, committed);
-        return;
-    }
-#if HELIX_HAS_LABEL_PRINTER
-    release_new_spool_label();
-#endif
-    if (cap.owed) {
-        spdlog::info("[AmsEditOverlay] Save for slot {} finished after the editor closed; "
-                     "committing it",
-                     cap.slot_index);
-        remember_saved_colors(cap);
-        EditResult late;
-        late.saved = true;
-        late.slot_index = cap.slot_index;
-        late.slot_info = committed;
-        cap.owed(late);
+    };
+    const bool registry = spool_link_of(change.wanted).local_spool_id > 0;
+    const bool asked = ask_different_filament(
+        registry,
+        [answer, change, after] {
+            SpoolChange update = change;
+            update.update_record = true;
+            answer(update, after);
+        },
+        [answer, change, after] {
+            // Keep the slot's edited values lane-local; nothing reaches the tracker.
+            SpoolChange unlink = change;
+            unlink.op = SpoolOp::Unlink;
+            unlink.details_patch = {};
+            unlink.details_held_back = false;
+            unlink.contradicting_record.reset();
+            unlink.wanted.unlink_as_different_filament(change.base);
+            answer(unlink, after);
+        },
+        [this, token, after] {
+            // Neither: the lane keeps what it had.
+            if (token && is_showing(after) && !after.closes) {
+                restore_original_values();
+            }
+        });
+    if (!asked) {
+        spdlog::warn("[AmsEditOverlay] The identity question did not show; nothing saved");
+        show_save_problem(lv_tr("Failed to save spool"));
     }
 }
 
-std::string AmsEditOverlay::not_saved_message(helix::ams::PendingOutcome outcome,
-                                              const std::string& reason) {
-    std::string why = reason;
-    if (why.empty()) {
-        why = outcome == helix::ams::PendingOutcome::TimedOut
-                  ? lv_tr("the printer did not confirm it")
-                  : lv_tr("the printer refused it");
+bool AmsEditOverlay::is_showing(const AfterSave& after) const {
+    return after.session == session_ && !completion_fired_;
+}
+
+void AmsEditOverlay::send(SpoolChange change, AfterSave after) {
+    if (is_showing(after)) {
+        if (!change.details_patch.empty()) {
+            after.details_before = detail_original_;
+            detail_original_ = detail_working_;
+        }
+        if (!after.closes) {
+            // What was confirmed is the form's new starting point: the next confirm holds only
+            // its own difference.
+            original_info_ = change.wanted;
+            working_info_ = change.wanted;
+            sel_ = selection_from_slot(working_info_);
+            selection_moved_ = false;
+            reset_color_draft();
+        }
+        set_save_state(kSaveWaiting);
     }
-    return fmt::format(fmt::runtime(lv_tr("Not saved: {}. Try again.")), why);
+    change.on_settled = [this, token = object_lifetime_.token(),
+                         after](const SpoolSaveReport& report) {
+        return token && is_showing(after) && show_outcome(after, report);
+    };
+    SpoolSaveQueue::instance().submit(std::move(change));
+}
+
+bool AmsEditOverlay::show_outcome(const AfterSave& after, const SpoolSaveReport& report) {
+    if (after.details_before && !report.details_saved &&
+        detail_original_.id == after.details_before->id) {
+        detail_original_ = *after.details_before;
+    }
+    if (report.dropped) {
+        // Its values are still on the form, beside the reason the one ahead of it failed.
+        return is_dirty();
+    }
+#if HELIX_HAS_LABEL_PRINTER
+    // A spool new to Spoolman gets its label printed at once.
+    if (report.created.spoolman_id > 0 &&
+        helix::LabelPrinterSettingsManager::instance().is_configured()) {
+        print_new_spool_label(report.wanted);
+    }
+#endif
+    if (report.saved && after.closes) {
+        close_saved(report);
+        return true;
+    }
+#if HELIX_HAS_LABEL_PRINTER
+    release_new_spool_label(); // no closing toast will carry the label
+#endif
+    if (!report.saved) {
+        lane_baseline_ = report.lane;
+        if (report.created.any()) {
+            added_spool_ = report.created;
+        }
+        if (after.closes) {
+            // The form describes the spool going in, whatever is in the lane.
+            if (report.other_spool) {
+                original_info_ = report.lane;
+            }
+        } else if (after.revert_on_failure || report.other_spool) {
+            show_lane(report.lane);
+        } else {
+            // The user's values stay, over what they were made over, so the next confirm sends
+            // them again.
+            original_info_ = report.base;
+            reload_form();
+        }
+        set_save_state(kSaveIdle);
+        if (report.already_told || (report.declined && !report.details_saved)) {
+            return true;
+        }
+        if (after.failure_as_toast) {
+            ToastManager::instance().show(ToastSeverity::WARNING, report.message.c_str(), 4000);
+        } else {
+            show_save_problem(report.message);
+        }
+        return true;
+    }
+    if (!report.more_waiting) {
+        // What the lane settled on, under anything staged since.
+        working_info_ = spool_change::rebase_edits(original_info_, working_info_, report.lane);
+        original_info_ = report.lane;
+        lane_baseline_ = report.lane;
+        reload_form();
+        set_save_state(kSaveIdle);
+    }
+    if (report.created.spoolman_id > 0) {
+        ToastManager::instance().show(
+            ToastSeverity::SUCCESS,
+            fmt::format(fmt::runtime(lv_tr("Added to Spoolman as #{}")), report.created.spoolman_id)
+                .c_str(),
+            2500);
+    }
+    if (report.details_held_back) {
+        show_save_problem(lv_tr("Saved. Spoolman is offline, so price, location, lot "
+                                "and notes stay here unsaved."));
+    } else if (!report.message.empty()) {
+        ToastManager::instance().show(ToastSeverity::WARNING, report.message.c_str(), 4000);
+    }
+    return true;
+}
+
+void AmsEditOverlay::close_saved(const SpoolSaveReport& report) {
+    set_save_state(kSaveIdle);
+    working_info_ = report.wanted;
+    // The callback already has the edit: close without firing it again.
+    completion_fired_ = true;
+    helix::nav::go_back();
+    // Every saved assignment joins the printer's lane history, the list
+    // Assign Spool offers without Spoolman.
+    if (api_) {
+        lane_spool_history::record(*api_, working_info_);
+    }
+    if (!report.message.empty()) {
+        ToastManager::instance().show(ToastSeverity::WARNING, report.message.c_str(), 4000);
+    }
+    // Undo reverts the lane: a save that changed nothing on it (notes,
+    // price, location, lot) or rewrote a Spoolman record has nothing it
+    // can put back.
+    const bool undoable =
+        !report.record_edited && spool_assign::save_changed_lane(original_info_, report.lane);
+    // A target that holds nothing (the panel's Add) has no place to name; the spool shows
+    // in its list.
+    if (slot_index_ != kSpoolTargetSlot || target_.commit) {
+        show_assigned_toast(original_info_, report.lane, report.created.spoolman_id > 0, undoable);
+    }
 }
 
 void AmsEditOverlay::set_save_state(int state, const std::string& error) {
@@ -4981,575 +4773,19 @@ void AmsEditOverlay::update_save_wait_text() {
     lv_subject_set_string(&save_wait_text_subject_, save_wait_text_buf_);
 }
 
-void AmsEditOverlay::commit_then_await(const SaveCapture& cap, const SlotInfo& committed) {
-    // The caller's completion commits the edit; the editor stays until the lane
-    // holds it, so a write that does not stick leaves the user's values here.
-    AmsBackend* backend = AmsState::instance().get_backend();
-    const helix::ams::LaneId lane =
-        backend ? backend->lane_id(cap.slot_index) : helix::ams::kInvalidLaneId;
-    const std::uint64_t filed_before = helix::ams::pending_filings(lane);
-    // Only a result the completion leaves is this save's: one an earlier
-    // caller left on the slot and never took says nothing about it.
-    (void)AmsState::instance().take_slot_edit_result(cap.slot_index);
-    if (cap.owed) {
-        EditResult result;
-        result.saved = true;
-        result.slot_index = cap.slot_index;
-        result.slot_info = committed;
-        cap.owed(result);
-    }
-    if (const std::optional<AmsError> err =
-            AmsState::instance().take_slot_edit_result(cap.slot_index);
-        err && !err->success() && !err->partially_applied) {
-        finish_awaited_save(cap, helix::ams::PendingOutcome::Failed, err->user_msg);
-        return;
-    }
-    save_in_flight_ = true;
-    set_save_state(kSaveWaiting);
-    begin_slot_save(cap.slot_index);
-    auto token = object_lifetime_.token();
-    // A write that fails at once (a refusal, a reply already in) has ended
-    // before this waits; filed_before lets the store report it.
-    helix::ams::await_pending(
-        lane, filed_before,
-        [this, token, cap](helix::ams::PendingOutcome outcome, const std::string& reason) {
-            token.defer("AmsEditOverlay::save_settled", [this, cap, outcome, reason]() {
-                end_slot_save(cap.slot_index);
-                finish_awaited_save(cap, outcome, reason);
-            });
-        });
-}
-
-void AmsEditOverlay::finish_awaited_save(const SaveCapture& cap, helix::ams::PendingOutcome outcome,
-                                         const std::string& reason) {
-    if (cap.session != session_ || completion_fired_) {
-#if HELIX_HAS_LABEL_PRINTER
-        release_new_spool_label();
-#endif
-        settle_orphaned_save(cap, outcome, reason);
-        return;
-    }
-    save_in_flight_ = false;
-    if (outcome == helix::ams::PendingOutcome::Echoed && cap.keep_editor) {
-        remember_saved_colors(cap);
-        set_save_state(kSaveIdle);
-        const SlotInfo settled = read_back_slot(cap.slot_index, target_, working_info_);
-        const int added_spool_id = created_spool_id_;
-        original_info_ = settled;
-        working_info_ = settled;
-        lane_baseline_ = settled;
-        sel_ = selection_from_slot(working_info_);
-        selection_moved_ = false;
-        created_spool_id_ = 0;
-        reset_color_draft();
-        update_ui();
-        update_summary();
-        if (added_spool_id > 0) {
-            ToastManager::instance().show(
-                ToastSeverity::SUCCESS,
-                fmt::format(fmt::runtime(lv_tr("Added to Spoolman as #{}")), added_spool_id)
-                    .c_str(),
-                2500);
-        }
-        resume_queued_save(settled);
-        return;
-    }
-    if (outcome == helix::ams::PendingOutcome::Echoed) {
-        remember_saved_colors(cap);
-        set_save_state(kSaveIdle);
-        // The callback already has the edit: close without firing it again.
-        completion_fired_ = true;
-        helix::nav::go_back();
-        // Every saved assignment joins the printer's lane history, the list
-        // Assign Spool offers without Spoolman.
-        if (api_) {
-            lane_spool_history::record(*api_, working_info_);
-        }
-        // What the lane settled on, which a backend may have normalized from
-        // the form: Undo checks the lane against this.
-        const SlotInfo settled = read_back_slot(cap.slot_index, target_, working_info_);
-        // Undo reverts the lane: a save that changed nothing on it (notes,
-        // price, location, lot) or rewrote a Spoolman record has nothing it
-        // can put back.
-        const bool undoable =
-            !edited_spoolman_record_ && spool_assign::save_changed_lane(original_info_, settled);
-        // A target that holds nothing (the panel's Add) has no place to name; the spool shows
-        // in its list.
-        if (slot_index_ != kSpoolTargetSlot || target_.commit) {
-            show_assigned_toast(original_info_, settled, created_spool_id_ > 0, undoable);
-        }
-        return;
-    }
-    spdlog::warn("[AmsEditOverlay] Save for slot {} did not stick: {}", cap.slot_index,
-                 reason.empty() ? "no echo" : reason);
-#if HELIX_HAS_LABEL_PRINTER
-    release_new_spool_label();
-#endif
-    // The lane shows what Moonraker holds again; the form keeps the user's
-    // values, so Save is live for a retry and Back asks before discarding.
-    original_info_ = read_back_slot(cap.slot_index, target_, original_info_);
-    restore_form_after_note_action();
-    keep_queued_edit_after_failure();
-    set_save_state(kSaveFailed, not_saved_message(outcome, reason));
-}
-
-void AmsEditOverlay::commit_and_close() {
-    keep_after_save_ = false;
-    commit_capture(capture_save());
-}
-
-void AmsEditOverlay::commit_capture(const SaveCapture& cap) {
-    const bool live = save_is_live(cap);
-    const SlotInfo& original = cap.original;
-    const SlotInfo& saving = cap.saving;
-    const SlotInfo& spoolman_target = cap.spoolman_target;
-
-    // Spoolman can go away between staging a brand or material and saving it.
-    // The change has nowhere to go, and committing it locally would leave the
-    // slot claiming an identity the server never heard.
-    if (identity_locked(original, saving, get_printer_state().is_spoolman_available()) &&
-        (spoolman_target.brand != original.brand ||
-         spoolman_target.material != original.material)) {
-        report_save_problem(live,
-                            lv_tr("Spoolman is offline, so brand and material can't be saved."));
-        return;
-    }
-
-    // Switching the linked spool is a pure RELINK, not an edit of the linked
-    // spool's record.
-    if (saving.spoolman_id > 0 && saving.spoolman_id != original.spoolman_id) {
-        spdlog::info("[AmsEditOverlay] Relink slot {} to spool {} (was {})", cap.slot_index,
-                     saving.spoolman_id, original.spoolman_id);
-        deliver_commit(cap, saving);
-        return;
-    }
-
-    // A lane on a registry spool follows the same rule with no server: another filament asks
-    // whether to update the record or unlink, and weights ride the lane edit.
-    if (spool_link_of(saving).local_spool_id > 0) {
-#if !defined(HELIX_PLATFORM_ESP32) // the K-Touch image has no spool registry
-        if (needs_identity_confirmation(original, spoolman_target)) {
-            if (live) {
-                prompt_identity_change_then_save();
-            }
-            return;
-        }
-#endif
-        deliver_commit(cap, saving);
-        return;
-    }
-
-    if (api_ && get_printer_state().is_spoolman_available()) {
-        if (needs_identity_confirmation(original, spoolman_target)) {
-            // Only an open editor can ask. A detached save never gets here: the
-            // logistics PATCH that runs ahead of this needs no prompt.
-            if (live) {
-                prompt_identity_change_then_save();
-            }
-            return;
-        }
-        if (saving.spoolman_id > 0 &&
-            helix::SpoolmanSlotSaver::detect_changes(original, spoolman_target).any()) {
-            run_spoolman_save(cap, helix::SpoolmanSlotSaver::LinkIntent::UpdateLinked);
-            return; // the save's completion commits
-        }
-    }
-
-    // No Spoolman changes (or no Spoolman): commit locally now.
-    deliver_commit(cap, saving);
-}
-
 void AmsEditOverlay::restore_original_values() {
-    working_info_ = original_info_;
-    sel_ = selection_from_slot(working_info_);
-    selection_moved_ = false;
-    reset_color_draft();
+    detail_working_ = detail_original_;
+    show_lane(original_info_);
+    populate_detail_fields();
     set_save_state(kSaveIdle);
-    rebuild_option_lists();
-    update_summary();
-    update_temp_display();
 }
 
-void AmsEditOverlay::stay_open_after_failed_save() {
-    restore_form_after_note_action();
-}
-
-const char* AmsEditOverlay::missing_filament_message(const helix::MissingFilamentFields& missing) {
-    if (missing.brand) {
-        return lv_tr("Spoolman needs a brand for this filament.");
-    }
-    if (missing.material) {
-        return lv_tr("Spoolman needs a material for this filament.");
-    }
-    if (missing.color) {
-        return lv_tr("Spoolman needs a color for this filament.");
-    }
-    return nullptr;
-}
-
-void AmsEditOverlay::report_save_problem(bool live, const char* message) {
-    if (message == nullptr) {
-        return;
-    }
-    if (live) {
-        restore_form_after_note_action();
-        keep_queued_edit_after_failure();
-        set_save_state(kSaveFailed, message);
-        // A panel, the color page or the keypad covers the summary's line: say it there too.
-        lv_obj_t* top = NavigationManager::instance().top_overlay();
-        if (top != nullptr && top != overlay_root_) {
-            ToastManager::instance().show(ToastSeverity::WARNING, message, 4000);
-        }
-        return;
-    }
-    ToastManager::instance().show(ToastSeverity::WARNING, message, 4000);
-}
-
-#if !defined(HELIX_PLATFORM_ESP32)
-void AmsEditOverlay::run_registry_save(const SaveCapture& cap) {
-    const int id = spool_link_of(cap.saving).local_spool_id;
-    const std::shared_ptr<helix::ISpoolSource> source = helix::registry_spool_source();
-    const std::optional<SpoolInfo> held = helix::held_registry_spool(id);
-    if (!held) {
-        report_save_problem(save_is_live(cap), lv_tr("That spool is no longer in the registry."));
-        return;
-    }
-    const SpoolInfo edited = spool_assign::spool_edited_by_lane(*held, cap.saving);
-    // Owed to the registry and the slot, not to the screen: the commit comes from the
-    // capture, so it lands even when the editor closes before the registry answers.
-    auto token = object_lifetime_.token();
-    if (cap.session == session_) {
-        save_in_flight_ = true;
-        set_save_state(kSaveWaiting);
-    }
-    begin_slot_save(cap.slot_index);
-    source->edit(
-        *held, edited,
-        [this, token, cap]() {
-            token.defer("AmsEditOverlay::registry_saved", [this, cap]() {
-                if (cap.session == session_) {
-                    save_in_flight_ = false;
-                    set_save_state(kSaveIdle);
-                }
-                // The record now states the new identity, and the lane shows it from the
-                // record once that is read back. Re-describing the lane here would unlink it
-                // from a spool the edit just made match.
-                SlotInfo committed = cap.saving;
-                committed.material = cap.original.material;
-                committed.brand = cap.original.brand;
-                committed.spool_name = cap.original.spool_name;
-                deliver_commit(cap, committed);
-                end_slot_save(cap.slot_index);
-            });
-        },
-        [this, token, cap](const std::string& message) {
-            spdlog::warn("[AmsEditOverlay] The registry did not save spool: {}", message);
-            token.defer("AmsEditOverlay::registry_save_failed", [this, cap]() {
-                const bool live = save_is_live(cap);
-                if (cap.session == session_) {
-                    save_in_flight_ = false;
-                    set_save_state(kSaveIdle);
-                }
-                report_save_problem(live, lv_tr("Couldn't save the spool. Nothing changed on this "
-                                                "printer."));
-                end_slot_save(cap.slot_index);
-            });
-        });
-}
-#endif
-
-void AmsEditOverlay::do_spoolman_save(helix::SpoolmanSlotSaver::LinkIntent intent) {
-    run_spoolman_save(capture_save(), intent);
-}
-
-void AmsEditOverlay::run_spoolman_save(const SaveCapture& cap,
-                                       helix::SpoolmanSlotSaver::LinkIntent intent) {
-    // Owed to Spoolman and the slot, not to the screen: the commit comes from
-    // the capture, so it lands even when the editor closes (a navbar tap, a
-    // new session) before Spoolman answers.
-    auto token = object_lifetime_.token();
-    auto saver = std::make_shared<helix::SpoolmanSlotSaver>(
-        api_, get_printer_state().get_discovery().filament_diameter_mm());
-    // The offer arrives on the Spoolman reply's thread; the dialog is LVGL.
-    saver->set_similar_filament_chooser(
-        [token, slot_index = cap.slot_index](
-            const FilamentInfo& similar,
-            std::function<void(helix::SpoolmanSlotSaver::SimilarChoice)> answer) {
-            token.defer("AmsEditOverlay::offer_similar_filament", [similar, slot_index,
-                                                                   answer = std::move(answer)]() {
-                const auto rgb = helix::parse_hex_color(
-                    helix::spoolman::normalize_color_hex(similar.color_hex).substr(0, 6));
-                const std::string name = helix::spoolman::filament_display_name(
-                    similar, rgb ? helix::get_color_name_from_hex(*rgb) : "");
-                get_ams_edit_overlay().offer_similar_filament(name, slot_index, answer);
-            });
-        });
-    // One save at a time: the editor stays open while this runs.
-    if (cap.session == session_) {
-        save_in_flight_ = true;
-        set_save_state(kSaveWaiting);
-    }
-    begin_slot_save(cap.slot_index);
-    saver->save(
-        cap.original, cap.spoolman_target, intent,
-        [this, token, cap, saver, intent](const helix::SaveResult& result) {
-            // Spoolman callback arrives on a background thread — defer
-            // to the UI thread before touching LVGL.
-            token.defer([this, cap, result, intent]() {
-                const bool live = save_is_live(cap);
-                // The summary's one-tap add says what went wrong in a toast;
-                // the lane and the form were never touched.
-                const bool report_live = live && !cap.report_by_toast;
-                if (cap.session == session_) {
-                    save_in_flight_ = false;
-                    set_save_state(kSaveIdle);
-                }
-                if (result.missing.any()) {
-                    spdlog::info("[AmsEditOverlay] Spoolman save stopped: the filament is "
-                                 "missing a field it is identified by");
-                    report_save_problem(report_live, missing_filament_message(result.missing));
-                    end_slot_save(cap.slot_index);
-                    return;
-                }
-                if (result.cancelled) {
-                    // The user declined at the similar-filament offer: the
-                    // identity save wrote nothing. A More PATCH that ran ahead
-                    // of it did land, and an editor that has closed keeps no
-                    // edits, so both say so.
-                    if (cap.more_saved) {
-                        report_save_problem(
-                            report_live,
-                            lv_tr("Spoolman saved the price, location, lot and notes, but "
-                                  "not the rest. Nothing else changed on this printer."));
-                    } else if (!live) {
-                        report_save_problem(
-                            report_live,
-                            lv_tr("Couldn't save to Spoolman. Nothing changed on this printer."));
-                    } else {
-                        stay_open_after_failed_save();
-                    }
-                    end_slot_save(cap.slot_index);
-                    return;
-                }
-                if (!result.success) {
-                    spdlog::error("[AmsEditOverlay] Spoolman save failed; nothing written");
-                    // A More PATCH that ran ahead of this save did land.
-                    report_save_problem(
-                        report_live,
-                        cap.more_saved ? lv_tr("Spoolman saved the price, location, lot and notes, "
-                                               "but not the rest. Nothing else changed on this "
-                                               "printer.")
-                                       : lv_tr("Couldn't save to Spoolman. Nothing changed on this "
-                                               "printer."));
-                    end_slot_save(cap.slot_index);
-                    return;
-                }
-                SlotInfo committed = cap.saving;
-                helix::SpoolmanSlotSaver::apply_save_result_identity(committed, result);
-                SlotInfo spool_now = cap.spoolman_target;
-                helix::SpoolmanSlotSaver::apply_save_result_identity(spool_now, result);
-                // What Spoolman now holds never rewrites a lane it disagrees with.
-                if (cap.spoolman_target.material != cap.saving.material ||
-                    cap.spoolman_target.brand != cap.saving.brand ||
-                    cap.spoolman_target.color_rgb != cap.saving.color_rgb) {
-                    committed.material = cap.saving.material;
-                    committed.brand = cap.saving.brand;
-                    committed.color_rgb = cap.saving.color_rgb;
-                }
-                if (result.repointed_filament) {
-                    // The spool now carries the identity this save
-                    // wrote. File it as the lane's Spoolman record
-                    // BEFORE committing: the consumer commit keeps a
-                    // linked spool's own identity, and the record it
-                    // would otherwise read is the pre-repoint one the
-                    // next fetch has not replaced yet.
-                    SpoolInfo repointed;
-                    repointed.id = committed.spoolman_id;
-                    repointed.filament_id = result.new_filament_id;
-                    repointed.vendor_id = result.new_vendor_id;
-                    repointed.vendor = spool_now.brand;
-                    repointed.material = spool_now.material;
-                    repointed.filament_name = spool_now.spool_name;
-                    repointed.color_hex = "#" + helix::spoolman::color_hex_for(
-                                                    spool_now.color_rgb, spool_now.translucent);
-                    if (auto* owner = AmsState::instance().get_backend()) {
-#if !defined(HELIX_PLATFORM_ESP32)
-                        // spoolman_manager.cpp is scoped out of the ESP32
-                        // image; the repointed record there re-reads on the
-                        // next poll instead.
-                        SpoolmanManager::apply_fetched_spool(*owner, cap.slot_index, repointed);
-#endif
-                    }
-                }
-                if (live) {
-                    working_info_ = committed;
-                    // The closing toast names the spool this save created.
-                    if (result.created_new_spool) {
-                        created_spool_id_ = committed.spoolman_id;
-                    }
-                    if (intent == helix::SpoolmanSlotSaver::LinkIntent::UpdateLinked) {
-                        edited_spoolman_record_ = true;
-                    }
-#if HELIX_HAS_LABEL_PRINTER
-                    // A spool new to Spoolman gets its label printed at once.
-                    if (result.created_new_spool &&
-                        helix::LabelPrinterSettingsManager::instance().is_configured()) {
-                        print_new_spool_label();
-                    }
-#endif
-                } else if (result.created_new_spool) {
-                    ToastManager::instance().show(ToastSeverity::INFO, lv_tr("Added to Spoolman"),
-                                                  2500);
-                }
-
-                // Close the editor that is still showing this save, or hand the
-                // commit straight to the callback the save began with.
-                const int saved_spool_id = committed.spoolman_id;
-                auto deliver = [this, cap, committed, saved_spool_id]() {
-                    deliver_commit(cap, committed);
-                    end_slot_save(cap.slot_index);
-                    SpoolmanManager::refresh_spool(saved_spool_id);
-                };
-
-                const bool chain = !cap.chained_spool_patch.empty() &&
-                                   cap.chained_spool_id == saved_spool_id && api_;
-                if (!chain) {
-                    deliver();
-                    return;
-                }
-                // Spoolman callbacks arrive on a background thread; the commit
-                // itself goes through the queue (L01). The chained PATCH is
-                // best-effort: the identity save already succeeded, so a
-                // failure says what did not save and commits anyway.
-                auto token2 = object_lifetime_.token();
-                auto finish = [token2, deliver](bool more_saved) {
-                    token2.defer("AmsEditOverlay::chained_logistics_done", [deliver, more_saved]() {
-                        if (!more_saved) {
-                            ToastManager::instance().show(
-                                ToastSeverity::WARNING,
-                                lv_tr("Saved to Spoolman, but the spool's price, location, lot "
-                                      "and notes didn't save."),
-                                4000);
-                        }
-                        deliver();
-                    });
-                };
-                api_->spoolman().update_spoolman_spool(
-                    saved_spool_id, cap.chained_spool_patch, [finish]() { finish(true); },
-                    [finish](const MoonrakerError& err) {
-                        spdlog::error("[AmsEditOverlay] chained logistics PATCH failed: {}",
-                                      err.message);
-                        finish(false);
-                    });
-            });
-        });
-}
-
-bool AmsEditOverlay::may_write_spoolman_now(const SlotInfo& original, const SlotInfo& edited) {
-    return !needs_identity_confirmation(original, edited);
-}
-
-bool AmsEditOverlay::is_material_identity_change(const SlotInfo& original, const SlotInfo& edited) {
-    if (!helix::FilamentMapper::materials_match(original.material, edited.material)) {
-        return true;
-    }
-    // A brand-only move changes which filament the spool should point at,
-    // exactly like a material move; Spoolman's detect_changes includes it.
-
-    if (!helix::text_io::equals_ignore_case(original.brand, edited.brand)) {
-        return true;
-    }
-    return !helix::FilamentMapper::colors_match(original.color_rgb, edited.color_rgb);
-}
-
-void AmsEditOverlay::prompt_identity_change_then_save() {
-    // A Spoolman-linked slot whose material/brand/colour changed. The two real
-    // outcomes: move the spool to the matching filament (creating one if
-    // needed — the saver repoints, it never edits the shared filament record),
-    // or unlink and keep the slot local. Cancel/dismiss aborts the save
-    // entirely: nothing written, edits stay staged.
-    auto true_abort = [] {
-        auto& editor = get_ams_edit_overlay();
-        if (editor.keeps_editor_open()) {
-            // A live editor holds no staged edit: the lane keeps what it had.
-            editor.restore_original_values();
-        } else {
-            editor.stay_open_after_failed_save();
-        }
-    };
-
-    ConfirmOptions opts;
-    opts.cancel_text = lv_tr("Unlink, keep on this slot");
-    opts.on_cancel = [] {
-        // Keep the slot's edited values lane-local; nothing reaches Spoolman.
-        auto& editor = get_ams_edit_overlay();
-        editor.working_info_.unlink_as_different_filament(editor.original_info_);
-        if (editor.keeps_editor_open()) {
-            editor.deliver_commit(editor.capture_save(), editor.working_info_);
-            return;
-        }
-        editor.close_editor(true);
-    };
-    opts.on_dismiss = true_abort;
-    opts.owner_token = lifetime_.token();
-    const bool local = spool_link_of(original_info_).local_spool_id > 0;
-    lv_obj_t* dlg = modal_confirm(
-        lv_tr("Different filament?"),
-        local ? lv_tr("This doesn't match the linked spool. Update it, or unlink and keep it on "
-                      "this slot?")
-              : lv_tr("This doesn't match the linked Spoolman spool. Update it in Spoolman, or "
-                      "unlink and keep it on this slot?"),
-        ModalSeverity::Warning, local ? lv_tr("Update spool") : lv_tr("Update in Spoolman"),
-        [] {
-            auto& editor = get_ams_edit_overlay();
-#if !defined(HELIX_PLATFORM_ESP32)
-            if (spool_link_of(editor.original_info_).local_spool_id > 0) {
-                editor.run_registry_save(editor.capture_save());
-                return;
-            }
-#endif
-            editor.do_spoolman_save(helix::SpoolmanSlotSaver::LinkIntent::UpdateLinked);
-        },
-        opts);
-    if (!dlg) {
-        spdlog::warn("[AmsEditOverlay] identity confirmation failed to show; aborting save");
-        close_editor(false);
-    }
-}
-
-void AmsEditOverlay::offer_similar_filament(
-    const std::string& filament_name, int slot_index,
-    std::function<void(helix::SpoolmanSlotSaver::SimilarChoice)> answer) {
-    using Choice = helix::SpoolmanSlotSaver::SimilarChoice;
-    // One reply per offer, whichever of the three paths reaches it.
-    auto reply = std::make_shared<std::function<void(Choice)>>(std::move(answer));
-    auto send = [reply](Choice choice) {
-        if (*reply) {
-            auto once = std::move(*reply);
-            *reply = nullptr;
-            once(choice);
-        }
-    };
-
-    ConfirmOptions opts;
-    opts.cancel_text = lv_tr("Add new");
-    opts.on_cancel = [send] { send(Choice::CreateNew); };
-    opts.on_dismiss = [send] { send(Choice::Cancel); };
-    // The save outlives the editor, so the answer must too: the editor closing
-    // under the dialog would otherwise strand the slot's save for good.
-    opts.owner_token = object_lifetime_.token();
-    // Named by lane: the editor may have closed, and the dialog then stands
-    // over whatever screen is up.
-    const std::string message = fmt::format(
-        fmt::runtime(lv_tr("Spoolman already has \"{}\" from this brand in a close color. Use "
-                           "it for lane {}, or add a new filament?")),
-        filament_name, helix::ui::lane_number(slot_index));
-    lv_obj_t* dlg = modal_confirm(
-        lv_tr("Use existing filament?"), message.c_str(), ModalSeverity::Info,
-        lv_tr("Use existing"), [send] { send(Choice::UseExisting); }, opts);
-    if (!dlg) {
-        spdlog::warn("[AmsEditOverlay] similar-filament offer failed to show; adding a new one");
-        send(Choice::CreateNew);
+void AmsEditOverlay::show_save_problem(const std::string& message) {
+    set_save_state(kSaveFailed, message);
+    // A panel, the color page or the keypad covers the summary's line: say it there too.
+    lv_obj_t* top = NavigationManager::instance().top_overlay();
+    if (top != nullptr && top != overlay_root_) {
+        ToastManager::instance().show(ToastSeverity::WARNING, message.c_str(), 4000);
     }
 }
 

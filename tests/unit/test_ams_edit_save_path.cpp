@@ -1,0 +1,307 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Confirmed changes from the spool editor, end to end: each is saved to the spool and lane
+// the user saw, or says by lane name that it was not, also once the editor has closed.
+
+#include "ui_color_picker_page.h"
+
+#include "../test_helpers/ams_edit_overlay_view_access.h"
+#include "../test_helpers/backend_user_edit.h"
+#include "../test_helpers/toast_log.h"
+#include "ams_error.h"
+#include "color_picker_model.h"
+#include "moonraker_client_mock_spoolman.h"
+
+#include <algorithm>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace {
+
+constexpr const char* kProxy = "server.spoolman.proxy";
+
+/// A mock filament system whose lane writes can be refused.
+struct RefusableBackend : AmsBackendMock {
+    using AmsBackendMock::AmsBackendMock;
+    bool refuse = false;
+    AmsError apply_user_edit(int slot_index, const SlotInfo& info) override {
+        return refuse ? AmsError(AmsResult::WRONG_STATE, "refused", "refused", "", slot_index)
+                      : AmsBackendMock::apply_user_edit(slot_index, info);
+    }
+};
+
+/// Lane 0 on Spoolman spool 7, spool 9 on the shelf, both known to Spoolman.
+struct LinkedLaneEditor : OverlayConsumerCommitFixture {
+    AmsEditOverlay& overlay = get_ams_edit_overlay();
+    AmsEditOverlayViewTestAccess access{overlay};
+    RefusableBackend* lanes = nullptr;
+    helix::test::ToastLog toasts;
+
+    LinkedLaneEditor() {
+        auto owned = std::make_unique<RefusableBackend>(4);
+        lanes = owned.get();
+        backend = lanes;
+        AmsState::instance().set_backend(std::move(owned));
+        for (const int id : {7, 9}) {
+            auto& spools = client.spoolman_mock().get_mock_spools();
+            spools.erase(std::remove_if(spools.begin(), spools.end(),
+                                        [id](const SpoolInfo& s) { return s.id == id; }),
+                         spools.end());
+            SpoolInfo spool;
+            spool.id = id;
+            spool.filament_id = 3;
+            spool.vendor = "Bambu Lab";
+            spool.material = "ASA";
+            spool.color_hex = "8A949E";
+            spool.initial_weight_g = 1000.0;
+            spool.remaining_weight_g = 850.0;
+            spool.location = "Shelf A";
+            spools.push_back(spool);
+        }
+        set_spoolman_available(true);
+        SpoolmanManager::instance().set_api(&api);
+        put_in_lane(0, 7, 850.0f);
+    }
+    ~LinkedLaneEditor() override {
+        ModalStack::instance().clear();
+        if (lv_obj_t* root = overlay.get_root();
+            root && NavigationManager::instance().is_panel_in_stack(root)) {
+            access.drop_completion();
+            close_editor_overlay();
+        }
+        set_spoolman_available(false);
+    }
+
+    void put_in_lane(int slot, int spool_id, float grams) {
+        SlotInfo lane = backend->get_slot_info(slot);
+        lane.spoolman_id = spool_id;
+        lane.brand = "Bambu Lab";
+        lane.material = "ASA";
+        lane.color_rgb = 0x8A949E;
+        lane.total_weight_g = 1000.0f;
+        lane.remaining_weight_g = grams;
+        lane.status = SlotStatus::AVAILABLE;
+        REQUIRE(helix::test::apply_edit(*backend, slot, lane).success());
+        AmsState::instance().bump_slots_version();
+        settle();
+    }
+    void settle() {
+        for (int i = 0; i < 4; ++i) {
+            UpdateQueue::instance().drain();
+            process_lvgl(10);
+        }
+    }
+    void open(int slot) {
+        REQUIRE(overlay.show_for_slot(
+            test_screen(), slot, backend->get_slot_info(slot), &api,
+            [](const AmsEditOverlay::EditResult& r) { AmsEditOverlay::commit_result_to_lane(r); }));
+        settle();
+        toasts.shown.clear();
+    }
+    /// Leave the way a navbar tap does.
+    void leave() {
+        close_editor_overlay();
+        settle();
+    }
+    [[nodiscard]] std::vector<int> weighed_spools() {
+        std::vector<int> ids;
+        for (const auto& w : client.spoolman_mock().weight_updates) {
+            ids.push_back(w.spool_id);
+        }
+        return ids;
+    }
+    [[nodiscard]] int toasts_naming(const std::string& lane) const {
+        return static_cast<int>(
+            std::count_if(toasts.shown.begin(), toasts.shown.end(),
+                          [&](const auto& t) { return t.message.rfind(lane, 0) == 0; }));
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(LinkedLaneEditor,
+                 "a change waiting on a Spoolman save is saved after the editor closes",
+                 "[ams_edit_overlay][live_save]") {
+    open(0);
+    client.defer_next(kProxy);
+    access.confirm_weight(500.0f);
+    settle();
+    access.confirm_weight(400.0f);
+    leave();
+
+    client.fire_deferred(kProxy);
+    settle();
+    // Both the lane and the spool's record hold the second weight.
+    CHECK(backend->get_slot_info(0).remaining_weight_g == Catch::Approx(400.0f));
+    REQUIRE_FALSE(client.spoolman_mock().weight_updates.empty());
+    CHECK(client.spoolman_mock().weight_updates.back().remaining_weight_g == Catch::Approx(400.0));
+    CHECK(toasts.shown.empty());
+}
+
+TEST_CASE_METHOD(
+    LinkedLaneEditor,
+    "a Spoolman save that fails after the editor closed names the lane for each change",
+    "[ams_edit_overlay][live_save]") {
+    open(0);
+    client.defer_next(kProxy);
+    access.confirm_weight(500.0f);
+    settle();
+    access.confirm_weight(400.0f);
+    leave();
+
+    client.fire_deferred_error(kProxy, MoonrakerError::unknown("unreachable"));
+    settle();
+    CHECK(backend->get_slot_info(0).remaining_weight_g == Catch::Approx(850.0f));
+    CHECK(toasts_naming("Gate 1: ") == 2);
+}
+
+TEST_CASE_METHOD(LinkedLaneEditor, "a lane write refused after the editor closed names the lane",
+                 "[ams_edit_overlay][live_save]") {
+    open(0);
+    client.defer_next(kProxy);
+    access.confirm_weight(500.0f);
+    leave();
+
+    lanes->refuse = true;
+    client.fire_deferred(kProxy);
+    settle();
+    CHECK(toasts_naming("Gate 1: ") == 1);
+}
+
+TEST_CASE_METHOD(LinkedLaneEditor, "filament used by a print leaves the spool's details alone",
+                 "[ams_edit_overlay][live_save]") {
+    open(0);
+    REQUIRE(access.field_text("detail_field_location") == "Shelf A");
+    const int asked = client.call_count(kProxy);
+
+    put_in_lane(0, 7, 700.0f);
+    CHECK(access.working_info().remaining_weight_g == Catch::Approx(700.0f));
+    CHECK_FALSE(access.dirty());
+    CHECK(client.call_count(kProxy) == asked);
+
+    // The next confirm is a plain weight save, not one refused for details still loading.
+    access.confirm_weight(650.0f);
+    settle();
+    CHECK(access.save_state() == AmsEditOverlayViewTestAccess::kSaveIdle);
+    CHECK(backend->get_slot_info(0).remaining_weight_g == Catch::Approx(650.0f));
+    leave();
+}
+
+TEST_CASE_METHOD(LinkedLaneEditor,
+                 "a spool swapped under the editor clears the old spool's details",
+                 "[ams_edit_overlay][live_save]") {
+    open(0);
+    client.defer_next(kProxy); // the new spool's record is still on its way
+    put_in_lane(0, 9, 850.0f);
+    CHECK(access.working_info().spoolman_id == 9);
+    CHECK(access.field_text("detail_field_location").empty());
+
+    access.confirm_weight(650.0f);
+    settle();
+    CHECK(access.save_state() != AmsEditOverlayViewTestAccess::kSaveFailed);
+    client.fire_deferred(kProxy);
+    settle();
+    CHECK(backend->get_slot_info(0).remaining_weight_g == Catch::Approx(650.0f));
+    leave();
+}
+
+TEST_CASE_METHOD(LinkedLaneEditor, "a change confirmed for a spool that was swapped writes nothing",
+                 "[ams_edit_overlay][live_save]") {
+    open(0);
+    access.call_open_color_page();
+    settle();
+    put_in_lane(0, 9, 850.0f); // swapped while the page covers the form
+    const auto& updates = client.spoolman_mock();
+    const size_t weighed = updates.weight_updates.size();
+    const size_t patched = updates.spool_updates.size();
+
+    access.confirm_weight(400.0f);
+    settle();
+    CHECK(updates.weight_updates.size() == weighed);
+    CHECK(updates.spool_updates.size() == patched);
+    CHECK(backend->get_slot_info(0).spoolman_id == 9);
+    CHECK(backend->get_slot_info(0).remaining_weight_g == Catch::Approx(850.0f));
+    // Said, and the form now shows the spool that is there.
+    CHECK(access.save_state() == AmsEditOverlayViewTestAccess::kSaveFailed);
+    CHECK(access.working_info().spoolman_id == 9);
+    leave();
+}
+
+TEST_CASE_METHOD(LinkedLaneEditor, "the external spool's editor follows filament used from it",
+                 "[ams_edit_overlay][live_save]") {
+    SlotInfo external = backend->get_slot_info(0);
+    external.spoolman_id = 9;
+    external.remaining_weight_g = 800.0f;
+    external.total_weight_g = 1000.0f;
+    AmsState::instance().set_external_spool_info(external);
+    settle();
+    REQUIRE(overlay.show_for_slot(test_screen(), -2, external, &api,
+                                  [](const AmsEditOverlay::EditResult& r) {
+                                      AmsState::instance().commit_external_spool_edit(r.slot_info);
+                                  }));
+    settle();
+
+    SECTION("the open form shows it") {
+        external.remaining_weight_g = 300.0f;
+        AmsState::instance().set_external_spool_info(external);
+        settle();
+        CHECK(access.working_info().remaining_weight_g == Catch::Approx(300.0f));
+        CHECK_FALSE(access.dirty());
+    }
+    SECTION("a color confirmed over it keeps the newer weight") {
+        access.call_open_color_page();
+        settle();
+        external.remaining_weight_g = 300.0f;
+        AmsState::instance().set_external_spool_info(external);
+        settle();
+        auto& page = helix::ui::get_color_picker_page();
+        REQUIRE(page.view().attached());
+        page.view().set_translucent(true);
+        access.call_apply_color(0x8A949F); // within the spool's own color: no question
+        page.confirm();
+        settle();
+        process_lvgl(400);
+        settle();
+        CHECK(AmsState::instance().get_external_spool_info()->remaining_weight_g ==
+              Catch::Approx(300.0f));
+    }
+    leave();
+}
+
+TEST_CASE_METHOD(LinkedLaneEditor, "a scanned spool leaves the lane that held it",
+                 "[ams_edit_overlay][live_save]") {
+    put_in_lane(2, 9, 850.0f);
+    open(0);
+    for (const SpoolInfo& spool : client.spoolman_mock().get_mock_spools()) {
+        if (spool.id == 9) {
+            access.scan_spool(spool);
+            break;
+        }
+    }
+    settle();
+    CHECK(backend->get_slot_info(0).spoolman_id == 9);
+    CHECK(backend->get_slot_info(2).spoolman_id == 0);
+    leave();
+}
+
+TEST_CASE_METHOD(LinkedLaneEditor, "a save that settles under the color page keeps the page's pick",
+                 "[ams_edit_overlay][live_save][color_picker]") {
+    open(0);
+    client.defer_next(kProxy);
+    access.confirm_weight(500.0f);
+    settle();
+    access.call_open_color_page();
+    settle();
+    access.call_apply_color(0x112233);
+    client.fire_deferred(kProxy);
+    settle();
+    CHECK(backend->get_slot_info(0).remaining_weight_g == Catch::Approx(500.0f));
+    CHECK(access.details_color() == 0x112233U);
+    CHECK(access.details_color_set());
+    NavigationManager::instance().go_back();
+    settle();
+    process_lvgl(400);
+    CHECK_FALSE(access.dirty());
+    leave();
+}
