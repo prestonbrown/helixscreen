@@ -411,6 +411,7 @@ bool AmsEditOverlay::show_for_slot(lv_obj_t* parent, int slot_index, const SlotI
 }
 
 void AmsEditOverlay::start_lane_session(const SlotInfo& info) {
+    park_queued_edit();
     ++session_;
     original_info_ = info;
     last_held_ = info;
@@ -735,6 +736,7 @@ void AmsEditOverlay::on_dismissed() {
     release_new_spool_label();
 #endif
     lane_observer_.reset();
+    park_queued_edit();
     // Idempotent: Save and Back have already fired it on their own paths.
     fire_completion(false);
 }
@@ -4505,6 +4507,52 @@ void AmsEditOverlay::commit_live() {
                  slot_index_);
 }
 
+void AmsEditOverlay::park_queued_edit() {
+    if (!resave_queued_) {
+        return;
+    }
+    parked_edits_.push_back({session_, slot_index_, queued_base_, queued_edit_});
+    resave_queued_ = false;
+}
+
+void AmsEditOverlay::settle_orphaned_save(const SaveCapture& cap,
+                                          helix::ams::PendingOutcome outcome,
+                                          const std::string& reason) {
+    const std::string lane = editor_lane_label(cap.slot_index);
+    const bool saved = outcome == helix::ams::PendingOutcome::Echoed;
+    const auto parked = std::find_if(parked_edits_.begin(), parked_edits_.end(),
+                                     [&](const ParkedEdit& p) { return p.session == cap.session; });
+    if (!saved) {
+        ToastManager::instance().show(
+            ToastSeverity::ERROR,
+            fmt::format(fmt::runtime(lv_tr("{}: {}")), lane, not_saved_message(outcome, reason))
+                .c_str(),
+            5000);
+    }
+    if (parked == parked_edits_.end()) {
+        return;
+    }
+    const ParkedEdit edit = *parked;
+    parked_edits_.erase(parked);
+    const AmsBackend* backend = AmsState::instance().get_backend();
+    if (saved && cap.owed && backend && cap.slot_index >= 0) {
+        EditResult result;
+        result.saved = true;
+        result.slot_index = cap.slot_index;
+        result.slot_info =
+            rebase_edits(edit.base, edit.edit, backend->get_slot_info(cap.slot_index));
+        spdlog::info("[AmsEditOverlay] Slot {}: sending the change that waited after the editor "
+                     "moved on",
+                     cap.slot_index);
+        cap.owed(result);
+        return;
+    }
+    ToastManager::instance().show(
+        ToastSeverity::WARNING,
+        fmt::format(fmt::runtime(lv_tr("{}: the second change was not saved")), lane).c_str(),
+        5000);
+}
+
 void AmsEditOverlay::resume_queued_save(const SlotInfo& settled) {
     if (!resave_queued_) {
         return;
@@ -4886,6 +4934,7 @@ void AmsEditOverlay::finish_awaited_save(const SaveCapture& cap, helix::ams::Pen
 #if HELIX_HAS_LABEL_PRINTER
         release_new_spool_label();
 #endif
+        settle_orphaned_save(cap, outcome, reason);
         return;
     }
     save_in_flight_ = false;

@@ -341,6 +341,16 @@ class AmsEditOverlay : public OverlayBase {
     bool keep_after_save_ = false;
     SlotInfo queued_edit_;
     SlotInfo queued_base_;
+    /// A confirm that waited for a running save when its editor session ended (the editor
+    /// closed or moved to another lane): delivered to ITS lane when that save settles.
+    struct ParkedEdit {
+        uint32_t session = 0;
+        int slot_index = -1;
+        SlotInfo base;
+        SlotInfo edit;
+    };
+    std::vector<ParkedEdit> parked_edits_;
+    void park_queued_edit();
     /// The slot the latest capture_save() commits, for queued_base_.
     mutable SlotInfo last_saving_;
     /// Bumped by every show_for_slot(). Save completions run on
@@ -891,6 +901,10 @@ class AmsEditOverlay : public OverlayBase {
         std::vector<uint32_t> picked_colors; ///< the colors this save commits, if any were picked
     };
     SaveCapture capture_save() const;
+    /// The save of @p cap ended after its editor session did: deliver its parked edit to its
+    /// lane, and say so when a change was not saved.
+    void settle_orphaned_save(const SaveCapture& cap, helix::ams::PendingOutcome outcome,
+                              const std::string& reason);
     /// Saves still running per slot, editor open or not. show_for_slot()
     /// refuses a slot with one pending: its editor would show, and could save,
     /// the slot as it was before that save commits.

@@ -4757,6 +4757,92 @@ TEST_CASE_METHOD(SaveAckFixture, "a color confirmed after a strip switch lands o
     close_editor_overlay();
 }
 
+TEST_CASE_METHOD(
+    SaveAckFixture,
+    "a change queued behind a save is delivered to its own lane after the editor closes",
+    "[ams_edit_overlay][save_ack][lane_strip]") {
+    AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());
+    const auto open_on = [&](int lane) {
+        REQUIRE(get_ams_edit_overlay().show_for_slot(
+            test_screen(), lane, backend->get_slot_info(lane), &api,
+            [](const AmsEditOverlay::EditResult& r) { AmsEditOverlay::commit_result_to_lane(r); }));
+        UpdateQueue::instance().drain();
+        process_lvgl(10);
+        settle();
+    };
+    const auto confirm_color = [&](int cell) {
+        access.call_open_color_page();
+        settle();
+        auto& page = helix::ui::get_color_picker_page();
+        REQUIRE(page.view().attached());
+        page.view().pick_cell(cell);
+        page.confirm();
+        settle();
+        process_lvgl(400);
+    };
+    const uint32_t picked = helix::color_palette(helix::ColorPalette::Filament)[31];
+    const float lane0_weight = backend->get_slot_info(0).remaining_weight_g;
+
+    open_on(1);
+    client.defer_next("server.database.post_item");
+    confirm_color(31);
+    REQUIRE(access.save_state() == 1);
+    access.confirm_weight(250); // queued behind the running save
+    // Leave the way a navbar tap does: the stack is cleared with no Back.
+    NavigationManager::instance().go_back();
+    settle();
+    process_lvgl(400);
+
+    // Lane 1's save lands; the change that waited follows it, on lane 1.
+    client.fire_deferred("server.database.post_item");
+    settle();
+    CHECK(backend->get_slot_info(1).color_rgb == picked);
+    CHECK(backend->get_slot_info(1).remaining_weight_g == Catch::Approx(250.0f));
+
+    // Lane 1's second edit never reaches lane 0.
+    open_on(0);
+    confirm_color(12);
+    CHECK(backend->get_slot_info(0).remaining_weight_g == Catch::Approx(lane0_weight));
+    CHECK(backend->get_slot_info(0).color_rgb ==
+          helix::color_palette(helix::ColorPalette::Filament)[12]);
+    close_editor_overlay();
+}
+
+TEST_CASE_METHOD(SaveAckFixture, "a refused save of a lane the editor left toasts that lane's name",
+                 "[ams_edit_overlay][save_ack][lane_strip]") {
+    AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());
+    std::vector<std::string> toasts;
+    helix::ui::set_test_toast_hook(
+        [&](ToastSeverity, const std::string& msg, uint32_t) { toasts.push_back(msg); });
+    REQUIRE(get_ams_edit_overlay().show_for_slot(
+        test_screen(), 1, backend->get_slot_info(1), &api,
+        [](const AmsEditOverlay::EditResult& r) { AmsEditOverlay::commit_result_to_lane(r); }));
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    settle();
+    client.defer_next("server.database.post_item");
+    access.call_open_color_page();
+    settle();
+    auto& page = helix::ui::get_color_picker_page();
+    page.view().pick_cell(31);
+    page.confirm();
+    settle();
+    process_lvgl(400);
+    REQUIRE(access.save_state() == 1);
+
+    access.call_switch_lane(0);
+    settle();
+    client.fire_deferred_error("server.database.post_item",
+                               MoonrakerError::unknown("database is read-only"));
+    settle();
+    helix::ui::set_test_toast_hook(nullptr);
+    REQUIRE_FALSE(toasts.empty());
+    CHECK(toasts.back().find("database is read-only") != std::string::npos);
+    INFO(toasts.back());
+    CHECK(toasts.back().rfind("Tool 2: ", 0) == 0);
+    close_editor_overlay();
+}
+
 TEST_CASE_METHOD(EditorFixture, "a lane nobody described reads Not set, not Generic PLA",
                  "[ams_edit_overlay][lane_strip]") {
     AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());
