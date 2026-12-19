@@ -2835,6 +2835,7 @@
   <translation tag="Klipper ready" es="Klipper listo"/>
   <translation tag="Klipper reserves &apos;default&apos; for new calibrations. Choose another name." es="Klipper reserva &apos;default&apos; para nuevas calibraciones. Elija otro nombre."/>
   <translation tag="Klipper restarting - macros activating" es="Reiniciando Klipper - activando macros"/>
+  <translation tag="Klipper restarting..." es="Klipper reiniciando..."/>
   <translation tag="Klipper restarts before calibrating." es="Klipper se reinicia antes de calibrar."/>
   <translation tag="Klipper restarts, about 20 s" es="Klipper se reinicia, unos 20 s"/>
   <translation tag="Klipper shut down" es="Klipper se apagó"/>
@@ -5500,6 +5501,7 @@
   <translation tag="The chamber wait already ended; nothing was stopped." es="La espera de la cámara ya terminó; no se detuvo nada."/>
   <translation tag="The chamber&apos;s circulation fan is on but reads no speed." es="El ventilador de circulación de la cámara está encendido pero no marca velocidad."/>
   <translation tag="The change takes effect after Klipper restarts. This will restart Klipper firmware. Any active operations will be interrupted." es="El cambio surte efecto cuando Klipper se reinicie. Se reiniciará el firmware de Klipper. Las operaciones activas se interrumpirán."/>
+  <translation tag="The change takes effect after Klipper restarts. This will restart Klipper. Any active operations will be interrupted." es="El cambio surte efecto cuando Klipper se reinicie. Se reiniciará Klipper. Las operaciones activas se interrumpirán."/>
   <translation tag="The change was not applied: the current settings could not be saved for a revert." es="El cambio no se aplicó: no se pudo guardar la configuración actual para revertirla."/>
   <translation tag="The coach listens for a message the printer sends as each strip starts, and this printer&apos;s configuration does not load the module that sends it. Add this line to printer.cfg, restart Klipper, and try again: [respond]" es="El asistente espera un mensaje que la impresora envía al empezar cada tira, y la configuración de esta impresora no carga el módulo que lo envía. Añade esta línea a printer.cfg, reinicia Klipper y vuelve a intentarlo: [respond]"/>
   <translation tag="The colors this head was printed in" es="Los colores en que se imprimió este cabezal"/>

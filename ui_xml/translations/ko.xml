@@ -2835,6 +2835,7 @@
   <translation tag="Klipper ready" ko="Klipper 준비됨"/>
   <translation tag="Klipper reserves &apos;default&apos; for new calibrations. Choose another name." ko="Klipper에서는 새 보정용으로 &apos;default&apos; 이름을 예약해 두고 있습니다. 다른 이름을 선택하세요."/>
   <translation tag="Klipper restarting - macros activating" ko="Klipper 재시작 중 - 매크로 활성화 중"/>
+  <translation tag="Klipper restarting..." ko="Klipper 재시작 중..."/>
   <translation tag="Klipper restarts before calibrating." ko="보정 전에 Klipper가 재시작됩니다."/>
   <translation tag="Klipper restarts, about 20 s" ko="Klipper 재시작 중, 약 20초 소요"/>
   <translation tag="Klipper shut down" ko="Klipper 셧다운됨"/>
@@ -5500,6 +5501,7 @@
   <translation tag="The chamber wait already ended; nothing was stopped." ko="챔버 대기 시간이 이미 종료되어 중지된 항목이 없습니다."/>
   <translation tag="The chamber&apos;s circulation fan is on but reads no speed." ko="챔버 순환 팬이 켜져 있지만 회전 속도가 감지되지 않습니다."/>
   <translation tag="The change takes effect after Klipper restarts. This will restart Klipper firmware. Any active operations will be interrupted." ko="변경 사항은 Klipper 재시작 후 적용됩니다. Klipper 펌웨어가 재시작되며 진행 중인 모든 작업이 중단됩니다."/>
+  <translation tag="The change takes effect after Klipper restarts. This will restart Klipper. Any active operations will be interrupted." ko="변경 사항은 Klipper 재시작 후 적용됩니다. Klipper가 재시작되며 진행 중인 모든 작업이 중단됩니다."/>
   <translation tag="The change was not applied: the current settings could not be saved for a revert." ko="변경 사항이 적용되지 않았습니다: 복원을 위해 현재 설정을 저장할 수 없었습니다."/>
   <translation tag="The coach listens for a message the printer sends as each strip starts, and this printer&apos;s configuration does not load the module that sends it. Add this line to printer.cfg, restart Klipper, and try again: [respond]" ko="첫 레이어 코치는 각 스트립이 시작될 때 프린터가 보내는 메시지를 수신해야 하지만, 현재 프린터 구성에 해당 모듈이 로드되어 있지 않습니다. printer.cfg에 다음 줄을 추가하고 Klipper를 재시작한 후 다시 시도하세요: [respond]"/>
   <translation tag="The colors this head was printed in" ko="이 헤드 부품이 출력된 색상"/>
