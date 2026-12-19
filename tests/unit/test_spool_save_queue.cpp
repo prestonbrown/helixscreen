@@ -868,6 +868,7 @@ TEST_CASE_METHOD(QueueFixture, "an external spool whose clear fails is still the
     submit_watched(clear);
     settle();
     REQUIRE(reports.empty()); // not cleared until Moonraker says so
+    CHECK_FALSE(AmsState::instance().get_external_spool_info().has_value());
     SECTION("refused") {
         client.fire_deferred_error("server.database.delete_item",
                                    MoonrakerError::unknown("database is read-only"));
