@@ -2356,7 +2356,7 @@ void FilamentPanel::update_filament_op_buttons() {
     // user needs them.
     const auto lifecycle = printer_state_.print_state().get_print_lifecycle();
     const bool print_blocks_op =
-        helix::ui::print_blocks_filament_op(lifecycle, backend->filament_ops_self_home());
+        helix::ui::print_blocks_filament_op(lifecycle, backend->paused_refuses_filament_ops());
 
     // check_preconditions() refuses on a busy AMS *before* it even looks at the
     // print state, and an op can be started from the AMS panel or by the printer
@@ -2409,7 +2409,8 @@ void FilamentPanel::update_filament_op_buttons() {
                   slot, state.slot_is_loaded,
                   state.slot_has_filament ? (*state.slot_has_filament ? "yes" : "no") : "unknown",
                   state.system_busy, print_blocks_op, static_cast<int>(lifecycle),
-                  backend->filament_ops_self_home(), gating.load_disabled, gating.unload_disabled);
+                  backend->paused_refuses_filament_ops(), gating.load_disabled,
+                  gating.unload_disabled);
 }
 
 void FilamentPanel::handle_spool_preset_button() {

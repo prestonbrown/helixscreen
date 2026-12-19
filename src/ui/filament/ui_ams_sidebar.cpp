@@ -1751,7 +1751,7 @@ AmsOperationSidebar::OpInputs AmsOperationSidebar::read_op_inputs() const {
     // refuses on, instead of a fourth open-coded `action != IDLE && != ERROR`.
     return {/*system_busy=*/info && info->is_busy(),
             printer_state_.print_state().get_print_lifecycle(),
-            /*backend_self_homes=*/backend && backend->filament_ops_self_home(),
+            /*backend_self_homes=*/backend && backend->paused_refuses_filament_ops(),
             helix::ui::print_blocks_load_now(backend, printer_state_),
             /*paused_load_waits_on_home=*/backend && backend->self_home_skipped_when_homed() &&
                 !backend->load_unloads_toolhead_now()};
@@ -1789,7 +1789,7 @@ helix::ui::FilamentActionSet AmsOperationSidebar::read_filament_actions() const 
     } else if (direct) {
         helix::ui::OpButtonState lane = helix::ui::op_blocked_state(
             info && info->is_busy(), printer_state_.print_state().get_print_lifecycle(),
-            backend->filament_ops_self_home());
+            backend->paused_refuses_filament_ops());
         lane.slot_has_filament = true;
         lane.print_blocks_load = helix::ui::print_blocks_load_now(backend, printer_state_);
         actions.load.enabled = !helix::ui::compute_op_button_gating(lane).load_disabled;
@@ -1802,7 +1802,7 @@ helix::ui::MachineOpGating AmsOperationSidebar::read_machine_op_gating() const {
     AmsBackend* backend = AmsState::instance().get_backend();
     return helix::ui::compute_machine_op_gating(
         helix::ui::print_blocks_filament_op(printer_state_.print_state().get_print_lifecycle(),
-                                            backend && backend->filament_ops_self_home()),
+                                            backend && backend->paused_refuses_filament_ops()),
         /*reset_moves_filament=*/backend && backend->reset_moves_filament(),
         /*unit_offline=*/backend && !helix::unit_link_refusal(*backend).success());
 }

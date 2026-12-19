@@ -83,6 +83,7 @@ struct BackendTraits {
     bool hub_on_toolhead = false;
     bool has_per_slot_loaded_authority = false;
     bool filament_ops_self_home = false;
+    bool filament_ops_mount_head = false;
     bool supports_reset = true;
     bool reset_moves_filament = false;
     bool supports_recover_with_state = false;
@@ -1092,6 +1093,34 @@ class AmsBackend : public AmsCapabilityHost {
      */
     [[nodiscard]] bool filament_ops_self_home() const {
         return traits().filament_ops_self_home;
+    }
+
+    /**
+     * @brief Does this backend's load or unload mount a docked head by itself?
+     *
+     * A load or unload of a docked head fetches that head first (the
+     * WonderMaker ZR with its head-mounting LOAD_FILAMENT / UNLOAD_FILAMENT), so
+     * on a PAUSED print the op hides a tool change and is refused like a
+     * self-homing one (paused_refuses_filament_ops()). Nothing homes, so a plain
+     * tool change is not refused: it answers to filament_ops_self_home() alone
+     * and gets the paused-swap confirmation.
+     *
+     * Default: false.
+     */
+    [[nodiscard]] bool filament_ops_mount_head() const {
+        return traits().filament_ops_mount_head;
+    }
+
+    /**
+     * @brief Does a PAUSED print refuse this backend's toolhead-motion filament ops?
+     *
+     * filament_ops_self_home() or filament_ops_mount_head(). Load, unload, purge
+     * and the other toolhead-motion ops read this. A tool change reads
+     * filament_ops_self_home() alone (tool_change_print_refusal(),
+     * AmsSubscriptionBackend::refuse_tool_change_if_printing()).
+     */
+    [[nodiscard]] bool paused_refuses_filament_ops() const {
+        return filament_ops_self_home() || filament_ops_mount_head();
     }
 
     /**
