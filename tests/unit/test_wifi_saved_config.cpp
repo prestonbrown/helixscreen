@@ -1,6 +1,7 @@
 // Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "../test_helpers/unique_temp_dir.h"
 #include "text_io.h"
 #include "wifi_saved_config.h"
 
@@ -96,10 +97,9 @@ TEST_CASE("A symlink to persistent storage is remembered and mirrored",
           "[network][wifi][savedconfig][regression]") {
     // Reproduces the U1 shape: a config path that is a symlink onto durable
     // storage, which wpa_supplicant's rename() will later replace.
-    const std::string durable = "/tmp/helix_durable_wpa.conf";
-    const std::string link = "/tmp/helix_link_wpa.conf";
-    ::unlink(durable.c_str());
-    ::unlink(link.c_str());
+    helix::test::ScopedTempDir dir("helix_durable_wpa", helix::test::kDurableTempRoot);
+    const std::string durable = dir.file("durable.conf");
+    const std::string link = dir.file("link.conf");
 
     {
         std::ofstream out(durable);
@@ -170,10 +170,9 @@ TEST_CASE("An empty saved config is not mirrored over a good one",
           "[network][wifi][savedconfig][regression]") {
     // Copying an empty file onto the durable target would erase the user's
     // saved network — worse than doing nothing.
-    const std::string durable = "/tmp/helix_durable_guard.conf";
-    const std::string link = "/tmp/helix_link_guard.conf";
-    ::unlink(durable.c_str());
-    ::unlink(link.c_str());
+    helix::test::ScopedTempDir dir("helix_durable_guard", helix::test::kDurableTempRoot);
+    const std::string durable = dir.file("durable.conf");
+    const std::string link = dir.file("link.conf");
 
     {
         std::ofstream out(durable);

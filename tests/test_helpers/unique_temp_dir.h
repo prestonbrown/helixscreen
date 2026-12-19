@@ -26,6 +26,10 @@ inline std::string unique_temp_dir(const std::string& prefix) {
     return std::filesystem::temp_directory_path().string() + "/" + prefix + "_" + unique_suffix();
 }
 
+/// Where a path stays on disk: /tmp is RAM-backed on many distros, and code that
+/// tells volatile storage from durable treats the two differently.
+inline constexpr const char* kDurableTempRoot = "/var/tmp";
+
 /// Staging files text_io::write_file_atomic left beside @p path
 /// (`<name>.<pid>.<n>.tmp`). Zero after every write that returned.
 inline int staging_files_beside(const std::string& path) {
@@ -55,6 +59,12 @@ inline std::string unique_temp_file(const std::string& prefix, const std::string
 class ScopedTempDir {
   public:
     explicit ScopedTempDir(const std::string& prefix) : path_(unique_temp_dir(prefix)) {
+        std::error_code ec;
+        std::filesystem::create_directories(path_, ec);
+    }
+    /// The same directory under @p root, for a case that needs kDurableTempRoot.
+    ScopedTempDir(const std::string& prefix, const std::string& root)
+        : path_(root + "/" + prefix + "_" + unique_suffix()) {
         std::error_code ec;
         std::filesystem::create_directories(path_, ec);
     }
