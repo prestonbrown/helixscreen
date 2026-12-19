@@ -393,8 +393,7 @@ namespace {
 class RefusingAfc : public StartedAfc {
   public:
     using StartedAfc::StartedAfc;
-    void publish_external_spool_lane(const helix::ams::FilamentSlotOverride*,
-                                     ExternalClearDone) override {}
+    void publish_external_spool_lane(const helix::ams::FilamentSlotOverride*) override {}
 };
 } // namespace
 
@@ -526,12 +525,11 @@ namespace {
 class RefuseOnceAfc : public StartedAfc {
   public:
     using StartedAfc::StartedAfc;
-    void publish_external_spool_lane(const helix::ams::FilamentSlotOverride* record,
-                                     ExternalClearDone deleted) override {
+    void publish_external_spool_lane(const helix::ams::FilamentSlotOverride* record) override {
         if (publishes_++ == 0) {
             return;
         }
-        StartedAfc::publish_external_spool_lane(record, std::move(deleted));
+        StartedAfc::publish_external_spool_lane(record);
     }
     int publishes_ = 0;
 };
@@ -650,8 +648,7 @@ namespace {
 class RefuseAllAfc : public StartedAfc {
   public:
     using StartedAfc::StartedAfc;
-    void publish_external_spool_lane(const helix::ams::FilamentSlotOverride*,
-                                     ExternalClearDone) override {
+    void publish_external_spool_lane(const helix::ams::FilamentSlotOverride*) override {
         ++publishes_;
     }
     int publishes_ = 0;

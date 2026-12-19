@@ -2155,11 +2155,11 @@ class AmsState {
      *
      * @param done Hears how the deletion ended, on the main thread
      */
-    void clear_external_spool_info(AmsBackend::ExternalClearDone done = {});
+    void clear_external_spool_info(helix::ams::PendingSettled done = {});
 
     /// A person's Clear of the external spool: clear_external_spool_info(), and the server's
     /// active spool with it where this is the one that feeds.
-    void clear_external_spool(AmsBackend::ExternalClearDone done);
+    void clear_external_spool(helix::ams::PendingSettled done);
 
     /// Re-read the external spool and notify its subjects' observers, for a
     /// source filed on the bypass lane outside an edit (the meter, a load
@@ -2439,8 +2439,7 @@ class AmsState {
     /// The bypass record as its holder's last read found it.
     [[nodiscard]] std::optional<helix::ams::FilamentSlotOverride> bypass_record() const;
     /// Write @p record as the bypass record, or delete it (null).
-    void write_bypass_record(const helix::ams::FilamentSlotOverride* record,
-                             AmsBackend::ExternalClearDone deleted = {});
+    void write_bypass_record(const helix::ams::FilamentSlotOverride* record);
     /// A read of AmsState's bypass store landed. Main thread.
     void adopt_bypass_records(const std::unordered_map<int, helix::ams::LaneDataRecord>& records);
     /// Start or stop AmsState's bypass reads to follow api_. Main thread.

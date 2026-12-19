@@ -1240,6 +1240,24 @@ void save_override_async(FilamentSlotOverrideStore* store, int slot_index,
         });
 }
 
+void clear_override_async(FilamentSlotOverrideStore* store, int slot_index, const std::string& tag,
+                          const char* noun, LaneId lane) {
+    store->clear_async(slot_index, [tag, slot_index, noun, lane, filed = pending_filings(lane)](
+                                       bool success, const std::string& err) {
+        if (!success) {
+            spdlog::warn("{} {} delete failed for slot {}: {}", tag, noun, slot_index, err);
+        }
+        if (pending_filings(lane) != filed) {
+            return;
+        }
+        if (success) {
+            acknowledge_pending(lane);
+        } else {
+            withdraw_pending(lane, err);
+        }
+    });
+}
+
 void persist_staged_override(FilamentSlotOverrideStore* store, std::mutex& mutex,
                              std::unordered_map<int, FilamentSlotOverride>& overrides,
                              int slot_index, const std::string& tag, const char* noun,

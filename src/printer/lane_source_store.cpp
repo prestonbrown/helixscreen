@@ -39,11 +39,15 @@ bool any_observed_impl(const Tuple& fields, std::index_sequence<I...>) {
     return (std::get<I>(fields).has_value() || ...);
 }
 
+} // namespace
+
 bool any_observed(const Observation& obs) {
     auto fields = obs.fields();
     return any_observed_impl(fields,
                              std::make_index_sequence<std::tuple_size_v<decltype(fields)>>{});
 }
+
+namespace {
 
 void merge_observed_fields(Observation& into, const Observation& from) {
     zip_fields(into, from, [](auto& to, const auto& value) {

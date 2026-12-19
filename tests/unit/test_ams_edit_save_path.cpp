@@ -517,9 +517,10 @@ TEST_CASE_METHOD(NoMaterialEditor, "a brand picked on the form asks for its mate
     settle();
     CHECK(material_list_open());
     CHECK(lanes->writes == 0);
-    REQUIRE(access.pick_dropdown("dropdown_material", "PETG"));
+    const std::string material = GENERATE("PETG", "PPS"); // eSUN lists no PPS
+    REQUIRE(access.pick_dropdown("dropdown_material", material));
     settle();
-    CHECK(now().material == "PETG");
+    CHECK(now().material == material);
     CHECK(now().brand == "eSUN");
     CHECK(lanes->writes == 1);
     leave();

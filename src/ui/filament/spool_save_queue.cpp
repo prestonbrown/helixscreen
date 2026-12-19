@@ -133,14 +133,15 @@ bool made_from(const SpoolInfo& spool, const SpoolInfo& draft) {
 /// Clear @p slot and call @p done once the printer confirms or refuses it.
 void clear_and_await(int slot, const helix::LifetimeToken& owner, const WrittenDone& done) {
     if (slot == kExternalSpoolSlot) {
-        AmsState::instance().clear_external_spool([owner, done](bool ok, const std::string& error) {
-            owner.defer("SpoolSaveQueue::external_cleared", [done, ok, error] {
-                if (ok) {
-                    NOTIFY_INFO(lv_tr("External spool cleared"));
-                }
-                done({ok ? PendingOutcome::Echoed : PendingOutcome::Failed, error, {}, {}});
+        AmsState::instance().clear_external_spool(
+            [owner, done](PendingOutcome outcome, const std::string& reason) {
+                owner.defer("SpoolSaveQueue::external_cleared", [done, outcome, reason] {
+                    if (outcome == PendingOutcome::Echoed) {
+                        NOTIFY_INFO(lv_tr("External spool cleared"));
+                    }
+                    done({outcome, reason, {}, {}});
+                });
             });
-        });
         return;
     }
     auto clear = std::make_shared<SlotClear>();

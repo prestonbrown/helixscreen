@@ -5371,7 +5371,7 @@ TEST_CASE_METHOD(SaveAckFixture, "a save in flight or failed moves nothing on th
     // The failure reads beside Save, inside the action row.
     lv_obj_t* error = access.widget("save_error");
     REQUIRE(error != nullptr);
-    CHECK_FALSE(lv_obj_has_flag(error, LV_OBJ_FLAG_HIDDEN));
+    CHECK_FALSE(lv_obj_is_hidden(error));
     lv_area_t e, row;
     lv_obj_get_coords(error, &e);
     lv_obj_get_coords(access.widget("summary_actions"), &row);

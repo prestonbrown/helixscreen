@@ -39,6 +39,7 @@
 #include "printer_detector.h"
 #include "printer_print_state.h"
 #include "printer_state.h" // PrinterState, complete for get_print_lifecycle()
+#include "spool_save_queue.h"
 #include "src/ui/filament/ui_filament_path_plan.h"
 #include "theme_manager.h"
 #include "tool_change_request.h"
@@ -1869,14 +1870,14 @@ bool clear_slot_spool(int slot) {
     // refuses its index, and a printer with no filament system has one too, so
     // it clears through its own store.
     if (slot == kExternalSpoolSlot) {
-        AmsState::instance().clear_external_spool([](bool ok, const std::string& error) {
-            if (ok) {
-                NOTIFY_INFO(lv_tr("External spool cleared"));
-            } else {
-                notify_ams_error(AmsError(AmsResult::COMMAND_FAILED, error, error),
-                                 lv_tr("Clear failed"));
-            }
-        });
+        AmsState::instance().clear_external_spool(
+            [](helix::ams::PendingOutcome outcome, const std::string& reason) {
+                if (outcome == helix::ams::PendingOutcome::Echoed) {
+                    NOTIFY_INFO(lv_tr("External spool cleared"));
+                } else {
+                    NOTIFY_WARNING("{}", helix::ui::not_saved_message(outcome, reason));
+                }
+            });
         return true;
     }
     SlotClear clear;

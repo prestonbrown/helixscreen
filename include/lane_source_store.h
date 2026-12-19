@@ -158,6 +158,9 @@ void echo_pending(LaneId lane, const Observation& reading);
 /// A lane that is not a lane is warned about and dropped.
 void file_pending(LaneId lane, const Observation& obs);
 
+/// Whether @p obs states any field. A pending edit that states none is a clear on its way.
+[[nodiscard]] bool any_observed(const Observation& obs);
+
 /// Withdraw a lane's Pending record whole: the write failed, or was refused.
 /// @p reason is handed to await_pending() waiters.
 void withdraw_pending(LaneId lane, const std::string& reason = {});

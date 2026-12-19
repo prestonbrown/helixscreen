@@ -269,6 +269,12 @@ void save_override_async(FilamentSlotOverrideStore* store, int slot_index,
                          const FilamentSlotOverride& record, const std::string& tag,
                          const char* noun, LaneId lane = kInvalidLaneId);
 
+/// Schedule @p store's deletion of @p slot_index's record. How it ends is how @p lane's pending
+/// edit ends, unless a later edit has been filed since: acknowledged, or withdrawn with the
+/// reason.
+void clear_override_async(FilamentSlotOverrideStore* store, int slot_index, const std::string& tag,
+                          const char* noun, LaneId lane);
+
 /// Snapshot @p overrides' record for @p slot_index under @p mutex and persist
 /// it through save_override_async(). A slot with no staged record saves
 /// nothing.

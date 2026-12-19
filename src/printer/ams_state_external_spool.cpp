@@ -68,7 +68,9 @@ std::optional<helix::ams::FilamentSlotOverride> AmsState::bypass_record() const 
 std::optional<SlotInfo> AmsState::raw_external_spool_info() const {
     assert_main_thread();
     const helix::ams::LaneSources all = helix::ams::lane_sources(helix::ams::kBypassLaneId);
-    if (!all.record.has_value() && !all.pending.has_value()) {
+    // An edit on its way that states nothing is the deletion of the record.
+    const bool edited = all.pending.has_value() && helix::ams::any_observed(*all.pending);
+    if (!all.record.has_value() && !edited) {
         return std::nullopt;
     }
     // The record's temps have no lane source to ride, so they come from the
@@ -130,8 +132,7 @@ void AmsState::store_external_spool_info(const SlotInfo& info) {
     write_bypass_record(&record);
 }
 
-void AmsState::write_bypass_record(const helix::ams::FilamentSlotOverride* record,
-                                   AmsBackend::ExternalClearDone deleted) {
+void AmsState::write_bypass_record(const helix::ams::FilamentSlotOverride* record) {
     ++bypass_write_generation_;
     if (AmsBackend* holder = bypass_record_holder()) {
         // A write supersedes a move still waiting on the holder: the carried
@@ -146,15 +147,12 @@ void AmsState::write_bypass_record(const helix::ams::FilamentSlotOverride* recor
                                         : std::nullopt;
             bypass_supersede_pending_ = true;
         }
-        holder->publish_external_spool_lane(record, std::move(deleted));
+        holder->publish_external_spool_lane(record);
         return;
     }
     if (!bypass_store_) {
         spdlog::warn("{} not written: no Moonraker connection", kBypassTag);
         helix::ams::withdraw_pending(helix::ams::kBypassLaneId, "no Moonraker connection");
-        if (record == nullptr && deleted) {
-            deleted(false, "no Moonraker connection");
-        }
         return;
     }
     if (record != nullptr) {
@@ -163,15 +161,8 @@ void AmsState::write_bypass_record(const helix::ams::FilamentSlotOverride* recor
         return;
     }
     bypass_record_read_.reset();
-    bypass_store_->clear_async(
-        kOwnBypassIndex, [deleted = std::move(deleted)](bool ok, const std::string& err) {
-            if (!ok) {
-                spdlog::warn("{} deleting the record failed: {}", kBypassTag, err);
-            }
-            if (deleted) {
-                deleted(ok, err);
-            }
-        });
+    helix::ams::clear_override_async(bypass_store_.get(), kOwnBypassIndex, kBypassTag,
+                                     "Bypass spool", helix::ams::kBypassLaneId);
 }
 
 void AmsState::restart_bypass_reads() {
@@ -563,17 +554,25 @@ void AmsState::notify_external_spool_changed(const SlotInfo& info) {
     }
 }
 
-void AmsState::clear_external_spool_info(AmsBackend::ExternalClearDone done) {
+void AmsState::clear_external_spool_info(helix::ams::PendingSettled done) {
     assert_main_thread();
     const std::optional<helix::ams::FilamentSlotOverride> held = bypass_record();
     // The record's absence has to reach the sources that described it, or
     // resolve() keeps returning the identity the clear just removed.
     helix::ams::reset_lane_to_machine_readings(helix::ams::kBypassLaneId);
-    const auto ended = [held, generation = bypass_write_generation_ + 1,
-                        done = std::move(done)](bool ok, const std::string& error) {
+    // The deletion is an edit on its way like any other: nothing of it shows, and its end is
+    // the store's to report.
+    const std::uint64_t filed_before = helix::ams::pending_filings(helix::ams::kBypassLaneId);
+    helix::ams::Observation cleared(helix::ams::ObservationSource::Pending);
+    cleared.material = std::string();
+    helix::ams::file_pending(helix::ams::kBypassLaneId, cleared);
+    write_bypass_record(nullptr);
+    const auto ended = [held, generation = bypass_write_generation_, done = std::move(done)](
+                           helix::ams::PendingOutcome outcome, const std::string& reason) {
         AmsState& self = AmsState::instance();
         // A later write says what is there now.
-        if (!ok && held && self.bypass_write_generation_ == generation) {
+        if (outcome != helix::ams::PendingOutcome::Echoed && held &&
+            self.bypass_write_generation_ == generation) {
             if (self.bypass_record_holder() == nullptr) {
                 self.bypass_record_read_ = held;
             }
@@ -581,17 +580,20 @@ void AmsState::clear_external_spool_info(AmsBackend::ExternalClearDone done) {
             self.refresh_external_spool();
         }
         if (done) {
-            done(ok, error);
+            done(outcome, reason);
         }
     };
-    write_bypass_record(nullptr, [token = async_lifetime_.token(),
-                                  ended](bool ok, const std::string& error) {
-        token.defer("AmsState::external_clear_ended", [ended, ok, error]() { ended(ok, error); });
-    });
+    helix::ams::await_pending(
+        helix::ams::kBypassLaneId, filed_before,
+        [token = async_lifetime_.token(), ended](helix::ams::PendingOutcome outcome,
+                                                 const std::string& reason) {
+            token.defer("AmsState::external_clear_ended",
+                        [ended, outcome, reason]() { ended(outcome, reason); });
+        });
     refresh_external_spool();
 }
 
-void AmsState::clear_external_spool(AmsBackend::ExternalClearDone done) {
+void AmsState::clear_external_spool(helix::ams::PendingSettled done) {
     assert_main_thread();
     const SlotInfo original = raw_external_spool_info().value_or(SlotInfo{});
     if (api_ && external_spool_feeds()) {
