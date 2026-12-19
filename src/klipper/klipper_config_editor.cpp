@@ -311,6 +311,34 @@ std::string join_lines(const std::vector<std::string>& lines, bool trailing_newl
 
 } // namespace
 
+size_t KlipperConfigEditor::inline_comment_start(const std::string& value) {
+    for (size_t i = 0; i < value.size(); ++i) {
+        if ((value[i] == '#' || value[i] == ';') &&
+            (i == 0 || value[i - 1] == ' ' || value[i - 1] == '\t'))
+            return i;
+    }
+    return std::string::npos;
+}
+
+std::string KlipperConfigEditor::config_value(const std::string& raw) {
+    const size_t cut = inline_comment_start(raw);
+    return std::string(helix::text_io::trim(cut == std::string::npos ? raw : raw.substr(0, cut)));
+}
+
+bool KlipperConfigEditor::config_values_equal(const std::string& a, const std::string& b) {
+    const std::string left = config_value(a);
+    const std::string right = config_value(b);
+    if (left == right)
+        return true;
+    char* left_end = nullptr;
+    char* right_end = nullptr;
+    const double x = std::strtod(left.c_str(), &left_end);
+    const double y = std::strtod(right.c_str(), &right_end);
+    if (left.empty() || right.empty() || *left_end != '\0' || *right_end != '\0')
+        return false;
+    return std::fabs(x - y) <= 1e-9 * std::max(1.0, std::fabs(y));
+}
+
 std::optional<std::string> KlipperConfigEditor::set_value(const std::string& content,
                                                           const std::string& section,
                                                           const std::string& key,
@@ -357,16 +385,14 @@ std::optional<std::string> KlipperConfigEditor::set_value(const std::string& con
     if (spacing.empty() && !new_value.empty())
         spacing = " ";
     // An inline comment stays, in its column where the new value leaves room. Klipper
-    // ends a value at any `#`, and at a `;` after whitespace.
+    // ends a value at a `#` or `;` that starts it or follows whitespace.
     std::string comment;
     size_t comment_col = std::string::npos;
-    for (size_t i = value_start; i < raw_line.size(); ++i) {
-        const char c = raw_line[i];
-        if (c == '#' ||
-            (c == ';' && i > 0 && (raw_line[i - 1] == ' ' || raw_line[i - 1] == '\t'))) {
-            comment = raw_line.substr(i);
-            comment_col = i;
-            break;
+    {
+        const size_t rel = inline_comment_start(raw_line.substr(value_start));
+        if (rel != std::string::npos) {
+            comment_col = value_start + rel;
+            comment = raw_line.substr(comment_col);
         }
     }
     std::string line = prefix + spacing + new_value;
@@ -906,7 +932,7 @@ std::vector<KeyDefinition> key_definitions(const std::map<std::string, std::stri
             continue;
         for (const auto& candidate : it->second.keys) {
             if (candidate.name == key) {
-                found.push_back({segment.file, std::string(helix::text_io::trim(candidate.value))});
+                found.push_back({segment.file, KlipperConfigEditor::config_value(candidate.value)});
             }
         }
     }
@@ -977,7 +1003,7 @@ KlipperConfigEditor::plan_edit(const std::map<std::string, std::string>& content
                 plan.error = "[" + section + "] " + edit.key + " is not set after the edit";
                 return plan;
             }
-            if (defs.back().value == helix::text_io::trim(edit.value))
+            if (KlipperConfigEditor::config_values_equal(defs.back().value, edit.value))
                 continue;
             if (defs.back().file == target_file) {
                 plan.error = "[" + section + "] " + edit.key + " would not read as " + edit.value;
@@ -1219,7 +1245,8 @@ std::string lowercase(std::string text) {
 }
 
 /// A string compares ignoring case, a number by value, a bool by name.
-bool setting_matches(const nlohmann::json& actual, const std::string& want) {
+bool setting_matches(const nlohmann::json& actual, const std::string& raw_want) {
+    const std::string want = KlipperConfigEditor::config_value(raw_want);
     if (actual.is_string())
         return lowercase(actual.get<std::string>()) == lowercase(want);
     if (actual.is_boolean())

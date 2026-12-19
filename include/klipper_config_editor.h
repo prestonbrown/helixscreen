@@ -237,6 +237,16 @@ class KlipperConfigEditor {
 
     static ConfigStructure parse_structure(const std::string& content);
 
+    /// Where an inline comment starts in a value as Klipper reads it: a `#` or `;` at the
+    /// start of the text or after whitespace. npos when the value has none.
+    static size_t inline_comment_start(const std::string& value);
+
+    /// A value as Klipper uses it: inline comment cut off, surrounding whitespace trimmed.
+    static std::string config_value(const std::string& raw);
+
+    /// True when two values read the same: equal text, or numbers that are equal.
+    static bool config_values_equal(const std::string& a, const std::string& b);
+
     /// Set a value for an existing key within a file's content
     /// Returns modified content, or std::nullopt if key not found
     static std::optional<std::string> set_value(const std::string& content,

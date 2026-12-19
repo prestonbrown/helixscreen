@@ -728,6 +728,41 @@ TEST_CASE_METHOD(LVGLTestFixture, "a removed key repeated in one file is comment
     CHECK(written.find("#pressure_advance: 0.05") != std::string::npos);
 }
 
+TEST_CASE_METHOD(LVGLTestFixture, "a value written the way real configs write it still saves",
+                 "[settings_apply][merged]") {
+    // Comment after the value, tabs, `=` and `:`, an upper case key name, a continuation line.
+    Bench bench("[printer]\nkinematics: corexy\n\n[extruder]\nstep_pin: PA1\n"
+                "Pressure_Advance =\t0.04   # tuned in March\n"
+                "gcode_note: first\n  second\n");
+    SettingApplier applier;
+    REQUIRE(applier.apply(bench.api, pa_change(), bench.recorder()));
+    REQUIRE(wait_for_result(*this, bench));
+
+    CHECK(bench.seen.results[0].outcome == Outcome::Applied);
+    const std::string written = bench.config_now();
+    INFO(written);
+    CHECK(written.find("0.0375") != std::string::npos);
+    CHECK(written.find("0.04") == std::string::npos);
+    CHECK(written.find("# tuned in March") != std::string::npos);
+    CHECK(written.find("gcode_note: first\n  second\n") != std::string::npos);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "a commented copy in a later include saves, comment kept",
+                 "[settings_apply][merged]") {
+    Bench bench;
+    bench.api.set_config_files(
+        {{"printer.cfg", "[extruder]\npressure_advance: 0.04\n[include later.cfg]\n"},
+         {"later.cfg", "[extruder]\npressure_advance: 0.09 ; shadow\n"}});
+    SettingApplier applier;
+    REQUIRE(applier.apply(bench.api, pa_change(), bench.recorder()));
+    REQUIRE(wait_for_result(*this, bench));
+
+    CHECK(bench.seen.results[0].outcome == Outcome::Applied);
+    const auto later = bench.api.get_uploaded_config("later.cfg");
+    REQUIRE(later.has_value());
+    CHECK(later->find("pressure_advance: 0.0375 ; shadow") != std::string::npos);
+}
+
 TEST_CASE_METHOD(LVGLTestFixture,
                  "a removed key the SAVE_CONFIG block holds is refused before anything is written",
                  "[settings_apply][merged]") {
