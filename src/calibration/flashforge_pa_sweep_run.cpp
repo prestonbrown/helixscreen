@@ -225,9 +225,12 @@ class SweepRun final : public pacal::Run, public std::enable_shared_from_this<Sw
         api_.database_post_item(
             kSavedStateNamespace, kSavedStateKey, saved_run_state_to_json({req_.extruder, snap}),
             [self, snap]() { self->begin_sweep(snap); },
-            [self, snap](const MoonrakerError& err) {
+            [self](const MoonrakerError& err) {
+                // An older record may still be in the database: a run that dies now would be
+                // undone from it.
                 spdlog::warn("[PaSweep] Could not save the printer's state: {}", err.message);
-                self->begin_sweep(snap);
+                self->end_without_sweep("Could not save the printer's state before the run: " +
+                                        err.message);
             });
     }
 
@@ -453,7 +456,8 @@ class SweepRun final : public pacal::Run, public std::enable_shared_from_this<Sw
             // be set, or the drivers back with Klipper's position wrong. Either
             // way: drivers on, machine unhomed.
             spdlog::warn("[PaSweep] Restore failed: releasing the latch and unhoming");
-            client_.gcode_script(latch_recovery_gcode(1.f, 1.f));
+            client_.gcode_script(sweep_ ? sweep_->failed_restore_fallback()
+                                        : latch_recovery_gcode(1.f, 1.f));
         }
         pump();
     }
@@ -617,8 +621,17 @@ void check_interrupted_run_over(const std::function<IMoonrakerAPI*()>& api_now,
         "printer.objects.query", json{{"objects", objects}},
         [api_now, on_recovered, objects, saved](const json& first_response) {
             const json* first = query_status(first_response);
-            if (!first ||
-                latch_recovery_gcode(pin_value(first, kPinX), pin_value(first, kPinY)).empty()) {
+            if (!first) {
+                return;
+            }
+            if (latch_recovery_gcode(pin_value(first, kPinX), pin_value(first, kPinY)).empty()) {
+                // The latch is clear, so no run owns this record: it is an old run's.
+                if (saved) {
+                    spdlog::info("[PaSweep] Latch clear at connect; dropping an old run record");
+                    if (IMoonrakerAPI* now = api_now()) {
+                        now->database_delete_item(kSavedStateNamespace, kSavedStateKey);
+                    }
+                }
                 return;
             }
             spdlog::warn(
@@ -692,13 +705,16 @@ void check_interrupted_run(std::function<IMoonrakerAPI*()> api_now,
         {std::string(kPinY), nullptr},
         {"idle_timeout", helix::json_util::string_array({"state"})},
         {"print_stats", helix::json_util::string_array({"state"})},
-        {"toolhead", helix::json_util::string_array({"position", "extruder"})},
+        {"toolhead", helix::json_util::string_array(
+                         {"position", "extruder", "max_accel", "square_corner_velocity"})},
     };
     // The record of what the run changed; a lookup that fails or finds nothing leaves
     // the recovery to the config, which the second look reads.
     auto go = [api_now, on_recovered, objects](std::optional<SavedRunState> saved) mutable {
         if (!saved) {
             objects["configfile"] = helix::json_util::string_array({"settings"});
+        } else {
+            objects[saved->extruder] = helix::json_util::string_array({"pressure_advance"});
         }
         helix::ui::queue_update(
             "PaSweep::stale_objects", [api_now, on_recovered, objects, saved]() {

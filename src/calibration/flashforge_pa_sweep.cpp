@@ -8,6 +8,7 @@
 #include <spdlog/fmt/fmt.h>
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 #include "hv/json.hpp"
@@ -116,12 +117,20 @@ std::string Sweep::restore_script(bool homed) const {
         s += "M84\n";
     }
     s += disarm_line() + "\n";
-    s += fmt::format("SET_VELOCITY_LIMIT ACCEL={:.0f} SQUARE_CORNER_VELOCITY={:.0f}\n"
+    s += fmt::format("SET_VELOCITY_LIMIT ACCEL={:.0f} SQUARE_CORNER_VELOCITY={}\n"
                      "SET_PRESSURE_ADVANCE EXTRUDER={} ADVANCE={:.6f} SMOOTH_TIME={:.6f}\n"
                      "RESTORE_GCODE_STATE NAME={}",
                      snap_.max_accel, snap_.square_corner_velocity, extruder_,
                      snap_.pressure_advance, snap_.smooth_time, kGcodeState);
     return s;
+}
+
+std::string Sweep::failed_restore_fallback() const {
+    return latch_recovery_gcode(1.f, 1.f) +
+           fmt::format("\nSET_VELOCITY_LIMIT ACCEL={:.0f} SQUARE_CORNER_VELOCITY={}"
+                       "\nSET_PRESSURE_ADVANCE EXTRUDER={} ADVANCE={:.6f} SMOOTH_TIME={:.6f}",
+                       snap_.max_accel, snap_.square_corner_velocity, extruder_,
+                       snap_.pressure_advance, snap_.smooth_time);
 }
 
 std::string Sweep::force_restore() {
@@ -510,11 +519,30 @@ std::string stale_latch_recovery_gcode(const json& first, const json& second,
             extruder.clear();
         }
     }
-    if (accel > 0.f) {
-        s += fmt::format("\nSET_VELOCITY_LIMIT ACCEL={:.0f} SQUARE_CORNER_VELOCITY={:.0f}", accel,
-                         scv);
+    // Only what is still the sweep's own goes back: a value changed since is the user's.
+    const Config sweep;
+    const json* live_head = status_member(second, "toolhead");
+    const auto reads = [](const json* section, const char* key, float want) {
+        if (!section || !section->is_object() || !section->contains(key))
+            return true; // not reported: the sweep's own, as far as anyone can tell
+        return std::fabs(json_util::safe_float(*section, key) - want) < 1e-3f;
+    };
+    const bool limits_are_ours = reads(live_head, "max_accel", sweep.sweep_accel) &&
+                                 reads(live_head, "square_corner_velocity", sweep.sweep_scv);
+    if (accel > 0.f && limits_are_ours) {
+        s += fmt::format("\nSET_VELOCITY_LIMIT ACCEL={:.0f} SQUARE_CORNER_VELOCITY={}", accel, scv);
     }
-    if (!extruder.empty()) {
+    bool advance_is_ours = true;
+    if (saved && !extruder.empty()) {
+        const json* live = status_member(second, extruder.c_str());
+        if (live && live->is_object() && live->contains("pressure_advance")) {
+            const float now = json_util::safe_float(*live, "pressure_advance");
+            advance_is_ours = std::fabs(now - advance) < 1e-6f;
+            for (const float candidate : sweep.candidates)
+                advance_is_ours = advance_is_ours || std::fabs(now - candidate) < 1e-6f;
+        }
+    }
+    if (!extruder.empty() && advance_is_ours) {
         s += fmt::format("\nSET_PRESSURE_ADVANCE EXTRUDER={} ADVANCE={:.6f} SMOOTH_TIME={:.6f}",
                          extruder, advance, smooth);
     }

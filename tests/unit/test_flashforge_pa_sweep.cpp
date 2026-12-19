@@ -497,6 +497,54 @@ TEST_CASE("PA sweep recovery restores what the run saved, not what the sweep lef
     CHECK(fix.find("EXTRUDER=extruder ") == std::string::npos);
 }
 
+TEST_CASE("PA sweep recovery leaves a limit or K the user changed since", "[pa_sweep]") {
+    const auto still = latch_status(1.f, {200, 80, 8, 0}, "Idle");
+    SECTION("acceleration changed") {
+        auto now = still;
+        now["toolhead"]["max_accel"] = 7000.0;
+        const std::string fix = stale_latch_recovery_gcode(still, now, saved_state());
+        CHECK(fix.find("SET_VELOCITY_LIMIT") == std::string::npos);
+        CHECK(fix.find("SET_PRESSURE_ADVANCE") != std::string::npos);
+        CHECK(pos_of(fix, "SET_PIN PIN=enable_pin_tmc_x VALUE=0.00") == 0);
+    }
+    SECTION("pressure advance changed") {
+        auto now = still;
+        now["extruder1"] = {{"pressure_advance", 0.0123}};
+        const std::string fix = stale_latch_recovery_gcode(still, now, saved_state());
+        CHECK(fix.find("SET_PRESSURE_ADVANCE") == std::string::npos);
+        CHECK(fix.find("SET_VELOCITY_LIMIT") != std::string::npos);
+    }
+    SECTION("a candidate K the sweep left is put back") {
+        auto now = still;
+        now["extruder1"] = {{"pressure_advance", 0.035}};
+        CHECK(stale_latch_recovery_gcode(still, now, saved_state())
+                  .find("SET_PRESSURE_ADVANCE EXTRUDER=extruder1") != std::string::npos);
+    }
+}
+
+TEST_CASE("PA sweep keeps the decimals of square corner velocity", "[pa_sweep]") {
+    SavedRunState state = saved_state();
+    state.snap.square_corner_velocity = 7.5f;
+    const auto still = latch_status(1.f, {200, 80, 8, 0}, "Idle");
+    CHECK(stale_latch_recovery_gcode(still, still, state).find("SQUARE_CORNER_VELOCITY=7.5") !=
+          std::string::npos);
+
+    Snapshot snap = homed_snapshot();
+    snap.square_corner_velocity = 7.5f;
+    Sweep sweep = sweep_at_first_line(0, snap);
+    CHECK(sweep.force_restore().find("SQUARE_CORNER_VELOCITY=7.5") != std::string::npos);
+    CHECK(sweep.failed_restore_fallback().find("SQUARE_CORNER_VELOCITY=7.5") != std::string::npos);
+}
+
+TEST_CASE("PA sweep failed-restore fallback sends the limits and the pressure advance",
+          "[pa_sweep]") {
+    const Sweep sweep = sweep_at_first_line();
+    const std::string fix = sweep.failed_restore_fallback();
+    CHECK(pos_of(fix, "SET_PIN PIN=enable_pin_tmc_x VALUE=0.00") == 0);
+    CHECK(fix.find("SET_VELOCITY_LIMIT ACCEL=20000 SQUARE_CORNER_VELOCITY=9") != std::string::npos);
+    CHECK(fix.find("SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.030000") != std::string::npos);
+}
+
 TEST_CASE("PA sweep recovery without a record uses the config for the mounted extruder",
           "[pa_sweep]") {
     auto status = latch_status(1.f, {200, 80, 8, 0}, "Idle");

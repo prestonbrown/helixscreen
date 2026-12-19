@@ -172,6 +172,10 @@ class Sweep {
     /// A typical run: winners_needed sweeps of every candidate.
     [[nodiscard]] int expected_lines() const;
     [[nodiscard]] float candidate_k(int index) const;
+    /// What to send when the restore script itself failed: release the latch and put the
+    /// motion limits and the extruder's pressure advance back, the parts a script that
+    /// stopped at its first error may not have reached.
+    [[nodiscard]] std::string failed_restore_fallback() const;
 
   private:
     [[nodiscard]] std::string prologue_script() const;
@@ -249,7 +253,9 @@ inline constexpr const char* kSavedStateKey = "pa_sweep_state";
 /// release the latch and unhome (latch_recovery_gcode), put the motion limits and the
 /// changed extruder's pressure advance back, and restore the gcode state the run saved.
 /// The values come from @p saved; without a record, from the config (limits, and the
-/// mounted extruder only). Empty when the latch is not stale.
+/// mounted extruder only). A limit or K that no longer equals the sweep's own (the status
+/// of @p second is read for it) was changed since and is left. Empty when the latch is not
+/// stale.
 [[nodiscard]] std::string stale_latch_recovery_gcode(const nlohmann::json& first,
                                                      const nlohmann::json& second,
                                                      const std::optional<SavedRunState>& saved);

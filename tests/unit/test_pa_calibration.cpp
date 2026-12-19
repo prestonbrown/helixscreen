@@ -528,6 +528,35 @@ TEST_CASE_METHOD(PaSweepRunFixture, "PA sweep run keeps the record when its rest
               .is_object());
 }
 
+TEST_CASE_METHOD(PaSweepRunFixture, "PA sweep run does not start when its record cannot be written",
+                 "[pa_sweep]") {
+    mock_client_.fail_next("server.database.post_item");
+    start();
+    REQUIRE(wait_until([this]() { return done_.load(); }));
+    CHECK_FALSE(error_.empty());
+    CHECK_FALSE(sent("SAVE_GCODE_STATE"));
+    CHECK_FALSE(sent("G28"));
+}
+
+TEST_CASE_METHOD(PaSweepRunFixture, "PA sweep connect check drops a record when the latch is clear",
+                 "[pa_sweep]") {
+    mock_client_.mock_db_set(helix::flashforge::pa_sweep::kSavedStateNamespace,
+                             helix::flashforge::pa_sweep::kSavedStateKey,
+                             helix::flashforge::pa_sweep::saved_run_state_to_json(
+                                 {"extruder", {true, 20000.f, 7.f, 0.02f, 0.04f, 2.f}}));
+    helix::flashforge::pa_sweep::check_interrupted_run(
+        [this]() -> IMoonrakerAPI* { return api_.get(); }, []() {});
+    REQUIRE(wait_until(
+        [this]() {
+            helix::ui::UpdateQueue::instance().drain();
+            return !mock_client_
+                        .mock_db_get(helix::flashforge::pa_sweep::kSavedStateNamespace,
+                                     helix::flashforge::pa_sweep::kSavedStateKey)
+                        .is_object();
+        },
+        5000));
+}
+
 TEST_CASE_METHOD(PaSweepRunFixture, "PA sweep run sends the restore at once on disconnect",
                  "[pa_sweep]") {
     float latched_at_disconnect = -1.f;
