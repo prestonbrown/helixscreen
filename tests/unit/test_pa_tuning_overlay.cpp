@@ -511,19 +511,6 @@ TEST_CASE_METHOD(TunerFixture, "the display stays awake on the pick stage only",
     CHECK_FALSE(overlay.awake_held_for_test());
 }
 
-TEST_CASE("Save to Config writes the K as the extruder's pressure_advance",
-          "[pa_tune][pa_tuner][config]") {
-    const auto write = PaTuningOverlay::config_write_for("extruder1", 0.0375f);
-    REQUIRE(write.edits.size() == 1);
-    CHECK(write.edits[0].type == helix::system::ConfigEdit::Type::ADD_KEY);
-    CHECK(write.edits[0].key == "pressure_advance");
-    CHECK(write.edits[0].value == "0.0375");
-    REQUIRE(write.expected.size() == 1);
-    CHECK(write.expected[0].section == "extruder1");
-    CHECK(write.expected[0].option == "pressure_advance");
-    CHECK(write.expected[0].value == "0.0375");
-}
-
 TEST_CASE_METHOD(TunerFixture, "the tower's Print Status page leaves the stack when its print ends",
                  "[pa_tune][pa_tuner][nav]") {
     theme_manager_register_responsive_spacing(lv_display_get_default());

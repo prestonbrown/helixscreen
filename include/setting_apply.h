@@ -68,6 +68,10 @@ struct Result {
     std::string error; ///< untranslated detail for Failed
 };
 
+/// What a panel says when the value is saved and Klipper has not taken it yet: untranslated
+/// (wrap in lv_tr). One wording for every setting that goes through the applier.
+[[nodiscard]] const char* saved_for_next_restart_message();
+
 /// Applies one change at a time. A member of the panel that uses it, like the config
 /// editor it owns: destroying it cancels what is in flight and no callback follows.
 /// Main thread only; the callback arrives on the main thread.

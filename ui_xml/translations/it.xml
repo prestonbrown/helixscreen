@@ -4735,6 +4735,7 @@
   <translation tag="Saved {} mm" it="Salvato {} mm"/>
   <translation tag="Saved {} mm for {}" it="Salvati {} mm per {}"/>
   <translation tag="Saved {} mm, {} mm after Save" it="Salvato {} mm, {} mm dopo il salvataggio"/>
+  <translation tag="Saved. It takes effect at the next Klipper restart." it="Salvato. Ha effetto al prossimo riavvio di Klipper."/>
   <translation tag="Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved." it="Salvato. Spoolman è offline, quindi prezzo, posizione, lotto e note restano qui non salvati."/>
   <translation tag="Saved. The Calibration screen shows the new results." it="Salvato. La schermata Calibrazione mostra i nuovi risultati."/>
   <translation tag="Saves a camera photo after layer 2 and when each print ends, shown in print history." it="Salva una foto della telecamera dopo lo strato 2 e alla fine di ogni stampa, visibile nella cronologia stampe."/>

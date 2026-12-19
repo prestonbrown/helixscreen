@@ -4888,6 +4888,7 @@ translations:
   Saved to the printer config. It survives a restart.: "Сохранено в конфигурации принтера. Значение сохранится после перезапуска."
   Saved to {}. It applies whenever this filament becomes active.: Сохранено в {}. Применяется каждый раз, когда этот филамент становится активным.
   Saved values, and whether to ask before running: 'Сохранённые значения и запрос перед запуском'
+  Saved. It takes effect at the next Klipper restart.: "Сохранено. Вступит в силу после следующего перезапуска Klipper."
   Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved.: 'Сохранено. Spoolman не в сети, поэтому цена, расположение, партия и заметки остаются здесь несохранёнными.'
   Saved. The Calibration screen shows the new results.: 'Сохранено. На экране калибровки показаны новые результаты.'
   Saves a camera photo after layer 2 and when each print ends, shown in print history.: 'Сохраняет снимок камеры после 2-го слоя и в конце каждой печати; он показывается в истории печати.'

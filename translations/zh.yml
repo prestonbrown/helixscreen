@@ -4888,6 +4888,7 @@ translations:
   Saved to the printer config. It survives a restart.: "已保存到打印机配置。重启后仍然有效。"
   Saved to {}. It applies whenever this filament becomes active.: 已保存到{}。每当该耗材启用时都会应用。
   Saved values, and whether to ask before running: '保存的值,以及运行前是否询问'
+  Saved. It takes effect at the next Klipper restart.: "已保存。将在下次 Klipper 重启后生效。"
   Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved.: '已保存。Spoolman 离线，因此价格、位置、批次和备注暂留在此处，尚未保存。'
   Saved. The Calibration screen shows the new results.: '已保存。校准界面会显示新的结果。'
   Saves a camera photo after layer 2 and when each print ends, shown in print history.: '在第 2 层之后和每次打印结束时保存一张摄像头照片，显示在打印历史中。'

@@ -4893,6 +4893,7 @@ translations:
   Saved to the printer config. It survives a restart.: "Enregistré dans la config de l'imprimante. Elle survit à un redémarrage."
   Saved to {}. It applies whenever this filament becomes active.: Enregistré sur {}. Appliqué chaque fois que ce filament devient actif.
   Saved values, and whether to ask before running: 'Valeurs enregistrées et demande de confirmation avant exécution ou non'
+  Saved. It takes effect at the next Klipper restart.: "Enregistré. Prend effet au prochain redémarrage de Klipper."
   Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved.: 'Enregistré. Spoolman est hors ligne, donc le prix, l''emplacement, le lot et les notes restent ici sans être enregistrés.'
   Saved. The Calibration screen shows the new results.: 'Enregistré. L''écran Calibration affiche les nouveaux résultats.'
   Saves a camera photo after layer 2 and when each print ends, shown in print history.: 'Enregistre une photo de la caméra après la couche 2 et à la fin de chaque impression, visible dans l''historique d''impression.'

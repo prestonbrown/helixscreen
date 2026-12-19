@@ -4861,6 +4861,7 @@ translations:
   Saved to the printer config. It survives a restart.: '프린터 구성에 저장되었습니다. 재시작 후에도 유지됩니다.'
   Saved to {}. It applies whenever this filament becomes active.: '{}에 저장되었습니다. 이 필라멘트가 활성화될 때마다 적용됩니다.'
   Saved values, and whether to ask before running: '저장된 값 및 실행 전 확인 창 표시 여부'
+  Saved. It takes effect at the next Klipper restart.: "저장되었습니다. 다음 Klipper 재시작 후 적용됩니다."
   Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved.: '저장되었습니다. Spoolman이 오프라인 상태이므로 가격, 위치, 로트 번호 및 메모는 저장되지 않고 여기에만 남습니다.'
   Saved. The Calibration screen shows the new results.: '저장되었습니다. 보정 화면에서 새 결과를 확인할 수 있습니다.'
   Saves a camera photo after layer 2 and when each print ends, shown in print history.: '2번 레이어 완료 후와 각 출력 종료 시 카메라 사진을 저장하여 출력 기록에 표시합니다.'

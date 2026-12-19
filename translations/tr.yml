@@ -4824,6 +4824,7 @@ translations:
   "Saved to the printer config. It survives a restart.": "Yazıcı yapılandırmasına kaydedildi. Yeniden başlatmadan sonra da korunur."
   "Saved to {}. It applies whenever this filament becomes active.": "{} konumuna kaydedildi. Bu filament etkin olduğunda uygulanır."
   "Saved values, and whether to ask before running": "Kaydedilen değerler ve çalıştırmadan önce onay istenip istenmeyeceği"
+  Saved. It takes effect at the next Klipper restart.: "Kaydedildi. Klipper bir sonraki yeniden başlatıldığında geçerli olur."
   "Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved.": "Kaydedildi. Spoolman çevrimdışı olduğundan fiyat, konum, parti numarası ve notlar burada kaydedilmeden kaldı."
   "Saved. The Calibration screen shows the new results.": "Kaydedildi. Yeni sonuçlar Kalibrasyon ekranında gösterilir."
   "Saves a camera photo after layer 2 and when each print ends, shown in print history.": "2. katmandan sonra ve her baskının sonunda kamera fotoğrafı kaydeder; baskı geçmişinde gösterilir."

@@ -4888,6 +4888,7 @@ translations:
   Saved to the printer config. It survives a restart.: "In der Druckerkonfiguration gespeichert. Der Wert bleibt nach einem Neustart erhalten."
   Saved to {}. It applies whenever this filament becomes active.: Auf {} gespeichert. Der Wert wird angewendet, sobald dieses Filament aktiv wird.
   Saved values, and whether to ask before running: 'Gespeicherte Werte und ob vor dem Ausführen gefragt wird'
+  Saved. It takes effect at the next Klipper restart.: "Gespeichert. Wird beim nächsten Klipper-Neustart wirksam."
   Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved.: 'Gespeichert. Spoolman ist offline, daher bleiben Preis, Standort, Los und Notizen hier ungespeichert.'
   Saved. The Calibration screen shows the new results.: 'Gespeichert. Der Kalibrierungsbildschirm zeigt die neuen Ergebnisse.'
   Saves a camera photo after layer 2 and when each print ends, shown in print history.: 'Speichert nach Schicht 2 und am Ende jedes Drucks ein Kamerafoto, das im Druckverlauf angezeigt wird.'

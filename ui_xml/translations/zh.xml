@@ -4735,6 +4735,7 @@
   <translation tag="Saved {} mm" zh="已保存 {} mm"/>
   <translation tag="Saved {} mm for {}" zh="已将 {} mm 保存到 {}"/>
   <translation tag="Saved {} mm, {} mm after Save" zh="已保存 {} mm，保存后 {} mm"/>
+  <translation tag="Saved. It takes effect at the next Klipper restart." zh="已保存。将在下次 Klipper 重启后生效。"/>
   <translation tag="Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved." zh="已保存。Spoolman 离线，因此价格、位置、批次和备注暂留在此处，尚未保存。"/>
   <translation tag="Saved. The Calibration screen shows the new results." zh="已保存。校准界面会显示新的结果。"/>
   <translation tag="Saves a camera photo after layer 2 and when each print ends, shown in print history." zh="在第 2 层之后和每次打印结束时保存一张摄像头照片，显示在打印历史中。"/>

@@ -4735,6 +4735,7 @@
   <translation tag="Saved {} mm" ko="{} mm 저장됨"/>
   <translation tag="Saved {} mm for {}" ko="{1}에 대해 {0} mm 저장됨"/>
   <translation tag="Saved {} mm, {} mm after Save" ko="{} mm 저장됨 (저장 후 {} mm)"/>
+  <translation tag="Saved. It takes effect at the next Klipper restart." ko="저장되었습니다. 다음 Klipper 재시작 후 적용됩니다."/>
   <translation tag="Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved." ko="저장되었습니다. Spoolman이 오프라인 상태이므로 가격, 위치, 로트 번호 및 메모는 저장되지 않고 여기에만 남습니다."/>
   <translation tag="Saved. The Calibration screen shows the new results." ko="저장되었습니다. 보정 화면에서 새 결과를 확인할 수 있습니다."/>
   <translation tag="Saves a camera photo after layer 2 and when each print ends, shown in print history." ko="2번 레이어 완료 후와 각 출력 종료 시 카메라 사진을 저장하여 출력 기록에 표시합니다."/>

@@ -4983,6 +4983,7 @@ translations:
   Saved to the printer config. It survives a restart.: Opgeslagen in de printerconfig. Het blijft na een herstart behouden.
   Saved to {}. It applies whenever this filament becomes active.: Opgeslagen op {}. Het wordt toegepast zodra dit filament actief wordt.
   Saved values, and whether to ask before running: Opgeslagen waarden, en of er gevraagd wordt voor het uitvoeren
+  Saved. It takes effect at the next Klipper restart.: "Opgeslagen. Werkt na de volgende herstart van Klipper."
   Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved.: Opgeslagen. Spoolman is offline, dus prijs, locatie, lot en notities blijven hier onopgeslagen.
   Saved. The Calibration screen shows the new results.: Opgeslagen. Het kalibratiescherm toont de nieuwe resultaten.
   Saves a camera photo after layer 2 and when each print ends, shown in print history.: Slaat na laag 2 en aan het eind van elke print een camerafoto op, te zien in de printgeschiedenis.

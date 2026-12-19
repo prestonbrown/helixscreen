@@ -4864,6 +4864,7 @@ translations:
   Saved to the printer config. It survives a restart.: Saved to the printer config. It survives a restart.
   Saved to {}. It applies whenever this filament becomes active.: Saved to {}. It applies whenever this filament becomes active.
   Saved values, and whether to ask before running: Saved values, and whether to ask before running
+  Saved. It takes effect at the next Klipper restart.: Saved. It takes effect at the next Klipper restart.
   Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved.: Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved.
   Saved. The Calibration screen shows the new results.: Saved. The Calibration screen shows the new results.
   Saves a camera photo after layer 2 and when each print ends, shown in print history.: Saves a camera photo after layer 2 and when each print ends, shown in print history.

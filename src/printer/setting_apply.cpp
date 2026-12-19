@@ -6,6 +6,7 @@
 #include "i_moonraker_client.h"
 #include "json_utils.h"
 #include "moonraker_error.h"
+#include "translation_loader.h"
 
 #include <spdlog/spdlog.h>
 
@@ -19,6 +20,10 @@ namespace helix::settings_apply {
 
 Route route_for(const SettingChange& change) {
     return change.live_gcode.empty() ? Route::Restart : Route::Live;
+}
+
+const char* saved_for_next_restart_message() {
+    return TR_NOOP("Saved. It takes effect at the next Klipper restart.");
 }
 
 namespace {
