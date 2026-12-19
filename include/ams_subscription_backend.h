@@ -720,12 +720,16 @@ class AmsSubscriptionBackend : public AmsBackend {
         /// list before it has a color, so a read of it back drops them.
         std::string multi_color_hexes;
         std::string color_mode;
+        /// When the edit's Pending record times out. A color stated later is
+        /// not its echo, whether the write failed, was never sent or got lost.
+        std::chrono::steady_clock::time_point deadline;
     };
     /// Per slot, the edit whose color the firmware has yet to echo. Only that
-    /// color is the echo, and it keeps the edit's color list; any other color
-    /// is another filament's, or a reading from before the edit, and clears
-    /// it. Guarded by mutex_.
+    /// color, stated before the deadline, is the echo, and it keeps the edit's
+    /// color list; any other color is another filament's, or a reading from
+    /// before the edit, and clears it. Guarded by mutex_.
     std::unordered_map<int, EditAwaitingEcho> edit_awaiting_echo_;
+    friend class Ad5xIfsTestAccess;
     /// One firmware write from record_once_written(): whether a Clear waits on it.
     struct FirmwareEditFate {
         bool clear_after = false;

@@ -11759,8 +11759,9 @@ TEST_CASE("AD5X IFS lane truth: an edit to a new color keeps its color list thro
 TEST_CASE(
     "AD5X IFS lane truth: an edit the printer never echoed leaves nothing on the next filament",
     "[ams][ad5x_ifs][filament_slot_override][multi_color]") {
-    const bool cleared = GENERATE(false, true);
-    CAPTURE(cleared);
+    enum class Then { OtherColor, Cleared, TimedOut };
+    const Then then = GENERATE(Then::OtherColor, Then::Cleared, Then::TimedOut);
+    CAPTURE(static_cast<int>(then));
     IfsLaneTruth h("unechoed_edit");
     SlotInfo edit = h.backend.get_slot_info(0);
     edit.color_rgb = 0xF2C200;
@@ -11769,12 +11770,15 @@ TEST_CASE(
     helix::test::edit_slot_as_user(h.backend, 0, edit);
     IfsLaneTruth::drain();
 
-    if (cleared) {
-        // Even a filament of the edit's own color is another one after a clear.
+    // Even a filament of the edit's own color is another one after a clear, or
+    // once the save has timed out.
+    if (then == Then::Cleared) {
         h.backend.clear_slot_override(0);
         IfsLaneTruth::drain();
+    } else if (then == Then::TimedOut) {
+        Ad5xIfsTestAccess::time_out_edit(h.backend, 0);
     }
-    h.firmware(cleared ? "#F2C200" : "#0055FF", "PLA");
+    h.firmware(then == Then::OtherColor ? "#0055FF" : "#F2C200", "PLA");
     IfsLaneTruth::drain();
     const auto record = Ad5xIfsTestAccess::get_override(h.backend, 0);
     REQUIRE(record.has_value());

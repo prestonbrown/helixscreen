@@ -526,8 +526,9 @@ void AmsSubscriptionBackend::persist_record_beside_firmware_locked(int slot_inde
     // echo.
     if (helix::ams::is_declarable_color(info.color_rgb) &&
         (!color_set || (color & 0xFFFFFFu) != (info.color_rgb & 0xFFFFFFu))) {
-        edit_awaiting_echo_[slot_index] = {info.color_rgb & 0xFFFFFFu, staged.multi_color_hexes,
-                                           staged.color_mode};
+        edit_awaiting_echo_[slot_index] = {
+            info.color_rgb & 0xFFFFFFu, staged.multi_color_hexes, staged.color_mode,
+            std::chrono::steady_clock::now() + helix::ams::kPendingWriteTimeout};
     } else {
         edit_awaiting_echo_.erase(slot_index);
     }
@@ -578,7 +579,8 @@ bool AmsSubscriptionBackend::mirror_firmware_identity_locked(int slot_index, uin
     bool edit_echo = false;
     if (const auto awaiting = edit_awaiting_echo_.find(slot_index);
         awaiting != edit_awaiting_echo_.end() &&
-        awaiting->second.color_rgb == (color & 0xFFFFFFu)) {
+        awaiting->second.color_rgb == (color & 0xFFFFFFu) &&
+        std::chrono::steady_clock::now() < awaiting->second.deadline) {
         const auto record = overrides_.find(slot_index);
         edit_echo = record == overrides_.end() || !record->second.color_set ||
                     (record->second.color_rgb & 0xFFFFFFu) != (color & 0xFFFFFFu);
