@@ -64,6 +64,49 @@ for_each_member(const nlohmann::json& j,
     }
 }
 
+[[gnu::noinline]] bool any_element(const nlohmann::json& j,
+                                   detail::FunctionRef<bool(const nlohmann::json&)> pred) {
+    if (!j.is_array()) {
+        return false;
+    }
+    for (auto it = j.begin(); it != j.end(); ++it) {
+        if (pred(*it)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+[[gnu::noinline]] bool
+any_member(const nlohmann::json& j,
+           detail::FunctionRef<bool(const std::string&, const nlohmann::json&)> pred) {
+    if (!j.is_object()) {
+        return false;
+    }
+    for (auto it = j.begin(); it != j.end(); ++it) {
+        if (pred(it.key(), it.value())) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// The mutable forms reuse the const walks, as find_member does, so each walk is one copy.
+[[gnu::noinline]] void
+for_each_member(nlohmann::json& j,
+                detail::FunctionRef<void(const std::string&, nlohmann::json&)> fn) {
+    for_each_member(std::as_const(j), [&](const std::string& key, const nlohmann::json& value) {
+        fn(key, const_cast<nlohmann::json&>(value));
+    });
+}
+
+[[gnu::noinline]] void for_each_element(nlohmann::json& j,
+                                        detail::FunctionRef<void(nlohmann::json&)> fn) {
+    for_each_element(std::as_const(j), [&](const nlohmann::json& element) {
+        fn(const_cast<nlohmann::json&>(element));
+    });
+}
+
 [[gnu::noinline]] nlohmann::json null_object(std::initializer_list<const char*> names) {
     nlohmann::json obj = nlohmann::json::object();
     for (const char* name : names) {

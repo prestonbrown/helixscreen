@@ -1,0 +1,406 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// The spool tag capability module against lanetag-klipper's contract vectors
+// (tests/fixtures/lanetag/1.x, copied from lane-status-spec) and the cases the
+// vectors leave out: partial frames, version gating and untrusted tag text.
+
+#include "../test_helpers/golden_json.h"
+#include "../test_helpers/sample_checks.h"
+#include "mock/lanetag_mock_producer.h"
+#include "printer_discovery.h"
+#include "spool_tag_providers.h"
+
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <string>
+#include <vector>
+
+#include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
+
+using helix::PrinterDiscovery;
+using nlohmann::json;
+namespace st = helix::spool_tags;
+
+namespace {
+
+constexpr const char* kObject = "lanetag_klipper";
+
+struct Vector {
+    std::string name;
+    json body;
+};
+
+std::vector<Vector> contract_vectors() {
+    const std::filesystem::path dir =
+        std::filesystem::path(helix::test::golden_path("lanetag/1.x", "x")).parent_path();
+    std::vector<Vector> out;
+    for (const auto& entry : std::filesystem::directory_iterator(dir)) {
+        if (entry.path().extension() != ".json") {
+            continue;
+        }
+        std::ifstream in(entry.path());
+        std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        out.push_back({entry.path().stem().string(), json::parse(text, nullptr, false)});
+    }
+    return out;
+}
+
+/// 0xRRGGBB of a six-digit hex string, read independently of the module.
+uint32_t rgb(const std::string& hex) {
+    return static_cast<uint32_t>(std::strtoul(hex.c_str(), nullptr, 16));
+}
+
+/// Whether every key of @p frame's lanetag_klipper object that the state models reads in
+/// @p s as the frame states it.
+bool state_matches(const st::ScanState& s, const json& frame, std::string& why) {
+    const auto it = frame.find(kObject);
+    if (it == frame.end()) {
+        return true;
+    }
+    const json& d = *it;
+    if (d.contains("contract") && s.contract != d["contract"].get<std::string>()) {
+        why = "contract";
+        return false;
+    }
+    if (d.contains("pending") && s.pending != d["pending"].get<bool>()) {
+        why = "pending";
+        return false;
+    }
+    if (d.contains("screen") && s.screen != d["screen"].get<std::string>()) {
+        why = "screen";
+        return false;
+    }
+    if (d.contains("pa_override") && s.pa_override != d["pa_override"].get<bool>()) {
+        why = "pa_override";
+        return false;
+    }
+    if (d.contains("choices")) {
+        const json& c = d["choices"];
+        if (c.is_null() != !s.choices.has_value()) {
+            why = "choices presence";
+            return false;
+        }
+        if (!c.is_null()) {
+            if (s.choices->create_spool != c["create_spool"].get<bool>() ||
+                s.choices->slots.size() != c["slots"].size()) {
+                why = "choices";
+                return false;
+            }
+            for (std::size_t i = 0; i < c["slots"].size(); ++i) {
+                const json& want = c["slots"][i];
+                const st::Choice& got = s.choices->slots[i];
+                if (got.slot != want["slot"].get<int>() ||
+                    got.lane != want["lane"].get<std::string>() ||
+                    got.label != want["label"].get<std::string>() ||
+                    got.material != want["material"].get<std::string>() ||
+                    got.color_rgb != rgb(want["color"].get<std::string>()) ||
+                    got.loaded != want["loaded"].get<bool>()) {
+                    why = "choice " + std::to_string(i);
+                    return false;
+                }
+            }
+        }
+    }
+    return true;
+}
+
+PrinterDiscovery discovery_with(std::vector<std::string> objects) {
+    PrinterDiscovery hw;
+    hw.set_printer_objects(std::move(objects));
+    return hw;
+}
+
+/// Whether every key of @p want's lanetag_klipper object has that value in @p have.
+bool holds(const json& have, const json& want) {
+    const auto it = want.find(kObject);
+    if (it == want.end()) {
+        return true;
+    }
+    for (auto kv = it->begin(); kv != it->end(); ++kv) {
+        if (!have.contains(kv.key()) || have[kv.key()] != kv.value()) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/// Whether every key of @p want has that value in @p have.
+bool has_all(const json& have, const json& want) {
+    for (auto kv = want.begin(); kv != want.end(); ++kv) {
+        if (!have.contains(kv.key()) || have[kv.key()] != kv.value()) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/// A source state after one frame of @p fields.
+st::ScanState state_of(json fields) {
+    st::ScanState s;
+    st::apply(s, json{{kObject, std::move(fields)}});
+    return s;
+}
+
+/// The scan a frame whose `last` is @p last reads as.
+st::Scan scan_of(json last) {
+    return state_of({{"contract", "1.0"}, {"last", std::move(last)}}).last.value_or(st::Scan{});
+}
+
+} // namespace
+
+TEST_CASE("Spool tags: every contract vector's status frames read as the vector states them",
+          "[spool_tags]") {
+    const auto vectors = contract_vectors();
+    REQUIRE(vectors.size() >= 13);
+    helix::test::SampleChecks samples;
+    std::size_t checks = 0;
+    for (const auto& v : vectors) {
+        REQUIRE_FALSE(v.body.is_discarded());
+        st::ScanState s;
+        std::string why;
+        SAMPLE_CHECK(samples, st::apply(s, v.body["status"]), v.name);
+        SAMPLE_CHECK(samples, st::active(s), v.name);
+        SAMPLE_CHECK(samples, state_matches(s, v.body["status"], why), v.name + " status " + why);
+        checks += 3;
+        for (const auto& call : v.body["calls"]) {
+            if (call.contains("advance") && call.contains("status")) {
+                st::apply(s, call["status"]);
+                SAMPLE_CHECK(samples, state_matches(s, call["status"], why),
+                             v.name + " advance " + why);
+                ++checks;
+            }
+        }
+        st::apply(s, v.body["after"]);
+        SAMPLE_CHECK(samples, state_matches(s, v.body["after"], why), v.name + " after " + why);
+        ++checks;
+    }
+    samples.done(checks);
+}
+
+TEST_CASE("Spool tags: every call a contract vector makes for this screen is the call it builds",
+          "[spool_tags]") {
+    const st::ScanState s = state_of({{"contract", "1.0"}});
+    REQUIRE(st::lease_client(s) == "helixscreen-native");
+    helix::test::SampleChecks samples;
+    std::size_t leases = 0;
+    std::size_t consumed = 0;
+    std::size_t assigns = 0;
+    for (const auto& v : contract_vectors()) {
+        for (const auto& call : v.body["calls"]) {
+            // A call the producer refuses ("error": true) is one this build never sends.
+            if (!call.contains("method") || call.contains("error")) {
+                continue;
+            }
+            const std::string m = call["method"].get<std::string>();
+            const json& p = call["params"];
+            if (m == st::method(s, st::Call::Lease) &&
+                p["client"].get<std::string>() == st::lease_client(s)) {
+                SAMPLE_CHECK(samples, st::lease_params(s, p["lease"].get<int>()) == p, v.name);
+                ++leases;
+            } else if (m == st::method(s, st::Call::Consumed)) {
+                const json& spool = p["spool"];
+                const std::optional<helix::lane_tags::SpoolRef> ref =
+                    spool.is_null() ? std::nullopt
+                                    : std::optional<helix::lane_tags::SpoolRef>(
+                                          {spool["tracker"].get<std::string>(),
+                                           spool["id"].get<std::string>()});
+                SAMPLE_CHECK(samples,
+                             st::consumed_params(p["lane"].get<std::string>(),
+                                                 p.contains("uid") ? p["uid"].get<std::string>()
+                                                                   : std::string(),
+                                                 ref) == p,
+                             v.name);
+                ++consumed;
+            } else if (m == st::method(s, st::Call::Assign)) {
+                SAMPLE_CHECK(samples, st::assign_params(p["slot"].get<int>()) == p, v.name);
+                ++assigns;
+            }
+        }
+    }
+    CHECK(leases >= 3);
+    CHECK(consumed >= 1);
+    samples.done(leases + consumed + assigns);
+}
+
+TEST_CASE("Spool tags: a source speaks to this build only at contract major 1", "[spool_tags]") {
+    CHECK(st::contract_supported("1.0"));
+    CHECK(st::contract_supported("1.12"));
+    CHECK_FALSE(st::contract_supported("2.0"));
+    CHECK_FALSE(st::contract_supported("1"));
+    CHECK_FALSE(st::contract_supported("1."));
+    CHECK_FALSE(st::contract_supported("11.0"));
+    CHECK_FALSE(st::contract_supported(""));
+
+    CHECK(st::active(state_of({{"contract", "1.0"}, {"pending", false}})));
+    // lanetag-klipper 0.13 publishes no contract: its own plugin keeps the screen.
+    CHECK_FALSE(st::active(state_of({{"pending", false}, {"screen", ""}})));
+    CHECK_FALSE(st::active(state_of({{"contract", "2.0"}})));
+    CHECK_FALSE(st::active(state_of({{"contract", 1}})));
+    CHECK_FALSE(st::active(st::ScanState{}));
+}
+
+TEST_CASE("Spool tags: this screen serves the source's object only once its contract reads",
+          "[spool_tags]") {
+    const auto live = state_of({{"contract", "1.0"}});
+    CHECK(st::handles_object(live, kObject));
+    CHECK_FALSE(st::handles_object(live, "ff_vds"));
+    // Present but not speaking a contract this build reads: the source's plugin keeps it.
+    CHECK_FALSE(st::handles_object(state_of({{"contract", "2.0"}}), kObject));
+    CHECK_FALSE(st::handles_object(st::ScanState{}, kObject));
+}
+
+TEST_CASE("Spool tags: a printer subscribes the source's object only when it has one",
+          "[spool_tags]") {
+    const auto hw = discovery_with({"toolhead", "lanetag_klipper", "lane_tags lanetag_klipper"});
+    CHECK(st::present(hw));
+    CHECK(st::required_status_objects(hw) == json{{"lanetag_klipper", nullptr}});
+
+    // The names lanetag-klipper used before 0.13 are other contracts.
+    const auto old = discovery_with({"toolhead", "ff_nfc", "zmod_nfc"});
+    CHECK_FALSE(st::present(old));
+    CHECK(st::required_status_objects(old).empty());
+}
+
+TEST_CASE("Spool tags: a partial frame changes only the fields it carries", "[spool_tags]") {
+    st::ScanState s =
+        state_of({{"contract", "1.0"},
+                  {"reader", "pn532"},
+                  {"state", "connected"},
+                  {"pending", true},
+                  {"screen", "helixscreen-native"},
+                  {"last", {{"uid", "04A1B2C3"}, {"title", "PLA Red"}}},
+                  {"choices", {{"hint", ""}, {"create_spool", true}, {"slots", json::array()}}}});
+    REQUIRE(s.last.has_value());
+    REQUIRE(s.choices.has_value());
+
+    st::apply(s, json{{kObject, {{"pending", false}, {"choices", nullptr}}}});
+    CHECK_FALSE(s.pending);
+    CHECK_FALSE(s.choices.has_value());
+    CHECK(s.last->title == "PLA Red");
+    CHECK(s.screen == "helixscreen-native");
+    CHECK(s.reader_state == "connected");
+    CHECK(st::active(s));
+
+    st::apply(s, json{{kObject, {{"last", nullptr}}}});
+    CHECK_FALSE(s.last.has_value());
+    // A frame for other objects leaves the state alone.
+    CHECK_FALSE(st::apply(s, json{{"toolhead", {{"position", json::array()}}}}));
+    CHECK(s.screen == "helixscreen-native");
+}
+
+TEST_CASE("Spool tags: a write job reads in each of its states", "[spool_tags]") {
+    const auto write_of = [](const char* state) {
+        return state_of(
+                   {{"contract", "1.0"},
+                    {"write", {{"state", state}, {"title", "PETG Blue"}, {"message", "Hold"}}}})
+            .write;
+    };
+    REQUIRE(write_of("waiting"));
+    CHECK(write_of("waiting")->state == st::WriteState::Waiting);
+    CHECK(write_of("done")->state == st::WriteState::Done);
+    CHECK(write_of("failed")->state == st::WriteState::Failed);
+    CHECK(write_of("waiting")->title == "PETG Blue");
+    CHECK_FALSE(write_of("writing").has_value());
+}
+
+TEST_CASE("Spool tags: tag text is cut, cleaned and range-checked before anything keeps it",
+          "[spool_tags]") {
+    SECTION("text") {
+        CHECK(st::clean_text(std::string(200, 'A')) == std::string(64, 'A'));
+        // Two-byte characters: 32 fit, and the cut never splits one.
+        std::string accents;
+        for (int i = 0; i < 40; ++i) {
+            accents += "\xC3\xA9";
+        }
+        CHECK(st::clean_text(accents).size() == 64);
+        CHECK(st::clean_text("PLA\xFF") == "");
+        CHECK(st::clean_text("PLA\nRed\x1B[2J") == "PLARed[2J");
+    }
+    SECTION("colors") {
+        CHECK(st::parse_rgb("ff8000") == 0xFF8000u);
+        CHECK_FALSE(st::parse_rgb("#FF8000"));
+        CHECK_FALSE(st::parse_rgb("F80"));
+        CHECK_FALSE(st::parse_rgb("GG0000"));
+    }
+    SECTION("a scan") {
+        const st::Scan s = scan_of({{"uid", "04a1b2c3"},
+                                    {"color", "red"},
+                                    {"spool_id", -3},
+                                    {"filament",
+                                     {{"nozzle_min", 190},
+                                      {"nozzle_max", 9999},
+                                      {"bed_temp", -5},
+                                      {"weight", 1000},
+                                      {"extra_colors", {"00FF00", "nope"}}}}});
+        CHECK(s.uid == "04A1B2C3");
+        CHECK_FALSE(s.color_rgb);
+        CHECK_FALSE(s.spoolman_id);
+        REQUIRE(s.filament);
+        CHECK(s.filament->nozzle_min_c == 190);
+        CHECK_FALSE(s.filament->nozzle_max_c);
+        CHECK_FALSE(s.filament->bed_c);
+        CHECK(s.filament->weight_g == 1000.0f);
+        CHECK(s.filament->extra_colors == std::vector<uint32_t>{0x00FF00});
+        CHECK(scan_of({{"uid", "04:A1:B2"}}).uid.empty());
+        // Integers past an int read as unstated, never wrapped to a small value.
+        const st::Scan huge = scan_of({{"spool_id", json::parse("4294967297")},
+                                       {"filament", {{"nozzle_min", json::parse("4294967496")}}}});
+        CHECK_FALSE(huge.spoolman_id);
+        REQUIRE(huge.filament);
+        CHECK_FALSE(huge.filament->nozzle_min_c);
+    }
+    SECTION("an offered slot") {
+        const auto c = state_of({{"contract", "1.0"},
+                                 {"choices",
+                                  {{"slots",
+                                    {{{"slot", 1}, {"lane", "lane 1"}, {"color", "FF0000"}},
+                                     {{"slot", -1}, {"lane", "lane2"}},
+                                     {{"slot", json::parse("4294967299")}, {"lane", "lane4"}},
+                                     {{"lane", "lane3"}}}}}}})
+                           .choices;
+        REQUIRE(c);
+        // A lane name the spec does not allow never matches; a slot no call could name
+        // is dropped.
+        REQUIRE(c->slots.size() == 1);
+        CHECK(c->slots[0].lane.empty());
+        CHECK(c->slots[0].color_rgb == 0xFF0000u);
+    }
+}
+
+TEST_CASE("Spool tags: the mock producer answers every contract vector as lanetag-klipper does",
+          "[spool_tags]") {
+    helix::test::SampleChecks samples;
+    std::size_t checks = 0;
+    for (const auto& v : contract_vectors()) {
+        helix::mock::LanetagMockProducer producer;
+        producer.seed(v.body["status"][kObject]);
+        for (const auto& call : v.body["calls"]) {
+            if (call.contains("advance")) {
+                producer.advance(call["advance"].get<double>());
+                if (call.contains("status")) {
+                    SAMPLE_CHECK(samples, holds(producer.status(), call["status"]),
+                                 v.name + " after advance");
+                    ++checks;
+                }
+                continue;
+            }
+            const std::string method = call["method"].get<std::string>();
+            const auto reply = producer.call(method.substr(method.rfind('.') + 1), call["params"]);
+            if (call.contains("error")) {
+                SAMPLE_CHECK(samples, !reply.ok, v.name + " refuses " + call["params"].dump());
+            } else {
+                SAMPLE_CHECK(samples, (reply.ok && has_all(reply.result, call["result"])),
+                             v.name + " " + call["params"].dump() + " -> " + reply.result.dump());
+            }
+            ++checks;
+        }
+        SAMPLE_CHECK(samples, holds(producer.status(), v.body["after"]), v.name + " after");
+        SAMPLE_CHECK(samples,
+                     producer.lane_data_written() == v.body["lane_data_written"].get<bool>(),
+                     v.name + " lane_data");
+        checks += 2;
+    }
+    samples.done(checks);
+}

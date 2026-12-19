@@ -874,10 +874,18 @@ LinearHubFrame compute_linear_hub_frame(const FilamentPathData& data, const Base
         data, g, toolhead_top_y(linear_hub_nozzle_y(data, g), canvas_head_scale(data, g)));
 }
 
-LinearHubFrame compute_linear_hub_frame(const FilamentPathData& data, const BaseGeometry& g,
-                                        int32_t glyph_top) {
+namespace {
+
+/// The frame with the head no larger than @p scale_cap (0: no cap).
+LinearHubFrame build_linear_hub_frame(const FilamentPathData& data, const BaseGeometry& g,
+                                      int32_t glyph_top, int32_t scale_cap) {
     LinearHubFrame f;
     base_rows(data, g, f);
+    if (scale_cap > 0 && f.tool_scale > scale_cap) {
+        f.tool_scale = scale_cap;
+        f.nozzle_y = linear_hub_nozzle_y(data, g, f.tool_scale);
+        glyph_top = toolhead_top_y(f.nozzle_y, f.tool_scale);
+    }
     HubFrameCtx c{data, g, f, glyph_top};
     c.linear = data.topology == static_cast<int>(PathTopology::LINEAR);
     c.hub_unit = !c.linear && !data.hub_on_toolhead;
@@ -948,6 +956,21 @@ LinearHubFrame compute_linear_hub_frame(const FilamentPathData& data, const Base
     if (f.has_buffer && !c.buffer_placed)
         place_buffer_under_unit(c, f.output_y);
     place_offpage_chips(data, g, f);
+    return f;
+}
+
+} // namespace
+
+LinearHubFrame compute_linear_hub_frame(const FilamentPathData& data, const BaseGeometry& g,
+                                        int32_t glyph_top) {
+    LinearHubFrame f = build_linear_hub_frame(data, g, glyph_top, 0);
+    // A tall head leaves a hub on the bus no room under it: the hub would climb over the bus
+    // and cut its lanes' drops short, so the head gives way first. Under a view scale the head
+    // keeps the scale's size and the unit above gives up the room instead.
+    const int32_t min_scale = LV_MAX(3, canvas_head_scale(data, g) / 3);
+    while (data.view_hub_h <= 0 && f.hub_on_bus && !data.hub_on_toolhead &&
+           f.tool_scale > min_scale && !hub_bus_fits(data, f))
+        f = build_linear_hub_frame(data, g, glyph_top, f.tool_scale - 1);
     return f;
 }
 

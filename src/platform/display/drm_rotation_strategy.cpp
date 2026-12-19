@@ -14,10 +14,8 @@ DrmRotationStrategy choose_drm_rotation_strategy(uint64_t requested_drm_rot,
         return DrmRotationStrategy::NONE;
     }
 
-    // The EGL backend presents LVGL's completed display texture with
-    // lv_opengles_render_display(), whose vertex buffer follows the display
-    // rotation. This keeps scanout at the panel's native mode and performs the
-    // quarter turn on the GPU without a CPU transpose or an MDP rotator.
+    // The presentation shader turns the finished texture, so the plane's
+    // capabilities never enter into it.
     if (egl_presentation) {
         return DrmRotationStrategy::GPU;
     }
@@ -39,7 +37,7 @@ DrmRotationStrategy choose_drm_rotation_strategy(uint64_t requested_drm_rot,
 
 // NAMESPACE_OK: matches choose_drm_rotation_strategy, this file's existing global-scope function
 LvglRotationAction lvgl_rotation_action_for(DrmRotationStrategy strategy) {
-    if (strategy == DrmRotationStrategy::GPU || strategy == DrmRotationStrategy::SOFTWARE) {
+    if (strategy == DrmRotationStrategy::SOFTWARE || strategy == DrmRotationStrategy::GPU) {
         return LvglRotationAction::APPLY_REQUESTED;
     }
     return LvglRotationAction::CLEAR_TO_ZERO;

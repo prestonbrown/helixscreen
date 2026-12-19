@@ -97,7 +97,7 @@ class SpoolmanContextMenu : public ContextMenu {
     void on_backdrop_clicked() override;
 
   private:
-    // === Spoolman-specific state ===
+    // Spoolman-specific state
     ActionCallback action_callback_;
     SpoolInfo pending_spool_;     ///< Spool info stored between show and on_created
     bool archive_allowed_ = true; ///< show_for_spool's allow_archive, consumed in on_created
@@ -108,7 +108,7 @@ class SpoolmanContextMenu : public ContextMenu {
      */
     void dispatch_spoolman_action(MenuAction action);
 
-    // === Event Handlers ===
+    // Event Handlers
     void handle_set_active();
     void handle_next_load();
     void handle_edit();
@@ -117,11 +117,11 @@ class SpoolmanContextMenu : public ContextMenu {
     void handle_archive();
     void handle_delete();
 
-    // === Static Callback Registration ===
+    // Static Callback Registration
     static void register_callbacks();
     static bool callbacks_registered_;
 
-    // === Static Callbacks ===
+    // Static Callbacks
     /// The menu on screen as a SpoolmanContextMenu, or nullptr. Thin wrapper over
     /// ContextMenu::active_as() that also logs the unexpected empty case.
     static SpoolmanContextMenu* get_active_instance();

@@ -212,7 +212,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "buffer reading words", "[buffer][reading][tex
         info.sync_feedback_bias = 0.15f;
         BufferReading r = buffer_reading(info, -1);
         CHECK(std::string(buffer_label(r)) == "Sync");
-        CHECK(buffer_value_text(r) == "+15%");
+        CHECK(buffer_value_text(r) == "+15%"); // numbers keep the firmware sign
         CHECK(buffer_short_text(r) == "+15%");
         CHECK(buffer_target_text(r).empty());
         CHECK(std::string(buffer_lean_text(r)) == "Running loose");
@@ -338,7 +338,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "buffer reading words: a fill gauge against it
         CHECK(std::string(buffer_trace_caption(fill_reading(0.5f))) ==
               "last 60 s · pressure, target dashed");
         CHECK(std::string(buffer_trace_caption(buffer_reading(test::fps_units({0.5f}), -1))) ==
-              "last 60 s · LOOSE up, TIGHT down");
+              "last 60 s · TENSION up, COMPRESSION down");
     }
 }
 

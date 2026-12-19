@@ -29,6 +29,7 @@
 #include "print_history_manager.h"
 #include "print_start_collector.h"
 #include "print_stop_reason.h"
+#include "printer_capabilities_state.h"
 #include "printer_discovery.h"
 #include "printer_network_state.h"
 #include "printer_print_state.h"
@@ -286,6 +287,23 @@ TEST_CASE_METHOD(RetargetFixture, "Retarget: the previous printer's chamber air 
 
     CHECK(lv_subject_get_int(ps.chamber_air().available_subject()) == 0);
     CHECK(lv_subject_get_int(ps.chamber_air().mode_subject()) == -1);
+}
+
+TEST_CASE_METHOD(RetargetFixture,
+                 "Retarget: the previous printer's routine and motor compensation are forgotten",
+                 "[multi-printer][retarget][firmware_activity]") {
+    auto& ps = get_printer_state();
+    ps.print_state().set_firmware_activity("Calibrating motor vibration compensation", true);
+    ps.capabilities_state().set_motor_compensation(true, true);
+    REQUIRE(lv_subject_get_int(ps.print_state().get_firmware_activity_shown_subject()) == 1);
+
+    helix::retarget_printer_connection();
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+
+    CHECK(lv_subject_get_int(ps.print_state().get_firmware_activity_shown_subject()) == 0);
+    CHECK(lv_subject_get_int(ps.print_state().get_machine_motion_blocked_subject()) == 0);
+    CHECK_FALSE(ps.capabilities_state().motor_compensation_on());
+    CHECK_FALSE(ps.capabilities_state().motor_compensation_calibrated());
 }
 
 TEST_CASE_METHOD(RetargetFixture, "Retarget: the previous printer's M300 beeper is dropped",

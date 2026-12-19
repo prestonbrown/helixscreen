@@ -8,7 +8,13 @@
  * Run with: ./build/bin/helix-tests "[filament_chip]"
  */
 
+#include "../lvgl_test_fixture.h"
+#include "../test_helpers/toolchanger_test_access.h"
+#include "ams_backend_toolchanger.h"
+#include "ams_state.h"
+#include "core/update_queue.h"
 #include "filament_chip_model.h"
+#include "settings_manager.h"
 #include "test_helpers/zero_lane_numbering.h"
 
 #include <optional>
@@ -167,6 +173,73 @@ TEST_CASE("slot_row_label: the dropdown names the unit the chip numbers", "[fila
     CHECK(slot_row_label(two[0], two) == "1 \xc2\xb7 Slot 1");
     CHECK(slot_row_label(two[1], two) == "2 \xc2\xb7 Slot 1");
     CHECK(slot_row_label(two[0], two) != slot_row_label(two[1], two));
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "a tool changer's tools are picked by the name on the tool",
+                 "[filament_chip][2297]") {
+    // [tool T0] [tool T1] [tool T2]: the picker beside the file's "T2" must not
+    // offer the tool named T0 as "1".
+    std::vector<AvailableSlot> tools = {make_slot(0, 0, "PLA"), make_slot(1, 0, "PLA"),
+                                        make_slot(2, 0, "PLA")};
+    for (auto& t : tools) {
+        t.noun = helix::ui::LaneNoun::Tool;
+    }
+    auto& settings = SettingsManager::instance();
+    settings.init_subjects();
+    settings.set_tool_number_style_setting(helix::ui::ToolNumberStyleSetting::Gcode);
+    struct StyleReset {
+        ~StyleReset() {
+            SettingsManager::instance().set_tool_number_style_setting(
+                helix::ui::ToolNumberStyleSetting::Auto);
+        }
+    } reset;
+
+    CHECK(chip_slot_label(tools[0], tools) == "T0");
+    CHECK(slot_row_label(tools[0], tools) == "T0");
+    CHECK(FilamentMapper::slot_name(tools[0]) == "T0");
+
+    // A lane of a filament system keeps its own numbering in either style.
+    const auto lane = make_slot(0, 0, "PLA");
+    CHECK(chip_slot_label(lane, {lane}) == "1");
+    CHECK(slot_row_label(lane, {lane}) == "Slot 1");
+
+    settings.set_tool_number_style_setting(helix::ui::ToolNumberStyleSetting::Physical);
+    CHECK(chip_slot_label(tools[0], tools) == "1");
+    CHECK(slot_row_label(tools[0], tools) == "Tool 1");
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "a tool changer numbered with gaps names each tool by its number",
+                 "[filament_chip][2297]") {
+    // [tool T0] [tool T2] [tool T3]: the second tool is T2, never "T1".
+    AmsState::instance().init_subjects(true);
+    auto backend = std::make_unique<AmsBackendToolChanger>(nullptr, nullptr);
+    backend->set_discovered_tools({"T0", "T2", "T3"});
+    backend->set_configured_tool_numbers({{"t0", 0}, {"t2", 2}, {"t3", 3}});
+    const AmsBackendToolChanger& changer = *backend;
+    AmsState::instance().set_backend(std::move(backend));
+    struct BackendReset {
+        ~BackendReset() {
+            AmsState::instance().set_backend(nullptr);
+            helix::ui::UpdateQueue::instance().drain();
+            SettingsManager::instance().set_tool_number_style_setting(
+                helix::ui::ToolNumberStyleSetting::Auto);
+        }
+    } reset;
+    auto& settings = SettingsManager::instance();
+    settings.init_subjects();
+    settings.set_tool_number_style_setting(helix::ui::ToolNumberStyleSetting::Gcode);
+
+    std::vector<AvailableSlot> tools = {make_slot(0, 0, "PLA"), make_slot(1, 0, "PLA"),
+                                        make_slot(2, 0, "PLA")};
+    for (auto& t : tools) {
+        t.noun = helix::ui::LaneNoun::Tool;
+    }
+    CHECK(chip_slot_label(tools[1], tools) == "T2");
+    CHECK(slot_row_label(tools[1], tools) == "T2");
+    CHECK(FilamentMapper::slot_name(tools[2]) == "T3");
+    CHECK(helix::ui::active_tool_lane_label(helix::ui::LaneNoun::Tool, 1) == "T2");
+    // The backend's own load/unload toasts and step rows name it the same way.
+    CHECK(ToolChangerTestAccess::head_label(changer, 1) == "T2");
 }
 
 // rank_slots_for_tool / slot_fit_text

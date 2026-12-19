@@ -69,6 +69,11 @@
       "gcode_macro EXTRUDER_OFFSET_ACTION_PROBE_CALIBRATE_ALL",
       "gcode_macro _EXTRUDER_OFFSET_ACTION_PRESTART",
       "gcode_macro _EXTRUDER_OFFSET_ACTION_EXIT",
+      "phase_stepping",
+      "phase_stepping stepper_x",
+      "phase_stepping stepper_y",
+      "phase_stepping_calibrate",
+      "stepper_resonance_calibrate",
       "gcode_macro _EXTRUDER_OFFSET_ACTION_HEAT_T0",
       "gcode_macro _EXTRUDER_OFFSET_ACTION_AUTO_CLEAN_T0",
       "gcode_macro _EXTRUDER_OFFSET_ACTION_MANUAL_CLEAN_T0",
@@ -445,6 +450,7 @@
     "stepper_enable": [
       "steppers"
     ],
+    "stepper_resonance_calibrate": null,
     "temperature_sensor cavity": [
       "temperature",
       "humidity"

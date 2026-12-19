@@ -190,6 +190,7 @@ using helix::ui::SlotLabelLines;
  * Reads both subjects rather than taking an observer's value, because either
  * one changing changes what both lines read.
  */
+static bool text_fits(const AmsSlotData* data, lv_obj_t* label, const std::string& text);
 static SlotLabelLines slot_lines(const AmsSlotData* data, bool short_form) {
     AmsState& state = AmsState::instance();
     lv_subject_t* material_subject = state.get_slot_material_subject(data->slot_index);
@@ -204,9 +205,12 @@ static SlotLabelLines slot_lines(const AmsSlotData* data, bool short_form) {
     const bool asks = shown <= helix::kSlotCardMaxTwoLineCount &&
                       helix::ui::lane_material_kind(data->last_lane_state, material) ==
                           helix::ui::LaneMaterialKind::Unset;
+    // "Set material" that would not fit the label's width on one line reads "?" instead.
+    const char* ask_text = lv_tr("Set material");
+    if (asks && !text_fits(data, data->material_label, ask_text))
+        ask_text = "?";
     const char* material_text =
-        asks ? lv_tr("Set material")
-             : helix::ui::lane_material_text(data->last_lane_state, material);
+        asks ? ask_text : helix::ui::lane_material_text(data->last_lane_state, material);
     SlotLabelLines lines;
     static_cast<helix::SlotCardLines&>(lines) = helix::slot_card_lines(
         name, material, material_text, shown, data->last_lane_state == helix::ui::LaneState::Empty);
@@ -224,19 +228,23 @@ static SlotLabelLines slot_lines(const AmsSlotData* data, bool short_form) {
     return lines;
 }
 
-/// Whether @p name fits the slot's width on one line. A slot not laid out yet
-/// counts as fitting: its first SIZE_CHANGED repaints the label.
-static bool card_name_fits(const AmsSlotData* data, const std::string& name) {
-    if (name.empty() || !data->name_label || !data->container) {
+/// Whether @p text fits the slot's width on one line in @p label's font. A slot not laid out
+/// yet counts as fitting: its first SIZE_CHANGED repaints the label.
+static bool text_fits(const AmsSlotData* data, lv_obj_t* label, const std::string& text) {
+    if (text.empty() || !label || !data->container) {
         return true;
     }
     const int32_t room = lv_obj_get_content_width(data->container);
     if (room <= 0) {
         return true;
     }
-    const lv_font_t* font = lv_obj_get_style_text_font(data->name_label, LV_PART_MAIN);
-    const int32_t letter_space = lv_obj_get_style_text_letter_space(data->name_label, LV_PART_MAIN);
-    return helix::ui::text_width(name.c_str(), font, letter_space) <= room;
+    const lv_font_t* font = lv_obj_get_style_text_font(label, LV_PART_MAIN);
+    const int32_t letter_space = lv_obj_get_style_text_letter_space(label, LV_PART_MAIN);
+    return helix::ui::text_width(text.c_str(), font, letter_space) <= room;
+}
+
+static bool card_name_fits(const AmsSlotData* data, const std::string& name) {
+    return text_fits(data, data->name_label, name);
 }
 
 /// What the card reads: slot_lines(), with a name too wide for the slot

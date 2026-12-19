@@ -102,7 +102,7 @@ class StreamedVideo {
     bool server_tried_ = false;
 };
 
-// --- The loopback server's request rules, pure for tests ---
+// The loopback server's request rules, pure for tests
 
 /// The [first, last] bytes a Range header asks of a file of @p size bytes:
 /// "bytes=a-", "bytes=a-b" (b clipped to the end) or "bytes=-n" (the last n).
@@ -113,17 +113,17 @@ parse_range_header(std::string_view value, uint64_t size);
 
 /// What the loopback server answers a request head with, before any byte of the video.
 enum class LoopbackVerdict {
-    Serve,      ///< GET or HEAD of the video by its token, from a loopback Host
+    Serve,      ///< GET or HEAD of the video by its token, naming the server's own address
     NotFound,   ///< any other path, including a wrong token
-    Forbidden,  ///< a Host other than the server's own loopback address
+    Forbidden,  ///< a Host other than the server's own address and port
     BadMethod,  ///< neither GET nor HEAD
     BadRequest, ///< not an HTTP/1.x request line
 };
 
 /// Judges a request @p head (the request line and headers, CRLF separated)
-/// against the server's @p token and @p port.
+/// against the server's @p token, its IPv4 @p address and @p port.
 [[nodiscard]] LoopbackVerdict judge_loopback_request(std::string_view head, std::string_view token,
-                                                     int port);
+                                                     std::string_view address, int port);
 
 /// The value of header @p name in @p head (case-insensitive name, trimmed
 /// value); empty when absent.

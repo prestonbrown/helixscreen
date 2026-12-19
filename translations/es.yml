@@ -307,6 +307,7 @@ translations:
   A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the clearest reading.: 'Un zumbido constante a {:.0f} Hz coincide con la nota de las correas (¿un ventilador?). Apague los ventiladores para una lectura más clara.'
   ? A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen.
   : 'Un sistema que alimenta varios filamentos al cabezal, mostrado con su número de ranuras. Gestiona las ranuras en la pantalla del sistema de filamento.'
+  'A tag read opens the lane picker on this screen. Off: another screen or the web page picks.': 'Una etiqueta leída abre el selector de carril en esta pantalla. Desactivado: elige otra pantalla o la página web.'
   ? A target of {1} °C was asked for, outside this heater's allowed range of {2} to {3} °C. Slicer start G-code for a hotter filament usually asks for it.
   : Se pidió una temperatura objetivo de {1} °C, fuera del rango permitido de este calentador, de {2} a {3} °C. Suele pedirla el G-code de inicio del laminador para un filamento más caliente.
   A temperature reading went outside its valid range.: 'Una lectura de temperatura salió de su rango válido.'
@@ -430,6 +431,7 @@ translations:
   Adjust the dock position again and rerun the check.: 'Ajusta de nuevo la posición de la base y repite la comprobación.'
   Adjust the other belt: "Ajustar la otra"
   Adjust the tensioners until both belts match.: "Ajusta los tensores hasta igualar ambas correas."
+  Adjusting bed screws: 'Ajustando los tornillos de la cama'
   Adjustments stay active until restart. Save after print completes.: Los ajustes permanecen activos hasta reiniciar. Guarde después de que termine la impresión.
   Adjusts individual characteristics of your heaters for optimal control: Ajusta las características individuales de sus calentadores para un control óptimo
   Advanced: Avanzado
@@ -481,7 +483,7 @@ translations:
   Always show Android navigation bar instead of using gestures: Mostrar siempre la barra de navegación de Android en lugar de usar gestos
   'Amber: the reading disagrees with where the filament should be.': 'Ámbar: la lectura no coincide con donde debería estar el filamento.'
   Ambient Transfer: Transferencia ambiente
-  AmsIdentify: Identificar AMS
+  AmsIdentify: Identificación AMS
   An earlier install is still finishing...: 'Una instalación anterior aún está terminando...'
   An API key is 32 characters, each 0-9 or a-f.: 'Una clave API tiene 32 caracteres, cada uno 0-9 o a-f.'
   An M112 emergency stop from the console, a macro or the slicer shut the printer down.: Una parada de emergencia M112 desde la consola, una macro o el laminador apagó la impresora.
@@ -507,7 +509,7 @@ translations:
   Analyzing data...: Analizando datos...
   Analyzing data... {}s: Analizando datos... {}s
   Analyzing the {} axis: 'Analizando el eje {}'
-  Android logcat: Android logcat
+  Android logcat: Logcat de Android
   Animated light effects configured on the printer. Turn them on and off from the LED controls.: 'Efectos de luz animados configurados en la impresora. Actívalos y desactívalos desde los controles LED.'
   Animations: Animaciones
   Anonymous data to help improve HelixScreen: Datos anónimos para mejorar HelixScreen
@@ -705,10 +707,10 @@ translations:
   Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'La correa A suena mucho más grave. Vuelve a pulsar ambas correas en el mismo punto para confirmarlo antes de ajustar nada'
   Belt B: 'Correa B'
   Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'La correa B suena mucho más grave. Vuelve a pulsar ambas correas en el mismo punto para confirmarlo antes de ajustar nada'
-  Belt Tension: Tensión de correa
+  Belt Balance: 'Equilibrio de correas'
+  Belt Balance needs a CoreXY printer. This one is {}.: 'El equilibrio de correas necesita una impresora CoreXY. Esta es {}.'
   Belt Tension Check: Verificación de tensión de correa
-  Belt Tension needs a CoreXY printer. This one is {}.: 'La tensión de correa necesita una impresora CoreXY. Esta es {}.'
-  Belt compare: 'Comparar correas'
+  Belt balance: 'Equilibrio de correas'
   Belt tension: "Tensión de correa"
   Belt tension and cutter calibration: "Tensión de correas y calibración del cortador"
   Belt tensioning completed: "Tensado de correas completado"
@@ -765,7 +767,7 @@ translations:
   Brand and material come from Spoolman: La marca y el material provienen de Spoolman
   Brightness: Brillo
   Brightness level when LEDs turn on at startup: Nivel de brillo cuando los LEDs se encienden al iniciar
-  BrightnessCLI: CLI de brillo
+  BrightnessCLI: Brillo (CLI)
   Brother PT (Bluetooth): Brother PT (Bluetooth)
   Brother QL: Brother QL
   Brother QL (Bluetooth): Brother QL (Bluetooth)
@@ -858,6 +860,7 @@ translations:
   Calibrate Y: Calibrar Y
   Calibrate All Tools: Calibrar todas las herramientas
   Calibrate a motor the firmware reports as uncalibrated: "Calibrar un motor que el firmware indica como no calibrado"
+  Calibrate again: 'Calibrar de nuevo'
   Calibrate at: Calibrar a
   Calibrate bed: Calibrar cama
   Calibrate heater: Calibrar calentador
@@ -882,10 +885,16 @@ translations:
   Calibrating: Calibrando
   Calibrating Probe...: Calibrando sonda...
   Calibrating bed mesh...: Calibrando malla de cama...
+  Calibrating extrusion flow: 'Calibrando el flujo de extrusión'
+  Calibrating homing: 'Calibrando el homing'
+  Calibrating input shaper: 'Calibrando el input shaper'
+  Calibrating motor vibration compensation: 'Calibrando la compensación de vibración de motores'
   Calibrating the extruder encoder: "Calibrando el codificador del extrusor"
   Calibrating the extruder offset: "Calibrando el desfase del extrusor"
   Calibrating the motor: "Calibrando el motor"
   Calibrating the probe: "Calibrando la sonda"
+  Calibrating toolhead offsets: 'Calibrando los offsets de los cabezales'
+  Calibrating toolhead park positions: 'Calibrando las posiciones de aparcamiento de los cabezales'
   Calibrating {} axis...: 'Calibrando el eje {}...'
   Calibrating...: Calibrando...
   Calibrating... (about 1 minute): 'Calibrando... (unos 1 minuto)'
@@ -1256,9 +1265,13 @@ translations:
   Compare: 'Comparar'
   Compare belt paths with a resonance sweep: "Compara las rutas de correa con un barrido de resonancia"
   Compare belts: Comparar correas
+  Compare the belts with the Belt Balance tool, or measure the tension as your manual shows.: 'Compara las correas con la herramienta Equilibrio de correas o mide la tensión según el manual.'
   Compare your belt paths: Compara las rutas de tus correas
-  ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen.
-  : 'Compara los dos recorridos de correa de una impresora CoreXY con el acelerómetro, para igualar su tensión. Ejecútalo en la pantalla Tensión de correa.'
+  ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Balance screen.
+  : 'Compara los dos recorridos de correa de una impresora CoreXY con el acelerómetro, para igualar su tensión. Ejecútalo en la pantalla Equilibrio de correas.'
+  Compensation: 'Compensación'
+  Compensation off: 'Compensación desactivada'
+  Compensation on: 'Compensación activada'
   Complete: Completo
   Complete!: ¡Completo!
   Completed: Completado
@@ -2030,7 +2043,7 @@ translations:
   Failed to load fan configuration screen: Error al cargar pantalla de configuración de ventilador
   Failed to load fan control overlay: Error al cargar control de ventilador
   Failed to load filament sensor configuration screen. Please restart the application.: No se pudo cargar la pantalla de configuración del sensor de filamento. Reinicie la aplicación.
-  'Failed to load filament: {}': 'Error al cargar filamento: {}'
+  'Failed to load filament: {}': 'Error al cargar el filamento: {}'
   Failed to load file details: Error al cargar detalles del archivo
   Failed to load history: Error al cargar historial
   Failed to load overlay: Error al cargar overlay
@@ -2081,6 +2094,7 @@ translations:
   'Failed to set temperature: {}': 'Error al configurar temperatura: {}'
   'Failed to set {} temp: {}': 'Error al configurar temp. de {}: {}'
   Failed to show confirmation dialog: Error al mostrar diálogo de confirmación
+  Failed to show dialog: 'No se pudo mostrar el diálogo'
   Failed to start Z offset calibration: 'No se pudo iniciar la calibración del offset Z'
   Failed to start bed heating: 'No se pudo iniciar el calentamiento de la cama'
   'Failed to start installer: ': 'Error al iniciar el instalador: '
@@ -2118,7 +2132,7 @@ translations:
   Fan points: Puntos del ventilador
   Fan {} is not spinning: El ventilador {} no gira
   Fan {} stopped: El ventilador {} se detuvo
-  FanSelect: Seleccionar ventilador
+  FanSelect: Selección de ventilador
   Fans: Ventiladores
   Fans besides the part cooling fan. Control them on the Fans screen.: 'Ventiladores además del de refrigeración de pieza. Contrólalos en la pantalla Ventiladores.'
   Farther: Más lejos
@@ -2433,7 +2447,7 @@ translations:
   HEPA filter: 'Filtro HEPA'
   HEPA filter interval: 'Intervalo del filtro HEPA'
   HISTORY: HISTORIAL
-  HOST: Host
+  HOST: HOST
   HOST ACCESS: 'ACCESO AL HOST'
   HOT: 'CALIENTE'
   HTTP Code: Código HTTP
@@ -2505,7 +2519,7 @@ translations:
   Heater power needed: Se necesita la potencia del calentador
   Heater sensor fault: Fallo del sensor del calentador
   Heater {1} is not heating as expected: El calentador {1} no calienta como se esperaba
-  HeaterSelect: Seleccionar calentador
+  HeaterSelect: Selección de calentador
   Heaters: 'Calentadores'
   Heaters off: Calentadores apagados
   Heating: Calentando
@@ -2579,6 +2593,7 @@ translations:
   Hold anywhere to cancel: Mantén pulsado en cualquier lugar para cancelar
   Hold slicer prints that do not fit: 'Retener impresiones del laminador que no caben'
   Hold the chamber light on after a pause, error or cancel: "Mantener encendida la luz de cámara tras una pausa, un error o una cancelación"
+  Hold the spool's tag to the reader: 'Acerca la etiqueta de la bobina al lector'
   Hold to stop: Mantén pulsado para detener
   Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.: Sujete {} completamente en el cabezal. El cierre se bloquea y pasa a ser la herramienta montada.
   Holding nozzle at {} to purge previous filament.: Manteniendo la boquilla a {} para purgar el filamento anterior.
@@ -2749,7 +2764,7 @@ translations:
   Input shaping reduces ringing and ghosting artifacts caused by printer vibrations during fast movements.: El moldeado de entrada reduce los artefactos de resonancia y fantasma causados por vibraciones de la impresora durante movimientos rápidos.
   Input shaping reduces vibration artifacts (ringing) in your prints.: El moldeado de entrada reduce los artefactos de vibración (resonancia) en sus impresiones.
   'Input: ': 'Entrada: '
-  InputShaper: InputShaper
+  InputShaper: Input Shaper
   Insert a USB stick with the {} firmware file in its top folder.: 'Inserta una memoria USB con el archivo de firmware de {} en su carpeta principal.'
   Insert filament: 'Insertar filamento'
   Insert filament before resuming: Inserte filamento antes de reanudar
@@ -3026,7 +3041,7 @@ translations:
   Leave it: 'Dejarla'
   Leave it off: 'Dejarlo desactivado'
   Leave this off for a clogged nozzle.: "Déjalo desactivado si la boquilla está obstruida."
-  LedSelect: Seleccionar LED
+  LedSelect: Selección de LED
   Left: 'Izquierda'
   Left Best Higher: "Izquierda más alta"
   Left Best Lower: "Izquierda más baja"
@@ -3062,6 +3077,7 @@ translations:
   Level the bed with the manual leveling procedure.: 'Nivela la cama con el procedimiento de nivelación manual.'
   Leveling Gantry...: Nivelando pórtico...
   Leveling made things worse: La nivelación empeoró las cosas
+  Leveling the bed: 'Nivelando la cama'
   Library: Biblioteca
   Lifting the nozzle clear of the print: Separando la boquilla de la impresión
   Light: Claro
@@ -3327,7 +3343,6 @@ translations:
   Measure pressure advance: Medir pressure advance
   Measure pressure advance automatically: 'Mide el Pressure Advance automáticamente'
   Measure resonances: Medir resonancias
-  Measure the tension with the Belt Tension tool, or as your manual shows.: "Mide la tensión con la herramienta Tensión de correa o según el manual."
   Measure this zone first: "Mide primero esta zona"
   ? Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed.
   : Mide desde la cama. Esquinas nítidas sin abultamiento ni huecos indican el K correcto. Cada fila es un rango de altura y el K que informó la impresora mientras se imprimía.
@@ -3617,6 +3632,7 @@ translations:
   No prints this week: Sin impresiones esta semana
   No prints yet: Sin impresiones aún
   No profiles available: No hay perfiles disponibles
+  No reader found: 'No se encontró ningún lector'
   No reply from the gateway or the internet: "Sin respuesta de la puerta de enlace ni de Internet"
   No sensor fitted for this distance: "No hay sensor instalado para esta distancia"
   No sensors detected: No se detectaron sensores
@@ -3766,14 +3782,12 @@ translations:
   Nozzle changed: "Boquilla cambiada"
   Nozzle clean complete: Limpieza de boquilla completa
   Nozzle clog detected: Se detectó una obstrucción en la boquilla
-  Nozzle diameter: "Diámetro de boquilla"
   Nozzle did not reach {} — {} canceled: La boquilla no alcanzó {} — se canceló {}
-  Nozzle flow: "Flujo de boquilla"
   "Nozzle heater tuned": "Calentador de la boquilla ajustado"
   Nozzle interval: 'Intervalo de la boquilla'
   Nozzle min cannot exceed max: El mínimo de la boquilla no puede superar el máximo
-  'Nozzle not changed: the printer did not confirm it': "Boquilla no cambiada: la impresora no lo confirmó"
-  'Nozzle not changed: {}': "Boquilla no cambiada: {}"
+  'Nozzle not changed: the printer did not confirm it': 'Boquilla sin cambiar: la impresora no lo confirmó'
+  'Nozzle not changed: {}': 'Boquilla sin cambiar: {}'
   Nozzle not reported: 'Boquilla no informada'
   Nozzle offset calibration: Calibración del offset de boquilla
   Nozzle offset calibration complete: Calibración del offset de boquilla completada
@@ -3782,7 +3796,6 @@ translations:
   Nozzle offset calibration started...: Calibración del offset de boquilla iniciada...
   Nozzle offset calibration timed out: 'Calibración del offset de boquilla: tiempo de espera agotado'
   Nozzle size: "Tamaño de boquilla"
-  Nozzle size and flow type per head: "Tamaño y tipo de flujo de boquilla por cabezal"
   Nozzle target set to {}: Boquilla configurada a {}
   Nozzle temp must be %d-%s: La temperatura de la boquilla debe ser %d-%s
   Nozzle tip to block top: 'Punta de la boquilla a la parte superior del bloque'
@@ -4002,12 +4015,15 @@ translations:
   Phomemo (Bluetooth): Phomemo (Bluetooth)
   Phomemo M110: Phomemo M110
   Phone: Teléfono
+  Phone connected. Scan the code again to open the setup page.: 'Teléfono conectado. Escanee el código de nuevo para abrir la página de configuración.'
   Phone puts 1 2 3 on the top row, calculator puts 7 8 9 there: Teléfono pone 1 2 3 en la fila superior; calculadora, 7 8 9
   Photo unavailable: 'Foto no disponible'
   Pick: Elegir
   Pick Color: Elegir Color
   Pick a lane that holds filament.: 'Elija un carril con filamento.'
   Pick how HelixScreen behaves. You can change any of these later in Settings.: 'Elige cómo se comporta HelixScreen. Puedes cambiarlo más tarde en Ajustes.'
+  Pick lane: 'Elegir carril'
+  Pick the Lane Here: 'Elegir el carril aquí'
   Pick the best band: Elige la mejor franja
   Pick the material below: Elige el material abajo
   Pick up: 'Montar'
@@ -4081,6 +4097,7 @@ translations:
   Power off the printer.: "Apaga la impresora."
   Power off, let the printer cool, check that nothing blocks the axis, then restart.: 'Apaga, deja enfriar la impresora, comprueba que nada bloquee el eje y reinicia.'
   Power off, seat the toolhead again and check its connector. If it happens again, the hotend sensor needs replacing.: 'Apaga, vuelve a asentar el cabezal y revisa su conector. Si se repite, hay que sustituir el sensor del hotend.'
+  Power supply too weak for full brightness: Fuente de alimentación demasiado débil para el brillo máximo
   Power the printer off and on and reseat the IFS cable. IFS_F15 resets the driver.: Apaga y enciende la impresora y vuelve a conectar el cable del IFS. IFS_F15 reinicia el driver.
   Power the printer off and on, and check the toolhead cables and their connectors.: 'Apaga y enciende la impresora, y revisa los cables de los cabezales y sus conectores.'
   Power the printer off and on. Check that every toolhead is seated and its cable is connected.: 'Apaga y enciende la impresora. Comprueba que cada cabezal esté asentado y su cable conectado.'
@@ -4128,7 +4145,7 @@ translations:
   'Preset ID: {}': 'ID de preajuste: {}'
   Presets: Preajustes
   Presets come from the WLED device. Edit them in the WLED app.: Los preajustes vienen del dispositivo WLED. Edítalos en la app de WLED.
-  Press Abort to stop: Pulse Abortar para detener
+  Press Abort to stop: Pulsa Abortar para detener
   Press Scan to search: Presione Escanear para buscar
   Pressure Advance Tuning: Ajuste de Pressure Advance
   Pressure advance: Pressure Advance
@@ -4208,7 +4225,7 @@ translations:
   Print resumed: Impresión reanudada
   Print server rejected the job — check printer status: El servidor de impresión rechazó el trabajo — revisa el estado de la impresora
   Print settings not accepted: 'Ajustes de impresión no aceptados'
-  Print setup failed: Falló la preparación de la impresión
+  Print setup failed: Error al preparar la impresión
   'Print setup failed: internal error': 'Falló la preparación de la impresión: error interno'
   Print status: Estado de impresión
   Print the first-layer test?: ¿Imprimir la prueba de primera capa?
@@ -4272,7 +4289,7 @@ translations:
   Printer type mismatch: El tipo de impresora no coincide
   'Printer:': 'Impresora:'
   'Printer: ': 'Impresora: '
-  PrinterIdentify: Identificar impresora
+  PrinterIdentify: Identificación de impresora
   Printers: Impresoras
   Printing: Impresión
   Printing label...: Imprimiendo etiqueta...
@@ -4367,6 +4384,7 @@ translations:
   Push the filament into the head until the extruder grabs it, then try again.: 'Empuja el filamento en el cabezal hasta que el extrusor lo agarre e inténtalo de nuevo.'
   ? Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again.
   : Empuja el filamento en {} hasta que el alimentador lo agarre, corta su extremo limpio y comprueba que el sensor de la ranura no esté atascado, e inténtalo de nuevo.
+  'Put it in:': 'Ponerla en:'
   Put the build plate back on the bed.: 'Vuelve a colocar la placa de impresión en la cama.'
   Put the build plate back on, aligned, then retry.: 'Vuelve a colocar la placa de impresión alineada y reintenta.'
   Put the strand back into its lane so the unit loads it, then run the pass.: 'Vuelva a meter el filamento en su carril para que la unidad lo cargue y luego ejecute la pasada.'
@@ -4433,6 +4451,7 @@ translations:
   Re-syncs Happy Hare's tracked state with the hardware.: Vuelve a sincronizar el estado registrado de Happy Hare con el hardware.
   Re-test: Probar de nuevo
   Reaches {:g} mm from the center, past this printer's {:g} mm radius.: 'Llega a {:g} mm del centro, más allá del radio de {:g} mm de esta impresora.'
+  'Reader error: {}': 'Error del lector: {}'
   Reading a slot's RFID tag moves filament, and the toolhead is still loaded.: Leer la etiqueta RFID de una ranura mueve el filamento, y el cabezal sigue cargado.
   Reading the current settings...: 'Leyendo la configuración actual...'
   Readings don't repeat: "Las lecturas no se repiten"
@@ -4482,7 +4501,7 @@ translations:
   Reducing the fan speed may affect filtration performance. Do you want to continue?: 'Reducir la velocidad del ventilador puede afectar al filtrado. ¿Quieres continuar?'
   Reducing the fan speed may affect print quality. Do you want to continue?: 'Reducir la velocidad del ventilador puede afectar a la calidad de impresión. ¿Quieres continuar?'
   Refeeding filament — this may take a minute: Realimentando filamento — esto puede tardar un minuto
-  Refill the spool, then Resume.: Rellene la bobina y luego Reanude.
+  Refill the spool, then Resume.: Rellena la bobina y pulsa Reanudar.
   Refresh: Actualizar
   Refresh Interval: Intervalo de Actualización
   Refresh RFID: 'Actualizar RFID'
@@ -4882,14 +4901,18 @@ translations:
   Scan Label: Escanear etiqueta
   Scan QR Code: Escanear Código QR
   Scan Spool QR Code: Escanear Código QR de Bobina
+  Scan Spool Tag: 'Escanear etiqueta de bobina'
   Scan and select a Bluetooth printer first: Escanee y seleccione una impresora Bluetooth primero
   Scan for Printers: Buscar Impresoras
+  ? Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
+  : 'Escanee el código con la cámara del teléfono para unirse a "{}", o únase desde cualquier teléfono u ordenador. La página de configuración se abre sola.'
   Scan the spool label with your barcode scanner: 'Escanee la etiqueta de la bobina con su escáner de código de barras'
   Scan with your phone to save these values: Escanee con su teléfono para guardar estos valores
   Scanner: Escáner
   ? Scanner bonded but didn't attach as a keyboard. Try turning the scanner off and on, then tap Pair again. If that fails, add ClassicBondedOnly=false to /etc/bluetooth/input.conf.
   : El escáner está vinculado pero no se conectó como teclado. Intente apagar y encender el escáner, y luego toque Pair de nuevo. Si eso falla, agregue ClassicBondedOnly=false a /etc/bluetooth/input.conf.
   Scanning for networks...: Buscando redes...
+  Scanning is off: 'El escaneo está desactivado'
   Scanning...: Escaneando...
   'Score: 0': 'Puntuación: 0'
   'Score: {}': 'Puntuación: {}'
@@ -5019,11 +5042,13 @@ translations:
   Set %s to %s: 'Asignar %s a %s'
   Set Active: Establecer activo
   Set PIN: Establecer PIN
+  Set Up WiFi: 'Configurar WiFi'
   Set a drying temperature and a duration, then start again.: Configura una temperatura y una duración de secado, y vuelve a empezar.
   Set and watch the bed temperature: Ajustar y controlar la temperatura de cama
   Set and watch the chamber temperature: Ajustar y controlar la temperatura de cámara
   Set and watch the nozzle temperature: Ajustar y controlar la temperatura de boquilla
   Set both heights: "Fija las dos alturas"
+  Set by tag reader: 'Fijado por el lector de etiquetas'
   Set duration between 1 and {} minutes: 'Establezca una duración entre 1 y {} minutos'
   Set how bright the screen is and when it rests. You can change any of these later in Settings.: 'Elige el brillo de la pantalla y cuándo descansa. Puedes cambiarlo más tarde en Ajustes.'
   Set local timezone for time display: Establecer zona horaria local para la hora
@@ -5139,7 +5164,7 @@ translations:
   Sliced colors: Colores laminados
   Sliced for a Different Setup: 'Laminado para otra configuración'
   Sliced for a High Flow nozzle on T{}; the printer has a standard one.: 'Laminado para una boquilla High Flow en T{}; la impresora tiene una estándar.'
-  Sliced for a standard nozzle on T{}; the printer has High Flow.: 'Laminado para una boquilla estándar en T{}; la impresora tiene una High Flow.'
+  Sliced for a standard nozzle on T{}; the printer has High Flow.: 'Laminado para una boquilla estándar en T{}; la impresora tiene High Flow.'
   Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.: 'Laminado para una boquilla de {:g} mm en T{}; la impresora tiene {:g} mm.'
   Sliced for {}, not {}.: 'Laminado para {}, no para {}.'
   Slicer: Laminador
@@ -5200,15 +5225,19 @@ translations:
   Spool Info: Info de bobina
   Spool Not Found: 'Bobina no encontrada'
   Spool Size: Tamaño de bobina
+  Spool Tag Reader: 'Lector de etiquetas de bobina'
   Spool Weight (g): Peso de Bobina (g)
   Spool archived: Bobina archivada
   Spool created successfully: Bobina creada correctamente
   Spool deleted: Bobina eliminada
+  'Spool detected: {}': 'Bobina detectada: {}'
   Spool is empty, archive it in Spoolman: 'La bobina está vacía, archivarla en Spoolman'
   Spool menu: 'Menú de bobina'
   Spool motor: Motor de bobina
   Spool saved: Bobina guardada
+  Spool scanned: 'Bobina escaneada'
   Spool switching per tool and lane: 'Cambio de bobina por herramienta y carril'
+  'Spool tag read: {}': 'Etiqueta de bobina leída: {}'
   Spool wt (g): Peso bobina (g)
   Spoolman: Spoolman
   Spoolman Details: 'Detalles de Spoolman'
@@ -5954,6 +5983,7 @@ translations:
   The saved password was not accepted. Enter the password.: 'La contraseña guardada no fue aceptada. Introduce la contraseña.'
   The saved position is kept. Reconnect or restart the screen to be offered the resume again.: La posición guardada se conserva. Vuelva a conectar o reinicie la pantalla para que se le ofrezca de nuevo la reanudación.
   The scanning probe calibrates against it and saves the result: "La sonda de escaneo se calibra con él y guarda el resultado"
+  The screen lost power each time it started. Use a stronger power supply before trying it again.: 'La pantalla perdió la alimentación cada vez que arrancaba. Usa una fuente de alimentación más potente antes de volver a intentarlo.'
   The screen will lose its connection to the printer for a few seconds.: "La pantalla perderá la conexión con la impresora durante unos segundos."
   The second run calibrates the motor: "La segunda ejecución calibra el motor"
   The sensor in this CFS unit cannot be read. Check its connection, or the unit may need service: No se puede leer el sensor de esta unidad CFS. Compruebe su conexión o puede que la unidad necesite servicio
@@ -6020,6 +6050,8 @@ translations:
   The unload finishes on its own, but the plate will not move.: 'La descarga termina por sí sola, pero la cama no se moverá.'
   The update ended, but the printer still offers it. Check the printer before using it.: 'La actualización terminó, pero la impresora todavía la ofrece. Revisa la impresora antes de usarla.'
   The update failed: 'La actualización falló'
+  The updater couldn't join WiFi. Try again when it's back.: 'El actualizador no pudo conectarse al WiFi. Inténtalo de nuevo cuando vuelva.'
+  The updater stopped. Try the update again.: 'El actualizador se detuvo. Vuelve a intentar la actualización.'
   'The {0} motor was not measured: {1}.': 'El motor {0} no se midió: {1}.'
   'The update stopped reporting. Its result is unknown: check the printer before using it.': 'La actualización dejó de informar. Su resultado es desconocido: revisa la impresora antes de usarla.'
   The update's result is unknown: 'El resultado de la actualización es desconocido'
@@ -6057,6 +6089,7 @@ translations:
   The probe was already triggered before the move started.: 'La sonda ya estaba activada antes de que empezara el movimiento.'
   The printer's firmware sets this nozzle size: "El firmware de la impresora define este tamaño de boquilla"
   The printer's map changed: "El mapa de la impresora cambió"
+  The printer's motors are calibrated. The switch is saved on the printer.: 'Los motores de la impresora están calibrados. El interruptor se guarda en la impresora.'
   The printer's state could no longer be read, so the remaining steps did not run.: "Ya no se pudo leer el estado de la impresora, así que los pasos restantes no se ejecutaron."
   The printer's status isn't known yet, so a print may be running.: 'El estado de la impresora aún no se conoce, así que puede haber una impresión en curso.'
   The probe was used before the printer was homed.: Se usó la sonda antes de referenciar la impresora.
@@ -6555,6 +6588,8 @@ translations:
   Update the HelixPrint plugin to 1.5.0 to hide old PRINT_START calls.: 'Actualice el plugin HelixPrint a 1.5.0 para ocultar las llamadas antiguas de PRINT_START.'
   'Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}.': '¿Actualizar también el modelo del calentador INDX? {} ahora tiene {}: densidad {:.2f}, capacidad calorífica {:.2f}.'
   Update the helper macros to save per material.: 'Actualiza las macros de ayuda para guardar por material.'
+  Update to v{} didn't run: 'La actualización a v{} no se ejecutó'
+  Update to v{} was rolled back: 'La actualización a v{} se revirtió'
   Update your security PIN: Actualice su PIN de seguridad en esta instalación.
   Update {} from {} to {}?: '¿Actualizar {} de {} a {}?'
   Update {} system packages?: '¿Actualizar {} paquetes del sistema?'
@@ -6563,6 +6598,7 @@ translations:
   Updates: Actualizaciones
   Updates & Data: 'Actualizaciones y datos'
   Updating Configuration...: Actualizando configuración...
+  Updating firmware: 'Actualizando el firmware'
   Updating the main board: 'Actualizando la placa principal'
   Updating the system: 'Actualizando el sistema'
   Updating toolhead {}: 'Actualizando el cabezal {}'
@@ -6588,6 +6624,7 @@ translations:
   Use Hyperlapse: 'Usar Hyperlapse'
   Use Measured Color: 'Usar color medido'
   Use New Address: 'Usar nueva dirección'
+  Use Settings Instead: 'Usar Ajustes en su lugar'
   Use This Height: "Usar esta altura"
   Use Unload before Eject: 'Use Descargar antes de Expulsar'
   Use as bypass: "Usar como bypass"
@@ -6718,7 +6755,7 @@ translations:
   When it is safe, restart the firmware.: Cuando sea seguro, reinicia el firmware.
   When this spool runs out, printing continues from {}.: 'Cuando esta bobina se agote, la impresión continúa desde {}.'
   When this spool runs out, the print pauses.: 'Cuando esta bobina se agote, la impresión se pausa.'
-  Where UI sounds play: Dónde se reproducen los sonidos de la interfaz
+  Where UI sounds play: Dónde suenan los sonidos de la interfaz
   Where sides converge: Dónde convergen los lados
   Where to look: "Dónde mirar"
   Whether filament is loaded: Si hay filamento cargado
@@ -6761,7 +6798,7 @@ translations:
   Width: Ancho
   Width Sensor: 'Sensor de ancho'
   Width Sensors: Sensores de anchura
-  Wifi: Wifi
+  Wifi: Wi-Fi
   Will not switch spools on runout: No cambiará de bobina al agotarse
   Will switch to MPC (more stable): Pasará a MPC (más estable)
   Will switch to PID: Pasará a PID
@@ -7001,6 +7038,7 @@ translations:
   just now: justo ahora
   knock: 'golpe'
   last 60 s · LOOSE up, TIGHT down: 'últimos 60 s · SUELTO arriba, TENSO abajo'
+  last 60 s · TENSION up, COMPRESSION down: 'últimos 60 s · TENSIÓN arriba, COMPRESIÓN abajo'
   last 60 s · pressure, target dashed: últimos 60 s · presión, objetivo discontinuo
   last K {}: último K {}
   last measured {}: última medición {}
@@ -7047,6 +7085,7 @@ translations:
   one look at each tower: "una mirada a cada torre"
   one restart: un reinicio
   optional: opcional
+  or open {} in a browser: 'o abra {} en un navegador'
   or type a macro name: o escriba un nombre de macro
   over memory budget: por encima del presupuesto de memoria
   paper test: 'prueba del papel'

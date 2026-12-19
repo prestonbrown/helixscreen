@@ -309,10 +309,11 @@ make_diverged_worktree() {
 }
 
 # The busy guard finds processes by command name (make among them) and by cwd. A
-# copy of sleep named make stands in for a build parked in a given directory.
+# copy of sleep named make stands in for a build parked in a given directory. uutils is one binary that picks its tool
+# from its own name, so a renamed copy of its sleep is no sleep: GNU's is gnusleep there.
 park_fake_build() {
     mkdir -p "$BATS_TEST_TMPDIR/bin"
-    cp "$(command -v sleep)" "$BATS_TEST_TMPDIR/bin/make"
+    cp "$(command -v gnusleep || command -v sleep)" "$BATS_TEST_TMPDIR/bin/make"
     (cd "$1" && exec "$BATS_TEST_TMPDIR/bin/make" 300) &
     PARKED_PID=$!
 }

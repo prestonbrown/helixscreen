@@ -182,6 +182,23 @@ TEST_CASE("snapmaker backend reports the facts a runout switch to another head n
     CHECK_FALSE(backend.runout_other_head_facts(4).has_value());
     CHECK_FALSE(facts->heads[3].load_failed);
 
+    // A nozzle swapped on a head reaches the facts from the next frame, and a
+    // frame that only moves the diameter keeps the flow type.
+    nlohmann::json swapped;
+    swapped["extruder1"] = {{"nozzle_diameter", 0.6}};
+    int state_changes = 0;
+    backend.set_event_callback([&](const std::string& ev, const std::string&) {
+        if (ev == AmsBackend::EVENT_STATE_CHANGED)
+            ++state_changes;
+    });
+    backend.fire_status(swapped);
+    CHECK(state_changes == 1); // the nozzle rows redraw
+    CHECK(backend.runout_other_head_facts(0)->heads[1].nozzle_diameter == 0.6);
+    CHECK(backend.runout_other_head_facts(0)->heads[1].nozzle_flow == "high_flow");
+    backend.fire_status(swapped);
+    CHECK(state_changes == 1); // the same nozzle again is no change
+    backend.set_event_callback(nullptr);
+
     // A load that failed on a head: the switch onto it is the filament system's fault.
     nlohmann::json failed_load;
     failed_load["filament_feed right"] = {

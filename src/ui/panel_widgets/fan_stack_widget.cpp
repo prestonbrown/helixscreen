@@ -1108,7 +1108,7 @@ void FanStackWidget::show_fan_picker() {
 }
 
 void FanStackWidget::ConfigurePicker::on_created(lv_obj_t* backdrop) {
-    // --- Display mode rows ---
+    // Display mode rows
     lv_obj_t* mode_list = lv_obj_find_by_name(backdrop, "mode_list");
     if (!mode_list) {
         spdlog::error("[FanStackWidget] mode_list not found in picker XML");
@@ -1171,7 +1171,7 @@ void FanStackWidget::ConfigurePicker::on_created(lv_obj_t* backdrop) {
             LV_EVENT_DELETE, nullptr);
     }
 
-    // --- Icon grid ---
+    // Icon grid
     lv_obj_t* icon_grid = lv_obj_find_by_name(backdrop, "icon_grid");
     if (!icon_grid) {
         spdlog::error("[FanStackWidget] icon_grid not found in picker XML");

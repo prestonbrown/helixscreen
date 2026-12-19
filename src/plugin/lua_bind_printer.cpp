@@ -6,7 +6,9 @@
 #include "connection_state.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "lua_bindings.h"
+#include "native_objects.h"
 #include "printer_state.h"
+#include "standalone_dryer.h"
 
 namespace helix::plugin {
 
@@ -139,6 +141,19 @@ int printer_watch(lua_State* L) {
     return 0;
 }
 
+/// helix.printer.native(object): whether this screen serves Klipper object @p object
+/// itself, so a plugin written for it stands down.
+int printer_native(lua_State* L) {
+    size_t len = 0;
+    const char* s = luaL_checklstring(L, 1, &len);
+    const std::string_view object(s, len);
+    if (!standalone_dryer::is_valid_native_object(object))
+        return luaL_error(L, "helix.printer.native: object must be 1 to %d printable ASCII bytes",
+                          static_cast<int>(standalone_dryer::kMaxNativeObjectBytes));
+    lua_pushboolean(L, native_objects::handled_natively(object) ? 1 : 0);
+    return 1;
+}
+
 } // namespace
 
 const std::vector<PrinterField>& printer_fields() {
@@ -171,8 +186,10 @@ void install_printer_bindings(PluginContext& ctx) {
         delete state;
     });
 
-    static const luaL_Reg fns[] = {
-        {"get", &printer_get}, {"watch", &printer_watch}, {nullptr, nullptr}};
+    static const luaL_Reg fns[] = {{"get", &printer_get},
+                                   {"watch", &printer_watch},
+                                   {"native", &printer_native},
+                                   {nullptr, nullptr}};
     lua_getglobal(L, "helix");
     lua_newtable(L);
     luaL_setfuncs(L, fns, 0);

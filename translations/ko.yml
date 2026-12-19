@@ -302,6 +302,7 @@ translations:
   A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the clearest reading.: 벨트 진동수 대역에 {:.0f} Hz의 일정한 윙윙거리는 소음(팬 소음 등)이 감지됩니다. 가장 정확한 측정을 위해 팬을 끄세요.
   ? "A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen."
   : "여러 필라멘트를 툴헤드로 공급하는 시스템으로 슬롯 수와 함께 표시됩니다. 필라멘트 시스템 화면에서 슬롯을 관리하세요."
+  'A tag read opens the lane picker on this screen. Off: another screen or the web page picks.': '태그를 읽으면 이 화면에서 레인 선택이 열립니다. 끔: 다른 화면이나 웹 페이지에서 선택합니다.'
   ? "A target of {1} °C was asked for, outside this heater's allowed range of {2} to {3} °C. Slicer start G-code for a hotter filament usually asks for it."
   : "목표 온도 {1} °C가 요청되었으나 이 히터의 허용 범위({2}~{3} °C)를 벗어납니다. 주로 고온 필라멘트용 슬라이서 시작 G-code에서 요청할 때 발생합니다."
   A temperature reading went outside its valid range.: 온도 측정값이 유효 범위를 벗어났습니다.
@@ -432,6 +433,7 @@ translations:
   Adjust the dock position again and rerun the check.: 도크 위치를 다시 조정하고 점검을 재실행하세요.
   Adjust the other belt: 반대쪽 벨트 조절
   Adjust the tensioners until both belts match.: 양쪽 벨트가 일치할 때까지 텐셔너를 조절하세요.
+  Adjusting bed screws: '베드 나사 조정 중'
   Adjustments stay active until restart. Save after print completes.: 조정된 값은 재시작 전까지 유지됩니다. 출력 완료 후 저장하세요.
   Adjusts individual characteristics of your heaters for optimal control: 최적의 온도 제어를 위해 각 히터의 개별 특성을 보정합니다
   Advanced: 고급
@@ -705,10 +707,10 @@ translations:
   Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 벨트 A 측정값이 훨씬 낮습니다. 나사를 돌리기 전에 양쪽 벨트의 같은 위치를 다시 튕겨 확인하세요
   Belt B: 벨트 B
   Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 벨트 B 측정값이 훨씬 낮습니다. 나사를 돌리기 전에 양쪽 벨트의 같은 위치를 다시 튕겨 확인하세요
-  Belt Tension: 벨트 장력
+  Belt Balance: '벨트 균형'
+  Belt Balance needs a CoreXY printer. This one is {}.: '벨트 균형 측정은 CoreXY 프린터가 필요합니다. 현재 프린터는 {}입니다.'
   Belt Tension Check: 벨트 장력 점검
-  Belt Tension needs a CoreXY printer. This one is {}.: 벨트 장력 측정은 CoreXY 프린터가 필요합니다. 현재 프린터는 {}입니다.
-  Belt compare: 벨트 비교
+  Belt balance: '벨트 균형'
   Belt tension: 벨트 장력
   Belt tension and cutter calibration: 벨트 장력 및 커터 보정
   Belt tensioning completed: 벨트 장력 조절 완료
@@ -859,6 +861,7 @@ translations:
   Calibrate Y: Y축 보정
   Calibrate All Tools: 모든 툴 보정
   Calibrate a motor the firmware reports as uncalibrated: 펌웨어에서 미보정으로 보고된 모터를 보정합니다
+  Calibrate again: '다시 보정'
   Calibrate at: 보정 온도
   Calibrate bed: 베드 보정
   Calibrate heater: 히터 보정
@@ -883,10 +886,16 @@ translations:
   Calibrating: 보정 중
   'Calibrating Probe...': '프로브 보정 중...'
   'Calibrating bed mesh...': '베드 메시 보정 중...'
+  Calibrating extrusion flow: '압출 유량 보정 중'
+  Calibrating homing: '호밍 보정 중'
+  Calibrating input shaper: '인풋 셰이퍼 보정 중'
+  Calibrating motor vibration compensation: '모터 진동 보정 캘리브레이션 중'
   Calibrating the extruder encoder: 익스트루더 엔코더 보정 중
   Calibrating the extruder offset: 익스트루더 오프셋 보정 중
   Calibrating the motor: 모터 보정 중
   Calibrating the probe: 프로브 보정 중
+  Calibrating toolhead offsets: '툴헤드 오프셋 보정 중'
+  Calibrating toolhead park positions: '툴헤드 주차 위치 보정 중'
   Calibrating {} axis...: '{}축 보정 중...'
   Calibrating...: 보정 중...
   Calibrating... (about 1 minute): 보정 중... (약 1분)
@@ -1255,9 +1264,13 @@ translations:
   Compare: '비교'
   Compare belt paths with a resonance sweep: '공진 스윕으로 벨트 경로 비교'
   Compare belts: '벨트 비교'
+  Compare the belts with the Belt Balance tool, or measure the tension as your manual shows.: '벨트 균형 도구로 벨트를 비교하거나 설명서의 안내에 따라 장력을 측정하세요.'
   Compare your belt paths: '벨트 경로 비교'
-  ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen.
-  : '가속도계로 CoreXY 프린터의 두 벨트 경로를 비교하여 장력을 균일하게 맞출 수 있습니다. 벨트 장력 화면에서 실행하세요.'
+  ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Balance screen.
+  : '가속도계로 CoreXY 프린터의 두 벨트 경로를 비교하여 장력을 균일하게 맞출 수 있습니다. 벨트 균형 화면에서 실행하세요.'
+  Compensation: '보정'
+  Compensation off: '보정 끔'
+  Compensation on: '보정 켬'
   Complete: '완료'
   Complete!: '완료!'
   Completed: '완료됨'
@@ -2070,6 +2083,7 @@ translations:
   'Failed to set temperature: {}': '온도 설정 실패: {}'
   'Failed to set {} temp: {}': '{} 온도 설정 실패: {}'
   Failed to show confirmation dialog: '확인 대화 상자 표시 실패'
+  Failed to show dialog: '대화 상자를 표시하지 못했습니다'
   Failed to start Z offset calibration: 'Z 오프셋 보정 시작 실패'
   Failed to start bed heating: '베드 가열 시작 실패'
   'Failed to start installer: ': '설치 프로그램 시작 실패: '
@@ -2565,6 +2579,7 @@ translations:
   Hold anywhere to cancel: '취소하려면 아무 곳이나 길게 누르세요'
   Hold slicer prints that do not fit: '크기가 맞지 않는 슬라이서 출력물 보류'
   Hold the chamber light on after a pause, error or cancel: "일시정지, 오류 또는 취소 후 챔버 조명을 켜 둡니다"
+  Hold the spool's tag to the reader: '스풀 태그를 리더기에 대세요'
   Hold to stop: '길게 눌러 중지'
   Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.: '{}을(를) 헤드에 완전히 밀착해 잡으세요. 래치가 잠기면서 해당 툴이 장착됩니다.'
   Holding nozzle at {} to purge previous filament.: '이전 필라멘트를 퍼지하기 위해 노즐 온도를 {}로 유지하는 중입니다.'
@@ -3036,6 +3051,7 @@ translations:
   Level the bed with the manual leveling procedure.: '수동 수평 보정 절차로 베드 수평을 맞춥니다.'
   Leveling Gantry...: '갠트리 수평 보정 중...'
   Leveling made things worse: '수평 보정 후 편차가 더 커졌습니다'
+  Leveling the bed: '베드 레벨링 중'
   Library: '라이브러리'
   Lifting the nozzle clear of the print: '출력물에 닿지 않도록 노즐 들어 올리는 중'
   Light: '조명'
@@ -3299,7 +3315,6 @@ translations:
   Measure pressure advance: '압력 선행(Pressure Advance) 측정'
   Measure pressure advance automatically: '압력 선행(Pressure Advance) 자동 측정'
   Measure resonances: '공진 측정'
-  Measure the tension with the Belt Tension tool, or as your manual shows.: '벨트 장력 도구 또는 설명서의 안내에 따라 장력을 측정하세요.'
   Measure this zone first: '이 영역을 먼저 측정하세요'
   ? Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed.
   : '플레이트에서 위쪽으로 높이를 측정하세요. 부풀어 오르거나 벌어짐 없이 모서리가 날카로운 지점이 적정 K 값입니다. 각 행은 높이 범위와 출력 중 프린터가 보고한 K 값입니다.'
@@ -3593,6 +3608,7 @@ translations:
   No prints this week: '이번 주 출력 내역 없음'
   No prints yet: '아직 출력 내역 없음'
   No profiles available: '사용 가능한 프로필 없음'
+  No reader found: '리더기를 찾을 수 없습니다'
   No reply from the gateway or the internet: '게이트웨이 또는 인터넷에서 응답이 없습니다'
   No sensor fitted for this distance: '이 구간에 장착된 센서가 없습니다'
   No sensors detected: '감지된 센서 없음'
@@ -3740,9 +3756,7 @@ translations:
   Nozzle changed: '노즐 교체됨'
   'Nozzle clean complete': '노즐 청소 완료'
   Nozzle clog detected: '노즐 막힘 감지됨'
-  Nozzle diameter: '노즐 직경'
   Nozzle did not reach {} — {} canceled: '노즐이 {}에 도달하지 못함 — {} 취소됨'
-  Nozzle flow: '노즐 유량'
   Nozzle heater tuned: '노즐 히터 튜닝됨'
   Nozzle interval: '노즐 교체 주기'
   Nozzle min cannot exceed max: '노즐 최소 온도는 최대 온도를 초과할 수 없습니다'
@@ -3756,7 +3770,6 @@ translations:
   Nozzle offset calibration started...: '노즐 오프셋 보정 시작됨...'
   Nozzle offset calibration timed out: '노즐 오프셋 보정 시간 초과'
   Nozzle size: '노즐 크기'
-  Nozzle size and flow type per head: '헤드별 노즐 크기 및 유량 유형'
   Nozzle target set to {}: '노즐 목표 온도가 {}(으)로 설정됨'
   Nozzle temp must be %d-%s: '노즐 온도는 %d~%s 범위여야 합니다'
   Nozzle tip to block top: '노즐 끝에서 히터 블록 상단까지 거리'
@@ -3975,12 +3988,15 @@ translations:
   Phomemo (Bluetooth): 'Phomemo (Bluetooth)'
   Phomemo M110: 'Phomemo M110'
   Phone: '전화기 배열'
+  Phone connected. Scan the code again to open the setup page.: '휴대폰이 연결되었습니다. 코드를 다시 스캔하면 설정 페이지가 열립니다.'
   Phone puts 1 2 3 on the top row, calculator puts 7 8 9 there: '전화기 배열은 맨 윗줄에 1 2 3을, 계산기 배열은 7 8 9를 배치합니다'
   Photo unavailable: '사진을 사용할 수 없음'
   Pick: '선택'
   Pick Color: '색상 선택'
   Pick a lane that holds filament.: '필라멘트가 들어 있는 레인을 선택하세요.'
   Pick how HelixScreen behaves. You can change any of these later in Settings.: 'HelixScreen의 동작 방식을 선택하세요. 나중에 설정에서 언제든지 변경할 수 있습니다.'
+  Pick lane: '레인 선택'
+  Pick the Lane Here: '여기서 레인 선택'
   Pick the best band: '최적 구간 선택'
   Pick the material below: '아래에서 재질을 선택하세요'
   Pick up: '픽업'
@@ -4053,6 +4069,7 @@ translations:
   Power off the printer.: '프린터 전원을 끄세요.'
   Power off, let the printer cool, check that nothing blocks the axis, then restart.: '전원을 끄고 프린터를 식힌 다음 축 이동을 방해하는 요소가 없는지 확인하고 다시 시작하세요.'
   Power off, seat the toolhead again and check its connector. If it happens again, the hotend sensor needs replacing.: '전원을 끄고 툴헤드를 다시 장착한 뒤 커넥터를 확인하세요. 증상이 반복되면 핫엔드 센서를 교체해야 합니다.'
+  Power supply too weak for full brightness: 전원 공급이 약해 최대 밝기를 사용할 수 없습니다
   Power the printer off and on and reseat the IFS cable. IFS_F15 resets the driver.: '프린터 전원을 껐다 켜고 IFS 케이블을 다시 연결하세요. IFS_F15 명령으로 드라이버를 초기화할 수 있습니다.'
   Power the printer off and on, and check the toolhead cables and their connectors.: '프린터 전원을 껐다 켜고 툴헤드 케이블과 커넥터를 확인하세요.'
   Power the printer off and on. Check that every toolhead is seated and its cable is connected.: '프린터 전원을 껐다 켜고 모든 툴헤드가 제대로 장착되었는지와 케이블 연결 상태를 확인하세요.'
@@ -4340,6 +4357,7 @@ translations:
   Push the filament into the head until the extruder grabs it, then try again.: '익스트루더가 필라멘트를 물릴 때까지 헤드 안으로 밀어 넣은 후 다시 시도하세요.'
   ? Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again.
   : '피더가 물릴 때까지 {}에 필라멘트를 밀어 넣고 끝부분을 깔끔하게 자른 뒤 슬롯 센서가 고착되지 않았는지 확인하고 다시 시도하세요.'
+  'Put it in:': '넣을 위치:'
   Put the build plate back on the bed.: '빌드 플레이트를 베드 위에 다시 올려놓으세요.'
   Put the build plate back on, aligned, then retry.: '빌드 플레이트를 위치에 맞게 다시 올려놓은 후 재시도하세요.'
   Put the strand back into its lane so the unit loads it, then run the pass.: '유닛이 로드할 수 있도록 필라멘트를 해당 레인에 다시 넣은 후 패스를 실행하세요.'
@@ -4406,6 +4424,7 @@ translations:
   Re-syncs Happy Hare's tracked state with the hardware.: 'Happy Hare의 추적 상태를 실제 하드웨어 상태와 다시 동기화합니다.'
   Re-test: '다시 테스트'
   Reaches {:g} mm from the center, past this printer's {:g} mm radius.: Reaches {:g} mm from the center, past this printer's {:g} mm radius.
+  'Reader error: {}': '리더기 오류: {}'
   Reading a slot's RFID tag moves filament, and the toolhead is still loaded.: '슬롯의 RFID 태그를 읽을 때 필라멘트가 이동하지만, 현재 툴헤드에 필라멘트가 로드되어 있습니다.'
   Reading the current settings...: '현재 설정 읽는 중...'
   Readings don't repeat: '측정값이 일정하게 반복되지 않습니다'
@@ -4854,14 +4873,18 @@ translations:
   Scan Label: '라벨 스캔'
   Scan QR Code: 'QR 코드 스캔'
   Scan Spool QR Code: '스풀 QR 코드 스캔'
+  Scan Spool Tag: '스풀 태그 스캔'
   Scan and select a Bluetooth printer first: '먼저 Bluetooth 프린터를 스캔하고 선택하세요'
   Scan for Printers: '프린터 스캔'
+  ? Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
+  : '휴대폰 카메라로 코드를 스캔해 "{}"에 연결하거나, 아무 휴대폰이나 컴퓨터에서 연결하세요. 설정 페이지가 자동으로 열립니다.'
   Scan the spool label with your barcode scanner: '바코드 스캐너로 스풀 라벨을 스캔하세요'
   Scan with your phone to save these values: '이 값을 저장하려면 휴대폰으로 스캔하세요'
   Scanner: '스캐너'
   ? Scanner bonded but didn't attach as a keyboard. Try turning the scanner off and on, then tap Pair again. If that fails, add ClassicBondedOnly=false to /etc/bluetooth/input.conf.
   : '스캐너가 페어링되었지만 키보드로 연결되지 않았습니다. 스캐너 전원을 껐다 켠 후 다시 페어링을 누르세요. 그래도 안 되면 /etc/bluetooth/input.conf에 ClassicBondedOnly=false를 추가하세요.'
   Scanning for networks...: '네트워크 검색 중...'
+  Scanning is off: '스캔이 꺼져 있습니다'
   Scanning...: '검색 중...'
   'Score: 0': '점수: 0'
   'Score: {}': '점수: {}'
@@ -4991,11 +5014,13 @@ translations:
   Set %s to %s: '%s을(를) %s(으)로 설정'
   Set Active: '활성으로 설정'
   Set PIN: 'PIN 설정'
+  Set Up WiFi: 'WiFi 설정'
   Set a drying temperature and a duration, then start again.: '건조 온도와 시간을 설정한 후 다시 시작하세요.'
   Set and watch the bed temperature: '베드 온도 설정 및 모니터링'
   Set and watch the chamber temperature: '챔버 온도 설정 및 모니터링'
   Set and watch the nozzle temperature: '노즐 온도 설정 및 모니터링'
   Set both heights: '두 높이 모두 설정'
+  Set by tag reader: '태그 리더가 설정'
   Set duration between 1 and {} minutes: '1분에서 {}분 사이의 시간을 설정하세요'
   Set how bright the screen is and when it rests. You can change any of these later in Settings.: '화면 밝기와 절전 전환 시간을 설정합니다. 나중에 설정에서 언제든지 변경할 수 있습니다.'
   Set local timezone for time display: '시간 표시용 현지 시간대 설정'
@@ -5172,15 +5197,19 @@ translations:
   Spool Info: '스풀 정보'
   Spool Not Found: '스풀을 찾을 수 없음'
   Spool Size: '스풀 크기'
+  Spool Tag Reader: '스풀 태그 리더기'
   Spool Weight (g): '스풀 무게 (g)'
   Spool archived: '스풀 보관 처리됨'
   Spool created successfully: '스풀이 생성되었습니다'
   Spool deleted: '스풀 삭제됨'
+  'Spool detected: {}': '스풀 감지됨: {}'
   Spool is empty, archive it in Spoolman: '스풀이 비었습니다. Spoolman에서 보관 처리하세요'
   Spool menu: '스풀 메뉴'
   Spool motor: '스풀 모터'
   Spool saved: '스풀 저장됨'
+  Spool scanned: '스풀 스캔됨'
   Spool switching per tool and lane: '툴 및 레인별 스풀 전환'
+  'Spool tag read: {}': '스풀 태그 읽음: {}'
   Spool wt (g): '스풀 무게 (g)'
   Spool {}: '스풀 {}'
   Spoolman: 'Spoolman'
@@ -5918,6 +5947,7 @@ translations:
   The saved password was not accepted. Enter the password.: '저장된 비밀번호가 거부되었습니다. 비밀번호를 다시 입력하세요.'
   The saved position is kept. Reconnect or restart the screen to be offered the resume again.: '저장된 위치가 유지됩니다. 다시 연결하거나 화면을 재시작하면 재개 안내가 다시 표시됩니다.'
   The scanning probe calibrates against it and saves the result: '스캔 프로브가 이를 기준으로 보정하고 결과를 저장합니다'
+  The screen lost power each time it started. Use a stronger power supply before trying it again.: '화면이 시작할 때마다 전원이 끊겼습니다. 더 강한 전원 공급 장치를 사용한 후 다시 시도하세요.'
   The screen will lose its connection to the printer for a few seconds.: '몇 초 동안 화면과 프린터 간의 연결이 끊어집니다.'
   The second run calibrates the motor: '두 번째 실행에서 모터를 보정합니다'
   The sensor in this CFS unit cannot be read. Check its connection, or the unit may need service: '이 CFS 유닛의 센서를 읽을 수 없습니다. 연결 상태를 확인하거나 유닛 점검을 받으세요'
@@ -5984,6 +6014,8 @@ translations:
   The unload finishes on its own, but the plate will not move.: '언로드는 자동으로 완료되지만 플레이트는 이동하지 않습니다.'
   The update ended, but the printer still offers it. Check the printer before using it.: '업데이트가 종료되었으나 프린터에 여전히 동일한 업데이트가 표시됩니다. 사용하기 전에 프린터 상태를 확인하세요.'
   The update failed: '업데이트 실패'
+  The updater couldn't join WiFi. Try again when it's back.: '업데이터가 WiFi에 연결하지 못했습니다. WiFi가 돌아오면 다시 시도하세요.'
+  The updater stopped. Try the update again.: '업데이터가 중지되었습니다. 업데이트를 다시 시도하세요.'
   'The {0} motor was not measured: {1}.': '{0} 모터가 측정되지 않았습니다: {1}.'
   'The update stopped reporting. Its result is unknown: check the printer before using it.': '업데이트 진행 상태 보고가 중단되어 결과를 알 수 없습니다: 사용하기 전에 프린터 상태를 확인하세요.'
   The update's result is unknown: '업데이트 결과를 알 수 없음'
@@ -6021,6 +6053,7 @@ translations:
   The probe was already triggered before the move started.: '이동을 시작하기 전에 프로브가 이미 트리거되어 있었습니다.'
   The printer's firmware sets this nozzle size: '프린터 펌웨어에서 이 노즐 크기를 설정합니다'
   The printer's map changed: "프린터의 맵이 변경되었습니다"
+  The printer's motors are calibrated. The switch is saved on the printer.: '프린터의 모터가 보정되었습니다. 스위치는 프린터에 저장됩니다.'
   The printer's state could no longer be read, so the remaining steps did not run.: '프린터 상태를 더 이상 읽을 수 없어 나머지 단계가 실행되지 않았습니다.'
   The printer's status isn't known yet, so a print may be running.: '프린터 상태가 아직 확인되지 않아 출력이 진행 중일 수 있습니다.'
   The probe was used before the printer was homed.: '프린터가 원점 복귀되기 전에 프로브가 사용되었습니다.'
@@ -6521,6 +6554,8 @@ translations:
   Update the HelixPrint plugin to 1.5.0 to hide old PRINT_START calls.: '기존 PRINT_START 호출을 숨기려면 HelixPrint 플러그인을 1.5.0 버전으로 업데이트하세요.'
   'Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}.': 'INDX 히터 모델도 함께 업데이트할까요? 현재 {0}에 {1}이(가) 장착되어 있습니다: 밀도 {2:.2f}, 열용량 {3:.2f}.'
   Update the helper macros to save per material.: '재질별로 저장하려면 보조 매크로를 업데이트하세요.'
+  Update to v{} didn't run: 'v{}(으)로의 업데이트가 실행되지 않았습니다'
+  Update to v{} was rolled back: 'v{}(으)로의 업데이트가 되돌려졌습니다'
   Update your security PIN: '보안 PIN 변경'
   Update {} from {} to {}?: '{0}을(를) {1}에서 {2}(으)로 업데이트할까요?'
   Update {} system packages?: '시스템 패키지 {}개를 업데이트할까요?'
@@ -6529,6 +6564,7 @@ translations:
   Updates: '업데이트'
   Updates & Data: '업데이트 및 데이터'
   Updating Configuration...: '구성 업데이트 중...'
+  Updating firmware: '펌웨어 업데이트 중'
   Updating the main board: '메인보드 업데이트 중'
   Updating the system: '시스템 업데이트 중'
   Updating toolhead {}: '툴헤드 {} 업데이트 중'
@@ -6554,6 +6590,7 @@ translations:
   Use Hyperlapse: '하이퍼랩스 사용'
   Use Measured Color: '측정한 색상 사용'
   Use New Address: '새 주소 사용'
+  Use Settings Instead: '대신 설정 사용'
   Use This Height: '이 높이 사용'
   Use Unload before Eject: '배출 전 언로드 사용'
   Use as bypass: '바이패스로 사용'
@@ -6969,6 +7006,7 @@ translations:
   just now: '방금 전'
   knock: '두드리기'
   last 60 s · LOOSE up, TIGHT down: '최근 60초 · 위쪽: 느슨함, 아래쪽: 팽팽함'
+  last 60 s · TENSION up, COMPRESSION down: '최근 60초 · 위쪽: 장력, 아래쪽: 압축'
   last 60 s · pressure, target dashed: '최근 60초 · 압력(실선), 목표(점선)'
   last K {}: '이전 K {}'
   last measured {}: '마지막 측정 {}'
@@ -7007,6 +7045,7 @@ translations:
   one look at each tower: '각 타워 한 번씩 확인'
   one restart: '재시작 1회'
   optional: '선택 사항'
+  or open {} in a browser: '또는 브라우저에서 {} 열기'
   or type a macro name: '또는 매크로 이름 직접 입력'
   over memory budget: '메모리 한도 초과'
   paper test: '종이 테스트'

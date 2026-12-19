@@ -13,7 +13,7 @@ Four layers carry that:
 - **The save contract** (`SaveConfigWatch`) sends that one `SAVE_CONFIG` and reports its real
   outcome, including on Kalico, where a save can skip the Klipper restart.
 
-The individual calibration screens (Z offset, heaters, bed mesh, input shaper, belt tension and
+The individual calibration screens (Z offset, heaters, bed mesh, input shaper, belt balance and
 the rest) predate this subsystem and keep their own docs. The guided run wraps them rather than
 reimplementing them: [INPUT_SHAPER.md](INPUT_SHAPER.md), [BELT_TENSION.md](BELT_TENSION.md),
 [PRESSURE_ADVANCE_TUNING.md](PRESSURE_ADVANCE_TUNING.md),
@@ -101,7 +101,7 @@ constexpr std::array<StepRow, kBuiltinCount> kBuiltin{{
 | `bed_mesh` | Bed mesh | Recommended | `HasBedMesh` |
 | `input_shaper` | Input shaper | Recommended | `HasAccelerometer` |
 | `pressure_advance` | Pressure advance | Optional | `HasPaCal` (a printer that measures pressure advance itself) |
-| `belt_compare` | Belt compare | Optional | an accelerometer and `SupportsBeltCompare` |
+| `belt_compare` | Belt balance | Optional | an accelerometer and `SupportsBeltCompare` |
 | `bed_screws` | Bed screws | Optional | `HasScrewsTilt` |
 | `tool_offsets` | Tool offsets | Recommended | `HasToolOffsetCal` |
 | `vertical_artifact` | Vertical artifact compensation | OnRequest | `HasStepperResonanceCal` |

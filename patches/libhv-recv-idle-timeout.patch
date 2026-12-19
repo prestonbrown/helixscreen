@@ -1,9 +1,10 @@
 diff --git a/http/client/HttpClient.cpp b/http/client/HttpClient.cpp
+index dfc7e52..d7c53bd 100644
 --- a/http/client/HttpClient.cpp
 +++ b/http/client/HttpClient.cpp
-@@ -25,6 +25,12 @@ struct http_client_s {
-     int          port;
-     int          https;
+@@ -28,6 +28,12 @@ struct http_client_s {
+     unsigned char https;         // 0/1
+     unsigned char http_version;  // intended HTTP version for the next connect (1 or 2)
      int          timeout; // s
 +    // PATCH NOTE(helixscreen): the longest a sync response may go without a
 +    // byte before it fails (0 = only the request's own timeout). A receive
@@ -14,7 +15,7 @@ diff --git a/http/client/HttpClient.cpp b/http/client/HttpClient.cpp
      http_headers headers;
      // http_proxy
      std::string  http_proxy_host;
-@@ -54,6 +60,8 @@ struct http_client_s {
+@@ -61,6 +67,8 @@ struct http_client_s {
          port = DEFAULT_HTTP_PORT;
          https = 0;
          timeout = DEFAULT_HTTP_TIMEOUT;
@@ -23,7 +24,7 @@ diff --git a/http/client/HttpClient.cpp b/http/client/HttpClient.cpp
          http_proxy_port = DEFAULT_HTTP_PORT;
          https_proxy_port = DEFAULT_HTTP_PORT;
  #ifdef WITH_CURL
-@@ -104,6 +112,16 @@ int http_client_del(http_client_t* cli) {
+@@ -112,6 +120,16 @@ int http_client_del(http_client_t* cli) {
      return 0;
  }
  
@@ -40,7 +41,7 @@ diff --git a/http/client/HttpClient.cpp b/http/client/HttpClient.cpp
  int http_client_set_timeout(http_client_t* cli, int timeout) {
      cli->timeout = timeout;
      return 0;
-@@ -308,6 +326,8 @@ static int http_client_exec(http_client_t* cli, HttpRequest* req, HttpResponse*
+@@ -477,6 +495,8 @@ static int http_client_exec(http_client_t* cli, HttpRequest* req, HttpResponse*
      time_t timeout_ms = req->timeout * 1000;
      time_t start_time = gettick_ms();
      time_t cur_time = start_time, left_time = INFINITE;
@@ -49,7 +50,7 @@ diff --git a/http/client/HttpClient.cpp b/http/client/HttpClient.cpp
  
  #define CHECK_TIMEOUT                                           \
      do {                                                        \
-@@ -378,18 +398,36 @@ send:
+@@ -576,18 +596,36 @@ send:
      if (resp == NULL) return 0;
      cli->parser->InitResponse(resp);
  recv:
@@ -87,7 +88,7 @@ diff --git a/http/client/HttpClient.cpp b/http/client/HttpClient.cpp
              if (cli->parser->IsEof()) {
                  err = 0;
                  goto disconnect;
-@@ -401,6 +439,7 @@ recv:
+@@ -599,6 +637,7 @@ recv:
              }
              goto disconnect;
          }
@@ -96,6 +97,7 @@ diff --git a/http/client/HttpClient.cpp b/http/client/HttpClient.cpp
          if (nparse != nrecv) {
              return ERR_PARSE;
 diff --git a/http/client/HttpClient.h b/http/client/HttpClient.h
+index df33497..571c4a7 100644
 --- a/http/client/HttpClient.h
 +++ b/http/client/HttpClient.h
 @@ -35,6 +35,10 @@ HV_EXPORT const char* http_client_strerror(int errcode);
@@ -109,20 +111,20 @@ diff --git a/http/client/HttpClient.h b/http/client/HttpClient.h
  
  // SSL/TLS
  HV_EXPORT int http_client_set_ssl_ctx(http_client_t* cli, hssl_ctx_t ssl_ctx);
-@@ -105,6 +109,16 @@ public:
-         return http_client_set_timeout(_client, timeout);
+@@ -102,6 +106,16 @@ public:
+         return http_client_set_timeout(client_.get(), timeout);
      }
  
 +    // PATCH NOTE(helixscreen): ms without a byte before a response fails; 0 = off.
 +    int setRecvIdleTimeout(int ms) {
-+        return http_client_set_recv_idle_timeout(_client, ms);
++        return http_client_set_recv_idle_timeout(client_.get(), ms);
 +    }
 +
 +    // PATCH NOTE(helixscreen): how soon a cancel is seen while the server is quiet.
 +    int setRecvSlice(int ms) {
-+        return http_client_set_recv_slice(_client, ms);
++        return http_client_set_recv_slice(client_.get(), ms);
 +    }
 +
      // SSL/TLS
      int setSslCtx(hssl_ctx_t ssl_ctx) {
-         return http_client_set_ssl_ctx(_client, ssl_ctx);
+         return http_client_set_ssl_ctx(client_.get(), ssl_ctx);

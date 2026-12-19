@@ -504,77 +504,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(theme_compute_brightness(theme_manager_get_contrast_color(lv_color_hex(0xECEFF4))) < 128);
 }
 
-// responsive_dimension() — picks the smaller screen axis so portrait layouts
-// adapt to their cramped width instead of their tall height.
-
-namespace {
-// Bufferless display: responsive_dimension() only reads the resolution, never
-// renders, so no draw buffer / flush_cb is needed.
-lv_display_t* make_test_display(int32_t w, int32_t h) {
-    return lv_display_create(w, h);
-}
-} // namespace
-
-TEST_CASE_METHOD(LVGLTestFixture, "responsive_dimension picks the smaller screen axis",
-                 "[theme][breakpoints]") {
-    SECTION("landscape — min is height (unchanged behavior)") {
-        lv_display_t* d = make_test_display(800, 480);
-        REQUIRE(responsive_dimension(d) == 480);
-        lv_display_delete(d);
-
-        d = make_test_display(1024, 600);
-        REQUIRE(responsive_dimension(d) == 600);
-        lv_display_delete(d);
-    }
-
-    SECTION("portrait — min is width (the fix)") {
-        lv_display_t* d = make_test_display(480, 800);
-        REQUIRE(responsive_dimension(d) == 480); // was 800 (ver_res) before
-        lv_display_delete(d);
-
-        d = make_test_display(320, 480);
-        REQUIRE(responsive_dimension(d) == 320);
-        lv_display_delete(d);
-
-        d = make_test_display(272, 480);
-        REQUIRE(responsive_dimension(d) == 272);
-        lv_display_delete(d);
-    }
-
-    SECTION("square — either axis") {
-        lv_display_t* d = make_test_display(480, 480);
-        REQUIRE(responsive_dimension(d) == 480);
-        lv_display_delete(d);
-    }
-
-    SECTION("null display falls back to the default display") {
-        // lv_display_get_default() returns the first display created — here the
-        // fixture's kTestDisplayWidth x kTestDisplayHeight screen — so the
-        // fallback resolves to its smaller axis, not any later-created display.
-        REQUIRE(responsive_dimension(nullptr) == std::min(kTestDisplayWidth, kTestDisplayHeight));
-    }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "responsive_dimension feeds breakpoint selection — portrait no longer overflows",
-                 "[theme][breakpoints]") {
-    // End-to-end: a 480x800 portrait screen used to resolve to _xlarge (via
-    // ver_res=800) and overflow; it now resolves to _medium via the 480 width.
-    lv_display_t* d = make_test_display(480, 800);
-    REQUIRE(std::string(theme_manager_get_breakpoint_suffix(responsive_dimension(d))) == "_medium");
-    lv_display_delete(d);
-
-    // 320x480 portrait resolves to _tiny instead of _medium.
-    d = make_test_display(320, 480);
-    REQUIRE(std::string(theme_manager_get_breakpoint_suffix(responsive_dimension(d))) == "_tiny");
-    lv_display_delete(d);
-
-    // Landscape 800x480 is byte-identical to the old behavior — still _medium.
-    d = make_test_display(800, 480);
-    REQUIRE(std::string(theme_manager_get_breakpoint_suffix(responsive_dimension(d))) == "_medium");
-    lv_display_delete(d);
-}
-
 // theme_manager_get_readable_on: contrast on an accent fill
 
 TEST_CASE("theme_manager_get_readable_on returns white on a dark fill", "[theme]") {
@@ -812,5 +741,69 @@ TEST_CASE("contrast_adjusted_text translucent overload holds 4:1 on the delete-p
         CAPTURE(c.name, lv_color_to_u32(icon) & 0xFFFFFF, lv_color_to_u32(composited) & 0xFFFFFF,
                 wcag::contrast(icon, composited));
         CHECK(wcag::contrast(icon, composited) >= 4.0);
+    }
+}
+
+// responsive_dimension: the cramped axis keys the breakpoint ladder
+
+namespace {
+
+/// A bufferless display of the given size, deleted with the scope.
+class ScopedDisplay {
+  public:
+    ScopedDisplay(int32_t w, int32_t h) : display_(lv_display_create(w, h)) {}
+    ~ScopedDisplay() {
+        if (display_) {
+            lv_display_delete(display_);
+        }
+    }
+    ScopedDisplay(const ScopedDisplay&) = delete;
+    ScopedDisplay& operator=(const ScopedDisplay&) = delete;
+
+    lv_display_t* get() const {
+        return display_;
+    }
+
+  private:
+    lv_display_t* display_;
+};
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLTestFixture, "responsive_dimension picks the smaller screen axis",
+                 "[theme][breakpoints]") {
+    const struct {
+        int32_t w, h, want;
+    } cases[] = {
+        {800, 480, 480}, {1024, 600, 600}, {480, 800, 480},
+        {320, 480, 320}, {272, 480, 272},  {480, 480, 480},
+    };
+    for (const auto& c : cases) {
+        CAPTURE(c.w, c.h);
+        ScopedDisplay display(c.w, c.h);
+        REQUIRE(display.get() != nullptr);
+        CHECK(responsive_dimension(display.get()) == c.want);
+    }
+
+    // No display named: the default one, which is the fixture's own.
+    CHECK(responsive_dimension(nullptr) == std::min(kTestDisplayWidth, kTestDisplayHeight));
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "responsive_dimension feeds breakpoint selection",
+                 "[theme][breakpoints]") {
+    const struct {
+        int32_t w, h;
+        const char* want;
+    } cases[] = {
+        {480, 800, "_medium"},
+        {320, 480, "_tiny"},
+        {800, 480, "_medium"},
+    };
+    for (const auto& c : cases) {
+        CAPTURE(c.w, c.h);
+        ScopedDisplay display(c.w, c.h);
+        REQUIRE(display.get() != nullptr);
+        CHECK(std::string(theme_manager_get_breakpoint_suffix(
+                  responsive_dimension(display.get()))) == c.want);
     }
 }

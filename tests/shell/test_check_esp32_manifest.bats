@@ -13,20 +13,20 @@ setup() {
     ZIP="$TEST_DIR/helixscreen-esp32-ktouch-v0.9.5.zip"
     printf 'PK\003\004dummyzip' > "$ZIP"
     SHA=$(sha256sum "$ZIP" | cut -d' ' -f1)
-    APP="$TEST_DIR/helixscreen-esp32-ktouch-app-v0.9.5.bin"
+    MAIN="$TEST_DIR/helixscreen-esp32-ktouch-main-v0.9.5.bin"
     STORAGE="$TEST_DIR/helixscreen-esp32-ktouch-storage-v0.9.5.bin"
-    printf 'app image' > "$APP"
+    printf 'main image' > "$MAIN"
     printf 'storage image!' > "$STORAGE"
 }
 
-# The esp32-ktouch entry for the zip, its app and its storage image, all as built.
+# The esp32-ktouch entry for the zip, its main and its storage image, all as built.
 entry() {
-    local app_sha storage_sha
-    app_sha=$(sha256sum "$APP" | cut -d' ' -f1)
+    local main_sha storage_sha
+    main_sha=$(sha256sum "$MAIN" | cut -d' ' -f1)
     storage_sha=$(sha256sum "$STORAGE" | cut -d' ' -f1)
     printf ',"esp32-ktouch":{"url":"https://h/p/helixscreen-esp32-ktouch-v0.9.5.zip","sha256":"%s",' "$SHA"
-    printf '"app":{"url":"https://h/p/%s","sha256":"%s","size":%s},' \
-        "$(basename "$APP")" "$app_sha" "$(wc -c < "$APP" | tr -d ' ')"
+    printf '"main":{"url":"https://h/p/%s","sha256":"%s","size":%s},' \
+        "$(basename "$MAIN")" "$main_sha" "$(wc -c < "$MAIN" | tr -d ' ')"
     printf '"storage":{"url":"https://h/p/%s","sha256":"%s","size":%s}}' \
         "$(basename "$STORAGE")" "$storage_sha" "$(wc -c < "$STORAGE" | tr -d ' ')"
 }
@@ -50,7 +50,7 @@ manifest() {
     [ "$status" -eq 0 ] || fail "$output"
 }
 
-@test "a zip whose app or storage image was not built fails" {
+@test "a zip whose main or storage image was not built fails" {
     manifest "$(entry)"
     rm "$STORAGE"
     run bash "$SCRIPT" "$TEST_DIR/m.json" "$TEST_DIR"
@@ -58,19 +58,19 @@ manifest() {
     [[ "$output" == *"built no helixscreen-esp32-ktouch-storage-v0.9.5.bin"* ]] || fail "$output"
 }
 
-@test "an app or storage entry that does not match its image fails" {
+@test "a main or storage entry that does not match its image fails" {
     manifest "$(entry)"
-    printf 'another app image' > "$APP"
+    printf 'another main image' > "$MAIN"
     run bash "$SCRIPT" "$TEST_DIR/m.json" "$TEST_DIR"
     [ "$status" -ne 0 ]
-    [[ "$output" == *"esp32-ktouch.app does not match"* ]] || fail "$output"
+    [[ "$output" == *"esp32-ktouch.main does not match"* ]] || fail "$output"
 }
 
-@test "a manifest without the app and storage entries fails" {
+@test "a manifest without the main and storage entries fails" {
     manifest ",\"esp32-ktouch\":{\"url\":\"https://h/p/helixscreen-esp32-ktouch-v0.9.5.zip\",\"sha256\":\"$SHA\"}"
     run bash "$SCRIPT" "$TEST_DIR/m.json" "$TEST_DIR"
     [ "$status" -ne 0 ]
-    [[ "$output" == *"no esp32-ktouch.app entry"* ]] || fail "$output"
+    [[ "$output" == *"no esp32-ktouch.main entry"* ]] || fail "$output"
     [[ "$output" == *"no esp32-ktouch.storage entry"* ]] || fail "$output"
 }
 
@@ -108,4 +108,18 @@ manifest() {
     run bash "$SCRIPT" "$TEST_DIR/m.json" "$TEST_DIR"
     [ "$status" -ne 0 ]
     [[ "$output" == *"built no matching zip"* ]]
+}
+
+@test "a manifest longer than the recovery app reads fails" {
+    local notes
+    notes=$(head -c 34000 /dev/zero | tr '\0' 'x')
+    printf '{"notes":"%s","assets":{%s}}' "$notes" "$(entry | cut -c2-)" > "$TEST_DIR/m.json"
+    run bash "$SCRIPT" "$TEST_DIR/m.json" "$TEST_DIR"
+    [ "$status" -ne 0 ] || fail "passed a manifest the recovery app cannot read"
+    [[ "$output" == *"reads at most 32768"* ]] || fail "$output"
+
+    notes=$(head -c 31000 /dev/zero | tr '\0' 'x')
+    printf '{"notes":"%s","assets":{%s}}' "$notes" "$(entry | cut -c2-)" > "$TEST_DIR/m.json"
+    run bash "$SCRIPT" "$TEST_DIR/m.json" "$TEST_DIR"
+    [ "$status" -eq 0 ] || fail "$output"
 }

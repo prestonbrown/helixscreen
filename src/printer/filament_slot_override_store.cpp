@@ -690,9 +690,7 @@ void FilamentSlotOverrideStore::clear_async(int slot_index, SaveCallback cb) {
         });
 }
 
-// =============================================================================
 // Seated-lane persistence
-// =============================================================================
 
 void FilamentSlotOverrideStore::save_key_async(const std::string& key, nlohmann::json value,
                                                SaveCallback cb) {
@@ -853,9 +851,7 @@ std::optional<int> FilamentSlotOverrideStore::load_seated_slot_blocking() {
     return idx;
 }
 
-// =============================================================================
 // Shared firmware -> lane_data mirror helper
-// =============================================================================
 
 bool mirror_firmware_to_lane_data(FilamentSlotOverrideStore* store,
                                   std::unordered_map<int, FilamentSlotOverride>& overrides,
@@ -957,9 +953,7 @@ bool mirror_firmware_to_lane_data(FilamentSlotOverrideStore* store,
     return true;
 }
 
-// =============================================================================
 // SlotFingerprintTracker
-// =============================================================================
 
 FingerprintEvent SlotFingerprintTracker::observe(int slot_index, const std::string& observed,
                                                  std::string* previous) {

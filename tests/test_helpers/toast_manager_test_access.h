@@ -61,6 +61,13 @@ class ToastManagerTestAccess {
     static void clear(ToastManager& tm) {
         tm.active_.clear();
     }
+    /// Build (or resize and re-anchor) the stack container for the default display.
+    static void ensure_stack_container(ToastManager& tm) {
+        tm.ensure_stack_container();
+    }
+    static lv_obj_t* stack(const ToastManager& tm) {
+        return tm.toast_stack_.get();
+    }
 };
 
 inline void ToastManagerTestAccess::inject_closeable(ToastManager& tm, lv_obj_t* widget,

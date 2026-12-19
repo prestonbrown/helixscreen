@@ -18,7 +18,7 @@ bool contains(const std::vector<std::string>& v, const std::string& s) {
     return std::find(v.begin(), v.end(), s) != v.end();
 }
 
-// --- is_candidate predicates: applied by Tier 1a/1b only (NOT Tier 0) ---
+// is_candidate predicates: applied by Tier 1a/1b only (NOT Tier 0)
 // These gate heuristic/canonical picks so a fallback guess can't pick a wrong-category object
 // (e.g. guess_part_cooling_fan() falling back to fans_[0] which is a controller_fan).
 
@@ -62,7 +62,7 @@ bool is_hotend_heater_candidate(const std::string& o) {
     return o.rfind("extruder", 0) == 0 || o.find("hotend") != std::string::npos || o == "e0";
 }
 
-// --- guess adapters: reuse the single heuristic implementation in PrinterHardware ---
+// guess adapters: reuse the single heuristic implementation in PrinterHardware
 std::string guess_part_fan(const std::vector<std::string>& fans) {
     return PrinterHardware({}, {}, fans, {}).guess_part_cooling_fan();
 }

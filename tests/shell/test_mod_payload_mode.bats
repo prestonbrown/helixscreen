@@ -419,19 +419,19 @@ moonraker_reads() {
     kill_process_by_name() { return 1; }
     export -f kill_process_by_name
 
-    find "$MOD_ROOT" | sort > "$BATS_TEST_TMPDIR/modtree.before"
+    find "$MOD_ROOT" | LC_ALL=C sort > "$BATS_TEST_TMPDIR/modtree.before"
 
     run uninstall "ad5x"
     [ "$status" -eq 0 ]
 
-    find "$MOD_ROOT" | sort > "$BATS_TEST_TMPDIR/modtree.after"
+    find "$MOD_ROOT" | LC_ALL=C sort > "$BATS_TEST_TMPDIR/modtree.after"
 
     # The mod's tree is untouched in full - the payload root sits BESIDE it,
     # so an uninstall must leave the tree byte-identical, nothing added or
     # removed.
-    [ -z "$(comm -13 "$BATS_TEST_TMPDIR/modtree.before" "$BATS_TEST_TMPDIR/modtree.after")" ] \
+    [ -z "$(LC_ALL=C comm -13 "$BATS_TEST_TMPDIR/modtree.before" "$BATS_TEST_TMPDIR/modtree.after")" ] \
         || fail "uninstall left new files under the mod tree"
-    [ -z "$(comm -23 "$BATS_TEST_TMPDIR/modtree.before" "$BATS_TEST_TMPDIR/modtree.after")" ] \
+    [ -z "$(LC_ALL=C comm -23 "$BATS_TEST_TMPDIR/modtree.before" "$BATS_TEST_TMPDIR/modtree.after")" ] \
         || fail "uninstall removed paths under the mod tree"
 
     # The payload subtree itself is gone, root and all.

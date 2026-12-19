@@ -135,9 +135,7 @@ void helix::gcode_viewer::remove_loading_ui(gcode_viewer_state_t* st) {
     }
 }
 
-// ==============================================
 // Event Callbacks
-// ==============================================
 
 /**
  * @brief Main draw callback - renders G-code using custom renderer
@@ -873,9 +871,7 @@ static void gcode_viewer_delete_cb(lv_event_t* e) {
     }
 }
 
-// ==============================================
 // Public API Implementation
-// ==============================================
 
 lv_obj_t* helix::ui::gcode_viewer_create(lv_obj_t* parent) {
     lv_obj_t* obj = lv_obj_create(parent);
@@ -1094,9 +1090,7 @@ bool helix::ui::gcode_viewer_has_content(lv_obj_t* obj) {
     return st && st->viewer_state == GcodeViewerState::Loaded;
 }
 
-// ==============================================
 // LVGL XML Component Registration
-// ==============================================
 
 /**
  * @brief XML create handler for gcode_viewer widget
@@ -1191,7 +1185,7 @@ void helix::ui::gcode_viewer_register(void) {
                   "<gcode_viewer> widget");
 }
 
-// ---- C API stubs ----
+// C API stubs
 
 lv_obj_t* helix::ui::gcode_viewer_create(lv_obj_t* parent) {
     return parent ? lv_obj_create(parent) : nullptr;
@@ -1266,7 +1260,7 @@ int helix::ui::gcode_viewer_get_layer_count(lv_obj_t*) {
     return 0;
 }
 
-// ---- C++ API stubs ----
+// C++ API stubs
 
 void helix::ui::gcode_viewer_set_tool_colors(lv_obj_t*, const std::vector<uint32_t>&) {}
 

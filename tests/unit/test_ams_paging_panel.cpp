@@ -978,6 +978,18 @@ TEST_CASE_METHOD(PagingFixture, "Unit view: subjects that fire in one tick sync 
         CHECK(fleet->info_reads == reads + 1);
     }
 
+    SECTION("a lane the unit moves on its own redraws the path") {
+        bump(ams.get_path_lane_motion_subject());
+        settle();
+        CHECK(AmsPanelTestAccess::pages_refreshes(panel()) == base + 1);
+    }
+
+    SECTION("a bowden move's progress redraws the path") {
+        bump(ams.get_path_bowden_progress_subject());
+        settle();
+        CHECK(AmsPanelTestAccess::pages_refreshes(panel()) == base + 1);
+    }
+
     SECTION("a later tick syncs again") {
         bump(ams.get_slots_version_subject());
         settle();

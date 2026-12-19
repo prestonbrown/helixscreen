@@ -61,6 +61,12 @@ export BATS_TEST_TMPDIR
 # test that needs a session id sets it on the command.
 unset HELIX_SESSION_ID CLAUDE_CODE_SESSION_ID
 
+# setup-worktree.sh links each fixture worktree's build/ into $HELIX_BUILD_ROOT
+# by worktree name. Inherited from a developer's shell, every fixture would write
+# into the real build drive, and two fixtures sharing a name would refuse each
+# other's target. A test that needs it sets it on the command.
+unset HELIX_BUILD_ROOT
+
 # Where the installer writes systemd drop-ins. A test run as root (the CI and
 # zeus containers) would otherwise write into the real /etc/systemd/system.
 export HELIX_SYSTEMD_UNIT_DIR="$BATS_TEST_TMPDIR/etc/systemd/system"
@@ -296,6 +302,17 @@ MOCK
 )"
     mock_command_script "curl" "$body"
     mock_fake_clock
+}
+
+# Copy installer module <src> to <dst> with the absolute paths a device layout
+# hardcodes (/usr/data/, /etc/init.d/, /opt/, /home/) redirected into $MOCK_ROOT,
+# so the real functions run against a fake root.
+redirect_into_mock_root() { # <src> <dst>
+    sed -e "s|/usr/data/|$MOCK_ROOT/usr/data/|g" \
+        -e "s|/etc/init.d/|$MOCK_ROOT/etc/init.d/|g" \
+        -e "s|/opt/|$MOCK_ROOT/opt/|g" \
+        -e "s|/home/|$MOCK_ROOT/home/|g" \
+        "$1" > "$2"
 }
 
 # Create temp directory structure mimicking a Pi system

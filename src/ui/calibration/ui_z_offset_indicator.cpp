@@ -508,7 +508,7 @@ static void indicator_draw_cb(lv_event_t* e) {
     int32_t label_pad = 4;
     int32_t scale_x = coords.x1 + max_label_w + label_pad + tick_half_w + label_pad;
 
-    // --- Vertical scale line ---
+    // Vertical scale line
     lv_draw_line_dsc_t line_dsc;
     lv_draw_line_dsc_init(&line_dsc);
     line_dsc.color = muted_color;
@@ -521,7 +521,7 @@ static void indicator_draw_cb(lv_event_t* e) {
     line_dsc.p2.y = scale_bottom;
     lv_draw_line(layer, &line_dsc);
 
-    // --- Tick marks and labels ---
+    // Tick marks and labels
     // (tick_half_w already computed above for scale_x positioning)
     for (int tick_val = -scale.range_microns; tick_val <= scale.range_microns;
          tick_val += scale.tick_step) {
@@ -551,7 +551,7 @@ static void indicator_draw_cb(lv_event_t* e) {
         lv_draw_label(layer, &lbl_dsc, &lbl_area);
     }
 
-    // --- Position marker on scale ---
+    // Position marker on scale
     int32_t marker_y = microns_to_y(current_microns, scale.range_microns, scale_top, scale_bottom);
 
     // Triangular marker pointing right
@@ -568,7 +568,7 @@ static void indicator_draw_cb(lv_event_t* e) {
     tri_dsc.p[2].y = marker_y + tri_size;
     lv_draw_triangle(layer, &tri_dsc);
 
-    // --- The configured head, fitted to the space right of the scale ---
+    // The configured head, fitted to the space right of the scale
     const lv_area_t head_box{scale_x + tick_half_w + label_pad, scale_top, coords.x1 + w - 1,
                              scale_bottom};
     const auto fit = helix::ui::fit_toolhead(
@@ -578,7 +578,7 @@ static void indicator_draw_cb(lv_event_t* e) {
     const int32_t nozzle_scale = fit.scale;
     helix::ui::draw_toolhead(layer, nozzle_cx, nozzle_y, data->color_text, nozzle_scale);
 
-    // --- Direction arrow flash (shaft + V-head, drawn from base to tip) ---
+    // Direction arrow flash (shaft + V-head, drawn from base to tip)
     if (data->arrow_opacity > 0 && data->arrow_progress > 0) {
         int32_t arrow_x = nozzle_cx + nozzle_scale * 4;
         int32_t arrow_len = LV_MAX(14, h / 6);

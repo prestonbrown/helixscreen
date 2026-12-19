@@ -102,6 +102,7 @@ src/core/static_panel_registry.cpp
 src/core/static_subject_registry.cpp
 src/core/subject.cpp
 src/application/subject_initializer.cpp
+src/application/spool_tag_service.cpp
 src/core/color_utils.cpp
 src/printer/device_display_name.cpp
 src/core/format_utils.cpp
@@ -173,8 +174,12 @@ src/printer/ams_backend.cpp
 src/printer/ams_backend_registry.cpp
 src/printer/ams_backend_ace.cpp
 src/printer/ams_backend_ad5x_ifs.cpp
+src/printer/firmware_activity.cpp
 src/printer/firmware_lane_writer.cpp
 src/printer/ad5x_status_parse.cpp
+src/printer/spool_tag_providers.cpp
+src/printer/spool_tag_controller.cpp
+src/printer/native_objects.cpp
 src/printer/zmod_direct_feed.cpp
 src/printer/ams_backend_afc.cpp
 src/printer/ams_backend_afc_config_files.cpp
@@ -445,6 +450,7 @@ src/settings/safety_settings_manager.cpp
 src/settings/settings_manager.cpp
 src/content/unit_colors.cpp
 src/update/release_signature.cpp
+src/update/request_note.cpp  # reports an update the recovery app gave back (ota_update_esp.cpp)
 src/update/ota_update.cpp  # the over-the-air update's manifest and image checks (ota_update_esp.cpp)
 src/core/sha256_util.cpp
 src/core/random_bytes.cpp  # the lock PIN salt
@@ -730,6 +736,8 @@ src/ui/filament/ui_filament_path_plan.cpp
 src/ui/filament/ui_filament_path_topology.cpp
 src/ui/filament/ui_filament_runout_handler.cpp
 src/ui/filament/ui_filament_slot_picker.cpp
+src/ui/filament/ui_spool_tag_pick_modal.cpp
+src/ui/filament/ui_spool_tag_prompt.cpp
 src/core/gcode_filename.cpp
 src/core/gcode_params.cpp
 src/settings/display_format.cpp
@@ -745,6 +753,8 @@ src/ui/filament/ui_humidity_drop.cpp
 src/ui/components/ui_icon.cpp
 src/ui/components/ui_icon_picker.cpp
 src/ui/components/ui_info_qr_modal.cpp
+src/ui/modals/ui_wifi_setup_hint.cpp
+src/network/wifi_setup_qr.cpp
 src/ui/print/ui_job_queue_modal.cpp
 src/ui/controls/ui_jog_pad.cpp
 src/ui/ui_key_nav.cpp

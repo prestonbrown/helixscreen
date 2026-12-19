@@ -472,10 +472,9 @@ void EmergencyStopOverlay::handle_click() {
     if (!require_confirmation_) {
         execute_emergency_stop();
     } else if (confirmation_dialog_) {
-        // Its own confirmation is the one modal that leaves the navbar E-Stop
-        // in front of its backdrop (show_confirmation_dialog), so the button
-        // can be pressed again while the dialog is up. Pressing it twice means it.
-        spdlog::info("[EmergencyStop] Second press while confirming - stopping");
+        // The navbar button stays above modal backdrops, so it can be pressed
+        // again while its own confirmation is up: that second press confirms.
+        spdlog::info("[EmergencyStop] Second press while confirming - executing E-Stop");
         confirm_emergency_stop();
     } else {
         show_confirmation_dialog();
@@ -570,10 +569,9 @@ void EmergencyStopOverlay::show_confirmation_dialog() {
 
     spdlog::debug("[EmergencyStop] Showing confirmation dialog");
 
-    // Create dialog via Modal system (handles backdrop, z-order, animations).
-    // A ComponentModal never reports a backdrop tap or ESC back here, so the
-    // handle clears itself when the dialog is freed; a handle left set would
-    // read as "already visible" and swallow every later press.
+    // confirmation_dialog_ is a WidgetRef: it clears itself when the dialog object is
+    // freed, so a backdrop tap or ESC that closes the modal never leaves a stale
+    // handle that makes every later press read as "already visible".
     confirmation_dialog_ = helix::ui::ComponentModal::show_owned("estop_confirmation_dialog");
 
     if (!confirmation_dialog_) {
@@ -608,8 +606,8 @@ void EmergencyStopOverlay::show_recovery_dialog() {
     spdlog::info("[KlipperRecovery] Creating recovery dialog (reason: {})",
                  recovery_reason_str(recovery_reason_));
 
-    // Use Modal system — backdrop is created programmatically. Cleared when freed,
-    // like confirmation_dialog_, so a manual dismiss never blocks the next one.
+    // A WidgetRef, like the confirmation dialog: dismissing the modal by hand
+    // must not block the next recovery dialog.
     recovery_dialog_ = helix::ui::ComponentModal::show_owned("klipper_recovery_dialog");
     spdlog::debug("[KlipperRecovery] Dialog created, recovery_dialog_={}",
                   static_cast<void*>(recovery_dialog_.get()));
@@ -1214,10 +1212,9 @@ void EmergencyStopOverlay::emergency_stop_clicked(lv_event_t* e) {
     EmergencyStopOverlay::instance().handle_click();
 }
 
-// The lock screen sits on lv_layer_top, above any modal, so a confirmation
-// dialog would open hidden behind it. Holding the button for kLockEstopHoldMs
-// is the confirmation; LVGL sends PRESSING on every input read while the
-// finger stays down, so the fill advances without a timer of its own.
+// The lock screen's E-Stop sits on lv_layer_top, above every modal, so a
+// confirmation dialog would open hidden behind it. Holding the button is the
+// confirmation there.
 void EmergencyStopOverlay::lock_screen_estop_pressed(lv_event_t* e) {
     LV_UNUSED(e);
     EmergencyStopOverlay::instance().begin_lock_hold();

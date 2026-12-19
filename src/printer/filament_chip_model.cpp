@@ -79,7 +79,8 @@ std::string chip_slot_label(const AvailableSlot& slot,
     if (slot.is_external_spool()) {
         return {};
     }
-    const std::string number = helix::ui::lane_number_text(slot.local_slot_index);
+    const std::string number =
+        helix::ui::active_tool_lane_number_text(slot.noun, slot.local_slot_index);
     const int unit = chip_unit_number(slot, all_slots);
     if (unit <= 0) {
         return number;
@@ -93,17 +94,18 @@ std::string slot_row_label(const AvailableSlot& slot, const std::vector<Availabl
     }
     const int unit = chip_unit_number(slot, all_slots);
     if (unit <= 0) {
-        return helix::ui::lane_label(slot.noun, slot.local_slot_index);
+        return helix::ui::active_tool_lane_label(slot.noun, slot.local_slot_index);
     }
     const bool one_backend =
         std::all_of(all_slots.begin(), all_slots.end(), [&slot](const AvailableSlot& s) {
             return s.backend_index == slot.backend_index;
         });
     if (one_backend && !slot.unit_display_name.empty()) {
-        return helix::ui::lane_label(slot.noun, slot.unit_display_name, slot.local_slot_index);
+        return helix::ui::active_tool_lane_label(slot.noun, slot.unit_display_name,
+                                                 slot.local_slot_index);
     }
-    return helix::ui::unit_scoped_label(std::to_string(unit),
-                                        helix::ui::lane_label(slot.noun, slot.local_slot_index));
+    return helix::ui::unit_scoped_label(
+        std::to_string(unit), helix::ui::active_tool_lane_label(slot.noun, slot.local_slot_index));
 }
 
 std::vector<RankedSlot> rank_slots_for_tool(const GcodeToolInfo& tool,

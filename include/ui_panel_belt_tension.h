@@ -129,7 +129,7 @@ class BeltTensionPanel : public OverlayBase {
     ~BeltTensionPanel() override;
 
     //
-    // === OverlayBase Interface ===
+    // OverlayBase Interface
     //
 
     void init_subjects() override;
@@ -158,7 +158,7 @@ class BeltTensionPanel : public OverlayBase {
     void on_ui_destroyed() override;
 
     //
-    // === Public API ===
+    // Public API
     //
 
     using OverlayBase::show;
@@ -175,7 +175,7 @@ class BeltTensionPanel : public OverlayBase {
     void set_memory_for_test(const helix::MemoryInfo& mem);
 
     //
-    // === Event Handlers (public for XML callbacks) ===
+    // Event Handlers (public for XML callbacks)
     //
 
     void handle_start_clicked();
@@ -254,7 +254,7 @@ class BeltTensionPanel : public OverlayBase {
     void on_error(const std::string& message);
 
     //
-    // === Run orchestration ===
+    // Run orchestration
     //
 
     /// Queue paths for measurement. `clear_previous` drops both paths' ghost
@@ -308,7 +308,7 @@ class BeltTensionPanel : public OverlayBase {
     [[nodiscard]] bool measuring() const;
 
     //
-    // === Tuning loop ===
+    // Tuning loop
     //
 
     /// Sweep both paths over the session's sweep_window(), twice for a
@@ -345,7 +345,7 @@ class BeltTensionPanel : public OverlayBase {
     [[nodiscard]] int tune_round_pairs() const;
 
     //
-    // === Subject refresh ===
+    // Subject refresh
     //
 
     /// bt_slot_*_note from the runs, in header-slot order: "sweeping" for the running path, "done"
@@ -374,7 +374,7 @@ class BeltTensionPanel : public OverlayBase {
     void start_elapsed_timer();
 
     //
-    // === Gate ===
+    // Gate
     //
 
     /// The single place the gate is computed. Nothing else may decide whether
@@ -404,7 +404,7 @@ class BeltTensionPanel : public OverlayBase {
     void start_hardware_detection();
 
     //
-    // === Chart ===
+    // Chart
     //
 
     /// Series color for a path: primary for A, warning for B. One helper so a

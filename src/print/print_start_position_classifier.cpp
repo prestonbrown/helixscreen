@@ -108,7 +108,7 @@ void PrintStartPositionClassifier::reclassify() {
 
     const uint64_t now = samples_.back().t;
 
-    // --- RASTER: three time-consecutive samples marching the same direction
+    // RASTER: three time-consecutive samples marching the same direction
     // in X along a row of near-constant Y, all inside the mesh area.
     for (size_t i = 0; i + 2 < samples_.size(); ++i) {
         const Sample& a = samples_[i];
@@ -136,7 +136,7 @@ void PrintStartPositionClassifier::reclassify() {
         return;
     }
 
-    // --- WIPE: every sample in the recent slice sits beyond mesh_max at the
+    // WIPE: every sample in the recent slice sits beyond mesh_max at the
     // bed rear (the K1-class wipe strip). Current position outranks stale
     // evidence from earlier activities, so this is checked before corner and
     // centre.
@@ -158,7 +158,7 @@ void PrintStartPositionClassifier::reclassify() {
         }
     }
 
-    // --- CORNER: touches at enough DISTINCT mesh corners to be a validation
+    // CORNER: touches at enough DISTINCT mesh corners to be a validation
     // tour. A calibration sweep's first/last rows brush two corners at most.
     {
         bool seen[4] = {false, false, false, false};
@@ -176,7 +176,7 @@ void PrintStartPositionClassifier::reclassify() {
         }
     }
 
-    // --- CENTER: several samples near the mesh centre with a Z descent
+    // CENTER: several samples near the mesh centre with a Z descent
     // among them (ACCURATE_G28-style probing hovers and dips).
     {
         const float cx = (x_min_ + x_max_) / 2.0f;

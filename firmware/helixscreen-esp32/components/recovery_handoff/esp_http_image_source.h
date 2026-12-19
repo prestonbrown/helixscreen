@@ -45,6 +45,7 @@ class EspHttpSource final : public helix::ota::ImageSource {
         }
         const int64_t length = esp_http_client_fetch_headers(client_);
         const int status = esp_http_client_get_status_code(client_);
+        status_ = status;
         if (status != 200) {
             error = "HTTP " + std::to_string(status);
             return false;
@@ -73,8 +74,14 @@ class EspHttpSource final : public helix::ota::ImageSource {
         }
     }
 
+    /// The response's HTTP status, or 0 when no response came.
+    int status() const {
+        return status_;
+    }
+
   private:
     esp_http_client_handle_t client_ = nullptr;
+    int status_ = 0;
 };
 
 } // namespace helix::esp

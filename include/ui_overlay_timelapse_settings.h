@@ -92,7 +92,7 @@ class TimelapseSettingsOverlay : public OverlayBase {
     void update_mode_info(int mode_index);
 
     //
-    // === Injected Dependencies ===
+    // Injected Dependencies
     //
 
     helix::IMoonrakerAPI* api_;

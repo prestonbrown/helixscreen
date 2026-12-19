@@ -227,31 +227,18 @@ class CapabilityOverrides {
     }
 
     /**
-     * @brief Check if the printer is running Kalico firmware
-     *
-     * Delegates to the bound PrinterDiscovery's is_kalico() flag,
-     * which is set during the discovery sequence when Kalico-specific
-     * objects are detected.
-     */
-    [[nodiscard]] bool is_kalico() const;
-
-    /**
      * @brief Whether the firmware accepts the HEATER_INTERRUPT gcode command
      *
-     * Today only Kalico registers it; this is the one place that mapping lives.
+     * The .cpp maps the firmware to it; this is the one place that mapping lives.
      */
-    [[nodiscard]] bool supports_heater_interrupt() const {
-        return is_kalico();
-    }
+    [[nodiscard]] bool supports_heater_interrupt() const;
 
     /**
      * @brief Whether the firmware offers MPC heater control and the control-type query
      *
-     * Today only Kalico does; this is the one place that mapping lives.
+     * The .cpp maps the firmware to it; this is the one place that mapping lives.
      */
-    [[nodiscard]] bool supports_mpc_calibration() const {
-        return is_kalico();
-    }
+    [[nodiscard]] bool supports_mpc_calibration() const;
 
     /**
      * @brief Save current overrides to settings.json

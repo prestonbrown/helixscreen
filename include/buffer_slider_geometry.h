@@ -19,8 +19,8 @@ struct BufferBox {
     int h = 0;
 };
 
-/// Pixel layout of the upright buffer slider in a box width x height. Loose is
-/// up and tight is down, as filament flows top to bottom on the path canvas.
+/// Pixel layout of the upright buffer slider in a box width x height. Expanded
+/// is up and compressed is down (buffer_display_position()).
 /// Vertical metrics depend on the height alone, horizontal ones on the width
 /// alone. A zero width or height lays out nothing.
 struct BufferSliderGeometry {
@@ -28,8 +28,8 @@ struct BufferSliderGeometry {
     int strand_w = 0;
     BufferBox housing; ///< Full width; the strand runs out past both ends
     int housing_radius = 0;
-    BufferBox danger_top;    ///< Loose end stop: block centres past +kBufferEndStopPct
-    BufferBox danger_bottom; ///< Tight end stop: block centres past -kBufferEndStopPct
+    BufferBox danger_top;    ///< Expanded end stop: block centres past -kBufferEndStopPct of bias
+    BufferBox danger_bottom; ///< Compressed end stop: block centres past +kBufferEndStopPct of bias
     /// Dashed window: the block lies inside it while under kBufferTargetWindowPct.
     BufferBox target;
     BufferBox block;
@@ -64,14 +64,14 @@ BufferFillGeometry buffer_fill_geometry(int value_pct, int target_pct, int width
 /// 0 at the bottom row.
 int buffer_fill_trace_y(int pct, int height);
 
-/// Centre y of the block for @p bias (-1 tight .. +1 loose, clamped; NaN reads
-/// as 0) in a slider @p height tall.
+/// Centre y of the block for @p bias (-1 expanded .. +1 compressed, drawn expanded
+/// up; clamped; NaN reads as 0) in a slider @p height tall.
 int buffer_slider_y(float bias, int height);
 
 BufferSliderGeometry buffer_slider_geometry(float bias, int width, int height);
 
-/// y of @p bias (clamped, NaN reads as 0) in a trace @p height tall: +1 at the
-/// top row, -1 at the bottom row.
+/// y of @p bias (clamped, NaN reads as 0) in a trace @p height tall: -1 (expanded)
+/// at the top row, +1 (compressed) at the bottom row.
 int buffer_trace_y(float bias, int height);
 
 struct BufferTraceXY {

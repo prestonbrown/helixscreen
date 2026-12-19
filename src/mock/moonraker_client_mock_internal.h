@@ -29,9 +29,7 @@
 
 namespace mock_internal {
 
-// ============================================================================
 // Mock Printer Configuration Constants
-// ============================================================================
 
 // Probe margins - typical probes can't reach bed edges
 constexpr double kMockProbeMargin = 15.0;
@@ -209,6 +207,9 @@ void register_print_handlers(std::unordered_map<std::string, MethodHandler>& reg
  * @param registry Map to register handlers into
  */
 void register_object_handlers(std::unordered_map<std::string, MethodHandler>& registry);
+
+/// printer.lanetag_klipper.* (HELIX_MOCK_LANETAG); "Method not found" while it is off.
+void register_lanetag_handlers(std::unordered_map<std::string, MethodHandler>& registry);
 
 /**
  * @brief Register history method handlers

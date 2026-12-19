@@ -17,6 +17,7 @@
 #include "core/update_queue.h"
 #include "enclosure_top.h"
 #include "fan_tachometers.h"
+#include "firmware_activity.h"
 #include "firmware_fault_codes.h"
 #include "helix_version.h"
 #include "host_identity.h"
@@ -60,7 +61,9 @@
 #include "sensor_manager.h"
 #include "sensor_state.h"
 #include "signal_macro_names.h"
+#include "spool_tag_providers.h"
 #include "standalone_dryer_providers.h"
+#include "stepper_resonance_calibration.h"
 #include "system/platform_tls.h"
 #include "tool_offsets.h"
 #include "toolchanger_addon.h"
@@ -1660,6 +1663,8 @@ const SubscriptionContributor kSubscriptionContributors[] = {
      }},
     // Tool-changer add-ons (dock sensors, feeder).
     {"toolchanger_addon", &helix::toolchanger_addon::required_status_objects},
+    // Motor compensation's saved switch and whether a calibration backs it.
+    {"motor_compensation", &helix::stepper_resonance_cal::required_status_objects},
 };
 
 } // namespace
@@ -1717,11 +1722,11 @@ json MoonrakerDiscoverySequence::build_subscription_objects(const PrinterDiscove
     // temperature kind because Moonraker omits it for sensors that do not report
     // it. An extruder (hw::extruder_status_fields()) also carries pressure
     // advance and its model, which the tuning screens read back as the truth of
-    // what is in effect, and the fitted nozzle's
-    // diameter and flow type, which the fit check prefers to the config's where
-    // the firmware reports them (a field an object lacks comes back null or not
-    // at all). Probes are subscribed below through the sensor managers, whose
-    // fields vary per probe type.
+    // what is in effect, and the nozzle fitted to it (nozzle_diameter,
+    // nozzle_volume_type): the fit check prefers those to the config's, which
+    // keeps one value whatever is fitted. A firmware that has no such field
+    // answers null or leaves it out. Probe objects are subscribed further
+    // down by the sensor managers, since each probe type reports its own fields.
     for (const auto& [name, kind] : hw.object_kinds()) {
         const auto fields = kind == helix::hw::ObjectKind::Heater && is_extruder_name(name)
                                 ? helix::hw::extruder_status_fields()
@@ -1800,12 +1805,18 @@ json MoonrakerDiscoverySequence::build_subscription_objects(const PrinterDiscove
     // See include/enclosure_top.h and include/chamber_air_modes.h.
     subscription_objects = helix::merge_subscription_objects(
         subscription_objects, helix::enclosure_top::required_status_objects(hw));
+    // What the firmware says the printer is busy with (include/firmware_activity.h).
+    subscription_objects = helix::merge_subscription_objects(
+        subscription_objects, helix::firmware_activity::required_status_objects(hw));
     subscription_objects = helix::merge_subscription_objects(
         subscription_objects, helix::chamber_air::required_status_objects(hw));
 
     // Standalone dryers read natively (their field lists, not whole objects).
     subscription_objects = helix::merge_subscription_objects(
         subscription_objects, helix::standalone_dryer::required_status_objects(hw));
+    // A spool tag source's whole object.
+    subscription_objects = helix::merge_subscription_objects(
+        subscription_objects, helix::spool_tags::required_status_objects(hw));
 
     // Power-loss recovery and the structured pause cause: each module owns
     // which fields its firmwares need, including fields on the core objects

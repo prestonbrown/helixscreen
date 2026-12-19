@@ -307,6 +307,7 @@ translations:
   A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the clearest reading.: 'Ровный гул на {:.0f} Гц совпадает с тоном ремней (вентилятор?). Выключите вентиляторы для более чистого результата.'
   ? A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen.
   : 'Система, подающая несколько филаментов на печатающую головку, отображается с числом слотов. Слотами можно управлять на экране системы филамента.'
+  'A tag read opens the lane picker on this screen. Off: another screen or the web page picks.': 'Прочитанная метка открывает выбор канала на этом экране. Выкл.: выбирает другой экран или веб-страница.'
   ? A target of {1} °C was asked for, outside this heater's allowed range of {2} to {3} °C. Slicer start G-code for a hotter filament usually asks for it.
   : Запрошена температура {1} °C вне допустимого диапазона этого нагревателя от {2} до {3} °C. Обычно её запрашивает стартовый G-code слайсера для более горячего филамента.
   A temperature reading went outside its valid range.: 'Показание температуры вышло за допустимый диапазон.'
@@ -430,6 +431,7 @@ translations:
   Adjust the dock position again and rerun the check.: 'Снова настройте положение дока и повторите проверку.'
   Adjust the other belt: "Другой ремень"
   Adjust the tensioners until both belts match.: "Отрегулируйте натяжители, чтобы ремни совпали."
+  Adjusting bed screws: 'Регулировка винтов стола'
   Adjustments stay active until restart. Save after print completes.: Настройки активны до перезагрузки. Сохраните после завершения печати.
   Adjusts individual characteristics of your heaters for optimal control: Настраивает индивидуальные характеристики нагревателей для оптимального контроля
   Advanced: Дополнительно
@@ -469,7 +471,7 @@ translations:
   Allow: 'Разрешить'
   Allow Home Screen Editing: 'Разрешить редактирование главного экрана'
   Allow Remote Control: 'Разрешить удалённое управление'
-  Allow cold load/unload: Разрешить загрузку/выгрузку без нагрева
+  Allow cold load/unload: Разрешить холодную загрузку/выгрузку
   Allow display to sleep during active prints: Разрешить спящий режим дисплея во время печати
   Allwinner: Allwinner
   Already connecting — wait a moment and try again: Подключение уже выполняется — подождите и попробуйте снова
@@ -481,7 +483,7 @@ translations:
   Always show Android navigation bar instead of using gestures: Всегда показывать панель навигации Android вместо жестов
   'Amber: the reading disagrees with where the filament should be.': 'Янтарный: показание не совпадает с ожидаемым положением филамента.'
   Ambient Transfer: Теплообмен с окружающей средой
-  AmsIdentify: Определить AMS
+  AmsIdentify: Определение AMS
   An earlier install is still finishing...: 'Предыдущая установка ещё завершается...'
   An API key is 32 characters, each 0-9 or a-f.: 'API-ключ состоит из 32 символов, каждый 0-9 или a-f.'
   An M112 emergency stop from the console, a macro or the slicer shut the printer down.: Аварийная остановка M112 из консоли, макроса или слайсера выключила принтер.
@@ -705,10 +707,10 @@ translations:
   Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'Ремень A звучит заметно ниже. Дёрните оба ремня ещё раз в том же месте, чтобы убедиться, прежде чем что-то подтягивать'
   Belt B: 'Ремень B'
   Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'Ремень B звучит заметно ниже. Дёрните оба ремня ещё раз в том же месте, чтобы убедиться, прежде чем что-то подтягивать'
-  Belt Tension: Натяжение ремня
+  Belt Balance: 'Баланс ремней'
+  Belt Balance needs a CoreXY printer. This one is {}.: 'Для баланса ремней нужен принтер CoreXY. Этот принтер: {}.'
   Belt Tension Check: Проверка натяжения ремня
-  Belt Tension needs a CoreXY printer. This one is {}.: 'Для натяжения ремня нужен принтер CoreXY. Этот принтер: {}.'
-  Belt compare: 'Сравнение ремней'
+  Belt balance: 'Баланс ремней'
   Belt tension: "Натяжение ремня"
   Belt tension and cutter calibration: "Натяжение ремней и калибровка резака"
   Belt tensioning completed: "Натяжение ремней завершено"
@@ -765,7 +767,7 @@ translations:
   Brand and material come from Spoolman: Бренд и материал берутся из Spoolman
   Brightness: Яркость
   Brightness level when LEDs turn on at startup: Уровень яркости при включении LED при запуске
-  BrightnessCLI: Командная строка яркости
+  BrightnessCLI: Яркость (CLI)
   Brother PT (Bluetooth): Brother PT (Bluetooth)
   Brother QL: Brother QL
   Brother QL (Bluetooth): Brother QL (Bluetooth)
@@ -858,6 +860,7 @@ translations:
   Calibrate Y: Калибровать Y
   Calibrate All Tools: Калибровать все инструменты
   Calibrate a motor the firmware reports as uncalibrated: "Калибровка мотора, который прошивка считает некалиброванным"
+  Calibrate again: 'Откалибровать снова'
   Calibrate at: Калибровать при
   Calibrate bed: Калибровать стол
   Calibrate heater: Калибровать нагреватель
@@ -882,10 +885,16 @@ translations:
   Calibrating: Калибровка
   Calibrating Probe...: Калибровка зонда...
   Calibrating bed mesh...: Калибровка сетки стола...
+  Calibrating extrusion flow: 'Калибровка потока экструзии'
+  Calibrating homing: 'Калибровка парковки осей'
+  Calibrating input shaper: 'Калибровка input shaper'
+  Calibrating motor vibration compensation: 'Калибровка компенсации вибраций моторов'
   Calibrating the extruder encoder: "Калибровка энкодера экструдера"
   Calibrating the extruder offset: "Калибровка смещения экструдера"
   Calibrating the motor: "Калибровка мотора"
   Calibrating the probe: "Калибровка датчика"
+  Calibrating toolhead offsets: 'Калибровка смещений печатающих головок'
+  Calibrating toolhead park positions: 'Калибровка мест парковки печатающих головок'
   Calibrating {} axis...: 'Калибровка оси {}...'
   Calibrating...: Калибровка...
   Calibrating... (about 1 minute): 'Калибровка... (около 1 минуты)'
@@ -1032,7 +1041,7 @@ translations:
   Check every dock: Проверить каждый док
   Check extruder temperature and try again. Manual removal may be required.: Проверьте температуру экструдера и повторите попытку. Может потребоваться удалить филамент вручную.
   Check failed: Ошибка проверки
-  Check filament: Проверьте филамент
+  Check filament: Проверить филамент
   Check for Updates: Проверить обновления
   Check Slot: Проверить слот
   Check its cable and power. Lane actions return once it answers.: "Проверьте кабель и питание. Действия с каналами вернутся, когда она ответит."
@@ -1256,9 +1265,13 @@ translations:
   Compare: 'Сравнить'
   Compare belt paths with a resonance sweep: "Сравнение путей ремней резонансным свипом"
   Compare belts: Сравнить ремни
+  Compare the belts with the Belt Balance tool, or measure the tension as your manual shows.: 'Сравните ремни инструментом «Баланс ремней» или измерьте натяжение по руководству.'
   Compare your belt paths: Сравните пути ремней
-  ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen.
-  : 'Сравнивает два контура ремней принтера CoreXY с помощью акселерометра, чтобы выровнять их натяжение. Запускается на экране «Натяжение ремня».'
+  ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Balance screen.
+  : 'Сравнивает два контура ремней принтера CoreXY с помощью акселерометра, чтобы выровнять их натяжение. Запускается на экране «Баланс ремней».'
+  Compensation: 'Компенсация'
+  Compensation off: 'Компенсация выключена'
+  Compensation on: 'Компенсация включена'
   Complete: Завершено
   Complete!: Готово!
   Completed: Завершено
@@ -1786,9 +1799,9 @@ translations:
   Effect: Эффект
   Effects: Эффекты
   Eject: Извлечь
-  Eject Distance: Расстояние извлечения
+  Eject Distance: Дистанция выброса
   Eject Speed: "Скорость извлечения"
-  Eject Velocity: Скорость извлечения
+  Eject Velocity: Скорость выброса
   Eject failed: Ошибка извлечения
   Eject needs [force_move] enabled in printer config: Для извлечения нужно включить [force_move] в конфигурации принтера
   Eject the strand back out of the unit: 'Извлечь пруток из блока'
@@ -2081,6 +2094,7 @@ translations:
   'Failed to set temperature: {}': 'Не удалось задать температуру: {}'
   'Failed to set {} temp: {}': 'Не удалось задать темп. {}: {}'
   Failed to show confirmation dialog: Не удалось показать диалог подтверждения
+  Failed to show dialog: 'Не удалось показать окно'
   Failed to start Z offset calibration: 'Не удалось запустить калибровку Z-смещения'
   Failed to start bed heating: 'Не удалось запустить нагрев стола'
   'Failed to start installer: ': 'Не удалось запустить установщик: '
@@ -2118,7 +2132,7 @@ translations:
   Fan points: Точки вентилятора
   Fan {} is not spinning: Вентилятор {} не вращается
   Fan {} stopped: Вентилятор {} остановился
-  FanSelect: Выбрать вентилятор
+  FanSelect: Выбор вентилятора
   Fans: Вентиляторы
   Fans besides the part cooling fan. Control them on the Fans screen.: 'Вентиляторы, кроме обдува модели. Управляются на экране «Вентиляторы».'
   Farther: Дальше
@@ -2433,7 +2447,7 @@ translations:
   HEPA filter: 'HEPA-фильтр'
   HEPA filter interval: 'Интервал HEPA-фильтра'
   HISTORY: ИСТОРИЯ
-  HOST: Хост
+  HOST: HOST
   HOST ACCESS: 'ДОСТУП К ХОСТУ'
   HOT: 'ГОРЯЧО'
   HTTP Code: Код HTTP
@@ -2505,7 +2519,7 @@ translations:
   Heater power needed: Нужна мощность нагревателя
   Heater sensor fault: Неисправность датчика нагревателя
   Heater {1} is not heating as expected: Нагреватель {1} греет не так, как ожидалось
-  HeaterSelect: Выбрать нагреватель
+  HeaterSelect: Выбор нагревателя
   Heaters: 'Нагреватели'
   Heaters off: Нагреватели выключены
   Heating: Нагрев
@@ -2579,6 +2593,7 @@ translations:
   Hold anywhere to cancel: Удерживайте в любом месте для отмены
   Hold slicer prints that do not fit: 'Задерживать печать из слайсера, если файл не подходит'
   Hold the chamber light on after a pause, error or cancel: "Оставлять подсветку камеры включённой после паузы, ошибки или отмены"
+  Hold the spool's tag to the reader: 'Поднесите метку катушки к считывателю'
   Hold to stop: Удерживайте для остановки
   Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.: Удерживайте {} плотно на головке. Защелка зафиксирует его, и он станет установленным инструментом.
   Holding nozzle at {} to purge previous filament.: Удержание сопла при {} для очистки от предыдущего филамента.
@@ -3026,7 +3041,7 @@ translations:
   Leave it: 'Оставить'
   Leave it off: 'Оставить выключенным'
   Leave this off for a clogged nozzle.: "Если сопло забито, оставьте это выключенным."
-  LedSelect: Выбрать LED
+  LedSelect: Выбор LED
   Left: 'Слева'
   Left Best Higher: "Слева выше"
   Left Best Lower: "Слева ниже"
@@ -3062,6 +3077,7 @@ translations:
   Level the bed with the manual leveling procedure.: 'Выровняйте стол с помощью процедуры ручного выравнивания.'
   Leveling Gantry...: Выравнивание портала...
   Leveling made things worse: Выравнивание сделало только хуже
+  Leveling the bed: 'Выравнивание стола'
   Library: Библиотека
   Lifting the nozzle clear of the print: Подъём сопла над печатью
   Light: Подсветка
@@ -3327,7 +3343,6 @@ translations:
   Measure pressure advance: Измерить Pressure Advance
   Measure pressure advance automatically: 'Автоматически измеряет Pressure Advance'
   Measure resonances: Измерить резонансы
-  Measure the tension with the Belt Tension tool, or as your manual shows.: "Измерьте натяжение инструментом «Натяжение ремня» или по руководству."
   Measure this zone first: "Сначала измерьте эту зону"
   ? Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed.
   : Отсчитывайте высоту от стола. Острые углы без наплывов и пропусков означают верный K. Каждая строка - диапазон высот и K, который принтер сообщал во время его печати.
@@ -3617,6 +3632,7 @@ translations:
   No prints this week: Нет печатей за неделю
   No prints yet: Нет печатей
   No profiles available: Профили недоступны
+  No reader found: 'Считыватель не найден'
   No reply from the gateway or the internet: "Нет ответа от шлюза и из интернета"
   No sensor fitted for this distance: "Для этого расстояния нет датчика"
   No sensors detected: Датчики не обнаружены
@@ -3766,14 +3782,12 @@ translations:
   Nozzle changed: "Сопло изменено"
   Nozzle clean complete: Очистка сопла завершена
   Nozzle clog detected: Обнаружено засорение сопла
-  Nozzle diameter: "Диаметр сопла"
   Nozzle did not reach {} — {} canceled: Сопло не нагрелось до {} — «{}» отменено
-  Nozzle flow: "Поток сопла"
   "Nozzle heater tuned": "Нагреватель сопла настроен"
   Nozzle interval: 'Интервал сопла'
   Nozzle min cannot exceed max: Минимум сопла не может превышать максимум
-  'Nozzle not changed: the printer did not confirm it': "Сопло не изменено: принтер не подтвердил"
-  'Nozzle not changed: {}': "Сопло не изменено: {}"
+  'Nozzle not changed: the printer did not confirm it': 'Сопло не изменено: принтер не подтвердил замену'
+  'Nozzle not changed: {}': 'Сопло не изменено: {}'
   Nozzle not reported: 'Сопло не сообщено'
   Nozzle offset calibration: Калибровка смещения сопла
   Nozzle offset calibration complete: Калибровка смещения сопла завершена
@@ -3782,7 +3796,6 @@ translations:
   Nozzle offset calibration started...: Калибровка смещения сопла запущена...
   Nozzle offset calibration timed out: Калибровка смещения сопла — время ожидания истекло
   Nozzle size: "Размер сопла"
-  Nozzle size and flow type per head: "Размер сопла и тип потока для каждой печатающей головки"
   Nozzle target set to {}: Целевая температура сопла {}
   Nozzle temp must be %d-%s: Температура сопла должна быть %d-%s
   Nozzle tip to block top: 'От кончика сопла до верха блока'
@@ -4002,12 +4015,15 @@ translations:
   Phomemo (Bluetooth): Phomemo (Bluetooth)
   Phomemo M110: Phomemo M110
   Phone: Телефон
+  Phone connected. Scan the code again to open the setup page.: 'Телефон подключён. Отсканируйте код ещё раз, чтобы открыть страницу настройки.'
   Phone puts 1 2 3 on the top row, calculator puts 7 8 9 there: 'Телефон: 1 2 3 в верхнем ряду, калькулятор: 7 8 9'
   Photo unavailable: 'Фото недоступно'
   Pick: Выбрать
   Pick Color: Выбрать цвет
   Pick a lane that holds filament.: 'Выберите канал с филаментом.'
   Pick how HelixScreen behaves. You can change any of these later in Settings.: 'Выберите, как будет вести себя HelixScreen. Всё это можно изменить позже в Настройках.'
+  Pick lane: 'Выбрать канал'
+  Pick the Lane Here: 'Выбирать канал здесь'
   Pick the best band: Выберите лучшую полосу
   Pick the material below: Выберите материал ниже
   Pick up: 'Установить'
@@ -4081,6 +4097,7 @@ translations:
   Power off the printer.: "Выключите принтер."
   Power off, let the printer cool, check that nothing blocks the axis, then restart.: 'Выключите питание, дайте принтеру остыть, убедитесь, что ничто не мешает оси, затем перезапустите.'
   Power off, seat the toolhead again and check its connector. If it happens again, the hotend sensor needs replacing.: 'Выключите питание, заново установите печатающую головку и проверьте её разъём. Если повторится, датчик хотэнда нужно заменить.'
+  Power supply too weak for full brightness: Блок питания слишком слаб для полной яркости
   Power the printer off and on and reseat the IFS cable. IFS_F15 resets the driver.: Выключите и включите принтер и переподключите кабель IFS. IFS_F15 сбрасывает драйвер.
   Power the printer off and on, and check the toolhead cables and their connectors.: 'Выключите и включите принтер, проверьте кабели печатающих головок и их разъёмы.'
   Power the printer off and on. Check that every toolhead is seated and its cable is connected.: 'Выключите и включите принтер. Убедитесь, что все печатающие головки установлены и их кабели подключены.'
@@ -4272,7 +4289,7 @@ translations:
   Printer type mismatch: Несоответствие типа принтера
   'Printer:': 'Принтер:'
   'Printer: ': 'Принтер: '
-  PrinterIdentify: Определить принтер
+  PrinterIdentify: Определение принтера
   Printers: Принтеры
   Printing: Печать
   Printing label...: Печать этикетки...
@@ -4367,6 +4384,7 @@ translations:
   Push the filament into the head until the extruder grabs it, then try again.: 'Вставьте филамент в головку до захвата экструдером, затем попробуйте снова.'
   ? Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again.
   : Протолкните филамент в {}, пока фидер его не захватит, ровно обрежьте его конец и убедитесь, что датчик слота не залип, затем попробуйте снова.
+  'Put it in:': 'Поставить в:'
   Put the build plate back on the bed.: 'Установите печатную пластину обратно на стол.'
   Put the build plate back on, aligned, then retry.: 'Установите печатную пластину на место ровно, затем повторите.'
   Put the strand back into its lane so the unit loads it, then run the pass.: 'Вставьте пруток обратно в канал, чтобы блок его загрузил, затем запустите проход.'
@@ -4433,6 +4451,7 @@ translations:
   Re-syncs Happy Hare's tracked state with the hardware.: Повторно синхронизирует отслеживаемое состояние Happy Hare с оборудованием.
   Re-test: Повторить тест
   Reaches {:g} mm from the center, past this printer's {:g} mm radius.: 'Достигает {:g} мм от центра, за пределами радиуса {:g} мм этого принтера.'
+  'Reader error: {}': 'Ошибка считывателя: {}'
   Reading a slot's RFID tag moves filament, and the toolhead is still loaded.: Чтение RFID-метки слота перемещает филамент, а печатающая головка всё ещё загружена.
   Reading the current settings...: 'Чтение текущих настроек...'
   Readings don't repeat: "Показания не повторяются"
@@ -4482,7 +4501,7 @@ translations:
   Reducing the fan speed may affect filtration performance. Do you want to continue?: 'Снижение скорости вентилятора может ухудшить фильтрацию. Продолжить?'
   Reducing the fan speed may affect print quality. Do you want to continue?: 'Снижение скорости вентилятора может ухудшить качество печати. Продолжить?'
   Refeeding filament — this may take a minute: Повторная подача филамента — это может занять минуту
-  Refill the spool, then Resume.: Пополните катушку, затем нажмите «Продолжить».
+  Refill the spool, then Resume.: Заправьте катушку и нажмите «Продолжить».
   Refresh: Обновить
   Refresh Interval: Интервал обновления
   Refresh RFID: 'Обновить RFID'
@@ -4882,14 +4901,18 @@ translations:
   Scan Label: Сканировать этикетку
   Scan QR Code: Сканировать QR-код
   Scan Spool QR Code: Сканировать QR-код катушки
+  Scan Spool Tag: 'Сканировать метку катушки'
   Scan and select a Bluetooth printer first: Сначала найдите и выберите Bluetooth-принтер
   Scan for Printers: Поиск принтеров
+  ? Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
+  : 'Отсканируйте код камерой телефона, чтобы подключиться к «{}», или подключитесь с любого телефона или компьютера. Страница настройки откроется сама.'
   Scan the spool label with your barcode scanner: 'Отсканируйте этикетку катушки сканером штрих-кодов'
   Scan with your phone to save these values: Отсканируйте телефоном, чтобы сохранить эти значения
   Scanner: Сканер
   ? Scanner bonded but didn't attach as a keyboard. Try turning the scanner off and on, then tap Pair again. If that fails, add ClassicBondedOnly=false to /etc/bluetooth/input.conf.
   : Сканер сопряжён, но не подключился как клавиатура. Попробуйте выключить и включить сканер, затем снова нажмите Pair. Если не поможет, добавьте ClassicBondedOnly=false в /etc/bluetooth/input.conf.
   Scanning for networks...: Поиск сетей...
+  Scanning is off: 'Сканирование выключено'
   Scanning...: Сканирование...
   'Score: 0': 'Счёт: 0'
   'Score: {}': 'Счёт: {}'
@@ -5019,11 +5042,13 @@ translations:
   Set %s to %s: 'Задать для %s материал %s'
   Set Active: Сделать активной
   Set PIN: Установить PIN
+  Set Up WiFi: 'Настройка WiFi'
   Set a drying temperature and a duration, then start again.: Задайте температуру и длительность сушки, затем запустите снова.
   Set and watch the bed temperature: Установка и контроль температуры стола
   Set and watch the chamber temperature: Установка и контроль температуры камеры
   Set and watch the nozzle temperature: Установка и контроль температуры сопла
   Set both heights: "Задайте обе высоты"
+  Set by tag reader: 'Задаётся считывателем меток'
   Set duration between 1 and {} minutes: 'Установите длительность от 1 до {} минут'
   Set how bright the screen is and when it rests. You can change any of these later in Settings.: 'Настройте яркость экрана и когда он отдыхает. Всё это можно изменить позже в Настройках.'
   Set local timezone for time display: Установить часовой пояс для отображения времени
@@ -5138,8 +5163,8 @@ translations:
   Slice the file in millimeters.: 'Нарежьте файл в миллиметрах.'
   Sliced colors: Цвета из слайсера
   Sliced for a Different Setup: 'Нарезано для другой конфигурации'
-  Sliced for a High Flow nozzle on T{}; the printer has a standard one.: 'Нарезано для сопла High Flow на T{}; у принтера стандартное сопло.'
-  Sliced for a standard nozzle on T{}; the printer has High Flow.: 'Нарезано для стандартного сопла на T{}; у принтера сопло High Flow.'
+  Sliced for a High Flow nozzle on T{}; the printer has a standard one.: 'Нарезано для сопла High Flow на T{}; в принтере стандартное сопло.'
+  Sliced for a standard nozzle on T{}; the printer has High Flow.: 'Нарезано для стандартного сопла на T{}; в принтере сопло High Flow.'
   Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.: 'Нарезано для сопла {:g} мм на T{}; у принтера {:g} мм.'
   Sliced for {}, not {}.: 'Нарезано для {}, а не для {}.'
   Slicer: Слайсер
@@ -5200,15 +5225,19 @@ translations:
   Spool Info: Информация о катушке
   Spool Not Found: 'Катушка не найдена'
   Spool Size: Размер катушки
+  Spool Tag Reader: 'Считыватель меток катушек'
   Spool Weight (g): Вес катушки (г)
   Spool archived: Катушка архивирована
   Spool created successfully: Катушка успешно создана
   Spool deleted: Катушка удалена
+  'Spool detected: {}': 'Обнаружена катушка: {}'
   Spool is empty, archive it in Spoolman: 'Катушка пуста, архивировать в Spoolman'
   Spool menu: 'Меню катушки'
   Spool motor: Мотор катушки
   Spool saved: Катушка сохранена
+  Spool scanned: 'Катушка отсканирована'
   Spool switching per tool and lane: 'Переключение катушек по инструменту и каналу'
+  'Spool tag read: {}': 'Прочитана метка катушки: {}'
   Spool wt (g): Вес катушки (г)
   Spoolman: Spoolman
   Spoolman Details: 'Сведения Spoolman'
@@ -5329,7 +5358,7 @@ translations:
   Still reading the printer's lane records: 'Данные каналов принтера ещё считываются'
   Still running; no reply after {} min: 'Ещё выполняется; нет ответа уже {} мин'
   Still saving this spool…: 'Эта катушка ещё сохраняется…'
-  Still working... taking longer than usual: Всё ещё выполняется... дольше обычного
+  Still working... taking longer than usual: Всё ещё работаю... дольше обычного
   'Still {:.1f} mm apart after {} towers: the middle, {:.1f} mm, is taken.': "Всё ещё {:.1f} mm разницы после {} башен: берётся середина, {:.1f} mm."
   Stop: Стоп
   Stop Drying: Остановить сушку
@@ -5954,6 +5983,7 @@ translations:
   The saved password was not accepted. Enter the password.: 'Сохранённый пароль не принят. Введите пароль.'
   The saved position is kept. Reconnect or restart the screen to be offered the resume again.: Сохранённая позиция остаётся. Переподключитесь или перезапустите экран, чтобы снова получить предложение продолжить.
   The scanning probe calibrates against it and saves the result: "Сканирующий датчик калибруется по нему и сохраняет результат"
+  The screen lost power each time it started. Use a stronger power supply before trying it again.: 'Экран терял питание при каждом запуске. Используйте более мощный блок питания, прежде чем пробовать снова.'
   The screen will lose its connection to the printer for a few seconds.: "Экран потеряет связь с принтером на несколько секунд."
   The second run calibrates the motor: "Второй запуск калибрует мотор"
   The sensor in this CFS unit cannot be read. Check its connection, or the unit may need service: Не удаётся считать датчик этого блока CFS. Проверьте подключение, иначе блоку требуется обслуживание
@@ -6020,6 +6050,8 @@ translations:
   The unload finishes on its own, but the plate will not move.: 'Выгрузка завершится сама, но стол не будет перемещаться.'
   The update ended, but the printer still offers it. Check the printer before using it.: 'Обновление завершилось, но принтер всё ещё его предлагает. Проверьте принтер перед использованием.'
   The update failed: 'Обновление не удалось'
+  The updater couldn't join WiFi. Try again when it's back.: 'Программа обновления не смогла подключиться к WiFi. Повторите попытку, когда сеть появится.'
+  The updater stopped. Try the update again.: 'Программа обновления остановилась. Повторите обновление.'
   'The {0} motor was not measured: {1}.': 'Мотор {0} не измерен: {1}.'
   'The update stopped reporting. Its result is unknown: check the printer before using it.': 'Обновление перестало сообщать о ходе работы. Результат неизвестен: проверьте принтер перед использованием.'
   The update's result is unknown: 'Результат обновления неизвестен'
@@ -6057,6 +6089,7 @@ translations:
   The probe was already triggered before the move started.: 'Зонд уже сработал до начала перемещения.'
   The printer's firmware sets this nozzle size: "Размер этого сопла задаёт прошивка принтера"
   The printer's map changed: "Карта на принтере изменилась"
+  The printer's motors are calibrated. The switch is saved on the printer.: 'Моторы принтера откалиброваны. Переключатель сохраняется на принтере.'
   The printer's state could no longer be read, so the remaining steps did not run.: "Состояние принтера больше не удавалось прочитать, поэтому остальные шаги не выполнялись."
   The printer's status isn't known yet, so a print may be running.: 'Состояние принтера ещё неизвестно, возможно, идёт печать.'
   The probe was used before the printer was homed.: Зонд использован до парковки принтера.
@@ -6375,7 +6408,7 @@ translations:
   Touch input did not track the new calibration. Your previous settings were kept.: Сенсорный ввод не соответствовал новой калибровке. Прежние настройки сохранены.
   Touch screen to wake from sleep: Коснитесь экрана для выхода из сна
   Touch the target (point %1$d of 3) — touch %2$d of %3$d: Коснитесь цели (точка %1$d из 3) — касание %2$d из %3$d
-  TouchCalibration: Калибровка касания
+  TouchCalibration: Калибровка сенсора
   Towers print at max_accel, {:.0f} mm/s². Set it to the highest you print with.: Башни печатаются с max_accel, {:.0f} мм/с². Задайте максимум, с которым вы печатаете.
   Towers print at max_accel. Set it to the highest you print with.: Башни печатаются с max_accel. Задайте максимум, с которым вы печатаете.
   Trace: Трассировка
@@ -6555,6 +6588,8 @@ translations:
   Update the HelixPrint plugin to 1.5.0 to hide old PRINT_START calls.: 'Обновите плагин HelixPrint до 1.5.0, чтобы скрыть старые вызовы в PRINT_START.'
   'Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}.': 'Обновить и модель нагревателя INDX? В {} теперь {}: плотность {:.2f}, теплоёмкость {:.2f}.'
   Update the helper macros to save per material.: 'Обновите вспомогательные макросы, чтобы сохранять по материалу.'
+  Update to v{} didn't run: 'Обновление до v{} не выполнено'
+  Update to v{} was rolled back: 'Обновление до v{} отменено'
   Update your security PIN: Обновите ваш PIN-код
   Update {} from {} to {}?: 'Обновить {} с {} до {}?'
   Update {} system packages?: 'Обновить системные пакеты ({})?'
@@ -6563,6 +6598,7 @@ translations:
   Updates: Обновления
   Updates & Data: 'Обновления и данные'
   Updating Configuration...: Обновление конфигурации...
+  Updating firmware: 'Обновление прошивки'
   Updating the main board: 'Обновление основной платы'
   Updating the system: 'Обновление системы'
   Updating toolhead {}: 'Обновление печатающей головки {}'
@@ -6588,6 +6624,7 @@ translations:
   Use Hyperlapse: 'Гиперлапс'
   Use Measured Color: 'Использовать измеренный цвет'
   Use New Address: 'Использовать новый адрес'
+  Use Settings Instead: 'Использовать Настройки'
   Use This Height: "Использовать эту высоту"
   Use Unload before Eject: 'Используйте «Выгрузить» перед «Извлечь»'
   Use as bypass: "Использовать как обход"
@@ -7001,6 +7038,7 @@ translations:
   just now: только что
   knock: 'стук'
   last 60 s · LOOSE up, TIGHT down: 'последние 60 с · вверху ОСЛАБЛЕН, внизу НАТЯНУТ'
+  last 60 s · TENSION up, COMPRESSION down: 'последние 60 с · вверху НАТЯЖЕНИЕ, внизу СЖАТИЕ'
   last 60 s · pressure, target dashed: последние 60 с · давление, цель пунктиром
   last K {}: последний K {}
   last measured {}: последнее измерение {}
@@ -7047,6 +7085,7 @@ translations:
   one look at each tower: "один взгляд на каждую башню"
   one restart: один перезапуск
   optional: необязательно
+  or open {} in a browser: 'или откройте {} в браузере'
   or type a macro name: или введите название макроса
   over memory budget: превышен бюджет памяти
   paper test: 'проверка бумагой'

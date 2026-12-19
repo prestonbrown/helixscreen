@@ -595,6 +595,17 @@ TEST_CASE("read_field reads only the asked type", "[json_utils]") {
     CHECK_FALSE(ju::read_integer_field(j, "b").has_value());
 }
 
+TEST_CASE("read_integer refuses an integer an int cannot hold rather than wrapping it",
+          "[json_utils]") {
+    CHECK(ju::read_integer(json(2147483647)) == std::optional<int>(2147483647));
+    CHECK(ju::read_integer(json(-2147483647 - 1)) == std::optional<int>(-2147483647 - 1));
+    CHECK_FALSE(ju::read_integer(json(2147483648LL)).has_value());
+    CHECK_FALSE(ju::read_integer(json(-2147483649LL)).has_value());
+    // 2^32 + 1: wraps to 1 when narrowed.
+    CHECK_FALSE(ju::read_integer(json::parse("4294967297")).has_value());
+    CHECK_FALSE(ju::read_integer(json::parse("18446744073709551615")).has_value());
+}
+
 TEST_CASE("string_array builds the array json::array builds, in order", "[json_utils]") {
     const json built = helix::json_util::string_array({"state", "filename", "", "state"});
     CHECK(built == json::array({"state", "filename", "", "state"}));
@@ -673,6 +684,68 @@ TEST_CASE("for_each_element visits an array in order and skips objects", "[json_
     helix::json_util::for_each_element(json{{"a", 1}}, [&](const json&) { ++calls; });
     helix::json_util::for_each_element(json("str"), [&](const json&) { ++calls; });
     CHECK(calls == 0);
+}
+
+TEST_CASE("any_element stops at the first element the predicate accepts",
+          "[json_utils][for_each]") {
+    std::string seen;
+    const auto stop_at_two = [&](const json& e) {
+        seen += e.dump();
+        return e == 2;
+    };
+    CHECK(helix::json_util::any_element(json::array({1, 2, 3}), stop_at_two));
+    CHECK(seen == "12");
+
+    seen.clear();
+    CHECK_FALSE(helix::json_util::any_element(json::array({1, 3}), stop_at_two));
+    CHECK(seen == "13");
+
+    CHECK_FALSE(helix::json_util::any_element(json{{"a", 2}}, stop_at_two));
+    CHECK_FALSE(helix::json_util::any_element(json(2), stop_at_two));
+}
+
+TEST_CASE("any_member stops at the first member the predicate accepts, in key order",
+          "[json_utils][for_each]") {
+    std::string seen;
+    const auto stop_at_b = [&](const std::string& key, const json&) {
+        seen += key;
+        return key == "b";
+    };
+    CHECK(helix::json_util::any_member(json{{"c", 3}, {"a", 1}, {"b", 2}}, stop_at_b));
+    CHECK(seen == "ab");
+
+    seen.clear();
+    CHECK_FALSE(helix::json_util::any_member(json{{"c", 3}, {"a", 1}}, stop_at_b));
+    CHECK(seen == "ac");
+
+    CHECK_FALSE(helix::json_util::any_member(json::array({"b"}), stop_at_b));
+}
+
+TEST_CASE("for_each_member on a mutable object changes each value in place",
+          "[json_utils][for_each]") {
+    json obj = {{"a", 1}, {"b", {{"n", 2}}}};
+    std::string keys;
+    helix::json_util::for_each_member(obj, [&](const std::string& key, json& value) {
+        keys += key;
+        value = key + "!";
+    });
+    CHECK(keys == "ab");
+    CHECK(obj == json{{"a", "a!"}, {"b", "b!"}});
+
+    json not_object = json::array({1});
+    helix::json_util::for_each_member(not_object, [&](const std::string&, json& v) { v = 0; });
+    CHECK(not_object == json::array({1}));
+}
+
+TEST_CASE("for_each_element on a mutable array changes each element in place",
+          "[json_utils][for_each]") {
+    json arr = json::array({1, "x", nullptr});
+    helix::json_util::for_each_element(arr, [](json& e) { e = json::array({e}); });
+    CHECK(arr == json::array({json::array({1}), json::array({"x"}), json::array({nullptr})}));
+
+    json not_array = {{"a", 1}};
+    helix::json_util::for_each_element(not_array, [](json& e) { e = 0; });
+    CHECK(not_array == json{{"a", 1}});
 }
 
 TEST_CASE("null_object builds the object a brace-init list of nulls builds",

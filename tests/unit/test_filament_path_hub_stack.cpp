@@ -12,6 +12,7 @@
 
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/sample_checks.h"
+#include "../test_helpers/scoped_toolhead_style.h"
 #include "lvgl/lvgl.h"
 #include "path_view_scale.h"
 #include "settings_manager.h"
@@ -209,24 +210,7 @@ TEST_CASE_METHOD(HubStackFixture, "HUB output run with a buffer reaches the tool
     CHECK(seg_end(r.path.segs[r.path.count - 1]).y == Catch::Approx(inlet_y(c)).margin(0.01));
 }
 
-namespace {
-/// Sets the toolhead style for one case and restores the previous one.
-struct ScopedToolheadStyle {
-    helix::ToolheadStyle previous;
-    explicit ScopedToolheadStyle(helix::ToolheadStyle style)
-        : previous(prepared().get_toolhead_style()) {
-        helix::SettingsManager::instance().set_toolhead_style(style);
-    }
-    // The style lives in a subject; without one, set_toolhead_style() stores nothing.
-    static helix::SettingsManager& prepared() {
-        helix::SettingsManager::instance().init_subjects();
-        return helix::SettingsManager::instance();
-    }
-    ~ScopedToolheadStyle() {
-        helix::SettingsManager::instance().set_toolhead_style(previous);
-    }
-};
-} // namespace
+using helix::test::ScopedToolheadStyle;
 
 TEST_CASE_METHOD(HubStackFixture,
                  "HUB without a bypass stacks a hub with no buffer onto the toolhead",
@@ -1058,8 +1042,8 @@ TEST_CASE_METHOD(HubStackFixture, "toolhead_top_y matches each renderer's top ed
         int32_t top;
     };
     const Case c = GENERATE(
-        // Bambu body: 40 tall, cap 4 over a 4 bevel, iso depth 6 -> 300 - 20 - 8 - 3
-        Case{helix::ToolheadStyle::DEFAULT, 269},
+        // The baked head's top edge
+        Case{helix::ToolheadStyle::DEFAULT, 263},
         // The baked head's top edge
         Case{helix::ToolheadStyle::A4T, 256},
         // The baked head's top edge
@@ -1112,7 +1096,7 @@ TEST_CASE_METHOD(HubStackFixture,
     const helix::ui::tray::RailFaceArt* art = helix::ui::tray::unit_shell_face_art(*htlf, 4);
     REQUIRE(art != nullptr);
     ui_filament_path_canvas_set_selector_rail(c.obj, htlf->id, art, false);
-    lv_obj_set_height(c.obj, 268);
+    lv_obj_set_height(c.obj, 312);
     render(c);
     c.data->theme.extruder_scale = 18;
 

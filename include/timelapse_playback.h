@@ -20,7 +20,7 @@
 
 namespace helix::timelapse {
 
-// --- Routing ---
+// Routing
 
 /// What a tap on a timelapse video does on this host.
 enum class VideoOpenAction {
@@ -52,7 +52,7 @@ struct VideoOpenInputs {
 /// EMBEDDED, whose boards hand the video to a phone instead.
 [[nodiscard]] bool inapp_player_supported(PlatformTier tier);
 
-// --- What the video is ---
+// What the video is
 
 struct VideoInfo {
     int width = 0;
@@ -89,7 +89,7 @@ struct VideoInfo {
 /// The frame rate the player paces by: @p fps when it is sane, else 30.
 [[nodiscard]] double effective_fps(double fps);
 
-// --- What ffmpeg is asked to produce ---
+// What ffmpeg is asked to produce
 
 /// Raw pixel layouts the player asks ffmpeg for, each matching an LVGL color format.
 enum class RawPixelFormat {
@@ -139,7 +139,7 @@ struct FrameSize {
 [[nodiscard]] double elapsed_label_seconds(bool scrubbing, int scrub_permille, double presented_s,
                                            double duration_s);
 
-// --- Pacing and presentation ---
+// Pacing and presentation
 
 struct PaceDecision {
     double wait_s = 0.0;   ///< sleep this long before handing the frame over
@@ -223,7 +223,7 @@ class StallWatch {
     std::optional<double> idle_since_s_;
 };
 
-// --- Raw stream to frames ---
+// Raw stream to frames
 
 /**
  * @brief Cuts ffmpeg's packed rawvideo stream into whole frames

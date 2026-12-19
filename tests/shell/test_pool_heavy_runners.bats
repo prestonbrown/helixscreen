@@ -434,11 +434,11 @@ cross_submake() {
 
 # A runner reparented away from this suite (which runs under a hold), so only
 # its own environment decides; prints its pid. ninja is a binary, so a copy of
-# sleep stands in; bats is an env-bash script, whose comm reads "bash".
+# sleep stands in (GNU's: uutils picks its tool from its own name); bats is an env-bash script, whose comm reads "bash".
 orphan() {
     local kind=$1 args=(60); shift
     if [ "$kind" = ninja ]; then
-        cp "$(command -v sleep)" "$BIN/ninja"
+        cp "$(command -v gnusleep || command -v sleep)" "$BIN/ninja"
     else
         args=(--jobs 60)
         printf '#!/usr/bin/env bash\nsleep "$2"\n' > "$BIN/bats"

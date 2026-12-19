@@ -5,7 +5,8 @@
 // factory-reset case). app_boot.cpp's app_net_thread_main() calls these two
 // entry points, in order:
 //
-//   1. provisioning_needed() — read-only NVS check. Does not touch the radio.
+//   1. provisioning_needed() — NVS check, no radio: true with no saved network, or when a saved
+//      one has not joined in the last few boots (join_confirm_policy.h). Counts this boot.
 //   2. provisioning_run_portal() — blocking: stands up a SoftAP + captive
 //      portal ("HelixScreen-XXXX", MAC-derived), shows on-screen instructions
 //      via an info modal, and waits until either a successful STA join lands

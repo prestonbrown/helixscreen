@@ -1566,6 +1566,7 @@ TEST_CASE("PrintStartProfile: malformed status_signals entries are skipped",
         R"({"name":"no_when","object":"toolhead","phase":"PURGING"},)"
         R"({"name":"empty_when","object":"toolhead","when":[],"phase":"PURGING"},)"
         R"({"name":"bad_op","object":"toolhead","when":[{"field":"x","op":"between","value":0}],"phase":"PURGING"},)"
+        R"({"name":"bad_second","object":"toolhead","when":[{"field":"x","op":"lt","value":0},{"field":"y","op":"between","value":0}],"phase":"PURGING"},)"
         R"({"name":"no_op","object":"toolhead","when":[{"field":"x","value":0}],"phase":"PURGING"},)"
         R"({"name":"no_tolerance","object":"toolhead","when":[{"field":"x","op":"near","value":5}],"phase":"PURGING"},)"
         R"({"name":"zero_tolerance","object":"toolhead","when":[{"field":"x","op":"near","value":5,"tolerance":0}],"phase":"PURGING"},)"

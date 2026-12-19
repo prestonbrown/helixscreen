@@ -335,9 +335,9 @@ whose Klipper build and process priorities may differ.
 
 These are the numbers behind the RAM figures in the README, the user FAQ and the website.
 In plain terms: HelixScreen holds about 15 MB of RAM once it has been running a while on a
-32-bit printer, and up to about 21 MB in its first minutes. About 6 MB of that is its own
-working memory (heap, stacks, swap). The rest is its program code, which the kernel can drop
-and read back from flash, so most of the difference between those figures is code the
+32-bit printer, and up to about 21 MB in its first minutes. About 5 MB of that is its own
+data (heap and stacks); more of its data may sit in swap, outside these figures. The rest is
+its program code, which the kernel can drop and read back from flash, so most of the difference between those figures is code the
 kernel has not reclaimed yet.
 
 **Method.** Same board, same day, one UI at a time, idle on Home with Klipper and Moonraker
@@ -385,6 +385,26 @@ the installed 1.2.0-alpha.8 launcher, so its `MALLOC_ARENA_MAX` was still 2.
   AD5M 15 MB) are this settled state.
 - **Steady code is about 11 MB** because the idle loop touches about 3.4 MB of code spread
   across the binary, and fault-around maps each touched 64 kB window whole.
+
+### With hot-code ordering (trial, not in main)
+
+`feature/hot-code-grouping` links the code the idle screen uses next to each other, so the
+64 kB windows around each touched page hold mostly code that is needed. No release has it:
+quote the figures above for a shipped build.
+
+Same CC1, same commit linked both ways, steady state as defined above:
+
+| | Normal link | Hot-code link |
+|---|---:|---:|
+| `VmRSS` | 14.8 MB | 10.5 MB |
+| Binary text resident | 10.6 MB | 6.0 MB |
+
+- **As found after 10.7 hours up** (2026-12-18, hot-code build): `VmRSS` 10,320 kB, with
+  4,836 kB anonymous, 4,972 kB code and files, 4,600 kB in swap, and `VmHWM` 19,328 kB.
+  System `MemAvailable` was 29,248 kB.
+- **The first minutes after a start do not improve:** startup maps nearly all of the code
+  either way.
+- **Not measured:** whether Klipper and Moonraker fault less, and the AD5M.
 
 **Other boards, read-only, as found:**
 

@@ -9,6 +9,7 @@
 #include "ui_swatch.h"
 #include "ui_utils.h"
 
+#include "ams_backend.h"
 #include "ams_lane_state.h"
 #include "ams_state.h"
 #include "config.h"
@@ -21,6 +22,7 @@
 #include "helix-xml/src/xml/lv_xml_widget.h"
 #include "helix-xml/src/xml/parsers/lv_xml_obj_parser.h"
 #include "lvgl/lvgl.h"
+#include "spool_remaining_format.h"
 #include "theme_manager.h"
 #include "ui/ams_drawing_utils.h"
 #include "widget_data_registry.h"
@@ -816,6 +818,39 @@ const char* lane_material_text(helix::ui::LaneState state, const char* material)
         break;
     }
     return material;
+}
+
+LaneSummary lane_summary(int slot) {
+    LaneSummary lane;
+    auto& ams = helix::AmsState::instance();
+    helix::AmsBackend* backend = ams.get_backend();
+    if (!backend || slot < 0) {
+        return lane;
+    }
+    const helix::SlotInfo info = backend->get_slot_info(slot);
+    if (lv_subject_t* s = ams.get_slot_lane_state_subject(slot)) {
+        lane.state = static_cast<helix::ui::LaneState>(lv_subject_get_int(s));
+    }
+    if (lv_subject_t* s = ams.get_slot_active_loaded_subject(slot)) {
+        lane.active = lv_subject_get_int(s) != 0;
+    }
+    lane.material = info.material;
+    const float pct = info.get_remaining_percent();
+    lane.remaining_pct = pct >= 0.0f ? static_cast<int>(pct + 0.5f) : -1;
+    lane.remaining_g = info.remaining_weight_g;
+    lane.mapped_tool = info.mapped_tool;
+    lane.tool_override = info.tool_mapping_override;
+    return lane;
+}
+
+std::string lane_remaining_text(const LaneSummary& lane, bool grams_fit) {
+    if (lane.state == helix::ui::LaneState::Empty) {
+        return {};
+    }
+    if (grams_fit && lane.remaining_g >= 0.0f) {
+        return helix::format_spool_grams(lane.remaining_g);
+    }
+    return lane.remaining_pct >= 0 ? std::to_string(lane.remaining_pct) + "%" : std::string();
 }
 
 float ams_lane_spool_get_fill_level(lv_obj_t* spool) {

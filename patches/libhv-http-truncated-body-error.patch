@@ -1,7 +1,8 @@
 diff --git a/http/client/HttpClient.cpp b/http/client/HttpClient.cpp
+index d7c53bd..e4e61fb 100644
 --- a/http/client/HttpClient.cpp
 +++ b/http/client/HttpClient.cpp
-@@ -437,6 +437,9 @@
+@@ -635,6 +635,9 @@ recv:
                  if (req->retry_delay > 0) hv_msleep(req->retry_delay);
                  goto connect;
              }
@@ -11,7 +12,7 @@ diff --git a/http/client/HttpClient.cpp b/http/client/HttpClient.cpp
              goto disconnect;
          }
          last_data_time = gettick_ms();
-@@ -483,6 +486,10 @@
+@@ -699,6 +702,10 @@ int http_client_recv_response(http_client_t* cli, HttpResponse* resp) {
          if (nrecv <= 0) {
              int err = socket_errno();
              if (err == EINTR) continue;

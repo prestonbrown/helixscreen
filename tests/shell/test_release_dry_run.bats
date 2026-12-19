@@ -267,11 +267,11 @@ verify() {
     [[ "$output" == *"sha256 for ${BASE}releases/v$VERSION/helixscreen-pi.zip"* ]] || fail "$output"
 }
 
-@test "verifier checks an ESP32 board's app and storage images against R2" {
+@test "verifier checks an ESP32 board's main and storage images against R2" {
     command -v jq >/dev/null || skip "jq not installed"
     make_fixture
     echo "esp zip" > "$REL/helixscreen-esp32-ktouch-v$VERSION.zip"
-    echo "app" > "$REL/helixscreen-esp32-ktouch-app-v$VERSION.bin"
+    echo "main" > "$REL/helixscreen-esp32-ktouch-main-v$VERSION.bin"
     echo "storage" > "$REL/helixscreen-esp32-ktouch-storage-v$VERSION.bin"
     scripts/generate-manifest.sh --version "$VERSION" --tag "v$VERSION" --notes n \
         --dir "$REL" --base-url "${BASE}releases/v$VERSION" \
@@ -282,10 +282,10 @@ verify() {
     [[ "$output" == *"beta -> releases/v$VERSION/helixscreen-esp32-ktouch-storage-v$VERSION.bin"* ]] ||
         fail "$output"
 
-    echo corrupt >> "$REL/helixscreen-esp32-ktouch-app-v$VERSION.bin"
+    echo corrupt >> "$REL/helixscreen-esp32-ktouch-main-v$VERSION.bin"
     verify
     [ "$status" -eq 1 ]
-    [[ "$output" == *"sha256 for ${BASE}releases/v$VERSION/helixscreen-esp32-ktouch-app-v$VERSION.bin"* ]] ||
+    [[ "$output" == *"sha256 for ${BASE}releases/v$VERSION/helixscreen-esp32-ktouch-main-v$VERSION.bin"* ]] ||
         fail "$output"
 }
 

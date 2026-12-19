@@ -47,12 +47,12 @@ struct NoteEvent {
 /// publish()/edit() and read by the audio thread through start_pending_note().
 /// Everything else is owned by the audio callback / render thread.
 struct VoiceSlot {
-    // --- Written by sequencer, read by callback, both under event_mutex ---
+    // Written by sequencer, read by callback, both under event_mutex
     NoteEvent event;
     std::atomic<uint32_t> generation{0};
     std::mutex event_mutex;
 
-    // --- Owned by audio callback thread only ---
+    // Owned by audio callback thread only
     uint32_t cb_generation = 0;
     float phase = 0;
     float elapsed_samples = 0;
@@ -143,7 +143,7 @@ struct VoiceSlot {
         // Progress through the step (0..1)
         float progress = (total_ms > 0) ? std::clamp(elapsed_ms / total_ms, 0.0f, 1.0f) : 1.0f;
 
-        // --- Frequency (with sweep + LFO) ---
+        // Frequency (with sweep + LFO)
         float freq = active.freq_hz;
         if (active.sweep_end_freq > 0) {
             freq = active.freq_hz + (active.sweep_end_freq - active.freq_hz) * progress;
@@ -155,7 +155,7 @@ struct VoiceSlot {
         }
         freq = std::clamp(freq, 20.0f, 20000.0f);
 
-        // --- Duty cycle (with LFO) ---
+        // Duty cycle (with LFO)
         float duty = active.duty_cycle;
         if (active.lfo_rate > 0 && active.lfo_target == 3) {
             float lfo =
@@ -163,10 +163,10 @@ struct VoiceSlot {
             duty = std::clamp(duty + lfo * active.lfo_depth, 0.0f, 1.0f);
         }
 
-        // --- ADSR envelope ---
+        // ADSR envelope
         float env_amp = compute_envelope(elapsed_ms, total_ms);
 
-        // --- Amplitude LFO ---
+        // Amplitude LFO
         float amp = env_amp * active.velocity;
         if (active.lfo_rate > 0 && active.lfo_target == 2) {
             float lfo =
@@ -176,7 +176,7 @@ struct VoiceSlot {
 
         current_amplitude = amp;
 
-        // --- Generate one sample of waveform ---
+        // Generate one sample of waveform
         float phase_inc = freq / sample_rate;
         float sample = 0;
         switch (active.wave) {

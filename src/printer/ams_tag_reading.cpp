@@ -133,6 +133,14 @@ SlotInfo reset_to_tag(const SlotInfo& slot, const TagReading& tag) {
     return out;
 }
 
+SlotInfo place_tagged_spool(const SlotInfo& slot, const TagReading& tag) {
+    SlotInfo out = reset_to_tag(slot, tag);
+    if (tag.total_weight_g) {
+        out.remaining_weight_g = *tag.total_weight_g;
+    }
+    return out;
+}
+
 void keep_tag_reading(std::unordered_map<int, TagReading>& kept, int slot_index,
                       const Observation& stated, std::optional<int> nozzle_min,
                       std::optional<int> nozzle_max) {

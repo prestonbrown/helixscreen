@@ -22,7 +22,7 @@ struct RawCard {
     bool has_playback = false;
 };
 
-// --- Pure helpers (always compiled; unit-tested) ---
+// Pure helpers (always compiled; unit-tested)
 
 /// "plughw:CARD=<id>,DEV=0"
 std::string make_pcm_name(const std::string& card_id);
@@ -43,7 +43,7 @@ bool is_safe_pcm_name(const std::string& pcm);
 /// is_safe_pcm_name() rejects is skipped. env may be nullptr/"".
 std::string resolve_alsa_device(const std::string& settings_device, const char* env_device);
 
-// --- Live wrappers (read real ALSA / settings / env) ---
+// Live wrappers (read real ALSA / settings / env)
 
 /// Enumerate selectable outputs. Without ALSA, returns just System default.
 std::vector<AudioOutputDevice> list();

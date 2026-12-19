@@ -1,0 +1,4 @@
+{
+  "comment": "Recovery app in the factory partition (0x180000, firmware/helixscreen-esp32/partitions.csv) minus 64KiB margin. Raise only with a layout change.",
+  "app_max_bytes": 1507328
+}

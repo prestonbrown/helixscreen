@@ -29,6 +29,11 @@ namespace helix::ota {
 /// The largest channel manifest and signature a check reads.
 inline constexpr std::size_t kMaxManifestBytes = 256u * 1024u;
 inline constexpr std::size_t kMaxSignatureBytes = 1024;
+/// The largest channel manifest the K-Touch's recovery app reads. It has no PSRAM and parses
+/// the manifest in internal RAM, reading one only while the heap holds three times its size
+/// plus 32 KB; with WiFi up about 132 KB is free, so a manifest past about 33 KB would be refused
+/// on the device. scripts/check-esp32-manifest.sh holds every release to this.
+inline constexpr std::size_t kMaxRecoveryManifestBytes = 32u * 1024u;
 
 /// One image a release publishes for a board.
 struct ImageEntry {
@@ -77,12 +82,15 @@ struct Selection {
 /// the signature must hold for @p channel by @p keys (release_signature::verify_channel_manifest),
 /// the served version must differ from @p installed_version and be newer unless @p downgrade
 /// allows an older one, and the manifest's
-/// `assets.<board_key>.app` entry must name a `.bin` file with a sha256 and a size no larger
-/// than @p slot_bytes.
+/// `assets.<board_key>.<image_key>` entry must name a `.bin` file with a sha256 and a size no
+/// larger than @p slot_bytes. @p image_key names the image a board's flash layout takes: `app` for
+/// a two-slot board, `main` for the K-Touch's single app slot, so a board never selects an image
+/// built for the other layout.
 Selection select_release(std::string_view manifest, std::string_view minisig,
                          std::string_view channel, const release_signature::ChannelKeys& keys,
                          std::string_view installed_version, std::string_view board_key,
-                         std::uint64_t slot_bytes, DowngradePolicy downgrade);
+                         std::uint64_t slot_bytes, DowngradePolicy downgrade,
+                         std::string_view image_key = "app");
 
 /// `<mirror_base>/<channel>/manifest.json`; its signature is that plus ".minisig".
 std::string channel_manifest_url(std::string_view mirror_base, std::string_view channel);

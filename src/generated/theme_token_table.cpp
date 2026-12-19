@@ -1804,6 +1804,7 @@ const char k_token_names[] =
     "spool_assign_row_spool_small\0"
     "spool_assign_row_spool_medium\0"
     "spool_assign_row_spool_large\0"
+    "spool_tag_scanned_spool\0"
     "left_column_width\0"
     "step_indicator_small\0"
     "step_indicator_medium\0"
@@ -3973,70 +3974,71 @@ const TokenEntry k_token_table[] = {
     {41150, 332, 1}, // px spool_assign_row_spool_small
     {41179, 146, 1}, // px spool_assign_row_spool_medium
     {41209, 149, 1}, // px spool_assign_row_spool_large
-    {41238, 35, 1}, // px left_column_width
-    {41256, 62, 1}, // px step_indicator_small
-    {41277, 65, 1}, // px step_indicator_medium
-    {41299, 133, 1}, // px step_indicator_large
-    {41320, 43, 1}, // px step_connector_small
-    {41341, 43, 1}, // px step_connector_medium
-    {41363, 400, 1}, // px step_connector_large
-    {41384, 68, 1}, // px step_label_gap_small
-    {41405, 53, 1}, // px step_label_gap_medium
-    {41427, 140, 1}, // px step_label_gap_large
-    {41448, 53, 1}, // px step_row_gap_small
-    {41467, 47, 1}, // px step_row_gap_medium
-    {41487, 62, 1}, // px step_row_gap_large
-    {41506, 4, 1}, // px step_label_max_width_small
-    {41533, 4, 1}, // px step_label_max_width_medium
-    {41561, 4, 1}, // px step_label_max_width_large
-    {41588, 390, 1}, // px chamber_readout_h_micro
-    {41612, 390, 1}, // px chamber_readout_h_tiny
-    {41635, 65, 1}, // px chamber_readout_h_small
-    {41659, 346, 1}, // px chamber_readout_h_medium
-    {41684, 119, 1}, // px chamber_readout_h_large
-    {41708, 361, 1}, // px chamber_readout_h_xlarge
-    {41733, 393, 1}, // px chamber_readout_h_xxlarge
-    {41759, 78, 1}, // px theme_roles_w_micro
-    {41779, 112, 1}, // px theme_roles_w_tiny
-    {41798, 39, 1}, // px theme_roles_w_small
-    {41818, 78, 1}, // px theme_roles_w_medium
-    {41839, 1775, 1}, // px theme_roles_w_large
-    {41859, 108, 1}, // px timelapse_card_min_w_tiny
-    {41885, 89, 1}, // px timelapse_card_min_w_small
-    {41912, 35, 1}, // px timelapse_card_min_w_medium
-    {41940, 112, 1}, // px timelapse_card_min_w_large
-    {41967, 12, 1}, // px timelapse_card_min_w_xlarge
-    {41995, 168, 1}, // px timelapse_card_min_w_xxlarge
-    {42024, 1775, 1}, // px timelapse_card_max_w_small
-    {42051, 168, 1}, // px timelapse_card_max_w_medium
-    {42079, 970, 1}, // px timelapse_card_max_w_large
-    {42106, 74, 1}, // px timelapse_card_max_w_xlarge
-    {42134, 1831, 1}, // px timelapse_card_max_w_xxlarge
-    {42163, 4, 1}, // px timelapse_card_height_tiny
-    {42190, 108, 1}, // px timelapse_card_height_small
-    {42218, 1860, 1}, // px timelapse_card_height_medium
-    {42247, 112, 1}, // px timelapse_card_height_large
-    {42275, 436, 1}, // px timelapse_card_height_xlarge
-    {42304, 440, 1}, // px timelapse_card_height_xxlarge
-    {42334, 332, 1}, // px timelapse_badge_size_small
-    {42361, 146, 1}, // px timelapse_badge_size_medium
-    {42389, 20, 1}, // px timelapse_badge_size_large
-    {42416, 149, 1}, // px timelapse_badge_size_xlarge
-    {42444, 152, 1}, // px timelapse_badge_size_xxlarge
-    {42473, 53, 1}, // px btn_radius
-    {42484, 68, 1}, // px bar_h
-    {42490, 20, 1}, // px back_size
-    {42500, 679, 1}, // px back_pull
-    {42510, 122, 1}, // px language_flag_w
-    {42526, 133, 1}, // px language_flag_h
-    {42542, 68, 1}, // px zo_ctrl_gap
-    {42554, 152, 1}, // px zo_ctrl_h
-    {42564, 140, 1}, // px zo_ctrl_radius
-    {42579, 86, 1}, // px zo_head_box
-    {42591, 53, 1}, // px zo_step_gap
-    {42603, 152, 1}, // px zo_step_h
-    {42613, 53, 1}, // px zo_step_radius
-    {42628, 43, 1}, // px zo_step_border
+    {41238, 352, 1}, // px spool_tag_scanned_spool
+    {41262, 35, 1}, // px left_column_width
+    {41280, 62, 1}, // px step_indicator_small
+    {41301, 65, 1}, // px step_indicator_medium
+    {41323, 133, 1}, // px step_indicator_large
+    {41344, 43, 1}, // px step_connector_small
+    {41365, 43, 1}, // px step_connector_medium
+    {41387, 400, 1}, // px step_connector_large
+    {41408, 68, 1}, // px step_label_gap_small
+    {41429, 53, 1}, // px step_label_gap_medium
+    {41451, 140, 1}, // px step_label_gap_large
+    {41472, 53, 1}, // px step_row_gap_small
+    {41491, 47, 1}, // px step_row_gap_medium
+    {41511, 62, 1}, // px step_row_gap_large
+    {41530, 4, 1}, // px step_label_max_width_small
+    {41557, 4, 1}, // px step_label_max_width_medium
+    {41585, 4, 1}, // px step_label_max_width_large
+    {41612, 390, 1}, // px chamber_readout_h_micro
+    {41636, 390, 1}, // px chamber_readout_h_tiny
+    {41659, 65, 1}, // px chamber_readout_h_small
+    {41683, 346, 1}, // px chamber_readout_h_medium
+    {41708, 119, 1}, // px chamber_readout_h_large
+    {41732, 361, 1}, // px chamber_readout_h_xlarge
+    {41757, 393, 1}, // px chamber_readout_h_xxlarge
+    {41783, 78, 1}, // px theme_roles_w_micro
+    {41803, 112, 1}, // px theme_roles_w_tiny
+    {41822, 39, 1}, // px theme_roles_w_small
+    {41842, 78, 1}, // px theme_roles_w_medium
+    {41863, 1775, 1}, // px theme_roles_w_large
+    {41883, 108, 1}, // px timelapse_card_min_w_tiny
+    {41909, 89, 1}, // px timelapse_card_min_w_small
+    {41936, 35, 1}, // px timelapse_card_min_w_medium
+    {41964, 112, 1}, // px timelapse_card_min_w_large
+    {41991, 12, 1}, // px timelapse_card_min_w_xlarge
+    {42019, 168, 1}, // px timelapse_card_min_w_xxlarge
+    {42048, 1775, 1}, // px timelapse_card_max_w_small
+    {42075, 168, 1}, // px timelapse_card_max_w_medium
+    {42103, 970, 1}, // px timelapse_card_max_w_large
+    {42130, 74, 1}, // px timelapse_card_max_w_xlarge
+    {42158, 1831, 1}, // px timelapse_card_max_w_xxlarge
+    {42187, 4, 1}, // px timelapse_card_height_tiny
+    {42214, 108, 1}, // px timelapse_card_height_small
+    {42242, 1860, 1}, // px timelapse_card_height_medium
+    {42271, 112, 1}, // px timelapse_card_height_large
+    {42299, 436, 1}, // px timelapse_card_height_xlarge
+    {42328, 440, 1}, // px timelapse_card_height_xxlarge
+    {42358, 332, 1}, // px timelapse_badge_size_small
+    {42385, 146, 1}, // px timelapse_badge_size_medium
+    {42413, 20, 1}, // px timelapse_badge_size_large
+    {42440, 149, 1}, // px timelapse_badge_size_xlarge
+    {42468, 152, 1}, // px timelapse_badge_size_xxlarge
+    {42497, 53, 1}, // px btn_radius
+    {42508, 68, 1}, // px bar_h
+    {42514, 20, 1}, // px back_size
+    {42524, 679, 1}, // px back_pull
+    {42534, 122, 1}, // px language_flag_w
+    {42550, 133, 1}, // px language_flag_h
+    {42566, 68, 1}, // px zo_ctrl_gap
+    {42578, 152, 1}, // px zo_ctrl_h
+    {42588, 140, 1}, // px zo_ctrl_radius
+    {42603, 86, 1}, // px zo_head_box
+    {42615, 53, 1}, // px zo_step_gap
+    {42627, 152, 1}, // px zo_step_h
+    {42637, 53, 1}, // px zo_step_radius
+    {42652, 43, 1}, // px zo_step_border
 };
 
 const size_t k_token_table_count = sizeof(k_token_table) / sizeof(k_token_table[0]);

@@ -55,6 +55,8 @@ void ui_ams_lane_spool_register(void);
 #include "ams_lane_state.h"
 #include "spool_spin.h"
 
+#include <string>
+
 namespace helix::ui {
 
 /// Slack the widget's root adds around the spool graphic so the lane badge,
@@ -161,7 +163,8 @@ void ams_lane_spool_notify(lv_obj_t* spool);
  *   otherwise -> the material name (not translated)
  *
  * Callers own their own truncation, ellipsizing and ghost opacity; a caller with
- * room for it says "Set material" for the unset case (lane_material_kind()).
+ * room for it says "Set material" for the unset case (lane_material_kind()), or "?"
+ * where that text does not fit the label's width.
  */
 const char* lane_material_text(helix::ui::LaneState state, const char* material);
 
@@ -169,6 +172,28 @@ const char* lane_material_text(helix::ui::LaneState state, const char* material)
 /// named material. lane_material_text() maps it to the short form.
 enum class LaneMaterialKind : uint8_t { Empty, Unset, Named };
 LaneMaterialKind lane_material_kind(helix::ui::LaneState state, const char* material);
+
+/// What the spool family's labels say about one lane: its classification, its
+/// material and what is left on it.
+struct LaneSummary {
+    helix::ui::LaneState state = helix::ui::LaneState::Empty;
+    std::string material;   ///< "" when none is set
+    int remaining_pct = -1; ///< rounded percent left; -1 = unknown
+    float remaining_g = -1; ///< grams left; < 0 = unknown
+    bool active = false;    ///< the lane that is loaded and feeding
+    int mapped_tool = -1;   ///< the tool this lane feeds; -1 = none
+    bool tool_override = false;
+};
+
+/// @p slot of the current backend as its spool label shows it. The state and the
+/// active flag come from the per-slot subjects the spool drawing renders from, so
+/// the label and the drawing cannot disagree about one lane; a lane with no
+/// subject reads Empty and inactive.
+LaneSummary lane_summary(int slot);
+
+/// A lane's remaining label: the grams when they are known and @p grams_fit, else
+/// the percent; nothing for an empty lane, whose material label already says so.
+std::string lane_remaining_text(const LaneSummary& lane, bool grams_fit);
 
 } // namespace helix::ui
 

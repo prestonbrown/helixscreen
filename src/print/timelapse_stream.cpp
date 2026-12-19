@@ -74,7 +74,7 @@ bool same_secret(std::string_view a, std::string_view b) {
 
 } // namespace
 
-// --- StreamedVideo ---
+// StreamedVideo
 
 StreamedVideo::StreamedVideo(std::unique_ptr<IFileRangeReader> reader, std::string name)
     : reader_(std::move(reader)), name_(std::move(name)) {
@@ -220,7 +220,7 @@ std::string StreamedVideo::loopback_url() {
     return server_ ? server_->url() : std::string{};
 }
 
-// --- Request rules ---
+// Request rules
 
 std::string_view header_value(std::string_view head, std::string_view name) {
     size_t pos = head.find("\r\n");
@@ -274,7 +274,8 @@ std::optional<std::pair<uint64_t, uint64_t>> parse_range_header(std::string_view
     return std::make_pair(first, std::min(last, size - 1));
 }
 
-LoopbackVerdict judge_loopback_request(std::string_view head, std::string_view token, int port) {
+LoopbackVerdict judge_loopback_request(std::string_view head, std::string_view token,
+                                       std::string_view address, int port) {
     const std::string_view line = head.substr(0, head.find("\r\n"));
     const size_t sp1 = line.find(' ');
     const size_t sp2 = sp1 == std::string_view::npos ? sp1 : line.find(' ', sp1 + 1);
@@ -290,9 +291,9 @@ LoopbackVerdict judge_loopback_request(std::string_view head, std::string_view t
     if (method != "GET" && method != "HEAD") {
         return LoopbackVerdict::BadMethod;
     }
-    // A page in a browser on this host reaches 127.0.0.1 only under a name of
-    // its own, which it sends as Host: only this exact address is served.
-    if (header_value(head, "Host") != "127.0.0.1:" + std::to_string(port)) {
+    // A web page that rebinds a name of its own to this address sends that
+    // name as Host: only the bare address is served.
+    if (header_value(head, "Host") != std::string(address) + ":" + std::to_string(port)) {
         return LoopbackVerdict::Forbidden;
     }
     const std::string want = "/" + std::string(token) + "/video.mp4";

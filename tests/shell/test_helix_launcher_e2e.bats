@@ -116,33 +116,6 @@ ENVEOF
     echo 1 > "$HELIX_VTCONSOLE_DIR/vtcon1/bind"
 }
 
-# Install a mock display binary that records its args and the display backend
-# it was started with, for test inspection. Its --probe-egl answers with
-# MOCK_PROBE_RC (default 1, a binary without the EGL path) and records nothing.
-install_recording_binary() {
-    cat > "$MOCK_INSTALL/bin/$1" << 'MOCKEOF'
-#!/bin/sh
-if [ "$1" = "--probe-egl" ]; then
-    exit "${MOCK_PROBE_RC:-1}"
-fi
-for arg in "$@"; do
-    echo "$arg"
-done > "$MOCK_INSTALL/helix_screen_args.txt"
-echo "$(basename "$0") ${HELIX_DISPLAY_BACKEND-<unset>}" > "$MOCK_INSTALL/helix_screen_backend.txt"
-exit 0
-MOCKEOF
-    chmod +x "$MOCK_INSTALL/bin/$1"
-}
-
-# Run the real launcher from the mock install and print "<binary> <backend>":
-# the display binary it chose and the backend that binary was started with
-launcher_backend() {
-    cp "$LAUNCHER" "$MOCK_INSTALL/bin/helix-launcher.sh"
-    rm -f "$MOCK_INSTALL/helix_screen_backend.txt"
-    MOCK_INSTALL="$MOCK_INSTALL" sh "$MOCK_INSTALL/bin/helix-launcher.sh" >/dev/null 2>&1 || true
-    cat "$MOCK_INSTALL/helix_screen_backend.txt"
-}
-
 # Helper: run the env setup snippet and print a variable's value
 run_env_setup() {
     # Run in a subshell to isolate env changes
@@ -166,6 +139,32 @@ with_dri_card() {
     : > "$HELIX_DRI_DIR/card0"
 }
 
+# Replace $MOCK_INSTALL/bin/$1 with a mock that answers --probe-egl with
+# ${MOCK_PROBE_RC:-1} and otherwise records its argv (one entry per line) and
+# "<binary> <backend>" for the launcher to be checked against.
+install_recording_binary() {
+    cat > "$MOCK_INSTALL/bin/$1" << MOCKEOF
+#!/bin/sh
+if [ "\$1" = "--probe-egl" ]; then
+    exit "\${MOCK_PROBE_RC:-1}"
+fi
+for arg in "\$@"; do
+    printf '%s\n' "\$arg"
+done > "$MOCK_INSTALL/helix_screen_args.txt"
+echo "\$(basename "\$0") \${HELIX_DISPLAY_BACKEND-<unset>}" > "$MOCK_INSTALL/helix_screen_backend.txt"
+exit 0
+MOCKEOF
+    chmod +x "$MOCK_INSTALL/bin/$1"
+}
+
+# Runs the real launcher once and prints "<binary> <backend>" as the app saw it.
+launcher_backend() {
+    cp "$LAUNCHER" "$MOCK_INSTALL/bin/helix-launcher.sh"
+    rm -f "$MOCK_INSTALL/helix_screen_backend.txt"
+    MOCK_INSTALL="$MOCK_INSTALL" sh "$MOCK_INSTALL/bin/helix-launcher.sh" >/dev/null 2>&1 || true
+    cat "$MOCK_INSTALL/helix_screen_backend.txt"
+}
+
 # helix-screen that appends "<binary> <backend>" per run and crashes (SIGSEGV
 # exit) on the backends named in $1.
 install_crashing_binary() {
@@ -184,29 +183,6 @@ run_launcher_once() {
     MOCK_INSTALL="$MOCK_INSTALL" sh "$MOCK_INSTALL/bin/helix-launcher.sh" >/dev/null 2>&1 || true
 }
 
-@test "e2e: a forced EGL rung starts helix-screen with egl" {
-    export HELIX_DISPLAY_BACKEND=egl
-
-    run launcher_backend
-    [ "$output" = "helix-screen egl" ]
-}
-
-@test "e2e: a DRM rung leaves fbcon bound for the VT switch" {
-    export HELIX_DISPLAY_BACKEND=drm
-
-    run launcher_backend
-    [ "$output" = "helix-screen drm" ]
-    [ "$(cat "$HELIX_VTCONSOLE_DIR/vtcon1/bind")" = "1" ]
-}
-
-@test "e2e: an fbdev rung unbinds fbcon" {
-    export HELIX_DISPLAY_BACKEND=fbdev
-
-    run launcher_backend
-    [ "$output" = "helix-screen fbdev" ]
-    [ "$(cat "$HELIX_VTCONSOLE_DIR/vtcon1/bind")" = "0" ]
-}
-
 @test "e2e: a DRM crash that steps down to fbdev unbinds fbcon" {
     export HELIX_DISPLAY_BACKEND=drm
     install_crashing_binary drm
@@ -217,20 +193,68 @@ helix-screen fbdev" ]
     [ "$(cat "$HELIX_VTCONSOLE_DIR/vtcon1/bind")" = "0" ]
 }
 
+@test "e2e: a forced egl backend reaches the app" {
+    export HELIX_DISPLAY_BACKEND=egl
+
+    run launcher_backend
+    [ "$output" = "helix-screen egl" ]
+}
+
+@test "e2e: a forced drm backend reaches the app and leaves fbcon bound" {
+    export HELIX_DISPLAY_BACKEND=drm
+
+    run launcher_backend
+    [ "$output" = "helix-screen drm" ]
+    [ "$(cat "$HELIX_VTCONSOLE_DIR/vtcon1/bind")" = "1" ]
+}
+
+@test "e2e: a forced fbdev backend reaches the app and unbinds fbcon" {
+    export HELIX_DISPLAY_BACKEND=fbdev
+
+    run launcher_backend
+    [ "$output" = "helix-screen fbdev" ]
+    [ "$(cat "$HELIX_VTCONSOLE_DIR/vtcon1/bind")" = "0" ]
+}
+
+@test "e2e: a DRM card whose probe declines starts the app with drm" {
+    with_dri_card
+    export MOCK_PROBE_RC=1
+
+    run launcher_backend
+    [ "$output" = "helix-screen drm" ]
+}
+
+@test "e2e: a DRM card without libdrm starts the app with fbdev" {
+    with_dri_card
+    export MOCK_PROBE_RC=3
+
+    run launcher_backend
+    [ "$output" = "helix-screen fbdev" ]
+}
+
+@test "e2e: helix-screen-egl and helix-screen-fbdev left by an older release are never run" {
+    install_recording_binary helix-screen-egl
+    install_recording_binary helix-screen-fbdev
+    with_dri_card
+    export MOCK_PROBE_RC=0
+    run launcher_backend
+    [ "$output" = "helix-screen egl" ]
+
+    export HELIX_DISPLAY_BACKEND=egl
+    run launcher_backend
+    [ "$output" = "helix-screen egl" ]
+
+    export HELIX_DISPLAY_BACKEND=fbdev
+    run launcher_backend
+    [ "$output" = "helix-screen fbdev" ]
+}
+
 @test "e2e: a board whose probe succeeds starts helix-screen with egl" {
     with_dri_card
     export MOCK_PROBE_RC=0
 
     run launcher_backend
     [ "$output" = "helix-screen egl" ]
-}
-
-@test "e2e: a board whose probe declines starts helix-screen with drm" {
-    with_dri_card
-    export MOCK_PROBE_RC=1
-
-    run launcher_backend
-    [ "$output" = "helix-screen drm" ]
 }
 
 # PATH as the test has it, minus `timeout`, the way BusyBox builds without the
@@ -385,14 +409,6 @@ RUNEOF
     [ "$output" = "10 $MOCK_INSTALL/bin/helix-screen --probe-egl" ]
 }
 
-@test "e2e: a DRM card without libdrm starts helix-screen with fbdev" {
-    with_dri_card
-    export MOCK_PROBE_RC=3
-
-    run launcher_backend
-    [ "$output" = "helix-screen fbdev" ]
-}
-
 @test "e2e: a binary without rungs, or a board without a DRM card, auto-detects" {
     with_dri_card
     export MOCK_PROBE_RC=2
@@ -403,26 +419,6 @@ RUNEOF
     export MOCK_PROBE_RC=0
     run launcher_backend
     [ "$output" = "helix-screen <unset>" ]
-}
-
-@test "e2e: helix-screen-egl or helix-screen-fbdev left by an older release is never run" {
-    # Every update path replaces bin/ wholesale, but a stale copy must not
-    # matter if one survives: it would run an old build.
-    install_recording_binary helix-screen-fbdev
-    install_recording_binary helix-screen-egl
-    with_dri_card
-    export MOCK_PROBE_RC=0
-
-    run launcher_backend
-    [ "$output" = "helix-screen egl" ]
-
-    export HELIX_DISPLAY_BACKEND=egl
-    run launcher_backend
-    [ "$output" = "helix-screen egl" ]
-
-    export HELIX_DISPLAY_BACKEND=fbdev
-    run launcher_backend
-    [ "$output" = "helix-screen fbdev" ]
 }
 
 @test "e2e: a crash on the EGL rung retries helix-screen with drm, not fbdev" {
@@ -441,13 +437,6 @@ RUNEOF
 
     run cat "$MOCK_INSTALL/runs.txt"
     [ "$output" = "$(printf 'helix-screen drm\nhelix-screen fbdev')" ]
-}
-
-@test "e2e: a backend the user set reaches the app unchanged" {
-    export HELIX_DISPLAY_BACKEND=fbdev
-
-    run launcher_backend
-    [ "$output" = "helix-screen fbdev" ]
 }
 
 # Splash PID routing (must go to watchdog args, not passthrough/child args)

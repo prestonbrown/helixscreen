@@ -73,6 +73,7 @@
 #include "moonraker_api.h" // complete MoonrakerAPI : IMoonrakerAPI for the init_panels upcast
 #include "moonraker_manager.h"
 #include "moonraker_types.h" // FileInfo/FileMetadata/ThumbnailInfo/resolve_thumbnail_path — HTTP HIL probe
+#include "nvs_init.h"
 #include "panel_factory.h"
 #include "panel_widget_manager.h"
 #include "pending_startup_warnings.h"
@@ -89,6 +90,7 @@
 #include "src/xml/lv_xml.h"
 #include "status_dispatch.h"
 #include "subject_initializer.h"
+#include "supply_reset_guard.h"
 #include "system/update_checker.h"
 #include "theme_manager.h"
 #include "thumbnail_cache.h"
@@ -131,6 +133,8 @@ extern "C" void helix_fonts_register(void);
 extern "C" void helix_fonts_log_summary(void);
 
 static const char* TAG = "app_boot";
+
+static void release_first_present();
 
 namespace {
 
@@ -231,19 +235,86 @@ void restart_into_active_printer() {
     esp_restart();
 }
 
-// A panic, or an interrupt or task watchdog: firmware that stopped making progress. The switch
-// fallback's esp_restart(), a power-on, a brownout and ESP_RST_WDT are not crashes. ESP_RST_WDT
-// covers the RTC watchdog reset, which is how the K-Touch reports a supply sag at the WiFi RF
-// spike, so counting it would hold the connection on a panel that is only underpowered.
-bool reset_was_crash() {
+// What the last reset says about the board. A panic, or an interrupt or task watchdog, is
+// firmware that stopped making progress. ESP_RST_WDT covers the RTC watchdog reset, which is how
+// the K-Touch reports a supply sag (the WiFi RF spike, the backlight at full), so it counts with
+// the brownouts: counted as a crash it would hold the connection on a panel that is only
+// underpowered. The switch fallback's esp_restart() and the rest are deliberate.
+helix::esp::ResetKind boot_reset_kind() {
     switch (esp_reset_reason()) {
+    case ESP_RST_POWERON:
+        return helix::esp::ResetKind::PowerOn;
+    case ESP_RST_BROWNOUT:
+    case ESP_RST_WDT:
+        return helix::esp::ResetKind::SupplySag;
     case ESP_RST_PANIC:
     case ESP_RST_INT_WDT:
     case ESP_RST_TASK_WDT:
-        return true;
+        return helix::esp::ResetKind::Crash;
     default:
-        return false;
+        return helix::esp::ResetKind::Other;
     }
+}
+
+bool reset_was_crash() {
+    return boot_reset_kind() == helix::esp::ResetKind::Crash;
+}
+
+// This session's supply guard, for the healthy-minute check in app_boot_tick().
+helix::esp::SupplyGuardChoice g_supply_session;
+
+// The IDF name of a reset reason, for the boot log.
+const char* reset_reason_name(esp_reset_reason_t reason) {
+    switch (reason) {
+    case ESP_RST_POWERON:
+        return "ESP_RST_POWERON";
+    case ESP_RST_EXT:
+        return "ESP_RST_EXT";
+    case ESP_RST_SW:
+        return "ESP_RST_SW";
+    case ESP_RST_PANIC:
+        return "ESP_RST_PANIC";
+    case ESP_RST_INT_WDT:
+        return "ESP_RST_INT_WDT";
+    case ESP_RST_TASK_WDT:
+        return "ESP_RST_TASK_WDT";
+    case ESP_RST_WDT:
+        return "ESP_RST_WDT";
+    case ESP_RST_DEEPSLEEP:
+        return "ESP_RST_DEEPSLEEP";
+    case ESP_RST_BROWNOUT:
+        return "ESP_RST_BROWNOUT";
+    case ESP_RST_USB:
+        return "ESP_RST_USB";
+    case ESP_RST_PWR_GLITCH:
+        return "ESP_RST_PWR_GLITCH";
+    case ESP_RST_CPU_LOCKUP:
+        return "ESP_RST_CPU_LOCKUP";
+    default:
+        return "ESP_RST_UNKNOWN";
+    }
+}
+
+// The backlight ceiling and warning for this session, from the run of supply resets before it
+// (prestonbrown/helixscreen#2356). Runs before the DisplayManager exists, so the first level the
+// panel lights at is already held to it.
+helix::esp::SupplyGuardChoice apply_supply_reset_guard(helix::Config* config) {
+    const int streak = config->get<int>(helix::esp::kSupplyResetStreakKey, 0);
+    const auto choice = helix::esp::choose_supply_guard(boot_reset_kind(), streak);
+    // The ROM prints the reset cause before any console is reliably attached; this line
+    // keeps it on record.
+    const esp_reset_reason_t reason = esp_reset_reason();
+    ESP_LOGI(TAG, "app_boot: reset reason %s (%d), supply reset streak %d -> %d",
+             reset_reason_name(reason), static_cast<int>(reason), streak, choice.streak);
+    if (choice.streak != streak) {
+        config->set<int>(helix::esp::kSupplyResetStreakKey, choice.streak);
+        config->save();
+    }
+    if (choice.warn) {
+        ESP_LOGW(TAG, "app_boot: %d supply resets in a row; backlight capped at %d%%",
+                 choice.streak, choice.max_brightness_pct);
+    }
+    return choice;
 }
 
 // The printer a run of crash resets moved this boot away from, when it fell back.
@@ -690,6 +761,9 @@ void* app_net_thread_main(void*) {
     // internal-DRAM gates), not from whatever thread happens to call
     // get_wifi_manager() first (e.g. NetworkWidget's ctor during the earlier,
     // heavy build_shell() phase).
+    // The bring-up runs in whichever of get_wifi_manager() (a first construction)
+    // and retry_async() below gets the open gate, so its time is taken over both.
+    const int64_t start_us = esp_timer_get_time();
     helix::wifi_backend_esp_allow_hardware_bringup();
 
     auto wifi = helix::get_wifi_manager();
@@ -709,6 +783,11 @@ void* app_net_thread_main(void*) {
     // open; idempotent if this call IS the first construction (the ctor
     // already invoked start_async() once).
     wifi->retry_async();
+    // retry_async() runs the backend's start() on this thread, so esp_wifi_start() and its
+    // flash reads are done here, and the first frame can replace the splash.
+    ESP_LOGI(TAG, "app_net: WiFi start returned after %lldms; first frame released",
+             (long long)((esp_timer_get_time() - start_us) / 1000));
+    release_first_present();
 
     // Task 14: out-of-box case. retry_async() -> WifiBackendEsp::start() just
     // ran load_or_seed_credentials(), so provisioning_needed() below sees the
@@ -752,11 +831,11 @@ void* app_net_thread_main(void*) {
     return nullptr;
 }
 
-// Spawn the connect thread. Called at the END of app_boot_ui() (home panel up),
-// so the pthread stack — the largest internal allocation on this path — is
-// claimed AFTER the boot's internal-DRAM gates and BEFORE esp_wifi_start()
-// (which runs inside the thread). pthread-created + detached, mirroring net_hil
-// (which documented an ENOMEM near-miss when a net thread spawned after WiFi).
+// Spawn the connect thread. Called at the END of app_boot_ui() (home panel up, splash still
+// shown), so the pthread stack — the largest internal allocation on this path — is claimed AFTER
+// the boot's internal-DRAM gates and BEFORE esp_wifi_start() (which runs inside the thread).
+// pthread-created + detached, mirroring net_hil (which documented an ENOMEM near-miss when a net
+// thread spawned after WiFi).
 void app_net_start() {
     s_wifi_up_sem = xSemaphoreCreateBinary();
     pthread_attr_t attr;
@@ -769,6 +848,7 @@ void app_net_start() {
     pthread_attr_destroy(&attr);
     if (rc != 0) {
         ESP_LOGE(TAG, "app_net: pthread_create failed: %d — no live connection", rc);
+        release_first_present();
     }
 }
 #endif // !CONFIG_HELIX_MOCK_PRINTER
@@ -793,8 +873,37 @@ extern "C" void helix_boot_yield(void) {
 // than warning about touch it never checked.
 static bool s_touch_available = true;
 
+extern "C" uint8_t app_boot_supply_cap_percent(void) {
+    return static_cast<uint8_t>(helix::esp::kSupplyCapPercent);
+}
+
+extern "C" uint8_t app_boot_supply_ceiling_without_streak(void) {
+    return static_cast<uint8_t>(helix::esp::supply_ceiling_without_streak(boot_reset_kind()));
+}
+
 extern "C" void app_boot_set_touch_available(bool available) {
     s_touch_available = available;
+}
+
+// Set by main/ during display bring-up; see app_boot_set_first_present_release().
+static void (*s_release_first_present)(void) = nullptr;
+
+extern "C" void app_boot_set_first_present_release(void (*release)(void)) {
+    s_release_first_present = release;
+}
+
+// Lets the presenter show the first UI frame (boot_present_gate.h). Idempotent.
+static void release_first_present() {
+    if (s_release_first_present) {
+        s_release_first_present();
+    }
+}
+
+extern "C" void app_boot_prepare_flash(void) {
+    const esp_err_t rc = helix::esp::start_nvs();
+    if (rc != ESP_OK) {
+        ESP_LOGW(TAG, "nvs: start failed: %s", esp_err_to_name(rc));
+    }
 }
 
 extern "C" void app_boot_set_retained_frame(uint8_t* buf, size_t stride, uint8_t* scratch,
@@ -848,9 +957,21 @@ extern "C" void app_boot_ui(void) {
     // message each printer has already shown.
     helix::AmsBackend::init_persistent_state("/config");
     apply_boot_crash_guard(config);
+    const helix::esp::SupplyGuardChoice supply = apply_supply_reset_guard(config);
+    g_supply_session = supply;
+
+    // The HTTP lane's worker runs on a PSRAM stack and must never touch
+    // LittleFS. Its callbacks reach get_thumbnail_cache(), whose first call
+    // creates and probes the cache directory, so the cache is built here on the
+    // UI thread, beside the settings load: its flash access lands with the
+    // boot's other storage reads, over the splash and not over the first frame.
+    // The worker is barred from storage before it takes a request.
+    helix::http::EspHttpLane::set_worker_start_hook(
+        [] { helix::fs::forbid_storage_on_this_thread("http_lane"); });
+    get_thumbnail_cache();
 
     // Before the settings subjects, which read whether the backlight can be driven.
-    helix::esp::start_display_manager();
+    helix::esp::start_display_manager(supply.max_brightness_pct);
 
     // Task 12 R2: first-boot-only Moonraker host/port seed. If settings.json
     // already has a value (any boot after the user has edited Host in Settings,
@@ -985,7 +1106,7 @@ extern "C" void app_boot_ui(void) {
     print_history.hold_until_discovery();
     set_print_history_manager(&print_history);
     log_heap_milestone("subjects-up");
-    // The panel came up at full duty; the saved brightness applies from here.
+    // The panel stays dark until the first frame reaches it, then lights at this level.
     DisplayManager::instance()->ensure_display_on();
 
     // A touch controller that failed to probe no longer aborts boot, so the
@@ -996,6 +1117,12 @@ extern "C" void app_boot_ui(void) {
         helix::PendingStartupWarnings::instance().enqueue(
             helix::PendingStartupWarnings::Severity::ERROR,
             "Touchscreen not detected - display only");
+    }
+
+    if (supply.warn) {
+        helix::PendingStartupWarnings::instance().enqueue(
+            helix::PendingStartupWarnings::Severity::WARNING,
+            lv_tr("Power supply too weak for full brightness"), 15000);
     }
 
     if (!g_boot_auto_connect || !g_boot_crashed_printer_name.empty()) {
@@ -1055,22 +1182,16 @@ extern "C" void app_boot_ui(void) {
     // (CH340 drops off USB); re-log them here where serial is reliable.
     helix_fonts_log_summary();
 
-    // The HTTP lane's worker runs on a PSRAM stack and must never touch
-    // LittleFS. Its callbacks reach get_thumbnail_cache(), whose first call
-    // creates the cache directory, so the cache is built here on the UI thread,
-    // and the worker is barred from storage before it takes a request.
-    helix::http::EspHttpLane::set_worker_start_hook(
-        [] { helix::fs::forbid_storage_on_this_thread("http_lane"); });
-    get_thumbnail_cache();
-
 #if !CONFIG_HELIX_MOCK_PRINTER && !CONFIG_HELIX_NET_HIL
     // Bring up WiFi + connect to Moonraker, LAST — the shell is already up, so
     // the connect thread's stack (the largest internal alloc on this path)
-    // is claimed after every boot internal-DRAM gate, and the not-ready UI is
-    // already on screen while the network converges. Gated off for the NET_HIL
-    // test build (net_hil.cpp owns WiFi + its own client there) and for mock
-    // builds (synthetic driver, no network).
+    // is claimed after every boot internal-DRAM gate. The splash is still on the
+    // panel: the first frame waits for WiFi's start (boot_present_gate.h). Gated
+    // off for the NET_HIL test build (net_hil.cpp owns WiFi + its own client
+    // there) and for mock builds (synthetic driver, no network).
     app_net_start();
+#else
+    release_first_present();
 #endif
 }
 
@@ -1095,6 +1216,18 @@ extern "C" void app_boot_tick(void) {
         restart_streak_cleared = true;
         helix::Config* cfg = helix::Config::get_instance();
         if (helix::end_boot_crash_run(*cfg)) {
+            cfg->save();
+        }
+    }
+
+    // A minute up uncapped ends the run of supply resets; a capped session keeps it.
+    static bool supply_streak_settled = false;
+    if (!supply_streak_settled && esp_timer_get_time() > helix::esp::kSupplyHealthyUptimeUs) {
+        supply_streak_settled = true;
+        const int keep = helix::esp::supply_streak_after_healthy_minute(g_supply_session);
+        helix::Config* cfg = helix::Config::get_instance();
+        if (cfg->get<int>(helix::esp::kSupplyResetStreakKey, 0) != keep) {
+            cfg->set<int>(helix::esp::kSupplyResetStreakKey, keep);
             cfg->save();
         }
     }

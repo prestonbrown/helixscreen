@@ -81,8 +81,8 @@ TEST_CASE("A CFS cancel with an operation in flight sends what it always has",
 TEST_CASE("An idle ACE cancel sends nothing", "[ams][ace][cancel][idle_cancel]") {
     AmsBackendAceTestHelper helper;
     helper.set_running(true);
-    AceTestAccess::parse_ace(helper, make_kobra_instance_object());
-    AceTestAccess::parse_ace(helper, make_kobra_manager_object(2));
+    AceTestAccess::parse_ace(helper, make_acepro_instance_object());
+    AceTestAccess::parse_ace(helper, make_acepro_manager_object(2));
     const auto before = helper.get_test_system_info();
     REQUIRE(before.action == AmsAction::IDLE);
 
@@ -99,8 +99,8 @@ TEST_CASE("An ACE cancel during a load sends the unload it always has",
           "[ams][ace][cancel][idle_cancel]") {
     AmsBackendAceTestHelper helper;
     helper.set_running(true);
-    AceTestAccess::parse_ace(helper, make_kobra_instance_object());
-    AceTestAccess::parse_ace(helper, make_kobra_manager_object(-1));
+    AceTestAccess::parse_ace(helper, make_acepro_instance_object());
+    AceTestAccess::parse_ace(helper, make_acepro_manager_object(-1));
     REQUIRE(helper.load_filament(2).success());
     REQUIRE(helper.get_test_system_info().action == AmsAction::LOADING);
     helper.captured_gcodes.clear();

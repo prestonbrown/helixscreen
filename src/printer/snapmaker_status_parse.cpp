@@ -86,7 +86,7 @@ ExtruderDelta parse_extruder_delta(const nlohmann::json& json) {
     if (auto v = ams::read_field<int>(json, "error_count")) {
         d.error_count = *v;
     }
-    // A diameter that is not a positive number says nothing about the nozzle.
+    // A zero, negative, non-numeric or null diameter says nothing about the nozzle.
     if (auto v = ams::read_field<double>(json, "nozzle_diameter");
         v && std::isfinite(*v) && *v > 0.0) {
         d.nozzle_diameter = *v;

@@ -22,6 +22,7 @@
 #include "layout_manager.h"
 #include "layout_port.h"
 #include "led/led_controller.h"
+#include "native_objects.h"
 #include "panel_widget.h"
 #include "panel_widget_config.h"
 #include "panel_widget_registry.h"
@@ -32,7 +33,6 @@
 #include "scope_exit.h"
 #include "src/ui/panel_widgets/dryer_model.h"
 #include "src/ui/panel_widgets/tile_sizing.h"
-#include "standalone_dryer.h"
 #include "system/crash_handler.h"
 #include "system/telemetry_manager.h"
 #include "temperature_sensor_manager.h"
@@ -421,9 +421,7 @@ bool widget_hardware_gated(const PanelWidgetDef& def) {
 }
 
 bool widget_hidden_when_native(const PanelWidgetDef& def) {
-    return def.hidden_when_native &&
-           standalone_dryer::StandaloneDryerRegistry::instance().handled_natively(
-               def.hidden_when_native);
+    return def.hidden_when_native && native_objects::handled_natively(def.hidden_when_native);
 }
 
 namespace {
@@ -840,7 +838,7 @@ PanelWidgetManager::populate_widgets(const std::string& panel_id, lv_obj_t* cont
         return {};
     }
 
-    // --- Grid layout: compute placements first, then build minimal grid ---
+    // Grid layout: compute placements first, then build minimal grid
 
     // Get current breakpoint for column count
     lv_subject_t* bp_subj = theme_manager_get_breakpoint_subject();
@@ -1234,7 +1232,7 @@ PanelWidgetManager::populate_widgets(const std::string& panel_id, lv_obj_t* cont
         ui_notification_warning(fmt::format("'{}' removed — {}", name, why).c_str());
     };
 
-    // ---- Auto-placement -----------------------------------------------------
+    // Auto-placement
     //
     // Two span policies, tried in order.
     //

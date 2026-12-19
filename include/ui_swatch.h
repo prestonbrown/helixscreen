@@ -61,9 +61,7 @@ inline constexpr double kSwatchEdgeContrastRatio = 1.75;
 /// the color laid over the checks at the rest.
 inline constexpr lv_opa_t kSwatchCheckOpa = 110;
 
-// ---------------------------------------------------------------------------
 // Pure decisions
-// ---------------------------------------------------------------------------
 
 /// Whether a swatch filled with @p rgb blends into @p surface (too little
 /// luminance contrast, dark-on-dark or light-on-light) and needs an edge.
@@ -166,9 +164,7 @@ float swatch_polygon_area(const SwatchPolygon& poly);
 std::vector<SwatchPoint> swatch_texture_points(const lv_area_t& area, int32_t radius, size_t count,
                                                uint32_t seed);
 
-// ---------------------------------------------------------------------------
 // Drawing
-// ---------------------------------------------------------------------------
 
 /**
  * What a swatch keeps between redraws: its finish texture, rendered once into
@@ -264,9 +260,7 @@ SwatchPaint swatch_paint_for(uint32_t rgb, const std::string& multi_color_hexes,
 /// swatch_paint_for() a slot: its colour, multi-colour list and finish.
 SwatchPaint swatch_paint_for(const helix::SlotInfo& slot);
 
-// ---------------------------------------------------------------------------
 // Object paint
-// ---------------------------------------------------------------------------
 
 /**
  * Paint an object (or a <color_swatch>'s disc) as a swatch of @p primary_rgb, or of @p

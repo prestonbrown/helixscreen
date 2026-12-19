@@ -20,7 +20,7 @@ using namespace std::chrono_literals;
 // fast as they are asked for: a 4x4 frame in the 32-bit layout is 64 bytes.
 namespace {
 
-template <typename Pred> bool wait_for(Pred pred, std::chrono::milliseconds limit = 3000ms) {
+template <typename Pred> bool wait_until(Pred pred, std::chrono::milliseconds limit = 3000ms) {
     const auto deadline = std::chrono::steady_clock::now() + limit;
     while (std::chrono::steady_clock::now() < deadline) {
         if (pred()) {
@@ -144,7 +144,7 @@ TEST_CASE("Decoder: closing mid-playback stops the worker and closes the run",
           "[timelapse][player][decoder]") {
     Harness h;
     REQUIRE(h.decoder.start(h.config(), h.events()));
-    REQUIRE(wait_for([&] { return h.published() > 2; }));
+    REQUIRE(wait_until([&] { return h.published() > 2; }));
 
     h.decoder.stop();
 
@@ -166,7 +166,7 @@ TEST_CASE("Decoder: destroying it mid-playback closes the run", "[timelapse][pla
         Harness h;
         log = h.source;
         REQUIRE(h.decoder.start(h.config(), h.events()));
-        REQUIRE(wait_for([&] { return h.published() > 0; }));
+        REQUIRE(wait_until([&] { return h.published() > 0; }));
     }
     std::lock_guard<std::mutex> lock(log->mutex);
     CHECK_FALSE(log->open_now);
@@ -178,7 +178,7 @@ TEST_CASE("Decoder: a stream that ends reports it, and a seek replays it",
     Harness h;
     h.source->frames_per_run = 3;
     REQUIRE(h.decoder.start(h.config(), h.events()));
-    REQUIRE(wait_for([&] { return h.ends.load() == 1; }));
+    REQUIRE(wait_until([&] { return h.ends.load() == 1; }));
     CHECK_FALSE(h.failed.load());
     CHECK(h.published() == 3);
     {
@@ -188,7 +188,7 @@ TEST_CASE("Decoder: a stream that ends reports it, and a seek replays it",
     }
 
     h.decoder.seek(0.0);
-    REQUIRE(wait_for([&] { return h.ends.load() == 2; }));
+    REQUIRE(wait_until([&] { return h.ends.load() == 2; }));
     CHECK(h.published() == 6);
 }
 
@@ -198,7 +198,7 @@ TEST_CASE("Decoder: a decoder error after frames reports a failure, not an end",
     h.source->frames_per_run = 3;
     h.source->fail_at_end = true;
     REQUIRE(h.decoder.start(h.config(), h.events()));
-    REQUIRE(wait_for([&] { return h.ends.load() == 1; }));
+    REQUIRE(wait_until([&] { return h.ends.load() == 1; }));
     CHECK(h.published() == 3);
     CHECK(h.failed.load());
 }
@@ -207,7 +207,7 @@ TEST_CASE("Decoder: a video it cannot probe fails without opening the source",
           "[timelapse][player][decoder]") {
     Harness h;
     REQUIRE(h.decoder.start(h.config(200.0, false), h.events()));
-    REQUIRE(wait_for([&] { return h.ends.load() == 1; }));
+    REQUIRE(wait_until([&] { return h.ends.load() == 1; }));
     CHECK(h.failed.load());
     CHECK(h.source->open_count() == 0);
 }
@@ -215,7 +215,7 @@ TEST_CASE("Decoder: a video it cannot probe fails without opening the source",
 TEST_CASE("Decoder: a host with no backend fails the video", "[timelapse][player][decoder]") {
     Harness h;
     REQUIRE(h.decoder.start(h.config(200.0, true, false), h.events()));
-    REQUIRE(wait_for([&] { return h.ends.load() == 1; }));
+    REQUIRE(wait_until([&] { return h.ends.load() == 1; }));
     CHECK(h.failed.load());
 }
 
@@ -224,7 +224,7 @@ TEST_CASE("Decoder: a source that cannot open the video is a failure",
     Harness h;
     h.source->fail_open = true;
     REQUIRE(h.decoder.start(h.config(), h.events()));
-    REQUIRE(wait_for([&] { return h.ends.load() == 1; }));
+    REQUIRE(wait_until([&] { return h.ends.load() == 1; }));
     CHECK(h.failed.load());
     CHECK(h.published() == 0);
 }
@@ -234,7 +234,7 @@ TEST_CASE("Decoder: a stream that ends before its first frame is a failure",
     Harness h;
     h.source->frames_per_run = 0;
     REQUIRE(h.decoder.start(h.config(), h.events()));
-    REQUIRE(wait_for([&] { return h.ends.load() == 1; }));
+    REQUIRE(wait_until([&] { return h.ends.load() == 1; }));
     CHECK(h.failed.load());
 }
 
@@ -242,7 +242,7 @@ TEST_CASE("Decoder: pause stops frames and resume brings them back",
           "[timelapse][player][decoder]") {
     Harness h;
     REQUIRE(h.decoder.start(h.config(), h.events()));
-    REQUIRE(wait_for([&] { return h.published() > 2; }));
+    REQUIRE(wait_until([&] { return h.published() > 2; }));
 
     h.decoder.pause();
     std::this_thread::sleep_for(20ms); // a frame already waiting may still land
@@ -251,17 +251,17 @@ TEST_CASE("Decoder: pause stops frames and resume brings them back",
     CHECK(h.published() == paused_at);
 
     h.decoder.resume();
-    CHECK(wait_for([&] { return h.published() > paused_at + 2; }));
+    CHECK(wait_until([&] { return h.published() > paused_at + 2; }));
 }
 
 TEST_CASE("Decoder: a seek reopens the source at the new time and numbers frames from it",
           "[timelapse][player][decoder]") {
     Harness h;
     REQUIRE(h.decoder.start(h.config(100.0), h.events()));
-    REQUIRE(wait_for([&] { return h.published() > 0; }));
+    REQUIRE(wait_until([&] { return h.published() > 0; }));
 
     h.decoder.seek(2.0);
-    REQUIRE(wait_for([&] { return h.source->open_count() == 2; }));
+    REQUIRE(wait_until([&] { return h.source->open_count() == 2; }));
     {
         std::lock_guard<std::mutex> lock(h.source->mutex);
         CHECK(h.source->opens[1] == 2.0);
@@ -271,7 +271,7 @@ TEST_CASE("Decoder: a seek reopens the source at the new time and numbers frames
     }
 
     int64_t index = -1;
-    REQUIRE(wait_for([&] {
+    REQUIRE(wait_until([&] {
         return h.decoder.exchange().consume_due(
             monotonic_seconds() + 100.0, [&](const uint8_t*, FrameSize, int64_t i) { index = i; });
     }));
@@ -283,14 +283,14 @@ TEST_CASE("Decoder: each end report names its run, and a seek starts a newer one
     Harness h;
     h.source->frames_per_run = 3;
     REQUIRE(h.decoder.start(h.config(), h.events()));
-    REQUIRE(wait_for([&] { return h.ends.load() == 1; }));
+    REQUIRE(wait_until([&] { return h.ends.load() == 1; }));
     const uint64_t first = h.last_end_generation.load();
     CHECK(first == h.decoder.generation());
 
     h.decoder.seek(0.0);
     // From here the first run's end is stale: the overlay drops it.
     CHECK(h.decoder.generation() > first);
-    REQUIRE(wait_for([&] { return h.ends.load() == 2; }));
+    REQUIRE(wait_until([&] { return h.ends.load() == 2; }));
     CHECK(h.last_end_generation.load() == h.decoder.generation());
 }
 
@@ -301,7 +301,7 @@ TEST_CASE("Decoder: a pause longer than the lateness limit resumes on the same c
     Harness h;
     constexpr double kPeriod = 1.0 / 20.0;
     REQUIRE(h.decoder.start(h.config(20.0), h.events()));
-    REQUIRE(wait_for([&] { return h.published() > 3; }));
+    REQUIRE(wait_until([&] { return h.published() > 3; }));
 
     h.decoder.pause();
     std::this_thread::sleep_for(450ms); // past max_late_s
@@ -317,7 +317,7 @@ TEST_CASE("Decoder: a pause longer than the lateness limit resumes on the same c
     }
     // The first frame decoded after the resume keeps its place on the clock
     // (one period or more ahead), instead of restarting the clock at "now".
-    REQUIRE(wait_for([&] { return h.published() > before; }));
+    REQUIRE(wait_until([&] { return h.published() > before; }));
     const auto due = h.decoder.exchange().due_times();
     const auto fresh = std::min<size_t>(h.published() - before, due.size());
     REQUIRE(fresh > 0);

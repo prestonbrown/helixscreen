@@ -476,7 +476,7 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     [[nodiscard]] std::vector<helix::printer::DeviceAction> get_device_actions() const override;
     AmsError do_execute_device_action(const std::string& action_id, const std::any& value) override;
 
-    // --- Cutter / purge-chute calibration and K2 belt tensioning ---
+    // Cutter / purge-chute calibration and K2 belt tensioning
     //
     // K1 choreography verified against a K1 Max klippy.log, fw 2.3.5.33
     // (prestonbrown/helixscreen#1282); the chute flow is K1-only. A K2 has
@@ -521,15 +521,14 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
                             ChuteStepFailed on_failed = nullptr,
                             std::shared_ptr<std::atomic<bool>> cancel_requested = nullptr) override;
 
+    /// Jog X by @p delta_mm with the same script form as jog_chute_y.
+    AmsError jog_chute_x(float delta_mm) override;
+
     /// Jog Y by @p delta_mm using the stock screen's exact script form
     /// (SAVE_GCODE_STATE/G91/G0/M400/RESTORE_GCODE_STATE). The caller clamps
     /// the delta (ChuteJogGuard); the stepper's own position_min/max is the
     /// hard limit either way. Refused while a print owns the machine.
     AmsError jog_chute_y(float delta_mm) override;
-
-    /// Jog X the same way. The stock screen never moves X in this flow, so the
-    /// caller's ChuteJogGuard keeps it near the park and out of the rear zone.
-    AmsError jog_chute_x(float delta_mm) override;
 
     /// Chute save: COORDINATES_ADJUST_SAVE_POS (the firmware reads the LIVE
     /// toolhead position and rewrites extrude_pos_x/y in box.cfg; HelixScreen
@@ -924,14 +923,12 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     [[nodiscard]] bool
     record_material_stands_locked(const std::optional<helix::ams::Observation>& record) const;
 
-    /// Tell Creality's local daemon (cfs_daemon_sync.h) that a bay changed, so
-    /// Creality Print and the Creality Cloud app show the edit. Called on the
-    /// main thread once Klipper has acknowledged the BOX_MODIFY_TN_DATA write;
-    /// queues the send on an HttpExecutor worker and returns. Virtual so a test
-    /// can capture the record instead of sending it.
+    /// Tells Creality's local daemon what an acknowledged slot-identity write set
+    /// (cfs_daemon_sync.h). Best effort and non-blocking: it queues the notice and
+    /// returns. Virtual so a test can capture the record instead of sending it.
     virtual void notify_slot_daemon(const helix::cfs::DaemonMaterial& material);
 
-    /// Where notify_slot_daemon sends. A test points it at its own port.
+    /// Where notify_slot_daemon() sends; a test points it at its own port.
     helix::cfs::DaemonEndpoint daemon_endpoint_;
 
   private:

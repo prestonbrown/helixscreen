@@ -305,6 +305,7 @@ translations:
   "A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the clearest reading.": "{:.0f} Hz frekansındaki sürekli uğultu kayış frekansıyla çakışıyor (fan olabilir). En net ölçüm için fanları kapatın."
   ? "A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen."
   : "Baskı kafasına birden fazla filament sağlayan sistemdir; yuva sayısıyla gösterilir. Yuvaları Filament Sistemi ekranından yönetin."
+  'A tag read opens the lane picker on this screen. Off: another screen or the web page picks.': "Okunan bir etiket kanal seçimini bu ekranda açar. Kapalı: başka bir ekran veya web sayfası seçer."
   ? "A target of {1} °C was asked for, outside this heater's allowed range of {2} to {3} °C. Slicer start G-code for a hotter filament usually asks for it."
   : "İstenen {1} °C, ısıtıcının izin verilen {2}–{3} °C aralığının dışında. Genellikle daha yüksek sıcaklık isteyen filamentin başlangıç G-code ayarından kaynaklanır."
   "A temperature reading went outside its valid range.": "Sıcaklık ölçümü geçerli aralığın dışına çıktı."
@@ -434,6 +435,7 @@ translations:
   "Adjust the dock position again and rerun the check.": "Kafa yuvasının konumunu yeniden ayarlayın ve kontrolü tekrar çalıştırın."
   "Adjust the other belt": "Diğer kayışı ayarlayın"
   "Adjust the tensioners until both belts match.": "İki kayış eşit olana kadar gergileri ayarlayın."
+  Adjusting bed screws: 'Tabla vidaları ayarlanıyor'
   "Adjustments stay active until restart. Save after print completes.": "Ayarlar yeniden başlatılana kadar geçerli. Baskı bitince kaydedin."
   "Adjusts individual characteristics of your heaters for optimal control": "Isıtıcıların özelliklerini en uygun kontrol için ayrı ayrı ayarlar"
   "Advanced": "Gelişmiş"
@@ -704,10 +706,10 @@ translations:
   "Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything": "A kayışının ölçümü çok düşük. Ayar yapmadan önce doğrulamak için iki kayışı da aynı noktadan çekip bırakın"
   "Belt B": "Kayış B"
   "Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything": "B kayışının ölçümü çok düşük. Ayar yapmadan önce doğrulamak için iki kayışı da aynı noktadan çekip bırakın"
-  "Belt Tension": "Kayış Gerginliği"
+  Belt Balance: "Kayış Dengesi"
+  Belt Balance needs a CoreXY printer. This one is {}.: "Kayış dengesi kontrolü CoreXY yazıcı gerektirir. Bu yazıcı: {}."
   "Belt Tension Check": "Kayış Gerginliği Kontrolü"
-  "Belt Tension needs a CoreXY printer. This one is {}.": "Kayış gerginliği kontrolü CoreXY yazıcı gerektirir. Bu yazıcı: {}."
-  "Belt compare": "Kayış karşılaştırması"
+  Belt balance: "Kayış dengesi"
   "Belt tension": "Kayış gerginliği"
   "Belt tension and cutter calibration": "Kayış gerginliği ve kesici kalibrasyonu"
   "Belt tensioning completed": "Kayış gerginliği ayarı tamamlandı"
@@ -857,6 +859,7 @@ translations:
   "Calibrate Y": "Y'yi Kalibre Et"
   "Calibrate All Tools": "Tüm Baskı Kafalarını Kalibre Et"
   "Calibrate a motor the firmware reports as uncalibrated": "Donanım yazılımının kalibre edilmemiş olarak bildirdiği motoru kalibre edin"
+  Calibrate again: 'Yeniden kalibre et'
   "Calibrate at": "Kalibrasyon sıcaklığı"
   "Calibrate bed": "Tablayı kalibre et"
   "Calibrate heater": "Isıtıcıyı kalibre et"
@@ -881,10 +884,16 @@ translations:
   "Calibrating": "Kalibre Ediliyor"
   "Calibrating Probe...": "Prob kalibre ediliyor..."
   "Calibrating bed mesh...": "Tabla yüzey haritası kalibre ediliyor..."
+  Calibrating extrusion flow: 'Ekstrüzyon akışı kalibre ediliyor'
+  Calibrating homing: 'Homing kalibre ediliyor'
+  Calibrating input shaper: 'Input shaper kalibre ediliyor'
+  Calibrating motor vibration compensation: 'Motor titreşim telafisi kalibre ediliyor'
   "Calibrating the extruder encoder": "Ekstrüder enkoderi kalibre ediliyor"
   "Calibrating the extruder offset": "Ekstrüder ofseti kalibre ediliyor"
   "Calibrating the motor": "Motor kalibre ediliyor"
   "Calibrating the probe": "Prob kalibre ediliyor"
+  Calibrating toolhead offsets: 'Baskı Kafası ofsetleri kalibre ediliyor'
+  Calibrating toolhead park positions: 'Baskı Kafası park konumları kalibre ediliyor'
   "Calibrating {} axis...": "{} ekseni kalibre ediliyor..."
   "Calibrating...": "Kalibre ediliyor..."
   "Calibrating... (about 1 minute)": "Kalibre ediliyor... (yaklaşık 1 dakika)"
@@ -1250,9 +1259,13 @@ translations:
   "Compare": "Karşılaştır"
   "Compare belt paths with a resonance sweep": "Rezonans taramasıyla kayış yollarını karşılaştır"
   "Compare belts": "Kayışları karşılaştır"
+  Compare the belts with the Belt Balance tool, or measure the tension as your manual shows.: "Kayışları Kayış Dengesi aracıyla karşılaştırın veya gerginliği kullanım kılavuzuna göre ölçün."
   "Compare your belt paths": "Kayış yollarını karşılaştır"
-  ? "Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen."
-  : "CoreXY yazıcının iki kayış yolunu ivmeölçerle karşılaştırır; böylece gerginliklerini eşitleyebilirsiniz. Kayış Gerginliği ekranından çalıştırın."
+  ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Balance screen.
+  : "CoreXY yazıcının iki kayış yolunu ivmeölçerle karşılaştırır; böylece gerginliklerini eşitleyebilirsiniz. Kayış Dengesi ekranından çalıştırın."
+  Compensation: 'Telafi'
+  Compensation off: 'Telafi kapalı'
+  Compensation on: 'Telafi açık'
   "Complete": "Tamamlandı"
   "Complete!": "Tamamlandı!"
   "Completed": "Tamamlandı"
@@ -2061,6 +2074,7 @@ translations:
   "Failed to set temperature: {}": "Sıcaklık ayarlanamadı: {}"
   "Failed to set {} temp: {}": "{} sıcaklığı ayarlanamadı: {}"
   "Failed to show confirmation dialog": "Onay penceresi gösterilemedi"
+  Failed to show dialog: 'İletişim kutusu gösterilemedi'
   "Failed to start Z offset calibration": "Z ofset kalibrasyonu başlatılamadı"
   "Failed to start bed heating": "Tabla ısıtması başlatılamadı"
   "Failed to start installer: ": "Kurulum başlatılamadı: "
@@ -2548,6 +2562,7 @@ translations:
   "Hold anywhere to cancel": "İptal etmek için ekranda herhangi bir yere basılı tutun"
   "Hold slicer prints that do not fit": "Yazıcı sınırlarını aşan baskıları beklet"
   Hold the chamber light on after a pause, error or cancel: "Duraklatma, hata veya iptalden sonra kabin ışığını açık tut"
+  Hold the spool's tag to the reader: "Makara etiketini okuyucuya yaklaştırın"
   "Hold to stop": "Durdurmak için basılı tutun"
   "Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.": "{} parçasını kafaya tam oturtun. Mandal kilitlendiğinde takılı takım hâline gelir."
   "Holding nozzle at {} to purge previous filament.": "Önceki filamenti temizlemek için nozul {} sıcaklıkta tutuluyor."
@@ -3012,6 +3027,7 @@ translations:
   "Level the bed with the manual leveling procedure.": "Tablayı elle seviyeleme işlemiyle ayarlayın."
   "Leveling Gantry...": "Taşıyıcı seviyesi ayarlanıyor..."
   "Leveling made things worse": "Seviyeleme sonucu kötüleştirdi"
+  Leveling the bed: 'Tabla seviyeleniyor'
   "Library": "Kitaplık"
   "Lifting the nozzle clear of the print": "Nozul baskıdan uzaklaştırılarak kaldırılıyor"
   "Light": "Açık"
@@ -3274,7 +3290,6 @@ translations:
   "Measure pressure advance": "Pressure Advance değerini ölç"
   "Measure pressure advance automatically": "Pressure Advance değerini otomatik ölç"
   "Measure resonances": "Rezonansları ölç"
-  "Measure the tension with the Belt Tension tool, or as your manual shows.": "Gerginliği Kayış Gerginliği aracıyla veya kullanım kılavuzuna göre ölçün."
   "Measure this zone first": "Önce bu bölgeyi ölç"
   ? "Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed."
   : "Tabladan yukarı doğru ölçün. Şişkinliksiz ve boşluksuz keskin köşeler doğru K değerini gösterir. Her satır bir yükseklik aralığına ve yazıcının baskı sırasında bildirdiği K değerine karşılık gelir."
@@ -3564,6 +3579,7 @@ translations:
   "No prints this week": "Bu hafta baskı yok"
   "No prints yet": "Henüz baskı yok"
   "No profiles available": "Kullanılabilir profil yok"
+  No reader found: "Okuyucu bulunamadı"
   "No reply from the gateway or the internet": "Ağ geçidinden veya internetten yanıt yok"
   "No sensor fitted for this distance": "Bu mesafe için sensör takılı değil"
   "No sensors detected": "Sensör algılanmadı"
@@ -3710,9 +3726,7 @@ translations:
   "Nozzle changed": "Nozul değiştirildi"
   "Nozzle clean complete": "Nozul temizliği tamamlandı"
   "Nozzle clog detected": "Nozul tıkanıklığı algılandı"
-  "Nozzle diameter": "Nozul çapı"
   "Nozzle did not reach {} — {} canceled": "Nozul {} sıcaklığına ulaşamadı — {} iptal edildi"
-  "Nozzle flow": "Nozul akışı"
   "Nozzle heater tuned": "Nozul ısıtıcısı ayarlandı"
   "Nozzle interval": "Nozul bakım aralığı"
   "Nozzle min cannot exceed max": "Minimum nozul değeri maksimumu aşamaz"
@@ -3726,7 +3740,6 @@ translations:
   "Nozzle offset calibration started...": "Nozzle ofset kalibrasyonu başladı..."
   "Nozzle offset calibration timed out": "Nozzle ofset kalibrasyonu zaman aşımına uğradı"
   "Nozzle size": "Nozul boyutu"
-  "Nozzle size and flow type per head": "Her kafa için nozul boyutu ve akış türü"
   "Nozzle target set to {}": "Nozul hedefi {} olarak ayarlandı"
   "Nozzle temp must be %d-%s": "Nozul sıcaklığı %d-%s aralığında olmalı"
   "Nozzle tip to block top": "Nozzle ucundan ısıtıcı bloğunun üstüne"
@@ -3944,12 +3957,15 @@ translations:
   "Phomemo (Bluetooth)": "Phomemo (Bluetooth)"
   "Phomemo M110": "Phomemo M110"
   "Phone": "Telefon"
+  Phone connected. Scan the code again to open the setup page.: 'Telefon bağlandı. Kurulum sayfasını açmak için kodu tekrar tarayın.'
   "Phone puts 1 2 3 on the top row, calculator puts 7 8 9 there": "Telefon düzeninde üst sırada 1 2 3, hesap makinesi düzeninde ise 7 8 9 bulunur"
   "Photo unavailable": "Fotoğraf kullanılamıyor"
   "Pick": "Seç"
   "Pick Color": "Renk Seç"
   "Pick a lane that holds filament.": "Filament bulunan bir kanal seçin."
   "Pick how HelixScreen behaves. You can change any of these later in Settings.": "HelixScreen davranışını seçin. Bu seçenekleri daha sonra Ayarlar bölümünden değiştirebilirsiniz."
+  Pick lane: "Kanal seç"
+  Pick the Lane Here: "Kanalı burada seç"
   "Pick the best band": "En iyi şeridi seçin"
   "Pick the material below": "Aşağıdaki malzemeyi seçin"
   "Pick up": "Al"
@@ -4021,6 +4037,7 @@ translations:
   "Power off the printer.": "Yazıcıyı kapatın."
   "Power off, let the printer cool, check that nothing blocks the axis, then restart.": "Yazıcıyı kapatıp soğumasını bekleyin, ekseni engelleyen bir şey olmadığını kontrol edin ve yeniden başlatın."
   "Power off, seat the toolhead again and check its connector. If it happens again, the hotend sensor needs replacing.": "Gücü kapatın, baskı kafasını yeniden oturtup bağlantısını kontrol edin. Sorun tekrarlanırsa hotend sensörünün değiştirilmesi gerekir."
+  "Power supply too weak for full brightness": "Güç kaynağı tam parlaklık için çok zayıf"
   "Power the printer off and on and reseat the IFS cable. IFS_F15 resets the driver.": "Yazıcıyı kapatıp açın ve IFS kablosunu yeniden takın. IFS_F15 sürücüyü sıfırlar."
   "Power the printer off and on, and check the toolhead cables and their connectors.": "Yazıcıyı kapatıp açın; baskı kafası kablolarını ve konnektörlerini kontrol edin."
   "Power the printer off and on. Check that every toolhead is seated and its cable is connected.": "Yazıcıyı kapatıp açın. Her baskı kafasının tam oturduğunu ve kablosunun bağlı olduğunu kontrol edin."
@@ -4306,6 +4323,7 @@ translations:
   "Push the filament into the head until the extruder grabs it, then try again.": "Filamenti ekstrüder kavrayana kadar baskı kafasına itin, ardından yeniden deneyin."
   ? "Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again."
   : "Filamenti {} içine, besleyici kavrayana kadar itin; ucunu düzgün kesin, yuva sensörünün takılı kalmadığını kontrol edin ve yeniden deneyin."
+  'Put it in:': 'Şuraya tak:'
   "Put the build plate back on the bed.": "Baskı plakasını tablaya geri yerleştirin."
   "Put the build plate back on, aligned, then retry.": "Baskı tablasını düzgün hizalayarak yerine yerleştirin ve yeniden deneyin."
   "Put the strand back into its lane so the unit loads it, then run the pass.": "Ünitenin yüklemesi için filamenti kanalına geri yerleştirin, ardından denemeyi başlatın."
@@ -4372,6 +4390,7 @@ translations:
   "Re-syncs Happy Hare's tracked state with the hardware.": "Happy Hare'in takip ettiği durumu donanımla yeniden eşitler."
   "Re-test": "Yeniden test et"
   "Reaches {:g} mm from the center, past this printer's {:g} mm radius.": "Merkezden {:g} mm uzaklığa ulaşıyor; bu, yazıcının {:g} mm yarıçapını aşıyor."
+  'Reader error: {}': "Okuyucu hatası: {}"
   "Reading a slot's RFID tag moves filament, and the toolhead is still loaded.": "Yuvanın RFID etiketini okumak filamenti hareket ettirir; baskı kafasında hâlâ filament yüklü."
   "Reading the current settings...": "Geçerli ayarlar okunuyor..."
   "Readings don't repeat": "Ölçümler tekrarlanmıyor"
@@ -4816,14 +4835,18 @@ translations:
   "Scan Label": "Etiketi tara"
   "Scan QR Code": "QR Kodu Tara"
   "Scan Spool QR Code": "Makara QR Kodunu Tara"
+  Scan Spool Tag: "Makara etiketini tara"
   "Scan and select a Bluetooth printer first": "Önce bir Bluetooth yazıcı tarayıp seçin"
   "Scan for Printers": "Yazıcıları Tara"
+  ? Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
+  : 'Telefonunuzun kamerasıyla kodu tarayarak "{}" ağına katılın ya da herhangi bir telefon veya bilgisayardan katılın. Kurulum sayfası kendiliğinden açılır.'
   "Scan the spool label with your barcode scanner": "Makara etiketini barkod okuyucunuzla tarayın"
   "Scan with your phone to save these values": "Bu değerleri kaydetmek için telefonunuzla tarayın"
   "Scanner": "Tarayıcı"
   ? "Scanner bonded but didn't attach as a keyboard. Try turning the scanner off and on, then tap Pair again. If that fails, add ClassicBondedOnly=false to /etc/bluetooth/input.conf."
   : "Tarayıcı eşleşti ancak klavye olarak bağlanmadı. Tarayıcıyı kapatıp açın, ardından yeniden Eşle’ye dokunun. Sorun sürerse /etc/bluetooth/input.conf dosyasına ClassicBondedOnly=false ekleyin."
   "Scanning for networks...": "Ağlar taranıyor..."
+  Scanning is off: "Tarama kapalı"
   "Scanning...": "Taranıyor..."
   "Score: 0": "Puan: 0"
   "Score: {}": "Puan: {}"
@@ -4951,11 +4974,13 @@ translations:
   "Set %s to %s": "%s değerini %s olarak ayarla"
   "Set Active": "Etkinleştir"
   "Set PIN": "PIN Belirle"
+  Set Up WiFi: 'WiFi Kurulumu'
   "Set a drying temperature and a duration, then start again.": "Bir kurutma sıcaklığı ve süresi belirleyip yeniden başlatın."
   "Set and watch the bed temperature": "Tabla sıcaklığını ayarla ve izle"
   "Set and watch the chamber temperature": "Hazne sıcaklığını ayarla ve izle"
   "Set and watch the nozzle temperature": "Nozul sıcaklığını ayarla ve izle"
   "Set both heights": "Her iki yüksekliği de ayarla"
+  Set by tag reader: "Etiket okuyucu tarafından ayarlandı"
   "Set duration between 1 and {} minutes": "Süreyi 1 ile {} dakika arasında ayarlayın"
   "Set how bright the screen is and when it rests. You can change any of these later in Settings.": "Ekran parlaklığını ve ne zaman uykuya geçeceğini ayarlayın. Bunları daha sonra Ayarlar'dan değiştirebilirsiniz."
   "Set local timezone for time display": "Saat gösterimi için yerel saat dilimini ayarla"
@@ -5132,15 +5157,19 @@ translations:
   "Spool Info": "Makara Bilgisi"
   "Spool Not Found": "Makara Bulunamadı"
   "Spool Size": "Makara Boyutu"
+  Spool Tag Reader: "Makara etiketi okuyucusu"
   "Spool Weight (g)": "Makara Ağırlığı (g)"
   "Spool archived": "Makara arşivlendi"
   "Spool created successfully": "Makara başarıyla oluşturuldu"
   "Spool deleted": "Makara silindi"
+  'Spool detected: {}': "Makara algılandı: {}"
   "Spool is empty, archive it in Spoolman": "Makara boş, Spoolman'da arşivleyin"
   "Spool menu": "Makara menüsü"
   "Spool motor": "Makara motoru"
   "Spool saved": "Makara kaydedildi"
+  Spool scanned: 'Makara tarandı'
   "Spool switching per tool and lane": "Baskı kafası ve kanala göre makara değiştirme"
+  'Spool tag read: {}': "Makara etiketi okundu: {}"
   "Spool wt (g)": "Makara ağırlığı (g)"
   "Spoolman": "Spoolman"
   "Spoolman Details": "Spoolman ayrıntıları"
@@ -5860,6 +5889,7 @@ translations:
   "The saved password was not accepted. Enter the password.": "Kayıtlı parola kabul edilmedi. Parolayı girin."
   "The saved position is kept. Reconnect or restart the screen to be offered the resume again.": "Kaydedilen konum korunur. Tekrar devam etme seçeneği için ekrana yeniden bağlanın veya ekranı yeniden başlatın."
   "The scanning probe calibrates against it and saves the result": "Tarama probu buna göre kalibre edilir ve sonucu kaydeder"
+  The screen lost power each time it started. Use a stronger power supply before trying it again.: 'Ekran her başlatmada gücünü kaybetti. Tekrar denemeden önce daha güçlü bir güç kaynağı kullanın.'
   "The screen will lose its connection to the printer for a few seconds.": "Ekranın yazıcıyla bağlantısı birkaç saniyeliğine kesilecek."
   "The second run calibrates the motor": "İkinci çalıştırma motoru kalibre eder"
   "The sensor in this CFS unit cannot be read. Check its connection, or the unit may need service": "Bu CFS ünitesindeki sensör okunamıyor. Bağlantısını kontrol edin; ünitenin servise ihtiyacı olabilir"
@@ -5926,6 +5956,8 @@ translations:
   "The unload finishes on its own, but the plate will not move.": "Boşaltma kendiliğinden tamamlanır ancak tabla hareket etmez."
   "The update ended, but the printer still offers it. Check the printer before using it.": "Güncelleme sona erdi ancak yazıcı hâlâ aynı güncellemeyi öneriyor. Kullanmadan önce yazıcıyı kontrol edin."
   "The update failed": "Güncelleme başarısız oldu"
+  The updater couldn't join WiFi. Try again when it's back.: 'Güncelleyici Wi-Fi''ye bağlanamadı. Wi-Fi geri geldiğinde tekrar deneyin.'
+  The updater stopped. Try the update again.: 'Güncelleyici durdu. Güncellemeyi tekrar deneyin.'
   "The {0} motor was not measured: {1}.": "{0} motoru ölçülemedi: {1}."
   "The update stopped reporting. Its result is unknown: check the printer before using it.": "Güncellemenin durum bildirmesi durdu. Sonuç bilinmiyor; kullanmadan önce yazıcıyı kontrol edin."
   "The update's result is unknown": "Güncellemenin sonucu bilinmiyor"
@@ -5963,6 +5995,7 @@ translations:
   "The probe was already triggered before the move started.": "Hareket başlamadan önce prob zaten tetiklenmişti."
   "The printer's firmware sets this nozzle size": "Bu nozul boyutunu yazıcının ürün yazılımı belirler"
   The printer's map changed: "Yazıcının haritası değişti"
+  The printer's motors are calibrated. The switch is saved on the printer.: 'Yazıcının motorları kalibre edildi. Anahtar yazıcıda kaydedilir.'
   "The printer's state could no longer be read, so the remaining steps did not run.": "Yazıcının durumu artık okunamadığından kalan adımlar çalıştırılmadı."
   "The printer's status isn't known yet, so a print may be running.": "Yazıcının durumu henüz bilinmiyor; devam eden bir baskı olabilir."
   "The probe was used before the printer was homed.": "Prob, yazıcının eksenleri referanslanmadan kullanıldı."
@@ -6447,6 +6480,8 @@ translations:
   "Update the HelixPrint plugin to 1.5.0 to hide old PRINT_START calls.": "Eski PRINT_START çağrılarını gizlemek için HelixPrint eklentisini 1.5.0 sürümüne güncelleyin."
   "Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}.": "INDX ısıtıcı modeli de güncellensin mi? {} artık {} içeriyor: yoğunluk {:.2f}, ısı kapasitesi {:.2f}."
   "Update the helper macros to save per material.": "Malzeme başına kayıt yapmak için yardımcı makroları güncelleyin."
+  Update to v{} didn't run: 'v{} sürümüne güncelleme çalışmadı'
+  Update to v{} was rolled back: 'v{} sürümüne güncelleme geri alındı'
   "Update your security PIN": "Güvenlik PIN’inizi güncelleyin"
   "Update {} from {} to {}?": "{} güncellensin mi: {} → {}?"
   "Update {} system packages?": "{} sistem paketi güncellensin mi?"
@@ -6455,6 +6490,7 @@ translations:
   "Updates": "Güncellemeler"
   "Updates & Data": "Güncellemeler ve Veriler"
   "Updating Configuration...": "Yapılandırma güncelleniyor..."
+  Updating firmware: 'Yazılım güncelleniyor'
   "Updating the main board": "Ana kart güncelleniyor"
   "Updating the system": "Sistem güncelleniyor"
   "Updating toolhead {}": "Baskı kafası {} güncelleniyor"
@@ -6480,6 +6516,7 @@ translations:
   "Use Hyperlapse": "Hyperlapse kullan"
   Use Measured Color: 'Ölçülen rengi kullan'
   "Use New Address": "Yeni Adresi Kullan"
+  Use Settings Instead: 'Bunun Yerine Ayarları Kullan'
   "Use This Height": "Bu Yüksekliği Kullan"
   "Use Unload before Eject": "Çıkarmadan önce Boşalt'ı kullan"
   "Use as bypass": "Baypas olarak kullan"
@@ -6892,6 +6929,7 @@ translations:
   "just now": "az önce"
   "knock": "hafif vuruş"
   "last 60 s · LOOSE up, TIGHT down": "son 60 sn · GEVŞEK yukarıda, GERGİN aşağıda"
+  last 60 s · TENSION up, COMPRESSION down: 'son 60 sn · GERGİNLİK yukarıda, SIKIŞMA aşağıda'
   "last 60 s · pressure, target dashed": "son 60 sn · basınç, hedef kesikli çizgi"
   "last K {}": "son K {}"
   "last measured {}": "son ölçülen {}"
@@ -6930,6 +6968,7 @@ translations:
   "one look at each tower": "her kuleye bir kez bakın"
   "one restart": "bir yeniden başlatma"
   "optional": "isteğe bağlı"
+  or open {} in a browser: 'veya {} adresini bir tarayıcıda açın'
   "or type a macro name": "veya bir makro adı yazın"
   "over memory budget": "bellek sınırını aşıyor"
   "paper test": "kâğıt testi"

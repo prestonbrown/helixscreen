@@ -32,9 +32,7 @@ namespace helix {
 namespace hfs = fs;
 namespace tio = text_io;
 
-// ============================================================================
 // ModePalette implementation (new dual-palette system)
-// ============================================================================
 
 const std::array<const char*, 16>& ModePalette::color_names() {
     static const std::array<const char*, 16> names = {

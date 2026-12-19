@@ -774,14 +774,11 @@ git log --no-merges --oneline 2ad32dc6e..main --not release/1.0
   with soft filament such as TPU is never unloaded, as on the Snapmaker screen. HelixScreen
   now sends the choice with every print it starts, so a different choice made from another
   app between prints is replaced by HelixScreen's.
+- **Snapmaker U1: set each toolhead's nozzle** - Toolhead settings has a Nozzle size and a
+  Flow type row per toolhead, so a nozzle swap is recorded on the printer without the
+  printer's own screen. The rows lock while a print runs, and a refusal is shown.
 - **Snapmaker U1 with the multiACE mod** (#1426) - keeps its filament screen instead of being
   mistaken for a plain ACE setup.
-- **Snapmaker U1: set each toolhead's nozzle** - after a nozzle swap, pick its size and
-  Standard or High Flow in the filament system's Toolhead settings, and the printer stores
-  it. Locked while a print runs or is paused. Choosing 0.2 mm asks first, because the
-  printer then clears the head's filament info if the loaded filament can't go through a
-  0.2 mm nozzle. High Flow is available at 0.4 mm only. A change the printer refuses is
-  reported and the setting goes back.
 - **Power-loss recovery works on Qidi printers (#1716)** - on a Q2, Q1 Pro or Plus 4 running
   the stock firmware, the resume dialog now appears after a print was cut short by a power
   loss, offering the printer's own `RESUME_INTERRUPTED` flow or a clean discard.
@@ -1218,6 +1215,11 @@ git log --no-merges --oneline 2ad32dc6e..main --not release/1.0
   with the key at once. The setup wizard shows the field when Test Connection finds a printer
   that requires a login. A printer that refuses the login now says so once, with a button to
   the key, instead of a toast for every request it refused.
+- **Sliced for a Different Setup named a toolhead the print never uses** - the nozzle check
+  now looks only at the toolheads the file prints with.
+- **The fit check knows which nozzle each Snapmaker U1 head really has** - it uses the size
+  and flow type the printer reports, and warns when a file was sliced for High Flow on a
+  standard nozzle or the reverse.
 - **Pressure advance calibration on a Snapmaker U1 checks the heads first** - with
   calibration on, a head holding filament with no material set made the printer pause two
   minutes into the start. The filament check now stops the print before it heats, and
@@ -1533,9 +1535,6 @@ git log --no-merges --oneline 2ad32dc6e..main --not release/1.0
 - **K2 Plus: saving config flashed "Printer Shutdown"** during the normal restart.
 - **Two speed and flow code paths were unreachable**, and the overrides now go through one
   clamp rather than three copies of it.
-- **Sliced for a Different Setup named a toolhead the print never uses** - a multi-tool
-  file lists a nozzle for every toolhead, so a different nozzle on an unused one raised the
-  warning. The fit check now judges only the toolheads the file prints with.
 
 **Calibration**
 
@@ -1679,11 +1678,6 @@ git log --no-merges --oneline 2ad32dc6e..main --not release/1.0
   is written to the U1's own filament record, and before resuming a pause (other than a
   runout) a used head with a blank record is filled in from the material HelixScreen knows,
   so Resume is no longer refused with "not edit filament".
-- **The fit check knows which nozzle each head really has** - it read the 0.4 mm the
-  printer's config lists for every head, so a correct job for a 0.6 mm head was warned about
-  and a 0.4 mm job sent to a 0.2 mm head passed. It now reads the size and type the U1
-  reports for each head. A file sliced for the other nozzle type (High Flow or standard)
-  gets a warning with **Start Anyway**.
 
 **Setup and installing**
 

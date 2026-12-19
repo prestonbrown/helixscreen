@@ -113,7 +113,7 @@ HelixScreen also has a hidden switch for features that are not ready to show eve
 
 To turn it on or off, tap **Current Version** seven times in **Settings > Help & About > About**. Each tap has to come within two seconds of the one before, the screen counts down the last three, and a message reads **Beta features: ON** or **Beta features: OFF**. You can also set `"beta_features": true` in `settings.json`.
 
-No feature needs the switch right now. Everything it once held is available to everyone: the Dev update channel, the sound system, the calibration tools (PID, MPC, input shaper, Z offset, probe management, belt tension, pressure advance and tool offsets), the spool wizard, the G-code console, timelapse, the macro browser, pausing at a layer, choosing lanes to dry, the HelixPrint plugin prompt and multi-printer management.
+No feature needs the switch right now. Everything it once held is available to everyone: the Dev update channel, the sound system, the calibration tools (PID, MPC, input shaper, Z offset, probe management, belt balance, pressure advance and tool offsets), the spool wizard, the G-code console, timelapse, the macro browser, pausing at a layer, choosing lanes to dry, the HelixPrint plugin prompt and multi-printer management.
 
 ---
 

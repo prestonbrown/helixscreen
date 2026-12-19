@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<component>
+  <!-- One lane a scanned spool can go into: the AMS strip's own spool cell
+       (spool drawing with what is left, lane badge, material over remaining),
+       stacked, as one tap target. The modal fills the cell's texts and puts
+       the lane on the choice's user_data. -->
+  <api>
+    <prop name="slot" type="string" default="0"/>
+    <!-- Pixels, scaled by the modal: the strip's cell takes numbers. -->
+    <prop name="spool_size" type="string" default="64"/>
+    <prop name="badge_size" type="string" default="18"/>
+  </api>
+  <view name="spool_tag_choice_${slot}"
+        extends="lv_obj" width="content" height="content" style_pad_all="#space_xs" style_radius="#border_radius"
+        style_bg_opa="0" style_border_width="0" clickable="true" scrollable="false">
+    <style name="styles.press_wash" selector="pressed"/>
+    <event_cb trigger="clicked" callback="spool_tag_lane_picked_cb"/>
+    <ams_mini_spool_cell width="content"
+                         height="content" slot="$slot" spool_size="$spool_size" badge_size="$badge_size" flow="column"/>
+  </view>
+</component>

@@ -31,9 +31,7 @@ class EthernetBackendMock : public EthernetBackend {
     EthernetBackendMock();
     ~EthernetBackendMock() override;
 
-    // ========================================================================
     // EthernetBackend Interface Implementation
-    // ========================================================================
 
     bool has_interface() override;
     EthernetInfo get_info() override;

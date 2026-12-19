@@ -52,7 +52,7 @@ class AmsSubscriptionBackend : public AmsBackend {
     AmsSubscriptionBackend(IMoonrakerAPI* api, helix::IMoonrakerClient* client);
     ~AmsSubscriptionBackend() override;
 
-    // --- Lifecycle (final -- derived classes use hooks instead) ---
+    // Lifecycle (final -- derived classes use hooks instead)
     AmsError start() final;
     void stop() final;
     void release_subscriptions() final;
@@ -97,10 +97,10 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// overwritten.
     void publish_external_spool_lane(const helix::ams::FilamentSlotOverride* record) override;
 
-    // --- Event system (final) ---
+    // Event system (final)
     void set_event_callback(EventCallback callback) final;
 
-    // --- State queries (final) ---
+    // State queries (final)
     [[nodiscard]] AmsAction get_current_action() const final;
     void on_klipper_restarted() override;
     [[nodiscard]] int get_current_tool() const final;
@@ -108,7 +108,7 @@ class AmsSubscriptionBackend : public AmsBackend {
     [[nodiscard]] bool is_filament_loaded() const final;
     [[nodiscard]] SlotInfo get_slot_info(int slot_index) const override;
 
-    // --- Filament operations (final -- derived backends implement do_*) ---
+    // Filament operations (final -- derived backends implement do_*)
     //
     // Non-virtual interface. The public entry point runs the print-active gate,
     // then dispatches to the backend's do_* hook. A backend cannot forget the
@@ -175,7 +175,7 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// only hide it until the next status frame raised it again.
     AmsError clear_fault(int slot_index) override;
 
-    // --- Shared utilities (public for AmsState and tests) ---
+    // Shared utilities (public for AmsState and tests)
     void emit_event(const std::string& event, const std::string& data = "");
     /// Common gating before an AMS action runs.
     /// @param requires_toolhead_motion When true, additionally run
@@ -276,7 +276,7 @@ class AmsSubscriptionBackend : public AmsBackend {
     void clear_slot_override(int slot_index) override;
 
   protected:
-    // --- Hooks for derived classes ---
+    // Hooks for derived classes
 
     /// What the current operation step projects to, for a backend whose action
     /// follows its step model; nullopt for one that assigns its action. Both
@@ -393,13 +393,6 @@ class AmsSubscriptionBackend : public AmsBackend {
     void handle_status_update(const nlohmann::json& notification,
                               helix::ReactorClock::LocalClock::time_point arrived);
 
-    /// The name a tag reader reports @p slot_index's lane by (SPEC.md §2.4:
-    /// lanes named as the producer names them); empty when the lane has none.
-    /// Called without mutex_. Defaults to lane_name().
-    [[nodiscard]] virtual std::string tag_lane_name(int slot_index) const {
-        return lane_name(slot_index);
-    }
-
     /// Klipper's eventtime (reactor clock, seconds) of the frame handle_status()
     /// is reading; 0 for a frame that carries none, such as the subscription's
     /// first snapshot.
@@ -430,7 +423,7 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// Return log tag like "[AMS AFC]" for log messages.
     virtual const char* backend_log_tag() const = 0;
 
-    // --- Filament operation hooks ---
+    // Filament operation hooks
 
     /// Backend implementation of the matching public operation. Reached only
     /// after the gate has passed, so these must NOT call check_preconditions()
@@ -761,7 +754,7 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// firmware carries a branded product id.
     virtual void clear_override_fields(SlotInfo& slot) const;
 
-    // --- Protected state for derived classes ---
+    // Protected state for derived classes
     IMoonrakerAPI* api_;
     helix::IMoonrakerClient* client_;
     mutable std::mutex mutex_;

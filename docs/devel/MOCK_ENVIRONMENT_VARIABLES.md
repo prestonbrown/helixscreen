@@ -1490,6 +1490,27 @@ HELIX_MOCK_FF_VDS=1 ./build/bin/helix-screen --test
 HELIX_MOCK_AMS=none HELIX_MOCK_FF_VDS=1 ./build/bin/helix-screen --test
 ```
 
+### `HELIX_MOCK_LANETAG`
+
+lanetag-klipper's screen contract (contract 1.0): the `lanetag_klipper` status object, the
+`printer.lanetag_klipper.*` endpoints a screen calls (`screen`, `assign`, `consumed`, `cancel`,
+`rescan`, `prompt`, `create_spool`) and the per-client screen lease, on the simulation clock.
+It offers a pending scan to four slots, `lane1` to `lane4`.
+
+| Property | Value |
+|----------|-------|
+| **Values** | `1` on; `pa` also publishes `pa_override: true`; `scan` starts with a tag waiting for a slot |
+| **Default** | Unset: no `lanetag_klipper` object, and the endpoints answer "Method not found" |
+| **File** | `src/mock/moonraker_client_mock_lanetag.cpp`, the producer in `src/mock/lanetag_mock_producer.cpp` |
+
+`NFC_TEST_SCAN [UID=] [MATERIAL=] [COLOR=] [TITLE=] [SPOOL=]` is a mock-only command that reads
+a tag (a generic PETG by default) and offers it. The contract vectors in
+`tests/fixtures/lanetag/1.x/` replay against the same producer.
+
+```bash
+HELIX_MOCK_LANETAG=scan ./build/bin/helix-screen --test
+```
+
 ### `HELIX_MOCK_DRYER`
 
 Enable filament dryer simulation in mock mode.
@@ -2098,7 +2119,7 @@ Unrecognized values are not rejected — they land in the generic `probe` bucket
 
 ### `HELIX_MOCK_KINEMATICS`
 
-Override the kinematics string the mock reports in `configfile.config.printer.kinematics`. Bed-moves detection (which drives bed-slinger vs. CoreXY UI decisions) and the Belt Tension Start gate (which requires CoreXY) read this.
+Override the kinematics string the mock reports in `configfile.config.printer.kinematics`. Bed-moves detection (which drives bed-slinger vs. CoreXY UI decisions) and the Belt Balance Start gate (which requires CoreXY) read this.
 
 | Property | Value |
 |----------|-------|
@@ -2132,6 +2153,28 @@ The mock accepts the calibration commands without simulating a sweep; the closin
 
 ```bash
 HELIX_MOCK_STEPPER_RESONANCE=1 ./build/bin/helix-screen --test -vv
+```
+
+### `HELIX_MOCK_PHASE_STEPPING`
+
+The Snapmaker U1 persona's motor phase stepping (firmware 2.2.0): its
+`stepper_resonance_calibrate` status and the `STEPPER_RESONANCE_FACTORY_CALIBRATE` and
+`PHASE_STEPPING_*` commands, so Vertical Artifact Compensation and the check's
+compensation compare run against it.
+
+| Property | Value |
+|----------|-------|
+| **Values** | `calibrated` (tables installed, saved switch on), anything else or unset (uncalibrated, as after the firmware update) |
+| **Default** | unset |
+| **File** | `src/mock/moonraker_client_mock_u1_machine_state.cpp` |
+
+The calibration completes at once in the mock; on the printer it takes about 8 minutes.
+The same file answers `SET_MAIN_STATE MAIN_STATE=<name>` and `EXIT_TO_IDLE` from the
+Console, which is how to see the firmware busy banner a calibration started from another
+client raises.
+
+```bash
+HELIX_MOCK_PRINTER=snapmaker_u1 HELIX_MOCK_PHASE_STEPPING=calibrated ./build/bin/helix-screen --test -vv
 ```
 
 ### `HELIX_MOCK_ACCEL_RATE`
@@ -2648,7 +2691,7 @@ HELIX_MOCK_BELT_TUNE_SCRIPT="B:flat,104" ./build/bin/helix-screen --test --sim-s
 ### Live sweep preview under `--test`
 
 No variable switches this on: under `--test` the live sweep charts (Input Shaper panel and
-wizard step, Belt Tension) are fed by the mock printer's own accelerometer stream, so the
+wizard step, Belt Balance) are fed by the mock printer's own accelerometer stream, so the
 whole path from the loop thread to the chart runs without hardware.
 
 - **The stream.** `MockAccelBatchSource` (`include/accel_batch_source_mock.h`) plays a synthetic

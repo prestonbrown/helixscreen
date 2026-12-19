@@ -10,9 +10,7 @@
 using helix::display_format::format_filament_weight;
 using helix::display_format::format_file_size;
 
-// ============================================================================
 // FACTORY METHODS
-// ============================================================================
 
 PrintFileData PrintFileData::from_moonraker_file(const FileInfo& file,
                                                  const std::string& default_thumbnail) {

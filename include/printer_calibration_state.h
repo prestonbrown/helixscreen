@@ -73,9 +73,7 @@ class PrinterCalibrationState {
      */
     void update_from_status(const nlohmann::json& status);
 
-    // ========================================================================
     // Subject Accessors
-    // ========================================================================
 
     /**
      * @brief Get manual probe active subject

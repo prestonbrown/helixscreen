@@ -1267,13 +1267,6 @@
     "expect": "FlashForge Adventurer 5M Pro"
   },
   {
-    "name": "Qidi Plus 5 stock capture",
-    "note": "New-generation QIDI (RK3308 host, STM32F407 main + STM32F103 toolhead, 480x800 framebuffer). Nothing names the model, so the ~333x345 travel identifies the Plus 5 (Q2 ~275, Max 4 ~390); its sensor_required on the QIDI Chamber_Thermal_Protection sensor keeps the bed size from identifying any other corexy.",
-    "capture": "qidi_plus5",
-    "autosave": true,
-    "expect": "Qidi Plus 5"
-  },
-  {
     "name": "Detect Voron V2 by bed_fans",
     "note": "bed_fans + exhaust fan combo is Voron evidence the other families lack Reason should mention fans or Voron enclosed signature",
     "hardware": {
@@ -2301,6 +2294,13 @@
     },
     "expect": "FlashForge Adventurer 5M Pro",
     "autosave": true
+  },
+  {
+    "name": "Qidi Plus 5 stock capture",
+    "note": "Stock firmware reports machine_name 'QIDI', so only the ~325mm stepper travel, gated by the QIDI-only chamber protection sensor, can name the model.",
+    "capture": "qidi_plus5",
+    "autosave": true,
+    "expect": "Qidi Plus 5"
   },
   {
     "name": "unambiguous Voron 2.4 is auto-saved",

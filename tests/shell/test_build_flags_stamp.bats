@@ -20,7 +20,7 @@ parse() {
 }
 
 age_stamp() {
-    touch -d '2000-01-01 00:00:00' "$STAMP"
+    touch -d @946684800 "$STAMP"
 }
 
 @test "a parse with unchanged flags leaves the stamp's mtime alone" {
@@ -28,14 +28,14 @@ age_stamp() {
     [ -s "$STAMP" ]
     age_stamp
     parse
-    [ "$(stat -c %Y "$STAMP")" = "$(date -d '2000-01-01 00:00:00' +%s)" ]
+    [ "$(stat -c %Y "$STAMP")" = "946684800" ]
 }
 
 @test "a parse with changed flags rewrites the stamp" {
     parse
     age_stamp
     parse ENABLE_REMOTE_CONTROL=no
-    [ "$(stat -c %Y "$STAMP")" != "$(date -d '2000-01-01 00:00:00' +%s)" ]
+    [ "$(stat -c %Y "$STAMP")" != "946684800" ]
 }
 
 @test "a dry run with other flags writes nothing to the stamp" {
@@ -45,7 +45,7 @@ age_stamp() {
     parse -n -p STRIP_BINARY=yes CROSS_COMPILE=fake-
     parse -q ENABLE_REMOTE_CONTROL=no || true   # -q exits 1: print-var-CC is never up to date
     cmp "$STAMP" "$OBJ/before"
-    [ "$(stat -c %Y "$STAMP")" = "$(date -d '2000-01-01 00:00:00' +%s)" ]
+    [ "$(stat -c %Y "$STAMP")" = "946684800" ]
 }
 
 @test "a dry run with other flags still reports the objects as out of date" {
@@ -62,9 +62,9 @@ age_stamp() {
     echo "another parse's flags" >"$STAMP.new"
     parse
     [ "$(cat "$STAMP.new")" = "another parse's flags" ]
-    [ "$(stat -c %Y "$STAMP")" = "$(date -d '2000-01-01 00:00:00' +%s)" ]
+    [ "$(stat -c %Y "$STAMP")" = "946684800" ]
     # Its own temp is gone, whichever way the compare went.
     parse ENABLE_REMOTE_CONTROL=no
-    [ "$(stat -c %Y "$STAMP")" != "$(date -d '2000-01-01 00:00:00' +%s)" ]
+    [ "$(stat -c %Y "$STAMP")" != "946684800" ]
     [ -z "$(find "$OBJ" -maxdepth 1 -name '.build-flags.new.*')" ]
 }

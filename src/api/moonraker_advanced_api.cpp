@@ -69,16 +69,12 @@ void append_float_rows(const json& matrix, std::vector<std::vector<float>>& out)
 
 } // namespace
 
-// ============================================================================
 // MoonrakerAdvancedAPI Implementation
-// ============================================================================
 
 MoonrakerAdvancedAPI::MoonrakerAdvancedAPI(IMoonrakerClient& client, MoonrakerAPI& api)
     : client_(client), api_(api) {}
 
-// ============================================================================
 // Domain Service Operations - Bed Mesh
-// ============================================================================
 
 void MoonrakerAdvancedAPI::update_bed_mesh(const json& bed_mesh) {
     std::lock_guard<std::mutex> lock(bed_mesh_mutex_);
@@ -283,9 +279,7 @@ void MoonrakerAdvancedAPI::get_available_objects(
         on_error);
 }
 
-// ============================================================================
 // ADVANCED PANEL STUB IMPLEMENTATIONS
-// ============================================================================
 // These methods are placeholders for future implementation.
 
 namespace helix {
@@ -2300,7 +2294,7 @@ class BeltResonanceCollector : public std::enable_shared_from_this<BeltResonance
                 path));
             return;
         case calibration::ResonanceCsvError::MULTI_CHIP:
-            complete_error("More than one accelerometer reported. Belt Tension supports one.");
+            complete_error("More than one accelerometer reported. Belt Balance supports one.");
             return;
         case calibration::ResonanceCsvError::EMPTY:
         case calibration::ResonanceCsvError::NO_PSD_COLUMN:
@@ -3240,9 +3234,7 @@ std::vector<MacroInfo> MoonrakerAdvancedAPI::get_user_macros(bool /*include_syst
     return {};
 }
 
-// ============================================================================
 // Advanced Panel Operations - PID Calibration
-// ============================================================================
 
 void MoonrakerAdvancedAPI::get_heater_pid_values(
     const std::string& heater, MoonrakerAdvancedAPI::PIDCalibrateCallback on_complete,
@@ -3475,9 +3467,7 @@ void MoonrakerAdvancedAPI::start_mpc_calibrate(
     collector->note_sent();
 }
 
-// ============================================================================
 // Belt Tension Operations
-// ============================================================================
 
 void MoonrakerAdvancedAPI::detect_belt_hardware(BeltHardwareCallback on_complete,
                                                 ErrorCallback on_error) {
@@ -3617,5 +3607,3 @@ MoonrakerAdvancedAPI::BeltRunCancel MoonrakerAdvancedAPI::test_belt_resonance(
         }
     };
 }
-
-// ============================================================================

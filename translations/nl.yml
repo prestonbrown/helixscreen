@@ -302,6 +302,7 @@ translations:
   A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the clearest reading.: Een constante brom op {:.0f} Hz valt samen met de toon van de riemen (een ventilator?). Zet ventilatoren uit voor de zuiverste meting.
   ? A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen.
   : Een systeem dat meerdere filamenten naar de printkop voert, met het aantal slots. Beheer de slots op het scherm filamentsysteem.
+  'A tag read opens the lane picker on this screen. Off: another screen or the web page picks.': 'Een gelezen tag opent de baankeuze op dit scherm. Uit: een ander scherm of de webpagina kiest.'
   ? A target of {1} °C was asked for, outside this heater's allowed range of {2} to {3} °C. Slicer start G-code for a hotter filament usually asks for it.
   : Er werd een doel van {1} °C gevraagd, buiten het toegestane bereik van deze verwarming van {2} tot {3} °C. Meestal vraagt de start-G-code van de slicer dit voor een heter filament.
   A temperature reading went outside its valid range.: Een temperatuurmeting viel buiten het geldige bereik.
@@ -432,6 +433,7 @@ translations:
   Adjust the dock position again and rerun the check.: Stel de dockpositie opnieuw af en voer de controle nogmaals uit.
   Adjust the other belt: Stel de andere riem af
   Adjust the tensioners until both belts match.: Stel de spanners af tot beide riemen gelijk zijn.
+  Adjusting bed screws: 'Bedschroeven afstellen'
   Adjustments stay active until restart. Save after print completes.: Aanpassingen blijven actief tot herstart. Sla op als de print klaar is.
   Adjusts individual characteristics of your heaters for optimal control: Past afzonderlijke eigenschappen van je verwarmingen aan voor optimale regeling
   Advanced: Geavanceerd
@@ -705,10 +707,10 @@ translations:
   Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: Riem A meet veel lager. Tokkel beide riemen nogmaals op dezelfde plek om het te bevestigen voordat je iets verdraait
   Belt B: Riem B
   Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything: Riem B meet veel lager. Tokkel beide riemen nogmaals op dezelfde plek om het te bevestigen voordat je iets verdraait
-  Belt Tension: Riemspanning
+  Belt Balance: 'Riembalans'
+  Belt Balance needs a CoreXY printer. This one is {}.: 'Riembalans vereist een CoreXY-printer. Deze is {}.'
   Belt Tension Check: Riemspanning controleren
-  Belt Tension needs a CoreXY printer. This one is {}.: Riemspanning vereist een CoreXY-printer. Deze is {}.
-  Belt compare: Riemen vergelijken
+  Belt balance: 'Riembalans'
   Belt tension: Riemspanning
   Belt tension and cutter calibration: Riemspanning en snijderkalibratie
   Belt tensioning completed: Riemspanning afgerond
@@ -859,6 +861,7 @@ translations:
   Calibrate Y: Y kalibreren
   Calibrate All Tools: Alle tools kalibreren
   Calibrate a motor the firmware reports as uncalibrated: Een motor kalibreren die de firmware als niet-gekalibreerd meldt
+  Calibrate again: 'Opnieuw kalibreren'
   Calibrate at: Kalibreren bij
   Calibrate bed: Bed kalibreren
   Calibrate heater: Verwarming kalibreren
@@ -883,10 +886,16 @@ translations:
   Calibrating: Kalibreren
   Calibrating Probe...: Probe kalibreren...
   Calibrating bed mesh...: Bed mesh kalibreren...
+  Calibrating extrusion flow: 'Extrusiedebiet kalibreren'
+  Calibrating homing: 'Homing kalibreren'
+  Calibrating input shaper: 'Input shaper kalibreren'
+  Calibrating motor vibration compensation: 'Compensatie van motortrillingen kalibreren'
   Calibrating the extruder encoder: Extruderencoder kalibreren
   Calibrating the extruder offset: Extruderoffset kalibreren
   Calibrating the motor: Motor kalibreren
   Calibrating the probe: Probe kalibreren
+  Calibrating toolhead offsets: 'Printkop-offsets kalibreren'
+  Calibrating toolhead park positions: 'Parkeerposities van printkoppen kalibreren'
   Calibrating {} axis...: '{}-as kalibreren...'
   Calibrating...: Kalibreren...
   Calibrating... (about 1 minute): Kalibreren... (ongeveer 1 minuut)
@@ -1255,9 +1264,13 @@ translations:
   Compare: Vergelijken
   Compare belt paths with a resonance sweep: Riempaden vergelijken met een resonantiesweep
   Compare belts: Riemen vergelijken
+  Compare the belts with the Belt Balance tool, or measure the tension as your manual shows.: 'Vergelijk de riemen met de tool Riembalans, of meet de spanning zoals je handleiding aangeeft.'
   Compare your belt paths: Vergelijk je riempaden
-  ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen.
-  : Vergelijkt de twee riempaden van een CoreXY-printer met de accelerometer, zodat je de spanning gelijk kunt maken. Voer het uit op het scherm Riemspanning.
+  ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Balance screen.
+  : 'Vergelijkt de twee riempaden van een CoreXY-printer met de accelerometer, zodat je de spanning gelijk kunt maken. Voer het uit op het scherm Riembalans.'
+  Compensation: 'Compensatie'
+  Compensation off: 'Compensatie uit'
+  Compensation on: 'Compensatie aan'
   Complete: Voltooid
   Complete!: Voltooid!
   Completed: Voltooid
@@ -2082,6 +2095,7 @@ translations:
   'Failed to set temperature: {}': 'Temperatuur instellen mislukt: {}'
   'Failed to set {} temp: {}': '{}-temperatuur instellen mislukt: {}'
   Failed to show confirmation dialog: Bevestigingsvenster tonen mislukt
+  Failed to show dialog: 'Dialoog kon niet worden getoond'
   Failed to start Z offset calibration: Z-offsetkalibratie starten mislukt
   Failed to start bed heating: Bed verwarmen starten mislukt
   'Failed to start installer: ': 'Installatieprogramma starten mislukt: '
@@ -2593,6 +2607,7 @@ translations:
   Hold anywhere to cancel: Houd ergens ingedrukt om te annuleren
   Hold slicer prints that do not fit: Slicerprints die niet passen vasthouden
   Hold the chamber light on after a pause, error or cancel: "Kamerverlichting aan laten na een pauze, fout of annulering"
+  Hold the spool's tag to the reader: 'Houd de tag van de spoel bij de lezer'
   Hold to stop: Ingedrukt houden om te stoppen
   Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.: Houd {} volledig op de kop. De vergrendeling klikt erop vast en het wordt de gemonteerde tool.
   Holding nozzle at {} to purge previous filament.: Nozzle wordt op {} gehouden om het vorige filament te purgen.
@@ -3093,6 +3108,7 @@ translations:
   Level the bed with the manual leveling procedure.: Level het bed met de handmatige levelingprocedure.
   Leveling Gantry...: Gantry levelen...
   Leveling made things worse: Leveling heeft het erger gemaakt
+  Leveling the bed: 'Bed nivelleren'
   Library: Bibliotheek
   Lifting the nozzle clear of the print: Nozzle wordt van de print getild
   Light: Licht
@@ -3396,7 +3412,6 @@ translations:
   Measure pressure advance: Pressure advance meten
   Measure pressure advance automatically: Pressure advance automatisch meten
   Measure resonances: Resonanties meten
-  Measure the tension with the Belt Tension tool, or as your manual shows.: Meet de spanning met de tool Riemspanning, of zoals je handleiding aangeeft.
   Measure this zone first: Meet eerst deze zone
   ? Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed.
   : Meet vanaf de plaat omhoog. Scherpe hoeken zonder bolling en zonder gat geven de juiste K aan. Elke rij is een hoogtebereik met de K die de printer tijdens het printen meldde.
@@ -3702,6 +3717,7 @@ translations:
   No prints this week: Geen prints deze week
   No prints yet: Nog geen prints
   No profiles available: Geen profielen beschikbaar
+  No reader found: 'Geen lezer gevonden'
   No reply from the gateway or the internet: Geen antwoord van de gateway of het internet
   No sensor fitted for this distance: Geen sensor aanwezig voor deze afstand
   No sensors detected: Geen sensoren gedetecteerd
@@ -3853,9 +3869,7 @@ translations:
   Nozzle changed: Nozzle gewisseld
   Nozzle clean complete: Nozzle reinigen voltooid
   Nozzle clog detected: Nozzleverstopping gedetecteerd
-  Nozzle diameter: Nozzlediameter
   Nozzle did not reach {} — {} canceled: Nozzle bereikte {} niet — {} geannuleerd
-  Nozzle flow: Nozzleflow
   Nozzle heater tuned: Nozzleverwarming afgesteld
   Nozzle interval: Nozzle-interval
   Nozzle min cannot exceed max: Nozzle min mag niet hoger zijn dan max
@@ -3869,7 +3883,6 @@ translations:
   Nozzle offset calibration started...: Nozzle-offsetkalibratie gestart...
   Nozzle offset calibration timed out: Time-out bij nozzle-offsetkalibratie
   Nozzle size: Nozzlemaat
-  Nozzle size and flow type per head: Nozzlemaat en flowtype per kop
   Nozzle target set to {}: Nozzledoel ingesteld op {}
   Nozzle temp must be %d-%s: Nozzletemperatuur moet %d-%s zijn
   Nozzle tip to block top: Nozzlepunt tot bovenkant blok
@@ -4088,12 +4101,15 @@ translations:
   Phomemo (Bluetooth): Phomemo (Bluetooth)
   Phomemo M110: Phomemo M110
   Phone: Telefoon
+  Phone connected. Scan the code again to open the setup page.: 'Telefoon verbonden. Scan de code opnieuw om de instellingspagina te openen.'
   Phone puts 1 2 3 on the top row, calculator puts 7 8 9 there: Telefoon zet 1 2 3 bovenaan, rekenmachine zet daar 7 8 9
   Photo unavailable: Foto niet beschikbaar
   Pick: Kiezen
   Pick Color: Kleur kiezen
   Pick a lane that holds filament.: Kies een baan met filament.
   Pick how HelixScreen behaves. You can change any of these later in Settings.: Kies hoe HelixScreen zich gedraagt. Je kunt dit later allemaal wijzigen in Instellingen.
+  Pick lane: 'Kies baan'
+  Pick the Lane Here: 'Kies de baan hier'
   Pick the best band: Kies de beste band
   Pick the material below: Kies hieronder het materiaal
   Pick up: Oppakken
@@ -4170,6 +4186,7 @@ translations:
   Power off the printer.: Schakel de printer uit.
   Power off, let the printer cool, check that nothing blocks the axis, then restart.: Schakel uit, laat de printer afkoelen, controleer dat niets de as blokkeert en start dan opnieuw.
   Power off, seat the toolhead again and check its connector. If it happens again, the hotend sensor needs replacing.: Schakel uit, plaats de printkop opnieuw en controleer de connector. Gebeurt het weer, dan moet de hotendsensor vervangen worden.
+  Power supply too weak for full brightness: Voeding te zwak voor volledige helderheid
   Power the printer off and on and reseat the IFS cable. IFS_F15 resets the driver.: Zet de printer uit en weer aan en sluit de IFS-kabel opnieuw aan. IFS_F15 reset de driver.
   Power the printer off and on, and check the toolhead cables and their connectors.: Zet de printer uit en weer aan en controleer de printkopkabels en hun connectors.
   Power the printer off and on. Check that every toolhead is seated and its cable is connected.: Zet de printer uit en weer aan. Controleer dat elke printkop goed zit en de kabel aangesloten is.
@@ -4456,6 +4473,7 @@ translations:
   Push the filament into the head until the extruder grabs it, then try again.: Duw het filament in de printkop tot de extruder het pakt en probeer het opnieuw.
   ? Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again.
   : Duw het filament in {} tot de toevoer het pakt, knip het uiteinde recht af, controleer dat de sensor van het slot niet vastzit en probeer het opnieuw.
+  'Put it in:': 'Plaatsen in:'
   Put the build plate back on the bed.: Leg de printplaat terug op het bed.
   Put the build plate back on, aligned, then retry.: Leg de printplaat recht terug en probeer het opnieuw.
   Put the strand back into its lane so the unit loads it, then run the pass.: Steek de streng terug in zijn baan zodat de unit hem laadt en start dan de doorgang.
@@ -4522,6 +4540,7 @@ translations:
   Re-syncs Happy Hare's tracked state with the hardware.: Synchroniseert de door Happy Hare bijgehouden status opnieuw met de hardware.
   Re-test: Opnieuw testen
   Reaches {:g} mm from the center, past this printer's {:g} mm radius.: Reikt {:g} mm vanaf het midden, voorbij de straal van {:g} mm van deze printer.
+  'Reader error: {}': 'Lezerfout: {}'
   Reading a slot's RFID tag moves filament, and the toolhead is still loaded.: Het lezen van de RFID-tag van een slot beweegt filament, en de printkop is nog geladen.
   Reading the current settings...: Huidige instellingen lezen...
   Readings don't repeat: Metingen herhalen zich niet
@@ -4976,14 +4995,18 @@ translations:
   Scan Label: Label scannen
   Scan QR Code: QR-code scannen
   Scan Spool QR Code: QR-code spoel scannen
+  Scan Spool Tag: 'Spoeltag scannen'
   Scan and select a Bluetooth printer first: Scan en kies eerst een Bluetooth-printer
   Scan for Printers: Printers zoeken
+  ? Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
+  : 'Scan de code met de camera van je telefoon om verbinding te maken met "{}", of maak verbinding vanaf een telefoon of computer. De instellingspagina opent vanzelf.'
   Scan the spool label with your barcode scanner: Scan het spoellabel met je barcodescanner
   Scan with your phone to save these values: Scan met je telefoon om deze waarden op te slaan
   Scanner: Scanner
   ? Scanner bonded but didn't attach as a keyboard. Try turning the scanner off and on, then tap Pair again. If that fails, add ClassicBondedOnly=false to /etc/bluetooth/input.conf.
   : Scanner gekoppeld maar niet als toetsenbord verbonden. Zet de scanner uit en aan en tik opnieuw op Koppelen. Lukt dat niet, voeg dan ClassicBondedOnly=false toe aan /etc/bluetooth/input.conf.
   Scanning for networks...: Netwerken zoeken...
+  Scanning is off: 'Scannen staat uit'
   Scanning...: Zoeken...
   'Score: 0': 'Score: 0'
   'Score: {}': 'Score: {}'
@@ -5113,11 +5136,13 @@ translations:
   Set %s to %s: '%s instellen op %s'
   Set Active: Actief maken
   Set PIN: Pincode instellen
+  Set Up WiFi: 'WiFi instellen'
   Set a drying temperature and a duration, then start again.: Stel een droogtemperatuur en -duur in en start opnieuw.
   Set and watch the bed temperature: Bedtemperatuur instellen en volgen
   Set and watch the chamber temperature: Kamertemperatuur instellen en volgen
   Set and watch the nozzle temperature: Nozzletemperatuur instellen en volgen
   Set both heights: Beide hoogtes instellen
+  Set by tag reader: 'Ingesteld door taglezer'
   Set duration between 1 and {} minutes: Stel een duur in tussen 1 en {} minuten
   Set how bright the screen is and when it rests. You can change any of these later in Settings.: Stel de helderheid van het scherm in en wanneer het rust. Je kunt dit later wijzigen in Instellingen.
   Set local timezone for time display: Lokale tijdzone instellen voor tijdweergave
@@ -5294,15 +5319,19 @@ translations:
   Spool Info: Spoelinfo
   Spool Not Found: Spoel niet gevonden
   Spool Size: Spoelgrootte
+  Spool Tag Reader: 'Spoeltaglezer'
   Spool Weight (g): Spoelgewicht (g)
   Spool archived: Spoel gearchiveerd
   Spool created successfully: Spoel aangemaakt
   Spool deleted: Spoel verwijderd
+  'Spool detected: {}': 'Spoel gedetecteerd: {}'
   Spool is empty, archive it in Spoolman: Spoel is leeg, archiveer hem in Spoolman
   Spool menu: Spoelmenu
   Spool motor: Spoelmotor
   Spool saved: Spoel opgeslagen
+  Spool scanned: 'Spoel gescand'
   Spool switching per tool and lane: Spoelwissel per tool en baan
+  'Spool tag read: {}': 'Spoeltag gelezen: {}'
   Spool wt (g): Spoelgew. (g)
   Spool {}: Spoel {}
   Spoolman: Spoolman
@@ -6045,6 +6074,7 @@ translations:
   The saved password was not accepted. Enter the password.: Het opgeslagen wachtwoord werd niet geaccepteerd. Voer het wachtwoord in.
   The saved position is kept. Reconnect or restart the screen to be offered the resume again.: De opgeslagen positie blijft bewaard. Maak opnieuw verbinding of herstart het scherm om hervatten opnieuw aangeboden te krijgen.
   The scanning probe calibrates against it and saves the result: De scanprobe kalibreert zich daarop en slaat het resultaat op
+  The screen lost power each time it started. Use a stronger power supply before trying it again.: 'Het scherm verloor bij elke start de stroom. Gebruik een sterkere voeding voordat je het opnieuw probeert.'
   The screen will lose its connection to the printer for a few seconds.: Het scherm verliest een paar seconden de verbinding met de printer.
   The second run calibrates the motor: De tweede run kalibreert de motor
   The sensor in this CFS unit cannot be read. Check its connection, or the unit may need service: De sensor in deze CFS-unit kan niet worden uitgelezen. Controleer de aansluiting, anders heeft de unit mogelijk onderhoud nodig
@@ -6111,6 +6141,8 @@ translations:
   The unload finishes on its own, but the plate will not move.: Het ontladen loopt zelf af, maar de plaat beweegt niet.
   The update ended, but the printer still offers it. Check the printer before using it.: De update is beëindigd, maar de printer biedt hem nog steeds aan. Controleer de printer voordat je hem gebruikt.
   The update failed: De update is mislukt
+  The updater couldn't join WiFi. Try again when it's back.: 'De updater kon geen verbinding maken met WiFi. Probeer het opnieuw zodra het terug is.'
+  The updater stopped. Try the update again.: 'De updater is gestopt. Probeer de update opnieuw.'
   'The {0} motor was not measured: {1}.': 'De {0}-motor is niet gemeten: {1}.'
   'The update stopped reporting. Its result is unknown: check the printer before using it.': 'De update meldt niets meer. Het resultaat is onbekend: controleer de printer voordat je hem gebruikt.'
   The update's result is unknown: Het resultaat van de update is onbekend
@@ -6148,6 +6180,7 @@ translations:
   The probe was already triggered before the move started.: De probe was al geactiveerd voordat de beweging begon.
   The printer's firmware sets this nozzle size: De firmware van de printer bepaalt deze nozzlediameter
   The printer's map changed: "De tabel op de printer is gewijzigd"
+  The printer's motors are calibrated. The switch is saved on the printer.: 'De motoren van de printer zijn gekalibreerd. De schakelaar wordt op de printer opgeslagen.'
   The printer's state could no longer be read, so the remaining steps did not run.: De status van de printer kon niet meer worden gelezen, dus de overige stappen zijn niet uitgevoerd.
   The printer's status isn't known yet, so a print may be running.: De status van de printer is nog onbekend, dus er kan een print lopen.
   The probe was used before the printer was homed.: De probe werd gebruikt voordat de printer gehomed was.
@@ -6672,6 +6705,8 @@ translations:
   Update the HelixPrint plugin to 1.5.0 to hide old PRINT_START calls.: Werk de HelixPrint-plug-in bij naar 1.5.0 om oude PRINT_START-aanroepen te verbergen.
   'Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}.': 'Ook het INDX-verwarmingsmodel bijwerken? {} heeft nu {}: dichtheid {:.2f}, warmtecapaciteit {:.2f}.'
   Update the helper macros to save per material.: Werk de hulpmacro's bij om per materiaal op te slaan.
+  Update to v{} didn't run: 'Update naar v{} is niet uitgevoerd'
+  Update to v{} was rolled back: 'Update naar v{} is teruggedraaid'
   Update your security PIN: Je beveiligingspincode bijwerken
   Update {} from {} to {}?: '{} bijwerken van {} naar {}?'
   Update {} system packages?: '{} systeempakketten bijwerken?'
@@ -6680,6 +6715,7 @@ translations:
   Updates: Updates
   Updates & Data: Updates & data
   Updating Configuration...: Configuratie bijwerken...
+  Updating firmware: 'Firmware bijwerken'
   Updating the main board: Hoofdbord bijwerken
   Updating the system: Systeem bijwerken
   Updating toolhead {}: Printkop {} bijwerken
@@ -6705,6 +6741,7 @@ translations:
   Use Hyperlapse: Hyperlapse gebruiken
   Use Measured Color: 'Gemeten kleur gebruiken'
   Use New Address: Nieuw adres gebruiken
+  Use Settings Instead: 'Gebruik in plaats daarvan Instellingen'
   Use This Height: Deze hoogte gebruiken
   Use Unload before Eject: Ontladen vóór uitwerpen gebruiken
   Use as bypass: Als bypass gebruiken
@@ -7128,6 +7165,7 @@ translations:
   just now: zojuist
   knock: klop
   last 60 s · LOOSE up, TIGHT down: laatste 60 s · LOS boven, STRAK onder
+  last 60 s · TENSION up, COMPRESSION down: 'laatste 60 s · SPANNING boven, COMPRESSIE onder'
   last 60 s · pressure, target dashed: laatste 60 s · druk, doel gestippeld
   last K {}: laatste K {}
   last measured {}: laatst gemeten {}
@@ -7166,6 +7204,7 @@ translations:
   one look at each tower: één blik op elke toren
   one restart: één herstart
   optional: optioneel
+  or open {} in a browser: 'of open {} in een browser'
   or type a macro name: of typ een macronaam
   over memory budget: boven geheugenbudget
   paper test: papiertest

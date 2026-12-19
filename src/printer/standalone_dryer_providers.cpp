@@ -37,9 +37,7 @@ bool has_object(const PrinterDiscovery& hw, const char* name) {
     return std::find(objects.begin(), objects.end(), name) != objects.end();
 }
 
-// ---------------------------------------------------------------------------
 // ff_vds: the Flashforge VDS through the community ff-vds Klipper module
-// ---------------------------------------------------------------------------
 
 constexpr const char* kFfVdsSetupUrl = "github.com/DIEHARDave/ff-vds";
 

@@ -135,7 +135,7 @@ class PrintSelectCardView : public ContainerDeleteNet {
     PrintSelectCardView(PrintSelectCardView&&) = delete;
     PrintSelectCardView& operator=(PrintSelectCardView&&) = delete;
 
-    // === Configuration ===
+    // Configuration
 
     static constexpr int kBufferRows = 0;      ///< Extra rows above/below viewport
     static constexpr int MIN_WIDTH = 150;      ///< Minimum card width
@@ -174,7 +174,7 @@ class PrintSelectCardView : public ContainerDeleteNet {
      */
     static bool has_real_thumbnail(const std::string& path);
 
-    // === Setup ===
+    // Setup
 
     /**
      * @brief Initialize the card view with container and callbacks
@@ -208,7 +208,7 @@ class PrintSelectCardView : public ContainerDeleteNet {
     /// Rebuilds a gradient release_gradient() freed, at the size it last had.
     void restore_gradient();
 
-    // === Population ===
+    // Population
 
     /**
      * @brief Populate view with file list
@@ -275,7 +275,7 @@ class PrintSelectCardView : public ContainerDeleteNet {
      */
     bool update_thumbnail(size_t file_index, const PrintFileData& file);
 
-    // === State Queries ===
+    // State Queries
 
     /**
      * @brief Check if pool has been initialized
@@ -307,28 +307,28 @@ class PrintSelectCardView : public ContainerDeleteNet {
     }
 
   private:
-    // === Widget References ===
+    // Widget References
     helix::ui::WidgetRef container_;
     lv_obj_t* leading_spacer_ = nullptr;
     lv_obj_t* trailing_spacer_ = nullptr;
 
-    // === Pool State ===
+    // Pool State
     std::vector<helix::ui::WeakWidget> card_pool_;
     std::vector<ssize_t> card_pool_indices_;
     std::vector<std::unique_ptr<CardWidgetData>> card_data_pool_;
     bool pool_initialized_ = false; ///< Gradient + theme observer set up
 
-    // === Visible Range ===
+    // Visible Range
     int cards_per_row_ = 3;
     int visible_start_row_ = -1;
     int visible_end_row_ = -1;
     int total_items_ = 0;
 
-    // === Cached Spacer Heights (avoid redundant lv_obj_set_height → relayout) ===
+    // Cached Spacer Heights (avoid redundant lv_obj_set_height → relayout)
     int last_leading_height_ = -1;
     int last_trailing_height_ = -1;
 
-    // === Cached Gradient Buffer (shared across all cards) ===
+    // Cached Gradient Buffer (shared across all cards)
     lv_draw_buf_t* cached_gradient_ = nullptr;
     int32_t cached_gradient_w_ = 0;
     int32_t cached_gradient_h_ = 0;
@@ -341,15 +341,15 @@ class PrintSelectCardView : public ContainerDeleteNet {
     /// Apply cached gradient to a card's gradient_bg image
     void apply_gradient_to_card(lv_obj_t* card);
 
-    // === Theme Observer (re-renders gradient on dark/light switch) ===
+    // Theme Observer (re-renders gradient on dark/light switch)
     ObserverGuard theme_observer_;
 
-    // === Callbacks ===
+    // Callbacks
     FileClickCallback on_file_click_;
     FileLongPressCallback on_file_long_press_;
     MetadataFetchCallback on_metadata_fetch_;
 
-    // === Internal Methods ===
+    // Internal Methods
 
     /**
      * @brief Set up what every pool card shares (gradient, theme observer)
@@ -394,7 +394,7 @@ class PrintSelectCardView : public ContainerDeleteNet {
   private:
 #endif
 
-    // === Static Callbacks ===
+    // Static Callbacks
     static void on_card_clicked(lv_event_t* e);
     static void on_card_long_pressed(lv_event_t* e);
 

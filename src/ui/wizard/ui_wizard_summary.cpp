@@ -31,17 +31,13 @@
 
 using namespace helix;
 
-// ============================================================================
 // Global Instance
-// ============================================================================
 
 WizardSummaryStep* get_wizard_summary_step() {
     return &helix::lazy_global<WizardSummaryStep>("WizardSummaryStep");
 }
 
-// ============================================================================
 // Constructor / Destructor
-// ============================================================================
 
 WizardSummaryStep::WizardSummaryStep() {
     std::memset(printer_name_buffer_, 0, sizeof(printer_name_buffer_));
@@ -66,13 +62,9 @@ WizardSummaryStep::~WizardSummaryStep() {
     screen_root_ = nullptr;
 }
 
-// ============================================================================
 // Move Semantics
-// ============================================================================
 
-// ============================================================================
 // Helper Functions
-// ============================================================================
 
 std::string WizardSummaryStep::format_bed_summary() {
     Config* config = Config::get_instance();
@@ -100,9 +92,7 @@ std::string WizardSummaryStep::format_hotend_summary() {
     return ss.str();
 }
 
-// ============================================================================
 // Subject Initialization
-// ============================================================================
 
 void WizardSummaryStep::init_subjects() {
     spdlog::debug("[{}] Initializing subjects", get_name());
@@ -252,9 +242,7 @@ void WizardSummaryStep::init_subjects() {
     spdlog::debug("[{}] Subjects initialized with config values", get_name());
 }
 
-// ============================================================================
 // Callback Registration
-// ============================================================================
 
 void WizardSummaryStep::register_callbacks() {
     spdlog::debug("[{}] Registering callbacks", get_name());
@@ -264,9 +252,7 @@ void WizardSummaryStep::register_callbacks() {
     helix::settings::get_system_settings_overlay().register_callbacks();
 }
 
-// ============================================================================
 // Screen Creation
-// ============================================================================
 
 lv_obj_t* WizardSummaryStep::create(lv_obj_t* parent) {
     spdlog::debug("[{}] Creating summary screen", get_name());
@@ -293,9 +279,7 @@ lv_obj_t* WizardSummaryStep::create(lv_obj_t* parent) {
     return screen_root_;
 }
 
-// ============================================================================
 // Cleanup
-// ============================================================================
 
 void WizardSummaryStep::cleanup() {
     spdlog::debug("[{}] Cleaning up resources", get_name());
@@ -304,15 +288,11 @@ void WizardSummaryStep::cleanup() {
     screen_root_ = nullptr;
 }
 
-// ============================================================================
 // Validation
-// ============================================================================
 
 bool WizardSummaryStep::is_validated() const {
     // Summary screen is always validated (no user input required)
     return true;
 }
 
-// ============================================================================
 // Static Callbacks
-// ============================================================================

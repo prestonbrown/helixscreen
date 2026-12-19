@@ -202,9 +202,9 @@ constexpr std::array<CapChipSpec, kCapChipCount> kSpecs = {{
      TR_NOOP("Measures vibration for input shaping. Run resonance tests on the Input Shaper "
              "screen."),
      PM_DESKTOP_SCREEN(open_input_shaper)},
-    {C::BeltTension, "pm_chip_belt_tension", "pm_chip_text_belt_tension", TR_NOOP("Belt Tension"),
+    {C::BeltTension, "pm_chip_belt_tension", "pm_chip_text_belt_tension", TR_NOOP("Belt Balance"),
      TR_NOOP("Compares the two belt paths of a CoreXY printer with the accelerometer, so you can "
-             "even out their tension. Run it on the Belt Tension screen."),
+             "even out their tension. Run it on the Belt Balance screen."),
      PM_DESKTOP_SCREEN(open_belt_tension)},
     {C::ShakeTune, "pm_chip_shake_tune", "pm_chip_text_shake_tune", TR_NOOP("Shake&Tune"),
      TR_NOOP("Klippain Shake&Tune macros are installed on the printer. HelixScreen detects them "

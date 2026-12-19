@@ -120,10 +120,8 @@ constexpr LaneSpool kLaneSpools[kMaxLanes] = {
     {"Gray ASA", "ASA", "#8A949E", 7, 1000.0},
 };
 
-// ---------------------------------------------------------------------------
 // Multi-unit rigs. Every field is one AFC publishes; the lanes are unlinked from
 // Spoolman, so the weight is the lane's own.
-// ---------------------------------------------------------------------------
 
 /// One lane of a fixed rig. An empty material is an empty lane.
 struct RigLane {

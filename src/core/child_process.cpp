@@ -280,6 +280,28 @@ Poll poll_once(pid_t pid, ChildWaitResult& result) {
 
 } // namespace
 
+ChildWaitResult wait_for_exit(pid_t pid, std::chrono::milliseconds timeout,
+                              std::chrono::milliseconds poll_interval) {
+    ChildWaitResult result;
+    const auto deadline = std::chrono::steady_clock::now() + timeout;
+    for (;;) {
+        const Poll state = poll_once(pid, result);
+        if (state == Poll::Reaped) {
+            result.outcome = ChildWaitOutcome::Exited;
+            return result;
+        }
+        if (state == Poll::Failed) {
+            result.outcome = ChildWaitOutcome::WaitFailed;
+            return result;
+        }
+        if (std::chrono::steady_clock::now() >= deadline) {
+            result.outcome = ChildWaitOutcome::TimedOut;
+            return result;
+        }
+        std::this_thread::sleep_for(poll_interval);
+    }
+}
+
 ChildWaitResult terminate_and_reap(pid_t pid, std::chrono::steady_clock::time_point deadline,
                                    std::chrono::milliseconds term_grace,
                                    std::chrono::milliseconds poll_interval,

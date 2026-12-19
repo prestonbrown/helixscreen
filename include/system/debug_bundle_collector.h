@@ -606,8 +606,8 @@ class DebugBundleCollector {
     /// Distinct from the config dump Klipper writes into klippy.log, which
     /// strip_klipper_config_dumps() deliberately removes: that dump is pure
     /// unique shapes, so it survived shape-collapse and spent the whole log
-    /// line budget on config (84/63/58% of klipper_log on AD5X bundles
-    /// 4QA7SZAM / LYGVE39Y / XSNN7PX5, commit ce4f21914). Fetching the files
+    /// line budget on config (over half of klipper_log on AD5X bundles).
+    /// Fetching the files
     /// into their own field gives back the content without putting it back in
     /// competition with the incident window, and beats the log dump anyway -
     /// the log copy arrives head-truncated when the fetch slices through it.

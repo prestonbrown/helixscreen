@@ -305,6 +305,7 @@ translations:
   A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the clearest reading.: A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the clearest reading.
   ? A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen.
   : A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen.
+  'A tag read opens the lane picker on this screen. Off: another screen or the web page picks.': 'A tag read opens the lane picker on this screen. Off: another screen or the web page picks.'
   ? A target of {1} °C was asked for, outside this heater's allowed range of {2} to {3} °C. Slicer start G-code for a hotter filament usually asks for it.
   : A target of {1} °C was asked for, outside this heater's allowed range of {2} to {3} °C. Slicer start G-code for a hotter filament usually asks for it.
   A temperature reading went outside its valid range.: A temperature reading went outside its valid range.
@@ -435,6 +436,7 @@ translations:
   Adjust the dock position again and rerun the check.: Adjust the dock position again and rerun the check.
   Adjust the other belt: Adjust the other belt
   Adjust the tensioners until both belts match.: Adjust the tensioners until both belts match.
+  Adjusting bed screws: Adjusting bed screws
   Adjustments stay active until restart. Save after print completes.: Adjustments stay active until restart. Save after print completes.
   Adjusts individual characteristics of your heaters for optimal control: Adjusts individual characteristics of your heaters for optimal control
   Advanced: Advanced
@@ -709,10 +711,10 @@ translations:
   Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything
   Belt B: Belt B
   Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything: Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything
-  Belt Tension: Belt Tension
+  Belt Balance: Belt Balance
+  Belt Balance needs a CoreXY printer. This one is {}.: Belt Balance needs a CoreXY printer. This one is {}.
   Belt Tension Check: Belt Tension Check
-  Belt Tension needs a CoreXY printer. This one is {}.: Belt Tension needs a CoreXY printer. This one is {}.
-  Belt compare: Belt compare
+  Belt balance: Belt balance
   Belt tension: Belt tension
   Belt tension and cutter calibration: Belt tension and cutter calibration
   Belt tensioning completed: Belt tensioning completed
@@ -863,6 +865,7 @@ translations:
   Calibrate Y: Calibrate Y
   Calibrate All Tools: Calibrate All Tools
   Calibrate a motor the firmware reports as uncalibrated: Calibrate a motor the firmware reports as uncalibrated
+  Calibrate again: Calibrate again
   Calibrate at: Calibrate at
   Calibrate bed: Calibrate bed
   Calibrate heater: Calibrate heater
@@ -887,10 +890,16 @@ translations:
   Calibrating: Calibrating
   'Calibrating Probe...': 'Calibrating Probe...'
   'Calibrating bed mesh...': 'Calibrating bed mesh...'
+  Calibrating extrusion flow: Calibrating extrusion flow
+  Calibrating homing: Calibrating homing
+  Calibrating input shaper: Calibrating input shaper
+  Calibrating motor vibration compensation: Calibrating motor vibration compensation
   Calibrating the extruder encoder: Calibrating the extruder encoder
   Calibrating the extruder offset: Calibrating the extruder offset
   Calibrating the motor: Calibrating the motor
   Calibrating the probe: Calibrating the probe
+  Calibrating toolhead offsets: Calibrating toolhead offsets
+  Calibrating toolhead park positions: Calibrating toolhead park positions
   Calibrating {} axis...: Calibrating {} axis...
   Calibrating...: Calibrating...
   Calibrating... (about 1 minute): Calibrating... (about 1 minute)
@@ -1259,9 +1268,13 @@ translations:
   Compare: Compare
   Compare belt paths with a resonance sweep: Compare belt paths with a resonance sweep
   Compare belts: Compare belts
+  Compare the belts with the Belt Balance tool, or measure the tension as your manual shows.: Compare the belts with the Belt Balance tool, or measure the tension as your manual shows.
   Compare your belt paths: Compare your belt paths
-  ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen.
-  : Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen.
+  ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Balance screen.
+  : Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Balance screen.
+  Compensation: Compensation
+  Compensation off: Compensation off
+  Compensation on: Compensation on
   Complete: Complete
   Complete!: Complete!
   Completed: Completed
@@ -2074,6 +2087,7 @@ translations:
   'Failed to set temperature: {}': 'Failed to set temperature: {}'
   'Failed to set {} temp: {}': 'Failed to set {} temp: {}'
   Failed to show confirmation dialog: Failed to show confirmation dialog
+  Failed to show dialog: Failed to show dialog
   Failed to start Z offset calibration: Failed to start Z offset calibration
   Failed to start bed heating: Failed to start bed heating
   'Failed to start installer: ': 'Failed to start installer: '
@@ -2569,6 +2583,7 @@ translations:
   Hold anywhere to cancel: Hold anywhere to cancel
   Hold slicer prints that do not fit: Hold slicer prints that do not fit
   Hold the chamber light on after a pause, error or cancel: Hold the chamber light on after a pause, error or cancel
+  Hold the spool's tag to the reader: Hold the spool's tag to the reader
   Hold to stop: Hold to stop
   Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.: Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.
   Holding nozzle at {} to purge previous filament.: Holding nozzle at {} to purge previous filament.
@@ -3040,6 +3055,7 @@ translations:
   Level the bed with the manual leveling procedure.: Level the bed with the manual leveling procedure.
   Leveling Gantry...: Leveling Gantry...
   Leveling made things worse: Leveling made things worse
+  Leveling the bed: Leveling the bed
   Library: Library
   Lifting the nozzle clear of the print: Lifting the nozzle clear of the print
   Light: Light
@@ -3302,7 +3318,6 @@ translations:
   Measure pressure advance: Measure pressure advance
   Measure pressure advance automatically: Measure pressure advance automatically
   Measure resonances: Measure resonances
-  Measure the tension with the Belt Tension tool, or as your manual shows.: Measure the tension with the Belt Tension tool, or as your manual shows.
   Measure this zone first: Measure this zone first
   ? Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed.
   : Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed.
@@ -3596,6 +3611,7 @@ translations:
   No prints this week: No prints this week
   No prints yet: No prints yet
   No profiles available: No profiles available
+  No reader found: No reader found
   No reply from the gateway or the internet: No reply from the gateway or the internet
   No sensor fitted for this distance: No sensor fitted for this distance
   No sensors detected: No sensors detected
@@ -3743,9 +3759,7 @@ translations:
   Nozzle changed: Nozzle changed
   'Nozzle clean complete': 'Nozzle clean complete'
   Nozzle clog detected: Nozzle clog detected
-  Nozzle diameter: Nozzle diameter
   Nozzle did not reach {} — {} canceled: Nozzle did not reach {} — {} canceled
-  Nozzle flow: Nozzle flow
   Nozzle heater tuned: Nozzle heater tuned
   Nozzle interval: Nozzle interval
   Nozzle min cannot exceed max: Nozzle min cannot exceed max
@@ -3759,7 +3773,6 @@ translations:
   Nozzle offset calibration started...: Nozzle offset calibration started...
   Nozzle offset calibration timed out: Nozzle offset calibration timed out
   Nozzle size: Nozzle size
-  Nozzle size and flow type per head: Nozzle size and flow type per head
   Nozzle target set to {}: Nozzle target set to {}
   Nozzle temp must be %d-%s: Nozzle temp must be %d-%s
   Nozzle tip to block top: Nozzle tip to block top
@@ -3978,12 +3991,15 @@ translations:
   Phomemo (Bluetooth): Phomemo (Bluetooth)
   Phomemo M110: Phomemo M110
   Phone: Phone
+  Phone connected. Scan the code again to open the setup page.: Phone connected. Scan the code again to open the setup page.
   Phone puts 1 2 3 on the top row, calculator puts 7 8 9 there: Phone puts 1 2 3 on the top row, calculator puts 7 8 9 there
   Photo unavailable: Photo unavailable
   Pick: Pick
   Pick Color: Pick Color
   Pick a lane that holds filament.: Pick a lane that holds filament.
   Pick how HelixScreen behaves. You can change any of these later in Settings.: Pick how HelixScreen behaves. You can change any of these later in Settings.
+  Pick lane: Pick lane
+  Pick the Lane Here: Pick the Lane Here
   Pick the best band: Pick the best band
   Pick the material below: Pick the material below
   Pick up: Pick up
@@ -4056,6 +4072,7 @@ translations:
   Power off the printer.: Power off the printer.
   Power off, let the printer cool, check that nothing blocks the axis, then restart.: Power off, let the printer cool, check that nothing blocks the axis, then restart.
   Power off, seat the toolhead again and check its connector. If it happens again, the hotend sensor needs replacing.: Power off, seat the toolhead again and check its connector. If it happens again, the hotend sensor needs replacing.
+  Power supply too weak for full brightness: Power supply too weak for full brightness
   Power the printer off and on and reseat the IFS cable. IFS_F15 resets the driver.: Power the printer off and on and reseat the IFS cable. IFS_F15 resets the driver.
   Power the printer off and on, and check the toolhead cables and their connectors.: Power the printer off and on, and check the toolhead cables and their connectors.
   Power the printer off and on. Check that every toolhead is seated and its cable is connected.: Power the printer off and on. Check that every toolhead is seated and its cable is connected.
@@ -4343,6 +4360,7 @@ translations:
   Push the filament into the head until the extruder grabs it, then try again.: Push the filament into the head until the extruder grabs it, then try again.
   ? Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again.
   : Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again.
+  'Put it in:': 'Put it in:'
   Put the build plate back on the bed.: Put the build plate back on the bed.
   Put the build plate back on, aligned, then retry.: Put the build plate back on, aligned, then retry.
   Put the strand back into its lane so the unit loads it, then run the pass.: Put the strand back into its lane so the unit loads it, then run the pass.
@@ -4409,6 +4427,7 @@ translations:
   Re-syncs Happy Hare's tracked state with the hardware.: Re-syncs Happy Hare's tracked state with the hardware.
   Re-test: Re-test
   Reaches {:g} mm from the center, past this printer's {:g} mm radius.: Reaches {:g} mm from the center, past this printer's {:g} mm radius.
+  'Reader error: {}': 'Reader error: {}'
   Reading a slot's RFID tag moves filament, and the toolhead is still loaded.: Reading a slot's RFID tag moves filament, and the toolhead is still loaded.
   Reading the current settings...: Reading the current settings...
   Readings don't repeat: Readings don't repeat
@@ -4857,14 +4876,18 @@ translations:
   Scan Label: Scan Label
   Scan QR Code: Scan QR Code
   Scan Spool QR Code: Scan Spool QR Code
+  Scan Spool Tag: Scan Spool Tag
   Scan and select a Bluetooth printer first: Scan and select a Bluetooth printer first
   Scan for Printers: Scan for Printers
+  ? Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
+  : Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
   Scan the spool label with your barcode scanner: Scan the spool label with your barcode scanner
   Scan with your phone to save these values: Scan with your phone to save these values
   Scanner: Scanner
   ? Scanner bonded but didn't attach as a keyboard. Try turning the scanner off and on, then tap Pair again. If that fails, add ClassicBondedOnly=false to /etc/bluetooth/input.conf.
   : Scanner bonded but didn't attach as a keyboard. Try turning the scanner off and on, then tap Pair again. If that fails, add ClassicBondedOnly=false to /etc/bluetooth/input.conf.
   Scanning for networks...: Scanning for networks...
+  Scanning is off: Scanning is off
   Scanning...: Scanning...
   'Score: 0': 'Score: 0'
   'Score: {}': 'Score: {}'
@@ -4994,11 +5017,13 @@ translations:
   Set %s to %s: Set %s to %s
   Set Active: Set Active
   Set PIN: Set PIN
+  Set Up WiFi: Set Up WiFi
   Set a drying temperature and a duration, then start again.: Set a drying temperature and a duration, then start again.
   Set and watch the bed temperature: Set and watch the bed temperature
   Set and watch the chamber temperature: Set and watch the chamber temperature
   Set and watch the nozzle temperature: Set and watch the nozzle temperature
   Set both heights: Set both heights
+  Set by tag reader: Set by tag reader
   Set duration between 1 and {} minutes: Set duration between 1 and {} minutes
   Set how bright the screen is and when it rests. You can change any of these later in Settings.: Set how bright the screen is and when it rests. You can change any of these later in Settings.
   Set local timezone for time display: Set local timezone for time display
@@ -5175,15 +5200,19 @@ translations:
   Spool Info: Spool Info
   Spool Not Found: Spool Not Found
   Spool Size: Spool Size
+  Spool Tag Reader: Spool Tag Reader
   Spool Weight (g): Spool Weight (g)
   Spool archived: Spool archived
   Spool created successfully: Spool created successfully
   Spool deleted: Spool deleted
+  'Spool detected: {}': 'Spool detected: {}'
   Spool is empty, archive it in Spoolman: Spool is empty, archive it in Spoolman
   Spool menu: Spool menu
   Spool motor: Spool motor
   Spool saved: Spool saved
+  Spool scanned: Spool scanned
   Spool switching per tool and lane: Spool switching per tool and lane
+  'Spool tag read: {}': 'Spool tag read: {}'
   Spool wt (g): Spool wt (g)
   Spoolman: Spoolman
   Spoolman Details: Spoolman Details
@@ -5919,6 +5948,7 @@ translations:
   The saved password was not accepted. Enter the password.: The saved password was not accepted. Enter the password.
   The saved position is kept. Reconnect or restart the screen to be offered the resume again.: The saved position is kept. Reconnect or restart the screen to be offered the resume again.
   The scanning probe calibrates against it and saves the result: The scanning probe calibrates against it and saves the result
+  The screen lost power each time it started. Use a stronger power supply before trying it again.: The screen lost power each time it started. Use a stronger power supply before trying it again.
   The screen will lose its connection to the printer for a few seconds.: The screen will lose its connection to the printer for a few seconds.
   The second run calibrates the motor: The second run calibrates the motor
   The sensor in this CFS unit cannot be read. Check its connection, or the unit may need service: The sensor in this CFS unit cannot be read. Check its connection, or the unit may need service
@@ -5985,6 +6015,8 @@ translations:
   The unload finishes on its own, but the plate will not move.: The unload finishes on its own, but the plate will not move.
   The update ended, but the printer still offers it. Check the printer before using it.: The update ended, but the printer still offers it. Check the printer before using it.
   The update failed: The update failed
+  The updater couldn't join WiFi. Try again when it's back.: The updater couldn't join WiFi. Try again when it's back.
+  The updater stopped. Try the update again.: The updater stopped. Try the update again.
   'The {0} motor was not measured: {1}.': 'The {0} motor was not measured: {1}.'
   'The update stopped reporting. Its result is unknown: check the printer before using it.': 'The update stopped reporting. Its result is unknown: check the printer before using it.'
   The update's result is unknown: The update's result is unknown
@@ -6022,6 +6054,7 @@ translations:
   The probe was already triggered before the move started.: The probe was already triggered before the move started.
   The printer's firmware sets this nozzle size: The printer's firmware sets this nozzle size
   The printer's map changed: The printer's map changed
+  The printer's motors are calibrated. The switch is saved on the printer.: The printer's motors are calibrated. The switch is saved on the printer.
   The printer's state could no longer be read, so the remaining steps did not run.: The printer's state could no longer be read, so the remaining steps did not run.
   The printer's status isn't known yet, so a print may be running.: The printer's status isn't known yet, so a print may be running.
   The probe was used before the printer was homed.: The probe was used before the printer was homed.
@@ -6522,6 +6555,8 @@ translations:
   Update the HelixPrint plugin to 1.5.0 to hide old PRINT_START calls.: Update the HelixPrint plugin to 1.5.0 to hide old PRINT_START calls.
   'Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}.': 'Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}.'
   Update the helper macros to save per material.: Update the helper macros to save per material.
+  Update to v{} didn't run: Update to v{} didn't run
+  Update to v{} was rolled back: Update to v{} was rolled back
   Update your security PIN: Update your security PIN
   Update {} from {} to {}?: Update {} from {} to {}?
   Update {} system packages?: Update {} system packages?
@@ -6530,6 +6565,7 @@ translations:
   Updates: Updates
   Updates & Data: Updates & Data
   Updating Configuration...: Updating Configuration...
+  Updating firmware: Updating firmware
   Updating the main board: Updating the main board
   Updating the system: Updating the system
   Updating toolhead {}: Updating toolhead {}
@@ -6555,6 +6591,7 @@ translations:
   Use Hyperlapse: Use Hyperlapse
   Use Measured Color: Use Measured Color
   Use New Address: Use New Address
+  Use Settings Instead: Use Settings Instead
   Use This Height: Use This Height
   Use Unload before Eject: Use Unload before Eject
   Use as bypass: Use as bypass
@@ -6970,6 +7007,7 @@ translations:
   just now: just now
   knock: knock
   last 60 s · LOOSE up, TIGHT down: last 60 s · LOOSE up, TIGHT down
+  last 60 s · TENSION up, COMPRESSION down: last 60 s · TENSION up, COMPRESSION down
   last 60 s · pressure, target dashed: last 60 s · pressure, target dashed
   last K {}: last K {}
   last measured {}: last measured {}
@@ -7008,6 +7046,7 @@ translations:
   one look at each tower: one look at each tower
   one restart: one restart
   optional: optional
+  or open {} in a browser: or open {} in a browser
   or type a macro name: or type a macro name
   over memory budget: over memory budget
   paper test: paper test

@@ -33,7 +33,26 @@ class StepperResonanceCalModal : public Modal {
     size_t tool_count_;
 };
 
-/// Registers the Calibration row's "on_stepper_resonance_cal_clicked" callback.
+/// The saved compensation switch and a way to calibrate again, on a printer
+/// whose firmware keeps one, once a calibration backs it.
+class MotorCompensationModal : public Modal {
+  public:
+    const char* get_name() const override {
+        return "Motor Compensation";
+    }
+    const char* component_name() const override {
+        return "motor_compensation_modal";
+    }
+    /// One-shot owned show over the active screen. False if the XML failed.
+    static bool show_owned();
+
+  protected:
+    void on_show() override;
+    void on_ok() override;
+};
+
+/// Registers the Calibration row's "on_stepper_resonance_cal_clicked" callback
+/// and the compensation switch's "on_motor_compensation_toggled".
 void init_stepper_resonance_cal_row_handler();
 
 /// Send the calibration with @p tool on the carriage, homing first when the

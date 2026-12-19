@@ -201,7 +201,6 @@ void EyesSim::clear() {
     *this = EyesSim{};
 }
 
-// ---------------------------------------------------------------------------------------------
 // Reading the state
 
 float EyesSim::blink_closure() const {
@@ -392,7 +391,6 @@ APt EyesSim::pupil_center(size_t eye) const {
     return drawn_now().eyes[eye].pupil;
 }
 
-// ---------------------------------------------------------------------------------------------
 // Drawing
 
 void EyesSim::step(uint32_t dt_ms, FrameTarget& frame, std::minstd_rand& rng,

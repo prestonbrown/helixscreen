@@ -186,9 +186,7 @@ void theme_manager_refresh_widget_tree(lv_obj_t* root) {
     lv_obj_tree_walk(root, refresh_style_cb, nullptr);
 }
 
-// ============================================================================
 // Palette Application Functions (for DRY preview styling)
-// ============================================================================
 
 /**
  * Check if a font is one of the MDI icon fonts (forward declaration)
@@ -330,9 +328,7 @@ void theme_apply_palette_to_widget(lv_obj_t* obj, const helix::ModePalette& pale
 
     lv_color_t knob_color = theme_compute_more_saturated(primary, tertiary);
 
-    // ==========================================================================
     // LABELS - Use font-based detection instead of name matching
-    // ==========================================================================
     if (lv_obj_check_type(obj, &lv_label_class)) {
         const lv_font_t* font = lv_obj_get_style_text_font(obj, LV_PART_MAIN);
 
@@ -373,9 +369,7 @@ void theme_apply_palette_to_widget(lv_obj_t* obj, const helix::ModePalette& pale
         return;
     }
 
-    // ==========================================================================
     // BUTTONS - background, border, and text contrast
-    // ==========================================================================
     if (lv_obj_check_type(obj, &lv_button_class)) {
         lv_color_t current_bg = lv_obj_get_style_bg_color(obj, LV_PART_MAIN);
         uint8_t r = current_bg.red;
@@ -397,9 +391,7 @@ void theme_apply_palette_to_widget(lv_obj_t* obj, const helix::ModePalette& pale
         return;
     }
 
-    // ==========================================================================
     // INTERACTIVE WIDGETS - specific styling per widget type
-    // ==========================================================================
 
     if (lv_obj_check_type(obj, &lv_checkbox_class)) {
         set_palette_color(obj, LV_STYLE_TEXT_COLOR, text_primary, LV_PART_MAIN);
@@ -450,9 +442,7 @@ void theme_apply_palette_to_widget(lv_obj_t* obj, const helix::ModePalette& pale
         return;
     }
 
-    // ==========================================================================
     // DIVIDERS - detect by structure: thin lv_obj (1-2px) with visible bg, no children
-    // ==========================================================================
     if (lv_obj_check_type(obj, &lv_obj_class)) {
         int32_t w = lv_obj_get_width(obj);
         int32_t h = lv_obj_get_height(obj);
@@ -470,9 +460,7 @@ void theme_apply_palette_to_widget(lv_obj_t* obj, const helix::ModePalette& pale
         }
     }
 
-    // ==========================================================================
     // CONTAINERS - color-swap map (replaces name-based heuristics)
-    // ==========================================================================
     lv_opa_t bg_opa_check = lv_obj_get_style_bg_opa(obj, LV_PART_MAIN);
     if (bg_opa_check > 0 && !bg_swap_map.empty()) {
         lv_color_t current_bg = lv_obj_get_style_bg_color(obj, LV_PART_MAIN);

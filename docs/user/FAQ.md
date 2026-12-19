@@ -120,7 +120,7 @@ For an exact layer count and a steady time-remaining estimate, your slicer has t
 | **3D G-code preview** | Yes | 2D layers | No | Not checked |
 | **3D bed mesh** | Yes | 2D heatmap | 2D heatmap | Not checked |
 
-The memory figures were measured on the same Elegoo Centauri Carbon in December 2026, idle on the home screen, and HelixScreen's matches the median from our telemetry on the AD5M, CC1 and K1. About 6MB of HelixScreen's total is its own working memory, against about 3MB for GrumpyScreen. The rest is program code, which the system can drop and reload when it needs room. We have not measured KlipperScreen or GuppyScreen.
+The memory figures were measured on the same Elegoo Centauri Carbon in December 2026, idle on the home screen, and HelixScreen's matches the median from our telemetry on the AD5M, CC1 and K1. About 5MB of HelixScreen's total is its own data, against about 3MB for GrumpyScreen. The rest is program code, which the system can drop and reload when it needs room. We have not measured KlipperScreen or GuppyScreen.
 
 GrumpyScreen is an actively developed fork of GuppyScreen, built specifically for Simple AF and OpenCentauri COSMOS. Like its parent it uses LVGL 8, and it supports Spoolman and the AFC and Happy Hare multi-material systems. It uses about half the memory HelixScreen does and has fewer features.
 

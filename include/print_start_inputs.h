@@ -100,8 +100,9 @@ void fill_file_context(PrintStartContext& ctx, const FileStartFacts& facts);
 
 /// The connected printer's limits as this screen knows them
 /// (fit_machine_for_screen() over the config the discovery read, then the
-/// nozzles its extruders report live: fit_machine_with_live_nozzles()), or
-/// unset before the printer's config was read.
+/// nozzles the extruders report laid over the config's by
+/// fit_machine_with_live_nozzles(), then the flow types the user set), or unset
+/// before the printer's config was read.
 [[nodiscard]] std::optional<FitMachine> current_fit_machine();
 
 /// True when the fit check of @p facts on the connected printer waits on what

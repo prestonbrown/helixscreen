@@ -80,9 +80,7 @@ bool PrintStartCollector::heater_climbed(int temp, int target, HeaterHighWater& 
     return temp < target;
 }
 
-// ============================================================================
 // STATIC PATTERN DEFINITIONS
-// ============================================================================
 
 // Pattern to detect PRINT_START macro invocation
 const helix::Regex
@@ -116,9 +114,7 @@ bool PrintStartCollector::is_respond_completion(const std::string& line) {
 const helix::Regex PrintStartCollector::heater_wait_report_pattern_(
     R"(\s*\w+:-?\d+(\.\d+)? /-?\d+(\.\d+)?(\s+\w+:-?\d+(\.\d+)? /-?\d+(\.\d+)?)*\s*)");
 
-// ============================================================================
 // CONSTRUCTOR / DESTRUCTOR
-// ============================================================================
 
 PrintStartCollector::PrintStartCollector(IMoonrakerClient& client, PrinterState& state)
     : client_(client), state_(state) {
@@ -167,9 +163,7 @@ PrintStartCollector::~PrintStartCollector() {
     }
 }
 
-// ============================================================================
 // PUBLIC METHODS
-// ============================================================================
 
 void PrintStartCollector::start() {
     if (active_.load()) {
@@ -882,7 +876,6 @@ void PrintStartCollector::check_fallback_completion() {
     bool nozzle_heating = ext_target > 0 && ext_temp < ext_target - kTempToleranceDecidegrees;
     bool temps_ready = !bed_heating && !nozzle_heating;
 
-    // =========================================================================
     // PROACTIVE DETECTION: Track preparation phases from temperature state.
     // This is a FALLBACK for printers whose firmware emits sparse/no
     // gcode_response signals (e.g. K1C) — it advances heating phases from
@@ -1105,7 +1098,6 @@ void PrintStartCollector::check_fallback_completion() {
         state_.print_state().set_print_start_chamber_wait(chamber_wait);
     }
 
-    // =========================================================================
     // SILENT-PHASE PROGRESSION: time-based phase advancement for firmwares
     // that run cleaning/purge as silent macros (no gcode echo between
     // temps-ready and first layer). Driven by the profile's
@@ -1115,7 +1107,6 @@ void PrintStartCollector::check_fallback_completion() {
     // (current_phase_ < entry.phase). The fourth guard means a real gcode
     // signal that already moved us past the silent phase wins — the silent
     // fallback never regresses.
-    // =========================================================================
     if (profile_ && !profile_->silent_progression().empty()) {
         if (temps_ready) {
             if (temps_ready_time_.time_since_epoch().count() == 0) {
@@ -1150,9 +1141,7 @@ void PrintStartCollector::check_fallback_completion() {
         }
     }
 
-    // =========================================================================
     // COMPLETION DETECTION: Detect when PRINT_START is done
-    // =========================================================================
 
     // Suppress timeout while mesh probing is actively progressing.
     // During mesh, the nozzle target may be 0 (macro cleared it for cooldown),
@@ -1234,9 +1223,7 @@ void PrintStartCollector::check_fallback_completion() {
     }
 }
 
-// ============================================================================
 // PRIVATE METHODS
-// ============================================================================
 
 bool PrintStartCollector::is_own_pre_start_echo_locked(const std::string& line) const {
     const std::string trimmed(helix::text_io::trim(line));
@@ -3079,9 +3066,7 @@ bool PrintStartCollector::is_completion_marker(const std::string& line) {
     return helix::regex_search(line, completion_pattern_);
 }
 
-// ============================================================================
 // COMPLETED-PHASE SET
-// ============================================================================
 
 std::set<int> PrintStartCollector::get_completed_phase_ints_locked() const {
     std::set<int> result;
@@ -3215,9 +3200,7 @@ std::chrono::seconds PrintStartCollector::phase_seconds_locked(PrintStartPhase p
     return std::chrono::duration_cast<std::chrono::seconds>(spent);
 }
 
-// ============================================================================
 // ETA DISPLAY UPDATE
-// ============================================================================
 
 void PrintStartCollector::update_eta_display() {
     if (!active_.load()) {
@@ -3332,7 +3315,7 @@ void PrintStartCollector::update_eta_display() {
         phase_elapsed_snap = phase_elapsed;
     }
 
-    // --- Diagnostic: monotonic bias data collection ---
+    // Diagnostic: monotonic bias data collection
     {
         auto pred_phases = predictor_.predicted_phases();
         int cur_phase_predicted = 0;
@@ -3439,9 +3422,7 @@ void PrintStartCollector::update_eta_display() {
                   predicted_total);
 }
 
-// ============================================================================
 // PREDICTION HISTORY PERSISTENCE
-// ============================================================================
 
 void PrintStartCollector::load_prediction_history() {
     auto entries = helix::PreprintPredictor::load_entries_from_config();
@@ -3726,7 +3707,7 @@ void PrintStartCollector::save_prediction_entry() {
             }
         }
 
-        // --- Diagnostic: predicted vs actual per-phase ---
+        // Diagnostic: predicted vs actual per-phase
         auto predicted = predictor_.predicted_phases();
         spdlog::debug("[PrintStartCollector] Print complete — predicted vs actual:");
         for (const auto& [phase, actual] : phase_durations) {

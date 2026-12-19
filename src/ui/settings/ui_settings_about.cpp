@@ -24,8 +24,7 @@
 // Fallback when contributors.h is not generated (e.g., Android CMake builds
 // without git available). Keep in sync with actual contributors from git log.
 inline constexpr const char* kContributors[] = {
-    "Andrew Basson",  "Justin Hayes", "Pierre Poissinger", "Preston Brown", "RNGIllSkillz",
-    "Sergei Rozhkov", "Timo V",
+    "Andrew Basson", "Pierre Poissinger", "Preston Brown", "RNGIllSkillz", "Sergei Rozhkov",
 };
 inline constexpr int kContributorCount = sizeof(kContributors) / sizeof(kContributors[0]);
 #endif

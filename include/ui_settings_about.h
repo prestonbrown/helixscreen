@@ -70,7 +70,7 @@ class AboutSettingsOverlay : public OverlayBase {
     lv_obj_t* create(lv_obj_t* parent) override;
 
     //
-    // === Public Methods ===
+    // Public Methods
     //
 
     /**
@@ -97,7 +97,7 @@ class AboutSettingsOverlay : public OverlayBase {
 
   private:
     //
-    // === Contributor Marquee ===
+    // Contributor Marquee
     //
 
     void setup_contributor_marquee();
@@ -109,7 +109,7 @@ class AboutSettingsOverlay : public OverlayBase {
     }
 
     //
-    // === Reactive Subjects ===
+    // Reactive Subjects
     //
 
     SubjectManager subjects_;

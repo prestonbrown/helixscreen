@@ -79,10 +79,10 @@ def _record(x_max=200.0, hotend=240.0, tools=(0,)):
 
 @pytest.mark.parametrize("case", CASES["machines"], ids=[c["name"] for c in CASES["machines"]])
 def test_machine_limits_match_the_table(case):
-    limits = machine_limits(case["settings"])
+    machine = machine_limits(case["settings"])
     if "live" in case:
-        limits = machine_with_live_nozzles(limits, case["live"])
-    assert limits == case["machine"]
+        machine = machine_with_live_nozzles(machine, case["live"])
+    assert machine == case["machine"]
 
 
 @pytest.mark.parametrize("case", CASES["checks"], ids=[c["name"] for c in CASES["checks"]])
@@ -109,9 +109,9 @@ def test_the_table_covers_every_kind_and_both_kinematics_families():
     severities = {f["kind"]: f["severity"] for c in CASES["checks"] for f in c["findings"]}
     assert severities["printer_model_mismatch"] == "note"
     assert severities["nozzle_mismatch"] == "warn"
-    flow = {(f["detail"]["file"], f["severity"]) for c in CASES["checks"] for f in c["findings"]
-            if f["kind"] == "nozzle_flow_mismatch"}
-    assert flow == {("high_flow", "warn"), ("standard", "warn")}
+    flow_severities = {(f["detail"]["file"], f["severity"]) for c in CASES["checks"]
+                       for f in c["findings"] if f["kind"] == "nozzle_flow_mismatch"}
+    assert flow_severities == {("high_flow", "warn"), ("standard", "warn")}
     kinds = set(severities)
     assert kinds == {"out_of_bounds", "temp_over_max", "too_many_tools", "nozzle_mismatch",
                      "nozzle_flow_mismatch", "printer_model_mismatch"}
@@ -134,26 +134,33 @@ def test_which_uploads_are_held(form, held):
     assert helix_fitcheck.holds_upload(form, exts) is held
 
 
+@pytest.mark.parametrize("text,expected", [
+    ("standard", "standard"), ("Standard", "standard"), (" STANDARD ", "standard"),
+    ("high_flow", "high_flow"), ("High Flow", "high_flow"), ("HighFlow", "high_flow"),
+    ("high-flow", "high_flow"), ("", ""), ("hardened", ""), ("Standard HF", ""),
+    (None, ""), (3, ""),
+])
+def test_a_flow_type_reads_in_any_spelling(text, expected):
+    assert nozzle_volume_type(text) == expected
+
+
+@pytest.mark.parametrize("live", [None, {"extruder": {}}, "nope"])
+def test_live_nozzles_that_are_not_a_list_change_nothing(live):
+    limits = machine_limits(SETTINGS)
+    assert machine_with_live_nozzles(limits, live) == limits
+
+
+@pytest.mark.parametrize("reported", [True, float("nan"), -0.4, "0.6"])
+def test_a_reported_diameter_that_is_not_a_positive_number_is_ignored(reported):
+    limits = machine_limits(SETTINGS)
+    live = machine_with_live_nozzles(limits, [{"nozzle_diameter": reported}])
+    assert live["nozzle_diameters"] == [0.4]
+
+
 def test_limits_of_something_that_is_not_settings_are_unknown():
     limits = machine_limits(None)
     assert limits["axis_max"] == [None, None, None]
     assert limits["tool_count"] is None
-
-
-@pytest.mark.parametrize("text,kind", [
-    ("standard", "standard"), ("Standard", "standard"), (" STANDARD ", "standard"),
-    ("high_flow", "high_flow"), ("High Flow", "high_flow"), ("HighFlow", "high_flow"),
-    ("high-flow", "high_flow"), ("", ""), ("hardened", ""), ("Standard HF", ""), (None, ""),
-    (3, ""),
-])
-def test_a_nozzles_flow_type_reads_the_same_in_every_spelling(text, kind):
-    assert nozzle_volume_type(text) == kind
-
-
-def test_live_nozzles_of_something_that_is_not_a_list_change_nothing():
-    limits = machine_limits(SETTINGS)
-    assert machine_with_live_nozzles(limits, None) == limits
-    assert machine_with_live_nozzles(limits, {"extruder": {}}) == limits
 
 
 # ============================================================================
@@ -173,15 +180,15 @@ def test_file_facts_come_from_the_records_bounds_header_and_tools():
     assert facts["printer_model"] == "Voron 0.2"
 
 
-@pytest.mark.parametrize("written,read", [
+@pytest.mark.parametrize("written,expected", [
     (["Standard", "High Flow"], ["standard", "high_flow"]),
-    (["Turbo", None], []),          # none this check knows: as if the file named none
-    ("Standard", []),               # not a list
+    (["Turbo", None], []),
+    ("Standard", []),
 ])
-def test_file_facts_read_the_records_nozzle_flow_types(written, read):
+def test_a_records_flow_types_are_normalized_unless_none_is_known(written, expected):
     record = _record()
     record["header"]["nozzle_volume_types"] = written
-    assert fit_file_from_record(record)["nozzle_volume_types"] == read
+    assert fit_file_from_record(record)["nozzle_volume_types"] == expected
 
 
 def test_a_real_analysis_record_feeds_the_checker(tmp_path):
@@ -296,24 +303,24 @@ def component(mock_server, temp_gcodes_dir):
     apis.printer_state = "standby"
     apis.printing_file = ""
     apis.settings_error = None
-    apis.extruders = {}  # what each extruder reports, by name
+
+    apis.extruders = {"extruder": {"nozzle_diameter": None, "nozzle_volume_type": None}}
     apis.extruder_error = None
 
     async def query_objects(objects):
         out = {}
+        for name, fields in objects.items():
+            if name.startswith("extruder"):
+                if apis.extruder_error is not None:
+                    raise apis.extruder_error
+                reported = apis.extruders.get(name, {})
+                out[name] = {f: reported.get(f) for f in fields}
         if "configfile" in objects:
             if apis.settings_error is not None:
                 raise apis.settings_error
             out["configfile"] = {"settings": SETTINGS}
         if "print_stats" in objects:
             out["print_stats"] = {"state": apis.printer_state, "filename": apis.printing_file}
-        for name in objects:
-            if name.startswith("extruder"):
-                if apis.extruder_error is not None:
-                    raise apis.extruder_error
-                status = apis.extruders.get(name, {})
-                # Klipper answers a field its extruder lacks with null.
-                out[name] = {field: status.get(field) for field in objects[name]}
         return out
     apis.query_objects = AsyncMock(side_effect=query_objects)
     mock_server.send_event = MagicMock()
@@ -390,38 +397,6 @@ class TestUploadHold:
         component.klippy_apis.start_print.assert_not_awaited()
 
     @pytest.mark.asyncio
-    async def test_high_flow_gcode_for_a_standard_nozzle_is_not_held(self, component):
-        """A flow-type mismatch only warns: the printer's own filament mapping
-        can put file tool 0 on another head, so it never holds a start."""
-        record = _record()
-        record["header"]["nozzle_volume_types"] = ["High Flow"]
-        await _setup(component, record=record)
-        component.klippy_apis.extruders = {
-            "extruder": {"nozzle_diameter": 0.4, "nozzle_volume_type": "standard"}}
-        result = await _upload(component)
-        assert result["print_started"] is True
-        component.klippy_apis.query_objects.assert_any_await(
-            {"extruder": ["nozzle_diameter", "nozzle_volume_type"]})
-
-    @pytest.mark.asyncio
-    async def test_a_printer_reporting_no_nozzle_type_holds_nothing_for_it(self, component):
-        """Stock Klipper: the query answers null, and the config's nozzle stands."""
-        record = _record()
-        record["header"]["nozzle_volume_types"] = ["High Flow"]
-        await _setup(component, record=record)
-        result = await _upload(component)
-        assert result["print_started"] is True
-
-    @pytest.mark.asyncio
-    async def test_a_failed_extruder_query_still_checks_the_config(self, component, caplog):
-        await _setup(component, record=_record(x_max=221.0))
-        component.klippy_apis.extruder_error = RuntimeError("timeout")
-        with caplog.at_level(logging.INFO):
-            result = await _upload(component)
-        assert result["print_started"] is False
-        assert "the extruder query failed: timeout" in caplog.text
-
-    @pytest.mark.asyncio
     async def test_extra_tools_do_not_hold_a_start(self, component):
         """The plugin cannot see a filament system's T commands."""
         await _setup(component, record=_record(tools=(0, 1, 2, 3)))
@@ -448,6 +423,63 @@ class TestUploadHold:
             result = await _upload(component)
         assert result["print_started"] is True
         assert "starting unchecked: configfile query failed: klippy down" in caplog.text
+
+    @pytest.mark.asyncio
+    async def test_a_flow_mismatch_asks_the_screen_but_never_holds_a_start(self, component):
+        record = _record()
+        record["header"]["nozzle_volume_types"] = ["High Flow"]
+        await _setup(component, record=record)
+        apis = component.klippy_apis
+        apis.extruders = {"extruder": {"nozzle_diameter": 0.4, "nozzle_volume_type": "standard"}}
+        result = await _upload(component)
+        assert result["print_started"] is True
+        apis.query_objects.assert_any_await(
+            {"extruder": ["nozzle_diameter", "nozzle_volume_type"]})
+        limits, _why = await component.fit_check._limits()
+        findings = helix_fitcheck.check_fit(limits, helix_fitcheck.fit_file_from_record(record))
+        assert [(f["kind"], f["severity"]) for f in findings] == \
+            [(helix_fitcheck.KIND_NOZZLE_FLOW_MISMATCH, helix_fitcheck.SEVERITY_WARN)]
+
+    @pytest.mark.asyncio
+    async def test_a_printer_reporting_no_nozzle_is_judged_by_its_config(self, component):
+        record = _record()
+        record["header"]["nozzle_volume_types"] = ["High Flow"]
+        await _setup(component, record=record)
+        assert (await _upload(component))["print_started"] is True
+        limits, _why = await component.fit_check._limits()
+        assert limits["nozzle_diameters"] == [0.4]
+        assert limits["nozzle_volume_types"] == []
+
+    @pytest.mark.asyncio
+    async def test_each_configured_extruder_is_asked_for_its_own_nozzle(self, component):
+        await _setup(component, record=_record())
+        apis = component.klippy_apis
+        apis.extruders = {"extruder1": {"nozzle_diameter": 0.6, "nozzle_volume_type": "high_flow"}}
+        settings = {"extruder": {"nozzle_diameter": 0.4}, "extruder1": {"nozzle_diameter": 0.4}}
+        live = await component.fit_check._live_nozzles(apis, settings)
+        apis.query_objects.assert_any_await({"extruder": helix_fitcheck.LIVE_NOZZLE_FIELDS,
+                                             "extruder1": helix_fitcheck.LIVE_NOZZLE_FIELDS})
+        assert live[1] == {"nozzle_diameter": 0.6, "nozzle_volume_type": "high_flow"}
+        assert live[0] == {"nozzle_diameter": None, "nozzle_volume_type": None}
+
+    @pytest.mark.asyncio
+    async def test_a_failed_extruder_query_still_enforces_the_configs_limits(self, component,
+                                                                             caplog):
+        await _setup(component, record=_record(x_max=221.0))
+        component.klippy_apis.extruder_error = RuntimeError("timeout")
+        with caplog.at_level(logging.INFO):
+            result = await _upload(component)
+        assert result["print_started"] is False
+        assert "the extruder query failed: timeout" in caplog.text
+
+    @pytest.mark.asyncio
+    async def test_a_reported_nozzle_replaces_the_configs_in_the_limits(self, component):
+        await _setup(component, record=_record())
+        apis = component.klippy_apis
+        apis.extruders = {"extruder": {"nozzle_diameter": 0.6, "nozzle_volume_type": "high_flow"}}
+        limits, _why = await component.fit_check._limits()
+        assert limits["nozzle_diameters"] == [0.6]
+        assert limits["nozzle_volume_types"] == ["high_flow"]
 
     @pytest.mark.asyncio
     async def test_an_upload_without_a_print_passes_through(self, component):

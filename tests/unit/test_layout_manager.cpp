@@ -311,3 +311,15 @@ TEST_CASE("a resize is a rotation only when it crosses portrait and landscape",
         CHECK(classify_layout_change(r.before, r.after, r.tokens_moved, r.scale_moved) == r.want);
     }
 }
+
+TEST_CASE_METHOD(LayoutFixture,
+                 "Micro layouts search their own table, portrait falls back to portrait",
+                 "[layout-manager]") {
+    auto& lm = LayoutManager::instance();
+
+    lm.init(480, 272);
+    CHECK(lm.variant_chain() == std::vector<std::string>{"micro"});
+
+    lm.init(272, 480);
+    CHECK(lm.variant_chain() == std::vector<std::string>{"micro_portrait", "portrait"});
+}

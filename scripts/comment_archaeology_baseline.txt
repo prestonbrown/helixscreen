@@ -1,22 +1,13 @@
 # Commit SHAs cited in comments, per file. Ratchet: may fall, never rise.
 # Lower one by deleting the citation, then re-run with --write-baseline.
-1 include/ams_backend.h
-1 include/panel_widget_config.h
-1 include/system/debug_bundle_collector.h
 1 scripts/check_x11_macro_collisions.py
-1 src/helix_watchdog.cpp
-1 src/ui/filament/ui_panel_filament.cpp
 1 tests/shell/test_forgex_boot.bats
-1 tests/shell/test_json_const_subscript_gate.bats
 2 tests/shell/test_packaging_manifest.bats
-1 tests/shell/test_panel_widget_scrollable_gate.bats
 2 tests/shell/test_patch_drift_gate.bats
-1 tests/shell/test_raw_this_queue_update_gate.bats
 1 tests/shell/test_update_platform_coverage.bats
 2 tests/unit/test_alsa_sound_backend.cpp
 1 tests/unit/test_detail_gcode_download_integrity.cpp
 1 tests/unit/test_display_backend_fallback.cpp
-2 tests/unit/test_preflight_check_modal.cpp
 1 tests/unit/test_printer_state.cpp
 1 tests/unit/test_pwm_sound_backend.cpp
 1 tests/unit/test_tool_state_ams_topology.cpp

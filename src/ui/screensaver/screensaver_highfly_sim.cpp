@@ -239,7 +239,7 @@ void highfly_pack_shade(const std::vector<uint8_t>& full, bool wrap_x, HighFlyTe
 
 namespace {
 
-// ---------- Grid helpers ----------
+// Grid helpers
 
 float stddev(const std::vector<float>& a) {
     double sum = 0.0;
@@ -585,7 +585,7 @@ Rgb highfly_tower_rgb(float s, const HighflyPalette& p) {
     return ramp_rgb(s, tower_ramp(p));
 }
 
-// ---------- Field ----------
+// Field
 
 void build_highfly_field(std::minstd_rand& rng, HighFlyField& out) {
     std::vector<float> hf(static_cast<size_t>(N) * N, 0.0f);
@@ -755,7 +755,7 @@ float highfly_layer_visibility(float deck_z, float layer_z) {
     return std::clamp((deck_z - layer_z) / (0.25f * layer_z) + 0.5f, 0.0f, 1.0f);
 }
 
-// ---------- Clock layout ----------
+// Clock layout
 
 std::array<int, 6> highfly_numerals(const ClockReading& r) {
     if (!highfly_counts_down(r)) {
@@ -893,7 +893,7 @@ std::array<DirtyRect, kHighflyWordMax> highfly_word_boxes(const HighFlyClockLayo
     return out;
 }
 
-// ---------- HighFlySim ----------
+// HighFlySim
 
 /// The deck: the baked field scrolling toward the camera, shaded through per-slice tables.
 class HighFlySim::Scene : public HeightfieldScene {

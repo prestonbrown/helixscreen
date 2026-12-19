@@ -126,6 +126,15 @@ struct ChildWaitResult {
     int exit_code() const;
 };
 
+/// Wait up to @p timeout for child @p pid to exit, polling waitpid(WNOHANG)
+/// every @p poll_interval, and signal nothing. Outcome is Exited (status valid),
+/// TimedOut (the child still runs and stays unreaped) or WaitFailed (waitpid
+/// failed; wait_errno is ECHILD for a child already reaped elsewhere). EINTR is
+/// retried. Unlike terminate_and_reap() it never blocks past @p timeout, so a
+/// child stuck in an uninterruptible syscall cannot wedge the caller.
+ChildWaitResult wait_for_exit(pid_t pid, std::chrono::milliseconds timeout,
+                              std::chrono::milliseconds poll_interval);
+
 /// Wait for child @p pid, then end it if it outlives @p deadline.
 ///
 /// Polls waitpid(WNOHANG) every @p poll_interval until the child exits or the

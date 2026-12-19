@@ -17,9 +17,7 @@
 #include <string_view>
 #include <vector>
 
-// ============================================================================
 // Bed Screw Thread Geometry
-// ============================================================================
 
 /// Z travel per full turn (mm) for every thread Klipper's `screw_thread` accepts.
 /// Mirrors the `threads_factor` table in Klipper's screws_tilt_adjust.py.
@@ -99,9 +97,7 @@ constexpr float kScrewSevereAdjustmentMm = 0.25f;
  * Used by the screws tilt panel, input shaper panel, and calibration wizards.
  */
 
-// ============================================================================
 // Bed Leveling Types
-// ============================================================================
 
 /**
  * @brief Render a turn magnitude the way a person would say it
@@ -488,9 +484,7 @@ enum class BedLevelingMethod {
     Z_TILT         ///< Z_TILT_ADJUST - Multi-motor Z adjustment
 };
 
-// ============================================================================
 // Input Shaping Types
-// ============================================================================
 
 // Forward declaration for all_shapers vector
 struct ShaperOption;
@@ -604,9 +598,7 @@ struct InputShaperConfig {
     bool is_configured = false;   ///< True if input shaper is actively configured
 };
 
-// ============================================================================
 // Machine Limits Types
-// ============================================================================
 
 /**
  * @brief Printer motion limits (velocity, acceleration)
@@ -644,9 +636,7 @@ struct MachineLimits {
     }
 };
 
-// ============================================================================
 // Calibration Callback Types
-// ============================================================================
 
 namespace helix {
 /// Bed screw results callback

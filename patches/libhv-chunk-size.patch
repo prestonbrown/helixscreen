@@ -1,5 +1,5 @@
 diff --git a/http/Http1Parser.cpp b/http/Http1Parser.cpp
-index c61ec5a..fe64383 100644
+index cc79c5d..a42c71c 100644
 --- a/http/Http1Parser.cpp
 +++ b/http/Http1Parser.cpp
 @@ -122,7 +122,10 @@ int on_headers_complete(http_parser* parser) {
@@ -14,25 +14,20 @@ index c61ec5a..fe64383 100644
              hp->parsed->body.reserve(reserve_length);
          }
      }
-@@ -142,13 +145,23 @@ int on_message_complete(http_parser* parser) {
+@@ -142,13 +145,19 @@ int on_message_complete(http_parser* parser) {
  int on_chunk_header(http_parser* parser) {
      printd("on_chunk_header:%llu\n", parser->content_length);
      Http1Parser* hp = (Http1Parser*)parser->data;
--    int chunk_size = parser->content_length;
--    int reserve_size = MIN(chunk_size + 1, MAX_CONTENT_LENGTH);
++    // PATCH NOTE(helixscreen): a message with an http_cb streams its body
++    // through the callback and never appends to body, so it reserves nothing.
++    // The callback gets the size saturated to size_t, so a 32-bit build never
++    // sees 2^32 as 0.
+     uint64_t chunk_size = parser->content_length;
+-    size_t reserve_size = (size_t)MIN(chunk_size + 1, (uint64_t)MAX_CONTENT_LENGTH);
 -    if (reserve_size > hp->parsed->body.capacity()) {
 -        hp->parsed->body.reserve(reserve_size);
-+    // PATCH NOTE(helixscreen): the peer sends the chunk size, and http_parser
-+    // passes any value below 2^64 / 16. It stays 64-bit and is clamped before
-+    // any narrowing: an int turns 2^31 negative, the negative reserve converts
-+    // to a huge size_t, and the std::length_error it throws unwinds through
-+    // http_parser's C frames. The callback gets the size saturated to size_t,
-+    // so a 32-bit build never sees 2^32 as 0.
-+    uint64_t chunk_size = parser->content_length;
 +    if (hp->parsed->http_cb == NULL) {
-+        size_t reserve_size = chunk_size < MAX_CONTENT_LENGTH
-+                                  ? (size_t)chunk_size + 1
-+                                  : (size_t)MAX_CONTENT_LENGTH;
++        size_t reserve_size = (size_t)MIN(chunk_size + 1, (uint64_t)MAX_CONTENT_LENGTH);
 +        if (reserve_size > hp->parsed->body.capacity()) {
 +            hp->parsed->body.reserve(reserve_size);
 +        }

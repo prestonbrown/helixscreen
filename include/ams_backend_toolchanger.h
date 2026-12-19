@@ -5,6 +5,7 @@
 
 #include "ams_feeder_control.h"
 #include "ams_lane_empty_settle.h"
+#include "ams_own_tool_numbers.h"
 #include "ams_step_model.h"
 #include "ams_subscription_backend.h"
 #include "ams_tool_park.h"
@@ -68,7 +69,8 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
                               public helix::IFeederControl,
                               public helix::IStepOperation,
                               public helix::IToolPark,
-                              public helix::ILaneEmptySettle {
+                              public helix::ILaneEmptySettle,
+                              public helix::IOwnToolNumbers {
   public:
     [[nodiscard]] void* capability(helix::TypeTag tag) override {
         if (tag == helix::type_tag<helix::IFeederControl>()) {
@@ -82,6 +84,9 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
         }
         if (tag == helix::type_tag<helix::ILaneEmptySettle>()) {
             return static_cast<helix::ILaneEmptySettle*>(this);
+        }
+        if (tag == helix::type_tag<helix::IOwnToolNumbers>()) {
+            return static_cast<helix::IOwnToolNumbers*>(this);
         }
         return AmsSubscriptionBackend::capability(tag);
     }
@@ -111,6 +116,9 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     /// PrinterDiscovery::configured_tool_numbers()). A mapping reset returns
     /// every tool to it.
     void set_configured_tool_numbers(std::unordered_map<std::string, int> numbers);
+
+    /// The tool's configured number, else the one the first listing gave it.
+    [[nodiscard]] int lane_own_tool_number(int slot_index) const override;
 
     /// Tool names plus the feeder, tool sensor, swap commands and material
     /// source resolved from discovery.
@@ -665,7 +673,7 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     friend class ToolChangerCharHelper;
     friend class ToolChangerTestAccess;
 
-    // --- AmsSubscriptionBackend hooks ---
+    // AmsSubscriptionBackend hooks
     AmsError additional_start_checks() override;
 
     /// Post-start work. Loads the slot-override store here and NOT in
@@ -706,7 +714,7 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
                                 uint32_t timeout_ms = IMoonrakerAPI::kAmsOperationTimeoutMs);
 
   private:
-    // --- Mount-to-feed (mount_feed_sequence.h) ---------------------------------
+    // Mount-to-feed (mount_feed_sequence.h)
     /// Start a Load (@p load) or Unload of @p heads' filament through the
     /// mounted tool, one head or several. Main thread.
     AmsError start_mount_feed(const std::vector<int>& heads, bool load);
@@ -813,6 +821,8 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     [[nodiscard]] std::string feed_lane_list(const std::vector<int>& heads) const;
     /// "Tool 2", or "T1" in G-code style: how this backend's messages name a head.
     [[nodiscard]] std::string head_label(int head) const;
+    /// head_label() for a caller that holds mutex_.
+    [[nodiscard]] std::string head_label_locked(int head) const;
     /// One toast about a run, with the no-LVGL test guard in one place.
     void show_feed_toast(const std::string& message, NoticeSeverity severity);
     /// Mirror the run onto the published action and step. Caller holds mutex_.
@@ -1237,6 +1247,8 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     /// The G-code number the printer's listing gives slot @p slot_index's
     /// tool, -1 when the listing names no number for it. Caller holds mutex_.
     [[nodiscard]] int listed_number_for_slot_locked(int slot_index) const;
+    /// lane_own_tool_number() for a caller that holds mutex_.
+    [[nodiscard]] int own_tool_number_locked(int slot_index) const;
 
     /// Restate the tool map (badges and op-button lanes) from the printer's
     /// listing, so each slot is badged with its tool's G-code number. False,
@@ -1253,7 +1265,7 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     /// @note Must be called while holding mutex_.
     void seat_tool_number_locked(int tool_number);
 
-    // === Optimistic dispatch + macro-ack resolution =========================
+    // Optimistic dispatch + macro-ack resolution
     //
     // The only thing that can move the action off the value a dispatch sets is
     // a `toolchanger.status` frame, and Moonraker only pushes fields whose value
