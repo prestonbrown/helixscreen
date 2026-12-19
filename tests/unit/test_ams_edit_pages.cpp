@@ -303,6 +303,52 @@ TEST_CASE_METHOD(PagesFixture,
     CHECK(client.spoolman_mock().created_spools.size() == (created ? 1U : 0U));
 }
 
+TEST_CASE_METHOD(PagesFixture,
+                 "a spool being added stages its panels and saves only on Assign Spool",
+                 "[ams_edit_overlay][pages][filament_panel]") {
+    const SlotInfo lane_before = backend->get_slot_info(1);
+    open(1, SlotInfo{});
+    access.click("btn_choose_spool");
+    access.click("btn_add_new");
+    back();
+    REQUIRE(access.shown("btn_add_spool"));
+    CHECK_FALSE(access.shown("btn_my_spools"));
+
+    // The Filament panel's Confirm stages the pick.
+    access.click("filament_tile");
+    settle();
+    REQUIRE(access.brand_panel_open());
+    access.call_brand_chip(0);
+    access.call_product_chip(0);
+    access.call_confirm_panel();
+    settle();
+    process_lvgl(400);
+    CHECK_FALSE(access.brand_panel_open());
+    // So does the color page's, and the keypad's.
+    access.call_open_color_page();
+    settle();
+    auto& page = helix::ui::get_color_picker_page();
+    REQUIRE(page.view().attached());
+    page.view().pick_cell(31);
+    page.confirm();
+    settle();
+    process_lvgl(400);
+    access.confirm_weight(500);
+    settle();
+    CHECK_FALSE(result.has_value());
+    CHECK(backend->get_slot_info(1).material == lane_before.material);
+    CHECK(backend->get_slot_info(1).color_rgb == lane_before.color_rgb);
+
+    access.click("btn_add_spool");
+    settle();
+    settle();
+    REQUIRE(result.has_value());
+    CHECK(result->saved);
+    const SlotInfo saved = backend->get_slot_info(1);
+    CHECK(saved.color_rgb == helix::color_palette(helix::ColorPalette::Filament)[31]);
+    CHECK(saved.remaining_weight_g == Catch::Approx(500.0f));
+}
+
 TEST_CASE_METHOD(PagesFixture, "Save on a new spool follows the Add to Spoolman box",
                  "[ams_edit_overlay][pages][add_to_spoolman]") {
     set_spoolman_available(true);
@@ -326,7 +372,9 @@ TEST_CASE_METHOD(PagesFixture, "Save on a new spool follows the Add to Spoolman 
         lv_obj_send_event(box, LV_EVENT_VALUE_CHANGED, nullptr);
     }
     back();
-    access.call_handle_save();
+    CHECK_FALSE(result.has_value()); // nothing is saved until the button is pressed
+    REQUIRE(access.shown("btn_add_spool"));
+    access.click("btn_add_spool");
     settle();
     settle();
 
@@ -1288,8 +1336,9 @@ TEST_CASE_METHOD(PagesFixture,
     CHECK(access.sel().brand == favs[1]->brand);
     CHECK(access.sel().family == filament::display_family(favs[1]->type));
 
-    // Save writes the product the tile named onto the lane.
-    access.call_handle_save();
+    // Assign Spool writes the product the tile named onto the lane.
+    back();
+    access.click("btn_add_spool");
     settle();
     const SlotInfo saved = backend->get_slot_info(1);
     CHECK(saved.material == favs[1]->type);

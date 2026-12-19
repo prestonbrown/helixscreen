@@ -461,7 +461,16 @@
           </ui_button>
           <ui_button name="btn_my_spools"
                      width="content" height="#button_height" icon="filament" text="My Spools" variant="secondary">
+            <bind_flag_if cond="ams_edit_adding eq 1" flag="hidden"/>
             <event_cb trigger="clicked" callback="ams_edit_new_spool_cb"/>
+          </ui_button>
+          <!-- A new spool has no lane or place until this is pressed: the panels above
+               only stage what they pick. -->
+          <ui_button name="btn_add_spool"
+                     width="content" height="#button_height" text="Assign Spool" variant="primary" hidden="true">
+            <bind_flag_if cond="ams_edit_adding eq 0" flag="hidden"/>
+            <bind_state_if cond="ams_edit_save_state eq 1" state="disabled"/>
+            <event_cb trigger="clicked" callback="ams_edit_add_spool_cb"/>
           </ui_button>
           <!-- One status slot: lane records still loading, what a waiting
                save is queued behind, a save that failed, or why Clear is

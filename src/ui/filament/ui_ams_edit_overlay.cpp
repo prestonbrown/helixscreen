@@ -2882,7 +2882,10 @@ void AmsEditOverlay::confirm_brand_panel() {
         update_summary();
         update_temp_display();
     }
-    commit_live();
+    // A spool still being added has nowhere to go yet: its Assign button saves it.
+    if (keeps_editor_open()) {
+        commit_live();
+    }
     if (lv_subject_get_int(&save_state_subject_) == kSaveFailed) {
         // Refused: the panel stays, with the reason, until the user backs out.
         panel_undo_ = before;
@@ -5511,6 +5514,7 @@ void AmsEditOverlay::register_callbacks() {
         {"ams_edit_new_spool_cb", [](lv_event_t*) { get_ams_edit_overlay().handle_new_spool(); }},
         {"ams_edit_choose_spool_cb",
          [](lv_event_t*) { get_ams_edit_overlay().handle_new_spool(); }},
+        {"ams_edit_add_spool_cb", [](lv_event_t*) { get_ams_edit_overlay().handle_save(); }},
         {"ams_edit_add_new_spool_cb",
          [](lv_event_t*) { get_ams_edit_overlay().handle_add_new_spool(); }},
         {"ams_edit_same_filament_cb",
