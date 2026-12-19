@@ -194,8 +194,9 @@ class AmsEditOverlay : public OverlayBase {
                        bool open_on_picker = false);
 
     /// Open the editor on @p target (see SpoolTarget); a save commits through it.
+    /// @p open_on_add_form opens the Not Listed? Add New Spool form instead of the spool page.
     bool show_for_target(lv_obj_t* parent, SpoolTarget target, IMoonrakerAPI* api,
-                         bool open_on_picker = false);
+                         bool open_on_picker = false, bool open_on_add_form = false);
 
     /// The open target's name, or empty when the editor edits a lane.
     [[nodiscard]] const std::string& target_label() const {

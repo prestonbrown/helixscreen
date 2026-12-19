@@ -82,6 +82,10 @@ class SpoolmanPanel : public OverlayBase {
      */
     void refresh_spools();
 
+    /// Open the lane editor's add form for a spool no lane holds, when the source adds
+    /// spools by hand and has no catalog wizard. False when the wizard is the way to add.
+    bool add_spool_by_hand();
+
   private:
     // UI Widget Pointers
     lv_obj_t* spool_list_ = nullptr;

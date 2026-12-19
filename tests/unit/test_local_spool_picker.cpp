@@ -4,6 +4,8 @@
 // pick links the spool and tells the owner, a spool in another lane moves, and a spool added
 // by hand lands in the registry, against the contract's producer (LanetagMockProducer).
 
+#include "ui_panel_spoolman.h"
+
 #include "../test_helpers/ams_edit_overlay_view_access.h"
 #include "local_spool_links.h"
 #include "mock/lanetag_mock_producer.h"
@@ -215,6 +217,60 @@ TEST_CASE_METHOD(RegistryEditorFixture, "a spool with no color is not made",
     settle();
     CHECK(producer.registry() == before);
     CHECK(local_spool_in(1) == 0);
+}
+
+TEST_CASE_METHOD(RegistryEditorFixture, "the spool panel adds a registry spool that no lane holds",
+                 "[local_spools][ams_edit_overlay]") {
+    SpoolmanPanel panel;
+    panel.init_subjects();
+    panel.register_callbacks();
+    REQUIRE(panel.create(test_screen()) != nullptr);
+    panel.on_activate();
+    settle();
+    // The header offers Add on a source that creates spools by hand.
+    CHECK_FALSE(lv_obj_is_hidden(lv_obj_find_by_name(panel.get_panel(), "btn_add_spool")));
+
+    const auto spool_count = [this] {
+        int n = 0;
+        for (auto it = producer.registry().begin(); it != producer.registry().end(); ++it) {
+            n += it.key().rfind("spool_", 0) == 0;
+        }
+        return n;
+    };
+    lv_obj_t* list = lv_obj_find_by_name(panel.get_panel(), "spool_list");
+    const auto listed_rows = [list] {
+        int rows = 0;
+        for (uint32_t i = 0; i < lv_obj_get_child_count(list); ++i) {
+            lv_obj_t* child = lv_obj_get_child(list, i);
+            rows += !lv_obj_is_hidden(child) && lv_obj_get_user_data(child) != nullptr ? 1 : 0;
+        }
+        return rows;
+    };
+    const int rows_before = listed_rows();
+    REQUIRE(rows_before == 5);
+    const json lanes_before = producer.registry()["lanes"];
+    const int before = spool_count();
+    REQUIRE(panel.add_spool_by_hand());
+    settle();
+    auto& overlay = get_ams_edit_overlay();
+    AmsEditOverlayViewTestAccess access(overlay);
+    REQUIRE(access.adding() == 1);
+    REQUIRE(access.pick_dropdown("dropdown_material", "PETG"));
+    SlotInfo form = access.working_info();
+    form.color_rgb = 0x2E7BE6;
+    access.set_working_info(form);
+    access.call_handle_save();
+    settle();
+
+    // One spool is made, and no lane learns of it.
+    CHECK(spool_count() == before + 1);
+    CHECK(producer.registry()["lanes"] == lanes_before);
+    for (int slot = 0; slot < 4; ++slot) {
+        CHECK(local_spool_in(slot) == 0);
+    }
+    // The editor is closed and the panel's list holds the new spool.
+    CHECK_FALSE(NavigationManager::instance().is_panel_in_stack(overlay.get_root()));
+    CHECK(listed_rows() == rows_before + 1);
 }
 
 namespace {

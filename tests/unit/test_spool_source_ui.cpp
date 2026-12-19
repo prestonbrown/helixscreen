@@ -326,8 +326,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Spool panel: lists the registry's spools an
         return n;
     };
     CHECK(visible_rows() == 3);
-    // The Add and server-settings actions belong to Spoolman.
-    CHECK(lv_obj_is_hidden(lv_obj_find_by_name(panel.get_panel(), "btn_add_spool")));
+    // The registry adds spools by hand, so Add shows; the server settings belong to Spoolman.
+    CHECK_FALSE(lv_obj_is_hidden(lv_obj_find_by_name(panel.get_panel(), "btn_add_spool")));
     CHECK(lv_obj_is_hidden(lv_obj_find_by_name(panel.get_panel(), "btn_spoolman_settings")));
 
     // Another client deletes a spool; the open panel follows without being asked.

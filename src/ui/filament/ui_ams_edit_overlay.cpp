@@ -296,13 +296,13 @@ std::string AmsEditOverlay::selected_type(const SpoolEditSelection& sel,
 // Public API
 
 bool AmsEditOverlay::show_for_target(lv_obj_t* parent, SpoolTarget target, IMoonrakerAPI* api,
-                                     bool open_on_picker) {
+                                     bool open_on_picker, bool open_on_add_form) {
     SlotInfo initial = target.read ? target.read() : SlotInfo{};
     initial.slot_index = kSpoolTargetSlot;
     initial.global_index = kSpoolTargetSlot;
     auto commit = target.commit;
     target_ = std::move(target);
-    return show_for_slot(
+    const bool shown = show_for_slot(
         parent, kSpoolTargetSlot, initial, api,
         [commit](const EditResult& result) {
             if (result.saved && commit) {
@@ -310,6 +310,10 @@ bool AmsEditOverlay::show_for_target(lv_obj_t* parent, SpoolTarget target, IMoon
             }
         },
         open_on_picker);
+    if (shown && open_on_add_form) {
+        handle_add_new_spool();
+    }
+    return shown;
 }
 
 bool AmsEditOverlay::show_for_slot(lv_obj_t* parent, int slot_index, const SlotInfo& initial_info,

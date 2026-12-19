@@ -3,6 +3,7 @@
 
 #include "ui_panel_spoolman.h"
 
+#include "ui_ams_edit_overlay.h"
 #include "ui_callback_helpers.h"
 #include "ui_modal.h"
 #include "ui_panel_common.h"
@@ -106,8 +107,11 @@ void SpoolmanPanel::register_callbacks() {
          }},
         {"on_spoolman_add_spool_clicked",
          [](lv_event_t*) {
-             spdlog::info("[SpoolmanPanel] Add spool clicked — launching wizard");
              auto& panel = get_global_spoolman_panel();
+             if (panel.add_spool_by_hand()) {
+                 return;
+             }
+             spdlog::info("[SpoolmanPanel] Add spool clicked — launching wizard");
 
              // Set completion callback on the wizard to refresh spool list after creation
              auto& wizard = get_global_spool_wizard();
@@ -256,9 +260,25 @@ std::shared_ptr<helix::ISpoolSource> SpoolmanPanel::select_source() {
         source_ = std::make_shared<helix::SpoolmanSpoolSource>();
     }
     const helix::SpoolSourceCaps& caps = source_->caps();
-    lv_subject_set_int(&can_add_subject_, caps.catalog ? 1 : 0);
+    lv_subject_set_int(&can_add_subject_, (caps.catalog || caps.create) ? 1 : 0);
     lv_subject_set_int(&has_server_subject_, caps.server ? 1 : 0);
     return source_;
+}
+
+bool SpoolmanPanel::add_spool_by_hand() {
+    if (!source_ || source_->caps().catalog || !source_->caps().create) {
+        return false;
+    }
+    spdlog::info("[SpoolmanPanel] Add spool clicked: opening the add form");
+    // The spool belongs to no lane and no place: the editor saves it with the source's
+    // create, and the source's change notice refreshes the list.
+    helix::ui::AmsEditOverlay::SpoolTarget target;
+    target.label = lv_tr("Filament Tracking");
+    target.read = []() { return helix::SlotInfo{}; };
+    helix::ui::get_ams_edit_overlay().show_for_target(lv_screen_active(), std::move(target),
+                                                      get_moonraker_api(), /*open_on_picker=*/false,
+                                                      /*open_on_add_form=*/true);
+    return true;
 }
 
 void SpoolmanPanel::load_spools(bool quiet) {
