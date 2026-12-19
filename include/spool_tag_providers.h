@@ -253,6 +253,9 @@ bool apply(ScanState& state, const nlohmann::json& status);
 /// Params for Call::ExportSpoolman: every record that is not exported, or only @p ids.
 [[nodiscard]] nlohmann::json export_params(const std::vector<std::string>& ids);
 
+/// The `spool_ref` of a reply to create_spool or assign; nullopt for none or a malformed one.
+[[nodiscard]] std::optional<lane_tags::SpoolRef> reply_spool_ref(const nlohmann::json& reply);
+
 /// Who applies a pending scan to the lane a person picked.
 struct PickPlan {
     /// The source assigns: it drives this filament system and offers the lane.
@@ -272,7 +275,7 @@ struct PickPlan {
 
 /// The tag reading a slot's editor shows for @p scan, the scan last assigned to it, while
 /// the slot still holds that spool: nullopt when no scan went there, the slot is empty, or
-/// its Spoolman link names another spool than the scan's.
+/// it is linked to another spool than the scan's.
 [[nodiscard]] std::optional<ams::TagReading> assigned_tag_reading(const SlotInfo& slot,
                                                                   const std::optional<Scan>& scan);
 

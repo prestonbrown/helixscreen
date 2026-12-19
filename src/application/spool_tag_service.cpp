@@ -15,6 +15,8 @@
 #include "i_moonraker_api.h"
 #include "i_moonraker_client.h"
 #include "json_utils.h"
+#include "local_spool_links.h"
+#include "local_spool_ref.h"
 #include "printer_capabilities_state.h"
 #include "printer_state.h"
 #include "settings_manager.h"
@@ -82,13 +84,51 @@ void on_change() {
     });
 }
 
+/// Lay what @p scan's tag states over backend slot @p slot_index, linked to no spool.
+void apply_tag(int slot_index, const Scan& scan,
+               const std::function<void(std::optional<lane_tags::SpoolRef>)>& done) {
+    AmsState& ams = AmsState::instance();
+    const AmsBackend* backend = ams.get_backend();
+    if (backend == nullptr) {
+        return;
+    }
+    const SlotInfo before = backend->get_slot_info(slot_index);
+    SlotInfo after = ams::place_tagged_spool(before, tag_reading_from(scan));
+    // A tag that names no spool is a different spool in the slot: the old link goes.
+    if (has_tracked_spool(before)) {
+        after.unlink_as_different_filament(before);
+    }
+    const AmsError err = ams.commit_slot_edit(slot_index, before, after, SlotEditOrigin::User);
+    if (err.success() || err.partially_applied) {
+        helix::ui::offer_edit_follow_up(slot_index, before, after);
+    }
+    if (!err.success()) {
+        helix::ui::notify_ams_error(err);
+        return;
+    }
+    done(std::nullopt);
+}
+
+/// Link @p spool to backend slot @p slot_index as a person's edit, and report it as @p ref.
+void link_spool(int slot_index, const SpoolInfo& spool, const lane_tags::SpoolRef& ref,
+                const std::function<void(std::optional<lane_tags::SpoolRef>)>& done) {
+    const auto link =
+        AmsState::instance().link_spool_to_slot(slot_index, spool, SlotEditOrigin::User);
+    if (link.error.success() || link.error.partially_applied) {
+        helix::ui::offer_edit_follow_up(slot_index, link.original, link.linked);
+    }
+    if (!link.error.success()) {
+        helix::ui::notify_ams_error(link.error);
+        return;
+    }
+    done(ref);
+}
+
 /// Put @p scan into backend slot @p slot_index as a person's edit: the spool it names
 /// linked whole, else what its tag states laid over the slot.
 void apply_scan(IMoonrakerAPI* api, int slot_index, const Scan& scan,
                 std::function<void(std::optional<lane_tags::SpoolRef>)> done) {
-    AmsState& ams = AmsState::instance();
-    AmsBackend* backend = ams.get_backend();
-    if (backend == nullptr) {
+    if (AmsState::instance().get_backend() == nullptr) {
         return;
     }
     if (scan.spoolman_id) {
@@ -102,16 +142,7 @@ void apply_scan(IMoonrakerAPI* api, int slot_index, const Scan& scan,
                         spdlog::warn("[SpoolTags] Spoolman has no spool #{}", id);
                         return;
                     }
-                    const auto link = AmsState::instance().link_spool_to_slot(slot_index, *spool,
-                                                                              SlotEditOrigin::User);
-                    if (link.error.success() || link.error.partially_applied) {
-                        helix::ui::offer_edit_follow_up(slot_index, link.original, link.linked);
-                    }
-                    if (!link.error.success()) {
-                        helix::ui::notify_ams_error(link.error);
-                        return;
-                    }
-                    done(lane_tags::SpoolRef{"spoolman", std::to_string(id)});
+                    link_spool(slot_index, *spool, {"spoolman", std::to_string(id)}, done);
                 });
             },
             [id](const MoonrakerError& err) {
@@ -119,21 +150,17 @@ void apply_scan(IMoonrakerAPI* api, int slot_index, const Scan& scan,
             });
         return;
     }
-    const SlotInfo before = backend->get_slot_info(slot_index);
-    SlotInfo after = ams::place_tagged_spool(before, tag_reading_from(scan));
-    // A tag that names no spool is a different spool in the slot: the old link goes.
-    if (before.spoolman_id > 0) {
-        after.unlink_as_different_filament(before);
-    }
-    const AmsError err = ams.commit_slot_edit(slot_index, before, after, SlotEditOrigin::User);
-    if (err.success() || err.partially_applied) {
-        helix::ui::offer_edit_follow_up(slot_index, before, after);
-    }
-    if (!err.success()) {
-        helix::ui::notify_ams_error(err);
+    if (const auto id = spool_registry::local_id(scan.spool_ref); id && links_registry_spools()) {
+        read_registry_spool(*id, [slot_index, scan, done](const std::optional<SpoolInfo>& spool) {
+            if (spool) {
+                link_spool(slot_index, *spool, *scan.spool_ref, done);
+            } else {
+                apply_tag(slot_index, scan, done);
+            }
+        });
         return;
     }
-    done(std::nullopt);
+    apply_tag(slot_index, scan, done);
 }
 
 } // namespace
@@ -199,6 +226,13 @@ SubjectLifetime subjects_lifetime() {
 void attach_printer(IMoonrakerAPI& api) {
     detach_printer();
     IMoonrakerAPI* a = &api;
+    const auto request = [](Call call, nlohmann::json params,
+                            std::function<void(const nlohmann::json&)> ok,
+                            std::function<void(const std::string&)> fail) {
+        controller().request(call, std::move(params), std::move(ok), std::move(fail));
+    };
+    attach_registry_source(request);
+    attach_local_spool_links(request);
     controller().attach(
         [a](const std::string& method, const nlohmann::json& params,
             std::function<void(const nlohmann::json&)> ok,
@@ -221,21 +255,23 @@ void attach_printer(IMoonrakerAPI& api) {
         [a](int slot_index, const Scan& scan,
             std::function<void(std::optional<lane_tags::SpoolRef>)> done) {
             apply_scan(a, slot_index, scan, std::move(done));
-        });
-    attach_registry_source([](Call call, nlohmann::json params,
-                              std::function<void(const nlohmann::json&)> ok,
-                              std::function<void(const std::string&)> fail) {
-        controller().request(call, std::move(params), std::move(ok), std::move(fail));
-    });
+        },
+        links_registry_spools() ? registry_lane_name : SpoolTagController::LaneNamer());
     resolve_fallback_sender_role(s_session.token(), [](FallbackSenderRole role) {
         controller().set_may_lease(role == FallbackSenderRole::Sender);
     });
-    s_tick_timer.reset(lv_timer_create([](lv_timer_t*) { controller().tick(); }, kTickMs, nullptr));
+    s_tick_timer.reset(lv_timer_create(
+        [](lv_timer_t*) {
+            controller().tick();
+            tick_local_spool_links();
+        },
+        kTickMs, nullptr));
 }
 
 void detach_printer() {
     s_tick_timer.reset();
     controller().detach();
+    detach_local_spool_links();
     detach_registry_source();
     s_session.invalidate();
 }

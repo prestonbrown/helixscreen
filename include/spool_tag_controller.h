@@ -40,13 +40,18 @@ class SpoolTagController {
     using Applier =
         std::function<void(int slot_index, const Scan& scan,
                            std::function<void(std::optional<lane_tags::SpoolRef>)> done)>;
+    /// The name the source's spool registry knows backend slot @p slot_index by.
+    using LaneNamer = std::function<std::string(int slot_index)>;
     /// Seconds on a monotonic clock.
     using Clock = std::function<double()>;
 
     explicit SpoolTagController(Clock clock);
 
-    /// A printer's session starts.
-    void attach(Rpc rpc, Applier apply);
+    /// A printer's session starts. With @p registry_lane this screen can link a lane to a
+    /// spool of the source's own registry: while that registry is active, a pick for a tag
+    /// with no spool makes one first, and the applier gets the scan with its spool's ref.
+    /// Without it such refs are ignored.
+    void attach(Rpc rpc, Applier apply, LaneNamer registry_lane = nullptr);
     /// Whether this instance draws the picker unprompted (the Sender role); off until told.
     void set_may_lease(bool may_lease);
     /// The session ends: the lease is given back, and nothing is sent after.
@@ -109,6 +114,12 @@ class SpoolTagController {
 
   private:
     bool wants_lease() const;
+    /// This screen puts the source's own registry spools on lanes now.
+    bool links_registry_spools() const;
+    /// Put @p scan, its registry spool settled, where the pick goes.
+    void place(int slot_index, const std::string& lane, Scan scan);
+    /// The applier's answer for @p slot_index: the lane holds @p scan, linked to @p spool.
+    void placed(int slot_index, Scan scan, const std::optional<lane_tags::SpoolRef>& spool);
     void take_armed_scan();
     void sync_lease();
     void send_lease(int seconds);
@@ -120,6 +131,7 @@ class SpoolTagController {
     Clock clock_;
     Rpc rpc_;
     Applier apply_;
+    LaneNamer registry_lane_;
     ScanState state_;
     bool attached_ = false;
     bool may_lease_ = false;

@@ -1,0 +1,641 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Lanes linked to spools of the printer's own registry, against the contract's producer
+// (LanetagMockProducer, which the contract vectors pin): the record a lane shows, what the
+// owner hears, what a full list and a failed read prove, and the link coming back on a
+// backend whose firmware cannot hold it.
+
+#include "../lvgl_test_fixture.h"
+#include "../test_helpers/afc_test_access.h"
+#include "../test_helpers/gcode_recording_api.h"
+#include "../test_helpers/toolchanger_test_access.h"
+#include "ams_backend_afc.h"
+#include "ams_backend_toolchanger.h"
+#include "ams_state.h"
+#include "app_globals.h"
+#include "core/update_queue.h"
+#include "lane_source_store.h"
+#include "local_spool_links.h"
+#include "mock/lanetag_mock_producer.h"
+#include "moonraker_client_mock.h"
+#include "printer_capabilities_state.h"
+#include "printer_state.h"
+#include "spool_source_registry.h"
+#include "spool_tag_controller.h"
+#include "spool_tag_service.h"
+#include "test_helpers/registered_backend.h"
+#include "test_helpers/scoped_env.h"
+
+#include <functional>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
+
+using helix::LocalSpoolLinks;
+using helix::RegistrySpoolSource;
+using helix::SlotEditOrigin;
+using helix::SlotInfo;
+using nlohmann::json;
+namespace st = helix::spool_tags;
+
+namespace {
+
+constexpr int kRed = 371;
+constexpr int kBlue = 372;
+
+json spool(int id, const char* material, const char* color, double used) {
+    return {{"id", std::to_string(id)},
+            {"archived", false},
+            {"initial_weight", 1000.0},
+            {"used_weight", used},
+            {"spool_weight", nullptr},
+            {"tags", json::array()},
+            {"filament",
+             {{"name", std::string("Spool ") + material},
+              {"material", material},
+              {"color_hex", color},
+              {"weight", 1000.0},
+              {"density", 1.24},
+              {"diameter", 1.75},
+              {"vendor", {{"name", "Polymaker"}, {"empty_spool_weight", nullptr}}}}}};
+}
+
+json registry(json lanes = json::object()) {
+    json db = {
+        {"meta",
+         {{"format", "1.0"}, {"owner", "lanetag-klipper"}, {"next_id", 400}, {"revision", 7}}},
+        {"lanes", std::move(lanes)}};
+    db["spool_371"] = spool(kRed, "PLA", "E63A2E", 100.0);
+    db["spool_372"] = spool(kBlue, "PETG", "2E7BE6", 400.0);
+    return db;
+}
+
+/// A mock client that keeps every JSON-RPC request sent through it.
+class RecordingClient : public MoonrakerClientMock {
+  public:
+    using MoonrakerClientMock::MoonrakerClientMock;
+    using MoonrakerClientMock::send_jsonrpc;
+    std::vector<json> sent;
+
+    int send_jsonrpc(const std::string& method, const json& params) override {
+        sent.push_back({{"method", method}, {"params", params}});
+        return MoonrakerClientMock::send_jsonrpc(method, params);
+    }
+    helix::RequestId send_jsonrpc(
+        const std::string& method, const json& params, helix::SharedCallback<void(const json&)> ok,
+        helix::SharedCallback<void(const MoonrakerError&)> fail, uint32_t timeout_ms = 0,
+        bool silent = false,
+        std::optional<helix::rpc_error_policy::CallerIntent> intent = std::nullopt) override {
+        sent.push_back({{"method", method}, {"params", params}});
+        return MoonrakerClientMock::send_jsonrpc(method, params, std::move(ok), std::move(fail),
+                                                 timeout_ms, silent, intent);
+    }
+};
+
+void settle() {
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+}
+
+/// A tool changer of three tools: its lane records are all the identity it has.
+class Changer : public helix::AmsBackendToolChanger {
+  public:
+    explicit Changer(helix::IMoonrakerAPI* api) : helix::AmsBackendToolChanger(api, nullptr) {
+        set_discovered_tools({"T0", "T1", "T2"});
+        running_ = true;
+    }
+    void begin() {
+        helix::ToolChangerTestAccess::call_on_started(*this);
+        settle();
+    }
+    void reread() {
+        helix::ToolChangerTestAccess::refresh_lane_records(*this);
+        settle();
+    }
+};
+
+/// AFC with two lanes, whose own store has no field for a registry spool.
+class Afc : public helix::AmsBackendAfc {
+  public:
+    explicit Afc(helix::IMoonrakerAPI* api) : helix::AmsBackendAfc(api, nullptr) {
+        helix::AfcTestAccess::initialize_slots(*this, std::vector<std::string>{"lane1", "lane2"});
+        running_ = true;
+    }
+    void begin() {
+        on_started();
+        settle();
+    }
+};
+
+template <typename BackendT> struct Rig : LVGLTestFixture {
+    RecordingClient client{MoonrakerClientMock::PrinterType::VORON_24};
+    helix::test::GcodeRecordingApi api{client, get_printer_state()};
+    std::unique_ptr<helix::test::RegisteredBackend<BackendT>> backend;
+    helix::mock::LanetagMockProducer producer;
+    st::ScanState state;
+    bool active = true;
+    /// Endpoints that fail while named here.
+    std::string failing;
+    std::vector<json> calls;
+    std::shared_ptr<RegistrySpoolSource> source;
+    std::unique_ptr<LocalSpoolLinks> links;
+
+    Rig() {
+        auto& ams = helix::AmsState::instance();
+        ams.clear_backends();
+        ams.deinit_subjects();
+        get_printer_state().init_subjects(false);
+        ams.init_subjects(false);
+        ams.set_moonraker_api(&api);
+        producer.seed({{"registry", "active"}, {"contract", "1.1"}});
+        producer.seed_registry(registry());
+    }
+    ~Rig() override {
+        links.reset();
+        source.reset();
+        settle();
+        helix::AmsState::instance().set_moonraker_api(nullptr);
+        backend.reset();
+        helix::AmsState::instance().deinit_subjects();
+    }
+
+    RegistrySpoolSource::Send send() {
+        return [this](st::Call call, json params, RegistrySpoolSource::Reply ok,
+                      std::function<void(const std::string&)> fail) {
+            st::apply(state, json{{"lanetag_klipper", producer.status()}});
+            const std::string method = st::method(state, call);
+            const std::string endpoint = method.substr(method.rfind('.') + 1);
+            calls.push_back({{"call", endpoint}, {"params", params}});
+            if (endpoint == failing) {
+                fail("refused");
+                return;
+            }
+            const auto reply = producer.call(endpoint, params);
+            if (reply.ok) {
+                ok(reply.result);
+            } else {
+                fail(reply.error);
+            }
+        };
+    }
+    /// The printer connects: the backend reads its records, then the registry is read.
+    void connect() {
+        if (!backend) {
+            backend = std::make_unique<helix::test::RegisteredBackend<BackendT>>(&api);
+            (*backend)->begin();
+        }
+        attach();
+    }
+    void attach() {
+        source = std::make_shared<RegistrySpoolSource>(send());
+        links = std::make_unique<LocalSpoolLinks>(send(), source, [this] { return active; });
+        publish();
+    }
+    /// What the tag source's next status brings.
+    void publish() {
+        st::apply(state, json{{"lanetag_klipper", producer.status()}});
+        source->revision_changed(state.registry_revision);
+        settle();
+    }
+    void owner(const std::string& endpoint, const json& params) {
+        const auto reply = producer.call(endpoint, params);
+        INFO(reply.error);
+        REQUIRE(reply.ok);
+        publish();
+    }
+    [[nodiscard]] SlotInfo slot(int i) const {
+        return (*backend)->get_slot_info(i);
+    }
+    /// A person links slot @p i to registry spool @p id.
+    void pick(int i, int id, SlotEditOrigin origin = SlotEditOrigin::User) {
+        const auto* held = source->held().find(id);
+        REQUIRE(held != nullptr);
+        REQUIRE(
+            helix::AmsState::instance().link_spool_to_slot(i, held->info, origin).error.success());
+        settle();
+    }
+    /// The lane/id pairs told to the owner, in order.
+    [[nodiscard]] std::vector<json> told() const {
+        std::vector<json> out;
+        for (const auto& c : calls) {
+            if (c["call"] == "spool_lane") {
+                out.push_back(c["params"]);
+            }
+        }
+        return out;
+    }
+};
+
+using ChangerRig = Rig<Changer>;
+using AfcRig = Rig<Afc>;
+
+SpoolInfo spoolman_spool(int id) {
+    SpoolInfo s;
+    s.id = id;
+    s.vendor = "Prusament";
+    s.material = "ASA";
+    s.color_hex = "112233";
+    s.remaining_weight_g = 500.0;
+    s.initial_weight_g = 1000.0;
+    return s;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(ChangerRig, "a lane linked to a registry spool shows and records it, and says so",
+                 "[spool_tags][local_spools][lane]") {
+    connect();
+    pick(1, kRed);
+
+    CHECK(slot(1).local_spool_id == kRed);
+    CHECK(slot(1).spoolman_id == 0);
+    CHECK(slot(1).material == "PLA");
+    CHECK(slot(1).brand == "Polymaker");
+    CHECK(slot(1).remaining_weight_g == Catch::Approx(900.0f));
+    CHECK(told() == std::vector<json>{{{"lane", "T1"}, {"id", "371"}}});
+
+    const json stored = client.mock_db_get("lane_data", "T1");
+    CHECK(stored["spool"] == json{{"tracker", "local"}, {"id", "371"}});
+    CHECK(stored["spool_id"].is_null());
+
+    // Read back from Moonraker, the link is the same.
+    (*backend)->reread();
+    CHECK(slot(1).local_spool_id == kRed);
+
+    SECTION("so does the machine taking the spool out itself") {
+        static_cast<helix::AmsBackend&>(**backend).lane_emptied(1, /*keep_identity=*/false);
+        helix::AmsState::instance().sync_from_backend();
+        settle();
+        CHECK(slot(1).local_spool_id == 0);
+        CHECK(told().back() == json{{"lane", "T1"}, {"id", nullptr}});
+    }
+    SECTION("a person unlinking it tells the owner the lane holds none") {
+        const SlotInfo before = slot(1);
+        SlotInfo after = before;
+        after.clear_spoolman_link();
+        REQUIRE(helix::AmsState::instance()
+                    .commit_slot_edit(1, before, after, SlotEditOrigin::User)
+                    .success());
+        settle();
+        CHECK(slot(1).local_spool_id == 0);
+        CHECK(told().back() == json{{"lane", "T1"}, {"id", nullptr}});
+        CHECK_FALSE(client.mock_db_get("lane_data", "T1").contains("spool"));
+    }
+}
+
+TEST_CASE_METHOD(ChangerRig, "a lane holds a registry spool or a Spoolman one, never both",
+                 "[spool_tags][local_spools][lane]") {
+    connect();
+    auto& ams = helix::AmsState::instance();
+    pick(0, kRed);
+    REQUIRE(ams.link_spool_to_slot(0, spoolman_spool(12), SlotEditOrigin::User).error.success());
+    settle();
+    CHECK(slot(0).spoolman_id == 12);
+    CHECK(slot(0).local_spool_id == 0);
+    CHECK(client.mock_db_get("lane_data", "T0")["spool_id"] == 12);
+    CHECK_FALSE(client.mock_db_get("lane_data", "T0").contains("spool"));
+
+    pick(0, kBlue);
+    CHECK(slot(0).spoolman_id == 0);
+    CHECK(slot(0).local_spool_id == kBlue);
+    CHECK(client.mock_db_get("lane_data", "T0")["spool_id"].is_null());
+}
+
+TEST_CASE_METHOD(ChangerRig, "a spool moved to a second lane leaves the first",
+                 "[spool_tags][local_spools][lane]") {
+    connect();
+    pick(0, kRed);
+    pick(2, kRed);
+    CHECK(slot(0).local_spool_id == 0);
+    CHECK(slot(2).local_spool_id == kRed);
+    // The owner takes it out of the old lane itself.
+    CHECK(told() ==
+          std::vector<json>{{{"lane", "T0"}, {"id", "371"}}, {{"lane", "T2"}, {"id", "371"}}});
+    CHECK(producer.registry()["lanes"] == json{{"T2", "371"}});
+
+    SECTION("and into the external spool") {
+        SlotInfo bypass;
+        apply_spool_to_slot(bypass, source->held().find(kRed)->info);
+        helix::AmsState::instance().commit_external_spool_edit(bypass, SlotEditOrigin::User);
+        settle();
+        CHECK(slot(2).local_spool_id == 0);
+        CHECK(told().back() == json{{"lane", "bypass"}, {"id", "371"}});
+    }
+}
+
+TEST_CASE_METHOD(ChangerRig, "a registry weight reaches the lane, and a lane's the registry",
+                 "[spool_tags][local_spools][lane]") {
+    connect();
+    pick(1, kRed);
+    owner("spool_set", {{"id", "371"}, {"set", {{"remaining_weight", 640.0}}}});
+    CHECK(slot(1).remaining_weight_g == Catch::Approx(640.0f));
+    // What came from the registry is not sent back to it.
+    const auto sent = calls.size();
+    settle();
+    CHECK(calls.size() == sent);
+
+    const SlotInfo before = slot(1);
+    SlotInfo after = before;
+    after.remaining_weight_g = 300.0f;
+    REQUIRE(helix::AmsState::instance()
+                .commit_slot_edit(1, before, after, SlotEditOrigin::User)
+                .success());
+    settle();
+    CHECK(source->held().find(kRed)->info.remaining_weight_g == Catch::Approx(300.0));
+    CHECK(slot(1).remaining_weight_g == Catch::Approx(300.0f));
+    CHECK(told().size() == 1);
+}
+
+TEST_CASE_METHOD(ChangerRig, "only a full list without the spool drops a lane's link",
+                 "[spool_tags][local_spools][lane]") {
+    connect();
+    pick(1, kRed);
+
+    SECTION("the registry no longer active") {
+        active = false;
+        producer.call("spool_delete", {{"id", "371"}});
+        publish();
+        CHECK(slot(1).local_spool_id == kRed);
+        // Active again, the list shows the spool gone.
+        active = true;
+        links->tick();
+        settle();
+        CHECK(slot(1).local_spool_id == 0);
+    }
+    SECTION("a read that fails") {
+        failing = "spools";
+        producer.call("spool_delete", {{"id", "371"}});
+        publish();
+        CHECK(slot(1).local_spool_id == kRed);
+    }
+    SECTION("a list with no spools in it at all") {
+        links.reset();
+        json empty = registry();
+        empty.erase("spool_371");
+        empty.erase("spool_372");
+        producer.seed_registry(empty);
+        attach();
+        REQUIRE(source->held().since().has_value());
+        CHECK(slot(1).local_spool_id == kRed);
+    }
+    SECTION("deleted") {
+        owner("spool_delete", {{"id", "371"}});
+        CHECK(slot(1).local_spool_id == 0);
+        CHECK(slot(1).material == "PLA");
+        CHECK(slot(1).brand == "Polymaker");
+        CHECK(told().size() == 1);
+    }
+    SECTION("archived") {
+        owner("spool_archive", {{"id", "371"}, {"archived", true}});
+        CHECK(slot(1).local_spool_id == 0);
+        CHECK(slot(1).material == "PLA");
+    }
+}
+
+TEST_CASE_METHOD(ChangerRig, "a refused spool_lane keeps the lane and goes again on a change",
+                 "[spool_tags][local_spools][lane]") {
+    connect();
+    failing = "spool_lane";
+    pick(1, kRed);
+    CHECK(slot(1).local_spool_id == kRed);
+    REQUIRE(told().size() == 1);
+    links->tick();
+    settle();
+    CHECK(told().size() == 1);
+
+    failing.clear();
+    SECTION("the lane still holds it") {
+        owner("spool_set", {{"id", "372"}, {"set", {{"remaining_weight", 10.0}}}});
+        CHECK(told().size() == 2);
+        CHECK(producer.registry()["lanes"] == json{{"T1", "371"}});
+    }
+    SECTION("another writer has emptied the lane since") {
+        client.mock_db_set("lane_data", "T1", nullptr);
+        (*backend)->reread();
+        REQUIRE(slot(1).local_spool_id == 0);
+        owner("spool_set", {{"id", "372"}, {"set", {{"remaining_weight", 10.0}}}});
+        CHECK(told().size() == 1);
+    }
+}
+
+TEST_CASE_METHOD(ChangerRig, "an answer after the printer is switched changes nothing",
+                 "[spool_tags][local_spools]") {
+    connect();
+    std::function<void(const json&)> late;
+    auto slow = std::make_shared<RegistrySpoolSource>(
+        [&late](st::Call, json, RegistrySpoolSource::Reply ok,
+                std::function<void(const std::string&)>) { late = std::move(ok); });
+    links.reset();
+    links = std::make_unique<LocalSpoolLinks>(
+        [&late](st::Call, json, RegistrySpoolSource::Reply ok,
+                std::function<void(const std::string&)>) { late = std::move(ok); },
+        slow, [] { return true; });
+    bool answered = false;
+    links->read_spool(kRed, [&answered](std::optional<SpoolInfo>) { answered = true; });
+    REQUIRE(late);
+    links.reset();
+    late({{"spool", spool(kRed, "PLA", "E63A2E", 0.0)}});
+    CHECK_FALSE(answered);
+}
+
+TEST_CASE_METHOD(ChangerRig, "a spool is read fresh and only a usable record is linked",
+                 "[spool_tags][local_spools]") {
+    connect();
+    std::optional<std::optional<SpoolInfo>> got;
+    const auto read = [&](int id) {
+        got.reset();
+        links->read_spool(id, [&got](std::optional<SpoolInfo> s) { got = std::move(s); });
+        REQUIRE(got);
+    };
+    read(kRed);
+    REQUIRE(*got);
+    CHECK((*got)->remaining_weight_g == Catch::Approx(900.0));
+    failing = "spool";
+    read(kRed); // the held copy
+    CHECK(got->has_value());
+    read(399);
+    CHECK_FALSE(got->has_value());
+    failing.clear();
+    owner("spool_archive", {{"id", "371"}, {"archived", true}});
+    read(kRed);
+    CHECK_FALSE(got->has_value());
+}
+
+TEST_CASE_METHOD(AfcRig, "a registry spool's id reaches neither Spoolman nor AFC",
+                 "[spool_tags][local_spools][afc]") {
+    get_printer_state().capabilities_state().set_spoolman_available(true);
+    settle();
+    connect();
+    client.sent.clear();
+    api.sent.clear();
+    pick(0, kRed);
+    const SlotInfo before = slot(0);
+    REQUIRE(before.local_spool_id == kRed);
+    SlotInfo after = before;
+    after.remaining_weight_g = 222.0f;
+    REQUIRE(helix::AmsState::instance()
+                .commit_slot_edit(0, before, after, SlotEditOrigin::User)
+                .success());
+    settle();
+    SlotInfo bypass;
+    apply_spool_to_slot(bypass, source->held().find(kBlue)->info);
+    helix::AmsState::instance().commit_external_spool_edit(bypass, SlotEditOrigin::User);
+    settle();
+
+    // AFC was told of the filament, so the commands were not simply skipped.
+    CHECK_FALSE(api.sent.empty());
+    std::string leaked;
+    for (const std::string& g : api.sent) {
+        if (g.find("SPOOL_ID=3") != std::string::npos) {
+            leaked += g + "\n";
+        }
+    }
+    for (const json& c : client.sent) {
+        const std::string method = c["method"];
+        const std::string text = c.dump();
+        const bool names =
+            text.find("371") != std::string::npos || text.find("372") != std::string::npos;
+        if (names && method.find("spoolman") != std::string::npos) {
+            leaked += text + "\n";
+        }
+    }
+    CHECK(leaked == "");
+    CHECK(slot(0).spoolman_id == 0);
+    CHECK(client.mock_db_get("lane_data", "lane1").is_null());
+    get_printer_state().capabilities_state().set_spoolman_available(false);
+    settle();
+}
+
+TEST_CASE_METHOD(AfcRig, "an AFC lane takes its registry link back from the owner's lane map",
+                 "[spool_tags][local_spools][afc]") {
+    producer.seed_registry(registry({{"lane2", "371"}}));
+    connect();
+    CHECK(slot(0).local_spool_id == 0);
+    CHECK(slot(1).local_spool_id == kRed);
+    CHECK(slot(1).brand == "Polymaker");
+    CHECK(slot(1).remaining_weight_g == Catch::Approx(900.0f));
+    // The registry said it; it is not told back.
+    CHECK(told().empty());
+
+    SECTION("the owner moves it") {
+        owner("spool_lane", {{"lane", "lane1"}, {"id", "371"}});
+        CHECK(slot(0).local_spool_id == kRed);
+        CHECK(slot(1).local_spool_id == 0);
+    }
+    SECTION("the owner takes it out") {
+        owner("spool_lane", {{"lane", "lane2"}, {"id", nullptr}});
+        CHECK(slot(1).local_spool_id == 0);
+        CHECK(told().empty());
+    }
+    SECTION("a person's own pick is not undone by a map read before the owner heard") {
+        failing = "spool_lane";
+        pick(1, kBlue);
+        owner("spool_set", {{"id", "371"}, {"set", {{"remaining_weight", 10.0}}}});
+        CHECK(slot(1).local_spool_id == kBlue);
+        // Nor by a map that moved meanwhile.
+        pick(0, kBlue);
+        owner("spool_lane", {{"lane", "lane1"}, {"id", "371"}});
+        CHECK(slot(0).local_spool_id == kBlue);
+    }
+    CHECK(source->held().since().has_value());
+}
+
+TEST_CASE_METHOD(AfcRig, "an AFC lane linked to a Spoolman spool keeps it over the lane map",
+                 "[spool_tags][local_spools][afc]") {
+    producer.seed_registry(registry({{"lane1", "371"}}));
+    backend = std::make_unique<helix::test::RegisteredBackend<Afc>>(&api);
+    (*backend)->begin();
+    helix::ams::Observation firmware(helix::ams::ObservationSource::Firmware);
+    firmware.spoolman_id = 12;
+    helix::ams::ingest(backend->lane(0), firmware);
+    (*backend)->repaint_slot_from_lane(0);
+    REQUIRE(slot(0).spoolman_id == 12);
+    api.sent.clear();
+    attach();
+    // Nothing is asked of AFC that its own link would only undo.
+    CHECK(api.sent.empty());
+    CHECK(slot(0).spoolman_id == 12);
+    CHECK(slot(0).local_spool_id == 0);
+}
+
+namespace {
+
+/// The app's own tag session on the mock printer serving a registry.
+struct SessionRig : LVGLTestFixture {
+    helix::ScopedEnv registry{"HELIX_MOCK_LANETAG", "registry"};
+    helix::ScopedEnv spoolman{"HELIX_MOCK_SPOOLMAN", nullptr};
+    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
+    MoonrakerAPIMock api{client, get_printer_state()};
+    std::unique_ptr<helix::test::RegisteredBackend<Changer>> backend;
+
+    SessionRig() {
+        auto& ams = helix::AmsState::instance();
+        ams.clear_backends();
+        ams.deinit_subjects();
+        get_printer_state().init_subjects(false);
+        ams.init_subjects(false);
+        ams.set_moonraker_api(&api);
+        get_printer_state().capabilities_state().set_spoolman_available(false);
+        st::init_subjects();
+        backend = std::make_unique<helix::test::RegisteredBackend<Changer>>(&api);
+        (*backend)->begin();
+        st::attach_printer(api);
+        frames();
+    }
+    ~SessionRig() override {
+        st::detach_printer();
+        settle();
+        helix::AmsState::instance().set_moonraker_api(nullptr);
+        backend.reset();
+        helix::AmsState::instance().deinit_subjects();
+    }
+
+    /// The printer's status, until nothing it starts is left to answer.
+    void frames() {
+        for (int i = 0; i < 4; ++i) {
+            json status;
+            client.send_jsonrpc("printer.objects.query",
+                                {{"objects", {{"lanetag_klipper", nullptr}}}},
+                                [&status](const json& r) { status = r["result"]["status"]; });
+            st::controller().update_from_status(status);
+            settle();
+        }
+    }
+    void scan_onto(int slot, const std::string& uid) {
+        client.gcode_script("NFC_TEST_SCAN UID=" + uid + " MATERIAL=PETG COLOR=1E88E5");
+        frames();
+        REQUIRE(st::controller().pick(slot, "T" + std::to_string(slot)));
+        frames();
+    }
+    [[nodiscard]] SlotInfo slot(int i) const {
+        return (*backend)->get_slot_info(i);
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(SessionRig, "a scanned tag's spool is remembered, weight and all",
+                 "[spool_tags][local_spools]") {
+    REQUIRE(helix::registry_spool_source()->held().since().has_value());
+    scan_onto(0, "04AABBCCDDEEFF");
+    const int id = slot(0).local_spool_id;
+    REQUIRE(id > 0);
+    CHECK(slot(0).material == "PETG");
+    CHECK(slot(0).remaining_weight_g == Catch::Approx(1000.0f));
+
+    const SlotInfo before = slot(0);
+    SlotInfo after = before;
+    after.remaining_weight_g = 412.0f;
+    REQUIRE(helix::AmsState::instance()
+                .commit_slot_edit(0, before, after, SlotEditOrigin::User)
+                .success());
+    frames();
+
+    // The tag still says a full spool; the registry knows better.
+    scan_onto(2, "04AABBCCDDEEFF");
+    CHECK(slot(2).local_spool_id == id);
+    CHECK(slot(2).remaining_weight_g == Catch::Approx(412.0f));
+    CHECK(slot(0).local_spool_id == 0);
+}

@@ -3,6 +3,7 @@
 
 #include "json_utils.h"
 #include "lane_status_parse.h"
+#include "local_spool_ref.h"
 #include "material_temp_limits.h"
 #include "printer_discovery.h"
 #include "utf8_validation.h"
@@ -468,6 +469,10 @@ nlohmann::json export_params(const std::vector<std::string>& ids) {
     return params;
 }
 
+std::optional<lane_tags::SpoolRef> reply_spool_ref(const nlohmann::json& reply) {
+    return read_spool_ref(json_util::find_member(reply, "spool_ref"));
+}
+
 PickPlan plan_pick(const ScanState& state, const std::string& lane) {
     if (lane.empty() || !state.choices) {
         return {};
@@ -515,7 +520,11 @@ std::optional<ams::TagReading> assigned_tag_reading(const SlotInfo& slot,
     if (!scan || slot.status == SlotStatus::EMPTY) {
         return std::nullopt;
     }
-    if (slot.spoolman_id != scan->spoolman_id.value_or(0)) {
+    const LinkedSpool scanned =
+        scan->spoolman_id
+            ? LinkedSpool::spoolman(*scan->spoolman_id)
+            : LinkedSpool::local(spool_registry::local_id(scan->spool_ref).value_or(0));
+    if (spool_link_of(slot) != scanned) {
         return std::nullopt;
     }
     return tag_reading_from(*scan);

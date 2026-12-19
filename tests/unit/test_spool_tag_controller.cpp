@@ -36,33 +36,56 @@ struct Rig {
     std::optional<std::optional<helix::lane_tags::SpoolRef>> apply_result{std::nullopt};
     std::function<void(std::optional<helix::lane_tags::SpoolRef>)> held_done;
 
-    explicit Rig(bool sender = true) {
-        attach(sender);
+    /// The refs the scans handed to the applier carried, "" for none.
+    std::vector<std::string> applied_refs;
+    /// Answers held back until release() while set.
+    bool hold = false;
+    std::vector<std::function<void()>> held;
+
+    explicit Rig(bool sender = true, st::SpoolTagController::LaneNamer registry_lane = nullptr) {
+        attach(sender, std::move(registry_lane));
     }
 
-    void attach(bool sender) {
+    void release() {
+        auto answers = std::move(held);
+        held.clear();
+        for (auto& a : answers) {
+            a();
+        }
+    }
+
+    void attach(bool sender, st::SpoolTagController::LaneNamer registry_lane = nullptr) {
         controller.attach(
             [this](const std::string& method, const json& params,
                    std::function<void(const json&)> ok,
                    std::function<void(const std::string&)> fail) {
                 calls.push_back({{"method", method}, {"params", params}});
                 const auto reply = producer.call(method.substr(method.rfind('.') + 1), params);
-                if (reply.ok) {
-                    ok(reply.result);
+                const auto answer = [this, reply, ok, fail] {
+                    if (reply.ok) {
+                        ok(reply.result);
+                    } else {
+                        fail(reply.error);
+                    }
+                    push();
+                };
+                if (hold) {
+                    held.push_back(answer);
                 } else {
-                    fail(reply.error);
+                    answer();
                 }
-                push();
             },
-            [this](int slot, const st::Scan&,
+            [this](int slot, const st::Scan& scan,
                    std::function<void(std::optional<helix::lane_tags::SpoolRef>)> done) {
                 applied_slots.push_back(slot);
+                applied_refs.push_back(scan.spool_ref ? scan.spool_ref->id : "");
                 if (apply_result) {
                     done(*apply_result);
                 } else {
                     held_done = std::move(done);
                 }
-            });
+            },
+            std::move(registry_lane));
         controller.set_may_lease(sender);
     }
 
@@ -249,6 +272,116 @@ TEST_CASE("Spool tags: a scan reads as the tag reading a slot resets to", "[spoo
     CHECK(st::tag_reading_from(bare).empty());
 }
 
+namespace {
+
+/// A screen that links registry spools, with the registry active and empty, and a new tag
+/// waiting.
+struct RegistryRig : Rig {
+    RegistryRig() : Rig(true, [](int slot) { return "T" + std::to_string(slot); }) {
+        producer.seed({{"registry", "active"}, {"contract", "1.1"}});
+        producer.seed_registry(
+            {{"meta",
+              {{"format", "1.0"}, {"owner", "lanetag-klipper"}, {"next_id", 1}, {"revision", 0}}},
+             {"lanes", json::object()}});
+        push();
+        scan_tag();
+    }
+    void scan_tag() {
+        producer.scan(tag());
+        push();
+        REQUIRE(controller.draws_picker());
+    }
+    std::vector<std::string> endpoints() const {
+        std::vector<std::string> out;
+        for (const auto& c : calls) {
+            const std::string m = c["method"];
+            const std::string e = m.substr(m.rfind('.') + 1);
+            if (e != "screen") {
+                out.push_back(e);
+            }
+        }
+        return out;
+    }
+};
+
+using Endpoints = std::vector<std::string>;
+const helix::lane_tags::SpoolRef kFirstSpool{"local", "1"};
+
+} // namespace
+
+TEST_CASE("Spool tag controller: a pick for a new tag makes its registry spool first",
+          "[spool_tags][local_spools]") {
+    RegistryRig rig;
+    rig.apply_result = std::optional<helix::lane_tags::SpoolRef>(kFirstSpool);
+
+    SECTION("applied here, under the lane's registry name") {
+        CHECK(rig.controller.pick(5, ""));
+        CHECK(rig.endpoints() == Endpoints{"create_spool", "consumed"});
+        CHECK(rig.applied_refs == std::vector<std::string>{"1"});
+        CHECK(rig.calls.back()["params"] == json{{"lane", "T5"},
+                                                 {"uid", "04A1B2C3D4E5F6"},
+                                                 {"spool", {{"tracker", "local"}, {"id", "1"}}}});
+        CHECK(rig.producer.registry()["lanes"] == json{{"T5", "1"}});
+        REQUIRE(rig.controller.assigned_scan(5));
+        CHECK(rig.controller.assigned_scan(5)->spool_ref == kFirstSpool);
+
+        // The same tag again is the spool already known: none is made.
+        rig.calls.clear();
+        rig.scan_tag();
+        CHECK(rig.controller.pick(3, "T3"));
+        CHECK(rig.endpoints() == Endpoints{"consumed"});
+        CHECK(rig.applied_refs.back() == "1");
+    }
+    SECTION("assigned by the source, by the ref its reply names") {
+        CHECK(rig.controller.pick(1, "lane2"));
+        CHECK(rig.endpoints() == Endpoints{"create_spool", "assign"});
+        CHECK(rig.applied_refs == std::vector<std::string>{"1"});
+        REQUIRE(rig.controller.assigned_scan(1));
+        CHECK(rig.controller.assigned_scan(1)->spool_ref == kFirstSpool);
+    }
+    SECTION("another screen made it first: the source's reply names it") {
+        REQUIRE(rig.producer.call("create_spool", json::object()).ok);
+        CHECK(rig.controller.pick(1, "lane2"));
+        CHECK(rig.endpoints() == Endpoints{"create_spool", "assign"});
+        CHECK(rig.applied_refs == std::vector<std::string>{"1"});
+    }
+    SECTION("the printer switched before the spool was made") {
+        rig.hold = true;
+        CHECK(rig.controller.pick(5, "T5"));
+        rig.controller.detach();
+        rig.release();
+        CHECK(rig.applied_slots.empty());
+        CHECK(rig.endpoints() == Endpoints{"create_spool"});
+    }
+}
+
+TEST_CASE("Spool tag controller: with no registry spool made the tag alone goes on the lane",
+          "[spool_tags][local_spools]") {
+    RegistryRig rig;
+    rig.apply_result.emplace(std::nullopt);
+    SECTION("the registry refuses") {
+        json full = {
+            {"meta",
+             {{"format", "1.0"}, {"owner", "lanetag-klipper"}, {"next_id", 300}, {"revision", 1}}},
+            {"lanes", json::object()}};
+        for (int i = 1; i <= helix::mock::LanetagMockProducer::kMaxActiveSpools; ++i) {
+            full["spool_" + std::to_string(i)] = {
+                {"id", std::to_string(i)}, {"archived", false}, {"tags", json::array()}};
+        }
+        rig.producer.seed_registry(full);
+        CHECK(rig.controller.pick(5, "T5"));
+        CHECK(rig.endpoints() == Endpoints{"create_spool", "consumed"});
+    }
+    SECTION("the registry is not active") {
+        rig.producer.set_registry_mode(helix::mock::LanetagMockProducer::RegistryMode::Unavailable);
+        rig.push();
+        CHECK(rig.controller.pick(5, "T5"));
+        CHECK(rig.endpoints() == Endpoints{"consumed"});
+    }
+    CHECK(rig.applied_refs == std::vector<std::string>{""});
+    CHECK(rig.calls.back()["params"]["spool"].is_null());
+}
+
 TEST_CASE("Spool tags: a slot shows its assigned scan as its tag only while it holds that spool",
           "[spool_tags]") {
     st::Scan scan;
@@ -266,6 +399,10 @@ TEST_CASE("Spool tags: a slot shows its assigned scan as its tag only while it h
     scan.spoolman_id.reset(); // a tag naming no spool, in a slot that now has a link
     CHECK_FALSE(st::assigned_tag_reading(slot, scan));
     slot.spoolman_id = 0;
+    CHECK(st::assigned_tag_reading(slot, scan));
+    slot.local_spool_id = 12; // a registry spool the tag did not name
+    CHECK_FALSE(st::assigned_tag_reading(slot, scan));
+    scan.spool_ref = helix::lane_tags::SpoolRef{"local", "12"};
     CHECK(st::assigned_tag_reading(slot, scan));
     slot.status = helix::SlotStatus::EMPTY;
     CHECK_FALSE(st::assigned_tag_reading(slot, scan));
