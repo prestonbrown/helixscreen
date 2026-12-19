@@ -13,9 +13,11 @@
 // (nozzle size keeps its own table in nozzle_size.cpp), by capability and never by a
 // firmware's name.
 
+#include "async_lifetime_guard.h"
 #include "klipper_config_editor.h"
 
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -80,8 +82,22 @@ class SettingApplier {
         return busy_;
     }
 
+    /// How long a restart waits for Klipper to come back READY before it is undone.
+    void set_restart_timeout_ms(int timeout_ms) {
+        restart_timeout_ms_ = timeout_ms;
+    }
+
   private:
+    /// The live route after the save: the command, then the readback.
+    void send_live_command(IMoonrakerAPI& api, std::shared_ptr<const SettingChange> change,
+                           Done done);
+    void read_back(IMoonrakerAPI& api, std::shared_ptr<const SettingChange> change, Done done);
+    /// Ends the change on the main thread: frees the applier, then tells the caller.
+    void finish(Done done, Result result);
+
     system::KlipperConfigEditor editor_;
+    AsyncLifetimeGuard lifetime_;
+    int restart_timeout_ms_ = system::kSafeEditRestartTimeoutMs;
     bool busy_ = false;
 };
 

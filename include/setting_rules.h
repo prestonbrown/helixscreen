@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+
+// What each setting HelixScreen changes means to Klipper: the config edits that keep it,
+// the command that makes it effective now, and where the printer reports it afterwards.
+// Pure functions returning a SettingChange for settings_apply::SettingApplier. A setting
+// with no live command returns a change without one, and the applier restarts Klipper.
+
+#include "nozzle_size.h"
+#include "pa_model.h"
+#include "setting_apply.h"
+
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace helix::settings_apply::rules {
+
+/// Linear pressure advance @p k on @p extruder (a config section and a status object
+/// of that name). The file and the command carry the same clamped, formatted value.
+[[nodiscard]] SettingChange pressure_advance(const std::string& extruder, float k);
+
+/// A nonlinear model on @p extruder (Kalico): the model's keys in the extruder section,
+/// the plain `pressure_advance` commented out, and the model's own command.
+[[nodiscard]] SettingChange nonlinear_pressure_advance(const std::string& extruder,
+                                                       const pa::NonlinearValues& values);
+
+/// The input shaper for @p edits, one `shaper_type_<axis>` or `shaper_freq_<axis>` edit
+/// per key. The command exists only while the config already has an `[input_shaper]`
+/// section (@p section_configured); a printer without one restarts to load it. Klipper
+/// reports no shaper back, so there is no readback.
+[[nodiscard]] SettingChange input_shaper(const std::vector<system::ConfigEdit>& edits,
+                                         bool section_configured);
+
+/// A nozzle size @p plan that edits the config. nullopt for a plan that does not
+/// (a command alone, a vendor call, a refusal): those are not saved by this layer.
+[[nodiscard]] std::optional<SettingChange> nozzle_size(const nozzle_size::ChangePlan& plan);
+
+/// A change only a restart applies: @p edits to @p section, then RESTART, with @p expected
+/// read back from configfile.settings once Klipper is up.
+[[nodiscard]] SettingChange restart_only(const std::string& section,
+                                         std::vector<system::ConfigEdit> edits,
+                                         std::vector<system::ExpectedSetting> expected = {});
+
+} // namespace helix::settings_apply::rules

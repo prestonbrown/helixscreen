@@ -1,0 +1,115 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "setting_rules.h"
+
+#include "core/text_io.h"
+#include "pa_tuning.h"
+
+#include <spdlog/fmt/fmt.h>
+
+#include <cctype>
+
+namespace helix::settings_apply::rules {
+
+using system::ConfigEdit;
+
+namespace {
+
+/// The command argument `shaper_freq_x` is spelled as: SHAPER_FREQ_X.
+std::string upper(std::string text) {
+    for (char& c : text) {
+        c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    }
+    return text;
+}
+
+bool is_shaper_key(const std::string& key) {
+    return key == "shaper_type_x" || key == "shaper_type_y" || key == "shaper_freq_x" ||
+           key == "shaper_freq_y";
+}
+
+} // namespace
+
+SettingChange pressure_advance(const std::string& extruder, float k) {
+    const float clamped = pa::clamp_k(k);
+    const std::string value = pa::format_k(clamped);
+    SettingChange change;
+    change.section = extruder;
+    change.edits = {{ConfigEdit::Type::ADD_KEY, "pressure_advance", value}};
+    change.expected = {{extruder, "pressure_advance", value}};
+    change.live_gcode = pa::set_pa_gcode(extruder, clamped);
+    change.readbacks = {{extruder, "pressure_advance",
+                         text_io::parse_leading<double>(value).value_or(clamped), 1e-6}};
+    return change;
+}
+
+SettingChange nonlinear_pressure_advance(const std::string& extruder,
+                                         const pa::NonlinearValues& values) {
+    SettingChange change;
+    change.section = extruder;
+    for (const auto& key : pa::nonlinear_config_keys(values)) {
+        // REMOVE_KEY comments the line out on both edit routes; nothing is deleted.
+        change.edits.push_back(
+            {key.comment_out ? ConfigEdit::Type::REMOVE_KEY : ConfigEdit::Type::ADD_KEY, key.key,
+             key.comment_out ? std::string() : key.value});
+    }
+    change.expected = {{extruder, "pressure_advance_model", pa::model_name(values.model)}};
+    change.live_gcode = pa::set_nonlinear_gcode(extruder, values);
+    // The model's name is text and rides in the command; the numbers prove it took.
+    constexpr double kTolerance = 1e-5;
+    change.readbacks = {
+        {extruder, "linear_advance", values.linear_advance, kTolerance},
+        {extruder, "nonlinear_offset", values.nonlinear_offset, kTolerance},
+        {extruder, "linearization_velocity", values.linearization_velocity, kTolerance},
+        {extruder, "time_offset", values.time_offset, kTolerance},
+        {extruder, "smooth_time", values.smooth_time, kTolerance},
+    };
+    return change;
+}
+
+SettingChange input_shaper(const std::vector<ConfigEdit>& edits, bool section_configured) {
+    SettingChange change;
+    change.section = "input_shaper";
+    change.edits = edits;
+    if (!section_configured) {
+        return change;
+    }
+    std::string command;
+    for (const auto& edit : edits) {
+        if (edit.type == ConfigEdit::Type::ADD_KEY && is_shaper_key(edit.key)) {
+            command += " " + upper(edit.key) + "=" + edit.value;
+        }
+    }
+    if (!command.empty()) {
+        change.live_gcode = "SET_INPUT_SHAPER" + command;
+    }
+    return change;
+}
+
+std::optional<SettingChange> nozzle_size(const nozzle_size::ChangePlan& plan) {
+    using Kind = nozzle_size::ChangePlan::Kind;
+    if (plan.kind != Kind::ConfigEdit && plan.kind != Kind::ConfigThenCommand) {
+        return std::nullopt;
+    }
+    SettingChange change;
+    change.section = plan.section;
+    change.edits = {{ConfigEdit::Type::ADD_KEY, plan.key, plan.value}};
+    if (plan.kind == Kind::ConfigThenCommand) {
+        change.live_gcode = plan.gcode;
+        if (const auto mm = text_io::parse_leading<double>(plan.value)) {
+            change.readbacks = {{plan.section, "nozzle_diameter", *mm, 1e-6}};
+        }
+    }
+    return change;
+}
+
+SettingChange restart_only(const std::string& section, std::vector<ConfigEdit> edits,
+                           std::vector<system::ExpectedSetting> expected) {
+    SettingChange change;
+    change.section = section;
+    change.edits = std::move(edits);
+    change.expected = std::move(expected);
+    return change;
+}
+
+} // namespace helix::settings_apply::rules
