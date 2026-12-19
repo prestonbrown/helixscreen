@@ -995,6 +995,8 @@ TEST_CASE_METHOD(LVGLTestFixture, "a PID to MPC migration calibrates only on a c
     client.config_reply = extruder_read();
     client.edit_reply = plugin_backups();
 
+    // The settings layer takes no change while the app's Klippy is not ready.
+    get_printer_state().set_klippy_state_sync(helix::KlippyState::READY);
     PIDCalibrationPanel panel;
     panel.init_subjects();
     panel.set_api(&api);
@@ -1257,6 +1259,8 @@ TEST_CASE_METHOD(LVGLTestFixture, "the --test Kalico printer on PID switches to 
     MoonrakerAPIMock api(client, state);
     MoonrakerClientTestAccess::force_connection_state(client, ConnectionState::CONNECTED);
 
+    // The settings layer takes no change while the app's Klippy is not ready.
+    get_printer_state().set_klippy_state_sync(helix::KlippyState::READY);
     PIDCalibrationPanel panel;
     panel.init_subjects();
     panel.set_api(&api);

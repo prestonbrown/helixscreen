@@ -98,6 +98,11 @@ class SettingApplier {
     }
 
   private:
+    /// The restart route: save, RESTART, check the expected values, undo on a miss.
+    void run_restart(IMoonrakerAPI& api, std::shared_ptr<const SettingChange> change, Done done);
+    /// The live route's first half: save the file with no restart, then send_live_command().
+    void save_then_apply(IMoonrakerAPI& api, std::shared_ptr<const SettingChange> change,
+                         Done done);
     /// The live route after the save: the command, then the readback.
     void send_live_command(IMoonrakerAPI& api, std::shared_ptr<const SettingChange> change,
                            Done done);
@@ -109,6 +114,9 @@ class SettingApplier {
     AsyncLifetimeGuard lifetime_;
     int restart_timeout_ms_ = system::kSafeEditRestartTimeoutMs;
     bool busy_ = false;
+    /// The API in use when the change was asked for; the live command goes out only while
+    /// it is still the one.
+    IMoonrakerAPI* asked_through_ = nullptr;
 };
 
 } // namespace helix::settings_apply
