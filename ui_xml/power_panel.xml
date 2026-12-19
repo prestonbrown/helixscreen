@@ -32,7 +32,8 @@
       <!-- Empty state (shown when no devices configured) -->
       <lv_obj name="empty_state"
               width="100%" flex_grow="1" flex_flow="column" style_flex_main_place="center"
-              style_flex_cross_place="center" style_pad_gap="#space_md" hidden="true" scrollable="false">
+              style_flex_cross_place="center" style_flex_track_place="center" style_pad_gap="#space_md" hidden="true"
+              scrollable="false">
         <icon src="power_plug" size="xl" variant="secondary"/>
         <text_heading text="No Power Devices" style_text_align="center"/>
         <text_muted text="Configure devices in Moonraker" style_text_align="center"/>

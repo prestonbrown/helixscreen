@@ -251,7 +251,8 @@
 
       <lv_obj name="led_empty_state"
               width="100%" flex_grow="1" flex_flow="column" style_flex_main_place="center"
-              style_flex_cross_place="center" style_pad_all="0" style_pad_gap="#space_md" scrollable="false">
+              style_flex_cross_place="center" style_flex_track_place="center" style_pad_all="0"
+              style_pad_gap="#space_md" scrollable="false">
         <bind_flag_if_not_eq subject="led_tab_count" flag="hidden" ref_value="0"/>
         <icon src="lightbulb_outline" size="xl" variant="muted"/>
         <text_muted width="content" text="No LEDs found" style_text_align="center"/>

@@ -59,8 +59,8 @@
         <!-- Live toolhead Y: the value Save writes -->
         <lv_obj width="100%"
                 height="content" style_bg_color="#section_bg_color" style_radius="#border_radius"
-                style_pad_all="#space_md" flex_flow="column" style_flex_cross_place="center" style_pad_gap="#space_xs"
-                scrollable="false">
+                style_pad_all="#space_md" flex_flow="column" style_flex_cross_place="center"
+                style_flex_track_place="center" style_pad_gap="#space_xs" scrollable="false">
           <text_small text="Toolhead Y" style_text_color="#text_muted"/>
           <text_heading name="chute_y_display" bind_text="cfs_chute_y_display"/>
         </lv_obj>

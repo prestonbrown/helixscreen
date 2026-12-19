@@ -61,7 +61,8 @@
       <!-- Empty state (no fans detected) -->
       <lv_obj name="no_fans_placeholder"
               width="100%" flex_grow="1" flex_flow="column" style_flex_main_place="center"
-              style_flex_cross_place="center" style_bg_opa="0" style_border_width="0" scrollable="false" hidden="true">
+              style_flex_cross_place="center" style_flex_track_place="center" style_bg_opa="0" style_border_width="0"
+              scrollable="false" hidden="true">
         <icon name="no_fans_icon" src="fan" size="xl" variant="secondary" style_opa="80"/>
         <text_body text="No fans detected" style_text_color="#text_muted"/>
       </lv_obj>
