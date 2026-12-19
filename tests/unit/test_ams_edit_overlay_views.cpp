@@ -1795,7 +1795,7 @@ TEST_CASE_METHOD(EditorFixture, "a slow Spoolman notes PATCH shows the save spin
     REQUIRE(overlay.show_for_slot(test_screen(), 0, tracked_slot(), &rig.api, nullptr));
     UpdateQueue::instance().drain();
     process_lvgl(10);
-    access.click("filament_tile");
+    access.open_page(AmsEditOverlay::kPageFilament);
     access.click("more_row");
     process_lvgl(10);
     UpdateQueue::instance().drain();
@@ -2507,7 +2507,7 @@ TEST_CASE_METHOD(EditorFixture, "the Spoolman Details page shows its fields whol
     UpdateQueue::instance().drain();
     process_lvgl(10);
     REQUIRE(access.is_managed() == 1);
-    access.click("filament_tile");
+    access.open_page(AmsEditOverlay::kPageFilament);
     access.click("more_row");
     process_lvgl(10);
     REQUIRE(access.page() == AmsEditOverlay::kPageDetails);
@@ -4746,6 +4746,58 @@ TEST_CASE_METHOD(EditorFixture, "a lane nobody described reads Not set, not Gene
     close_editor_overlay();
 }
 
+TEST_CASE_METHOD(SaveAckFixture, "the Filament panel saves its pick on Confirm and not before",
+                 "[ams_edit_overlay][save_ack][filament_panel]") {
+    AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());
+    save_petg(access);
+    settle();
+    REQUIRE(access.save_state() == 0);
+
+    access.click("filament_tile");
+    REQUIRE(access.page() == AmsEditOverlay::kPageBrands);
+    REQUIRE_FALSE(access.panel_brands().empty());
+    // The lane holds PETG with no catalog product: a brand shows no product picked.
+    const auto& brands = access.panel_brands();
+    size_t generic = brands.size();
+    for (size_t i = 0; i < brands.size(); ++i) {
+        if (brands[i] == "Generic") {
+            generic = i;
+        }
+    }
+    REQUIRE(generic < brands.size());
+    access.call_brand_chip(static_cast<int>(generic));
+    REQUIRE(access.panel_product_count() > 0);
+    CHECK(AmsEditOverlayViewTestAccess::subject_int("ams_edit_panel_ready") == 0);
+    access.call_confirm_panel(); // refused: nothing is picked
+    CHECK(access.page() == AmsEditOverlay::kPageBrands);
+
+    access.call_product_chip(0);
+    CHECK(AmsEditOverlayViewTestAccess::subject_int("ams_edit_panel_ready") == 1);
+    CHECK(backend->get_slot_info(1).material == "PETG"); // picking alone saves nothing
+    access.call_confirm_panel();
+    settle();
+    CHECK(access.page() == AmsEditOverlay::kPageSummary);
+    CHECK(backend->get_slot_info(1).brand == "Generic");
+    CHECK(access.save_state() == 0);
+    close_editor_overlay();
+}
+
+TEST_CASE_METHOD(SaveAckFixture, "Back from the Filament panel drops its pick",
+                 "[ams_edit_overlay][save_ack][filament_panel]") {
+    AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());
+    save_petg(access);
+    settle();
+    access.click("filament_tile");
+    access.call_brand_chip(0);
+    access.call_product_chip(0);
+    access.call_handle_back();
+    settle();
+    CHECK(access.page() == AmsEditOverlay::kPageSummary);
+    CHECK(backend->get_slot_info(1).material == "PETG");
+    CHECK(backend->get_slot_info(1).brand != access.panel_brands()[0]);
+    close_editor_overlay();
+}
+
 TEST_CASE_METHOD(SaveAckFixture, "a confirmed weight saves at once and keeps the editor open",
                  "[ams_edit_overlay][save_ack][live_save]") {
     AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());
@@ -5928,7 +5980,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "the color row's targets sit inside it, apar
             REQUIRE(overlay.show_for_slot(test_screen(), 0, untracked_slot(), nullptr, nullptr));
             UpdateQueue::instance().drain();
             process_lvgl(10);
-            access.click("filament_tile");
+            access.open_page(AmsEditOverlay::kPageFilament);
             process_lvgl(10);
             lv_obj_t* row = access.widget("color_row");
             REQUIRE(row != nullptr);
@@ -6039,7 +6091,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         REQUIRE(overlay.show_for_slot(test_screen(), 0, untracked_slot(), nullptr, nullptr));
         UpdateQueue::instance().drain();
         process_lvgl(10);
-        access.click("filament_tile");
+        access.open_page(AmsEditOverlay::kPageFilament);
         process_lvgl(10);
         lv_obj_t* row = access.widget("color_row");
         REQUIRE(row != nullptr);

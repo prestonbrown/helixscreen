@@ -108,7 +108,7 @@ TEST_CASE_METHOD(PagesFixture, "each page's Back returns to the page that opened
 
     // Filament: leaving the page sends the pick. The lane is linked to a Spoolman spool and
     // Spoolman is offline, so the brand and material cannot be saved: the pick stays, with why.
-    access.click("filament_tile");
+    access.open_page(AmsEditOverlay::kPageFilament);
     REQUIRE(access.page() == AmsEditOverlay::kPageFilament);
     REQUIRE(access.pick_dropdown("dropdown_material", "PETG"));
     back();
@@ -645,7 +645,7 @@ TEST_CASE_METHOD(PagesFixture, "the remaining field shows an unknown weight as a
 TEST_CASE_METHOD(PagesFixture, "New Spool and Back return to the summary with its held edits",
                  "[ams_edit_overlay][pages][review]") {
     open(1, describe_lane(*backend, 1, "PLA"));
-    access.click("filament_tile");
+    access.open_page(AmsEditOverlay::kPageFilament);
     REQUIRE(access.pick_dropdown("dropdown_brand", "Generic"));
     REQUIRE(access.pick_dropdown("dropdown_material", "PETG"));
     back();
@@ -1541,7 +1541,7 @@ TEST_CASE_METHOD(PagesFixture, "a lane change never moves an edit in progress or
         const SlotInfo lane = describe_lane(*backend, 1, "PLA");
         open(1, lane);
         REQUIRE(access.page() == AmsEditOverlay::kPageSummary);
-        access.click("filament_tile");
+        access.open_page(AmsEditOverlay::kPageFilament);
         REQUIRE(access.pick_dropdown("dropdown_material", "PETG"));
         back();
         REQUIRE(access.page() == AmsEditOverlay::kPageSummary);

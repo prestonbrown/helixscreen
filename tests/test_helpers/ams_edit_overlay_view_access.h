@@ -113,6 +113,24 @@ class AmsEditOverlayViewTestAccess {
     static int subject_int(const char* name) {
         return lv_subject_get_int(lv_xml_get_subject(nullptr, name));
     }
+    void call_open_brand_panel() {
+        overlay_.open_brand_panel();
+    }
+    void call_brand_chip(int i) {
+        overlay_.handle_brand_chip(i);
+    }
+    void call_product_chip(int i) {
+        overlay_.handle_product_chip(i);
+    }
+    void call_confirm_panel() {
+        overlay_.confirm_brand_panel();
+    }
+    size_t panel_product_count() const {
+        return overlay_.panel_products_.size();
+    }
+    const std::vector<std::string>& panel_brands() const {
+        return overlay_.panel_brands_;
+    }
     void call_switch_lane(int index) {
         overlay_.switch_lane(index);
     }

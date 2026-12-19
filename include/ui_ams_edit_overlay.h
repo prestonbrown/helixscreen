@@ -120,6 +120,8 @@ class AmsEditOverlay : public OverlayBase {
     static constexpr int kPageFilament = 3;
     static constexpr int kPageLane = 4;
     static constexpr int kPageDetails = 5;
+    /// The side panel that picks a brand and one of its products.
+    static constexpr int kPageBrands = 6;
     // The color page's dropdown, the ams_edit_color_mode subject: one color,
     // or several that blend along the filament or run side by side.
     static constexpr int kColorModeSingle = 0;
@@ -727,6 +729,22 @@ class AmsEditOverlay : public OverlayBase {
     /// A chip tapped: the editor moves to that lane. A save running for the lane left
     /// behind finishes from its capture.
     void switch_lane(int index);
+    /// The Filament panel: brands on the left (those on the printer first), the
+    /// chosen brand's products on the right, "Other" last.
+    void open_brand_panel();
+    void handle_brand_chip(int index);
+    void handle_product_chip(int index);
+    /// Confirm writes the pick to the printer at once.
+    void confirm_brand_panel();
+    std::vector<std::string> panel_brands_;
+    std::vector<const printer::EffectiveFilament*> panel_products_;
+    int panel_brand_ = -1;   ///< index into panel_brands_
+    int panel_product_ = -1; ///< index into panel_products_; panel_products_.size() = "Other"
+    helix::Subject brand_count_subject_{};
+    helix::Subject brand_selected_subject_{};
+    helix::Subject product_count_subject_{};
+    helix::Subject product_selected_subject_{};
+    helix::Subject panel_ready_subject_{}; ///< 1 = a product is picked, Confirm is enabled
     static constexpr size_t kMaxLaneChips = 64;
     helix::Subject lane_count_subject_{};    ///< chips in the strip ("ams_edit_lane_count")
     helix::Subject lane_selected_subject_{}; ///< the lit chip ("ams_edit_lane_selected")

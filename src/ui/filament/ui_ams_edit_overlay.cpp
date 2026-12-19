@@ -110,6 +110,11 @@ helix::xml::IndexedSubjectPool s_lane_colors{"ams_edit_lane_color",
                                              helix::xml::IndexedSubjectPool::Type::Color};
 helix::xml::IndexedSubjectPool s_lane_labels{"ams_edit_lane_label",
                                              helix::xml::IndexedSubjectPool::Type::String};
+/// The Filament panel's two columns: ams_edit_brand_label_<i> and ams_edit_product_label_<i>.
+helix::xml::IndexedSubjectPool s_brand_labels{"ams_edit_brand_label",
+                                              helix::xml::IndexedSubjectPool::Type::String};
+helix::xml::IndexedSubjectPool s_product_labels{"ams_edit_product_label",
+                                                helix::xml::IndexedSubjectPool::Type::String};
 /// The most recent chips the color row shows.
 // The color row's swatches: ams_edit_overlay.xml's ams_edit_swatch_cap, which
 // its <repeat> builds; this stands in only if the XML has not registered it.
@@ -785,6 +790,12 @@ void AmsEditOverlay::init_subjects() {
         UI_MANAGED_SUBJECT_INT(adding_subject_, 0, "ams_edit_adding", subjects_);
         s_lane_colors.ensure_size(kMaxLaneChips);
         s_lane_labels.ensure_size(kMaxLaneChips);
+        UI_MANAGED_SUBJECT_INT(brand_count_subject_, 0, "ams_edit_brand_count", subjects_);
+        UI_MANAGED_SUBJECT_INT(brand_selected_subject_, -1, "ams_edit_brand_selected", subjects_);
+        UI_MANAGED_SUBJECT_INT(product_count_subject_, 0, "ams_edit_product_count", subjects_);
+        UI_MANAGED_SUBJECT_INT(product_selected_subject_, -1, "ams_edit_product_selected",
+                               subjects_);
+        UI_MANAGED_SUBJECT_INT(panel_ready_subject_, 0, "ams_edit_panel_ready", subjects_);
         UI_MANAGED_SUBJECT_INT(lane_count_subject_, 0, "ams_edit_lane_count", subjects_);
         UI_MANAGED_SUBJECT_INT(lane_selected_subject_, -1, "ams_edit_lane_selected", subjects_);
         UI_MANAGED_SUBJECT_INT(clear_archive_subject_, 0, "ams_edit_clear_archive", subjects_);
@@ -908,6 +919,8 @@ void AmsEditOverlay::deinit_subjects() {
         s_tile_labels.reclaim();
         s_lane_colors.reclaim();
         s_lane_labels.reclaim();
+        s_brand_labels.reclaim();
+        s_product_labels.reclaim();
         s_tile_favorites.reclaim();
     }
     deinit_subjects_base(subjects_);
@@ -1219,6 +1232,7 @@ void AmsEditOverlay::update_page_title() {
         title = lv_tr("New Spool");
         break;
     case kPageFilament:
+    case kPageBrands:
         title = lv_tr("Filament");
         break;
     case kPageLane:
@@ -2608,6 +2622,158 @@ void AmsEditOverlay::refresh_lane_strip() {
     }
 }
 
+void AmsEditOverlay::open_brand_panel() {
+    if (!subjects_initialized_) {
+        return;
+    }
+    if (!catalog_) {
+        set_page(kPageFilament);
+        return;
+    }
+    // Brands on the printer's lanes and in the favorites come first.
+    std::vector<std::string> first;
+    const auto note = [&](const std::string& brand) {
+        if (brand.empty()) {
+            return;
+        }
+        for (const std::string& seen : first) {
+            if (helix::text_io::equals_ignore_case(seen, brand)) {
+                return;
+            }
+        }
+        first.push_back(brand);
+    };
+    note(sel_.brand);
+    if (const AmsBackend* backend = AmsState::instance().get_backend()) {
+        const int lanes = backend->get_system_info().total_slots;
+        for (int i = 0; i < lanes; ++i) {
+            note(backend->get_slot_info(i).brand);
+        }
+    }
+    for (const std::string& id : helix::filament_favorites::load_favorite_ids()) {
+        if (const auto* ef = catalog_->resolve_id(id)) {
+            note(ef->brand);
+        }
+    }
+    panel_brands_.clear();
+    const std::vector<std::string> all = catalog_->all_brands();
+    for (const std::string& brand : first) {
+        for (const std::string& known : all) {
+            if (helix::text_io::equals_ignore_case(known, brand)) {
+                panel_brands_.push_back(known);
+                break;
+            }
+        }
+    }
+    for (const std::string& known : all) {
+        bool listed = false;
+        for (const std::string& have : panel_brands_) {
+            listed = listed || helix::text_io::equals_ignore_case(have, known);
+        }
+        if (!listed) {
+            panel_brands_.push_back(known);
+        }
+    }
+    s_brand_labels.ensure_size(panel_brands_.size());
+    for (size_t i = 0; i < panel_brands_.size(); ++i) {
+        s_brand_labels.set_string(i, panel_brands_[i]);
+    }
+    lv_subject_set_int(&brand_count_subject_, static_cast<int>(panel_brands_.size()));
+    panel_brand_ = -1;
+    panel_product_ = -1;
+    panel_products_.clear();
+    lv_subject_set_int(&product_count_subject_, 0);
+    lv_subject_set_int(&product_selected_subject_, -1);
+    lv_subject_set_int(&brand_selected_subject_, -1);
+    lv_subject_set_int(&panel_ready_subject_, 0);
+    // An unset lane starts with nothing picked; a described one shows what it holds.
+    if (!sel_.brand.empty() && !sel_.product_id.empty()) {
+        for (size_t i = 0; i < panel_brands_.size(); ++i) {
+            if (helix::text_io::equals_ignore_case(panel_brands_[i], sel_.brand)) {
+                const std::string keep = sel_.product_id;
+                handle_brand_chip(static_cast<int>(i));
+                for (size_t p = 0; p < panel_products_.size(); ++p) {
+                    if (panel_products_[p]->id == keep) {
+                        panel_product_ = static_cast<int>(p);
+                        lv_subject_set_int(&product_selected_subject_, panel_product_);
+                        lv_subject_set_int(&panel_ready_subject_, 1);
+                    }
+                }
+                break;
+            }
+        }
+    }
+    set_page(kPageBrands);
+}
+
+void AmsEditOverlay::handle_brand_chip(int index) {
+    if (index < 0 || index >= static_cast<int>(panel_brands_.size()) || !catalog_) {
+        return;
+    }
+    panel_brand_ = index;
+    panel_product_ = -1;
+    panel_products_ = catalog_->products_for_brand(panel_brands_[static_cast<size_t>(index)]);
+    // The "Other" row after the products is the brand without a catalog product.
+    s_product_labels.ensure_size(panel_products_.size() + 1);
+    for (size_t i = 0; i < panel_products_.size(); ++i) {
+        s_product_labels.set_string(i, panel_products_[i]->name + " · " + panel_products_[i]->type);
+    }
+    s_product_labels.set_string(panel_products_.size(), lv_tr("Other"));
+    lv_subject_set_int(&product_count_subject_, static_cast<int>(panel_products_.size()) + 1);
+    lv_subject_set_int(&brand_selected_subject_, index);
+    lv_subject_set_int(&product_selected_subject_, -1);
+    lv_subject_set_int(&panel_ready_subject_, 0);
+    spdlog::info("[AmsEditOverlay] Slot {}: brand list pick '{}' ({} products)", slot_index_,
+                 panel_brands_[static_cast<size_t>(index)], panel_products_.size());
+}
+
+void AmsEditOverlay::handle_product_chip(int index) {
+    if (index < 0 || index > static_cast<int>(panel_products_.size()) || panel_brand_ < 0) {
+        return;
+    }
+    panel_product_ = index;
+    lv_subject_set_int(&product_selected_subject_, index);
+    lv_subject_set_int(&panel_ready_subject_, 1);
+    const std::string& brand = panel_brands_[static_cast<size_t>(panel_brand_)];
+    if (index < static_cast<int>(panel_products_.size())) {
+        const auto& ef = *panel_products_[static_cast<size_t>(index)];
+        spdlog::info("[AmsEditOverlay] Slot {}: product list pick brand='{}' product='{}' "
+                     "material='{}'",
+                     slot_index_, brand, ef.name, ef.type);
+    } else {
+        spdlog::info("[AmsEditOverlay] Slot {}: product list pick brand='{}' product='Other'",
+                     slot_index_, brand);
+    }
+}
+
+void AmsEditOverlay::confirm_brand_panel() {
+    if (panel_brand_ < 0 || panel_product_ < 0 || lv_subject_get_int(&panel_ready_subject_) == 0) {
+        return;
+    }
+    const std::string brand = panel_brands_[static_cast<size_t>(panel_brand_)];
+    if (panel_product_ < static_cast<int>(panel_products_.size())) {
+        const auto ef = *panel_products_[static_cast<size_t>(panel_product_)];
+        spdlog::info("[AmsEditOverlay] Slot {}: Confirm brand='{}' product='{}' material='{}'",
+                     slot_index_, ef.brand, ef.name, ef.type);
+        apply_catalog_pick(ef);
+    } else {
+        spdlog::info("[AmsEditOverlay] Slot {}: Confirm brand='{}' product='Other'", slot_index_,
+                     brand);
+        sel_.brand = brand;
+        sel_.product_id.clear();
+        if (sel_.family.empty()) {
+            sel_.family = "PLA";
+            sel_.variant = filament::variant_label("PLA", sel_.family);
+        }
+        selection_moved_ = true;
+        rebuild_option_lists();
+        update_summary();
+        update_temp_display();
+    }
+    set_page(kPageSummary);
+    commit_live();
+}
+
 void AmsEditOverlay::switch_lane(int index) {
     const AmsBackend* backend = AmsState::instance().get_backend();
     if (!subjects_initialized_ || !backend || index < 0 || index == slot_index_ ||
@@ -3718,6 +3884,10 @@ void AmsEditOverlay::handle_unlink_disagreeing_spool() {
 void AmsEditOverlay::handle_back() {
     int view = lv_subject_get_int(&view_mode_subject_);
     switch (lv_subject_get_int(&page_subject_)) {
+    case kPageBrands:
+        // Back drops this panel's pick only.
+        set_page(kPageSummary);
+        return;
     case kPageFilament:
     case kPageLane:
         set_page(kPageSummary);
@@ -5087,7 +5257,21 @@ void AmsEditOverlay::register_callbacks() {
         {"ams_edit_same_filament_cb",
          [](lv_event_t*) { get_ams_edit_overlay().handle_same_filament(); }},
         {"ams_edit_open_filament_cb",
-         [](lv_event_t*) { get_ams_edit_overlay().set_page(kPageFilament); }},
+         [](lv_event_t*) { get_ams_edit_overlay().open_brand_panel(); }},
+        {"ams_edit_brand_chip_cb",
+         [](lv_event_t* e) {
+             if (const auto i = helix::ui::event_user_int(e)) {
+                 get_ams_edit_overlay().handle_brand_chip(*i);
+             }
+         }},
+        {"ams_edit_product_chip_cb",
+         [](lv_event_t* e) {
+             if (const auto i = helix::ui::event_user_int(e)) {
+                 get_ams_edit_overlay().handle_product_chip(*i);
+             }
+         }},
+        {"ams_edit_panel_confirm_cb",
+         [](lv_event_t*) { get_ams_edit_overlay().confirm_brand_panel(); }},
         {"ams_edit_open_lane_cb", [](lv_event_t*) { get_ams_edit_overlay().handle_lane_row(); }},
         {"ams_edit_open_details_cb",
          [](lv_event_t*) { get_ams_edit_overlay().set_page(kPageDetails); }},
