@@ -535,20 +535,26 @@ void KlipperConfigEditor::load_config_files(IMoonrakerAPI& api, SectionMapCallba
         api,
         [this, on_complete](const std::set<std::string>& active_files,
                             const std::map<std::string, std::string>& contents) {
-            auto section_map = resolve_includes(contents, kRootConfigFile);
+            // The download finishes on a worker thread, possibly after the owner of this
+            // editor is gone: the token drops the work then, and the owner's thread does it
+            // otherwise.
+            lifetime_token_.defer(
+                "KlipperConfigEditor::loaded", [this, on_complete, active_files, contents]() {
+                    auto section_map = resolve_includes(contents, kRootConfigFile);
 
-            {
-                std::lock_guard<std::mutex> lock(cache_mutex_);
-                file_cache_ = contents;
-                section_map_ = section_map;
-            }
+                    {
+                        std::lock_guard<std::mutex> lock(cache_mutex_);
+                        file_cache_ = contents;
+                        section_map_ = section_map;
+                    }
 
-            spdlog::info("[ConfigEditor] Resolved {} sections across {} active files "
-                         "({} downloaded)",
-                         section_map.size(), active_files.size(), contents.size());
+                    spdlog::info("[ConfigEditor] Resolved {} sections across {} active files "
+                                 "({} downloaded)",
+                                 section_map.size(), active_files.size(), contents.size());
 
-            if (on_complete)
-                on_complete(section_map);
+                    if (on_complete)
+                        on_complete(section_map);
+                });
         },
         [on_error](const std::string& err) {
             spdlog::error("[ConfigEditor] Failed to load config files: {}", err);

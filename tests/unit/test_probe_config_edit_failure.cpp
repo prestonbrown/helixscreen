@@ -21,8 +21,10 @@
 #include "core/update_queue.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
+#include "notice.h"
 #include "printer_state.h"
 
+#include <atomic>
 #include <chrono>
 #include <string>
 #include <thread>
@@ -31,6 +33,12 @@
 #include "../catch_amalgamated.hpp"
 
 namespace {
+
+std::atomic<int> g_restarts_announced{0};
+
+void count_announced_restart(const helix::UiRequest&) {
+    ++g_restarts_announced;
+}
 
 class ProbeEditFixture : public LVGLTestFixture {
   public:
@@ -89,25 +97,45 @@ TEST_CASE_METHOD(ProbeEditFixture, "a probe config edit that took reports no err
     expect_error_ = false;
     client_.set_simulation_speedup(1000.0);
     api_.set_config_files({{"printer.cfg", "[probe]\nz_offset: 1.000\n"}});
+    // The restart loads what was written: the save is judged on the value Klipper reports.
+    client_.set_config_settings_section("probe", {{"z_offset", 1.25}});
+    g_restarts_announced = 0;
+    auto* previous = helix::set_ui_request_handler(helix::UiRequestKind::ExpectKlippyRestart,
+                                                   &count_announced_restart);
     ProbeOverlayTestAccess::stage_edit(overlay_, "probe", "z_offset", "1.250");
     ProbeOverlayTestAccess::save(overlay_);
 
+    // A RESTART went out for the edit.
     REQUIRE(wait_until(
         [this]() {
             helix::ui::UpdateQueue::instance().drain();
-            return api_.get_uploaded_config("printer.cfg").value_or("").find("1.250") !=
-                   std::string::npos;
+            return g_restarts_announced.load() == 1;
         },
         15000));
-    // Let the restart check finish: a failure would raise the error the case rules out.
+    // Let the check that follows the restart finish: a failure raises the error the case
+    // rules out.
     wait_until(
         [this]() {
             helix::ui::UpdateQueue::instance().drain();
-            return !errors_.empty() || client_.gcode_script_history().empty() == false;
+            return !errors_.empty();
         },
-        500);
-    process_lvgl(200);
+        2000);
+    helix::set_ui_request_handler(helix::UiRequestKind::ExpectKlippyRestart, previous);
     CHECK(errors_.empty());
+    CHECK(g_restarts_announced.load() == 1);
     CHECK(api_.get_uploaded_config("printer.cfg").value_or("").find("z_offset: 1.250") !=
           std::string::npos);
+}
+
+TEST_CASE_METHOD(ProbeEditFixture, "a probe edit Klipper does not take is reported, not applied",
+                 "[probe][config_edit][settings_apply][wiring]") {
+    client_.set_simulation_speedup(1000.0);
+    api_.set_config_files({{"printer.cfg", "[probe]\nz_offset: 1.000\n"}});
+    // Klipper restarts and still reports the old value.
+    client_.set_config_settings_section("probe", {{"z_offset", 1.0}});
+    ProbeOverlayTestAccess::stage_edit(overlay_, "probe", "z_offset", "1.250");
+    ProbeOverlayTestAccess::save(overlay_);
+
+    REQUIRE(wait_for_errors(1));
+    CHECK(errors_[0].find("z_offset") != std::string::npos);
 }
