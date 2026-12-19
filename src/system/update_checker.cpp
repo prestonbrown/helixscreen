@@ -1159,11 +1159,24 @@ std::string UpdateChecker::get_download_error() const {
 // large enough that a near-full embedded device doesn't slip through.
 static constexpr uint64_t kDownloadSpaceFloorBytes = 50ULL * 1024 * 1024;
 
-// Used when the caller doesn't know the remote size (manifest schemas that
-// omit size/zip_size, or any parse failure). Sized to cover the largest
-// current platform tarball (~75 MB on x86) with ~1.6× safety margin without
-// over-blocking users on tight rootfs. Bump in lockstep if archives grow.
-static constexpr uint64_t kDownloadSpaceDefaultBytes = 120ULL * 1024 * 1024;
+// What install.sh's extract_release asks of the staging directory's
+// filesystem with the archive already on disk: this many times the archive,
+// plus a margin (scripts/lib/installer/release.sh). The staging directory sits
+// beside the download, so both land on one filesystem.
+constexpr uint64_t kInstallerExtractFactor = 2;
+constexpr uint64_t kInstallerExtractMarginBytes = 20ULL * 1024 * 1024;
+// Room on top of that for the installer's whole-megabyte arithmetic, which
+// rounds the archive up and the free space down, and for the install.sh it
+// extracts beside the archive before its own check.
+constexpr uint64_t kInstallerSlackBytes = 8ULL * 1024 * 1024;
+// The largest archive a current release ships (x86, 79 MB in 1.1.4), rounded
+// up: what an unknown remote size is taken to be. Bump when archives grow.
+constexpr uint64_t kLargestReleaseArchiveBytes = 80ULL * 1024 * 1024;
+// Used when the caller doesn't know the remote size (a manifest asset that
+// lists neither size nor zip_size): the rule below for that largest archive.
+static constexpr uint64_t kDownloadSpaceDefaultBytes =
+    kLargestReleaseArchiveBytes * (1 + kInstallerExtractFactor) + kInstallerExtractMarginBytes +
+    kInstallerSlackBytes;
 
 /// The device's host name and the login it runs under, for scrubbing text bound
 /// for telemetry. From the environment, not getpwuid(): a static glibc build
@@ -1202,14 +1215,13 @@ static const char* const kDownloadFilename = ".helixscreen-update.tar.gz";
 static const char* const kDownloadFilenameZip = ".helixscreen-update.zip";
 
 uint64_t UpdateChecker::required_download_space_bytes(uint64_t download_bytes) {
-    // 20% headroom over the wire size + a small fixed buffer for the .partial
-    // tail and filesystem overhead. install.sh runs its own ≥100 MB check
-    // before extracting, so we don't need to oversize the staging here.
-    constexpr uint64_t kFixedBuffer = 10ULL * 1024 * 1024;
     if (download_bytes == 0) {
         return kDownloadSpaceDefaultBytes;
     }
-    uint64_t need = (download_bytes * 6 / 5) + kFixedBuffer;
+    // The archive, then what the installer needs beside it to extract. Asking
+    // for less passes the download and fails the install afterwards.
+    const uint64_t need = download_bytes * (1 + kInstallerExtractFactor) +
+                          kInstallerExtractMarginBytes + kInstallerSlackBytes;
     return need < kDownloadSpaceFloorBytes ? kDownloadSpaceFloorBytes : need;
 }
 
