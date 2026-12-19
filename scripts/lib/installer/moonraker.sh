@@ -1269,6 +1269,15 @@ detect_moonraker_integration() {
     conf=$(find_moonraker_conf)
     [ -n "$conf" ] || return 0
 
+    # The image keeps its own update entry; only the allowlist may be added.
+    if image_ships_helixscreen_units "${1:-}"; then
+        asvc=$(moonraker_asvc_file "$conf")
+        if [ -f "$asvc" ] && ! grep -q '^helixscreen$' "$asvc" 2>/dev/null; then
+            MOONRAKER_ADDS="allowlist"
+        fi
+        return 0
+    fi
+
     # On beta or dev the stanza is added switched off (configure_unlisted_update_manager),
     # and only where no stanza exists in either form.
     local support adds="update-manager" none_yet=yes
@@ -1347,6 +1356,22 @@ configure_moonraker_updates() {
     # are unverified. A Forge-X payload install is gated below like any other.
     if [ "$platform" = "ad5m" ] && [ "${HELIX_MOD_PAYLOAD:-}" != "1" ]; then
         log_info "Skipping Moonraker update_manager on a standalone AD5M install"
+        return 0
+    fi
+
+    # An image that ships HelixScreen's units also updates it (#2257): its
+    # entry in Moonraker, switched on, off or absent, is the image's to keep.
+    # The version file and the service allowlist are not an updater, so they
+    # are kept current as on any install.
+    if image_ships_helixscreen_units "$platform"; then
+        log_info "This firmware image updates HelixScreen itself; leaving Moonraker's update entry as it is"
+        write_release_info
+        local image_conf
+        image_conf=$(find_moonraker_conf)
+        if [ -n "$image_conf" ]; then
+            ensure_moonraker_asvc "$image_conf"
+            [ "$_MOONRAKER_ASVC_CHANGED" = "yes" ] && restart_moonraker
+        fi
         return 0
     fi
 

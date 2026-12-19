@@ -496,3 +496,59 @@ real_vs_pd() {
 @test "uninstall removes the platform hook record from printer_data too" {
     grep -q 'remove_state_file "$(_ledger_path .platform_hook)"' "$WORKTREE_ROOT/scripts/lib/installer/uninstall.sh"
 }
+
+# --- no record: whose printer_data is it? (prestonbrown/helixscreen#2350) ---
+
+# Two printer_data dirs the scan can find, and the real discovery code.
+use_scan() {
+    unset HELIX_PD_HELIX_DIR
+    OTHER="$BATS_TEST_TMPDIR/other/printer_data/config/helixscreen"
+    OWN="$BATS_TEST_TMPDIR/own/printer_data/config/helixscreen"
+    mkdir -p "$OTHER" "$OWN"
+    echo '{"from":"other"}' > "$OTHER/settings.json"
+    HELIX_PD_HELIX_CANDIDATES="$OTHER $OWN"
+    unset -f discover_pd_helix
+    HELIX_RESTORE_LIB_ONLY=1 . "$RESTORE"
+    IDIR="$INSTALL_DIR"
+    echo '{}' > "$INSTALL_DIR/release_info.json"
+    touch -d '@1000000000' "$INSTALL_DIR/release_info.json"
+}
+
+@test "with no record, an install on its own settings.json keeps it and says why" {
+    use_scan
+    echo '{"from":"own"}' > "$INSTALL_DIR/config/settings.json"
+    touch -d '@1000000500' "$INSTALL_DIR/config/settings.json"
+
+    run discover_pd_helix
+    [ "$status" -eq 0 ]
+    [ -z "$(discover_pd_helix 2>/dev/null)" ]
+    contains "has its own settings.json" "$output"
+
+    restore_config_symlinks 2>/dev/null
+    [ ! -L "$INSTALL_DIR/config/settings.json" ]
+    grep -q '"own"' "$INSTALL_DIR/config/settings.json"
+    [ ! -e "$INSTALL_DIR/config/settings.json.pre-restore" ]
+}
+
+@test "with no record, the dir config/ already links into wins over the first one found" {
+    use_scan
+    echo '{"from":"own"}' > "$OWN/settings.json"
+    ln -s "$OWN/settings.json" "$INSTALL_DIR/config/settings.json"
+    [ "$(discover_pd_helix 2>/dev/null)" = "$OWN" ]
+}
+
+@test "with no record, a config/ holding only the release's defaults is relinked after a web update" {
+    use_scan
+    echo '{"config_version":0}' > "$INSTALL_DIR/config/settings.json"
+    touch -d '@1000000000' "$INSTALL_DIR/config/settings.json"
+    [ "$(discover_pd_helix 2>/dev/null)" = "$OTHER" ]
+}
+
+@test "a recorded printer_data that is gone is not replaced by one the scan finds" {
+    use_scan
+    HELIX_PD_HELIX_DIR="$BATS_TEST_TMPDIR/gone"
+    run discover_pd_helix
+    [ "$status" -eq 0 ]
+    [ -z "$(discover_pd_helix 2>/dev/null)" ]
+    contains "does not exist" "$output"
+}
