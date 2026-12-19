@@ -61,7 +61,7 @@ scripts/setup-worktree.sh feature/my-branch  # MAJOR work: .worktrees/, never En
 
 **Several changes or agents at once: one test plan, owned by one session** (helix-ops skill § "Several agents or sessions on one batch").
 
-**Main lands on a train:** cleared branches wait for the next batch (every 2-3 hours, one review and one gate for the batch), except a fix for a crash, a red main or a release blocker. **Whoever lands closes what the landing completes**, with a "Landed on main in <sha>." comment. An issue in a 1.1.x milestone closes only once both main and `release/1.1` have it; until then it gets "Landed on main in <sha>; the 1.1 port is pending." A review follow-up is fixed in the same branch or dropped, never filed as a new issue. An issue whose code landed but whose device check is still owed closes too, with a note to reopen if the hardware disagrees. **Network-facing work** (anything a browser, app or LAN host can call) gets a threat check before it is built: who may call it and how that is authenticated, origin and DNS-rebinding, size and depth limits, validation before anything is stored, and an exact revert. **A test case stays under 100 ms (the timing ledger's median on a quiet zeus) or is tagged `[slow]`**, and a flaky red is a bug with an owner (`tests/CLAUDE.md` § "Test isolation").
+**Main lands on a train:** cleared branches wait for the next batch (every 2-3 hours, one review and one gate for the batch), except a fix for a crash, a red main or a release blocker. **Whoever lands closes what the landing completes**, with a "Landed on main in <sha>." comment. An issue in a 1.1.x milestone closes only once both main and `release/1.1` have it; until then it gets "Landed on main in <sha>; the 1.1 port is pending." A review follow-up is fixed in the same branch or dropped, never filed as a new issue. An issue whose code landed but whose device check is still owed closes too, with a note to reopen if the hardware disagrees. **Network-facing work** (anything a browser, app or LAN host can call) gets a threat check before it is built: who may call it and how that is authenticated, origin and DNS-rebinding, size and depth limits, validation before anything is stored, and an exact revert. **A test case stays under 100 ms (the median of several runs on a quiet zeus) or is tagged `[slow]`**, and a flaky red is a bug with an owner (`tests/CLAUDE.md` § "Test isolation").
 
 ---
 
@@ -179,11 +179,3 @@ On top of the `brainstorming` skill:
 - **Reuse a widget before inventing one.** Before writing a component, search `ui_xml/components/` and `src/ui/components/` for one that already shows the concept (by structure and purpose, not name). Use it; if it is too limited, propose extending it (a prop, a variant, a binding) and discuss that, never fork a near-twin. A new widget only for a concept that is novel or fundamentally different, after that check. `.claude/rules/declarative-ui.md` § "Reuse before you build".
 
 Execution follows § Verification Cadence: no per-task review, one review at the finish, "verify" means the tags, and a new test goes red first.
-
----
-
-## Autonomous Sessions
-
-Given autonomous control ("work independently", "minimal interruption"), load the
-`autonomous-session` skill: scratchpad workspace, autonomy guidelines, and what still
-requires asking first.

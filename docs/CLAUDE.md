@@ -16,7 +16,7 @@
 | Check a feature's architecture | `devel/ARCHITECTURE.md` → the right chapter in `devel/architecture/` |
 | Work on one printer's support | `devel/printers/README.md` (build target, deploy, quirks); reverse-engineering and the status matrix in `devel/printer-research/README.md` |
 | See what's planned/complete | [GitHub issues](https://github.com/prestonbrown/helixscreen/issues) |
-| Find in-flight plans/specs | `devel/plans/` (tracked, deleted when the work ships) or `superpowers/` (local scratch) |
+| Find in-flight plans/specs | `devel/plans/` (tracked, deleted when the work ships) or the repo's `.claude/scratchpad/` (local scratch) |
 | Update the doc index | `README.md` + this file + relevant `CLAUDE.md` |
 
 ## Writing Documentation
@@ -35,6 +35,6 @@ Two homes, and the difference is intent rather than formality.
 
 **`docs/devel/plans/` is tracked.** A design or implementation plan someone else will review, or that later work gets built against (`YYYY-MM-DD-<topic>-design.md` for designs, `YYYY-MM-DD-<topic>.md` for plans). These are scaffolding, not documentation: when work ships, durable knowledge lands where it belongs - code, the feature's devel doc, an architecture chapter - and the plan file is deleted in the same change. Abandoned and superseded plans are deleted too. Git history is the archive.
 
-**`docs/superpowers/` and `.superpowers/` are local working space**, gitignored: exploration, audit output, notes written to think with rather than to be read. Never committed, never force-added.
+**`.claude/scratchpad/` at the repo root is local working space**, gitignored: exploration, audit output, research notes, reference photos, notes written to think with rather than to be read. Never committed, never force-added.
 
-Unsure which one it is? Start in `docs/superpowers/`, and promote it to `plans/` when someone else needs to read it.
+Unsure which one it is? Start in `.claude/scratchpad/`, and promote it to `plans/` when someone else needs to read it.
