@@ -5122,6 +5122,8 @@ translations:
   "Sliced for a High Flow nozzle; the printer has a standard one.": "Yüksek Akışlı nozul için dilimlenmiş; yazıcıda standart nozul takılı."
   "Sliced for a standard nozzle; the printer has High Flow.": "Standart nozul için dilimlenmiş; yazıcıda Yüksek Akışlı nozul takılı."
   "Klipper restarting...": "Klipper yeniden başlatılıyor..."
+  "The print changed while you were deciding, so nothing was canceled.": "Siz karar verirken yazdırma değişti, bu yüzden hiçbir şey iptal edilmedi."
+  "Klipper isn't ready, so the nozzle size can't be changed": "Klipper hazır değil, bu yüzden nozul boyutu değiştirilemez"
   "Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.": "{:g} mm nozul için T{} üzerinde dilimlenmiş; yazıcıda {:g} mm nozul takılı."
   "Sliced for {}, not {}.": "{} için dilimlenmiş; {} için değil."
   "Slicer": "Dilimleyici"

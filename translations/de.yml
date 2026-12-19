@@ -5190,6 +5190,8 @@ translations:
   Sliced for a High Flow nozzle; the printer has a standard one.: 'Für eine High-Flow-Düse gesliced; der Drucker hat eine Standarddüse.'
   Sliced for a standard nozzle; the printer has High Flow.: 'Für eine Standarddüse gesliced; der Drucker hat eine High-Flow-Düse.'
   Klipper restarting...: 'Klipper wird neu gestartet...'
+  The print changed while you were deciding, so nothing was canceled.: 'Der Druck hat sich geändert, während Sie entschieden haben. Es wurde nichts abgebrochen.'
+  Klipper isn't ready, so the nozzle size can't be changed: 'Klipper ist nicht bereit, daher lässt sich die Düsengröße nicht ändern'
   Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.: 'Für eine {:g}-mm-Düse an T{} gesliced; der Drucker hat {:g} mm.'
   Sliced for {}, not {}.: 'Für {} gesliced, nicht für {}.'
   Slicer: Slicer

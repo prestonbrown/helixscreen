@@ -5190,6 +5190,8 @@ translations:
   Sliced for a High Flow nozzle; the printer has a standard one.: 'Laminado para una boquilla High Flow; la impresora tiene una estándar.'
   Sliced for a standard nozzle; the printer has High Flow.: 'Laminado para una boquilla estándar; la impresora tiene High Flow.'
   Klipper restarting...: 'Reiniciando Klipper...'
+  The print changed while you were deciding, so nothing was canceled.: 'La impresión cambió mientras decidía, así que no se canceló nada.'
+  Klipper isn't ready, so the nozzle size can't be changed: 'Klipper no está listo, así que no se puede cambiar el tamaño de la boquilla'
   Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.: 'Laminado para una boquilla de {:g} mm en T{}; la impresora tiene {:g} mm.'
   Sliced for {}, not {}.: 'Laminado para {}, no para {}.'
   Slicer: Laminador

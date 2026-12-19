@@ -2889,6 +2889,7 @@
   <translation tag="Klipper has not loaded the timelapse macros, so no frames are captured. Add this line to printer.cfg and restart Klipper:" ru="Klipper не загрузил макросы таймлапса, поэтому кадры не снимаются. Добавьте эту строку в printer.cfg и перезапустите Klipper:"/>
   <translation tag="Klipper is halted — restart firmware to continue" ru="Klipper остановлен — перезапустите прошивку, чтобы продолжить"/>
   <translation tag="Klipper is restarting. Timelapse frames are captured from the next print." ru="Klipper перезапускается. Кадры таймлапса будут сниматься со следующей печати."/>
+  <translation tag="Klipper isn&apos;t ready, so the nozzle size can&apos;t be changed" ru="Klipper не готов, поэтому размер сопла нельзя изменить"/>
   <translation tag="Klipper may restart" ru="Klipper может перезапуститься"/>
   <translation tag="Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper&apos;s message below lists the boards." ru="Klipper на хосте обновлён, а прошивка на одной или нескольких платах управления старше. Платы перечислены в сообщении Klipper ниже."/>
   <translation tag="Klipper or Moonraker may restart while it updates." ru="Во время обновления Klipper или Moonraker могут перезапуститься."/>
@@ -5750,6 +5751,7 @@
   <translation tag="The previous settings come back in %d seconds unless you keep these." ru="Прежние настройки вернутся через %d с, если вы не оставите эти."/>
   <translation tag="The print already moved to another toolhead" ru="Печать уже перешла на другую печатающую головку"/>
   <translation tag="The print can no longer resume from here" ru="Печать больше нельзя продолжить отсюда"/>
+  <translation tag="The print changed while you were deciding, so nothing was canceled." ru="Печать изменилась, пока вы решали, поэтому ничего не отменено."/>
   <translation tag="The print ended before any layer was printed. Nothing was changed." ru="Печать завершилась до первого слоя. Ничего не изменено."/>
   <translation tag="The print ended before the first strip. Nothing was changed." ru="Печать закончилась до первой полоски. Ничего не изменено."/>
   <translation tag="The print file is damaged" ru="Файл печати повреждён"/>

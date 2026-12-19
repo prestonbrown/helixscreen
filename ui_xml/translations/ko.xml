@@ -2829,6 +2829,7 @@
   <translation tag="Klipper has not loaded the timelapse macros, so no frames are captured. Add this line to printer.cfg and restart Klipper:" ko="Klipper에 타임랩스 매크로가 로드되지 않아 프레임이 캡처되지 않습니다. printer.cfg에 다음 줄을 추가하고 Klipper를 재시작하세요:"/>
   <translation tag="Klipper is halted — restart firmware to continue" ko="Klipper가 중지되었습니다 — 계속하려면 펌웨어를 재시작하세요"/>
   <translation tag="Klipper is restarting. Timelapse frames are captured from the next print." ko="Klipper가 재시작 중입니다. 다음 출력부터 타임랩스 프레임이 캡처됩니다."/>
+  <translation tag="Klipper isn&apos;t ready, so the nozzle size can&apos;t be changed" ko="Klipper가 준비되지 않아 노즐 크기를 변경할 수 없습니다"/>
   <translation tag="Klipper may restart" ko="Klipper가 재시작될 수 있습니다"/>
   <translation tag="Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper&apos;s message below lists the boards." ko="호스트의 Klipper가 업데이트되었으나 하나 이상의 컨트롤러 보드 펌웨어가 이전 버전입니다. 아래 Klipper 메시지에 해당 보드 목록이 표시됩니다."/>
   <translation tag="Klipper or Moonraker may restart while it updates." ko="업데이트하는 동안 Klipper 또는 Moonraker가 재시작될 수 있습니다."/>
@@ -5678,6 +5679,7 @@
   <translation tag="The previous settings come back in %d seconds unless you keep these." ko="유지하지 않으면 %d초 후에 이전 설정으로 되돌아갑니다."/>
   <translation tag="The print already moved to another toolhead" ko="출력이 이미 다른 툴헤드로 전환되었습니다"/>
   <translation tag="The print can no longer resume from here" ko="여기에서 더 이상 출력을 재개할 수 없습니다"/>
+  <translation tag="The print changed while you were deciding, so nothing was canceled." ko="결정하는 사이 출력이 달라져 아무것도 취소하지 않았습니다."/>
   <translation tag="The print ended before any layer was printed. Nothing was changed." ko="레이어가 하나도 출력되기 전에 종료되었습니다. 변경된 내용이 없습니다."/>
   <translation tag="The print ended before the first strip. Nothing was changed." ko="첫 번째 스트립이 출력되기 전에 종료되었습니다. 변경된 내용이 없습니다."/>
   <translation tag="The print file is damaged" ko="출력 파일이 손상되었습니다"/>

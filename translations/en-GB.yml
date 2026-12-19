@@ -5168,6 +5168,8 @@ translations:
   Sliced for a High Flow nozzle; the printer has a standard one.: ''
   Sliced for a standard nozzle; the printer has High Flow.: ''
   Klipper restarting...: ''
+  The print changed while you were deciding, so nothing was canceled.: ''
+  Klipper isn't ready, so the nozzle size can't be changed: ''
   Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.: ''
   Sliced for {}, not {}.: ''
   Slicer: ''

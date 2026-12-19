@@ -2829,6 +2829,7 @@
   <translation tag="Klipper has not loaded the timelapse macros, so no frames are captured. Add this line to printer.cfg and restart Klipper:" zh="Klipper 尚未加载延时摄影宏，因此不会拍摄任何帧。请将这一行添加到 printer.cfg 并重启 Klipper："/>
   <translation tag="Klipper is halted — restart firmware to continue" zh="Klipper 已停止 — 请重启固件以继续"/>
   <translation tag="Klipper is restarting. Timelapse frames are captured from the next print." zh="Klipper 正在重启。延时摄影帧将从下一次打印开始拍摄。"/>
+  <translation tag="Klipper isn&apos;t ready, so the nozzle size can&apos;t be changed" zh="Klipper 尚未就绪，因此无法更改喷嘴尺寸"/>
   <translation tag="Klipper may restart" zh="Klipper 可能会重启"/>
   <translation tag="Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper&apos;s message below lists the boards." zh="主机上的 Klipper 已更新，但一块或多块控制板上的固件较旧。下方 Klipper 的消息列出了这些主板。"/>
   <translation tag="Klipper or Moonraker may restart while it updates." zh="更新期间 Klipper 或 Moonraker 可能会重启。"/>
@@ -5678,6 +5679,7 @@
   <translation tag="The previous settings come back in %d seconds unless you keep these." zh="如果不保留这些设置，之前的设置将在 %d 秒后恢复。"/>
   <translation tag="The print already moved to another toolhead" zh="打印已转移到另一个工具头"/>
   <translation tag="The print can no longer resume from here" zh="无法再从此处恢复打印"/>
+  <translation tag="The print changed while you were deciding, so nothing was canceled." zh="您决定时打印已更改，因此未取消任何内容。"/>
   <translation tag="The print ended before any layer was printed. Nothing was changed." zh="打印在任何一层完成前就结束了。未做任何更改。"/>
   <translation tag="The print ended before the first strip. Nothing was changed." zh="打印在第一条测试条之前就结束了。未做任何更改。"/>
   <translation tag="The print file is damaged" zh="打印文件已损坏"/>

@@ -2829,6 +2829,7 @@
   <translation tag="Klipper has not loaded the timelapse macros, so no frames are captured. Add this line to printer.cfg and restart Klipper:" pt="O Klipper não carregou as macros de timelapse, então nenhum quadro é capturado. Adicione esta linha ao printer.cfg e reinicie o Klipper:"/>
   <translation tag="Klipper is halted — restart firmware to continue" pt="O Klipper está parado — reinicie o firmware para continuar"/>
   <translation tag="Klipper is restarting. Timelapse frames are captured from the next print." pt="O Klipper está reiniciando. Os quadros do timelapse são capturados a partir da próxima impressão."/>
+  <translation tag="Klipper isn&apos;t ready, so the nozzle size can&apos;t be changed" pt="O Klipper não está pronto, então o tamanho do bico não pode ser alterado"/>
   <translation tag="Klipper may restart" pt="O Klipper pode reiniciar"/>
   <translation tag="Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper&apos;s message below lists the boards." pt="O Klipper no host foi atualizado, e o firmware de uma ou mais placas controladoras é mais antigo. A mensagem do Klipper abaixo lista as placas."/>
   <translation tag="Klipper or Moonraker may restart while it updates." pt="O Klipper ou o Moonraker podem reiniciar durante a atualização."/>
@@ -5678,6 +5679,7 @@
   <translation tag="The previous settings come back in %d seconds unless you keep these." pt="As configurações anteriores voltam em %d segundos, a menos que você mantenha estas."/>
   <translation tag="The print already moved to another toolhead" pt="A impressão já passou para outro cabeçote"/>
   <translation tag="The print can no longer resume from here" pt="A impressão não pode mais ser retomada daqui"/>
+  <translation tag="The print changed while you were deciding, so nothing was canceled." pt="A impressão mudou enquanto você decidia, então nada foi cancelado."/>
   <translation tag="The print ended before any layer was printed. Nothing was changed." pt="A impressão terminou antes de qualquer camada ser impressa. Nada foi alterado."/>
   <translation tag="The print ended before the first strip. Nothing was changed." pt="A impressão terminou antes da primeira faixa. Nada foi alterado."/>
   <translation tag="The print file is damaged" pt="O arquivo de impressão está danificado"/>

@@ -12,6 +12,7 @@
 #include "../../lvgl/lvgl.h"
 #include "../lvgl_test_fixture.h"
 #include "../ui_test_utils.h"
+#include "moonraker_client_mock.h"
 #include "printer_plugin_status_state.h"
 
 #include <atomic>
@@ -610,4 +611,23 @@ TEST_CASE_METHOD(HelixPrintAPITestFixture, "HelixPrint API - accepts various val
             REQUIRE(error_message.find("directory traversal") == std::string::npos);
         }
     }
+}
+
+TEST_CASE_METHOD(HelixPrintAPITestFixture,
+                 "HelixPrint API - a started job queue is this screen's, a refused one is not",
+                 "[print][api][external_nozzle]") {
+    helix::screen_start_ledger().withdraw_any();
+    MoonrakerClientMock mock;
+    MoonrakerAPI queue_api(mock, state);
+    mock.connect("ws://mock/websocket", []() {}, []() {});
+
+    queue_api.queue().start_queue([]() {}, [](const MoonrakerError&) {});
+    helix::ui::UpdateQueue::instance().drain();
+    // Moonraker starts the next file by itself; history adds it with no start call here.
+    CHECK(helix::screen_start_ledger().claim("queued.gcode"));
+
+    mock.fail_next("server.job_queue.start", MoonrakerError::unknown("queue refused"));
+    queue_api.queue().start_queue([]() {}, [](const MoonrakerError&) {});
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK_FALSE(helix::screen_start_ledger().claim("other.gcode"));
 }

@@ -2829,6 +2829,7 @@
   <translation tag="Klipper has not loaded the timelapse macros, so no frames are captured. Add this line to printer.cfg and restart Klipper:" en="Klipper has not loaded the timelapse macros, so no frames are captured. Add this line to printer.cfg and restart Klipper:"/>
   <translation tag="Klipper is halted — restart firmware to continue" en="Klipper is halted — restart firmware to continue"/>
   <translation tag="Klipper is restarting. Timelapse frames are captured from the next print." en="Klipper is restarting. Timelapse frames are captured from the next print."/>
+  <translation tag="Klipper isn&apos;t ready, so the nozzle size can&apos;t be changed" en="Klipper isn&apos;t ready, so the nozzle size can&apos;t be changed"/>
   <translation tag="Klipper may restart" en="Klipper may restart"/>
   <translation tag="Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper&apos;s message below lists the boards." en="Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper&apos;s message below lists the boards."/>
   <translation tag="Klipper or Moonraker may restart while it updates." en="Klipper or Moonraker may restart while it updates."/>
@@ -5678,6 +5679,7 @@
   <translation tag="The previous settings come back in %d seconds unless you keep these." en="The previous settings come back in %d seconds unless you keep these."/>
   <translation tag="The print already moved to another toolhead" en="The print already moved to another toolhead"/>
   <translation tag="The print can no longer resume from here" en="The print can no longer resume from here"/>
+  <translation tag="The print changed while you were deciding, so nothing was canceled." en="The print changed while you were deciding, so nothing was canceled."/>
   <translation tag="The print ended before any layer was printed. Nothing was changed." en="The print ended before any layer was printed. Nothing was changed."/>
   <translation tag="The print ended before the first strip. Nothing was changed." en="The print ended before the first strip. Nothing was changed."/>
   <translation tag="The print file is damaged" en="The print file is damaged"/>

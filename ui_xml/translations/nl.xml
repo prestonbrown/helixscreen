@@ -2829,6 +2829,7 @@
   <translation tag="Klipper has not loaded the timelapse macros, so no frames are captured. Add this line to printer.cfg and restart Klipper:" nl="Klipper heeft de timelapse-macro&apos;s niet geladen, dus er worden geen frames vastgelegd. Voeg deze regel toe aan printer.cfg en herstart Klipper:"/>
   <translation tag="Klipper is halted — restart firmware to continue" nl="Klipper is gestopt — herstart de firmware om door te gaan"/>
   <translation tag="Klipper is restarting. Timelapse frames are captured from the next print." nl="Klipper herstart. Timelapse-frames worden vanaf de volgende print vastgelegd."/>
+  <translation tag="Klipper isn&apos;t ready, so the nozzle size can&apos;t be changed" nl="Klipper is niet gereed, dus de nozzlemaat kan niet worden gewijzigd"/>
   <translation tag="Klipper may restart" nl="Klipper kan herstarten"/>
   <translation tag="Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper&apos;s message below lists the boards." nl="Klipper op de host is bijgewerkt en de firmware op een of meer controllerboards is ouder. De melding van Klipper hieronder noemt de boards."/>
   <translation tag="Klipper or Moonraker may restart while it updates." nl="Klipper of Moonraker kan herstarten tijdens het bijwerken."/>
@@ -5678,6 +5679,7 @@
   <translation tag="The previous settings come back in %d seconds unless you keep these." nl="De vorige instellingen komen over %d seconden terug, tenzij je deze behoudt."/>
   <translation tag="The print already moved to another toolhead" nl="De print is al naar een andere printkop overgegaan"/>
   <translation tag="The print can no longer resume from here" nl="De print kan vanaf hier niet meer hervatten"/>
+  <translation tag="The print changed while you were deciding, so nothing was canceled." nl="De print is veranderd terwijl u koos, dus er is niets geannuleerd."/>
   <translation tag="The print ended before any layer was printed. Nothing was changed." nl="De print eindigde voordat er een laag geprint was. Er is niets gewijzigd."/>
   <translation tag="The print ended before the first strip. Nothing was changed." nl="De print eindigde vóór de eerste strook. Er is niets gewijzigd."/>
   <translation tag="The print file is damaged" nl="Het printbestand is beschadigd"/>

@@ -613,8 +613,9 @@ void ToolheadSettingsOverlay::run(const nozzle_size::ChangePlan& plan) {
         // fails sends nothing.
         config_editor_.safe_multi_edit(
             *api, plan.section, {{helix::system::ConfigEdit::Type::ADD_KEY, plan.key, plan.value}},
-            [token, this, gcode = plan.gcode]() {
-                token.defer("Toolhead::saved_sending", [this, gcode]() { send_saved_size(gcode); });
+            [token, this, api, gcode = plan.gcode]() {
+                token.defer("Toolhead::saved_sending",
+                            [this, api, gcode]() { send_saved_size(api, gcode); });
             },
             [token, this](const std::string& err) {
                 token.defer("Toolhead::save_failed", [this, err]() { finish(err); });
@@ -645,9 +646,16 @@ void ToolheadSettingsOverlay::run(const nozzle_size::ChangePlan& plan) {
     }
 }
 
-void ToolheadSettingsOverlay::send_saved_size(const std::string& gcode) {
+void ToolheadSettingsOverlay::send_saved_size(IMoonrakerAPI* saved_through,
+                                              const std::string& gcode) {
+    // The save took a moment: a print may have started, or another printer been
+    // selected. The command goes only to the printer the file belongs to, and only
+    // while it is idle; the next Klipper restart picks the saved size up either way.
     IMoonrakerAPI* api = get_moonraker_api();
-    if (!api) {
+    const bool printing = nozzle_size::inputs_from_state(get_printer_state()).printing;
+    if (api == nullptr || api != saved_through || printing) {
+        spdlog::warn("[{}] Not sending '{}': {}", get_name(), gcode,
+                     printing ? "a print is running" : "the printer changed");
         finish(lv_tr("The size is saved and takes effect at the next Klipper restart."));
         return;
     }

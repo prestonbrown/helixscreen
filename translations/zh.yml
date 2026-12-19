@@ -5190,6 +5190,8 @@ translations:
   Sliced for a High Flow nozzle; the printer has a standard one.: '已按 High Flow 喷嘴切片；打印机装的是标准喷嘴。'
   Sliced for a standard nozzle; the printer has High Flow.: '已按标准喷嘴切片；打印机装的是 High Flow 喷嘴。'
   Klipper restarting...: 'Klipper 重启中...'
+  The print changed while you were deciding, so nothing was canceled.: '您决定时打印已更改，因此未取消任何内容。'
+  Klipper isn't ready, so the nozzle size can't be changed: 'Klipper 尚未就绪，因此无法更改喷嘴尺寸'
   Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.: '按 {:g} mm 喷嘴（T{}）切片；打印机为 {:g} mm。'
   Sliced for {}, not {}.: '为 {} 切片，而不是 {}。'
   Slicer: 切片软件

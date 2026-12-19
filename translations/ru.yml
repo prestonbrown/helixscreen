@@ -5190,6 +5190,8 @@ translations:
   Sliced for a High Flow nozzle; the printer has a standard one.: 'Нарезано для сопла High Flow; в принтере стандартное сопло.'
   Sliced for a standard nozzle; the printer has High Flow.: 'Нарезано для стандартного сопла; в принтере сопло High Flow.'
   Klipper restarting...: 'Перезапуск Klipper...'
+  The print changed while you were deciding, so nothing was canceled.: 'Печать изменилась, пока вы решали, поэтому ничего не отменено.'
+  Klipper isn't ready, so the nozzle size can't be changed: 'Klipper не готов, поэтому размер сопла нельзя изменить'
   Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.: 'Нарезано для сопла {:g} мм на T{}; у принтера {:g} мм.'
   Sliced for {}, not {}.: 'Нарезано для {}, а не для {}.'
   Slicer: Слайсер
