@@ -1,6 +1,6 @@
 ---
 description: Create a release — bump version, changelog, tag, push. Automates the full release workflow.
-argument-hint: "[patch | minor | major | alpha | X.Y.Z | X.Y.Z-alpha.N | X.Y.Z-beta.N | X.Y.Z-rc.N]"
+argument-hint: "[patch | minor | major | X.Y.Z | X.Y.Z-beta | X.Y.Z-rc.N]"
 allowed-tools: ["Bash", "Read", "Glob", "Grep", "Edit", "Write", "AskUserQuestion", "WebFetch"]
 ---
 
@@ -68,11 +68,9 @@ and nothing in this workflow edits the main tree until STEP 7's merge back.
 
 **Which branch may release which version.** A patch on a shipped line lives on that
 line's branch, never on `main`, because `main` carries the next minor's development.
-Tagging `1.1.4` from a `main` reading `1.2.0-alpha.12` would publish 1.2 work as a 1.1
-patch, and tags only move forward, so there is no taking it back. `main` releases only
-`X.Y.Z-alpha.N` (its `RELEASE_CHANNEL` is `dev`); a `release/X.Y` branch releases its
-`X.Y.Z-beta.N`, `X.Y.Z-rc.N` and plain `X.Y.Z` versions
-(`docs/devel/RELEASE_PROCESS.md` § "The trunk's alpha line"). STEP 1 enforces the pairing
+Tagging `1.0.1` from a `main` reading `1.1.0-beta.1` would publish 1.1 work as a 1.0
+patch, and tags only move forward, so there is no taking it back. `main` may release any
+version; a `release/X.Y` branch may release only `X.Y.*`. STEP 1 enforces the pairing
 once the version is resolved.
 
 Every `main` hardcoded below is really `$BRANCH`: the green-SHA query, the merge back,
@@ -88,13 +86,7 @@ reads git and gh), and `make test-all` plus CI's UI slice (STEP 2).
 
 **Argument:** `$ARGUMENTS` (the user's argument to `/release`)
 
-### On `main`:
-- No argument, or `alpha`: the next alpha of the version the trunk is heading for (last tag
-  `v1.2.0-alpha.12` gives `1.2.0-alpha.13`). An explicit `X.Y.Z-alpha.N` is taken as given.
-- `patch`, `minor`, `major`, or any beta, rc or plain version: STOP. Those are cut from a
-  release branch.
-
-### If argument is a bump type (`patch`, `minor`, `major`) on a `release/X.Y` branch:
+### If argument is a bump type (`patch`, `minor`, `major`):
 - Parse last tag (strip `v` prefix) into MAJOR.MINOR.PATCH **plus any prerelease suffix**
 - **A prerelease on the last tag means that triple has not shipped.** `patch` finishes
   the prerelease line and resolves to the triple itself, not to the next patch. Treating
@@ -107,12 +99,12 @@ reads git and gh), and `make test-all` plus CI's UI slice (STEP 2).
   - last tag `v1.1.0-beta.1` + `minor` = `1.2.0`
   - last tag `v1.1.0-beta.1` + `major` = `2.0.0`
 
-### If argument is an explicit version (e.g., `1.2.0-alpha.13`, `1.2.0-beta.1`, `1.2.0-rc.1`, `1.2.0`):
+### If argument is an explicit version (e.g., `1.0.0`, `1.0.0-beta`, `1.0.0-rc.1`):
 - Strip leading `v` if present
 - Validate: must match pattern `MAJOR.MINOR.PATCH[-PRERELEASE]`
-- PRERELEASE can be: `alpha.N`, `beta.N`, `rc.N`
+- PRERELEASE can be: `alpha`, `beta`, `rc.N`
 
-### If no argument on a `release/X.Y` branch (on `main`, the alpha rule above applies):
+### If no argument:
 - Compare `VERSION.txt` content at `RELEASE_SHA` with last tag (strip `v` prefix)
 - If VERSION.txt is ALREADY different (higher) than last tag → use VERSION.txt value
 - If VERSION.txt matches last tag → use AskUserQuestion:
@@ -133,18 +125,13 @@ reads git and gh), and `make test-all` plus CI's UI slice (STEP 2).
   means it refused to rank the pair rather than guessing — also a STOP, never read
   that as agreement.
 - The version must belong to `$BRANCH`. On a `release/X.Y` branch, `NEW_VERSION` must
-  start with `X.Y.` and carry no `-alpha`; on `main` it must be an `-alpha.N`:
+  start with `X.Y.`; on `main` anything valid passes:
   ```bash
   case "$BRANCH" in
     release/*) case "$NEW_VERSION" in
-                 *-alpha*) echo "STOP: alphas come from main"; exit 1 ;;
                  "${BRANCH#release/}".*) ;;
                  *) echo "STOP: $NEW_VERSION does not belong to $BRANCH"; exit 1 ;;
                esac ;;
-    main) case "$NEW_VERSION" in
-            *-alpha.[0-9]*) ;;
-            *) echo "STOP: main releases only X.Y.Z-alpha.N"; exit 1 ;;
-          esac ;;
   esac
   ```
 - If validation fails → STOP with clear error

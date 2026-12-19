@@ -9,9 +9,9 @@ looks the section up by it for the update notes and the Discord post. The Play
 Store text for 1.2.0 is separate: `android/whatsnew/<version>.txt`, written in
 the release commit.
 
-Each `1.2.0-alpha.N` tag from the trunk gets its own short `CHANGELOG.md` entry for
+Each 1.2.0 prerelease tag from the trunk gets its own short `CHANGELOG.md` entry for
 what that build changed. This file is the cumulative story of the release, not a
-running log of the alphas.
+running log of the prereleases.
 
 **Scope:** everything on `main` that is not on `release/1.1`. A fix ported to a 1.1.x
 release belongs to that release and stays out of this file.
