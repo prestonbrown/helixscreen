@@ -924,7 +924,7 @@ void HelixTestFixture::reset_all(bool case_start) {
     // names over and withdraws them when it dies. The singleton still counts
     // them as registered, so it is dropped to re-register on next use.
     if (helix::lazy_global_if_exists<helix::ui::AmsEditOverlay>() &&
-        !lv_xml_get_subject(nullptr, "ams_edit_save_disabled")) {
+        !lv_xml_get_subject(nullptr, "ams_edit_save_state")) {
         helix::detail::lazy_global_slot<helix::ui::AmsEditOverlay>().reset();
     }
 

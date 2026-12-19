@@ -227,7 +227,12 @@ class AmsEditOverlayViewTestAccess {
         overlay_.selection_moved_ = true;
         overlay_.stage_selection_into_working();
     }
+    /// Stages the weight without saving it.
     void call_apply_weight(float grams) {
+        overlay_.apply_weight(grams, /*commit=*/false);
+    }
+    /// What a confirmed weight does: stage it and save it.
+    void confirm_weight(float grams) {
         overlay_.apply_weight(grams);
     }
     void set_tag(const helix::ams::TagReading& tag) {
@@ -304,12 +309,6 @@ class AmsEditOverlayViewTestAccess {
     }
     bool is_dirty() {
         return overlay_.is_dirty();
-    }
-    static bool save_is_disabled(int view, bool save_in_flight, bool dirty) {
-        return AmsEditOverlay::save_is_disabled(view, save_in_flight, dirty);
-    }
-    int save_disabled() {
-        return lv_subject_get_int(&overlay_.save_disabled_subject_);
     }
     /// What the identity prompt's "It's a new spool" button runs.
     void call_do_spoolman_save(helix::SpoolmanSlotSaver::LinkIntent intent) {
@@ -399,9 +398,6 @@ class AmsEditOverlayViewTestAccess {
     void call_handle_weight_tap() {
         overlay_.handle_weight_tap();
     }
-    int save_op() {
-        return lv_subject_get_int(&overlay_.save_op_subject_);
-    }
     int save_state() {
         return lv_subject_get_int(&overlay_.save_state_subject_);
     }
@@ -427,7 +423,6 @@ class AmsEditOverlayViewTestAccess {
     }
     void set_save_in_flight(bool in_flight) {
         overlay_.save_in_flight_ = in_flight;
-        overlay_.update_sync_button_state();
     }
     /// What a cover (keypad, scanner pushed on top) does to screen-scoped work.
     void drop_screen_lifetime() {

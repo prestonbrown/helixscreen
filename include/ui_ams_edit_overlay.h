@@ -60,16 +60,17 @@ namespace helix::ui {
  * catalog product (with its favorite star), or one Material list of precise
  * types under Generic or "Other…" (each list ends in a browse-the-catalog
  * entry; Brand leads with the favorites). Then the color dots, the swatches
- * and the color page, and for a new spool the spool tiles. Its edits, and the Details
- * screen's, are held until the summary's Save. Lane Settings shows Feeds
+ * and the color page, and for a new spool the spool tiles. Each confirmed change saves at
+ * once through the lane's save path and the editor stays open (commit_live()); a
+ * confirm made while a save runs waits and is resent. Lane Settings shows Feeds
  * Tool and Runout Backup, each only where the backend supports it.
- * Selection state lives in SpoolEditSelection; Save stages it into the
+ * Selection state lives in SpoolEditSelection; a save stages it into the
  * working SlotInfo. Tag-sourced fields show a badge and reset through
  * helix::ams::reset_to_tag.
  *
  * Lifecycle: on_deactivate() fires both when the overlay is POPPED and when it
  * is merely COVERED (e.g. QR scanner pushed on top). Completion therefore
- * fires only from Save / back-on-editor (guarded by completion_fired_), with
+ * fires only from back-on-editor or an assignment (guarded by completion_fired_), with
  * a NavigationManager close callback as the backdrop-tap safety net.
  *
  * ## Usage:
@@ -173,7 +174,7 @@ class AmsEditOverlay : public OverlayBase {
     void on_activate() override;
     void on_deactivating(DeactivateReason reason) override;
     void on_ui_destroyed() override;
-    /// A close that bypassed Save and Back completes the session as "not saved".
+    /// A close that bypassed Back completes the session as "not saved".
     void on_dismissed() override;
     /// The dropdown options, the colour selection ring and the logistics field
     /// text are populated on view entry, not by the XML — re-apply them for
@@ -226,6 +227,11 @@ class AmsEditOverlay : public OverlayBase {
     /// Whether @p info carries a colour someone chose: not the unset grey,
     /// and not the bare black some firmware reports for an empty slot.
     static bool slot_has_colour(const SlotInfo& info);
+
+    /// @p onto with every field the user edits (identity, color, temperatures, weights) that
+    /// @p edited changed from @p base: a confirm made while a save ran keeps its edits over
+    /// the slot that save settled.
+    static SlotInfo rebase_edits(const SlotInfo& base, const SlotInfo& edited, SlotInfo onto);
 
     /// The most colors a multi-color spool shows as dots, and takes from "+".
     /// A longer list keeps its later colors; they are not shown as dots.
@@ -310,11 +316,20 @@ class AmsEditOverlay : public OverlayBase {
     IMoonrakerAPI* api_ = nullptr;
     CompletionCallback completion_callback_;
     bool completion_fired_ = false; ///< Guards single-fire completion
-    // A Spoolman save is in flight. The editor stays open while it runs, so a
-    // second tap on Save is reachable and would start a second save. Back,
-    // the weight keypad and the scanner stay shut too: the save's completion
-    // closes the editor, and must not pop something pushed on top of it.
+    // A save is in flight. The editor stays open while it runs, so a second
+    // confirm is reachable and would start a second save: commit_live() holds
+    // it in queued_edit_ and resends it once the first settles. Back and the
+    // scanner stay shut meanwhile.
     bool save_in_flight_ = false;
+    /// A confirm arrived while a save ran: queued_edit_ is the slot as that
+    /// confirm staged it, and queued_base_ the slot the running save carries.
+    bool resave_queued_ = false;
+    /// The save under way is a live edit, which leaves the editor open; an assignment closes it.
+    bool keep_after_save_ = false;
+    SlotInfo queued_edit_;
+    SlotInfo queued_base_;
+    /// The slot the latest capture_save() commits, for queued_base_.
+    mutable SlotInfo last_saving_;
     /// Bumped by every show_for_slot(). Save completions run on
     /// object_lifetime_ (they are owed to Spoolman and the slot, not to the
     /// screen) and finish from a SaveCapture: a save commits the slot it
@@ -505,7 +520,6 @@ class AmsEditOverlay : public OverlayBase {
     /// The spools list: 0=loading, 1=fetch error (retry), 2=content, 3=nothing
     /// matches, 4=no spools at all ("edit_picker_state").
     helix::Subject picker_state_subject_{};
-    helix::Subject save_disabled_subject_{};  ///< 1=Save disabled ("ams_edit_save_disabled")
     helix::Subject is_managed_subject_{};     ///< 1=linked Spoolman spool ("ams_edit_is_managed")
     helix::Subject scan_enabled_subject_{};   ///< 1=QR button may show ("ams_edit_scan_enabled")
     helix::Subject product_hidden_subject_{}; ///< 1 while Generic selected
@@ -643,7 +657,6 @@ class AmsEditOverlay : public OverlayBase {
     /// kSaveFailed with save_error_subject_ saying why.
     helix::Subject save_state_subject_{};
     helix::Subject save_error_subject_{}; ///< "ams_edit_save_error"
-    helix::Subject save_op_subject_{};    ///< "ams_edit_save_op": Save's op-state, 1 while waiting
     /// The line a waiting save shows ("ams_edit_save_wait_text"): what the
     /// filament system is doing ahead of it, else "Saving...".
     helix::Subject save_wait_text_subject_{};
@@ -717,7 +730,6 @@ class AmsEditOverlay : public OverlayBase {
     [[nodiscard]] int lane_holding_spool(const helix::LinkedSpool& link) const;
     /// A running job draws from @p lane, so it keeps its spool.
     [[nodiscard]] bool lane_feeds_print(int lane) const;
-    void update_sync_button_state();
     void update_temp_display();
     bool is_dirty() const;
     bool selection_dirty() const;
@@ -813,6 +825,8 @@ class AmsEditOverlay : public OverlayBase {
         bool more_saved = false;  ///< a More PATCH ran ahead of this commit and landed
         bool stay_open = false;   ///< commit the slot but keep the editor (unsaved More edits)
         bool keep_editor = false; ///< once the lane holds the save, show it here rather than close
+        bool report_by_toast =
+            false; ///< a failure is a toast: the form was never the user's to fix
         std::vector<uint32_t> picked_colors; ///< the colors this save commits, if any were picked
     };
     SaveCapture capture_save() const;
@@ -857,10 +871,21 @@ class AmsEditOverlay : public OverlayBase {
     // Event Handlers
     void handle_back(); ///< Header back: per-view routing
     void handle_save();
-    void prompt_unsaved_changes();  ///< Back with unsaved edits: Save/Discard
-    void handle_weight_tap();       ///< Weight pill → numeric keypad
-    void apply_weight(float grams); ///< Keypad result → remaining weight
-    void handle_add_to_spoolman();  ///< Add to Spoolman & Assign
+    /// A confirmed change: save it now and keep the editor open, or hold it for
+    /// the save in flight to resend.
+    void commit_live();
+    /// Commit the held edits when there are any (a page left, a weight set).
+    void commit_live_if_dirty();
+    /// Whether a save leaves the editor open (it edits a spool; it is not assigning one).
+    [[nodiscard]] bool keeps_editor_open() const;
+    /// The slot the queued confirm left, resent after the running save settled to @p settled.
+    void resume_queued_save(const SlotInfo& settled);
+    /// A queued confirm whose save was refused stays on screen with the refusal.
+    void keep_queued_edit_after_failure();
+    void handle_weight_tap(); ///< Weight pill → numeric keypad
+    /// Keypad result → remaining weight; @p commit saves it, a drag saves on release.
+    void apply_weight(float grams, bool commit = true);
+    void handle_add_to_spoolman(); ///< Add to Spoolman & Assign
     /// The summary's Add to Spoolman: files the lane's untracked spool in
     /// Spoolman as it stands and links the lane to it, keeping the editor.
     void handle_link_to_spoolman();
@@ -882,12 +907,9 @@ class AmsEditOverlay : public OverlayBase {
     /// on. Empty while the filament system is idle.
     [[nodiscard]] static std::string save_wait_reason(const AmsBackend& backend,
                                                       const AmsSystemInfo& info);
-    /// The inline line a save that did not stick shows under Save.
+    /// The inline line a save that did not stick shows on the summary.
     [[nodiscard]] static std::string not_saved_message(helix::ams::PendingOutcome outcome,
                                                        const std::string& reason);
-
-    // Whether Save is unavailable, from the three things that decide it.
-    [[nodiscard]] static bool save_is_disabled(int view, bool save_in_flight, bool dirty);
 
     /// Whether the slot's brand and material are the linked spool's and cannot
     /// be written right now (Spoolman offline).

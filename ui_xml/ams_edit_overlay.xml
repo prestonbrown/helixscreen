@@ -3,14 +3,13 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- The lane spool editor: one overlay, one page at a time, picked by the
      ams_edit_page int subject (AmsEditOverlay::kPage*):
-       0 = the lane summary (the spool, its weight, Clear Lane and Save),
+       0 = the lane summary (the spool, its weight and Clear Lane),
        1 = the empty lane (what it last held, Same Filament, Choose),
        2 = the New Spool list (the user's spools, Use, Add New),
        3 = the Filament screen (material, brand, product, color),
        4 = the Lane Settings screen (tool, runout backup),
        5 = the Spoolman Details screen (price, location, lot, notes).
-     Edits on the Filament and Details screens are held until the summary's
-     Save. Colors open the color page (ColorPickerPage) over the overlay.
+     Each confirmed change saves at once and the overlay stays open. Colors open the color page (ColorPickerPage) over the overlay.
      Subjects are written from AmsEditOverlay. -->
 <component>
   <consts>
@@ -326,6 +325,7 @@
                         flag="hidden"/>
           <lv_slider name="weight_slider" width="100%" min_value="0" max_value="100" bind_value="ams_edit_weight_pct">
             <event_cb trigger="value_changed" callback="ams_edit_weight_slider_cb"/>
+            <event_cb trigger="released" callback="ams_edit_weight_slider_released_cb"/>
           </lv_slider>
         </lv_obj>
 
@@ -392,9 +392,7 @@
                 flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0" scrollable="false"
                 clickable="false"/>
 
-        <!-- Clear Lane at left, Save always at right: the spacer takes the
-             slack whenever the hint is hidden, so Save stays right with
-             Clear Lane hidden too. -->
+        <!-- Clear Lane at left, then one status slot. -->
         <lv_obj name="summary_actions"
                 width="100%" height="content" flex_flow="row" style_flex_cross_place="center" style_pad_all="0"
                 style_pad_gap="#space_md" scrollable="false">
@@ -405,11 +403,10 @@
             <bind_state_if_eq subject="ams_edit_clear_blocked" state="disabled" ref_value="1"/>
             <event_cb trigger="clicked" callback="ams_edit_clear_spool_cb"/>
           </ui_button>
-          <!-- One status slot beside Save: lane records still loading, what a
-               waiting save is queued behind, a save that failed, or why Clear
-               is greyed (the print draws from this lane). The slot sits in
-               the action row, so a status never moves the rows above it; a
-               save in progress also shows as Save's spinner. -->
+          <!-- One status slot: lane records still loading, what a waiting
+               save is queued behind, a save that failed, or why Clear is
+               greyed (the print draws from this lane). The slot sits in the
+               action row, so a status never moves the rows above it. -->
           <text_small name="lane_records_loading"
                       width="1" height="#button_height" flex_grow="1" long_mode="dots" text="Loading lane details…"
                       style_text_color="#text_muted">
@@ -430,18 +427,6 @@
                       style_text_color="#text_muted">
             <bind_flag_if cond="ams_edit_clear_blocked eq 0 or ams_edit_save_state ne 0" flag="hidden"/>
           </text_small>
-          <lv_obj width="1"
-                  height="content" flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0"
-                  scrollable="false" clickable="false">
-            <bind_flag_if cond="ams_edit_clear_blocked eq 1 or ams_edit_save_state ne 0" flag="hidden"/>
-          </lv_obj>
-          <ui_button name="btn_edit_save"
-                     width="content" height="#button_height" icon="check" text="Save" variant="primary"
-                     style_min_width="#ams_edit_weight_w" bind_op_state="ams_edit_save_op">
-            <bind_state_if cond="ams_edit_save_disabled eq 1 or ams_edit_save_state eq 1 or ams_lane_records_ready eq 0"
-                           state="disabled"/>
-            <event_cb trigger="clicked" callback="ams_edit_save_cb"/>
-          </ui_button>
         </lv_obj>
       </lv_obj>
 
@@ -734,7 +719,7 @@
       </lv_obj>
 
       <!-- ============================================================ -->
-      <!-- LANE SETTINGS (page 4): staged here, written by Save.         -->
+      <!-- LANE SETTINGS (page 4): written when the page closes.         -->
       <!-- ============================================================ -->
       <lv_obj name="lane_section"
               width="100%" height="100%" flex_flow="column" style_pad_all="0" style_pad_gap="#ams_edit_vgap"

@@ -1564,16 +1564,7 @@ TEST_CASE_METHOD(EditorFixture,
         CHECK(access.shown("summary_card"));
         CHECK(access.shown("btn_hdr_new_spool"));
         CHECK_FALSE(access.shown("empty_page"));
-        // Save is dirty-gated: a clean lane keeps it shut, an edit opens it.
-        lv_subject_t* records = lv_xml_get_subject(nullptr, "ams_lane_records_ready");
-        REQUIRE(records != nullptr);
-        lv_subject_set_int(records, 1);
-        REQUIRE_FALSE(access.is_dirty());
-        UpdateQueue::instance().drain();
-        CHECK(lv_obj_has_state(access.widget("btn_edit_save"), LV_STATE_DISABLED));
-        access.call_apply_weight(321);
-        UpdateQueue::instance().drain();
-        CHECK_FALSE(lv_obj_has_state(access.widget("btn_edit_save"), LV_STATE_DISABLED));
+        CHECK(access.widget("btn_edit_save") == nullptr);
     }
     close_editor_overlay();
 }
@@ -1587,9 +1578,6 @@ TEST_CASE_METHOD(EditorFixture, "weightless slot opens clean — no fabricated w
     access.call_update_ui();
 
     REQUIRE_FALSE(access.is_dirty());
-    auto* save_dis = lv_xml_get_subject(nullptr, "ams_edit_save_disabled");
-    REQUIRE(save_dis != nullptr);
-    REQUIRE(lv_subject_get_int(save_dis) == 1);             // Save stays disabled
     REQUIRE(access.working_info().total_weight_g <= 0);     // untouched
     REQUIRE(access.working_info().remaining_weight_g <= 0); // untouched
 
@@ -1746,7 +1734,6 @@ TEST_CASE_METHOD(EditorFixture, "a failed Spoolman write keeps the editor open o
     CHECK(access.working_info().remaining_weight_g == 500);
     CHECK(log.contains("Spoolman save failed; nothing written"));
     // Save is available again: the edit is still staged and still unsaved.
-    CHECK(access.save_disabled() == 0);
 
     close_editor_overlay();
 }
@@ -1795,9 +1782,7 @@ TEST_CASE_METHOD(EditorFixture, "a slow Spoolman write shows the save spinner un
     process_lvgl(10);
 
     // The write is out and unanswered: Save is held and shows its spinner.
-    CHECK(access.save_disabled() == 1);
     CHECK(access.save_state() == AmsEditOverlayViewTestAccess::kSaveWaiting);
-    CHECK(access.save_op() == 1);
 
     rig.client.fire_deferred_error("server.spoolman.proxy",
                                    MoonrakerError::unknown("spoolman unreachable"));
@@ -1805,8 +1790,6 @@ TEST_CASE_METHOD(EditorFixture, "a slow Spoolman write shows the save spinner un
     process_lvgl(10);
     UpdateQueue::instance().drain();
     CHECK(access.save_state() == AmsEditOverlayViewTestAccess::kSaveFailed);
-    CHECK(access.save_op() == 0);
-    CHECK(access.save_disabled() == 0);
 
     close_editor_overlay();
 }
@@ -1834,14 +1817,12 @@ TEST_CASE_METHOD(EditorFixture, "a slow Spoolman notes PATCH shows the save spin
     process_lvgl(10);
 
     CHECK(access.save_state() == AmsEditOverlayViewTestAccess::kSaveWaiting);
-    CHECK(access.save_op() == 1);
 
     rig.client.fire_deferred_error("server.spoolman.proxy",
                                    MoonrakerError::unknown("spoolman unreachable"));
     UpdateQueue::instance().drain();
     process_lvgl(10);
     UpdateQueue::instance().drain();
-    CHECK(access.save_op() == 0);
     CHECK(access.save_state() != AmsEditOverlayViewTestAccess::kSaveWaiting);
 
     close_editor_overlay();
@@ -2028,23 +2009,6 @@ TEST_CASE("AmsEditOverlay::temps_line shows one temperature for equal ends and l
     CHECK(AmsEditOverlay::temps_line(0, 0, 0).empty());
 }
 
-TEST_CASE("AmsEditOverlay::save_is_disabled holds Save shut while a save is in flight",
-          "[ams_edit_overlay][spool_edit]") {
-    // The rule as a rule, with no editor around it: the async seam a live save
-    // runs through is what makes the in-flight moment unobservable otherwise.
-    using Access = AmsEditOverlayViewTestAccess;
-
-    SECTION("the editor gates on the edit") {
-        CHECK(Access::save_is_disabled(AmsEditOverlay::kViewEditor, false, false));
-        CHECK_FALSE(Access::save_is_disabled(AmsEditOverlay::kViewEditor, false, true));
-    }
-
-    SECTION("a save in flight holds it shut on any view") {
-        CHECK(Access::save_is_disabled(AmsEditOverlay::kViewEditor, true, true));
-        CHECK(Access::save_is_disabled(AmsEditOverlay::kViewEditor, true, false));
-    }
-}
-
 // Identity dropdown form: pure selection rules + option publishing
 
 TEST_CASE("selection_from_slot splits family/variant/brand", "[ams_edit_overlay][dropdown]") {
@@ -2169,13 +2133,11 @@ TEST_CASE_METHOD(EditorFixture, "every identity dropdown stages its pick through
     REQUIRE(overlay.show_for_slot(test_screen(), 0, untracked_slot(), nullptr, nullptr));
     UpdateQueue::instance().drain();
     process_lvgl(10);
-    REQUIRE(access.save_disabled() == 1);
 
     // Material, through the stacked layout's dropdown.
     REQUIRE(access.pick_dropdown("dropdown_material", "PLA"));
     process_lvgl(5);
     CHECK(access.sel().family == "PLA");
-    CHECK(access.save_disabled() == 0);
 
     // A precise type in the same list sets the family and the variant at once.
     REQUIRE(access.pick_dropdown("dropdown_material", "PLA-CF"));
@@ -2524,11 +2486,9 @@ TEST_CASE_METHOD(EditorFixture, "a More-section edit lights Save and stages on i
 
     // A Notes-only edit is a real edit: dirty, Save lit, and it survives
     // Save's staging.
-    REQUIRE(access.save_disabled() == 1);
     access.set_detail_field("detail_field_comment", "keep dry");
     UpdateQueue::instance().drain();
     CHECK(access.is_dirty());
-    CHECK(access.save_disabled() == 0);
 
     access.call_handle_save();
     UpdateQueue::instance().drain();
@@ -2972,7 +2932,7 @@ TEST_CASE_METHOD(EditorFixture, "the editor reopens while its last close is stil
     display.set_animations_enabled(animations_were_enabled);
 }
 
-TEST_CASE_METHOD(EditorFixture, "a save in flight holds Back and the keypad shut",
+TEST_CASE_METHOD(EditorFixture, "a save in flight holds Back shut",
                  "[ams_edit_overlay][save][session]") {
     auto& overlay = get_ams_edit_overlay();
     AmsEditOverlayViewTestAccess access(overlay);
@@ -2986,13 +2946,10 @@ TEST_CASE_METHOD(EditorFixture, "a save in flight holds Back and the keypad shut
 
     access.set_save_in_flight(true);
     access.call_handle_back();
-    access.call_handle_weight_tap();
     UpdateQueue::instance().drain();
     process_lvgl(10);
     CHECK_FALSE(fired);
-    CHECK_FALSE(ui_keypad_is_visible());
     CHECK(NavigationManager::instance().is_panel_on_top(root));
-    CHECK(access.save_disabled() == 1);
     close_editor_overlay();
 
     // The next session starts with Save governed by its own edits alone.
@@ -3000,7 +2957,6 @@ TEST_CASE_METHOD(EditorFixture, "a save in flight holds Back and the keypad shut
     UpdateQueue::instance().drain();
     process_lvgl(10);
     access.call_apply_weight(321);
-    CHECK(access.save_disabled() == 0);
     close_editor_overlay();
 }
 
@@ -3087,7 +3043,6 @@ TEST_CASE_METHOD(EditorFixture, "a price the field rounds does not make the edit
     access.seed_detail_fetch(fetched);
     UpdateQueue::instance().drain();
     CHECK_FALSE(access.is_dirty());
-    CHECK(access.save_disabled() == 1);
 
     // A real edit of the price still counts.
     access.set_detail_field("detail_field_price", "21.50");
@@ -3190,11 +3145,7 @@ TEST_CASE_METHOD(OverlayConsumerCommitFixture, "a Material dropdown pick reaches
     UpdateQueue::instance().drain();
     process_lvgl(10);
 
-    // Save, through its XML-registered callback.
-    lv_obj_t* save = access.widget("btn_edit_save");
-    REQUIRE(save != nullptr);
-    REQUIRE(access.save_disabled() == 0);
-    lv_obj_send_event(save, LV_EVENT_CLICKED, nullptr);
+    access.call_handle_save();
     UpdateQueue::instance().drain();
     process_lvgl(10);
 
@@ -3528,7 +3479,6 @@ TEST_CASE_METHOD(EditorFixture, "the editor's non-swatch targets reach 44px",
     check_44("btn_remaining_minus");
     check_44("btn_remaining_plus");
     check_44("btn_clear_spool");
-    check_44("btn_edit_save");
     check_44("summary_card");
     // The Filament screen's tag bar.
     access.open_page(AmsEditOverlay::kPageFilament);
@@ -3734,7 +3684,6 @@ TEST_CASE_METHOD(MockApiUiFixture, "Save keeps More edits whose spool record nev
     helix::ui::set_test_toast_hook(
         [&](ToastSeverity, const std::string& msg, uint32_t) { toasts.push_back(msg); });
     access.set_detail_field("detail_field_comment", "keep me");
-    REQUIRE(access.save_disabled() == 0);
     access.call_handle_save();
     UpdateQueue::instance().drain();
     process_lvgl(10);
@@ -4025,9 +3974,10 @@ void set_material(AmsBackendMock& backend, int slot, const char* material) {
 
 } // namespace
 
-TEST_CASE_METHOD(OverlayConsumerCommitFixture,
-                 "an Assigned Tool pick is staged, and Save writes it through the backend",
-                 "[ams_edit_overlay][lane_settings]") {
+TEST_CASE_METHOD(
+    OverlayConsumerCommitFixture,
+    "an Assigned Tool pick is staged, and leaving its page writes it through the backend",
+    "[ams_edit_overlay][lane_settings]") {
     REQUIRE(helix::ui::lane_settings::show_tool_row(backend));
     std::vector<std::pair<ToastSeverity, std::string>> toasts;
     helix::ui::set_test_toast_hook([&](ToastSeverity sev, const std::string& msg, uint32_t) {
@@ -4059,15 +4009,13 @@ TEST_CASE_METHOD(OverlayConsumerCommitFixture,
     process_lvgl(10);
     CHECK(backend->get_tool_mapping()[0] == t0_before);
     CHECK(access.is_dirty());
-    CHECK(access.save_disabled() == 0);
     CHECK(access.subject_text("ams_edit_lane_line").rfind("Assigned T0", 0) == 0);
     CHECK(toasts.empty());
 
-    // Save writes it: the same backend call the slot menu makes, and the
+    // Leaving the page writes it: the same backend call the slot menu makes, and the
     // shared-lane warning naming both tools by their labels.
     access.call_handle_back();
     REQUIRE(access.page() == AmsEditOverlay::kPageSummary);
-    access.call_handle_save();
     UpdateQueue::instance().drain();
     process_lvgl(10);
     CHECK(backend->get_tool_mapping()[0] == 2);
@@ -4076,37 +4024,9 @@ TEST_CASE_METHOD(OverlayConsumerCommitFixture,
     CHECK(toasts[0].first == ToastSeverity::WARNING);
     CHECK(toasts[0].second.find("T0") != std::string::npos);
     CHECK(toasts[0].second.find("T2") != std::string::npos);
-    // Nothing of the slot's own changed, so the Save closes with no slot edit.
-    CHECK(completions == 1);
-    CHECK_FALSE(saved);
-}
-
-TEST_CASE_METHOD(OverlayConsumerCommitFixture, "leaving without Save writes no staged lane setting",
-                 "[ams_edit_overlay][lane_settings]") {
-    auto& overlay = get_ams_edit_overlay();
-    AmsEditOverlayViewTestAccess access(overlay);
-    int completions = 0;
-    bool saved = true;
-    show_editor_on_lane(*this, *backend, 2, &completions, &saved);
-    const int t0_before = backend->get_tool_mapping()[0];
-    access.open_page(AmsEditOverlay::kPageLane);
-    REQUIRE(access.pick_dropdown("tool_dropdown", "T0"));
-    access.call_handle_back();
-    REQUIRE(access.page() == AmsEditOverlay::kPageSummary);
-
-    // Back from the summary asks about the staged change; Discard closes.
-    access.call_handle_back();
-    UpdateQueue::instance().drain();
-    process_lvgl(10);
-    REQUIRE_FALSE(ModalStack::instance().stack_empty());
-    helix::test::answer_top_modal("btn_secondary");
-    UpdateQueue::instance().drain();
-    process_lvgl(10);
-    CHECK(completions == 1);
-    CHECK_FALSE(saved);
-    CHECK(backend->get_tool_mapping()[0] == t0_before);
-    CHECK(helix::ui::lane_settings::assigned_tool(*backend, 2) == 2);
-    ModalStack::instance().clear();
+    // Nothing of the slot's own changed: the editor stays open and no slot edit is sent.
+    CHECK(completions == 0);
+    close_editor_overlay();
 }
 
 TEST_CASE_METHOD(BoxWinsFixture,
@@ -4128,28 +4048,11 @@ TEST_CASE_METHOD(BoxWinsFixture,
 
     SECTION("only the lane changed") {
         access.call_handle_back();
-        access.call_handle_save();
         settle();
         CHECK(access.dropdown_selected("tool_dropdown") == before);
         CHECK_FALSE(access.dirty());
         CHECK(access.save_state() == AmsEditOverlayViewTestAccess::kSaveFailed);
         CHECK(access.save_error() == "The lane settings weren't changed.");
-        CHECK_FALSE(fired);
-    }
-    SECTION("the spool changed too: it is kept, unsaved") {
-        access.call_handle_back();
-        access.click("summary_card");
-        REQUIRE(access.pick_dropdown("dropdown_material", "PETG"));
-        access.call_handle_back();
-        REQUIRE(access.page() == AmsEditOverlay::kPageSummary);
-        const std::string material_before = backend->get_slot_info(0).material;
-        access.call_handle_save();
-        settle();
-        CHECK(access.dropdown_selected("tool_dropdown") == before);
-        CHECK(access.dirty());
-        CHECK(access.save_state() == AmsEditOverlayViewTestAccess::kSaveFailed);
-        CHECK(access.save_error().find("the spool wasn't saved") != std::string::npos);
-        CHECK(backend->get_slot_info(0).material == material_before);
         CHECK_FALSE(fired);
     }
     close_editor_overlay();
@@ -4335,7 +4238,6 @@ TEST_CASE_METHOD(OverlayConsumerCommitFixture,
         REQUIRE(access.pick_dropdown("backup_dropdown", "Gate 3"));
         UpdateQueue::instance().drain();
         CHECK(helix::ui::lane_settings::backup_of(*backend, 1) == -1);
-        CHECK(access.save_disabled() == 0);
         CHECK(access.subject_text("ams_edit_runout_text") ==
               "When this spool runs out, printing continues from Gate 3.");
         // Switching off at the printer leaves a backup that does nothing.
@@ -4360,7 +4262,6 @@ TEST_CASE_METHOD(OverlayConsumerCommitFixture,
         CHECK(toasts[0].first == ToastSeverity::ERROR);
         CHECK(access.dropdown_selected("backup_dropdown") == "None");
         CHECK_FALSE(access.is_dirty());
-        CHECK(access.save_disabled() == 1);
         close_editor_overlay();
         CHECK(helix::ui::lane_settings::backup_of(*backend, 1) == -1);
     }
@@ -4613,7 +4514,7 @@ TEST_CASE_METHOD(MockApiUiFixture,
     access.set_working_info(loaded);
     access.call_handle_back();
     REQUIRE(access.page() == AmsEditOverlay::kPageSummary);
-    access.click("btn_edit_save");
+    access.call_handle_save();
     UpdateQueue::instance().drain();
     process_lvgl(10);
 
@@ -4790,7 +4691,7 @@ struct SaveAckFixture : EditorFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(SaveAckFixture, "the spool editor closes once the lane holds the save",
+TEST_CASE_METHOD(SaveAckFixture, "the spool editor stays open once the lane holds the save",
                  "[ams_edit_overlay][save_ack]") {
     AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());
     client.defer_next("server.database.post_item");
@@ -4803,9 +4704,71 @@ TEST_CASE_METHOD(SaveAckFixture, "the spool editor closes once the lane holds th
 
     client.fire_deferred("server.database.post_item");
     settle();
-    CHECK(access.closed());
+    CHECK_FALSE(access.closed());
     CHECK(access.save_state() == 0);
     CHECK(backend->get_slot_info(1).material == "PETG");
+    CHECK_FALSE(access.dirty());
+    close_editor_overlay();
+}
+
+TEST_CASE_METHOD(SaveAckFixture, "a confirmed weight saves at once and keeps the editor open",
+                 "[ams_edit_overlay][save_ack][live_save]") {
+    AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());
+    save_petg(access); // opens the editor
+    settle();
+    REQUIRE(access.save_state() == 0);
+
+    access.confirm_weight(250);
+    settle();
+    CHECK_FALSE(access.closed());
+    CHECK(access.save_state() == 0);
+    CHECK(backend->get_slot_info(1).remaining_weight_g == Catch::Approx(250.0f));
+    close_editor_overlay();
+}
+
+TEST_CASE_METHOD(SaveAckFixture,
+                 "a second confirm while a save is in flight is resent and keeps both edits",
+                 "[ams_edit_overlay][save_ack][live_save]") {
+    AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());
+    client.defer_next("server.database.post_item");
+    save_petg(access);
+    REQUIRE(access.save_state() == 1);
+
+    access.confirm_weight(500); // arrives while the PETG write is out
+    CHECK(access.save_state() == 1);
+    CHECK(backend->get_slot_info(1).remaining_weight_g != Catch::Approx(500.0f));
+
+    client.fire_deferred("server.database.post_item");
+    settle();
+    settle();
+    CHECK_FALSE(access.closed());
+    CHECK(access.save_state() == 0);
+    CHECK(backend->get_slot_info(1).material == "PETG");
+    CHECK(backend->get_slot_info(1).remaining_weight_g == Catch::Approx(500.0f));
+    CHECK_FALSE(access.dirty());
+    close_editor_overlay();
+}
+
+TEST_CASE("rebase_edits puts only the fields the later confirm changed over the settled slot",
+          "[ams_edit_overlay][live_save]") {
+    SlotInfo base;
+    base.material = "PLA";
+    base.brand = "eSUN";
+    base.color_rgb = 0x112233;
+    base.remaining_weight_g = 800;
+    SlotInfo edited = base;
+    edited.remaining_weight_g = 500;
+    edited.color_rgb = 0x445566;
+    SlotInfo settled = base;
+    settled.material = "PETG"; // what the first save wrote
+    settled.spoolman_id = 9;   // a link the first save made
+
+    const SlotInfo merged = AmsEditOverlay::rebase_edits(base, edited, settled);
+    CHECK(merged.remaining_weight_g == 500);
+    CHECK(merged.color_rgb == 0x445566);
+    CHECK(merged.material == "PETG");
+    CHECK(merged.spoolman_id == 9);
+    CHECK(merged.brand == "eSUN");
 }
 
 TEST_CASE_METHOD(SaveAckFixture, "a save queued behind a load says which load it waits for",
@@ -4830,7 +4793,8 @@ TEST_CASE_METHOD(SaveAckFixture, "a save queued behind a load says which load it
 
     client.fire_deferred("server.database.post_item");
     settle();
-    CHECK(access.closed());
+    CHECK(access.save_state() == 0);
+    close_editor_overlay();
 }
 
 TEST_CASE_METHOD(SaveAckFixture, "a save with the filament system idle just says it is saving",
@@ -4844,7 +4808,8 @@ TEST_CASE_METHOD(SaveAckFixture, "a save with the filament system idle just says
 
     client.fire_deferred("server.database.post_item");
     settle();
-    CHECK(access.closed());
+    CHECK(access.save_state() == 0);
+    close_editor_overlay();
 }
 
 TEST_CASE_METHOD(SaveAckFixture, "a save in flight or failed moves nothing on the summary page",
@@ -4857,10 +4822,10 @@ TEST_CASE_METHOD(SaveAckFixture, "a save in flight or failed moves nothing on th
 
     lv_obj_t* page = access.widget("summary_page");
     lv_obj_t* card = access.widget("summary_card");
-    lv_obj_t* save = access.widget("btn_edit_save");
+    lv_obj_t* save = access.widget("summary_actions");
     REQUIRE((page && card && save));
     lv_obj_update_layout(page);
-    // The card heads the page, and Save ends on the screen.
+    // The card heads the page, and the action row ends on the screen.
     const auto card_top = [&] { return lv_obj_get_y(card); };
     const auto save_bottom = [&] {
         lv_area_t a;
@@ -4872,10 +4837,7 @@ TEST_CASE_METHOD(SaveAckFixture, "a save in flight or failed moves nothing on th
     const int idle_save_bottom = save_bottom();
     CHECK(idle_top == 0);
     CHECK(idle_save_bottom < screen_h);
-    // Save carries the progress itself: a spinner in its icon slot.
-    lv_obj_t* spinner = ui_button_get_op_spinner(save);
-    REQUIRE(spinner != nullptr);
-    CHECK_FALSE(lv_obj_has_flag(spinner, LV_OBJ_FLAG_HIDDEN));
+    CHECK(access.shown("save_waiting"));
 
     client.fire_deferred_error("server.database.post_item",
                                MoonrakerError::unknown("database is read-only"));
@@ -4959,7 +4921,7 @@ TEST_CASE_METHOD(SaveAckFixture, "an edit that only clears still reports a faile
     close_editor_overlay();
 }
 
-TEST_CASE_METHOD(SaveAckFixture, "a meter flush between Save and its echo still closes the editor",
+TEST_CASE_METHOD(SaveAckFixture, "a meter flush between Save and its echo still settles the save",
                  "[ams_edit_overlay][save_ack][review]") {
     AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());
     auto& overlay = get_ams_edit_overlay();
@@ -4993,9 +4955,9 @@ TEST_CASE_METHOD(SaveAckFixture, "a meter flush between Save and its echo still 
     client.fire_deferred("server.database.get_item");
     settle();
 
-    CHECK(access.closed());
     CHECK(access.save_state() == 0);
     CHECK(backend->get_slot_info(1).material == "PETG");
+    close_editor_overlay();
 }
 
 TEST_CASE_METHOD(SaveAckFixture, "a commit result nobody took is not reported by a later save",
@@ -5016,7 +4978,8 @@ TEST_CASE_METHOD(SaveAckFixture, "a commit result nobody took is not reported by
     access.call_handle_save();
     settle();
     CHECK(access.save_error().find("stale") == std::string::npos);
-    CHECK(access.closed());
+    CHECK(access.save_state() == 0);
+    close_editor_overlay();
 }
 
 TEST_CASE("a save that is not confirmed names the reason, or a generic one",
@@ -6169,8 +6132,9 @@ TEST_CASE_METHOD(SaveAckFixture, "a picked color joins the recents only once the
     CHECK(recents() == before);
     client.fire_deferred("server.database.post_item");
     settle();
-    REQUIRE(access.closed());
+    REQUIRE(access.save_state() == 0);
     CHECK(recents().front() == 0x2468AC);
+    close_editor_overlay();
 }
 
 TEST_CASE_METHOD(OverlayConsumerCommitFixture,
@@ -6250,7 +6214,7 @@ TEST_CASE_METHOD(OverlayConsumerCommitFixture,
     CHECK_FALSE(lv_obj_is_hidden(access.widget("color_preview_bands")));
 
     // Save writes the list and the mode; the slot's color is the first.
-    lv_obj_send_event(access.widget("btn_edit_save"), LV_EVENT_CLICKED, nullptr);
+    access.call_handle_save();
     UpdateQueue::instance().drain();
     process_lvgl(10);
     const SlotInfo saved = backend->get_slot_info(0);
@@ -6278,7 +6242,7 @@ TEST_CASE_METHOD(OverlayConsumerCommitFixture,
     CHECK(lv_obj_get_y(access.row_swatches().front()) < dots_bottom());
     access.call_seg_hold(0); // the last color stays
     CHECK(access.draft_colors() == std::vector<uint32_t>{0xD4AF37});
-    lv_obj_send_event(access.widget("btn_edit_save"), LV_EVENT_CLICKED, nullptr);
+    access.call_handle_save();
     UpdateQueue::instance().drain();
     process_lvgl(10);
     CHECK(backend->get_slot_info(0).multi_color_hexes.empty());
@@ -6302,7 +6266,7 @@ TEST_CASE_METHOD(OverlayConsumerCommitFixture,
     UpdateQueue::instance().drain();
     process_lvgl(10);
     access.call_color_mode(AmsEditOverlay::kColorModeCoaxial);
-    lv_obj_send_event(access.widget("btn_edit_save"), LV_EVENT_CLICKED, nullptr);
+    access.call_handle_save();
     UpdateQueue::instance().drain();
     process_lvgl(10);
     const SlotInfo saved = backend->get_slot_info(0);
@@ -6332,7 +6296,7 @@ TEST_CASE_METHOD(OverlayConsumerCommitFixture,
     access.call_seg_tap(1);
     access.call_apply_color(0x00FF00);
     access.call_seg_hold(3);
-    lv_obj_send_event(access.widget("btn_edit_save"), LV_EVENT_CLICKED, nullptr);
+    access.call_handle_save();
     UpdateQueue::instance().drain();
     process_lvgl(10);
     CHECK(AmsEditOverlay::split_color_list(backend->get_slot_info(0).multi_color_hexes) ==
@@ -6369,9 +6333,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     close_editor_overlay();
 }
 
-TEST_CASE_METHOD(OverlayConsumerCommitFixture,
-                 "one draft: a pick on the color page edits the draft, Back keeps it, Save "
-                 "commits it, Discard drops it",
+TEST_CASE_METHOD(OverlayConsumerCommitFixture, "closing the color page saves the pick",
                  "[ams_edit_overlay][color_picker]") {
     SlotInfo start = untracked_slot();
     REQUIRE(helix::test::apply_edit(*backend, 0, start).success());
@@ -6399,21 +6361,6 @@ TEST_CASE_METHOD(OverlayConsumerCommitFixture,
 
     open();
     const uint32_t picked = pick_on_page(12);
-    CHECK(access.draft_colors() == std::vector<uint32_t>{picked});
-    CHECK(backend->get_slot_info(0).color_rgb == start.color_rgb);
-    lv_obj_send_event(access.widget("btn_edit_save"), LV_EVENT_CLICKED, nullptr);
-    UpdateQueue::instance().drain();
-    process_lvgl(10);
-    CHECK(backend->get_slot_info(0).color_rgb == picked);
-    close_editor_overlay();
-
-    open();
-    const uint32_t dropped = pick_on_page(20);
-    REQUIRE(dropped != picked);
-    lv_obj_send_event(access.widget("back_button"), LV_EVENT_CLICKED, nullptr);
-    UpdateQueue::instance().drain();
-    process_lvgl(10);
-    helix::test::answer_top_modal("btn_secondary"); // Discard
     UpdateQueue::instance().drain();
     process_lvgl(10);
     CHECK(backend->get_slot_info(0).color_rgb == picked);

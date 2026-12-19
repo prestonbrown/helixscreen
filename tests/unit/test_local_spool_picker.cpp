@@ -363,9 +363,6 @@ TEST_CASE_METHOD(LocalLaneEditor,
     AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());
     access.step_remaining(-100.0f);
     settle();
-    REQUIRE(access.is_dirty());
-    access.call_handle_save();
-    settle();
 
     // The owner works the used weight out from what is left: 660 - 100 = 560 left.
     CHECK(record(1)["used_weight"].get<double>() == Catch::Approx(440.0));

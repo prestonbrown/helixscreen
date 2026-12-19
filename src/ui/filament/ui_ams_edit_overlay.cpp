@@ -508,7 +508,6 @@ void AmsEditOverlay::follow_lane() {
 #endif
     open_lane_page(fresh, false);
     update_ui();
-    update_sync_button_state();
 }
 
 void AmsEditOverlay::fetch_linked_spool() {
@@ -625,7 +624,6 @@ void AmsEditOverlay::apply_linked_spool(int spool_id, const SpoolInfo& spool) {
         update_summary();
         update_temp_display();
         populate_detail_fields();
-        update_sync_button_state();
     }
 }
 
@@ -798,10 +796,8 @@ void AmsEditOverlay::init_subjects() {
 
         // Header Save button dirty gate (1=disabled). Starts disabled — nothing
         // is dirty when the editor opens.
-        UI_MANAGED_SUBJECT_INT(save_disabled_subject_, 1, "ams_edit_save_disabled", subjects_);
 
         UI_MANAGED_SUBJECT_INT(save_state_subject_, kSaveIdle, "ams_edit_save_state", subjects_);
-        UI_MANAGED_SUBJECT_INT(save_op_subject_, 0, "ams_edit_save_op", subjects_);
         UI_MANAGED_SUBJECT_STRING(save_error_subject_, save_error_buf_, "", "ams_edit_save_error",
                                   subjects_);
         UI_MANAGED_SUBJECT_STRING(save_wait_text_subject_, save_wait_text_buf_, "Saving...",
@@ -1175,14 +1171,12 @@ void AmsEditOverlay::handle_option_selected(int row, int index) {
     rebuild_option_lists();
     update_summary();
     update_temp_display();
-    update_sync_button_state();
 }
 
 // View Switching
 
 void AmsEditOverlay::set_view(int view) {
     lv_subject_set_int(&view_mode_subject_, view);
-    update_sync_button_state();
 }
 
 void AmsEditOverlay::set_mode(int mode) {
@@ -1393,11 +1387,8 @@ void AmsEditOverlay::update_tag_reset() {
 }
 
 void AmsEditOverlay::handle_weight_slider(int pct) {
-    if (save_in_flight_) {
-        return;
-    }
     const float total = shown_spool_weight().total_g;
-    apply_weight(std::round(total * static_cast<float>(pct) / 100.0f));
+    apply_weight(std::round(total * static_cast<float>(pct) / 100.0f), /*commit=*/false);
 }
 
 void AmsEditOverlay::handle_new_spool() {
@@ -1426,7 +1417,6 @@ void AmsEditOverlay::handle_add_new_spool() {
     lv_subject_set_int(&adding_subject_, 1);
     rebuild_option_lists();
     update_ui();
-    update_sync_button_state();
     set_page(kPageFilament);
 }
 
@@ -1546,7 +1536,6 @@ void AmsEditOverlay::handle_different_spool() {
     rebuild_option_lists();
     update_summary();
     update_temp_display();
-    update_sync_button_state();
     populate_picker();
 }
 
@@ -1587,7 +1576,6 @@ bool AmsEditOverlay::back_to_edit_spool() {
     update_summary();
     update_temp_display();
     populate_detail_fields();
-    update_sync_button_state();
     fetch_linked_spool();
     return true;
 }
@@ -2018,7 +2006,6 @@ void AmsEditOverlay::apply_catalog_pick(const helix::printer::EffectiveFilament&
     rebuild_option_lists();
     update_summary();
     update_temp_display();
-    update_sync_button_state();
 }
 
 void AmsEditOverlay::refresh_spool_tiles() {
@@ -2094,7 +2081,6 @@ void AmsEditOverlay::handle_common_spool(size_t index) {
     rebuild_option_lists();
     update_summary();
     update_temp_display();
-    update_sync_button_state();
 }
 
 void AmsEditOverlay::apply_size_chip(int chip, float remaining_g, float total_g) {
@@ -2121,9 +2107,6 @@ void AmsEditOverlay::stage_size_into_working() {
 }
 
 void AmsEditOverlay::handle_remaining_step(float delta_g) {
-    if (save_in_flight_) {
-        return;
-    }
     // From the value the summary shows: an unknown weight steps from full.
     const ShownWeight shown = shown_spool_weight();
     apply_weight(spool_assign::step_remaining(shown.remaining_g, delta_g, shown.total_g));
@@ -2760,17 +2743,6 @@ bool AmsEditOverlay::is_dirty() const {
            lane_settings_dirty();
 }
 
-void AmsEditOverlay::update_sync_button_state() {
-    if (!subjects_initialized_) {
-        return;
-    }
-    // The editor view's Save is dirty-gated; a save in flight holds it shut on
-    // every view.
-    const int view = lv_subject_get_int(&view_mode_subject_);
-    lv_subject_set_int(&save_disabled_subject_,
-                       save_is_disabled(view, save_in_flight_, is_dirty()) ? 1 : 0);
-}
-
 bool AmsEditOverlay::identity_locked(const SlotInfo& original, const SlotInfo& working,
                                      bool spoolman_available) {
     if (spoolman_available) {
@@ -2778,13 +2750,6 @@ bool AmsEditOverlay::identity_locked(const SlotInfo& original, const SlotInfo& w
     }
     // Only the spool the editor opened on.
     return original.spoolman_id > 0 && working.spoolman_id == original.spoolman_id;
-}
-
-bool AmsEditOverlay::save_is_disabled(int view, bool save_in_flight, bool dirty) {
-    if (save_in_flight) {
-        return true;
-    }
-    return (view == kViewEditor) ? !dirty : false;
 }
 
 // Lane settings: Assigned Tool and Endless Spool backup
@@ -2878,7 +2843,6 @@ void AmsEditOverlay::stage_lane_settings() {
     // Lane settings save with the spool: a pick is staged here, Save writes
     // it, and leaving without Save drops it.
     update_lane_line();
-    update_sync_button_state();
 }
 
 bool AmsEditOverlay::commit_lane_settings_for_save() {
@@ -3010,7 +2974,6 @@ void AmsEditOverlay::handle_translucent(bool on) {
         helix::ui::get_color_picker_page().view().set_translucent(on);
     }
     update_summary();
-    update_sync_button_state();
 }
 
 void AmsEditOverlay::set_draft_colors(const std::vector<uint32_t>& picked) {
@@ -3036,7 +2999,6 @@ void AmsEditOverlay::set_draft_colors(const std::vector<uint32_t>& picked) {
     }
     selected_seg_ = std::clamp(selected_seg_, 0, shown_colors() - 1);
     update_summary();
-    update_sync_button_state();
 }
 
 void AmsEditOverlay::apply_color(uint32_t rgb) {
@@ -3055,7 +3017,6 @@ void AmsEditOverlay::apply_color(uint32_t rgb) {
     details_color_ = helix::ams::picked_color(rgb);
     details_color_set_ = true;
     update_summary();
-    update_sync_button_state();
 }
 
 void AmsEditOverlay::handle_seg_tap(int index) {
@@ -3182,7 +3143,7 @@ void AmsEditOverlay::handle_recent_color(int index) {
 }
 
 void AmsEditOverlay::open_color_page() {
-    if (save_in_flight_ || !overlay_root_) {
+    if (!overlay_root_) {
         return;
     }
     helix::ui::ColorPickerConfig cfg;
@@ -3202,6 +3163,7 @@ void AmsEditOverlay::open_color_page() {
             auto& editor = get_ams_edit_overlay();
             editor.color_page_open_ = false;
             editor.update_color_row();
+            editor.commit_live_if_dirty();
         },
         multi_color_capable() ? "ams_edit_multi_color" : "");
     // The readout shows the draft as every swatch does, its translucency included.
@@ -3294,7 +3256,6 @@ void AmsEditOverlay::handle_reset_to_tag() {
     update_summary();
     update_temp_display();
     refresh_tag_state();
-    update_sync_button_state();
 }
 
 // More section / weight / logistics
@@ -3318,9 +3279,6 @@ AmsEditOverlay::ShownWeight AmsEditOverlay::shown_spool_weight() const {
 }
 
 void AmsEditOverlay::handle_weight_tap() {
-    if (save_in_flight_) {
-        return; // the keypad would sit on top of the editor the save closes
-    }
     const float shown = shown_spool_weight().remaining_g;
     ui_keypad_config_t config = {.initial_value = shown,
                                  .min_value = 0,
@@ -3338,13 +3296,12 @@ void AmsEditOverlay::handle_weight_tap() {
     ui_keypad_show(&config);
 }
 
-void AmsEditOverlay::apply_weight(float grams) {
+void AmsEditOverlay::apply_weight(float grams, bool commit) {
     // What is left of a spool of the size the summary shows, never less than
     // what is left.
     const float total = std::max(grams, shown_spool_weight().total_g);
     if (lv_subject_get_int(&mode_subject_) == kModeAssign) {
         apply_size_chip(spool_assign::kPartialChip, grams, total);
-        update_sync_button_state();
         return;
     }
     working_info_.remaining_weight_g = grams;
@@ -3352,7 +3309,9 @@ void AmsEditOverlay::apply_weight(float grams) {
         working_info_.total_weight_g = total;
     }
     update_summary();
-    update_sync_button_state();
+    if (commit) {
+        commit_live();
+    }
 }
 
 void AmsEditOverlay::populate_detail_fields() {
@@ -3625,7 +3584,6 @@ bool AmsEditOverlay::handle_clear_spool() {
     list_return_page_ = kPageEmpty;
     update_ui();
     update_empty_page();
-    update_sync_button_state();
     set_page(kPageEmpty);
     return true;
 }
@@ -3714,14 +3672,11 @@ void AmsEditOverlay::handle_unlink_disagreeing_spool() {
 
 void AmsEditOverlay::handle_back() {
     int view = lv_subject_get_int(&view_mode_subject_);
-    if (save_in_flight_) {
-        return; // the save's completion closes the editor
-    }
     switch (lv_subject_get_int(&page_subject_)) {
     case kPageFilament:
     case kPageLane:
-        // Held edits stay staged for the summary's Save.
         set_page(kPageSummary);
+        commit_live_if_dirty();
         return;
     case kPageDetails:
         set_page(kPageFilament);
@@ -3733,7 +3688,6 @@ void AmsEditOverlay::handle_back() {
             update_ui();
             rebuild_option_lists();
             update_temp_display();
-            update_sync_button_state();
             set_page(kPageSummary);
             return;
         }
@@ -3755,7 +3709,6 @@ void AmsEditOverlay::handle_back() {
             selection_moved_ = false;
             reset_color_draft();
             update_summary();
-            update_sync_button_state();
             lv_subject_set_int(&adding_subject_, 0);
             set_page(kPageEmpty);
             return;
@@ -3770,32 +3723,14 @@ void AmsEditOverlay::handle_back() {
         if (back_to_edit_spool()) {
             return;
         }
-        if (is_dirty()) {
-            prompt_unsaved_changes();
-            return;
+        if (save_in_flight_) {
+            return; // a change is still on its way to the printer
         }
         spdlog::debug("[AmsEditOverlay] Back on editor - cancelling");
         working_info_ = original_info_;
         close_editor(false);
         break;
     }
-}
-
-void AmsEditOverlay::prompt_unsaved_changes() {
-    // Back with unsaved edits: Save / Discard. A dismissal (backdrop tap,
-    // ESC) keeps the editor open — the user has not answered.
-    ConfirmOptions opts;
-    opts.cancel_text = lv_tr("Discard");
-    opts.on_cancel = [] {
-        auto& editor = get_ams_edit_overlay();
-        editor.working_info_ = editor.original_info_;
-        editor.close_editor(false);
-    };
-    opts.on_dismiss = [] { /* stay open */ };
-    opts.owner_token = lifetime_.token();
-    modal_confirm(
-        lv_tr("Unsaved changes"), lv_tr("Save the changes to this spool?"), ModalSeverity::Info,
-        lv_tr("Save"), [] { get_ams_edit_overlay().handle_save(); }, opts);
 }
 
 bool AmsEditOverlay::should_create_new_spool(const SlotInfo& working_info, bool add_requested) {
@@ -4036,7 +3971,6 @@ void AmsEditOverlay::run_registry_create(const SaveCapture& cap) {
     if (cap.session == session_) {
         save_in_flight_ = true;
         set_save_state(kSaveWaiting);
-        update_sync_button_state();
     }
     begin_slot_save(cap.slot_index);
     source->create(
@@ -4087,7 +4021,82 @@ void AmsEditOverlay::handle_link_to_spoolman() {
     }
     SaveCapture cap = capture_save();
     cap.keep_editor = true;
+    cap.report_by_toast = true;
     run_spoolman_save(cap, helix::SpoolmanSlotSaver::LinkIntent::CreateAndRebind);
+}
+
+void AmsEditOverlay::commit_live_if_dirty() {
+    if (keeps_editor_open() && is_dirty()) {
+        commit_live();
+    }
+}
+
+bool AmsEditOverlay::keeps_editor_open() const {
+    return subjects_initialized_ && lv_subject_get_int(&mode_subject_) == kModeEdit &&
+           lv_subject_get_int(&adding_subject_) == 0;
+}
+
+SlotInfo AmsEditOverlay::rebase_edits(const SlotInfo& base, const SlotInfo& edited, SlotInfo onto) {
+    const auto take = [&](auto SlotInfo::*field) {
+        if (!(base.*field == edited.*field)) {
+            onto.*field = edited.*field;
+        }
+    };
+    take(&SlotInfo::color_name);
+    take(&SlotInfo::color_rgb);
+    take(&SlotInfo::multi_color_hexes);
+    take(&SlotInfo::color_mode);
+    take(&SlotInfo::translucent);
+    take(&SlotInfo::material);
+    take(&SlotInfo::brand);
+    take(&SlotInfo::catalog_id);
+    take(&SlotInfo::product_name);
+    take(&SlotInfo::spool_name);
+    take(&SlotInfo::nozzle_temp_min);
+    take(&SlotInfo::nozzle_temp_max);
+    take(&SlotInfo::nozzle_temp_recommended);
+    take(&SlotInfo::bed_temp);
+    take(&SlotInfo::remaining_weight_g);
+    take(&SlotInfo::total_weight_g);
+    return onto;
+}
+
+void AmsEditOverlay::commit_live() {
+    if (!save_in_flight_) {
+        handle_save();
+        return;
+    }
+    // A second confirm: staged now, resent when the running save settles.
+    if (lv_subject_get_int(&mode_subject_) == kModeEdit) {
+        stage_shown_selection();
+        stage_pending_color_into_working();
+    }
+    if (!resave_queued_) {
+        queued_base_ = last_saving_;
+    }
+    queued_edit_ = working_info_;
+    resave_queued_ = true;
+    spdlog::info("[AmsEditOverlay] Slot {}: a save is running, the next change waits for it",
+                 slot_index_);
+}
+
+void AmsEditOverlay::resume_queued_save(const SlotInfo& settled) {
+    if (!resave_queued_) {
+        return;
+    }
+    resave_queued_ = false;
+    working_info_ = rebase_edits(queued_base_, queued_edit_, settled);
+    sel_ = selection_from_slot(working_info_);
+    spdlog::info("[AmsEditOverlay] Slot {}: sending the change that waited", slot_index_);
+    handle_save();
+}
+
+void AmsEditOverlay::keep_queued_edit_after_failure() {
+    if (!resave_queued_) {
+        return;
+    }
+    resave_queued_ = false;
+    working_info_ = rebase_edits(queued_base_, queued_edit_, working_info_);
 }
 
 void AmsEditOverlay::handle_save() {
@@ -4098,6 +4107,7 @@ void AmsEditOverlay::handle_save() {
     }
 
     spdlog::info("[AmsEditOverlay] Saving edits for slot {}", slot_index_);
+    keep_after_save_ = true;
 
     // A spool going in (Not Listed? Add New Spool) is filed in Spoolman when
     // the Add to Spoolman box is ticked, else assigned to the lane alone.
@@ -4161,7 +4171,9 @@ void AmsEditOverlay::handle_save() {
     }
     if (lane_changed && !is_dirty()) {
         // Only the lane's settings changed: there is no slot edit to commit.
-        close_editor(false);
+        if (!keeps_editor_open()) {
+            close_editor(false);
+        }
         return;
     }
 
@@ -4188,7 +4200,6 @@ void AmsEditOverlay::handle_save() {
             const int spool_id = detail_working_.id;
             save_in_flight_ = true;
             set_save_state(kSaveWaiting);
-            update_sync_button_state();
             // Owed to Spoolman and the slot, not to the screen: the rest of the
             // save runs from what this Save captured, editor open or not.
             auto token = object_lifetime_.token();
@@ -4200,7 +4211,6 @@ void AmsEditOverlay::handle_save() {
                         save_in_flight_ = false;
                         set_save_state(kSaveIdle);
                         detail_original_ = detail_working_;
-                        update_sync_button_state();
                     }
                     SaveCapture next = cap;
                     next.more_saved = true;
@@ -4218,7 +4228,6 @@ void AmsEditOverlay::handle_save() {
                     }
                     report_save_problem(save_is_live(cap), lv_tr("Failed to save spool"));
                     if (cap.session == session_) {
-                        update_sync_button_state();
                     }
                     end_slot_save(cap.slot_index);
                 });
@@ -4228,7 +4237,7 @@ void AmsEditOverlay::handle_save() {
         }
     }
 
-    commit_and_close();
+    commit_capture(capture_save());
 }
 
 bool AmsEditOverlay::save_pending_for(int slot_index) const {
@@ -4255,6 +4264,8 @@ AmsEditOverlay::SaveCapture AmsEditOverlay::capture_save() const {
     cap.original = spoolman.base;
     cap.spoolman_target = spoolman.target;
     cap.saving = working_info_;
+    cap.keep_editor = keep_after_save_ && keeps_editor_open();
+    last_saving_ = working_info_;
     cap.owed = completion_callback_;
     if (details_color_set_ || multi_set_) {
         cap.picked_colors = draft_colors();
@@ -4358,8 +4369,6 @@ void AmsEditOverlay::set_save_state(int state, const std::string& error) {
         save_wait_action_observer_.reset();
     }
     lv_subject_set_int(&save_state_subject_, state);
-    // ui_button op-state: 1 = spinner in Save's icon slot while the commit waits.
-    lv_subject_set_int(&save_op_subject_, state == kSaveWaiting ? 1 : 0);
 }
 
 std::string AmsEditOverlay::save_wait_reason(const AmsBackend& backend, const AmsSystemInfo& info) {
@@ -4432,7 +4441,6 @@ void AmsEditOverlay::commit_then_await(const SaveCapture& cap, const SlotInfo& c
     }
     save_in_flight_ = true;
     set_save_state(kSaveWaiting);
-    update_sync_button_state();
     begin_slot_save(cap.slot_index);
     auto token = object_lifetime_.token();
     // A write that fails at once (a refusal, a reply already in) has ended
@@ -4460,6 +4468,7 @@ void AmsEditOverlay::finish_awaited_save(const SaveCapture& cap, helix::ams::Pen
         remember_saved_colors(cap);
         set_save_state(kSaveIdle);
         const SlotInfo settled = read_back_slot(cap.slot_index, target_, working_info_);
+        const int added_spool_id = created_spool_id_;
         original_info_ = settled;
         working_info_ = settled;
         sel_ = selection_from_slot(working_info_);
@@ -4468,12 +4477,14 @@ void AmsEditOverlay::finish_awaited_save(const SaveCapture& cap, helix::ams::Pen
         reset_color_draft();
         update_ui();
         update_summary();
-        update_sync_button_state();
-        ToastManager::instance().show(
-            ToastSeverity::SUCCESS,
-            fmt::format(fmt::runtime(lv_tr("Added to Spoolman as #{}")), settled.spoolman_id)
-                .c_str(),
-            2500);
+        if (added_spool_id > 0) {
+            ToastManager::instance().show(
+                ToastSeverity::SUCCESS,
+                fmt::format(fmt::runtime(lv_tr("Added to Spoolman as #{}")), added_spool_id)
+                    .c_str(),
+                2500);
+        }
+        resume_queued_save(settled);
         return;
     }
     if (outcome == helix::ams::PendingOutcome::Echoed) {
@@ -4511,11 +4522,12 @@ void AmsEditOverlay::finish_awaited_save(const SaveCapture& cap, helix::ams::Pen
     // values, so Save is live for a retry and Back asks before discarding.
     original_info_ = read_back_slot(cap.slot_index, target_, original_info_);
     restore_form_after_note_action();
+    keep_queued_edit_after_failure();
     set_save_state(kSaveFailed, not_saved_message(outcome, reason));
-    update_sync_button_state();
 }
 
 void AmsEditOverlay::commit_and_close() {
+    keep_after_save_ = false;
     commit_capture(capture_save());
 }
 
@@ -4582,7 +4594,6 @@ void AmsEditOverlay::commit_capture(const SaveCapture& cap) {
 
 void AmsEditOverlay::stay_open_after_failed_save() {
     restore_form_after_note_action();
-    update_sync_button_state();
 }
 
 const char* AmsEditOverlay::missing_filament_message(const helix::MissingFilamentFields& missing) {
@@ -4604,8 +4615,8 @@ void AmsEditOverlay::report_save_problem(bool live, const char* message) {
     }
     if (live) {
         restore_form_after_note_action();
+        keep_queued_edit_after_failure();
         set_save_state(kSaveFailed, message);
-        update_sync_button_state();
         return;
     }
     ToastManager::instance().show(ToastSeverity::WARNING, message, 4000);
@@ -4627,7 +4638,6 @@ void AmsEditOverlay::run_registry_save(const SaveCapture& cap) {
     if (cap.session == session_) {
         save_in_flight_ = true;
         set_save_state(kSaveWaiting);
-        update_sync_button_state();
     }
     begin_slot_save(cap.slot_index);
     source->edit(
@@ -4695,7 +4705,6 @@ void AmsEditOverlay::run_spoolman_save(const SaveCapture& cap,
     if (cap.session == session_) {
         save_in_flight_ = true;
         set_save_state(kSaveWaiting);
-        update_sync_button_state();
     }
     begin_slot_save(cap.slot_index);
     saver->save(
@@ -4707,7 +4716,7 @@ void AmsEditOverlay::run_spoolman_save(const SaveCapture& cap,
                 const bool live = save_is_live(cap);
                 // The summary's one-tap add says what went wrong in a toast;
                 // the lane and the form were never touched.
-                const bool report_live = live && !cap.keep_editor;
+                const bool report_live = live && !cap.report_by_toast;
                 if (cap.session == session_) {
                     save_in_flight_ = false;
                     set_save_state(kSaveIdle);
@@ -4884,6 +4893,10 @@ void AmsEditOverlay::prompt_identity_change_then_save() {
         // Keep the slot's edited values lane-local; nothing reaches Spoolman.
         auto& editor = get_ams_edit_overlay();
         editor.working_info_.unlink_as_different_filament(editor.original_info_);
+        if (editor.keeps_editor_open()) {
+            editor.deliver_commit(editor.capture_save(), editor.working_info_);
+            return;
+        }
         editor.close_editor(true);
     };
     opts.on_dismiss = true_abort;
@@ -4954,6 +4967,8 @@ void AmsEditOverlay::offer_similar_filament(
 void AmsEditOverlay::register_callbacks() {
     register_xml_callbacks({
         {"ams_edit_back_cb", [](lv_event_t*) { get_ams_edit_overlay().handle_back(); }},
+        {"ams_edit_weight_slider_released_cb",
+         [](lv_event_t*) { get_ams_edit_overlay().commit_live_if_dirty(); }},
         {"ams_edit_remaining_minus_cb",
          [](lv_event_t*) {
              get_ams_edit_overlay().handle_remaining_step(-spool_assign::kRemainingStepGrams);
@@ -5056,9 +5071,7 @@ void AmsEditOverlay::register_callbacks() {
          [](lv_event_t*) {
              auto& editor = get_ams_edit_overlay();
              editor.read_detail_fields();
-             editor.update_sync_button_state();
          }},
-        {"ams_edit_save_cb", [](lv_event_t*) { get_ams_edit_overlay().handle_save(); }},
         {"ams_edit_weight_cb", [](lv_event_t*) { get_ams_edit_overlay().handle_weight_tap(); }},
         {"ams_edit_material_dd_cb",
          [](lv_event_t* e) {
