@@ -676,6 +676,42 @@ class TestComponent:
         assert "no_define.gcode" in comp.records
 
     @pytest.mark.asyncio
+    async def test_a_print_starting_as_another_ends_keeps_the_hold(self, gc):
+        """Both job events can arrive before the waiting queue runs."""
+        helix, comp = await make(gc, cpu_count=2, memory_kb=117464, state="printing",
+                                 files={"no_define.gcode"})
+        await asyncio.sleep(0.05)
+        await comp.on_job_state_changed(None, {}, {"state": "complete"})
+        await comp.on_job_state_changed(None, {}, {"state": "printing"})
+        await asyncio.sleep(0.05)
+        assert not comp._runner.running
+        assert "no_define.gcode" in comp._queue
+        await comp.on_job_state_changed(None, {}, {"state": "complete"})
+        await settle(comp)
+        assert "no_define.gcode" in comp.records
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("memory_kb, held", [(117464, True), (1 << 20, False)])
+    async def test_the_hold_follows_the_hosts_own_memory(self, gc, monkeypatch, memory_kb, held):
+        monkeypatch.setattr(analysis.reader, "host_memory_kb", lambda: memory_kb)
+        helix = FakeHelix(gc)
+        helix.klippy_apis.state = "printing"
+        comp = HelixAnalysis(helix, cpu_count=2)
+        comp.register()
+        await comp.start()
+        assert comp.queue_held() is held
+        await comp.close()
+
+    @pytest.mark.asyncio
+    async def test_klipper_ready_while_a_print_runs_keeps_the_hold(self, gc):
+        helix, comp = await make(gc, cpu_count=2, memory_kb=117464, state="printing",
+                                 files={"no_define.gcode"})
+        await helix.server.handlers["server:klippy_ready"][0]()
+        await asyncio.sleep(0.05)
+        assert comp.queue_held()
+        assert comp.records == {}
+
+    @pytest.mark.asyncio
     async def test_klipper_restarting_mid_print_releases_the_queue(self, gc):
         helix, comp = await make(gc, cpu_count=2, memory_kb=117464, state="printing",
                                  files={"no_define.gcode"})
