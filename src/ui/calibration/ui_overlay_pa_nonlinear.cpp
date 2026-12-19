@@ -28,6 +28,7 @@
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "printer_temperature_state.h"
+#include "setting_rules.h"
 
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
@@ -498,13 +499,15 @@ void PaNonlinearOverlay::fail(const std::string& message) {
     refresh();
 }
 
-void PaNonlinearOverlay::show_config_write() {
+void PaNonlinearOverlay::show_config_write(bool restarts) {
     if (!subjects_initialized_) {
         return;
     }
     // A config write is no print: nothing to stop, and the readout says so.
     lv_subject_set_int(&busy_, 2);
-    lv_subject_set_string(&live_text_, lv_tr("Writing printer.cfg and restarting Klipper"));
+    lv_subject_set_string(&live_text_, restarts
+                                           ? lv_tr("Writing printer.cfg and restarting Klipper")
+                                           : lv_tr("Saving Configuration..."));
     lv_subject_set_string(&live_value_, "");
 }
 
@@ -762,7 +765,7 @@ void PaNonlinearOverlay::add_tower_section() {
             auto& self = get_global_pa_nonlinear_overlay();
             const auto [key, value] = helix::pa::tower_section_key();
             self.set_stage(PREPARING);
-            self.show_config_write();
+            self.show_config_write(/*restarts=*/true);
             auto token = self.object_lifetime_.token();
             self.config_editor_.safe_multi_edit(
                 *self.api_, helix::pa::kTowerSection,
@@ -1350,40 +1353,33 @@ void PaNonlinearOverlay::save_to_config() {
     if (stage_ != RESULT || !api_ || !proc_) {
         return;
     }
-    std::vector<helix::system::ConfigEdit> edits;
-    std::vector<helix::system::ExpectedSetting> expected;
-    for (const auto& k : helix::pa::nonlinear_config_keys(proc_->values())) {
-        if (k.comment_out) {
-            // REMOVE_KEY comments the line out on both edit routes; nothing is deleted.
-            edits.push_back({helix::system::ConfigEdit::Type::REMOVE_KEY, k.key, ""});
-        } else {
-            edits.push_back({helix::system::ConfigEdit::Type::ADD_KEY, k.key, k.value});
-        }
-    }
-    const char* model = proc_->values().model == helix::pa::ModelKind::Recipr ? "recipr" : "tanh";
-    expected.push_back({params_.heater, "pressure_advance_model", model});
     set_stage(PREPARING);
-    show_config_write();
-    auto token = object_lifetime_.token();
-    config_editor_.safe_multi_edit(
-        *api_, params_.heater, edits,
-        [token, this]() {
-            helix::ui::queue_update("PaNonlinearOverlay::saved_toast", []() {
-                ToastManager::instance().show(ToastSeverity::SUCCESS,
-                                              lv_tr("Nonlinear pressure advance saved"), 2500);
-            });
-            token.defer("PaNonlinearOverlay::saved", [this]() { close_procedure(); });
-        },
-        [token, this](const std::string& err) {
-            token.defer("PaNonlinearOverlay::save_failed", [err, this]() {
+    show_config_write(/*restarts=*/false);
+    const bool started = applier_.apply(
+        *api_,
+        helix::settings_apply::rules::nonlinear_pressure_advance(params_.heater, proc_->values()),
+        [this](const helix::settings_apply::Result& result) {
+            using helix::settings_apply::Outcome;
+            if (result.outcome == Outcome::Failed) {
                 set_stage(RESULT);
                 refresh();
                 if (subjects_initialized_) {
-                    lv_subject_set_string(&error_, save_error_text(err).c_str());
+                    lv_subject_set_string(&error_, save_error_text(result.error).c_str());
                 }
-            });
-        },
-        15000, std::move(expected));
+                return;
+            }
+            ToastManager::instance().show(
+                ToastSeverity::SUCCESS,
+                result.outcome == Outcome::Applied
+                    ? lv_tr("Nonlinear pressure advance saved")
+                    : lv_tr(helix::settings_apply::saved_for_next_restart_message()),
+                result.outcome == Outcome::Applied ? 2500 : 5000);
+            close_procedure();
+        });
+    if (!started) {
+        set_stage(RESULT);
+        refresh();
+    }
 }
 
 std::string PaNonlinearOverlay::material_name() const {
