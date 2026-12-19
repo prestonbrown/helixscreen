@@ -138,7 +138,7 @@ void AmsContextMenu::publish_spoolman_rows() {
     // Select Spool lists the spools of whichever source the printer has: Spoolman, or the
     // local registry.
     auto* source_subj = lv_xml_get_subject(nullptr, "spool_source_available");
-    const bool has_source = has_spoolman || (source_subj && lv_subject_get_int(source_subj) == 1);
+    const bool has_source = source_subj && lv_subject_get_int(source_subj) == 1;
     lv_subject_set_int(&slot_spoolman_shown_subject_, has_source ? 1 : 0);
 #if defined(HELIX_PLATFORM_ESP32)
     // No camera on the v1 Core+AMS cut, so no QR scanner to open.

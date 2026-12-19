@@ -41,6 +41,7 @@
 #include <optional>
 #include <string>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -1187,18 +1188,23 @@ std::unique_ptr<AmsBackendMock> fullest_lane_backend() {
 /// Spoolman availability for one case, put back on scope exit.
 class ScopedSpoolman {
   public:
-    ScopedSpoolman() : subj_(lv_xml_get_subject(nullptr, "printer_has_spoolman")) {
-        REQUIRE(subj_ != nullptr);
-        was_ = lv_subject_get_int(subj_);
-        lv_subject_set_int(subj_, 1);
+    ScopedSpoolman() {
+        // The app raises the second from the first.
+        for (const char* name : {"printer_has_spoolman", "spool_source_available"}) {
+            lv_subject_t* subject = lv_xml_get_subject(nullptr, name);
+            REQUIRE(subject != nullptr);
+            was_.emplace_back(subject, lv_subject_get_int(subject));
+            lv_subject_set_int(subject, 1);
+        }
     }
     ~ScopedSpoolman() {
-        lv_subject_set_int(subj_, was_);
+        for (const auto& [subject, was] : was_) {
+            lv_subject_set_int(subject, was);
+        }
     }
 
   private:
-    lv_subject_t* subj_;
-    int32_t was_ = 0;
+    std::vector<std::pair<lv_subject_t*, int32_t>> was_;
 };
 
 struct MenuFit {

@@ -360,6 +360,13 @@ bool save_changed_lane(const SlotInfo& before, const SlotInfo& after) {
            std::fabs(before.total_weight_g - after.total_weight_g) > kWeightEpsilonG;
 }
 
+namespace {
+/// @p rgb as a spool record states a color: RRGGBB, no '#'.
+std::string record_color(uint32_t rgb) {
+    return helix::color_to_hex_string(rgb).substr(1);
+}
+} // namespace
+
 SpoolInfo spool_edited_by_lane(const SpoolInfo& spool, const SlotInfo& lane) {
     SpoolInfo edited = spool;
     edited.material = lane.material;
@@ -372,9 +379,7 @@ SpoolInfo spool_edited_by_lane(const SpoolInfo& spool, const SlotInfo& lane) {
     if (ams::is_declarable_color(lane.color_rgb)) {
         const auto held = helix::parse_hex_color(spool.color_hex);
         if (!held || *held != lane.color_rgb) {
-            char hex[8];
-            std::snprintf(hex, sizeof(hex), "%06X", lane.color_rgb & 0xFFFFFFu);
-            edited.color_hex = hex;
+            edited.color_hex = record_color(lane.color_rgb);
             edited.multi_color_hexes.clear();
             edited.multi_color_direction.clear();
         }
@@ -388,9 +393,7 @@ SpoolInfo spool_drafted_from_lane(const SlotInfo& lane) {
     draft.vendor = helix::text_io::equals_ignore_case(lane.brand, "Generic") ? "" : lane.brand;
     draft.filament_name = lane.spool_name.empty() ? lane.product_name : lane.spool_name;
     if (ams::is_declarable_color(lane.color_rgb)) {
-        char hex[8];
-        std::snprintf(hex, sizeof(hex), "%06X", lane.color_rgb & 0xFFFFFFu);
-        draft.color_hex = hex;
+        draft.color_hex = record_color(lane.color_rgb);
     }
     draft.initial_weight_g = lane.total_weight_g > 0.0f ? lane.total_weight_g : kDefaultSpoolGrams;
     draft.remaining_weight_g =
