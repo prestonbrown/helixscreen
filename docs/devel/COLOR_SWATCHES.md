@@ -96,7 +96,7 @@ instead.
 
 | Host | Shape | Palette, strip | Commits |
 |------|-------|----------------|---------|
-| Slot editor (`AmsEditOverlay`) | `ColorPickerPage`, an overlay page: back arrow, readout and switch in the header, the picker filling the body | Filament, filament recents led by the printer's lane colors | The page edits the editor's draft live; closing it saves the pick at once |
+| Slot editor (`AmsEditOverlay`) | `ColorPickerPage`, an overlay page: back arrow, readout and switch in the header, the picker filling the body | Filament, filament recents led by the printer's lane colors | The page edits the editor's draft live and shows a header **Confirm** (`ColorPickerConfig::confirm`): Confirm saves the pick at once, Back drops it |
 | LED control (`ui_led_control_overlay.cpp`) | `ColorPickerModal`: Cancel, readout, switch and Done over the body | Led, LED recents | Done (`set_remember_on_done(true)`) |
 | Spoolman edit modal, spool wizard | `ColorPickerModal` | Filament, filament recents | The host's save, or the wizard's new filament |
 | Theme editor (`ThemeEditorOverlay`) | Inline beside (or, at micro, below) the role bars, `compact_strip` | Theme, `Custom` strip of the theme's own colors | The header's Save |

@@ -1761,7 +1761,7 @@ rule for the whole app is in `UI_CONTRIBUTOR_GUIDE.md` § "When a change saves".
 | Filament form | `kPageFilament` (3) | Brand, Product or Material, Color, Temps, and while adding the spool tiles and the Add to Spoolman checkbox | **Not Listed? Add New Spool** |
 | Lane Settings | `kPageLane` (4) | **Feeds Tool**, **Runout Backup**, the runout sentence | The summary's Lane Settings row |
 | Spoolman Details | `kPageDetails` (5) | Price, Location, Lot/Batch Nr, Notes, Print Label | The summary's **Spoolman Details** row, on a linked lane |
-| Filament panel | `kPageBrands` (6) | Brands on the left (brands on the printer's lanes and in the favorites first, then the rest), the chosen brand's products on the right, **Other** last; **Confirm** in the header | A tap on the summary's Filament field |
+| Filament panel | its own overlay, `AmsEditFilamentPanel`, covering the header | Brands on the left (this lane's brand, the printer's lanes, recent picks and favorites first, then the rest), opening on the lane's brand and product, the chosen brand's products on the right, **Other** last; **Confirm** in the header | A tap on the summary's Filament field |
 
 **Which page opens.** `show_for_slot()` resets every per-session field, then asks
 `helix::spool_assign::screen_for_lane()` (`include/spool_assign.h#screen_for_lane`): a
