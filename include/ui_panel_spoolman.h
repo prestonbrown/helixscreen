@@ -94,8 +94,6 @@ class SpoolmanPanel : public OverlayBase {
 
     // State
     std::shared_ptr<helix::ISpoolSource> source_;
-    /// Set while the panel is open.
-    ObserverGuard source_observer_;
     std::vector<SpoolInfo> cached_spools_;
     std::vector<SpoolInfo> filtered_spools_; ///< Filtered view of cached_spools_
     int active_spool_id_ = -1;

@@ -7,6 +7,7 @@
 #include <spdlog/spdlog.h>
 
 #include <cmath>
+#include <utility>
 
 #include "hv/json.hpp"
 
@@ -19,6 +20,9 @@ std::string registry_color(const std::string& hex) {
 }
 
 std::shared_ptr<RegistrySpoolSource> s_source;
+/// The session's listener was told of s_source.
+bool s_session_announced = false;
+std::function<void()> s_session_listener;
 
 } // namespace
 
@@ -318,6 +322,7 @@ void RegistrySpoolSource::revision_changed(std::optional<int> revision) {
 
 void attach_registry_source(RegistrySpoolSource::Send send) {
     s_source = std::make_shared<RegistrySpoolSource>(std::move(send));
+    s_session_announced = false;
 }
 
 void detach_registry_source() {
@@ -325,11 +330,20 @@ void detach_registry_source() {
 }
 
 void registry_state_changed(const spool_tags::ScanState& state) {
-    if (s_source) {
-        s_source->revision_changed(state.registry == spool_tags::RegistryState::Active
-                                       ? state.registry_revision
-                                       : std::nullopt);
+    if (!s_source) {
+        return;
     }
+    const bool active = state.registry == spool_tags::RegistryState::Active;
+    s_source->revision_changed(active ? state.registry_revision : std::nullopt);
+    if (active && !std::exchange(s_session_announced, true) && s_session_listener) {
+        // A copy: the listener may clear itself.
+        const auto listener = s_session_listener;
+        listener();
+    }
+}
+
+void set_registry_session_listener(std::function<void()> listener) {
+    s_session_listener = std::move(listener);
 }
 
 std::shared_ptr<RegistrySpoolSource> registry_spool_source() {

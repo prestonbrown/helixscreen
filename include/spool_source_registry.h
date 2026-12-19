@@ -113,6 +113,9 @@ void attach_registry_source(RegistrySpoolSource::Send send);
 void detach_registry_source();
 /// The tag source's state changed.
 void registry_state_changed(const spool_tags::ScanState& state);
+/// Called, while set, each time a session's source first has an active registry to read.
+/// One listener, the open spool panel; pass {} to stop.
+void set_registry_session_listener(std::function<void()> listener);
 /// The session's registry source, nullptr between sessions.
 [[nodiscard]] std::shared_ptr<RegistrySpoolSource> registry_spool_source();
 /// Spool @p id as the session's source holds it, archived or not; nullopt when it holds none.

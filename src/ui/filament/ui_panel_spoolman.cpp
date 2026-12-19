@@ -13,7 +13,6 @@
 
 #include "ams_state.h"
 #include "app_globals.h"
-#include "core/observer_factory.h"
 #include "core/static_panel_registry.h"
 #include "core/update_queue.h"
 #include "system/subject_registry.h"
@@ -31,7 +30,6 @@
 #include "printer_state.h"
 #include "spool_source_registry.h"
 #include "spool_source_spoolman.h"
-#include "spool_tag_service.h"
 #include "spoolman_manager.h"
 #include "spoolman_types.h" // apply_spool_to_slot
 #include "theme_manager.h"
@@ -224,32 +222,27 @@ void SpoolmanPanel::on_activate() {
     refresh_spools();
 
     // A reconnect starts the registry's session again with a source of its own.
-    if (lv_subject_t* available = helix::spool_tags::spool_source_available_subject()) {
-        source_observer_ = helix::ui::observe<int>(
-            available, this,
-            [](SpoolmanPanel* self, int) {
-                const auto registry = helix::registry_spool_source();
-                if (helix::spool_tags::spool_source_kind() == helix::SpoolSourceKind::Registry &&
-                    self->source_ != registry) {
-                    self->preserve_scroll_ = true;
-                    self->load_spools(/*quiet=*/true);
-                }
-            },
-            helix::spool_tags::subjects_lifetime());
-    }
+    helix::set_registry_session_listener([this] {
+        const std::shared_ptr<helix::ISpoolSource> now = helix::current_spool_source();
+        if (now != source_ && now == helix::registry_spool_source()) {
+            preserve_scroll_ = true;
+            load_spools(/*quiet=*/true);
+        }
+    });
 
     // Start Spoolman polling for weight updates
     SpoolmanManager::instance().start_spoolman_polling();
 }
 
 void SpoolmanPanel::on_ui_destroyed() {
+    helix::set_registry_session_listener({});
     spool_list_ = nullptr;
     list_view_.cleanup();
 }
 
 void SpoolmanPanel::on_deactivating(DeactivateReason) {
     SpoolmanManager::instance().stop_spoolman_polling();
-    source_observer_.reset();
+    helix::set_registry_session_listener({});
     if (source_) {
         source_->set_on_change({});
         // The printer may change before the panel opens again.
