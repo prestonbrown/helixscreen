@@ -578,30 +578,40 @@
       <!-- FILAMENT PANEL (page 6): brands left, that brand's products right. -->
       <!-- ============================================================ -->
       <lv_obj name="brand_page"
-              width="100%" height="100%" flex_flow="row" style_pad_all="0" style_pad_gap="#space_sm" scrollable="false"
-              hidden="true">
+              width="100%" height="100%" flex_flow="column" style_pad_all="0" style_pad_gap="#space_xs"
+              scrollable="false" hidden="true">
         <bind_flag_if_not_eq subject="ams_edit_page" flag="hidden" ref_value="6"/>
-        <lv_obj name="brand_column"
-                width="1" height="100%" flex_grow="2" flex_flow="column" style_pad_all="0" style_pad_gap="#space_xs"
-                scroll_dir="ver" scrollbar_mode="auto">
-          <repeat count="ams_edit_brand_count">
-            <choice_chip height="#button_height"
-                         index="${i}" label_subject="ams_edit_brand_label_${i}"
-                         selected_subject="ams_edit_brand_selected" selected_value="${i}"
-                         callback="ams_edit_brand_chip_cb" min_width="100%" radius="#border_radius"
-                         idle_style="outline_idle" selected_style="outline_selected"/>
-          </repeat>
-        </lv_obj>
-        <lv_obj name="product_column"
-                width="1" height="100%" flex_grow="3" flex_flow="column" style_pad_all="0" style_pad_gap="#space_xs"
-                scroll_dir="ver" scrollbar_mode="auto">
-          <repeat count="ams_edit_product_count">
-            <choice_chip height="#button_height"
-                         index="${i}" label_subject="ams_edit_product_label_${i}"
-                         selected_subject="ams_edit_product_selected" selected_value="${i}"
-                         callback="ams_edit_product_chip_cb" min_width="100%" radius="#border_radius"
-                         idle_style="outline_idle" selected_style="outline_selected"/>
-          </repeat>
+        <!-- A refused Confirm keeps the panel open and says why. -->
+        <text_small name="brand_error"
+                    width="100%" height="content" long_mode="wrap" bind_text="ams_edit_save_error"
+                    style_text_color="#danger" hidden="true">
+          <bind_flag_if cond="ams_edit_save_state ne 2" flag="hidden"/>
+        </text_small>
+        <lv_obj name="brand_columns"
+                width="100%" flex_grow="1" flex_flow="row" style_pad_all="0" style_pad_gap="#space_sm"
+                scrollable="false">
+          <lv_obj name="brand_column"
+                  width="1" height="100%" flex_grow="2" flex_flow="column" style_pad_all="0" style_pad_gap="#space_xs"
+                  scroll_dir="ver" scrollbar_mode="auto">
+            <repeat count="ams_edit_brand_count">
+              <choice_chip height="#button_height"
+                           index="${i}" label_subject="ams_edit_brand_label_${i}"
+                           selected_subject="ams_edit_brand_selected" selected_value="${i}"
+                           callback="ams_edit_brand_chip_cb" min_width="100%" radius="#border_radius"
+                           idle_style="outline_idle" selected_style="outline_selected"/>
+            </repeat>
+          </lv_obj>
+          <lv_obj name="product_column"
+                  width="1" height="100%" flex_grow="3" flex_flow="column" style_pad_all="0" style_pad_gap="#space_xs"
+                  scroll_dir="ver" scrollbar_mode="auto">
+            <repeat count="ams_edit_product_count">
+              <choice_chip height="#button_height"
+                           index="${i}" label_subject="ams_edit_product_label_${i}"
+                           selected_subject="ams_edit_product_selected" selected_value="${i}"
+                           callback="ams_edit_product_chip_cb" min_width="100%" radius="#border_radius"
+                           idle_style="outline_idle" selected_style="outline_selected"/>
+            </repeat>
+          </lv_obj>
         </lv_obj>
       </lv_obj>
 

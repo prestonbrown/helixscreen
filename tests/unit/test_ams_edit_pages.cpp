@@ -642,6 +642,32 @@ TEST_CASE_METHOD(PagesFixture, "the remaining field shows an unknown weight as a
     close_editor_overlay();
 }
 
+TEST_CASE_METHOD(PagesFixture,
+                 "a refused Filament Confirm keeps the panel open and Back drops the pick",
+                 "[ams_edit_overlay][pages][filament_panel]") {
+    // The lane is linked to a Spoolman spool and Spoolman is offline: the brand cannot be saved.
+    const SlotInfo lane = describe_lane(*backend, 1, "PLA");
+    open(1, lane);
+    const std::string brand_before = access.working_info().brand;
+    access.click("filament_tile");
+    REQUIRE(access.page() == AmsEditOverlay::kPageBrands);
+    access.call_brand_chip(0);
+    access.call_product_chip(0);
+    access.call_confirm_panel();
+    settle();
+    CHECK(access.page() == AmsEditOverlay::kPageBrands);
+    CHECK(AmsEditOverlayViewTestAccess::subject_int("ams_edit_save_state") == 2);
+    CHECK_FALSE(access.subject_text("ams_edit_save_error").empty());
+    CHECK(access.shown("brand_error"));
+
+    back();
+    CHECK(access.page() == AmsEditOverlay::kPageSummary);
+    CHECK(access.working_info().brand == brand_before);
+    CHECK_FALSE(access.is_dirty());
+    CHECK(AmsEditOverlayViewTestAccess::subject_int("ams_edit_save_state") == 0);
+    close_editor_overlay();
+}
+
 TEST_CASE_METHOD(PagesFixture, "New Spool and Back return to the summary with its held edits",
                  "[ams_edit_overlay][pages][review]") {
     open(1, describe_lane(*backend, 1, "PLA"));

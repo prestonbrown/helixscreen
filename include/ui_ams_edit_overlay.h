@@ -736,8 +736,16 @@ class AmsEditOverlay : public OverlayBase {
     void handle_product_chip(int index);
     /// Confirm writes the pick to the printer at once.
     void confirm_brand_panel();
+    void drop_brand_panel_pick();
     std::vector<std::string> panel_brands_;
     std::vector<const printer::EffectiveFilament*> panel_products_;
+    /// What the lane showed before a Confirm the printer refused: Back puts it back.
+    struct PanelUndo {
+        SlotInfo working;
+        SpoolEditSelection sel;
+        bool selection_moved = false;
+    };
+    std::optional<PanelUndo> panel_undo_;
     int panel_brand_ = -1;   ///< index into panel_brands_
     int panel_product_ = -1; ///< index into panel_products_; panel_products_.size() = "Other"
     helix::Subject brand_count_subject_{};

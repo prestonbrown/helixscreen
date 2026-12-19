@@ -2679,6 +2679,10 @@ void AmsEditOverlay::open_brand_panel() {
         s_brand_labels.set_string(i, panel_brands_[i]);
     }
     lv_subject_set_int(&brand_count_subject_, static_cast<int>(panel_brands_.size()));
+    panel_undo_.reset();
+    if (lv_subject_get_int(&save_state_subject_) == kSaveFailed) {
+        set_save_state(kSaveIdle);
+    }
     panel_brand_ = -1;
     panel_product_ = -1;
     panel_products_.clear();
@@ -2750,6 +2754,8 @@ void AmsEditOverlay::confirm_brand_panel() {
     if (panel_brand_ < 0 || panel_product_ < 0 || lv_subject_get_int(&panel_ready_subject_) == 0) {
         return;
     }
+    const PanelUndo before{working_info_, sel_, selection_moved_};
+    set_save_state(kSaveIdle);
     const std::string brand = panel_brands_[static_cast<size_t>(panel_brand_)];
     if (panel_product_ < static_cast<int>(panel_products_.size())) {
         const auto ef = *panel_products_[static_cast<size_t>(panel_product_)];
@@ -2770,8 +2776,29 @@ void AmsEditOverlay::confirm_brand_panel() {
         update_summary();
         update_temp_display();
     }
-    set_page(kPageSummary);
     commit_live();
+    if (lv_subject_get_int(&save_state_subject_) == kSaveFailed) {
+        // Refused: the panel stays, with the reason, until the user backs out.
+        panel_undo_ = before;
+        return;
+    }
+    panel_undo_.reset();
+    set_page(kPageSummary);
+}
+
+void AmsEditOverlay::drop_brand_panel_pick() {
+    if (panel_undo_) {
+        working_info_ = panel_undo_->working;
+        sel_ = panel_undo_->sel;
+        selection_moved_ = panel_undo_->selection_moved;
+        panel_undo_.reset();
+        rebuild_option_lists();
+        update_summary();
+        update_temp_display();
+    }
+    if (lv_subject_get_int(&save_state_subject_) == kSaveFailed) {
+        set_save_state(kSaveIdle);
+    }
 }
 
 void AmsEditOverlay::switch_lane(int index) {
@@ -3902,6 +3929,7 @@ void AmsEditOverlay::handle_back() {
     switch (lv_subject_get_int(&page_subject_)) {
     case kPageBrands:
         // Back drops this panel's pick only.
+        drop_brand_panel_pick();
         set_page(kPageSummary);
         return;
     case kPageFilament:
