@@ -7,6 +7,7 @@
 #include "mock/lanetag_mock_producer.h"
 #include "spool_source.h"
 #include "spool_source_registry.h"
+#include "spool_tag_controller.h"
 
 #include <fstream>
 #include <functional>
@@ -385,4 +386,44 @@ TEST_CASE("Spool source: the session's source is dropped with the printer", "[sp
     REQUIRE(helix::registry_spool_source() != nullptr);
     helix::detach_registry_source();
     CHECK(helix::registry_spool_source() == nullptr);
+}
+
+TEST_CASE("Spool source: a call answered after the printer switched does nothing",
+          "[spool_source]") {
+    helix::mock::LanetagMockProducer producer;
+    producer.seed({{"registry", "active"}, {"contract", "1.1"}});
+    producer.seed_registry(seeded_registry());
+    std::vector<std::function<void()>> held;
+    auto& controller = st::controller();
+    controller.attach(
+        [&](const std::string& method, const json& params, std::function<void(const json&)> ok,
+            std::function<void(const std::string&)> fail) {
+            held.push_back([&producer, method, params, ok, fail] {
+                const auto reply = producer.call(method.substr(method.rfind('.') + 1), params);
+                reply.ok ? ok(reply.result) : fail(reply.error);
+            });
+        },
+        [](int, const st::Scan&, std::function<void(std::optional<helix::lane_tags::SpoolRef>)>) {
+        });
+    controller.update_from_status({{"lanetag_klipper", producer.status()}});
+
+    int answered = 0;
+    controller.request(
+        st::Call::Spools, st::spools_params(std::nullopt, false), [&](const json&) { ++answered; },
+        [&](const std::string&) { ++answered; });
+    REQUIRE(held.size() == 1);
+
+    controller.detach();
+    for (auto& run : held) {
+        run();
+    }
+    CHECK(answered == 0);
+
+    // With nothing to send to, the call is refused at once.
+    std::string refusal;
+    controller.request(
+        st::Call::Spools, json::object(), [&](const json&) { ++answered; },
+        [&](const std::string& m) { refusal = m; });
+    CHECK_FALSE(refusal.empty());
+    CHECK(answered == 0);
 }
