@@ -110,8 +110,11 @@ class AmsEditOverlayViewTestAccess {
     void tap_common_spool(size_t index) {
         overlay_.handle_common_spool(index);
     }
-    void step_remaining(float delta) {
-        overlay_.handle_remaining_step(delta);
+    static int subject_int(const char* name) {
+        return lv_subject_get_int(lv_xml_get_subject(nullptr, name));
+    }
+    void call_switch_lane(int index) {
+        overlay_.switch_lane(index);
     }
     void call_assign_local() {
         overlay_.handle_assign_local();
@@ -229,7 +232,7 @@ class AmsEditOverlayViewTestAccess {
     }
     /// Stages the weight without saving it.
     void call_apply_weight(float grams) {
-        overlay_.apply_weight(grams, /*commit=*/false);
+        overlay_.stage_weight(grams);
     }
     /// What a confirmed weight does: stage it and save it.
     void confirm_weight(float grams) {

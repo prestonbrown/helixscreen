@@ -172,6 +172,10 @@ class AmsEditOverlay : public OverlayBase {
         return true;
     }
     void on_activate() override;
+    /// A long-dwell screen: full width, never a layer over the page behind.
+    [[nodiscard]] bool is_destination() const override {
+        return true;
+    }
     void on_deactivating(DeactivateReason reason) override;
     void on_ui_destroyed() override;
     /// A close that bypassed Back completes the session as "not saved".
@@ -555,7 +559,7 @@ class AmsEditOverlay : public OverlayBase {
     int shown_nozzle_max_ = 0;
     int shown_bed_temp_ = 0;
     helix::Subject temp_text_subject_{};
-    helix::Subject weight_text_subject_{};
+    helix::Subject remaining_text_subject_{}; ///< "600 g" ("ams_edit_remaining_text")
     helix::Subject reset_tag_visible_subject_{};
     helix::Subject clear_visible_subject_{}; ///< 1 = the slot holds a spool to clear
     helix::Subject spoolman_id_subject_{};   ///< "#19" for the header badge
@@ -572,8 +576,7 @@ class AmsEditOverlay : public OverlayBase {
     helix::Subject page_subject_{};          ///< kPage* ("ams_edit_page")
     helix::Subject product_line_subject_{};  ///< "Polymaker PolyTerra" ("ams_edit_product_line")
     helix::Subject material_line_subject_{}; ///< "PLA · Charcoal Black" ("ams_edit_material_line")
-    helix::Subject lane_line_subject_{};  ///< "Tool T0 · Runout → Lane 3" ("ams_edit_lane_line")
-    helix::Subject weight_pct_subject_{}; ///< the drag bar, 0..100 of the spool's size
+    helix::Subject lane_line_subject_{}; ///< "Tool T0 · Runout → Lane 3" ("ams_edit_lane_line")
     helix::Subject empty_title_subject_{};       ///< "Lane 3 is empty" ("ams_edit_empty_title")
     helix::Subject has_last_subject_{};          ///< 1 = the empty lane records what it last held
     helix::Subject last_product_subject_{};      ///< what it last held, product line
@@ -613,7 +616,6 @@ class AmsEditOverlay : public OverlayBase {
     void handle_lane_row();
     void update_empty_page();
     void update_tag_reset();
-    void handle_weight_slider(int pct);
     /// What the summary shows as left on the spool, and of what size.
     struct ShownWeight {
         float remaining_g = 0;
@@ -693,7 +695,7 @@ class AmsEditOverlay : public OverlayBase {
     void restore_form(const FormSnapshot& form);
     char save_error_buf_[192] = {0};
     char temp_buf_[96] = {0};
-    char weight_buf_[48] = {0};
+    char remaining_buf_[24] = {0};
     char spoolman_id_buf_[16] = {0};
     char tool_refusal_buf_[160] = {0};
 
@@ -720,6 +722,14 @@ class AmsEditOverlay : public OverlayBase {
     void update_summary();
     /// Title, subtitle and the Edit panel's lines for the current mode.
     void update_header_and_panel();
+    /// The lane strip: a chip per lane of the backend, the edited one lit.
+    void refresh_lane_strip();
+    /// A chip tapped: the editor moves to that lane. A save running for the lane left
+    /// behind finishes from its capture.
+    void switch_lane(int index);
+    static constexpr size_t kMaxLaneChips = 64;
+    helix::Subject lane_count_subject_{};    ///< chips in the strip ("ams_edit_lane_count")
+    helix::Subject lane_selected_subject_{}; ///< the lit chip ("ams_edit_lane_selected")
 #if !defined(HELIX_PLATFORM_ESP32)
     /// The registry's source while it is the printer's spool tracker, else nullptr.
     [[nodiscard]] static std::shared_ptr<helix::ISpoolSource> registry_picker_source();
@@ -772,7 +782,6 @@ class AmsEditOverlay : public OverlayBase {
     void apply_catalog_pick(const helix::printer::EffectiveFilament& ef);
     std::vector<spool_assign::SpoolTile> spool_tiles_;
     void apply_size_chip(int chip, float remaining_g, float total_g);
-    void handle_remaining_step(float delta_g);
     /// Assign without Spoolman, or without adding the spool to it.
     void handle_assign_local();
     /// Stage the size chips' grams onto the lane (Assign Spool only).
@@ -883,8 +892,10 @@ class AmsEditOverlay : public OverlayBase {
     /// A queued confirm whose save was refused stays on screen with the refusal.
     void keep_queued_edit_after_failure();
     void handle_weight_tap(); ///< Weight pill → numeric keypad
-    /// Keypad result → remaining weight; @p commit saves it, a drag saves on release.
-    void apply_weight(float grams, bool commit = true);
+    /// Keypad result → remaining weight, saved at once.
+    void apply_weight(float grams);
+    /// Show @p grams as the spool's remaining weight without saving it.
+    void stage_weight(float grams);
     void handle_add_to_spoolman(); ///< Add to Spoolman & Assign
     /// The summary's Add to Spoolman: files the lane's untracked spool in
     /// Spoolman as it stands and links the lane to it, keeping the editor.

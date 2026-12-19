@@ -108,7 +108,7 @@ TEST_CASE_METHOD(PagesFixture, "each page's Back returns to the page that opened
 
     // Filament: leaving the page sends the pick. The lane is linked to a Spoolman spool and
     // Spoolman is offline, so the brand and material cannot be saved: the pick stays, with why.
-    access.click("summary_card");
+    access.click("filament_tile");
     REQUIRE(access.page() == AmsEditOverlay::kPageFilament);
     REQUIRE(access.pick_dropdown("dropdown_material", "PETG"));
     back();
@@ -124,7 +124,7 @@ TEST_CASE_METHOD(PagesFixture, "each page's Back returns to the page that opened
     CHECK(access.page() == AmsEditOverlay::kPageSummary);
 
     // New Spool, and Back to the lane's own spool.
-    access.click("btn_hdr_new_spool");
+    access.click("btn_my_spools");
     REQUIRE(access.page() == AmsEditOverlay::kPageList);
     back();
     CHECK(access.page() == AmsEditOverlay::kPageSummary);
@@ -158,7 +158,7 @@ TEST_CASE_METHOD(PagesFixture, "an empty lane's New Spool pages lead back to it"
     back();
     CHECK(access.page() == AmsEditOverlay::kPageSummary);
     CHECK(access.adding() == 1);
-    CHECK(access.subject_text("ams_edit_weight_text") == "1000 g of 1 kg · 100%");
+    CHECK(access.subject_text("ams_edit_remaining_text") == "1000 g");
     CHECK(access.subject_text("ams_edit_product_line") == "Generic");
     CHECK(access.subject_text("ams_edit_material_line").rfind("PLA", 0) == 0);
     back();
@@ -618,32 +618,26 @@ TEST_CASE_METHOD(PagesFixture, "Use never moves a spool off the lane the print d
     close_editor_overlay();
 }
 
-TEST_CASE_METHOD(PagesFixture, "the weight steps, drags and types from the value the summary shows",
+TEST_CASE_METHOD(PagesFixture, "the remaining field shows an unknown weight as a full spool",
                  "[ams_edit_overlay][pages][weight][review]") {
     SlotInfo lane = describe_lane(*backend, 1, "PLA");
     lane.remaining_weight_g = -1; // unknown: shown as a full spool of the default size
     lane.total_weight_g = -1;
     REQUIRE(helix::test::apply_edit(*backend, 1, lane).success());
     open(1, backend->get_slot_info(1));
-    REQUIRE(access.subject_text("ams_edit_weight_text") == "1000 g of 1 kg · 100%");
-    SECTION("minus steps down from full") {
-        access.click("btn_remaining_minus");
-        CHECK(access.working_info().remaining_weight_g == Catch::Approx(990.0f));
-        CHECK(access.working_info().total_weight_g == Catch::Approx(1000.0f));
+    REQUIRE(access.subject_text("ams_edit_remaining_text") == "1000 g");
+    SECTION("a confirmed weight is kept within the default size") {
+        access.confirm_weight(500);
+        settle();
+        CHECK(backend->get_slot_info(1).remaining_weight_g == Catch::Approx(500.0f));
+        CHECK(backend->get_slot_info(1).total_weight_g == Catch::Approx(1000.0f));
+        CHECK(access.subject_text("ams_edit_remaining_text") == "500 g");
     }
-    SECTION("the drag bar is a share of the default size") {
-        lv_obj_t* bar = access.widget("weight_slider");
-        lv_slider_set_value(bar, 50, LV_ANIM_OFF);
-        lv_obj_send_event(bar, LV_EVENT_VALUE_CHANGED, nullptr);
-        CHECK(access.working_info().remaining_weight_g == Catch::Approx(500.0f));
-        CHECK(access.working_info().total_weight_g == Catch::Approx(1000.0f));
-    }
-    SECTION("a new spool steps from its full 1 kg") {
-        access.click("btn_hdr_new_spool");
+    SECTION("a new spool starts from its full 1 kg") {
+        access.click("btn_my_spools");
         access.click("btn_add_new");
         access.call_handle_back();
-        access.click("btn_remaining_minus");
-        CHECK(access.subject_text("ams_edit_weight_text") == "990 g of 1 kg · 99%");
+        CHECK(access.subject_text("ams_edit_remaining_text") == "1000 g");
     }
     close_editor_overlay();
 }
@@ -651,13 +645,13 @@ TEST_CASE_METHOD(PagesFixture, "the weight steps, drags and types from the value
 TEST_CASE_METHOD(PagesFixture, "New Spool and Back return to the summary with its held edits",
                  "[ams_edit_overlay][pages][review]") {
     open(1, describe_lane(*backend, 1, "PLA"));
-    access.click("summary_card");
+    access.click("filament_tile");
     REQUIRE(access.pick_dropdown("dropdown_brand", "Generic"));
     REQUIRE(access.pick_dropdown("dropdown_material", "PETG"));
     back();
     access.call_apply_weight(321);
     REQUIRE(access.is_dirty());
-    access.click("btn_hdr_new_spool");
+    access.click("btn_my_spools");
     REQUIRE(access.page() == AmsEditOverlay::kPageList);
     back();
     CHECK(access.page() == AmsEditOverlay::kPageSummary);
@@ -982,7 +976,7 @@ TEST_CASE_METHOD(PagesFixture,
 }
 
 TEST_CASE_METHOD(PagesFixture,
-                 "the color page's Translucent checkbox is staged, and Save commits it",
+                 "the color page's Translucent checkbox is staged, and closing the page commits it",
                  "[ams_edit_overlay][pages][translucent]") {
     open(0, describe_lane(*backend, 0, "PETG"));
     REQUIRE_FALSE(backend->get_slot_info(0).translucent);
@@ -1005,12 +999,6 @@ TEST_CASE_METHOD(PagesFixture,
     NavigationManager::instance().go_back();
     settle();
     process_lvgl(400);
-    // The editor's spool draws the draft before it is saved.
-    lv_obj_t* summary = access.widget("edit_spool");
-    REQUIRE(summary != nullptr);
-    REQUIRE(helix::ui::spool_canvas_data(summary) != nullptr);
-    CHECK(helix::ui::spool_canvas_data(summary)->translucent);
-    access.call_handle_save();
     settle();
     CHECK(backend->get_slot_info(0).translucent);
     close_editor_overlay();
@@ -1425,7 +1413,7 @@ TEST_CASE_METHOD(PagesFixture, "a lane holding an unrecorded spool opens on its 
     CHECK(access.page() == AmsEditOverlay::kPageSummary);
     // Its unknown state: no material, a full spool of the lane's size.
     CHECK(access.working_info().material.empty());
-    CHECK(access.shown("btn_hdr_new_spool"));
+    CHECK(access.shown("btn_my_spools"));
     close_editor_overlay();
 }
 
@@ -1519,41 +1507,6 @@ TEST_CASE_METHOD(PagesFixture, "a firmware-kept runout reads on the summary, rea
     close_editor_overlay();
 }
 
-TEST_CASE_METHOD(PagesFixture, "the weight bar's knob stays whole at both ends",
-                 "[ams_edit_overlay][pages][weight]") {
-    lv_display_t* disp = lv_display_get_default();
-    for (const auto& [w, h] : {std::pair{480, 272}, std::pair{480, 320}, std::pair{800, 480}}) {
-        CAPTURE(w, h);
-        ScopedResolution res(disp, w, h);
-        theme_manager_refresh_layout_constants(disp);
-        open(1, describe_lane(*backend, 1, "PLA"));
-        lv_obj_t* slider = access.widget("weight_slider");
-        lv_obj_t* row = access.widget("weight_slider_row");
-        REQUIRE(slider != nullptr);
-        REQUIRE(row != nullptr);
-        for (int pct : {0, 100}) {
-            CAPTURE(pct);
-            lv_slider_set_value(slider, pct, LV_ANIM_OFF);
-            lv_obj_update_layout(row);
-            // The knob is centered on the track's end, as tall as the track
-            // plus its padding: half of that reaches past either end, and the
-            // row's own area must hold it so no edge clips it.
-            const int32_t reach = lv_obj_get_height(slider) / 2 +
-                                  LV_MAX(lv_obj_get_style_pad_left(slider, LV_PART_KNOB),
-                                         lv_obj_get_style_pad_right(slider, LV_PART_KNOB));
-            lv_area_t track;
-            lv_area_t room;
-            lv_obj_get_coords(slider, &track);
-            lv_obj_get_coords(row, &room);
-            CHECK(reach > 0);
-            CHECK(track.x1 - reach >= room.x1);
-            CHECK(track.x2 + reach <= room.x2);
-        }
-        close_editor_overlay();
-    }
-    theme_manager_refresh_layout_constants(disp);
-}
-
 namespace {
 /// The lane's sensor now reads @p status, as the backend's next sync reports it.
 void lane_reads(AmsBackendMock& backend, int slot, SlotStatus status) {
@@ -1588,7 +1541,7 @@ TEST_CASE_METHOD(PagesFixture, "a lane change never moves an edit in progress or
         const SlotInfo lane = describe_lane(*backend, 1, "PLA");
         open(1, lane);
         REQUIRE(access.page() == AmsEditOverlay::kPageSummary);
-        access.click("summary_card");
+        access.click("filament_tile");
         REQUIRE(access.pick_dropdown("dropdown_material", "PETG"));
         back();
         REQUIRE(access.page() == AmsEditOverlay::kPageSummary);

@@ -105,6 +105,11 @@ helix::xml::IndexedSubjectPool s_tile_labels{"ams_edit_tile_label",
                                              helix::xml::IndexedSubjectPool::Type::String};
 helix::xml::IndexedSubjectPool s_tile_favorites{"ams_edit_tile_fav",
                                                 helix::xml::IndexedSubjectPool::Type::Int};
+/// The lane strip's chips: ams_edit_lane_color_<i> and ams_edit_lane_label_<i>.
+helix::xml::IndexedSubjectPool s_lane_colors{"ams_edit_lane_color",
+                                             helix::xml::IndexedSubjectPool::Type::Color};
+helix::xml::IndexedSubjectPool s_lane_labels{"ams_edit_lane_label",
+                                             helix::xml::IndexedSubjectPool::Type::String};
 /// The most recent chips the color row shows.
 // The color row's swatches: ams_edit_overlay.xml's ams_edit_swatch_cap, which
 // its <repeat> builds; this stands in only if the XML has not registered it.
@@ -474,6 +479,7 @@ void AmsEditOverlay::follow_lane() {
         !lane_observer_) {
         return;
     }
+    refresh_lane_strip();
     const std::optional<spool_assign::LaneScreen> now = lane_screen_now();
     if (!now) {
         return;
@@ -766,7 +772,6 @@ void AmsEditOverlay::init_subjects() {
                                   subjects_);
         UI_MANAGED_SUBJECT_STRING(lane_title_subject_, lane_title_buf_, "", "ams_edit_lane_title",
                                   subjects_);
-        UI_MANAGED_SUBJECT_INT(weight_pct_subject_, 100, "ams_edit_weight_pct", subjects_);
         UI_MANAGED_SUBJECT_STRING(runout_text_subject_, runout_text_buf_, "",
                                   "ams_edit_runout_text", subjects_);
         UI_MANAGED_SUBJECT_STRING(empty_title_subject_, empty_title_buf_, "",
@@ -778,6 +783,10 @@ void AmsEditOverlay::init_subjects() {
                                   "ams_edit_last_material", subjects_);
         UI_MANAGED_SUBJECT_INT(add_to_spoolman_subject_, 1, "ams_edit_add_to_spoolman", subjects_);
         UI_MANAGED_SUBJECT_INT(adding_subject_, 0, "ams_edit_adding", subjects_);
+        s_lane_colors.ensure_size(kMaxLaneChips);
+        s_lane_labels.ensure_size(kMaxLaneChips);
+        UI_MANAGED_SUBJECT_INT(lane_count_subject_, 0, "ams_edit_lane_count", subjects_);
+        UI_MANAGED_SUBJECT_INT(lane_selected_subject_, -1, "ams_edit_lane_selected", subjects_);
         UI_MANAGED_SUBJECT_INT(clear_archive_subject_, 0, "ams_edit_clear_archive", subjects_);
         UI_MANAGED_SUBJECT_INT(clear_can_archive_subject_, 0, "ams_edit_clear_can_archive",
                                subjects_);
@@ -855,8 +864,8 @@ void AmsEditOverlay::init_subjects() {
                                   "ams_edit_measured_text", subjects_);
         UI_MANAGED_SUBJECT_STRING(temp_text_subject_, temp_buf_, "", "ams_edit_temp_text",
                                   subjects_);
-        UI_MANAGED_SUBJECT_STRING(weight_text_subject_, weight_buf_, "", "ams_edit_weight_text",
-                                  subjects_);
+        UI_MANAGED_SUBJECT_STRING(remaining_text_subject_, remaining_buf_, "",
+                                  "ams_edit_remaining_text", subjects_);
         UI_MANAGED_SUBJECT_INT(reset_tag_visible_subject_, 0, "ams_edit_reset_tag_visible",
                                subjects_);
         UI_MANAGED_SUBJECT_INT(clear_visible_subject_, 0, "ams_edit_clear_visible", subjects_);
@@ -897,6 +906,8 @@ void AmsEditOverlay::deinit_subjects() {
         s_seg_colors.reclaim();
         s_tile_colors.reclaim();
         s_tile_labels.reclaim();
+        s_lane_colors.reclaim();
+        s_lane_labels.reclaim();
         s_tile_favorites.reclaim();
     }
     deinit_subjects_base(subjects_);
@@ -1216,23 +1227,11 @@ void AmsEditOverlay::update_page_title() {
     case kPageDetails:
         title = lv_tr("Spoolman Details");
         break;
-    default: {
-        // "Lane 3 · Turtle 1": the lane and the unit it is in.
-        title = editor_lane_label(slot_index_);
-        if (slot_index_ >= 0) {
-            if (const AmsBackend* backend = AmsState::instance().get_backend()) {
-                const AmsSystemInfo info = backend->get_system_info();
-                if (const AmsUnit* unit = info.get_unit_for_slot(slot_index_)) {
-                    const std::string& unit_name =
-                        unit->display_name.empty() ? unit->name : unit->display_name;
-                    if (!unit_name.empty() && info.units.size() > 1) {
-                        title += " · " + unit_name;
-                    }
-                }
-            }
-        }
+    default:
+        // The lane strip names the lane; a spool in no lane names itself.
+        title =
+            slot_index_ >= 0 ? std::string(lv_tr("Edit Filament")) : editor_lane_label(slot_index_);
         break;
-    }
     }
     snprintf(title_buf_, sizeof(title_buf_), "%s", title.c_str());
     lv_subject_set_string(&title_subject_, title_buf_);
@@ -1384,11 +1383,6 @@ void AmsEditOverlay::update_tag_reset() {
                   tagged.multi_color_hexes != shown.multi_color_hexes;
     }
     lv_subject_set_int(&reset_tag_visible_subject_, differs ? 1 : 0);
-}
-
-void AmsEditOverlay::handle_weight_slider(int pct) {
-    const float total = shown_spool_weight().total_g;
-    apply_weight(std::round(total * static_cast<float>(pct) / 100.0f), /*commit=*/false);
 }
 
 void AmsEditOverlay::handle_new_spool() {
@@ -2106,12 +2100,6 @@ void AmsEditOverlay::stage_size_into_working() {
     working_info_.remaining_weight_g = size_remaining_g_;
 }
 
-void AmsEditOverlay::handle_remaining_step(float delta_g) {
-    // From the value the summary shows: an unknown weight steps from full.
-    const ShownWeight shown = shown_spool_weight();
-    apply_weight(spool_assign::step_remaining(shown.remaining_g, delta_g, shown.total_g));
-}
-
 void AmsEditOverlay::handle_assign_local() {
     if (save_in_flight_ || !commit_lane_settings_for_assign()) {
         return;
@@ -2548,21 +2536,14 @@ void AmsEditOverlay::update_summary() {
 
     update_color_row();
 
-    // What is left, "850 g of 1 kg": a spool going in reads the size it is
-    // being given, and an unknown weight reads as a full spool of the lane's
-    // size.
+    // What is left: a spool going in reads the size it is being given, and an
+    // unknown weight reads as a full spool of the lane's size.
     const ShownWeight shown_weight = shown_spool_weight();
-    // "850 g of 1 kg · 85%": what is left, of what size, and how much of it.
+    const std::string remaining = fmt::format("{:.0f} g", shown_weight.remaining_g);
+    snprintf(remaining_buf_, sizeof(remaining_buf_), "%s", remaining.c_str());
+    lv_subject_set_string(&remaining_text_subject_, remaining_buf_);
     const int pct =
         std::max(0, helix::spool_remaining_percent(shown_weight.remaining_g, shown_weight.total_g));
-    const std::string weight =
-        fmt::format(fmt::runtime(lv_tr("{:.0f} g of {} · {}%")), shown_weight.remaining_g,
-                    format_spool_size(shown_weight.total_g), pct);
-    snprintf(weight_buf_, sizeof(weight_buf_), "%s", weight.c_str());
-    lv_subject_set_string(&weight_text_subject_, weight_buf_);
-    if (lv_subject_get_int(&weight_pct_subject_) != pct) {
-        lv_subject_set_int(&weight_pct_subject_, pct);
-    }
     {
         SlotInfo shown = shown_slot();
         // A spool going in is what the form's resting values say until a pick.
@@ -2570,7 +2551,11 @@ void AmsEditOverlay::update_summary() {
             shown.material = selected_type(sel_, *catalog_);
             shown.brand = sel_.brand;
         }
-        const std::string product = product_line_of(shown);
+        // A lane nobody has described is not a generic PLA: it says so.
+        const std::string product = shown.material.empty() && shown.brand.empty() &&
+                                            shown.product_name.empty() && shown.spool_name.empty()
+                                        ? std::string(lv_tr("Not set"))
+                                        : product_line_of(shown);
         snprintf(product_line_buf_, sizeof(product_line_buf_), "%s", product.c_str());
         lv_subject_set_string(&product_line_subject_, product_line_buf_);
         const std::string material_line = material_color_line(
@@ -2591,10 +2576,66 @@ void AmsEditOverlay::update_summary() {
         ui_spool_canvas_set_fill_level(spool, static_cast<float>(pct) / 100.0f);
     }
 
+    refresh_lane_strip();
     update_header_and_panel();
     update_tag_badges();
     update_tag_reset();
     refresh_spool_list();
+}
+
+void AmsEditOverlay::refresh_lane_strip() {
+    if (!subjects_initialized_) {
+        return;
+    }
+    const AmsBackend* backend = AmsState::instance().get_backend();
+    int count = 0;
+    if (backend && slot_index_ >= 0) {
+        count = std::min(static_cast<int>(kMaxLaneChips), backend->get_system_info().total_slots);
+    }
+    s_lane_colors.ensure_size(kMaxLaneChips);
+    s_lane_labels.ensure_size(kMaxLaneChips);
+    for (int i = 0; i < count; ++i) {
+        const SlotInfo lane = backend->get_slot_info(i);
+        s_lane_colors.set_color(static_cast<size_t>(i), lane.color_rgb);
+        s_lane_labels.set_string(static_cast<size_t>(i), std::to_string(helix::ui::lane_number(i)));
+    }
+    if (lv_subject_get_int(&lane_count_subject_) != count) {
+        lv_subject_set_int(&lane_count_subject_, count);
+    }
+    const int selected = count > 0 ? slot_index_ : -1;
+    if (lv_subject_get_int(&lane_selected_subject_) != selected) {
+        lv_subject_set_int(&lane_selected_subject_, selected);
+    }
+}
+
+void AmsEditOverlay::switch_lane(int index) {
+    const AmsBackend* backend = AmsState::instance().get_backend();
+    if (!subjects_initialized_ || !backend || index < 0 || index == slot_index_ ||
+        index >= backend->get_system_info().total_slots) {
+        return;
+    }
+    if (resave_queued_) {
+        // The change that waits for the running save has no session to ride once the lane moves.
+        spdlog::info("[AmsEditOverlay] Not leaving slot {}: a change is still waiting to save",
+                     slot_index_);
+        return;
+    }
+    if (save_pending_for(index)) {
+        ToastManager::instance().show(ToastSeverity::INFO, lv_tr("Still saving this spool…"), 2500);
+        return;
+    }
+    // A save still running for the lane left behind finishes from its capture.
+    const SlotInfo info = backend->get_slot_info(index);
+    spdlog::info("[AmsEditOverlay] Switching from slot {} to slot {}", slot_index_, index);
+    slot_index_ = index;
+    start_lane_session(info);
+    load_lane_settings();
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
+    update_measured_row(info);
+#endif
+    open_lane_page(info, false);
+    observe_lane();
+    update_ui();
 }
 
 void AmsEditOverlay::update_header_and_panel() {
@@ -3296,7 +3337,14 @@ void AmsEditOverlay::handle_weight_tap() {
     ui_keypad_show(&config);
 }
 
-void AmsEditOverlay::apply_weight(float grams, bool commit) {
+void AmsEditOverlay::apply_weight(float grams) {
+    stage_weight(grams);
+    if (lv_subject_get_int(&mode_subject_) == kModeEdit) {
+        commit_live();
+    }
+}
+
+void AmsEditOverlay::stage_weight(float grams) {
     // What is left of a spool of the size the summary shows, never less than
     // what is left.
     const float total = std::max(grams, shown_spool_weight().total_g);
@@ -3309,9 +3357,6 @@ void AmsEditOverlay::apply_weight(float grams, bool commit) {
         working_info_.total_weight_g = total;
     }
     update_summary();
-    if (commit) {
-        commit_live();
-    }
 }
 
 void AmsEditOverlay::populate_detail_fields() {
@@ -4967,16 +5012,6 @@ void AmsEditOverlay::offer_similar_filament(
 void AmsEditOverlay::register_callbacks() {
     register_xml_callbacks({
         {"ams_edit_back_cb", [](lv_event_t*) { get_ams_edit_overlay().handle_back(); }},
-        {"ams_edit_weight_slider_released_cb",
-         [](lv_event_t*) { get_ams_edit_overlay().commit_live_if_dirty(); }},
-        {"ams_edit_remaining_minus_cb",
-         [](lv_event_t*) {
-             get_ams_edit_overlay().handle_remaining_step(-spool_assign::kRemainingStepGrams);
-         }},
-        {"ams_edit_remaining_plus_cb",
-         [](lv_event_t*) {
-             get_ams_edit_overlay().handle_remaining_step(spool_assign::kRemainingStepGrams);
-         }},
         {"ams_edit_star_cb", [](lv_event_t*) { get_ams_edit_overlay().handle_star_toggle(); }},
         {"ams_edit_spool_tile_cb",
          [](lv_event_t* e) {
@@ -5058,10 +5093,11 @@ void AmsEditOverlay::register_callbacks() {
          [](lv_event_t*) { get_ams_edit_overlay().set_page(kPageDetails); }},
         {"ams_edit_link_spoolman_cb",
          [](lv_event_t*) { get_ams_edit_overlay().handle_link_to_spoolman(); }},
-        {"ams_edit_weight_slider_cb",
+        {"ams_edit_lane_chip_cb",
          [](lv_event_t* e) {
-             get_ams_edit_overlay().handle_weight_slider(
-                 static_cast<int>(lv_slider_get_value(lv_event_get_target_obj(e))));
+             if (const auto i = helix::ui::event_user_int(e)) {
+                 get_ams_edit_overlay().switch_lane(*i);
+             }
          }},
         {"ams_edit_reapply_spool_cb",
          [](lv_event_t*) { get_ams_edit_overlay().handle_reapply_linked_spool(); }},

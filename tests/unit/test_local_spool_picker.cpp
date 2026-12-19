@@ -361,7 +361,7 @@ TEST_CASE_METHOD(LocalLaneEditor,
     REQUIRE(record(1)["used_weight"].get<double>() == 340.0);
     REQUIRE(open_editor());
     AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());
-    access.step_remaining(-100.0f);
+    access.confirm_weight(560.0f);
     settle();
 
     // The owner works the used weight out from what is left: 660 - 100 = 560 left.

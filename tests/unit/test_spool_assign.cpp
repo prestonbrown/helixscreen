@@ -166,13 +166,6 @@ TEST_CASE("an open editor follows its lane between the summary and the empty pag
     CHECK(page_after_lane_change(EditorPage::Other, false, LaneScreen::Assign) == LaneFollow::Stay);
 }
 
-TEST_CASE("remaining steps stay between empty and the spool's total", "[spool-assign]") {
-    CHECK(step_remaining(500, 10, 1000) == 510);
-    CHECK(step_remaining(995, 10, 1000) == 1000);
-    CHECK(step_remaining(4, -10, 1000) == 0);
-    CHECK(step_remaining(1200, 10, 0) == 1210); // no known total, no ceiling
-}
-
 TEST_CASE("Assign Spool's size starts from what the lane reads", "[spool-assign]") {
     const auto check = [](SpoolSize got, int chip, float remaining, float total) {
         CHECK(got.chip == chip);
