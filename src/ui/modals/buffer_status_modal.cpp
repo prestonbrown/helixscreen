@@ -56,7 +56,7 @@ BufferStatusModal::~BufferStatusModal() {
     // Both go before Modal::~Modal() destroys the dialog tree, so each can
     // remove its callbacks from widgets that still exist.
     slider_.reset();
-    delete clog_bar_;
+    clog_bar_.reset();
     // Subjects are static — never deinited (persist for the process lifetime)
 }
 
@@ -278,7 +278,7 @@ void BufferStatusModal::on_show() {
     // AmsState subjects the home tile does, and clog_bar_body hides itself when
     // there is no detection, so there is nothing here to gate on.
     if (dialog()) {
-        clog_bar_ = new helix::ui::UiClogBar(dialog());
+        clog_bar_ = std::make_unique<helix::ui::UiClogBar>(dialog());
     }
 }
 
