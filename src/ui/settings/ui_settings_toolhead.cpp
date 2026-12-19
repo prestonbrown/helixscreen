@@ -24,6 +24,7 @@
 #include "klipper_extruder_naming.h"
 #include "max_flow.h"
 #include "printer_state.h"
+#include "setting_rules.h"
 #include "settings_manager.h"
 #include "tool_state.h"
 #include "toolhead_art.h"
@@ -595,32 +596,32 @@ void ToolheadSettingsOverlay::run(const nozzle_size::ChangePlan& plan) {
             0, false, nullptr, /*caller_surfaces_errors=*/false);
         return;
     case Kind::ConfigEdit:
+    case Kind::ConfigThenCommand: {
         spdlog::info("[{}] [{}] {} = {}", get_name(), plan.section, plan.key, plan.value);
-        config_editor_.safe_multi_edit(
-            *api, plan.section, {{helix::system::ConfigEdit::Type::ADD_KEY, plan.key, plan.value}},
-            [token, this]() { token.defer("Toolhead::saved", [this]() { finish({}); }); },
-            [token, this](const std::string& err) {
-                token.defer("Toolhead::save_failed", [this, err]() { finish(err); });
-            },
-            // nozzle_diameter is read by the host alone, so Klipper reloads without resetting
-            // the MCUs.
-            helix::system::kSafeEditRestartTimeoutMs, {}, helix::system::RestartKind::Klipper);
+        const auto change = helix::settings_apply::rules::nozzle_size(plan);
+        if (!change || !applier_.apply(*api, *change, [this](const auto& result) {
+                using helix::settings_apply::Outcome;
+                switch (result.outcome) {
+                case Outcome::Applied:
+                    finish({});
+                    break;
+                case Outcome::SavedForNextRestart:
+                    ToastManager::instance().show(
+                        ToastSeverity::WARNING,
+                        lv_tr(helix::settings_apply::saved_for_next_restart_message()), 5000);
+                    populate();
+                    break;
+                case Outcome::Failed:
+                    finish(result.error);
+                    break;
+                }
+            })) {
+            // An earlier change is still in flight; the list shows what the printer has.
+            spdlog::warn("[{}] A nozzle change is already being applied", get_name());
+            populate();
+        }
         return;
-    case Kind::ConfigThenCommand:
-        spdlog::info("[{}] [{}] {} = {}, then {}", get_name(), plan.section, plan.key, plan.value,
-                     plan.gcode);
-        // The file first: the command only lasts until Klipper's next restart. A write that
-        // fails sends nothing.
-        config_editor_.safe_multi_edit(
-            *api, plan.section, {{helix::system::ConfigEdit::Type::ADD_KEY, plan.key, plan.value}},
-            [token, this, gcode = plan.gcode]() {
-                token.defer("Toolhead::saved_sending", [this, gcode]() { send_saved_size(gcode); });
-            },
-            [token, this](const std::string& err) {
-                token.defer("Toolhead::save_failed", [this, err]() { finish(err); });
-            },
-            helix::system::kSafeEditRestartTimeoutMs, {}, helix::system::RestartKind::None);
-        return;
+    }
     case Kind::VendorRpc: {
         AmsBackend* backend = AmsState::instance().get_backend();
         if (!backend) {
@@ -643,27 +644,6 @@ void ToolheadSettingsOverlay::run(const nozzle_size::ChangePlan& plan) {
     case Kind::Refused:
         break;
     }
-}
-
-void ToolheadSettingsOverlay::send_saved_size(const std::string& gcode) {
-    IMoonrakerAPI* api = get_moonraker_api();
-    if (!api) {
-        finish(lv_tr("The size is saved and takes effect at the next Klipper restart."));
-        return;
-    }
-    auto token = object_lifetime_.token();
-    spdlog::info("[{}] {}", get_name(), gcode);
-    api->execute_gcode(
-        gcode, [token, this]() { token.defer("Toolhead::sent", [this]() { finish({}); }); },
-        [token, this](const MoonrakerError& err) {
-            spdlog::warn("[{}] The size is saved but the printer refused it now: {}", get_name(),
-                         err.message);
-            // Nothing is restarted or undone: the next Klipper restart picks the file up.
-            token.defer("Toolhead::send_failed", [this]() {
-                finish(lv_tr("The size is saved and takes effect at the next Klipper restart."));
-            });
-        },
-        0, false, nullptr, /*caller_surfaces_errors=*/false);
 }
 
 void ToolheadSettingsOverlay::finish(const std::string& error) {
