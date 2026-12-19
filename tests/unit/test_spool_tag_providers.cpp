@@ -483,7 +483,8 @@ TEST_CASE("Spool tags: the registry state, its revision and a tag's spool ref re
     st::apply(s, json{{kObject, {{"registry_revision", nullptr}}}});
     CHECK_FALSE(s.registry_revision);
     CHECK(s.registry == st::RegistryState::Active);
-    CHECK_FALSE(state_of({{"registry_revision", -1}}).registry_revision);
+    const st::ScanState negative = state_of({{"registry_revision", -1}});
+    CHECK_FALSE(negative.registry_revision);
 
     SECTION("the spool a tag is linked to") {
         CHECK(scan_of({{"spool_ref", {{"tracker", "local"}, {"id", "4"}}}}).spool_ref ==

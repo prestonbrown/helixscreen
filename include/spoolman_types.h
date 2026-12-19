@@ -135,6 +135,10 @@ struct SpoolInfo {
                                    ///< (e.g., "#D4AF37,#C0C0C0,#B87333" for gold/silver/copper)
     /// Spoolman's multi_color_direction: "longitudinal" or "coaxial", empty for one color.
     std::string multi_color_direction;
+    /// remaining_weight_g of a spool whose remaining weight is not known (a local spool
+    /// with neither an initial nor a filament weight). A real remaining weight is never
+    /// negative.
+    static constexpr double kRemainingUnknown = -1.0;
     double remaining_weight_g = 0; ///< Remaining filament weight in grams
     double remaining_length_m = 0; ///< Remaining filament length in meters
     double spool_weight_g = 0;     ///< Empty spool weight in grams
@@ -170,7 +174,7 @@ struct SpoolInfo {
      * @return Percentage of filament remaining (0-100)
      */
     [[nodiscard]] double remaining_percent() const {
-        if (initial_weight_g <= 0)
+        if (initial_weight_g <= 0 || !remaining_known())
             return 0;
         return (remaining_weight_g / initial_weight_g) * 100.0;
     }
@@ -181,7 +185,12 @@ struct SpoolInfo {
      * @return true if remaining weight is below threshold
      */
     [[nodiscard]] bool is_low(double threshold_grams = 100.0) const {
-        return remaining_weight_g < threshold_grams;
+        return remaining_known() && remaining_weight_g < threshold_grams;
+    }
+
+    /// Whether remaining_weight_g states a weight; false for kRemainingUnknown.
+    [[nodiscard]] bool remaining_known() const {
+        return remaining_weight_g >= 0;
     }
 
     /**

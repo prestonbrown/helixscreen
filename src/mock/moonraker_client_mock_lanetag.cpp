@@ -21,8 +21,10 @@ using namespace helix;
 namespace {
 
 constexpr const char* kObject = "lanetag_klipper";
-constexpr const char* kEndpoints[] = {"screen", "assign", "consumed",    "cancel",
-                                      "rescan", "prompt", "create_spool"};
+constexpr const char* kEndpoints[] = {
+    "screen",       "assign",        "consumed",     "cancel",         "rescan", "prompt",
+    "create_spool", "write",         "write_cancel", "spools",         "spool",  "spool_set",
+    "spool_lane",   "spool_archive", "spool_delete", "export_spoolman"};
 
 /// The tag NFC_TEST_SCAN reads, with each parameter given replacing its field.
 nlohmann::json test_tag(const std::string& gcode) {
@@ -63,6 +65,12 @@ void MoonrakerClientMock::Impl::init_lanetag_from_env() {
     }
     std::lock_guard<std::mutex> lock(lanetag_mutex_);
     lanetag_.set_pa_override(value == "pa");
+    if (value == "registry") {
+        // The registry stands in for Spoolman: a printer has one tracker.
+        lanetag_.set_registry_mode(helix::mock::LanetagMockProducer::RegistryMode::Active);
+        lanetag_.seed_registry(helix::mock::LanetagMockProducer::demo_registry());
+        mock_spoolman_enabled_ = false;
+    }
     if (value == "scan") {
         lanetag_.scan(test_tag(""));
     }

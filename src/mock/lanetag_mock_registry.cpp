@@ -119,14 +119,14 @@ long id_number(const std::string& digits) {
     return std::strtol(digits.c_str(), nullptr, 10);
 }
 
-std::string upper(std::string s) {
+std::string ascii_upper(std::string s) {
     for (char& c : s) {
         c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
     }
     return s;
 }
 
-std::string lower(std::string s) {
+std::string ascii_lower(std::string s) {
     for (char& c : s) {
         c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
     }
@@ -511,7 +511,7 @@ void LanetagMockProducer::link_tag(const std::string& uid, const std::string& fo
         return json_util::safe_string(t, "uid", "") == uid;
     });
     if (!held) {
-        tags.push_back({{"uid", uid}, {"format", lower(format)}});
+        tags.push_back({{"uid", uid}, {"format", ascii_lower(format)}});
         bump(id);
     }
 }
@@ -735,15 +735,15 @@ Reply LanetagMockProducer::create_registry_spool() {
         fil["name"] = title;
     }
     const std::string color =
-        upper(json_util::safe_string(f, "color", json_util::safe_string(last_, "color", "")));
+        ascii_upper(json_util::safe_string(f, "color", json_util::safe_string(last_, "color", "")));
     if (is_color_hex(color)) {
         fil["color_hex"] = color;
     }
     if (const auto* extra = json_util::find_array(f, "extra_colors"); extra && !extra->empty()) {
         std::string list = fil["color_hex"].is_string() ? fil["color_hex"].get<std::string>() : "";
         for (const json& c : *extra) {
-            if (c.is_string() && is_color_hex(upper(c.get<std::string>()))) {
-                list += (list.empty() ? "" : ",") + upper(c.get<std::string>());
+            if (c.is_string() && is_color_hex(ascii_upper(c.get<std::string>()))) {
+                list += (list.empty() ? "" : ",") + ascii_upper(c.get<std::string>());
             }
         }
         fil["multi_color_hexes"] = list;

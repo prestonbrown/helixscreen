@@ -473,3 +473,4 @@ src/printer/ams_backend_afc_statistics.cpp  # kept off the K-Touch image for siz
 src/ui/filament/ui_ams_statistics_watch.cpp  # kept off the K-Touch image for size: a management screen (#1918)
 src/printer/ams_statistics.cpp  # kept off the K-Touch image for size: statistics and the pause countdown, both gated off (#1918)
 src/ui/filament/ui_ams_pause_countdown.cpp  # kept off the K-Touch image for size: AMS display polish; excluded_subsystems_stub.cpp keeps its line hidden (#1918)
+src/printer/spool_registry.cpp  # reads records through the Spoolman spool parser (src/api/moonraker_spoolman_api.cpp, excluded above); no ESP32 screen reads the registry yet
