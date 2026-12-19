@@ -7,6 +7,7 @@
 
 #include "../test_helpers/ams_edit_overlay_view_access.h"
 #include "../test_helpers/backend_user_edit.h"
+#include "../test_helpers/modal_answer.h"
 #include "../test_helpers/toast_log.h"
 #include "ams_error.h"
 #include "color_picker_model.h"
@@ -302,6 +303,36 @@ TEST_CASE_METHOD(LinkedLaneEditor, "a save that settles under the color page kee
     NavigationManager::instance().go_back();
     settle();
     process_lvgl(400);
+    CHECK_FALSE(access.dirty());
+    leave();
+}
+
+TEST_CASE_METHOD(LinkedLaneEditor,
+                 "a different-filament question answered after the editor closed still counts",
+                 "[ams_edit_overlay][live_save]") {
+    open(0);
+    REQUIRE(access.pick_dropdown("dropdown_material", "PETG"));
+    settle();
+    access.call_handle_save();
+    settle();
+    REQUIRE(ModalStack::instance().top_dialog() != nullptr);
+    leave();
+    open(1); // another lane's session is up when the answer comes
+    SECTION("unlinked") {
+        helix::test::answer_top_modal("btn_secondary");
+        settle();
+        CHECK(backend->get_slot_info(0).spoolman_id == 0);
+        CHECK(backend->get_slot_info(0).material == "PETG");
+    }
+    SECTION("updated, but Spoolman fails") {
+        client.fail_next(kProxy, MoonrakerError::unknown("unreachable"));
+        helix::test::answer_top_modal("btn_primary");
+        settle();
+        CHECK(backend->get_slot_info(0).spoolman_id == 7);
+        CHECK(backend->get_slot_info(0).material == "ASA");
+        CHECK(toasts_naming("Gate 1: ") == 1);
+    }
+    CHECK(backend->get_slot_info(1).material != "PETG");
     CHECK_FALSE(access.dirty());
     leave();
 }
