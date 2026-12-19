@@ -131,6 +131,9 @@ TEST_CASE("a lane with a spool opens to Edit, an empty one to Assign", "[spool-a
     SlotInfo linked;
     linked.spoolman_id = 12;
     CHECK(screen_for_lane(linked) == LaneScreen::Edit);
+    SlotInfo registry;
+    helix::set_spool_link(registry, helix::LinkedSpool::local(12));
+    CHECK(screen_for_lane(registry) == LaneScreen::Edit);
     SlotInfo ran_out = described;
     ran_out.spoolman_id = 12;
     ran_out.status = SlotStatus::EMPTY;
@@ -296,6 +299,12 @@ TEST_CASE("Undo applies only while the lane holds what the save put in", "[spool
     SlotInfo relinked = after;
     relinked.spoolman_id = 23;
     CHECK_FALSE(undo_still_applies(relinked, after));
+    SlotInfo registry = after;
+    helix::set_spool_link(registry, helix::LinkedSpool::local(5));
+    SlotInfo other_registry = after;
+    helix::set_spool_link(other_registry, helix::LinkedSpool::local(6));
+    CHECK(undo_still_applies(registry, registry));
+    CHECK_FALSE(undo_still_applies(other_registry, registry));
     SlotInfo recolored = after;
     recolored.color_rgb = 0x123456;
     CHECK_FALSE(undo_still_applies(recolored, after));

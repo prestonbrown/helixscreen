@@ -5,6 +5,7 @@
 // lists a printer's registry spools without Spoolman.
 
 #include "ui_panel_spoolman.h"
+#include "ui_spool_canvas.h"
 #include "ui_spoolman_context_menu.h"
 #include "ui_spoolman_edit_modal.h"
 #include "ui_spoolman_list_view.h"
@@ -12,6 +13,7 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/golden_json.h"
 #include "core/update_queue.h"
+#include "label_printer_settings.h"
 #include "mock/lanetag_mock_producer.h"
 #include "panel_lifecycle.h"
 #include "spool_source_registry.h"
@@ -151,6 +153,30 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Spool edit: a source with no prices has no 
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,
+                 "Spool edit: Print Label shows only for a source that prints labels",
+                 "[spool_source][edit_modal]") {
+    // A configured label printer shows the button only where the spool source can print.
+    lv_subject_set_int(helix::label_printer_configured_subject(), 1);
+    REQUIRE(lv_subject_get_int(helix::label_printer_configured_subject()) == 1);
+
+    const auto label_row_hidden = [&](const SpoolSourceCaps& caps) {
+        auto source = std::make_shared<FakeSource>(caps);
+        helix::ui::SpoolEditModal modal;
+        REQUIRE(modal.show_for_source(test_screen(), spool_of(3, 900), source));
+        settle(*this);
+        lv_obj_t* row = lv_obj_find_by_name(modal.dialog(), "row_print_label");
+        REQUIRE(row != nullptr);
+        const bool hidden = lv_obj_is_hidden(row);
+        modal.hide();
+        settle(*this);
+        return hidden;
+    };
+    CHECK(label_row_hidden(SpoolSourceCaps{}));
+    CHECK_FALSE(label_row_hidden(helix::full_spool_source_caps()));
+    lv_subject_set_int(helix::label_printer_configured_subject(), 0);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
                  "Spool edit: an unknown weight is an empty field, and saving leaves it unknown",
                  "[spool_source][edit_modal]") {
     auto source = std::make_shared<FakeSource>(SpoolSourceCaps{});
@@ -175,6 +201,21 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     REQUIRE(source->edits.size() == 1);
     CHECK_FALSE(source->edits[0].second.remaining_known());
     CHECK(source->edits[0].second.comment == "From a drawer");
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "Spool edit: a spool with an unknown remaining weight shows full",
+                 "[spool_source][edit_modal]") {
+    auto source = std::make_shared<FakeSource>(SpoolSourceCaps{});
+    helix::ui::SpoolEditModal modal;
+    SpoolInfo spool = spool_of(5, SpoolInfo::kRemainingUnknown);
+    spool.initial_weight_g = 1000;
+    REQUIRE(modal.show_for_source(test_screen(), spool, source));
+    settle(*this);
+
+    lv_obj_t* canvas = lv_obj_find_by_name(modal.dialog(), "spool_preview");
+    REQUIRE(canvas != nullptr);
+    CHECK(ui_spool_canvas_get_fill_level(canvas) == Catch::Approx(1.0f));
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,
@@ -299,6 +340,10 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "[spool_source][panel]") {
     RegistryPrinter printer;
     CHECK(st::spool_source_kind() == helix::SpoolSourceKind::Registry);
+    // The panel's openers bind to this subject by name.
+    lv_subject_t* available = lv_xml_get_subject(nullptr, "spool_source_available");
+    REQUIRE(available != nullptr);
+    CHECK(lv_subject_get_int(available) == 1);
     const std::shared_ptr<ISpoolSource> source = helix::current_spool_source();
     REQUIRE(source != nullptr);
     CHECK_FALSE(source->caps().catalog);
@@ -309,6 +354,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     printer.producer.set_registry_mode(helix::mock::LanetagMockProducer::RegistryMode::Spoolman);
     printer.push();
     CHECK(st::spool_source_kind() == helix::SpoolSourceKind::None);
+    CHECK(lv_subject_get_int(available) == 0);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,
@@ -359,6 +405,42 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     printer.push();
     settle(*this);
     CHECK(printer.reads == reads_when_closed);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "Spool panel: a registry row's menu offers only what the registry does",
+                 "[spool_source][panel][context_menu]") {
+    RegistryPrinter printer;
+    SpoolmanPanel panel;
+    panel.init_subjects();
+    panel.register_callbacks();
+    REQUIRE(panel.create(test_screen()) != nullptr);
+    panel.on_activate();
+    settle(*this);
+
+    lv_obj_t* list = lv_obj_find_by_name(panel.get_panel(), "spool_list");
+    REQUIRE(list != nullptr);
+    lv_obj_t* row = nullptr;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(list) && row == nullptr; ++i) {
+        lv_obj_t* child = lv_obj_get_child(list, i);
+        if (!lv_obj_is_hidden(child) && lv_obj_get_user_data(child) != nullptr) {
+            row = child;
+        }
+    }
+    REQUIRE(row != nullptr);
+
+    lv_obj_send_event(row, LV_EVENT_CLICKED, nullptr);
+    settle(*this);
+    REQUIRE(widget("context_menu") != nullptr);
+    // The registry sets no active spool on a server, prints no labels and copies no spools.
+    for (const char* gone : {"btn_set_active", "btn_print_label", "btn_duplicate"}) {
+        CAPTURE(gone);
+        lv_obj_t* w = widget(gone);
+        REQUIRE(w != nullptr);
+        CHECK(lv_obj_is_hidden(w));
+    }
+    CHECK_FALSE(lv_obj_is_hidden(widget("btn_edit")));
+    panel.on_deactivating(DeactivateReason::NavigateAway);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "Spool panel: lists the registry's spools and updates in place",

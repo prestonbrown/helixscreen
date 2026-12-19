@@ -5303,6 +5303,58 @@ TEST_CASE_METHOD(EditorFixture,
     CHECK(done.result.slot_info.color_rgb == 0xFFFFFF);
 }
 
+TEST_CASE_METHOD(EditorFixture,
+                 "assigning a new spool to a lane linked to a registry spool unlinks it",
+                 "[ams_edit_overlay][spool-assign][local_spools]") {
+    set_spoolman_available(false);
+    auto& overlay = get_ams_edit_overlay();
+    AmsEditOverlayViewTestAccess access(overlay);
+    AssignCapture done;
+    SlotInfo linked;
+    linked.material = "ASA";
+    linked.color_rgb = 0x336699;
+    helix::set_spool_link(linked, helix::LinkedSpool::local(7));
+    REQUIRE(overlay.show_for_slot(test_screen(), 0, linked, nullptr, done.callback(),
+                                  /*open_on_picker=*/false));
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    CAPTURE(access.mode());
+
+    access.call_assign_local();
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+
+    REQUIRE(done.fired);
+    CHECK(done.result.slot_info.material == "ASA");
+    CHECK(done.result.slot_info.local_spool_id == 0);
+    CHECK(done.result.slot_info.spoolman_id == 0);
+}
+
+TEST_CASE_METHOD(EditorFixture,
+                 "a lane linked to a registry spool keeps the material its spool states",
+                 "[ams_edit_overlay][spool-assign][local_spools]") {
+    set_spoolman_available(false);
+    auto& overlay = get_ams_edit_overlay();
+    AmsEditOverlayViewTestAccess access(overlay);
+    AssignCapture done;
+    SlotInfo linked;
+    linked.color_rgb = 0x336699;
+    helix::set_spool_link(linked, helix::LinkedSpool::local(7));
+    REQUIRE(linked.material.empty());
+    REQUIRE(overlay.show_for_slot(test_screen(), 0, linked, nullptr, done.callback(),
+                                  /*open_on_picker=*/false));
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+
+    access.call_assign_local();
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+
+    REQUIRE(done.fired);
+    // The form's default type (PLA) is not written over a linked lane's own material.
+    CHECK(done.result.slot_info.material.empty());
+}
+
 TEST_CASE_METHOD(OverlayConsumerCommitFixture,
                  "every editor page fits 800x480, 480x320 and 480x272 without a page scroll",
                  "[ams_edit_overlay][spool-assign][layout]") {

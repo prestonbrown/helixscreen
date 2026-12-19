@@ -348,10 +348,13 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "with openams_spoolman a field it cannot hold is refused before anything is sent",
                  "[ams][openams][openams_spoolman]") {
     ComponentRig rig;
-    const int which = GENERATE(0, 1);
-    const helix::AmsError err = which == 0
-                                    ? rig.edit(2, [](SlotInfo& s) { s.spool_name = "PolyTerra"; })
-                                    : rig.edit(2, [](SlotInfo& s) { s.spoolman_id = 9; });
+    const int which = GENERATE(0, 1, 2);
+    const helix::AmsError err =
+        which == 0   ? rig.edit(2, [](SlotInfo& s) { s.spool_name = "PolyTerra"; })
+        : which == 1 ? rig.edit(2, [](SlotInfo& s) { s.spoolman_id = 9; })
+                     : rig.edit(2, [](SlotInfo& s) {
+                           helix::set_spool_link(s, helix::LinkedSpool::local(9));
+                       });
     CHECK_FALSE(err.success());
     CHECK_FALSE(err.partially_applied);
     CHECK(rig.printer.client.impl().openams_spoolman_edits().empty());

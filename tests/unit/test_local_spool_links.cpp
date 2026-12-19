@@ -131,6 +131,11 @@ class Afc : public helix::AmsBackendAfc {
         ++edits_asked;
         return refusal ? *refusal : helix::AmsBackendAfc::apply_user_edit(slot_index, info);
     }
+    /// One AFC_stepper status frame for @p lane.
+    void feed_lane(const std::string& lane, const json& data) {
+        handle_status_update(
+            json{{"params", json::array({json{{"AFC_stepper " + lane, data}}, 0.0})}});
+    }
     explicit Afc(helix::IMoonrakerAPI* api) : helix::AmsBackendAfc(api, nullptr) {
         helix::AfcTestAccess::initialize_slots(*this, std::vector<std::string>{"lane1", "lane2"});
         running_ = true;
@@ -347,6 +352,43 @@ TEST_CASE_METHOD(ChangerRig, "a lane linked to a registry spool shows and record
         CHECK(told().back() == json{{"lane", "T1"}, {"id", nullptr}});
         CHECK_FALSE(client.mock_db_get("lane_data", "T1").contains("spool"));
     }
+}
+
+TEST_CASE_METHOD(ChangerRig,
+                 "binding a lane to a registry spool takes the old catalog pick off its record",
+                 "[spool_tags][local_spools][lane]") {
+    connect();
+    SlotInfo picked = slot(1);
+    picked.catalog_id = "sunlu-pla-marble";
+    REQUIRE(helix::AmsState::instance()
+                .commit_slot_edit(1, slot(1), picked, SlotEditOrigin::User)
+                .success());
+    settle();
+    REQUIRE(client.mock_db_get("lane_data", "T1")["helix_catalog_id"] == "sunlu-pla-marble");
+
+    pick(1, kRed);
+    const json stored = client.mock_db_get("lane_data", "T1");
+    CHECK(stored["spool"] == json{{"tracker", "local"}, {"id", "371"}});
+    CHECK_FALSE(stored.contains("helix_catalog_id"));
+}
+
+TEST_CASE_METHOD(ChangerRig, "a lane moved to another registry spool keeps no record of the first",
+                 "[spool_tags][local_spools][lane]") {
+    connect();
+    pick(1, kRed);
+    REQUIRE(slot(1).local_spool_id == kRed);
+    const auto lane = (**backend).lane_id(1);
+    const auto first = helix::ams::lane_sources(lane).spoolman;
+    REQUIRE(first.has_value());
+    REQUIRE(helix::ams::described_spool(*first) == helix::LinkedSpool::local(kRed));
+
+    pick(1, kBlue);
+
+    CHECK(slot(1).local_spool_id == kBlue);
+    CHECK(slot(1).material == "PETG");
+    const auto after = helix::ams::lane_sources(lane).spoolman;
+    CHECK((!after.has_value() ||
+           helix::ams::described_spool(*after) == helix::LinkedSpool::local(kBlue)));
 }
 
 TEST_CASE_METHOD(ChangerRig, "a lane holds a registry spool or a Spoolman one, never both",
@@ -670,6 +712,29 @@ TEST_CASE_METHOD(AfcRig, "a registry spool's id reaches neither Spoolman nor AFC
     CHECK(client.mock_db_get("lane_data", "lane1").is_null());
     get_printer_state().capabilities_state().set_spoolman_available(false);
     settle();
+}
+
+TEST_CASE_METHOD(AfcRig, "an AFC lane whose spool leaves tells the owner it holds none",
+                 "[spool_tags][local_spools][afc]") {
+    connect();
+    pick(0, kRed);
+    REQUIRE(slot(0).local_spool_id == kRed);
+    const size_t told_before = told().size();
+
+    SECTION("the machine takes the spool out") {
+        static_cast<helix::AmsBackend&>(**backend).lane_emptied(0, /*keep_identity=*/false);
+    }
+    SECTION("AFC ejects it with remember_spool off") {
+        (*backend)->feed_lane("lane1", {{"remember_spool", false}, {"status", "Loaded"}});
+        settle();
+        (*backend)->feed_lane("lane1", {{"status", "None"}});
+    }
+    helix::AmsState::instance().sync_from_backend();
+    settle();
+
+    CHECK(slot(0).local_spool_id == 0);
+    REQUIRE(told().size() == told_before + 1);
+    CHECK(told().back() == json{{"lane", "lane1"}, {"id", nullptr}});
 }
 
 TEST_CASE_METHOD(AfcRig, "an AFC lane takes its registry link back from the owner's lane map",
