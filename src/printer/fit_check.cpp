@@ -452,6 +452,7 @@ std::vector<FitFinding> check_fit(const FitMachine& machine, const FitFile& file
         if (std::fabs(want - have) > kNozzleTolerance) {
             FitFinding f = finding(FitKind::NozzleMismatch, FitSeverity::Warn);
             f.tool = static_cast<int>(head.tool);
+            f.several_tools = machine.nozzle_diameters.size() > 1;
             f.value = want;
             f.limit = have;
             out.push_back(std::move(f));
@@ -467,6 +468,8 @@ std::vector<FitFinding> check_fit(const FitMachine& machine, const FitFile& file
         if (!want.empty() && !have.empty() && want != have) {
             FitFinding f = finding(FitKind::NozzleFlowMismatch, FitSeverity::Warn);
             f.tool = static_cast<int>(head.tool);
+            f.several_tools =
+                std::max(machine.nozzle_diameters.size(), machine.nozzle_volume_types.size()) > 1;
             f.file_volume_type = std::move(want);
             f.printer_volume_type = std::move(have);
             out.push_back(std::move(f));
@@ -622,16 +625,29 @@ std::string fit_finding_text(const FitFinding& f) {
                                               "T{}.")),
                            f.tool, static_cast<int>(f.limit) - 1);
     case FitKind::NozzleMismatch:
+        if (!f.several_tools) {
+            return fmt::format(fmt::runtime(lv_tr("Sliced for a {:g} mm nozzle; the printer has "
+                                                  "{:g} mm.")),
+                               f.value, f.limit);
+        }
         return fmt::format(fmt::runtime(lv_tr("Sliced for a {:g} mm nozzle on T{}; the printer "
                                               "has {:g} mm.")),
                            f.value, f.tool, f.limit);
-    case FitKind::NozzleFlowMismatch:
-        return fmt::format(fmt::runtime(f.file_volume_type == kVolumeHighFlow
+    case FitKind::NozzleFlowMismatch: {
+        const bool high_flow_file = f.file_volume_type == kVolumeHighFlow;
+        if (!f.several_tools) {
+            return high_flow_file ? lv_tr("Sliced for a High Flow nozzle; the printer has a "
+                                          "standard one.")
+                                  : lv_tr("Sliced for a standard nozzle; the printer has High "
+                                          "Flow.");
+        }
+        return fmt::format(fmt::runtime(high_flow_file
                                             ? lv_tr("Sliced for a High Flow nozzle on T{}; the "
                                                     "printer has a standard one.")
                                             : lv_tr("Sliced for a standard nozzle on T{}; the "
                                                     "printer has High Flow.")),
                            f.tool);
+    }
     case FitKind::PrinterModelMismatch:
         return fmt::format(fmt::runtime(lv_tr("Sliced for {}, not {}.")), f.file_model,
                            f.printer_model);
@@ -651,6 +667,39 @@ std::string fit_findings_text(const std::vector<FitFinding>& findings, FitSeveri
         lines += fit_finding_text(f);
     }
     return lines;
+}
+
+std::vector<FitFinding> fit_nozzle_mismatches(const FitMachine& machine, const FitFile& file) {
+    std::vector<FitFinding> out;
+    for (FitFinding& f : check_fit(machine, file)) {
+        if (f.kind == FitKind::NozzleMismatch) {
+            out.push_back(std::move(f));
+        }
+    }
+    return out;
+}
+
+std::string fit_nozzle_mismatch_text(const std::vector<FitFinding>& mismatches) {
+    std::string text;
+    bool one_size = true;
+    for (const FitFinding& f : mismatches) {
+        if (!text.empty()) {
+            text += "\n";
+        }
+        text += fit_finding_text(f);
+        one_size = one_size && std::fabs(f.value - mismatches.front().value) <= kNozzleTolerance;
+    }
+    text += "\n\n";
+    if (one_size && !mismatches.empty()) {
+        text += fmt::format(
+            fmt::runtime(lv_tr("If a {:g} mm nozzle is fitted, set it in Settings > Printing > "
+                               "Toolhead.")),
+            mismatches.front().value);
+    } else {
+        text += lv_tr("If the nozzles are fitted as the file says, set them in Settings > "
+                      "Printing > Toolhead.");
+    }
+    return text;
 }
 
 FitHeadFacts fit_head_facts(std::string_view head) {

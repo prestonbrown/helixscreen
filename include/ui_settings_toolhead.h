@@ -99,6 +99,8 @@ class ToolheadSettingsOverlay : public OverlayBase {
     void confirmed(const Request& request);
     void run(const nozzle_size::ChangePlan& plan);
     void finish(const std::string& error);
+    /// Sends the size command once the config is saved, and says so if the printer refuses it.
+    void send_saved_size(IMoonrakerAPI* saved_through, const std::string& gcode);
 
     SubjectManager subjects_; // declared ahead: tears down after the subjects it owns
     char summary_buf_[160] = {};

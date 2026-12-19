@@ -2747,6 +2747,10 @@ translations:
   Idle timeout in {}: 'Leerlauf-Timeout in {}'
   If Moonraker is local or your screen is attached to the printer directly, we'll connect automatically: Wenn Moonraker lokal ist oder der Bildschirm direkt am Drucker angeschlossen ist, verbinden wir automatisch
   If Moonraker is local or your screen is attached to the printer, we'll connect automatically: Ist Moonraker lokal oder der Bildschirm am Drucker angeschlossen, verbinden wir automatisch
+  Sliced for a {:g} mm nozzle; the printer has {:g} mm.: 'Für eine {:g}-mm-Düse gesliced; der Drucker hat {:g} mm.'
+  If a {:g} mm nozzle is fitted, set it in Settings > Printing > Toolhead.: 'Ist eine {:g}-mm-Düse montiert, stellen Sie sie unter Einstellungen > Drucken > Werkzeugkopf ein.'
+  If the nozzles are fitted as the file says, set them in Settings > Printing > Toolhead.: 'Sind die Düsen so montiert, wie die Datei es angibt, stellen Sie sie unter Einstellungen > Drucken > Werkzeugkopf ein.'
+  The size is saved and takes effect at the next Klipper restart.: 'Die Größe ist gespeichert und gilt ab dem nächsten Klipper-Neustart.'
   If the extruder has no tension lever, see your printer's manual.: "Hat der Extruder keinen Spannhebel, siehe Druckerhandbuch."
   Ignore: Ignorieren
   Ignore the click that fires when you lift after scrolling: Klick ignorieren, der nach dem Scrollen beim Loslassen ausgelöst wird
@@ -5184,6 +5188,11 @@ translations:
   Sliced for a Different Setup: 'Für ein anderes Setup gesliced'
   Sliced for a High Flow nozzle on T{}; the printer has a standard one.: 'Für eine High-Flow-Düse an T{} gesliced; der Drucker hat eine Standarddüse.'
   Sliced for a standard nozzle on T{}; the printer has High Flow.: 'Für eine Standarddüse an T{} gesliced; der Drucker hat eine High-Flow-Düse.'
+  Sliced for a High Flow nozzle; the printer has a standard one.: 'Für eine High-Flow-Düse gesliced; der Drucker hat eine Standarddüse.'
+  Sliced for a standard nozzle; the printer has High Flow.: 'Für eine Standarddüse gesliced; der Drucker hat eine High-Flow-Düse.'
+  Klipper restarting...: 'Klipper wird neu gestartet...'
+  The print changed while you were deciding, so nothing was canceled.: 'Der Druck hat sich geändert, während Sie entschieden haben. Es wurde nichts abgebrochen.'
+  Klipper isn't ready, so the nozzle size can't be changed: 'Klipper ist nicht bereit, daher lässt sich die Düsengröße nicht ändern'
   Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.: 'Für eine {:g}-mm-Düse an T{} gesliced; der Drucker hat {:g} mm.'
   Sliced for {}, not {}.: 'Für {} gesliced, nicht für {}.'
   Slicer: Slicer
@@ -6774,8 +6783,8 @@ translations:
   What happens next: 'Wie es weitergeht'
   What happens when a print ends: 'Was am Druckende passiert'
   What it does: Was es tut
-  ? When a slicer uploads and starts a file that moves past this printer's travel, heats past its limits or uses a missing tool, keep the file but do not start it.
-  : 'Wenn ein Slicer eine Datei hochlädt und startet, die über den Verfahrweg dieses Druckers hinausfährt, über seine Grenzen heizt oder ein fehlendes Werkzeug nutzt, die Datei behalten, aber nicht starten.'
+  ? When a slicer uploads and starts a file that moves past this printer's travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it.
+  : 'Wenn ein Slicer eine Datei hochlädt und startet, die über den Verfahrweg dieses Druckers hinausfährt, über seine Grenzen heizt, ein fehlendes Werkzeug nutzt oder für eine andere Düsengröße gesliced wurde, die Datei behalten, aber nicht starten.'
   When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs.: Wenn aktiviert, wird nur das Makro ausgeführt. Wenn deaktiviert, werden zuerst die Temperaturen gesetzt, dann das Makro.
   When it is safe, restart the firmware.: Wenn es sicher ist, die Firmware neu starten.
   When this spool runs out, printing continues from {}.: 'Wenn diese Spule ausläuft, wird mit {} weitergedruckt.'

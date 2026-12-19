@@ -2714,6 +2714,10 @@ translations:
   Idle timeout in {}: 'Boşta zaman aşımı {} içinde'
   "If Moonraker is local or your screen is attached to the printer directly, we'll connect automatically": "Moonraker yerelse veya ekran doğrudan yazıcıya bağlıysa otomatik bağlanacağız"
   "If Moonraker is local or your screen is attached to the printer, we'll connect automatically": "Moonraker yerelse veya ekran yazıcıya bağlıysa otomatik bağlanacağız"
+  Sliced for a {:g} mm nozzle; the printer has {:g} mm.: '{:g} mm nozul için dilimlenmiş; yazıcıda {:g} mm nozul takılı.'
+  If a {:g} mm nozzle is fitted, set it in Settings > Printing > Toolhead.: '{:g} mm nozul takılıysa, bunu Ayarlar > Yazdırılıyor > Baskı Kafası bölümünde ayarlayın.'
+  If the nozzles are fitted as the file says, set them in Settings > Printing > Toolhead.: 'Dosyada belirtilen nozullar takılıysa, bunları Ayarlar > Yazdırılıyor > Baskı Kafası bölümünde ayarlayın.'
+  The size is saved and takes effect at the next Klipper restart.: 'Boyut kaydedildi ve Klipper''ın bir sonraki yeniden başlatılmasında geçerli olur.'
   "If the extruder has no tension lever, see your printer's manual.": "Ekstrüderde gerginlik kolu yoksa yazıcının kılavuzuna bakın."
   "Ignore": "Yoksay"
   "Ignore the click that fires when you lift after scrolling": "Kaydırmadan sonra parmağınızı kaldırırken oluşan tıklamayı yok say"
@@ -5116,6 +5120,11 @@ translations:
   "Sliced for a Different Setup": "Farklı bir yapılandırma için dilimlenmiş"
   "Sliced for a High Flow nozzle on T{}; the printer has a standard one.": "T{} üzerinde Yüksek Akışlı nozul için dilimlenmiş; yazıcıda standart nozul takılı."
   "Sliced for a standard nozzle on T{}; the printer has High Flow.": "T{} üzerinde standart nozul için dilimlenmiş; yazıcıda Yüksek Akışlı nozul takılı."
+  "Sliced for a High Flow nozzle; the printer has a standard one.": "Yüksek Akışlı nozul için dilimlenmiş; yazıcıda standart nozul takılı."
+  "Sliced for a standard nozzle; the printer has High Flow.": "Standart nozul için dilimlenmiş; yazıcıda Yüksek Akışlı nozul takılı."
+  "Klipper restarting...": "Klipper yeniden başlatılıyor..."
+  "The print changed while you were deciding, so nothing was canceled.": "Siz karar verirken yazdırma değişti, bu yüzden hiçbir şey iptal edilmedi."
+  "Klipper isn't ready, so the nozzle size can't be changed": "Klipper hazır değil, bu yüzden nozul boyutu değiştirilemez"
   "Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.": "{:g} mm nozul için T{} üzerinde dilimlenmiş; yazıcıda {:g} mm nozul takılı."
   "Sliced for {}, not {}.": "{} için dilimlenmiş; {} için değil."
   "Slicer": "Dilimleyici"
@@ -6667,8 +6676,8 @@ translations:
   "What happens next": "Sonra ne olacak"
   "What happens when a print ends": "Baskı bittiğinde ne olur"
   "What it does": "Ne işe yarar"
-  ? "When a slicer uploads and starts a file that moves past this printer's travel, heats past its limits or uses a missing tool, keep the file but do not start it."
-  : "Dilimleyici, yazıcının hareket veya sıcaklık sınırlarını aşan ya da bulunmayan bir kafa kullanan dosya gönderirse dosyayı sakla fakat baskıyı başlatma."
+  ? "When a slicer uploads and starts a file that moves past this printer's travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it."
+  : "Dilimleyici, yazıcının hareket veya sıcaklık sınırlarını aşan, bulunmayan bir kafa kullanan ya da başka bir nozul boyutu için dilimlenmiş dosya gönderirse dosyayı sakla fakat baskıyı başlatma."
   "When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs.": "Etkinse yalnızca makro çalışır. Devre dışıysa önce sıcaklıklar ayarlanır, sonra makro çalıştırılır."
   "When it is safe, restart the firmware.": "Güvenli olduğunda firmware'i yeniden başlatın."
   "When this spool runs out, printing continues from {}.": "Bu makara bittiğinde baskı {} üzerinden devam eder."

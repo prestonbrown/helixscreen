@@ -161,12 +161,17 @@ void StandingPrintOptionsController::subscribe_history(IMoonrakerAPI& api) {
     history_events_.subscribe(api, kHandlerName, lifetime_.token(),
                               [this](const HistoryJobEvent& event) {
                                   if (event.action == "added") {
-                                      on_job_added(event.filename);
+                                      const bool screen_started = on_job_added(event.filename);
+                                      if (!screen_started && on_external_started_) {
+                                          on_external_started_(event);
+                                      }
+                                  } else if (on_job_finished_) {
+                                      on_job_finished_(event);
                                   }
                               });
 }
 
-void StandingPrintOptionsController::on_job_added(const std::string& filename) {
+bool StandingPrintOptionsController::on_job_added(const std::string& filename) {
     // Claimed now: the ledger entry is this job's whatever the decision.
     const bool screen_started = screen_start_ledger().claim(filename);
     auto& status = get_printer_state().plugin_status_state();
@@ -192,9 +197,10 @@ void StandingPrintOptionsController::on_job_added(const std::string& filename) {
     if (standing_options_sender(hooks, opted_in, screen_started, !gcode.empty(),
                                 FallbackSenderRole::Sender) != StandingOptionsSender::App) {
         decide(FallbackSenderRole::Sender);
-        return;
+        return screen_started;
     }
     resolve_sender_role(decide);
+    return screen_started;
 }
 
 void StandingPrintOptionsController::resolve_sender_role(

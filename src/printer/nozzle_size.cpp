@@ -9,6 +9,7 @@
 #include "klipper_extruder_naming.h"
 #include "platform_info.h"
 #include "printer_discovery.h"
+#include "printer_network_state.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "printer_temperature_state.h"
@@ -139,6 +140,12 @@ Capability nozzle_capability(const PrinterInputs& in) {
                    tool == 0) {
             h.mechanism = Mechanism::KlipperCommand;
             h.idle_only = true;
+        } else if (in.size_command == CommandProbe::Present && in.size_command_runtime_only &&
+                   !in.config_supervised && has_config_section) {
+            // The command is addressed by extruder name, so it reaches every head; it holds
+            // only until the next restart, so the config is written too.
+            h.mechanism = Mechanism::ConfigAndCommand;
+            h.idle_only = true;
         } else if (reports_live && in.size_command == CommandProbe::Absent) {
             // No command: the firmware keeps the value (a firmware that registers the command
             // for another head reports one too, and its heads fall through to the config).
@@ -219,6 +226,8 @@ PrinterInputs inputs_from_state(PrinterState& state) {
     in.vendor_records_pending = state.get_discovery().has_snapmaker() && !in.vendor_records_present;
     in.printing = job_holds_machine(state.print_state().get_print_lifecycle()) ||
                   state.print_state().is_print_in_progress();
+    in.klippy_ready = static_cast<KlippyState>(lv_subject_get_int(
+                          state.network_state().get_klippy_state_subject())) == KlippyState::READY;
     in.size_command = size_command_state();
     in.size_command_runtime_only = state.get_discovery().is_kalico();
     return in;
@@ -291,6 +300,10 @@ ChangePlan plan_change(const PrinterInputs& in, int extruder_index, double mm) {
     if (matched == h->choices.end()) {
         return refuse(TR_NOOP("This printer doesn't accept that nozzle size"));
     }
+    if ((h->mechanism == Mechanism::ConfigEdit || h->mechanism == Mechanism::ConfigAndCommand) &&
+        !in.klippy_ready) {
+        return refuse(TR_NOOP("Klipper isn't ready, so the nozzle size can't be changed"));
+    }
     // What goes out is the listed size, never the requested number.
     mm = *matched;
     if (h->mechanism != Mechanism::VendorRpc && h->current && same_size(*h->current, mm)) {
@@ -307,6 +320,13 @@ ChangePlan plan_change(const PrinterInputs& in, int extruder_index, double mm) {
         wanted.diameter = mm;
         return vendor_plan(in, *h, wanted);
     }
+    case Mechanism::ConfigAndCommand:
+        plan.kind = ChangePlan::Kind::ConfigThenCommand;
+        plan.section = h->extruder;
+        plan.key = "nozzle_diameter";
+        plan.value = size_text(mm);
+        plan.gcode = "SET_NOZZLE_DIAMETER EXTRUDER=" + h->extruder + " DIAMETER=" + size_text(mm);
+        return plan;
     case Mechanism::ConfigEdit:
         plan.kind = ChangePlan::Kind::ConfigEdit;
         plan.section = h->extruder;
@@ -385,6 +405,7 @@ std::optional<std::string> confirm_message(const ChangePlan& plan, double mm) {
                            "it again.");
         }
         return std::nullopt;
+    case ChangePlan::Kind::ConfigThenCommand: // nothing restarts: no question
     case ChangePlan::Kind::StoredFlow:
     case ChangePlan::Kind::Refused:
         break;

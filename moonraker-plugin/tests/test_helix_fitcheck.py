@@ -256,6 +256,7 @@ def test_file_facts_of_a_record_without_bounds_check_nothing():
 
 BLOCK = [{"kind": "out_of_bounds", "severity": "block", "detail": {}}]
 WARN = [{"kind": "nozzle_mismatch", "severity": "warn", "detail": {}}]
+FLOW_WARN = [{"kind": "nozzle_flow_mismatch", "severity": "warn", "detail": {}}]
 NOTE = [{"kind": "printer_model_mismatch", "severity": "note", "detail": {}}]
 
 
@@ -263,7 +264,8 @@ NOTE = [{"kind": "printer_model_mismatch", "severity": "note", "detail": {}}]
     (False, BLOCK, True),   # switched off: the slicer's start stands
     (True, None, True),     # could not be checked: started unchecked
     (True, [], True),
-    (True, WARN, True),     # a warning never holds a start
+    (True, WARN, False),    # a nozzle size that differs holds it
+    (True, FLOW_WARN, True),  # any other warning does not
     (True, NOTE, True),     # nor does a note
     (True, BLOCK, False),
     (True, WARN + BLOCK, False),
@@ -379,6 +381,30 @@ class TestUploadHold:
         assert event == REFUSED_EVENT
         assert payload["filename"] == "part.gcode"
         assert [f["kind"] for f in payload["findings"]] == ["out_of_bounds"]
+
+    @pytest.mark.asyncio
+    async def test_a_nozzle_size_mismatch_holds_the_start_and_is_named(self, component,
+                                                                       mock_server):
+        record = _record()
+        record["header"]["nozzle_diameters"] = [0.6]
+        await _setup(component, record=record)
+        result = await _upload(component)
+        assert "print" not in component.file_manager.calls[-1]
+        assert result["print_started"] is False and result["print_queued"] is False
+        component.klippy_apis.start_print.assert_not_awaited()
+        event, payload = mock_server.send_event.call_args.args
+        assert event == REFUSED_EVENT
+        (finding,) = payload["findings"]
+        assert finding["kind"] == "nozzle_mismatch" and finding["severity"] == "warn"
+        assert finding["detail"]["file"] == 0.6 and finding["detail"]["printer"] == 0.4
+
+    @pytest.mark.asyncio
+    async def test_a_nozzle_mismatch_starts_when_the_switch_is_off(self, component):
+        record = _record()
+        record["header"]["nozzle_diameters"] = [0.6]
+        await _setup(component, opt_in=False, record=record)
+        result = await _upload(component)
+        assert result["print_started"] is True
 
     @pytest.mark.asyncio
     async def test_a_file_that_fits_is_started(self, component):

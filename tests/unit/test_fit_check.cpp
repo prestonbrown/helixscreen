@@ -320,6 +320,27 @@ TEST_CASE_METHOD(LVGLTestFixture, "the screen's limits take the nozzles the extr
     state.set_hardware(PrinterDiscovery{});
 }
 
+TEST_CASE("a flow mismatch names the tool only where the printer has several",
+          "[plugin_fitcheck]") {
+    FitMachine one;
+    one.nozzle_diameters = {0.4};
+    one.nozzle_volume_types = {"high_flow"};
+    FitFile file;
+    file.nozzle_diameters = {0.4};
+    file.nozzle_volume_types = {"standard"};
+    const auto single = check_fit(one, file);
+    REQUIRE(single.size() == 1);
+    CHECK(fit_finding_text(single[0]) ==
+          "Sliced for a standard nozzle; the printer has High Flow.");
+
+    file.nozzle_volume_types = {"high_flow"};
+    one.nozzle_volume_types = {"standard"};
+    const auto reverse = check_fit(one, file);
+    REQUIRE(reverse.size() == 1);
+    CHECK(fit_finding_text(reverse[0]) ==
+          "Sliced for a High Flow nozzle; the printer has a standard one.");
+}
+
 TEST_CASE("High Flow G-code on a standard nozzle asks before the start, never stops it",
           "[plugin_fitcheck]") {
     FitMachine machine = fit_machine_from_settings(kSettings);
@@ -332,7 +353,8 @@ TEST_CASE("High Flow G-code on a standard nozzle asks before the start, never st
     const CheckResult r = gate_fit_check(ctx);
     CHECK(r.verdict == CheckResult::Verdict::Warn);
     CHECK(r.body.find("High Flow") != std::string::npos);
-    CHECK(r.body.find("T0") != std::string::npos);
+    // One extruder: no tool number.
+    CHECK(r.body.find("T0") == std::string::npos);
 }
 
 TEST_CASE("a file's head names its flow types", "[plugin_fitcheck]") {
