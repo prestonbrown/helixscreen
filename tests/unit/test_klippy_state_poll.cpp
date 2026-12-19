@@ -150,6 +150,49 @@ TEST_CASE_METHOD(KlippyPollFixture, "Klippy poll: notify_klippy_ready ends the p
     REQUIRE(client_.info_requests == 0);
 }
 
+TEST_CASE_METHOD(KlippyPollFixture,
+                 "Klippy poll: a discovery deferred after notify_klippy_ready runs once settled",
+                 "[klippy][klippy_poll][discovery]") {
+    int discoveries = 0;
+    client_.add_connected_observer("test_deferred_discovery", [&] {
+        ++discoveries;
+        // What the discovery gate does while server.info still answers "startup".
+        if (discoveries == 1) {
+            client_.poll_klippy_state_until_settled();
+        }
+    });
+    discoveries = 0;
+
+    client_.on_ws_message(klippy_notification("notify_klippy_ready"));
+    REQUIRE(discoveries == 1);
+    tick();
+    CHECK(discoveries == 1); // still "startup"
+
+    SECTION("ready reruns it, once") {
+        client_.info = {{"state", "ready"}, {"state_message", "Printer is ready"}};
+        tick();
+        CHECK(discoveries == 2);
+        tick();
+        CHECK(discoveries == 2);
+    }
+    SECTION("an error does not: the gate would refuse it again") {
+        client_.info = {{"state", "error"}, {"state_message", kKey298}};
+        tick();
+        tick();
+        CHECK(discoveries == 1);
+    }
+    SECTION("a socket close before the rerun cancels it") {
+        client_.hold = true;
+        tick();
+        client_.info = {{"state", "ready"}, {"state_message", "Printer is ready"}};
+        client_.answer_held();
+        MoonrakerClientTestAccess::fire_ws_close(client_);
+        tick();
+        CHECK(discoveries == 1);
+    }
+    client_.remove_connected_observer("test_deferred_discovery");
+}
+
 TEST_CASE_METHOD(KlippyPollFixture, "Klippy poll: a closed socket ends the poll",
                  "[klippy][klippy_poll]") {
     disconnect_klippy();

@@ -802,7 +802,8 @@ void MoonrakerDiscoverySequence::continue_discovery(uint64_t seq) {
                 // connect has no other way to reach the recovery dialog.
                 client_.poll_klippy_state_until_settled();
 
-                // Deferred (retryable) — notify_klippy_ready/shutdown will retry.
+                // Deferred (retryable): notify_klippy_ready retries, and so does the
+                // poll above once it sees Klippy settle.
                 client_.emit_event(MoonrakerEventType::DISCOVERY_DEFERRED, reason, true);
                 report_discovery_error(seq, reason);
                 return;
