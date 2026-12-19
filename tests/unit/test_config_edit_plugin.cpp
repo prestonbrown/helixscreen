@@ -827,6 +827,33 @@ TEST_CASE_METHOD(LVGLTestFixture,
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
+                 "an editor destroyed while its upload is in flight sends nothing after",
+                 "[plugin_config_edit][config][editor][lifetime]") {
+    PrinterState state;
+    helix::testing::ShutdownFirst<ConfigPluginMockClient> client;
+    MoonrakerAPIMock api(client, state);
+    api.set_config_files({{"printer.cfg", kShaperRoot}});
+    MoonrakerClientTestAccess::force_connection_state(client, ConnectionState::CONNECTED);
+    api.transfers_mock().mock_hold_config_uploads();
+    {
+        KlipperConfigEditor editor;
+        editor.set_feature_state_source([]() { return PluginFeatureState::Absent; });
+        editor.safe_multi_edit(
+            api, "input_shaper", {{ConfigEdit::Type::ADD_KEY, "shaper_freq_x", "41.6"}}, []() {},
+            [](const std::string&) {}, 300);
+        REQUIRE(wait_until(
+            [&]() {
+                helix::ui::UpdateQueue::instance().drain();
+                return api.transfers_mock().held_config_uploads() == 1;
+            },
+            5000));
+    }
+    api.transfers_mock().release_held_config_uploads();
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(client.params_of("printer.restart").empty());
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
                  "an idle Save with the real default source writes, announces and restarts",
                  "[plugin_config_edit][config][editor][job_guard]") {
     const PluginFeatureState route =
