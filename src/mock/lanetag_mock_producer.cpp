@@ -142,6 +142,10 @@ LanetagMockProducer::Reply LanetagMockProducer::call(std::string_view endpoint,
         if (!pending_ || !last_.is_object()) {
             return refuse("no scanned tag is waiting for a slot");
         }
+        const std::string wanted = json_util::safe_string(params, "uid", "");
+        if (!wanted.empty() && wanted != json_util::safe_string(last_, "uid", "")) {
+            return refuse("tag " + wanted + " is no longer the one waiting");
+        }
         if (registry_mode_ == RegistryMode::Active) {
             return create_registry_spool();
         }

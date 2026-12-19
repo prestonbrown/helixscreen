@@ -430,6 +430,8 @@ TEST_CASE("Spool tags: every registry call a contract vector makes is the call i
                 built = st::spool_archive_params(id_of(p), p["archived"].get<bool>());
             } else if (m == st::method(s, st::Call::SpoolDelete)) {
                 built = st::spool_params(id_of(p));
+            } else if (m == st::method(s, st::Call::CreateSpool)) {
+                built = st::create_spool_params(p.value("uid", ""));
             } else {
                 continue;
             }
@@ -441,8 +443,8 @@ TEST_CASE("Spool tags: every registry call a contract vector makes is the call i
             ++seen[m];
         }
     }
-    for (const auto* name :
-         {"spools", "spool", "spool_set", "spool_lane", "spool_archive", "spool_delete"}) {
+    for (const auto* name : {"spools", "spool", "spool_set", "spool_lane", "spool_archive",
+                             "spool_delete", "create_spool"}) {
         CHECK(seen["printer.lanetag_klipper." + std::string(name)] >= 1);
     }
     std::size_t built = 0;

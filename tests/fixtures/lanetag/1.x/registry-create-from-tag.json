@@ -75,7 +75,9 @@
   "calls": [
     {
       "method": "printer.lanetag_klipper.create_spool",
-      "params": {},
+      "params": {
+        "uid": "04A1B2C3D4E5F6"
+      },
       "result": {
         "spool": null,
         "spool_ref": {

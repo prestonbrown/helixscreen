@@ -10,6 +10,7 @@
 #include "spool_tag_controller.h"
 #include "spool_tag_service.h"
 
+#include <algorithm>
 #include <optional>
 #include <string>
 #include <vector>
@@ -380,6 +381,37 @@ TEST_CASE("Spool tag controller: with no registry spool made the tag alone goes 
     }
     CHECK(rig.applied_refs == std::vector<std::string>{""});
     CHECK(rig.calls.back()["params"]["spool"].is_null());
+}
+
+TEST_CASE("Spool tag controller: a pick for a tag that another has replaced makes no spool and "
+          "leaves the new tag waiting",
+          "[spool_tags][local_spools]") {
+    RegistryRig rig;
+    rig.apply_result.emplace(std::nullopt);
+    // The person saw the first tag and picked a lane; the source already holds a second tag,
+    // which this screen has not heard of yet.
+    rig.producer.scan(tag("04FFFFFFFFFFFF"));
+    const json registry_before = rig.producer.registry();
+
+    CHECK(rig.controller.pick(5, "T5"));
+
+    // The create is sent for the tag shown and refused; the lane still gets that tag's data,
+    // unlinked, and its consumed is refused too.
+    CHECK(rig.endpoints() == Endpoints{"create_spool", "consumed"});
+    const auto create = std::find_if(rig.calls.begin(), rig.calls.end(), [](const json& c) {
+        return c["method"] == "printer.lanetag_klipper.create_spool";
+    });
+    REQUIRE(create != rig.calls.end());
+    CHECK((*create)["params"] == json{{"uid", "04A1B2C3D4E5F6"}});
+    CHECK(rig.applied_slots == std::vector<int>{5});
+    CHECK(rig.applied_refs == std::vector<std::string>{""});
+    CHECK(rig.calls.back()["params"]["uid"] == "04A1B2C3D4E5F6");
+    CHECK(rig.calls.back()["params"]["spool"].is_null());
+    // No spool was made, no lane was filed, and the second tag is still waiting.
+    CHECK(rig.producer.registry() == registry_before);
+    const json status = rig.producer.status();
+    CHECK(status["pending"] == true);
+    CHECK(status["last"]["uid"] == "04FFFFFFFFFFFF");
 }
 
 TEST_CASE("Spool tags: a slot shows its assigned scan as its tag only while it holds that spool",

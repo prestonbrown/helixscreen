@@ -243,7 +243,12 @@ bool apply(ScanState& state, const nlohmann::json& status);
 /// Params for Call::Rescan; @p slot picks one of the per-slot readers.
 [[nodiscard]] nlohmann::json rescan_params(std::optional<int> slot);
 
-/// Params for the calls that take none (Cancel, Prompt, CreateSpool).
+/// Params for Call::CreateSpool: make a spool from the tag with @p uid. The source refuses when
+/// another tag is waiting by then, so no spool is made from a tag the person did not see. An
+/// empty @p uid names none.
+[[nodiscard]] nlohmann::json create_spool_params(const std::string& uid);
+
+/// Params for the calls that take none (Cancel, Prompt).
 [[nodiscard]] nlohmann::json empty_params();
 
 /// Params for Call::Spools: every record, or with @p since (the revision of the last reply

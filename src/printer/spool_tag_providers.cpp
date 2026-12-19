@@ -443,6 +443,14 @@ nlohmann::json consumed_params(const std::string& lane, const std::string& uid,
     return params;
 }
 
+nlohmann::json create_spool_params(const std::string& uid) {
+    nlohmann::json params = nlohmann::json::object();
+    if (!uid.empty()) {
+        params["uid"] = uid;
+    }
+    return params;
+}
+
 nlohmann::json rescan_params(std::optional<int> slot) {
     nlohmann::json params = nlohmann::json::object();
     if (slot) {

@@ -127,7 +127,7 @@ bool SpoolTagController::pick(int slot_index, const std::string& lane) {
     if (links_registry_spools() && !scan.spoolman_id && !spool_registry::local_id(scan.spool_ref) &&
         state_.choices && state_.choices->create_spool) {
         send(
-            Call::CreateSpool, empty_params(),
+            Call::CreateSpool, create_spool_params(scan.uid),
             [this, slot_index, lane, scan](const nlohmann::json& reply) {
                 Scan made = scan;
                 made.spool_ref = reply_spool_ref(reply);
@@ -259,7 +259,7 @@ void SpoolTagController::cancel() {
 }
 
 void SpoolTagController::create_spool() {
-    send(Call::CreateSpool, empty_params());
+    send(Call::CreateSpool, create_spool_params(state_.last ? state_.last->uid : ""));
 }
 
 void SpoolTagController::rescan(std::optional<int> source_slot) {
