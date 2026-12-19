@@ -168,6 +168,7 @@ void MoonrakerClient::stop_health_timer() {
 void MoonrakerClient::start_klippy_state_poll() {
     klippy_state_poll_->generation.fetch_add(1);
     klippy_state_poll_->in_flight.store(false);
+    klippy_state_poll_->for_discovery.store(false);
     klippy_state_poll_->rediscover.store(false);
     klippy_state_poll_->started_at.store(steady_ticks_now());
     spdlog::debug("[Moonraker Client] Polling printer.info until Klippy's state settles");
@@ -175,11 +176,12 @@ void MoonrakerClient::start_klippy_state_poll() {
 
 void MoonrakerClient::poll_klippy_state_until_settled() {
     start_klippy_state_poll();
+    klippy_state_poll_->for_discovery.store(true);
     poll_klippy_state();
 }
 
 void MoonrakerClient::rediscover_after_settle() {
-    if (!klippy_state_poll_->rediscover.exchange(false) || discovery_.is_completed()) {
+    if (!klippy_state_poll_->rediscover.exchange(false)) {
         return;
     }
     helix::SharedCallback<void()> on_connected;
@@ -241,8 +243,9 @@ void MoonrakerClient::poll_klippy_state() {
                 return;
             }
             poll->started_at.store(0);
-            poll->rediscover.store(*parsed == KlippyState::READY ||
-                                   *parsed == KlippyState::SHUTDOWN);
+            poll->rediscover.store(
+                poll->for_discovery.load() &&
+                (*parsed == KlippyState::READY || *parsed == KlippyState::SHUTDOWN));
 
             spdlog::info("[Moonraker Client] Klippy state settled: '{}' ({})", state, message);
             json webhooks = {{"state", state}, {"state_message", message}};

@@ -139,6 +139,21 @@ TEST_CASE_METHOD(KlippyPollFixture, "Klippy poll: ready after disconnect reaches
     REQUIRE(client_.info_requests == 1);
 }
 
+TEST_CASE_METHOD(KlippyPollFixture,
+                 "Klippy poll: a poll no discovery asked for leaves discovery to the notification",
+                 "[klippy][klippy_poll][discovery]") {
+    int discoveries = 0;
+    client_.add_connected_observer("test_no_rerun", [&] { ++discoveries; });
+    discoveries = 0;
+    disconnect_klippy();
+
+    client_.info = {{"state", "ready"}, {"state_message", "Printer is ready"}};
+    tick();
+    tick();
+    CHECK(discoveries == 0);
+    client_.remove_connected_observer("test_no_rerun");
+}
+
 TEST_CASE_METHOD(KlippyPollFixture, "Klippy poll: notify_klippy_ready ends the poll",
                  "[klippy][klippy_poll]") {
     disconnect_klippy();
@@ -153,6 +168,15 @@ TEST_CASE_METHOD(KlippyPollFixture, "Klippy poll: notify_klippy_ready ends the p
 TEST_CASE_METHOD(KlippyPollFixture,
                  "Klippy poll: a discovery deferred after notify_klippy_ready runs once settled",
                  "[klippy][klippy_poll][discovery]") {
+    // A printer discovered before a FIRMWARE_RESTART is one the socket already completed.
+    const bool discovered_before = GENERATE(false, true);
+    CAPTURE(discovered_before);
+    if (discovered_before) {
+        bool completed = false;
+        client_.MoonrakerClient::discover_printer([&completed] { completed = true; },
+                                                  [](const std::string&) {});
+        REQUIRE(completed);
+    }
     int discoveries = 0;
     client_.add_connected_observer("test_deferred_discovery", [&] {
         ++discoveries;
