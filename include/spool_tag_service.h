@@ -18,12 +18,10 @@ class IMoonrakerAPI;
 namespace helix::spool_tags {
 
 /// spool_tags_available (1 while a source this build talks to is on the printer) and
-/// spool_tags_version (bumps once per update-queue drain after any change).
+/// spool_tags_version (bumps once per update-queue drain after any change), and
+/// spool_source_available (1 while spool_source_kind() is not None), which the spool
+/// panel's openers bind to in XML.
 void init_subjects();
-
-/// spool_source_available: 1 while spool_source_kind() is not None. The spool panel's
-/// openers bind to it.
-[[nodiscard]] lv_subject_t* spool_source_available_subject();
 
 /// What the reader row says: the reader's name when connected, else why there is none.
 [[nodiscard]] std::string reader_status_text(const ScanState& state);
