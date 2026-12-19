@@ -17,6 +17,7 @@
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/probe_overlay_test_access.h"
 #include "../ui_test_utils.h"
+#include "app_globals.h"
 #include "core/update_queue.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
@@ -34,13 +35,17 @@ namespace {
 class ProbeEditFixture : public LVGLTestFixture {
   public:
     ProbeEditFixture() : api_(client_, state_) {
+        // The settings layer takes no change while the app's Klippy is not ready.
+        get_printer_state().set_klippy_state_sync(helix::KlippyState::READY);
         helix::ui::set_test_notification_error_hook(
             [this](const std::string& message) { errors_.push_back(message); });
         overlay_.set_api(&api_);
     }
 
     ~ProbeEditFixture() override {
-        wait_for_errors(1);
+        if (expect_error_) {
+            wait_for_errors(1);
+        }
         helix::ui::set_test_notification_error_hook(nullptr);
         overlay_.set_api(nullptr);
         helix::ui::UpdateQueue::instance().drain();
@@ -64,6 +69,7 @@ class ProbeEditFixture : public LVGLTestFixture {
     MoonrakerAPIMock api_;
     ProbeOverlay overlay_;
     std::vector<std::string> errors_;
+    bool expect_error_ = true;
 };
 
 } // namespace
@@ -76,4 +82,32 @@ TEST_CASE_METHOD(ProbeEditFixture, "a probe config edit that cannot be applied t
 
     REQUIRE(wait_for_errors(1));
     CHECK(errors_[0].find("z_offset") != std::string::npos);
+}
+
+TEST_CASE_METHOD(ProbeEditFixture, "a probe config edit that took reports no error and reloads",
+                 "[probe][config_edit][settings_apply][wiring]") {
+    expect_error_ = false;
+    client_.set_simulation_speedup(1000.0);
+    api_.set_config_files({{"printer.cfg", "[probe]\nz_offset: 1.000\n"}});
+    ProbeOverlayTestAccess::stage_edit(overlay_, "probe", "z_offset", "1.250");
+    ProbeOverlayTestAccess::save(overlay_);
+
+    REQUIRE(wait_until(
+        [this]() {
+            helix::ui::UpdateQueue::instance().drain();
+            return api_.get_uploaded_config("printer.cfg").value_or("").find("1.250") !=
+                   std::string::npos;
+        },
+        15000));
+    // Let the restart check finish: a failure would raise the error the case rules out.
+    wait_until(
+        [this]() {
+            helix::ui::UpdateQueue::instance().drain();
+            return !errors_.empty() || client_.gcode_script_history().empty() == false;
+        },
+        500);
+    process_lvgl(200);
+    CHECK(errors_.empty());
+    CHECK(api_.get_uploaded_config("printer.cfg").value_or("").find("z_offset: 1.250") !=
+          std::string::npos);
 }

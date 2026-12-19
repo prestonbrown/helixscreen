@@ -8,18 +8,22 @@
 #include "ui_overlay_pa_nonlinear.h"
 #include "ui_overlay_pa_tuning.h"
 #include "ui_pa_tower.h"
+#include "ui_toast_manager.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/scoped_env.h"
 #include "../test_helpers/scoped_geometry.h"
+#include "../ui_test_utils.h"
 #include "app_globals.h"
 #include "config.h"
 #include "core/update_queue.h"
 #include "moonraker_api.h"
+#include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
 #include "printer_temperature_state.h"
+#include "setting_rules.h"
 
 #include <algorithm>
 #include <array>
@@ -1449,4 +1453,91 @@ TEST_CASE_METHOD(NonlinearFixture,
     REQUIRE_FALSE(before.empty());
     status({{"print_stats", {{"print_duration", 300.0}}}});
     CHECK(text("pa_nl_time_left") != before);
+}
+
+namespace {
+
+/// A nonlinear tuner on its result screen, saving through a mock API with a printer.cfg.
+struct SaveWiringFixture : NonlinearFixture {
+    MoonrakerAPIMock mock_api{client, get_printer_state()};
+    std::vector<std::string> toasts;
+
+    SaveWiringFixture() {
+        mock_api.set_config_files(
+            {{"printer.cfg",
+              "[printer]\nkinematics: corexy\n[extruder]\npressure_advance: 0.04\n"}});
+        client.set_simulation_speedup(1000.0);
+        overlay.set_api(&mock_api);
+        helix::ui::set_test_toast_hook(
+            [this](ToastSeverity, const std::string& msg, uint32_t) { toasts.push_back(msg); });
+        overlay.start_for_test(params(), pa::ExtruderKind::DirectDrive);
+        while (overlay.stage() != PaNonlinearOverlay::RESULT) {
+            REQUIRE(overlay.procedure_for_test()->pass_number() <= 3);
+            print_tower();
+            client.cancel_print_internal();
+            helix::ui::UpdateQueue::instance().drain();
+            overlay.judge_for_test(1);
+            helix::ui::UpdateQueue::instance().drain();
+        }
+    }
+    ~SaveWiringFixture() override {
+        helix::ui::set_test_toast_hook(nullptr);
+        overlay.set_api(&api);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+    }
+
+    bool toast_seen(const std::string& needle) {
+        return wait_until(
+            [&]() {
+                helix::ui::UpdateQueue::instance().drain();
+                for (const auto& t : toasts) {
+                    if (t.find(needle) != std::string::npos)
+                        return true;
+                }
+                return false;
+            },
+            15000);
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(SaveWiringFixture, "nonlinear Save to Config: applied closes with its own toast",
+                 "[pa_nonlinear][settings_apply][wiring]") {
+    // Klipper reports the values it now runs; the mock's query answers only what a test sets.
+    json running = json::object();
+    for (const auto& readback : helix::settings_apply::rules::nonlinear_pressure_advance(
+                                    "extruder", overlay.procedure_for_test()->values())
+                                    .readbacks) {
+        running[readback.field] = readback.value;
+    }
+    client.set_object_status("extruder", running);
+    overlay.save_for_test();
+    REQUIRE(toast_seen("Nonlinear pressure advance saved"));
+    CHECK(overlay.stage() != PaNonlinearOverlay::RESULT);
+}
+
+TEST_CASE_METHOD(SaveWiringFixture,
+                 "nonlinear Save to Config: a refused command says it takes effect at the restart",
+                 "[pa_nonlinear][settings_apply][wiring]") {
+    client.fail_next("printer.gcode.script");
+    overlay.save_for_test();
+    REQUIRE(toast_seen("next Klipper restart"));
+    CHECK(overlay.stage() != PaNonlinearOverlay::RESULT);
+}
+
+TEST_CASE_METHOD(SaveWiringFixture, "nonlinear Save to Config: a failed save stays on the result",
+                 "[pa_nonlinear][settings_apply][wiring]") {
+    mock_api.transfers_mock().set_config_upload_error("printer.cfg",
+                                                      MoonrakerError::unknown("disk full"));
+    overlay.save_for_test();
+    REQUIRE(wait_until(
+        [&]() {
+            helix::ui::UpdateQueue::instance().drain();
+            return overlay.stage() == PaNonlinearOverlay::RESULT &&
+                   std::string(lv_subject_get_string(lv_xml_get_subject(nullptr, "pa_nl_error")))
+                           .find("disk full") != std::string::npos;
+        },
+        15000));
+    CHECK(toasts.empty());
 }
