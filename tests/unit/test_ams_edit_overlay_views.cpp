@@ -4909,6 +4909,67 @@ TEST_CASE_METHOD(SaveAckFixture,
     close_editor_overlay();
 }
 
+TEST_CASE_METHOD(SaveAckFixture,
+                 "Other on a lane with no material asks for the material instead of saving PLA",
+                 "[ams_edit_overlay][save_ack][filament_panel]") {
+    AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());
+    SlotInfo blank;
+    blank.slot_index = 1;
+    blank.status = SlotStatus::AVAILABLE; // a lane that holds something, undescribed
+    const std::string before = backend->get_slot_info(1).material;
+    REQUIRE(get_ams_edit_overlay().show_for_slot(
+        test_screen(), 1, blank, &api,
+        [](const AmsEditOverlay::EditResult& r) { AmsEditOverlay::commit_result_to_lane(r); }));
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    settle();
+    access.click("filament_tile");
+    settle();
+    REQUIRE(access.brand_panel_open());
+    access.call_brand_chip(1);
+    access.call_product_chip(static_cast<int>(access.panel_product_count())); // Other
+    access.call_confirm_panel();
+    settle();
+    process_lvgl(400);
+    CHECK(access.page() == AmsEditOverlay::kPageFilament);
+    CHECK(backend->get_slot_info(1).material == before);
+    CHECK_FALSE(access.closed());
+    close_editor_overlay();
+}
+
+TEST_CASE_METHOD(SaveAckFixture, "Back on the color page drops a Translucent toggle",
+                 "[ams_edit_overlay][save_ack][color_picker]") {
+    AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());
+    save_petg(access);
+    settle();
+    REQUIRE_FALSE(backend->get_slot_info(1).translucent);
+    access.call_open_color_page();
+    settle();
+    auto& page = helix::ui::get_color_picker_page();
+    lv_obj_t* box = lv_obj_find_by_name(page.get_root(), "translucent_check");
+    REQUIRE(box != nullptr);
+    lv_obj_add_state(box, LV_STATE_CHECKED);
+    lv_obj_send_event(box, LV_EVENT_VALUE_CHANGED, nullptr);
+    settle();
+    REQUIRE(access.dirty());
+    NavigationManager::instance().go_back();
+    settle();
+    process_lvgl(400);
+    CHECK_FALSE(access.dirty());
+    CHECK_FALSE(backend->get_slot_info(1).translucent);
+
+    // A later confirm of just a color must not carry the dropped toggle along.
+    access.call_open_color_page();
+    settle();
+    page.view().pick_cell(31);
+    page.confirm();
+    settle();
+    process_lvgl(400);
+    settle();
+    CHECK_FALSE(backend->get_slot_info(1).translucent);
+    close_editor_overlay();
+}
+
 TEST_CASE_METHOD(EditorFixture, "a lane nobody described reads Not set, not Generic PLA",
                  "[ams_edit_overlay][lane_strip]") {
     AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());
@@ -5395,6 +5456,41 @@ TEST_CASE_METHOD(OverlayConsumerCommitFixture,
     }
     close_editor_overlay();
 }
+TEST_CASE_METHOD(OverlayConsumerCommitFixture,
+                 "the Filament panel lists only the products the firmware accepts",
+                 "[ams_edit_overlay][filament_panel][firmware_materials]") {
+    auto& overlay = get_ams_edit_overlay();
+    AmsEditOverlayViewTestAccess access(overlay);
+    AmsState::instance().set_backend(std::make_unique<FirmwareListMock>(4));
+    SlotInfo info = untracked_slot();
+    info.material = "PETG";
+    REQUIRE(overlay.show_for_slot(test_screen(), 0, info, nullptr, nullptr));
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    access.click("filament_tile");
+    REQUIRE(access.brand_panel_open());
+    const auto& brands = access.panel_brands();
+    size_t esun = brands.size();
+    for (size_t i = 0; i < brands.size(); ++i) {
+        if (brands[i] == "eSUN") {
+            esun = i;
+        }
+    }
+    REQUIRE(esun < brands.size());
+    access.call_brand_chip(static_cast<int>(esun));
+    REQUIRE(access.panel_product_count() > 1);
+    for (size_t i = 0; i + 1 < access.panel_product_count(); ++i) {
+        const std::string type =
+            access.subject_text(("ams_edit_product_detail_" + std::to_string(i)).c_str());
+        INFO(type);
+        CHECK((type == "PLA" || type == "PETG"));
+    }
+    NavigationManager::instance().go_back();
+    UpdateQueue::instance().drain();
+    process_lvgl(400);
+    close_editor_overlay();
+}
+
 // Assign Spool: sizes, common spools, the local assign and its history, the
 // closing toast.
 

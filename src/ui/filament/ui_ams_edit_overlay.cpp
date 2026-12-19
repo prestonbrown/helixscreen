@@ -422,6 +422,7 @@ bool AmsEditOverlay::show_for_slot(lv_obj_t* parent, int slot_index, const SlotI
 
 void AmsEditOverlay::start_lane_session(const SlotInfo& info) {
     park_queued_edit();
+    brand_awaits_material_ = false;
     ++session_;
     original_info_ = info;
     last_held_ = info;
@@ -492,6 +493,9 @@ void AmsEditOverlay::observe_lane() {
     // between what its opener passed and what the backend reads.
     lane_screen_seen_ = lane_screen_now();
     auto& ams = AmsState::instance();
+    if (const AmsBackend* backend = ams.get_backend(); backend && slot_index_ >= 0) {
+        lane_baseline_ = backend->get_slot_info(slot_index_);
+    }
     // The external spool has no sensor to follow.
     if (slot_index_ < 0 || !ams.are_subjects_initialized()) {
         return;
@@ -525,7 +529,9 @@ void AmsEditOverlay::follow_lane() {
 #endif
         // A spool swapped or filament used while nothing was being edited: show the lane
         // as it is, so the next confirm writes against it.
-        if (!editing_lane() && lane_contents_differ(fresh, original_info_)) {
+        if (!editing_lane() && lv_subject_get_int(&save_state_subject_) != kSaveFailed &&
+            lane_contents_differ(fresh, lane_baseline_)) {
+            lane_baseline_ = fresh;
             spdlog::info("[AmsEditOverlay] Slot {} changed under a clean editor: refreshing",
                          slot_index_);
             original_info_ = fresh;
@@ -1208,6 +1214,7 @@ void AmsEditOverlay::handle_option_selected(int row, int index) {
     }
     switch (row) {
     case 0: {
+        brand_awaits_material_ = false; // the material was answered, even if it is the one shown
         // A precise type: its family and variant at once.
         if (helix::text_io::equals_ignore_case(option.payload,
                                                material_payload(sel_.family, sel_.variant))) {
@@ -2846,7 +2853,14 @@ void AmsEditOverlay::handle_brand_chip(int index) {
     }
     panel_brand_ = index;
     panel_product_ = -1;
-    panel_products_ = catalog_->products_for_brand(panel_brands_[static_cast<size_t>(index)]);
+    // Only the products the firmware accepts, as the Filament form lists them.
+    const auto allowed = firmware_materials();
+    panel_products_.clear();
+    for (const auto* ef : catalog_->products_for_brand(panel_brands_[static_cast<size_t>(index)])) {
+        if (printer::type_allowed(allowed, ef->type)) {
+            panel_products_.push_back(ef);
+        }
+    }
     // The "Other" row after the products is the brand without a catalog product.
     s_product_labels.ensure_size(panel_products_.size() + 1);
     s_product_details.ensure_size(panel_products_.size() + 1);
@@ -2902,11 +2916,18 @@ void AmsEditOverlay::confirm_brand_panel() {
                      brand);
         sel_.brand = brand;
         sel_.product_id.clear();
-        if (sel_.family.empty()) {
-            sel_.family = "PLA";
-            sel_.variant = filament::variant_label("PLA", sel_.family);
-        }
         selection_moved_ = true;
+        if (working_info_.material.empty()) {
+            // A brand with no catalog product on a lane with no material: the material is
+            // asked for on the Filament form, never assumed.
+            brand_awaits_material_ = true;
+            brand_panel_confirmed_ = true;
+            panel_undo_.reset();
+            helix::nav::go_back();
+            rebuild_option_lists();
+            set_page(kPageFilament);
+            return;
+        }
         rebuild_option_lists();
         update_summary();
         update_temp_display();
@@ -3411,6 +3432,8 @@ void AmsEditOverlay::restore_color_draft() {
     draft_multi_ = snap.multi;
     draft_mode_ = snap.mode;
     selected_seg_ = snap.selected_seg;
+    translucent_set_ = snap.translucent_set;
+    draft_translucent_ = snap.draft_translucent;
     lv_subject_set_int(&translucent_subject_, snap.translucent);
     lv_subject_set_int(&color_mode_subject_, snap.color_mode);
     update_color_row();
@@ -3591,6 +3614,8 @@ void AmsEditOverlay::open_color_page() {
                                          draft_multi_,
                                          draft_mode_,
                                          selected_seg_,
+                                         translucent_set_,
+                                         draft_translucent_,
                                          lv_subject_get_int(&translucent_subject_),
                                          lv_subject_get_int(&color_mode_subject_)};
     color_page_confirmed_ = false;
@@ -4136,7 +4161,10 @@ void AmsEditOverlay::handle_back() {
         return;
     case kPageFilament:
         set_page(kPageSummary);
-        commit_live_if_dirty();
+        // A brand waiting for its material has nothing to write yet.
+        if (!brand_awaits_material_) {
+            commit_live_if_dirty();
+        }
         return;
     case kPageDetails:
         set_page(kPageFilament);
@@ -4796,15 +4824,17 @@ void AmsEditOverlay::remember_saved_colors(const SaveCapture& cap) {
     helix::ColorRecents::remember_all(helix::ColorRecents::Kind::Filament, cap.picked_colors);
 }
 
-SlotInfo AmsEditOverlay::on_lane_as_it_is_now(const SaveCapture& cap, const SlotInfo& committed) {
+SlotInfo AmsEditOverlay::on_lane_as_it_is_now(const SaveCapture& cap,
+                                              const SlotInfo& committed) const {
     // The edit was made against cap.original. When the lane has moved since (a spool
     // swapped, filament used), only the fields the user changed go onto it as it is now.
     const AmsBackend* backend = AmsState::instance().get_backend();
-    if (!backend || cap.slot_index < 0 || committed.spoolman_id != cap.original.spoolman_id) {
+    if (!backend || cap.slot_index < 0 || cap.session != session_ ||
+        committed.spoolman_id != cap.original.spoolman_id) {
         return committed;
     }
     const SlotInfo now = backend->get_slot_info(cap.slot_index);
-    if (!lane_contents_differ(now, cap.original)) {
+    if (!lane_contents_differ(now, lane_baseline_)) {
         return committed;
     }
     spdlog::info("[AmsEditOverlay] Slot {} changed since the edit began: sending only the edited "
@@ -4996,6 +5026,7 @@ void AmsEditOverlay::finish_awaited_save(const SaveCapture& cap, helix::ams::Pen
         const int added_spool_id = created_spool_id_;
         original_info_ = settled;
         working_info_ = settled;
+        lane_baseline_ = settled;
         sel_ = selection_from_slot(working_info_);
         selection_moved_ = false;
         created_spool_id_ = 0;
@@ -5115,6 +5146,17 @@ void AmsEditOverlay::commit_capture(const SaveCapture& cap) {
 
     // No Spoolman changes (or no Spoolman): commit locally now.
     deliver_commit(cap, saving);
+}
+
+void AmsEditOverlay::restore_original_values() {
+    working_info_ = original_info_;
+    sel_ = selection_from_slot(working_info_);
+    selection_moved_ = false;
+    reset_color_draft();
+    set_save_state(kSaveIdle);
+    rebuild_option_lists();
+    update_summary();
+    update_temp_display();
 }
 
 void AmsEditOverlay::stay_open_after_failed_save() {
@@ -5410,7 +5452,15 @@ void AmsEditOverlay::prompt_identity_change_then_save() {
     // needed — the saver repoints, it never edits the shared filament record),
     // or unlink and keep the slot local. Cancel/dismiss aborts the save
     // entirely: nothing written, edits stay staged.
-    auto true_abort = [] { get_ams_edit_overlay().stay_open_after_failed_save(); };
+    auto true_abort = [] {
+        auto& editor = get_ams_edit_overlay();
+        if (editor.keeps_editor_open()) {
+            // A live editor holds no staged edit: the lane keeps what it had.
+            editor.restore_original_values();
+        } else {
+            editor.stay_open_after_failed_save();
+        }
+    };
 
     ConfirmOptions opts;
     opts.cancel_text = lv_tr("Unlink, keep on this slot");

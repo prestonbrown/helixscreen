@@ -763,13 +763,19 @@ class AmsEditOverlay : public OverlayBase {
         std::string multi;
         std::string mode;
         int selected_seg = 0;
+        bool translucent_set = false;
+        bool draft_translucent = false;
         int translucent = 0;
         int color_mode = 0;
     };
     std::optional<ColorDraftSnapshot> color_snapshot_;
     bool color_page_confirmed_ = false;
     void restore_color_draft();
+    /// Drop every staged edit and show the lane as it was read.
+    void restore_original_values();
     bool brand_panel_open_ = false;
+    /// A brand chosen as Other on a lane with no material: the Filament form must name one.
+    bool brand_awaits_material_ = false;
     bool brand_panel_confirmed_ = false;
     helix::Subject pick_no_detail_subject_{}; ///< always empty: a pick row with no detail
     char pick_no_detail_buf_[4] = {0};
@@ -919,7 +925,10 @@ class AmsEditOverlay : public OverlayBase {
     /// Close that editor with @p committed, or hand it to @p cap's callback.
     void deliver_commit(const SaveCapture& cap, const SlotInfo& committed);
     /// @p committed with only its edited fields on the lane as it reads now.
-    static SlotInfo on_lane_as_it_is_now(const SaveCapture& cap, const SlotInfo& committed);
+    SlotInfo on_lane_as_it_is_now(const SaveCapture& cap, const SlotInfo& committed) const;
+    /// The lane as the backend read it when this session began or last settled: what a later
+    /// change is measured against.
+    SlotInfo lane_baseline_;
     /// Hand @p committed to the live editor's callback, then wait for the lane
     /// to hold it: the editor closes on the echo and stays open with an inline
     /// error, keeping the user's values, when the commit is refused or its
