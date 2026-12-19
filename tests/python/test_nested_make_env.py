@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Tests for compile_command.nested_make_env: the environment a script's own make
 runs with. A recipe that runs a script hands it MAKEFLAGS naming the parent's
-jobserver descriptors, which make 4.4 has closed; a child make given them stops
+jobserver descriptors, which subprocess closes; a child make given them stops
 with "read jobs pipe: Bad file descriptor"."""
 
 import os
@@ -34,11 +34,12 @@ def test_older_jobserver_fds_spelling_on_closed_descriptors_is_dropped():
     assert "jobserver" not in env["MFLAGS"]
 
 
-def test_jobserver_on_open_descriptors_is_kept():
+def test_jobserver_on_open_descriptors_is_dropped():
+    # subprocess closes them in the child, and the numbers may be some other file here.
     r, w = os.pipe()
     try:
-        flags = f"-j --jobserver-auth={r},{w}"
-        assert nested_make_env({"MAKEFLAGS": flags})["MAKEFLAGS"] == flags
+        env = nested_make_env({"MAKEFLAGS": f"-j --jobserver-auth={r},{w}"})
+        assert env["MAKEFLAGS"] == "-j"
     finally:
         os.close(r)
         os.close(w)

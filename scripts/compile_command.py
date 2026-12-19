@@ -128,25 +128,16 @@ def make_program() -> str | None:
     return None
 
 
-_JOBSERVER_FDS_RE = re.compile(r"^--jobserver-(?:auth|fds)=(\d+),(\d+)$")
-
-
-def _fd_open(fd: int) -> bool:
-    try:
-        os.fstat(fd)
-    except OSError:
-        return False
-    return True
+_JOBSERVER_FDS_RE = re.compile(r"^--jobserver-(?:auth|fds)=-?\d+,-?\d+$")
 
 
 def nested_make_env(environ: dict[str, str] | None = None) -> dict[str, str]:
     """The environment for a make this script starts.
 
     A make that runs this script from a recipe leaves its jobserver in MAKEFLAGS,
-    but make 4.4 closes the jobserver's descriptors for a recipe it does not know
-    runs make. A child make given descriptors that are not open stops with "read
-    jobs pipe: Bad file descriptor", so that jobserver is dropped and the child
-    runs serially. A fifo jobserver, or descriptors this process holds, are kept.
+    and subprocess closes the descriptors it names. A child make given them stops
+    with "read jobs pipe: Bad file descriptor", so a descriptor jobserver is
+    dropped and the child runs serially. A fifo jobserver is kept.
     """
     env = dict(os.environ if environ is None else environ)
     for key in ("MAKEFLAGS", "MFLAGS"):
@@ -154,8 +145,7 @@ def nested_make_env(environ: dict[str, str] | None = None) -> dict[str, str]:
             continue
         kept = []
         for tok in env[key].split(" "):
-            m = _JOBSERVER_FDS_RE.match(tok)
-            if m and not (_fd_open(int(m.group(1))) and _fd_open(int(m.group(2)))):
+            if _JOBSERVER_FDS_RE.match(tok):
                 continue
             kept.append(tok)
         env[key] = " ".join(kept)
