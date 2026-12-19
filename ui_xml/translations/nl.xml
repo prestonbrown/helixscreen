@@ -903,6 +903,7 @@
   <translation tag="Cam" nl="Cam"/>
   <translation tag="Camera" nl="Camera"/>
   <translation tag="Camera checks the bed is empty before each print" nl="Camera controleert voor elke print of het bed leeg is"/>
+  <translation tag="Can&apos;t change this while a print is running." nl="Dit kan niet worden gewijzigd tijdens een print."/>
   <translation tag="Can&apos;t connect — try forgetting and re-pairing the printer" nl="Kan geen verbinding maken — vergeet de printer en koppel hem opnieuw"/>
   <translation tag="Can&apos;t move filament while the print is paused" nl="Kan filament niet verplaatsen terwijl de print gepauzeerd is"/>
   <translation tag="Can&apos;t reach this printer. Save anyway?" nl="Kan deze printer niet bereiken. Toch opslaan?"/>
@@ -2829,7 +2830,9 @@
   <translation tag="Klipper has not come up. It may not be running on the printer." nl="Klipper is niet opgestart. Mogelijk draait het niet op de printer."/>
   <translation tag="Klipper has not loaded the timelapse macros, so no frames are captured. Add this line to printer.cfg and restart Klipper:" nl="Klipper heeft de timelapse-macro&apos;s niet geladen, dus er worden geen frames vastgelegd. Voeg deze regel toe aan printer.cfg en herstart Klipper:"/>
   <translation tag="Klipper is halted — restart firmware to continue" nl="Klipper is gestopt — herstart de firmware om door te gaan"/>
+  <translation tag="Klipper is not ready." nl="Klipper is niet gereed."/>
   <translation tag="Klipper is restarting. Timelapse frames are captured from the next print." nl="Klipper herstart. Timelapse-frames worden vanaf de volgende print vastgelegd."/>
+  <translation tag="Klipper isn&apos;t ready, so the nozzle size can&apos;t be changed" nl="Klipper is niet gereed, dus de nozzlemaat kan niet worden gewijzigd"/>
   <translation tag="Klipper may restart" nl="Klipper kan herstarten"/>
   <translation tag="Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper&apos;s message below lists the boards." nl="Klipper op de host is bijgewerkt en de firmware op een of meer controllerboards is ouder. De melding van Klipper hieronder noemt de boards."/>
   <translation tag="Klipper or Moonraker may restart while it updates." nl="Klipper of Moonraker kan herstarten tijdens het bijwerken."/>
@@ -5030,7 +5033,9 @@
   <translation tag="Sliced colors" nl="Geslicede kleuren"/>
   <translation tag="Sliced for a Different Setup" nl="Geslicet voor andere opstelling"/>
   <translation tag="Sliced for a High Flow nozzle on T{}; the printer has a standard one." nl="Geslicet voor een High Flow-nozzle op T{}; de printer heeft een standaard nozzle."/>
+  <translation tag="Sliced for a High Flow nozzle; the printer has a standard one." nl="Geslicet voor een High Flow-nozzle; de printer heeft een standaard nozzle."/>
   <translation tag="Sliced for a standard nozzle on T{}; the printer has High Flow." nl="Geslicet voor een standaard nozzle op T{}; de printer heeft High Flow."/>
+  <translation tag="Sliced for a standard nozzle; the printer has High Flow." nl="Geslicet voor een standaard nozzle; de printer heeft High Flow."/>
   <translation tag="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm." nl="Geslicet voor een {:g} mm-nozzle op T{}; de printer heeft {:g} mm."/>
   <translation tag="Sliced for a {:g} mm nozzle; the printer has {:g} mm." nl="Geslicet voor een {:g} mm-nozzle; de printer heeft {:g} mm."/>
   <translation tag="Sliced for {}, not {}." nl="Geslicet voor {}, niet {}."/>
@@ -5680,6 +5685,7 @@
   <translation tag="The previous settings come back in %d seconds unless you keep these." nl="De vorige instellingen komen over %d seconden terug, tenzij je deze behoudt."/>
   <translation tag="The print already moved to another toolhead" nl="De print is al naar een andere printkop overgegaan"/>
   <translation tag="The print can no longer resume from here" nl="De print kan vanaf hier niet meer hervatten"/>
+  <translation tag="The print changed while you were deciding, so nothing was canceled." nl="De print is veranderd terwijl u koos, dus er is niets geannuleerd."/>
   <translation tag="The print ended before any layer was printed. Nothing was changed." nl="De print eindigde voordat er een laag geprint was. Er is niets gewijzigd."/>
   <translation tag="The print ended before the first strip. Nothing was changed." nl="De print eindigde vóór de eerste strook. Er is niets gewijzigd."/>
   <translation tag="The print file is damaged" nl="Het printbestand is beschadigd"/>
@@ -5703,6 +5709,7 @@
   <translation tag="The printer can measure pressure advance on its own. Run it on the PA calibration screen." nl="De printer kan pressure advance zelf meten. Start dit op het PA-kalibratiescherm."/>
   <translation tag="The printer can pause at a chosen layer, for a filament swap or an insert. Set the layer from the print preview." nl="De printer kan pauzeren op een gekozen laag, voor een filamentwissel of een inzetstuk. Stel de laag in vanuit de printvoorbeeldweergave."/>
   <translation tag="The printer changed while you were deciding. Try again." nl="De printer veranderde terwijl je aan het kiezen was. Probeer het opnieuw."/>
+  <translation tag="The printer changed." nl="De printer is gewijzigd."/>
   <translation tag="The printer config has no section for this toolhead" nl="De printerconfiguratie heeft geen sectie voor deze printkop"/>
   <translation tag="The printer could not connect to one of its boards at startup." nl="De printer kon bij het opstarten geen verbinding maken met een van zijn borden."/>
   <translation tag="The printer could not get the head ready: homing, picking up the head or heating the nozzle failed." nl="De printer kon de kop niet gereedmaken: homen, de kop oppakken of de nozzle opwarmen is mislukt."/>

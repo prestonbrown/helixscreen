@@ -82,6 +82,7 @@ struct ToolheadFixture : LVGLUITestFixture {
         for (const auto& [name, section] : sizes.items()) {
             settings[name] = {{"max_temp", 300.0}, {"nozzle_diameter", section["nozzle_diameter"]}};
         }
+        state.set_klippy_state_sync(KlippyState::READY);
         helix::PrinterDiscovery hw;
         hw.parse_fit_limits(settings);
         hw.set_is_kalico(kalico);
@@ -350,6 +351,39 @@ TEST_CASE_METHOD(ToolheadFixture,
     CHECK(run.api.transfers_mock().config_uploads().size() == 1);
     CHECK_FALSE(sent_gcode(run.client, "RESTART"));
     CHECK_FALSE(sent_gcode(run.client, "FIRMWARE_RESTART"));
+}
+
+TEST_CASE_METHOD(ToolheadFixture,
+                 "toolhead settings: on Kalico a print that starts during the save gets no command",
+                 "[toolhead_settings][nozzle_size]") {
+    KalicoRun run;
+    ToastManager::instance().init();
+    run.api.transfers_mock().mock_hold_config_uploads();
+    open({"extruder"}, {{"extruder", {{"nozzle_diameter", 0.4}}}}, true);
+    pick_06();
+    REQUIRE(
+        wait_until([&run]() { return run.api.transfers_mock().held_config_uploads() == 1; }, 5000));
+    job_starts("printing");
+    run.api.transfers_mock().release_held_config_uploads();
+
+    CHECK(wait_until(
+        []() {
+            helix::ui::UpdateQueue::instance().drain();
+            return toast_says("saved and takes effect at the next Klipper restart");
+        },
+        5000));
+    CHECK_FALSE(sent_gcode(run.client, kKalicoCommand));
+    job_ends();
+}
+
+TEST_CASE_METHOD(ToolheadFixture,
+                 "toolhead settings: a shut-down Klippy refuses the change before any question",
+                 "[toolhead_settings][nozzle_size]") {
+    open({"extruder"}, {{"extruder", {{"nozzle_diameter", 0.4}}}});
+    get_printer_state().set_klippy_state_sync(KlippyState::SHUTDOWN);
+    pick_06();
+    CHECK(ModalStack::instance().top_dialog() == nullptr);
+    get_printer_state().set_klippy_state_sync(KlippyState::READY);
 }
 
 TEST_CASE_METHOD(ToolheadFixture, "toolhead settings: on Kalico a failed save sends nothing",

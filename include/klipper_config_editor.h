@@ -97,6 +97,12 @@ std::string config_edit_target_file(const std::map<std::string, SectionLocation>
                                     const std::string& root_content, const std::string& section,
                                     const std::vector<ConfigEdit>& edits);
 
+/// Whether the root file's SAVE_CONFIG block defines @p key in @p section. On a build
+/// where that block wins, such a value overrides whatever a regular definition says at the
+/// next start.
+bool save_config_defines(const std::string& root_content, const std::string& section,
+                         const std::string& key);
+
 /// A value a safe edit expects Klipper's configfile.settings to hold once the
 /// restart is done. A restart that leaves it otherwise failed the edit: the
 /// value was shadowed (a SAVE_CONFIG copy on a build that lets the block win)
@@ -121,7 +127,8 @@ inline constexpr int kSafeEditRestartTimeoutMs = 15000;
 /// read by the host alone, so RESTART reloads it; a FIRMWARE_RESTART would also reset the
 /// MCUs, which some printers do not survive cleanly. The restart that undoes a failed edit
 /// is a RESTART too, unless Klippy reported `shutdown`, which only a FIRMWARE_RESTART
-/// clears. None saves the file and sends no restart; the backup is kept.
+/// clears. None saves the file and sends no restart; the backup is removed once the file is
+/// written.
 enum class RestartKind {
     Klipper, ///< RESTART: the host reloads its config
     None,    ///< no restart: the file is saved and Klipper runs on until its next one

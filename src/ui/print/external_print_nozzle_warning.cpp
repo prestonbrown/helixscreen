@@ -3,16 +3,21 @@
 #include "external_print_nozzle_warning.h"
 
 #include "ui_modal.h"
+#include "ui_toast_manager.h"
 
 #include "app_globals.h"
+#include "core/observer_factory.h"
 #include "i_moonraker_api.h"
 #include "i_moonraker_sub_apis.h"
 #include "print_start_inputs.h"
+#include "printer_network_state.h"
 #include "printer_plugin_status_state.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <spdlog/spdlog.h>
+
+#include <cstdlib>
 
 namespace helix {
 
@@ -31,9 +36,42 @@ std::vector<FitFinding> external_job_nozzle_findings(const std::optional<FitMach
         *machine, fit_file_from_sources(record, nullptr, metadata, std::nullopt, {}));
 }
 
+RunningJob running_job_now() {
+    PrinterState& state = get_printer_state();
+    RunningJob job;
+    job.in_progress = state.print_state().is_print_in_progress();
+    job.filename = state.print_state().get_effective_print_filename();
+    job.elapsed_s = lv_subject_get_int(state.print_state().get_print_elapsed_subject());
+    return job;
+}
+
+bool same_job_still_running(const RunningJob& now, const std::string& asked_filename,
+                            int asked_elapsed_s, int since_asked_s) {
+    // The job's age at the tap, against the age the question saw plus the time it
+    // stood open. A pause stops neither clock; a new job of the same file starts at zero.
+    constexpr int kToleranceS = 30;
+    if (!now.in_progress || asked_filename.empty() || now.filename != asked_filename) {
+        return false;
+    }
+    return std::abs(now.elapsed_s - (asked_elapsed_s + since_asked_s)) <= kToleranceS;
+}
+
 ExternalPrintNozzleWarning::ExternalPrintNozzleWarning(IMoonrakerAPI* api,
-                                                       std::function<void()> cancel_print)
-    : api_(api), cancel_print_(std::move(cancel_print)) {}
+                                                       std::function<void()> cancel_print,
+                                                       RunningJobFn running_job)
+    : api_(api), cancel_print_(std::move(cancel_print)), running_job_(std::move(running_job)) {
+    if (api_ != nullptr) {
+        PrinterState& state = get_printer_state();
+        connection_observer_ = ui::observe<int>(
+            state.network_state().get_printer_connection_state_subject(), this,
+            [](ExternalPrintNozzleWarning* self, int connection) {
+                if (connection != static_cast<int>(ConnectionState::CONNECTED)) {
+                    self->on_connection_lost();
+                }
+            },
+            state.get_subjects_lifetime());
+    }
+}
 
 ExternalPrintNozzleWarning::~ExternalPrintNozzleWarning() {
     close();
@@ -47,6 +85,7 @@ void ExternalPrintNozzleWarning::on_external_job(const std::string& job_id,
     }
     asked_job_id_ = job_id;
     live_job_id_ = job_id;
+    live_filename_ = filename;
     spdlog::info("[ExternalPrintNozzle] Job {} '{}' started elsewhere; reading its nozzle size",
                  job_id, filename);
 
@@ -112,13 +151,17 @@ void ExternalPrintNozzleWarning::on_facts(const std::string& job_id, const std::
         live_job_id_.clear();
         return;
     }
-    ask(job_id, mismatches);
+    ask(job_id, filename, mismatches);
 }
 
-void ExternalPrintNozzleWarning::ask(const std::string& job_id,
+void ExternalPrintNozzleWarning::ask(const std::string& job_id, const std::string& filename,
                                      const std::vector<FitFinding>& mismatches) {
-    live_job_id_ = job_id;
     close();
+    live_job_id_ = job_id;
+    live_filename_ = filename;
+    const RunningJob running = running_job_ ? running_job_() : RunningJob{};
+    asked_elapsed_s_ = running.elapsed_s;
+    asked_at_ = std::chrono::steady_clock::now();
     spdlog::info("[ExternalPrintNozzle] Job {}: {} nozzle mismatch(es), first: file {:g} mm, "
                  "printer {:g} mm",
                  job_id, mismatches.size(), mismatches.front().value, mismatches.front().limit);
@@ -140,17 +183,47 @@ void ExternalPrintNozzleWarning::ask(const std::string& job_id,
         ModalSeverity::Warning, lv_tr("Cancel Print"),
         [this, job_id]() {
             dialog_.reset();
-            if (live_job_id_ != job_id) {
-                spdlog::info("[ExternalPrintNozzle] Job {} already ended; nothing to cancel",
-                             job_id);
-                return;
-            }
-            spdlog::info("[ExternalPrintNozzle] Cancelling job {} at the user's request", job_id);
-            if (cancel_print_) {
-                cancel_print_();
-            }
+            cancel_if_same_job(job_id);
         },
         options);
+}
+
+void ExternalPrintNozzleWarning::cancel_if_same_job(const std::string& job_id) {
+    if (live_job_id_ != job_id) {
+        spdlog::info("[ExternalPrintNozzle] Job {} already ended; nothing to cancel", job_id);
+        return;
+    }
+    // The finished and added events can be missed (a dropped connection); what runs now
+    // must be this job before anything is aborted.
+    const int open_s = static_cast<int>(std::chrono::duration_cast<std::chrono::seconds>(
+                                            std::chrono::steady_clock::now() - asked_at_)
+                                            .count());
+    const RunningJob running = running_job_ ? running_job_() : RunningJob{};
+    if (!same_job_still_running(running, live_filename_, asked_elapsed_s_, open_s)) {
+        spdlog::warn("[ExternalPrintNozzle] Job {} '{}' is not what runs now ('{}', {}s, "
+                     "running={}); not cancelling",
+                     job_id, live_filename_, running.filename, running.elapsed_s,
+                     running.in_progress);
+        live_job_id_.clear();
+        ToastManager::instance().show(
+            ToastSeverity::WARNING,
+            lv_tr("The print changed while you were deciding, so nothing was canceled."), 5000);
+        return;
+    }
+    spdlog::info("[ExternalPrintNozzle] Cancelling job {} at the user's request", job_id);
+    if (cancel_print_) {
+        cancel_print_();
+    }
+}
+
+void ExternalPrintNozzleWarning::on_connection_lost() {
+    if (live_job_id_.empty() && !dialog_.get()) {
+        return;
+    }
+    spdlog::info("[ExternalPrintNozzle] Connection lost; dropping the question for job {}",
+                 live_job_id_);
+    live_job_id_.clear();
+    close();
 }
 
 void ExternalPrintNozzleWarning::on_job_finished(const std::string& job_id) {

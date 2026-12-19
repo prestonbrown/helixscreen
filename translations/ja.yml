@@ -940,6 +940,7 @@ translations:
   Camera: カメラ
   Camera checks the bed is empty before each print: '印刷を始める前にカメラでベッドが空か確認します'
   Can't restart Klipper while a print is running.: 印刷中はKlipperを再起動できません。
+  Can't change this while a print is running.: "印刷中は変更できません。"
   Can't connect — try forgetting and re-pairing the printer: 接続できません — プリンターの登録を解除して再ペアリングしてください
   Can't move filament while the print is paused: 印刷の一時停止中はフィラメントを動かせません
   Can't read filament RFID tag: フィラメントの RFID タグを読み取れません
@@ -2957,6 +2958,7 @@ translations:
   Klipper has no [virtual_sdcard] section.: "Klipperに[virtual_sdcard]セクションがありません。"
   'Klipper has not loaded the timelapse macros, so no frames are captured. Add this line to printer.cfg and restart Klipper:': 'Klipper がタイムラプスマクロを読み込んでいないため、フレームは撮影されません。この行を printer.cfg に追加して Klipper を再起動してください:'
   Klipper is halted — restart firmware to continue: Klipper が停止しています — 続行するにはファームウェアを再起動してください
+  Klipper is not ready.: "Klipper の準備ができていません。"
   Klipper is restarting. Timelapse frames are captured from the next print.: 'Klipper を再起動しています。タイムラプスのフレームは次の印刷から撮影されます。'
   Klipper may restart: Klipperが再起動する場合があります
   ? Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper's message below lists the boards.
@@ -5191,6 +5193,10 @@ translations:
   Sliced for a Different Setup: '別の構成用にスライスされています'
   Sliced for a High Flow nozzle on T{}; the printer has a standard one.: 'T{}のHigh Flowノズル用にスライスされています。プリンターにはスタンダードノズルが付いています。'
   Sliced for a standard nozzle on T{}; the printer has High Flow.: 'T{}のスタンダードノズル用にスライスされています。プリンターにはHigh Flowノズルが付いています。'
+  Sliced for a High Flow nozzle; the printer has a standard one.: 'High Flowノズル用にスライスされています。プリンターにはスタンダードノズルが付いています。'
+  Sliced for a standard nozzle; the printer has High Flow.: 'スタンダードノズル用にスライスされています。プリンターにはHigh Flowノズルが付いています。'
+  The print changed while you were deciding, so nothing was canceled.: '判断している間に印刷が変わったため、何もキャンセルしませんでした。'
+  Klipper isn't ready, so the nozzle size can't be changed: 'Klipperの準備ができていないため、ノズルサイズを変更できません'
   Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.: '{:g} mmノズル（T{}）用にスライスされています。プリンターは{:g} mmです。'
   Sliced for {}, not {}.: '{}用にスライスされています。{}用ではありません。'
   Slicer: スライサー
@@ -5903,6 +5909,7 @@ translations:
   The printer can measure pressure advance on its own. Run it on the PA calibration screen.: 'プリンターはプレッシャーアドバンスを自分で測定できます。PAキャリブレーション画面で実行できます。'
   The printer can pause at a chosen layer, for a filament swap or an insert. Set the layer from the print preview.: 'プリンターは、フィラメント交換やインサート挿入のために、選んだレイヤーで一時停止できます。レイヤーは印刷プレビューで設定します。'
   The printer changed while you were deciding. Try again.: "確認中にプリンターの状態が変わりました。もう一度お試しください。"
+  The printer changed.: "プリンターが変更されました。"
   The printer config has no section for this toolhead: "プリンターの設定にこのツールヘッドのセクションがありません"
   The printer could not connect to one of its boards at startup.: '起動時にプリンターがボードの1つに接続できませんでした。'
   'The printer could not get the head ready: homing, picking up the head or heating the nozzle failed.': 'ヘッドを準備できませんでした: ホーミング、ヘッドの装着、ノズルの加熱のいずれかに失敗しました。'

@@ -954,6 +954,7 @@
   <translation tag="Cam" pl="Kam."/>
   <translation tag="Camera" pl="Kamera"/>
   <translation tag="Camera checks the bed is empty before each print" pl="Kamera sprawdza przed każdym drukiem, czy stół jest pusty"/>
+  <translation tag="Can&apos;t change this while a print is running." pl="Nie można tego zmienić podczas druku."/>
   <translation tag="Can&apos;t connect — try forgetting and re-pairing the printer" pl="Nie można się połączyć — spróbuj zapomnieć drukarkę i sparować ją ponownie"/>
   <translation tag="Can&apos;t move filament while the print is paused" pl="Nie można ruszać filamentem, gdy druk jest wstrzymany"/>
   <translation tag="Can&apos;t reach this printer. Save anyway?" pl="Nie można połączyć się z tą drukarką. Zapisać mimo to?"/>
@@ -2889,7 +2890,9 @@
   <translation tag="Klipper has not come up. It may not be running on the printer." pl="Klipper nie wystartował. Może nie działać na drukarce."/>
   <translation tag="Klipper has not loaded the timelapse macros, so no frames are captured. Add this line to printer.cfg and restart Klipper:" pl="Klipper nie wczytał makr timelapse, więc klatki nie są rejestrowane. Dodaj tę linię do printer.cfg i zrestartuj Klippera:"/>
   <translation tag="Klipper is halted — restart firmware to continue" pl="Klipper zatrzymany — zrestartuj firmware, aby kontynuować"/>
+  <translation tag="Klipper is not ready." pl="Klipper nie jest gotowy."/>
   <translation tag="Klipper is restarting. Timelapse frames are captured from the next print." pl="Klipper się restartuje. Klatki timelapse będą rejestrowane od następnego druku."/>
+  <translation tag="Klipper isn&apos;t ready, so the nozzle size can&apos;t be changed" pl="Klipper nie jest gotowy, więc nie można zmienić rozmiaru dyszy"/>
   <translation tag="Klipper may restart" pl="Klipper może się zrestartować"/>
   <translation tag="Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper&apos;s message below lists the boards." pl="Klipper na hoście został zaktualizowany, a firmware na co najmniej jednej płycie sterującej jest starszy. Komunikat Klippera poniżej wymienia płyty."/>
   <translation tag="Klipper or Moonraker may restart while it updates." pl="Klipper lub Moonraker mogą się zrestartować podczas aktualizacji."/>
@@ -5102,7 +5105,9 @@
   <translation tag="Sliced colors" pl="Kolory z slicera"/>
   <translation tag="Sliced for a Different Setup" pl="Pokrojony dla innej konfiguracji"/>
   <translation tag="Sliced for a High Flow nozzle on T{}; the printer has a standard one." pl="Pokrojony dla dyszy High Flow na T{}; drukarka ma standardową."/>
+  <translation tag="Sliced for a High Flow nozzle; the printer has a standard one." pl="Pokrojony dla dyszy High Flow; drukarka ma standardową."/>
   <translation tag="Sliced for a standard nozzle on T{}; the printer has High Flow." pl="Pokrojony dla standardowej dyszy na T{}; drukarka ma High Flow."/>
+  <translation tag="Sliced for a standard nozzle; the printer has High Flow." pl="Pokrojony dla standardowej dyszy; drukarka ma High Flow."/>
   <translation tag="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm." pl="Pokrojony dla dyszy {:g} mm na T{}; drukarka ma {:g} mm."/>
   <translation tag="Sliced for a {:g} mm nozzle; the printer has {:g} mm." pl="Pokrojony dla dyszy {:g} mm; drukarka ma {:g} mm."/>
   <translation tag="Sliced for {}, not {}." pl="Pokrojony dla {}, nie {}."/>
@@ -5752,6 +5757,7 @@
   <translation tag="The previous settings come back in %d seconds unless you keep these." pl="Poprzednie ustawienia wrócą za %d s, chyba że zachowasz te."/>
   <translation tag="The print already moved to another toolhead" pl="Wydruk już przeszedł na inną głowicę"/>
   <translation tag="The print can no longer resume from here" pl="Wydruku nie można już wznowić stąd"/>
+  <translation tag="The print changed while you were deciding, so nothing was canceled." pl="Wydruk zmienił się w trakcie decyzji, więc nic nie zostało anulowane."/>
   <translation tag="The print ended before any layer was printed. Nothing was changed." pl="Wydruk zakończył się przed wydrukowaniem jakiejkolwiek warstwy. Nic nie zmieniono."/>
   <translation tag="The print ended before the first strip. Nothing was changed." pl="Wydruk zakończył się przed pierwszym paskiem. Nic nie zmieniono."/>
   <translation tag="The print file is damaged" pl="Plik wydruku jest uszkodzony"/>
@@ -5775,6 +5781,7 @@
   <translation tag="The printer can measure pressure advance on its own. Run it on the PA calibration screen." pl="Drukarka może sama zmierzyć pressure advance. Uruchom to na ekranie kalibracji PA."/>
   <translation tag="The printer can pause at a chosen layer, for a filament swap or an insert. Set the layer from the print preview." pl="Drukarka może zatrzymać się na wybranej warstwie, aby wymienić filament lub włożyć wkładkę. Ustaw warstwę w podglądzie wydruku."/>
   <translation tag="The printer changed while you were deciding. Try again." pl="Drukarka zmieniła się w trakcie decyzji. Spróbuj ponownie."/>
+  <translation tag="The printer changed." pl="Drukarka została zmieniona."/>
   <translation tag="The printer config has no section for this toolhead" pl="Konfiguracja drukarki nie ma sekcji dla tej głowicy"/>
   <translation tag="The printer could not connect to one of its boards at startup." pl="Drukarka nie połączyła się z jedną z płyt przy starcie."/>
   <translation tag="The printer could not get the head ready: homing, picking up the head or heating the nozzle failed." pl="Drukarka nie przygotowała głowicy: bazowanie, pobranie głowicy lub grzanie dyszy nie powiodło się."/>

@@ -477,6 +477,19 @@ TEST_CASE("nozzle size plan: a runtime-only command never edits a config it may 
     CHECK(plan_change(printing, 0, 0.6).kind == ChangePlan::Kind::Refused);
 }
 
+TEST_CASE("nozzle size plan: a config edit waits for Klippy to be ready", "[nozzle_size]") {
+    // A RESTART does not clear a shutdown, so the edit would be reverted at the timeout.
+    PrinterInputs mainline_down = mainline({0.4});
+    mainline_down.klippy_ready = false;
+    CHECK(plan_change(mainline_down, 0, 0.6).kind == ChangePlan::Kind::Refused);
+    PrinterInputs kalico_down = kalico_inputs({0.4});
+    kalico_down.klippy_ready = false;
+    CHECK(plan_change(kalico_down, 0, 0.6).kind == ChangePlan::Kind::Refused);
+    // Ready, the same inputs plan.
+    kalico_down.klippy_ready = true;
+    CHECK(plan_change(kalico_down, 0, 0.6).kind == ChangePlan::Kind::ConfigThenCommand);
+}
+
 TEST_CASE("nozzle size: after a live change the live nozzle wins over the old config",
           "[nozzle_size]") {
     // configfile.settings keeps the old value until Klipper restarts.

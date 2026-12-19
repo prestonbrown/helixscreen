@@ -941,6 +941,7 @@ translations:
   Camera: Camera
   Camera checks the bed is empty before each print: Camera controleert voor elke print of het bed leeg is
   Can't restart Klipper while a print is running.: Kan Klipper niet herstarten tijdens een print.
+  Can't change this while a print is running.: "Dit kan niet worden gewijzigd tijdens een print."
   Can't connect — try forgetting and re-pairing the printer: Kan geen verbinding maken — vergeet de printer en koppel hem opnieuw
   Can't move filament while the print is paused: Kan filament niet verplaatsen terwijl de print gepauzeerd is
   Can't read filament RFID tag: Kan RFID-tag van filament niet lezen
@@ -2972,6 +2973,7 @@ translations:
   Klipper has no [virtual_sdcard] section.: Klipper heeft geen sectie [virtual_sdcard].
   'Klipper has not loaded the timelapse macros, so no frames are captured. Add this line to printer.cfg and restart Klipper:': 'Klipper heeft de timelapse-macro''s niet geladen, dus er worden geen frames vastgelegd. Voeg deze regel toe aan printer.cfg en herstart Klipper:'
   Klipper is halted — restart firmware to continue: Klipper is gestopt — herstart de firmware om door te gaan
+  Klipper is not ready.: "Klipper is niet gereed."
   Klipper is restarting. Timelapse frames are captured from the next print.: Klipper herstart. Timelapse-frames worden vanaf de volgende print vastgelegd.
   Klipper may restart: Klipper kan herstarten
   ? Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper's message below lists the boards.
@@ -5285,6 +5287,10 @@ translations:
   Sliced for a Different Setup: Geslicet voor andere opstelling
   Sliced for a High Flow nozzle on T{}; the printer has a standard one.: Geslicet voor een High Flow-nozzle op T{}; de printer heeft een standaard nozzle.
   Sliced for a standard nozzle on T{}; the printer has High Flow.: Geslicet voor een standaard nozzle op T{}; de printer heeft High Flow.
+  Sliced for a High Flow nozzle; the printer has a standard one.: 'Geslicet voor een High Flow-nozzle; de printer heeft een standaard nozzle.'
+  Sliced for a standard nozzle; the printer has High Flow.: 'Geslicet voor een standaard nozzle; de printer heeft High Flow.'
+  The print changed while you were deciding, so nothing was canceled.: 'De print is veranderd terwijl u koos, dus er is niets geannuleerd.'
+  Klipper isn't ready, so the nozzle size can't be changed: 'Klipper is niet gereed, dus de nozzlemaat kan niet worden gewijzigd'
   Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.: Geslicet voor een {:g} mm-nozzle op T{}; de printer heeft {:g} mm.
   Sliced for {}, not {}.: Geslicet voor {}, niet {}.
   Slicer: Slicer
@@ -5996,6 +6002,7 @@ translations:
   The printer can measure pressure advance on its own. Run it on the PA calibration screen.: De printer kan pressure advance zelf meten. Start dit op het PA-kalibratiescherm.
   The printer can pause at a chosen layer, for a filament swap or an insert. Set the layer from the print preview.: De printer kan pauzeren op een gekozen laag, voor een filamentwissel of een inzetstuk. Stel de laag in vanuit de printvoorbeeldweergave.
   The printer changed while you were deciding. Try again.: De printer veranderde terwijl je aan het kiezen was. Probeer het opnieuw.
+  The printer changed.: "De printer is gewijzigd."
   The printer config has no section for this toolhead: De printerconfiguratie heeft geen sectie voor deze printkop
   The printer could not connect to one of its boards at startup.: De printer kon bij het opstarten geen verbinding maken met een van zijn borden.
   'The printer could not get the head ready: homing, picking up the head or heating the nozzle failed.': 'De printer kon de kop niet gereedmaken: homen, de kop oppakken of de nozzle opwarmen is mislukt.'

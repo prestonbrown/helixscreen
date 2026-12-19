@@ -903,6 +903,7 @@
   <translation tag="Cam" ja="カメラ"/>
   <translation tag="Camera" ja="カメラ"/>
   <translation tag="Camera checks the bed is empty before each print" ja="印刷を始める前にカメラでベッドが空か確認します"/>
+  <translation tag="Can&apos;t change this while a print is running." ja="印刷中は変更できません。"/>
   <translation tag="Can&apos;t connect — try forgetting and re-pairing the printer" ja="接続できません — プリンターの登録を解除して再ペアリングしてください"/>
   <translation tag="Can&apos;t move filament while the print is paused" ja="印刷の一時停止中はフィラメントを動かせません"/>
   <translation tag="Can&apos;t reach this printer. Save anyway?" ja="このプリンターに接続できません。保存しますか？"/>
@@ -2829,7 +2830,9 @@
   <translation tag="Klipper has not come up. It may not be running on the printer." ja="Klipper が起動していません。プリンターで実行されていない可能性があります。"/>
   <translation tag="Klipper has not loaded the timelapse macros, so no frames are captured. Add this line to printer.cfg and restart Klipper:" ja="Klipper がタイムラプスマクロを読み込んでいないため、フレームは撮影されません。この行を printer.cfg に追加して Klipper を再起動してください:"/>
   <translation tag="Klipper is halted — restart firmware to continue" ja="Klipper が停止しています — 続行するにはファームウェアを再起動してください"/>
+  <translation tag="Klipper is not ready." ja="Klipper の準備ができていません。"/>
   <translation tag="Klipper is restarting. Timelapse frames are captured from the next print." ja="Klipper を再起動しています。タイムラプスのフレームは次の印刷から撮影されます。"/>
+  <translation tag="Klipper isn&apos;t ready, so the nozzle size can&apos;t be changed" ja="Klipperの準備ができていないため、ノズルサイズを変更できません"/>
   <translation tag="Klipper may restart" ja="Klipperが再起動する場合があります"/>
   <translation tag="Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper&apos;s message below lists the boards." ja="ホストの Klipper が更新され、1 台以上の制御ボードのファームウェアが古くなっています。対象のボードは下の Klipper のメッセージに示されています。"/>
   <translation tag="Klipper or Moonraker may restart while it updates." ja="更新中に Klipper または Moonraker が再起動する場合があります。"/>
@@ -5030,7 +5033,9 @@
   <translation tag="Sliced colors" ja="スライスした色"/>
   <translation tag="Sliced for a Different Setup" ja="別の構成用にスライスされています"/>
   <translation tag="Sliced for a High Flow nozzle on T{}; the printer has a standard one." ja="T{}のHigh Flowノズル用にスライスされています。プリンターにはスタンダードノズルが付いています。"/>
+  <translation tag="Sliced for a High Flow nozzle; the printer has a standard one." ja="High Flowノズル用にスライスされています。プリンターにはスタンダードノズルが付いています。"/>
   <translation tag="Sliced for a standard nozzle on T{}; the printer has High Flow." ja="T{}のスタンダードノズル用にスライスされています。プリンターにはHigh Flowノズルが付いています。"/>
+  <translation tag="Sliced for a standard nozzle; the printer has High Flow." ja="スタンダードノズル用にスライスされています。プリンターにはHigh Flowノズルが付いています。"/>
   <translation tag="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm." ja="{:g} mmノズル（T{}）用にスライスされています。プリンターは{:g} mmです。"/>
   <translation tag="Sliced for a {:g} mm nozzle; the printer has {:g} mm." ja="{:g} mmノズル用にスライスされています。プリンターは{:g} mmです。"/>
   <translation tag="Sliced for {}, not {}." ja="{}用にスライスされています。{}用ではありません。"/>
@@ -5680,6 +5685,7 @@
   <translation tag="The previous settings come back in %d seconds unless you keep these." ja="この設定を保持しない場合、%d 秒後に以前の設定に戻ります。"/>
   <translation tag="The print already moved to another toolhead" ja="印刷はすでに別のツールヘッドに移っています"/>
   <translation tag="The print can no longer resume from here" ja="ここからは印刷を再開できなくなりました"/>
+  <translation tag="The print changed while you were deciding, so nothing was canceled." ja="判断している間に印刷が変わったため、何もキャンセルしませんでした。"/>
   <translation tag="The print ended before any layer was printed. Nothing was changed." ja="レイヤーが印刷される前に印刷が終了しました。何も変更されていません。"/>
   <translation tag="The print ended before the first strip. Nothing was changed." ja="最初のストリップの前に印刷が終了しました。何も変更していません。"/>
   <translation tag="The print file is damaged" ja="印刷ファイルが破損しています"/>
@@ -5703,6 +5709,7 @@
   <translation tag="The printer can measure pressure advance on its own. Run it on the PA calibration screen." ja="プリンターはプレッシャーアドバンスを自分で測定できます。PAキャリブレーション画面で実行できます。"/>
   <translation tag="The printer can pause at a chosen layer, for a filament swap or an insert. Set the layer from the print preview." ja="プリンターは、フィラメント交換やインサート挿入のために、選んだレイヤーで一時停止できます。レイヤーは印刷プレビューで設定します。"/>
   <translation tag="The printer changed while you were deciding. Try again." ja="確認中にプリンターの状態が変わりました。もう一度お試しください。"/>
+  <translation tag="The printer changed." ja="プリンターが変更されました。"/>
   <translation tag="The printer config has no section for this toolhead" ja="プリンターの設定にこのツールヘッドのセクションがありません"/>
   <translation tag="The printer could not connect to one of its boards at startup." ja="起動時にプリンターがボードの1つに接続できませんでした。"/>
   <translation tag="The printer could not get the head ready: homing, picking up the head or heating the nozzle failed." ja="ヘッドを準備できませんでした: ホーミング、ヘッドの装着、ノズルの加熱のいずれかに失敗しました。"/>

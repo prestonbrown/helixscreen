@@ -940,6 +940,7 @@ translations:
   Camera: Câmera
   Camera checks the bed is empty before each print: 'A câmera verifica se a mesa está vazia antes de cada impressão'
   Can't restart Klipper while a print is running.: Não é possível reiniciar o Klipper durante uma impressão.
+  Can't change this while a print is running.: "Não é possível alterar durante uma impressão."
   Can't connect — try forgetting and re-pairing the printer: Não foi possível conectar — tente esquecer e parear a impressora novamente
   Can't move filament while the print is paused: Não é possível mover o filamento com a impressão pausada
   Can't read filament RFID tag: Não é possível ler a etiqueta RFID do filamento
@@ -2957,6 +2958,7 @@ translations:
   Klipper has no [virtual_sdcard] section.: "O Klipper não tem uma seção [virtual_sdcard]."
   'Klipper has not loaded the timelapse macros, so no frames are captured. Add this line to printer.cfg and restart Klipper:': 'O Klipper não carregou as macros de timelapse, então nenhum quadro é capturado. Adicione esta linha ao printer.cfg e reinicie o Klipper:'
   Klipper is halted — restart firmware to continue: O Klipper está parado — reinicie o firmware para continuar
+  Klipper is not ready.: "O Klipper não está pronto."
   Klipper is restarting. Timelapse frames are captured from the next print.: 'O Klipper está reiniciando. Os quadros do timelapse são capturados a partir da próxima impressão.'
   Klipper may restart: O Klipper pode reiniciar
   ? Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper's message below lists the boards.
@@ -5191,6 +5193,10 @@ translations:
   Sliced for a Different Setup: 'Fatiado para outra configuração'
   Sliced for a High Flow nozzle on T{}; the printer has a standard one.: 'Fatiado para um bico High Flow em T{}; a impressora tem um bico padrão.'
   Sliced for a standard nozzle on T{}; the printer has High Flow.: 'Fatiado para um bico padrão em T{}; a impressora tem High Flow.'
+  Sliced for a High Flow nozzle; the printer has a standard one.: 'Fatiado para um bico High Flow; a impressora tem um bico padrão.'
+  Sliced for a standard nozzle; the printer has High Flow.: 'Fatiado para um bico padrão; a impressora tem High Flow.'
+  The print changed while you were deciding, so nothing was canceled.: 'A impressão mudou enquanto você decidia, então nada foi cancelado.'
+  Klipper isn't ready, so the nozzle size can't be changed: 'O Klipper não está pronto, então o tamanho do bico não pode ser alterado'
   Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.: 'Fatiado para um bico de {:g} mm em T{}; a impressora tem {:g} mm.'
   Sliced for {}, not {}.: 'Fatiado para {}, não para {}.'
   Slicer: Fatiador
@@ -5903,6 +5909,7 @@ translations:
   The printer can measure pressure advance on its own. Run it on the PA calibration screen.: 'A impressora pode medir o pressure advance por conta própria. Execute na tela Calibração de PA.'
   The printer can pause at a chosen layer, for a filament swap or an insert. Set the layer from the print preview.: 'A impressora pode pausar em uma camada escolhida, para trocar o filamento ou colocar um inserto. Defina a camada na pré-visualização da impressão.'
   The printer changed while you were deciding. Try again.: "A impressora mudou enquanto você decidia. Tente novamente."
+  The printer changed.: "A impressora mudou."
   The printer config has no section for this toolhead: "A configuração da impressora não tem seção para este cabeçote"
   The printer could not connect to one of its boards at startup.: 'A impressora não conseguiu se conectar a uma de suas placas na inicialização.'
   'The printer could not get the head ready: homing, picking up the head or heating the nozzle failed.': 'A impressora não conseguiu preparar o cabeçote: falhou o homing, a coleta do cabeçote ou o aquecimento do bico.'

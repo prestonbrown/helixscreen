@@ -975,6 +975,7 @@ translations:
   Camera: Caméra
   Camera checks the bed is empty before each print: 'La caméra vérifie que le plateau est vide avant chaque impression'
   Can't restart Klipper while a print is running.: Impossible de redémarrer Klipper pendant une impression.
+  Can't change this while a print is running.: "Impossible de modifier pendant une impression."
   Can't connect — try forgetting and re-pairing the printer: Connexion impossible — essayez d'oublier et de réappairer l'imprimante
   Can't move filament while the print is paused: Impossible de déplacer le filament pendant une impression en pause
   Can't read filament RFID tag: Impossible de lire l'étiquette RFID du filament
@@ -2979,6 +2980,7 @@ translations:
   Klipper has no [virtual_sdcard] section.: "Klipper n'a pas de section [virtual_sdcard]."
   'Klipper has not loaded the timelapse macros, so no frames are captured. Add this line to printer.cfg and restart Klipper:': 'Klipper n''a pas chargé les macros timelapse, donc aucune image n''est capturée. Ajoutez cette ligne à printer.cfg et redémarrez Klipper :'
   Klipper is halted — restart firmware to continue: Klipper est arrêté — redémarrez le firmware pour continuer
+  Klipper is not ready.: "Klipper n'est pas prêt."
   Klipper is restarting. Timelapse frames are captured from the next print.: 'Klipper redémarre. Les images du timelapse sont capturées à partir de la prochaine impression.'
   Klipper may restart: Klipper peut redémarrer
   ? Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper's message below lists the boards.
@@ -5196,6 +5198,10 @@ translations:
   Sliced for a Different Setup: 'Tranché pour une autre configuration'
   Sliced for a High Flow nozzle on T{}; the printer has a standard one.: 'Découpé pour une buse High Flow sur T{} ; l''imprimante a une buse standard.'
   Sliced for a standard nozzle on T{}; the printer has High Flow.: 'Découpé pour une buse standard sur T{} ; l''imprimante a une buse High Flow.'
+  Sliced for a High Flow nozzle; the printer has a standard one.: 'Découpé pour une buse High Flow ; l''imprimante a une buse standard.'
+  Sliced for a standard nozzle; the printer has High Flow.: 'Découpé pour une buse standard ; l''imprimante a une buse High Flow.'
+  The print changed while you were deciding, so nothing was canceled.: 'L''impression a changé pendant votre choix, rien n''a donc été annulé.'
+  Klipper isn't ready, so the nozzle size can't be changed: 'Klipper n''est pas prêt, la taille de la buse ne peut donc pas être modifiée'
   Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.: 'Tranché pour une buse de {:g} mm sur T{} ; l''imprimante a {:g} mm.'
   Sliced for {}, not {}.: 'Tranché pour {}, pas pour {}.'
   Slicer: Trancheur
@@ -5906,6 +5912,7 @@ translations:
   The printer can measure pressure advance on its own. Run it on the PA calibration screen.: 'L''imprimante peut mesurer le pressure advance toute seule. Lancez-le sur l''écran Calibration PA.'
   The printer can pause at a chosen layer, for a filament swap or an insert. Set the layer from the print preview.: 'L''imprimante peut se mettre en pause à une couche choisie, pour changer de filament ou insérer une pièce. Choisissez la couche depuis l''aperçu d''impression.'
   The printer changed while you were deciding. Try again.: "L'imprimante a changé pendant votre choix. Réessayez."
+  The printer changed.: "L'imprimante a changé."
   The printer config has no section for this toolhead: "La configuration de l'imprimante n'a pas de section pour cette tête d'outil"
   The printer could not connect to one of its boards at startup.: 'L''imprimante n''a pas pu se connecter à l''une de ses cartes au démarrage.'
   'The printer could not get the head ready: homing, picking up the head or heating the nozzle failed.': 'L''imprimante n''a pas pu préparer la tête : la prise d''origine, la prise de la tête ou la chauffe de la buse a échoué.'

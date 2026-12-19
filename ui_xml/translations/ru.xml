@@ -954,6 +954,7 @@
   <translation tag="Cam" ru="Кам"/>
   <translation tag="Camera" ru="Камера"/>
   <translation tag="Camera checks the bed is empty before each print" ru="Камера проверяет, что стол пуст, перед каждой печатью"/>
+  <translation tag="Can&apos;t change this while a print is running." ru="Нельзя изменить во время печати."/>
   <translation tag="Can&apos;t connect — try forgetting and re-pairing the printer" ru="Не удаётся подключиться — забудьте принтер и выполните сопряжение заново"/>
   <translation tag="Can&apos;t move filament while the print is paused" ru="Невозможно перемещать филамент, пока печать на паузе"/>
   <translation tag="Can&apos;t reach this printer. Save anyway?" ru="Принтер недоступен. Всё равно сохранить?"/>
@@ -2889,7 +2890,9 @@
   <translation tag="Klipper has not come up. It may not be running on the printer." ru="Klipper не запустился. Возможно, он не работает на принтере."/>
   <translation tag="Klipper has not loaded the timelapse macros, so no frames are captured. Add this line to printer.cfg and restart Klipper:" ru="Klipper не загрузил макросы таймлапса, поэтому кадры не снимаются. Добавьте эту строку в printer.cfg и перезапустите Klipper:"/>
   <translation tag="Klipper is halted — restart firmware to continue" ru="Klipper остановлен — перезапустите прошивку, чтобы продолжить"/>
+  <translation tag="Klipper is not ready." ru="Klipper не готов."/>
   <translation tag="Klipper is restarting. Timelapse frames are captured from the next print." ru="Klipper перезапускается. Кадры таймлапса будут сниматься со следующей печати."/>
+  <translation tag="Klipper isn&apos;t ready, so the nozzle size can&apos;t be changed" ru="Klipper не готов, поэтому размер сопла нельзя изменить"/>
   <translation tag="Klipper may restart" ru="Klipper может перезапуститься"/>
   <translation tag="Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper&apos;s message below lists the boards." ru="Klipper на хосте обновлён, а прошивка на одной или нескольких платах управления старше. Платы перечислены в сообщении Klipper ниже."/>
   <translation tag="Klipper or Moonraker may restart while it updates." ru="Во время обновления Klipper или Moonraker могут перезапуститься."/>
@@ -5102,7 +5105,9 @@
   <translation tag="Sliced colors" ru="Цвета из слайсера"/>
   <translation tag="Sliced for a Different Setup" ru="Нарезано для другой конфигурации"/>
   <translation tag="Sliced for a High Flow nozzle on T{}; the printer has a standard one." ru="Нарезано для сопла High Flow на T{}; в принтере стандартное сопло."/>
+  <translation tag="Sliced for a High Flow nozzle; the printer has a standard one." ru="Нарезано для сопла High Flow; в принтере стандартное сопло."/>
   <translation tag="Sliced for a standard nozzle on T{}; the printer has High Flow." ru="Нарезано для стандартного сопла на T{}; в принтере сопло High Flow."/>
+  <translation tag="Sliced for a standard nozzle; the printer has High Flow." ru="Нарезано для стандартного сопла; в принтере сопло High Flow."/>
   <translation tag="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm." ru="Нарезано для сопла {:g} мм на T{}; у принтера {:g} мм."/>
   <translation tag="Sliced for a {:g} mm nozzle; the printer has {:g} mm." ru="Нарезано для сопла {:g} мм; у принтера {:g} мм."/>
   <translation tag="Sliced for {}, not {}." ru="Нарезано для {}, а не для {}."/>
@@ -5752,6 +5757,7 @@
   <translation tag="The previous settings come back in %d seconds unless you keep these." ru="Прежние настройки вернутся через %d с, если вы не оставите эти."/>
   <translation tag="The print already moved to another toolhead" ru="Печать уже перешла на другую печатающую головку"/>
   <translation tag="The print can no longer resume from here" ru="Печать больше нельзя продолжить отсюда"/>
+  <translation tag="The print changed while you were deciding, so nothing was canceled." ru="Печать изменилась, пока вы решали, поэтому ничего не отменено."/>
   <translation tag="The print ended before any layer was printed. Nothing was changed." ru="Печать завершилась до первого слоя. Ничего не изменено."/>
   <translation tag="The print ended before the first strip. Nothing was changed." ru="Печать закончилась до первой полоски. Ничего не изменено."/>
   <translation tag="The print file is damaged" ru="Файл печати повреждён"/>
@@ -5775,6 +5781,7 @@
   <translation tag="The printer can measure pressure advance on its own. Run it on the PA calibration screen." ru="Принтер может сам измерить pressure advance. Запускается на экране «Калибровка PA»."/>
   <translation tag="The printer can pause at a chosen layer, for a filament swap or an insert. Set the layer from the print preview." ru="Принтер может встать на паузу на выбранном слое, для смены филамента или вставки детали. Слой задается в предпросмотре печати."/>
   <translation tag="The printer changed while you were deciding. Try again." ru="Состояние принтера изменилось, пока вы решали. Повторите попытку."/>
+  <translation tag="The printer changed." ru="Принтер изменился."/>
   <translation tag="The printer config has no section for this toolhead" ru="В конфигурации принтера нет секции для этой головки"/>
   <translation tag="The printer could not connect to one of its boards at startup." ru="При запуске принтер не смог подключиться к одной из своих плат."/>
   <translation tag="The printer could not get the head ready: homing, picking up the head or heating the nozzle failed." ru="Принтер не смог подготовить головку: не удалась парковка, захват головки или нагрев сопла."/>

@@ -9,6 +9,7 @@
 #include "klipper_extruder_naming.h"
 #include "platform_info.h"
 #include "printer_discovery.h"
+#include "printer_network_state.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "printer_temperature_state.h"
@@ -225,6 +226,8 @@ PrinterInputs inputs_from_state(PrinterState& state) {
     in.vendor_records_pending = state.get_discovery().has_snapmaker() && !in.vendor_records_present;
     in.printing = job_holds_machine(state.print_state().get_print_lifecycle()) ||
                   state.print_state().is_print_in_progress();
+    in.klippy_ready = static_cast<KlippyState>(lv_subject_get_int(
+                          state.network_state().get_klippy_state_subject())) == KlippyState::READY;
     in.size_command = size_command_state();
     in.size_command_runtime_only = state.get_discovery().is_kalico();
     return in;
@@ -296,6 +299,10 @@ ChangePlan plan_change(const PrinterInputs& in, int extruder_index, double mm) {
                                       [mm](double c) { return same_size(c, mm); });
     if (matched == h->choices.end()) {
         return refuse(TR_NOOP("This printer doesn't accept that nozzle size"));
+    }
+    if ((h->mechanism == Mechanism::ConfigEdit || h->mechanism == Mechanism::ConfigAndCommand) &&
+        !in.klippy_ready) {
+        return refuse(TR_NOOP("Klipper isn't ready, so the nozzle size can't be changed"));
     }
     // What goes out is the listed size, never the requested number.
     mm = *matched;

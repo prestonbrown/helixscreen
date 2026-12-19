@@ -944,6 +944,7 @@ translations:
   Camera: Kamera
   Camera checks the bed is empty before each print: Kamera sprawdza przed każdym drukiem, czy stół jest pusty
   Can't restart Klipper while a print is running.: Nie można zrestartować Klippera w trakcie drukowania.
+  Can't change this while a print is running.: "Nie można tego zmienić podczas druku."
   Can't connect — try forgetting and re-pairing the printer: Nie można się połączyć — spróbuj zapomnieć drukarkę i sparować ją ponownie
   Can't move filament while the print is paused: Nie można ruszać filamentem, gdy druk jest wstrzymany
   Can't read filament RFID tag: Nie można odczytać tagu RFID filamentu
@@ -2976,6 +2977,7 @@ translations:
   Klipper has no [virtual_sdcard] section.: Klipper nie ma sekcji [virtual_sdcard].
   'Klipper has not loaded the timelapse macros, so no frames are captured. Add this line to printer.cfg and restart Klipper:': 'Klipper nie wczytał makr timelapse, więc klatki nie są rejestrowane. Dodaj tę linię do printer.cfg i zrestartuj Klippera:'
   Klipper is halted — restart firmware to continue: Klipper zatrzymany — zrestartuj firmware, aby kontynuować
+  Klipper is not ready.: "Klipper nie jest gotowy."
   Klipper is restarting. Timelapse frames are captured from the next print.: Klipper się restartuje. Klatki timelapse będą rejestrowane od następnego druku.
   Klipper may restart: Klipper może się zrestartować
   ? Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper's message below lists the boards.
@@ -5279,6 +5281,10 @@ translations:
   Sliced for a Different Setup: Pokrojony dla innej konfiguracji
   Sliced for a High Flow nozzle on T{}; the printer has a standard one.: Pokrojony dla dyszy High Flow na T{}; drukarka ma standardową.
   Sliced for a standard nozzle on T{}; the printer has High Flow.: Pokrojony dla standardowej dyszy na T{}; drukarka ma High Flow.
+  Sliced for a High Flow nozzle; the printer has a standard one.: 'Pokrojony dla dyszy High Flow; drukarka ma standardową.'
+  Sliced for a standard nozzle; the printer has High Flow.: 'Pokrojony dla standardowej dyszy; drukarka ma High Flow.'
+  The print changed while you were deciding, so nothing was canceled.: 'Wydruk zmienił się w trakcie decyzji, więc nic nie zostało anulowane.'
+  Klipper isn't ready, so the nozzle size can't be changed: 'Klipper nie jest gotowy, więc nie można zmienić rozmiaru dyszy'
   Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.: Pokrojony dla dyszy {:g} mm na T{}; drukarka ma {:g} mm.
   Sliced for {}, not {}.: Pokrojony dla {}, nie {}.
   Slicer: Slicer
@@ -5988,6 +5994,7 @@ translations:
   The printer can measure pressure advance on its own. Run it on the PA calibration screen.: Drukarka może sama zmierzyć pressure advance. Uruchom to na ekranie kalibracji PA.
   The printer can pause at a chosen layer, for a filament swap or an insert. Set the layer from the print preview.: Drukarka może zatrzymać się na wybranej warstwie, aby wymienić filament lub włożyć wkładkę. Ustaw warstwę w podglądzie wydruku.
   The printer changed while you were deciding. Try again.: "Drukarka zmieniła się w trakcie decyzji. Spróbuj ponownie."
+  The printer changed.: "Drukarka została zmieniona."
   The printer config has no section for this toolhead: "Konfiguracja drukarki nie ma sekcji dla tej głowicy"
   The printer could not connect to one of its boards at startup.: Drukarka nie połączyła się z jedną z płyt przy starcie.
   'The printer could not get the head ready: homing, picking up the head or heating the nozzle failed.': 'Drukarka nie przygotowała głowicy: bazowanie, pobranie głowicy lub grzanie dyszy nie powiodło się.'

@@ -940,6 +940,7 @@ translations:
   Camera: Камера
   Camera checks the bed is empty before each print: 'Камера проверяет, что стол пуст, перед каждой печатью'
   Can't restart Klipper while a print is running.: Нельзя перезапустить Klipper во время печати.
+  Can't change this while a print is running.: "Нельзя изменить во время печати."
   Can't connect — try forgetting and re-pairing the printer: Не удаётся подключиться — забудьте принтер и выполните сопряжение заново
   Can't move filament while the print is paused: Невозможно перемещать филамент, пока печать на паузе
   Can't read filament RFID tag: Не удаётся прочитать RFID-метку филамента
@@ -2957,6 +2958,7 @@ translations:
   Klipper has no [virtual_sdcard] section.: "В Klipper нет раздела [virtual_sdcard]."
   'Klipper has not loaded the timelapse macros, so no frames are captured. Add this line to printer.cfg and restart Klipper:': 'Klipper не загрузил макросы таймлапса, поэтому кадры не снимаются. Добавьте эту строку в printer.cfg и перезапустите Klipper:'
   Klipper is halted — restart firmware to continue: Klipper остановлен — перезапустите прошивку, чтобы продолжить
+  Klipper is not ready.: "Klipper не готов."
   Klipper is restarting. Timelapse frames are captured from the next print.: 'Klipper перезапускается. Кадры таймлапса будут сниматься со следующей печати.'
   Klipper may restart: Klipper может перезапуститься
   ? Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper's message below lists the boards.
@@ -5191,6 +5193,10 @@ translations:
   Sliced for a Different Setup: 'Нарезано для другой конфигурации'
   Sliced for a High Flow nozzle on T{}; the printer has a standard one.: 'Нарезано для сопла High Flow на T{}; в принтере стандартное сопло.'
   Sliced for a standard nozzle on T{}; the printer has High Flow.: 'Нарезано для стандартного сопла на T{}; в принтере сопло High Flow.'
+  Sliced for a High Flow nozzle; the printer has a standard one.: 'Нарезано для сопла High Flow; в принтере стандартное сопло.'
+  Sliced for a standard nozzle; the printer has High Flow.: 'Нарезано для стандартного сопла; в принтере сопло High Flow.'
+  The print changed while you were deciding, so nothing was canceled.: 'Печать изменилась, пока вы решали, поэтому ничего не отменено.'
+  Klipper isn't ready, so the nozzle size can't be changed: 'Klipper не готов, поэтому размер сопла нельзя изменить'
   Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.: 'Нарезано для сопла {:g} мм на T{}; у принтера {:g} мм.'
   Sliced for {}, not {}.: 'Нарезано для {}, а не для {}.'
   Slicer: Слайсер
@@ -5903,6 +5909,7 @@ translations:
   The printer can measure pressure advance on its own. Run it on the PA calibration screen.: 'Принтер может сам измерить pressure advance. Запускается на экране «Калибровка PA».'
   The printer can pause at a chosen layer, for a filament swap or an insert. Set the layer from the print preview.: 'Принтер может встать на паузу на выбранном слое, для смены филамента или вставки детали. Слой задается в предпросмотре печати.'
   The printer changed while you were deciding. Try again.: "Состояние принтера изменилось, пока вы решали. Повторите попытку."
+  The printer changed.: "Принтер изменился."
   The printer config has no section for this toolhead: "В конфигурации принтера нет секции для этой головки"
   The printer could not connect to one of its boards at startup.: 'При запуске принтер не смог подключиться к одной из своих плат.'
   'The printer could not get the head ready: homing, picking up the head or heating the nozzle failed.': 'Принтер не смог подготовить головку: не удалась парковка, захват головки или нагрев сопла.'

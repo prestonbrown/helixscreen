@@ -940,6 +940,7 @@ translations:
   Camera: Cámara
   Camera checks the bed is empty before each print: 'La cámara comprueba que la cama esté vacía antes de cada impresión'
   Can't restart Klipper while a print is running.: No se puede reiniciar Klipper mientras se imprime.
+  Can't change this while a print is running.: "No se puede cambiar durante una impresión."
   Can't connect — try forgetting and re-pairing the printer: No se puede conectar — prueba a olvidar y volver a emparejar la impresora
   Can't move filament while the print is paused: No se puede mover el filamento con la impresión en pausa
   Can't read filament RFID tag: No se puede leer la etiqueta RFID del filamento
@@ -2957,6 +2958,7 @@ translations:
   Klipper has no [virtual_sdcard] section.: "Klipper no tiene una sección [virtual_sdcard]."
   'Klipper has not loaded the timelapse macros, so no frames are captured. Add this line to printer.cfg and restart Klipper:': 'Klipper no ha cargado las macros de timelapse, así que no se capturan fotogramas. Añade esta línea a printer.cfg y reinicia Klipper:'
   Klipper is halted — restart firmware to continue: Klipper está detenido — reinicia el firmware para continuar
+  Klipper is not ready.: "Klipper no está listo."
   Klipper is restarting. Timelapse frames are captured from the next print.: 'Klipper se está reiniciando. Los fotogramas del timelapse se capturan a partir de la próxima impresión.'
   Klipper may restart: Klipper puede reiniciarse
   ? Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper's message below lists the boards.
@@ -5191,6 +5193,10 @@ translations:
   Sliced for a Different Setup: 'Laminado para otra configuración'
   Sliced for a High Flow nozzle on T{}; the printer has a standard one.: 'Laminado para una boquilla High Flow en T{}; la impresora tiene una estándar.'
   Sliced for a standard nozzle on T{}; the printer has High Flow.: 'Laminado para una boquilla estándar en T{}; la impresora tiene High Flow.'
+  Sliced for a High Flow nozzle; the printer has a standard one.: 'Laminado para una boquilla High Flow; la impresora tiene una estándar.'
+  Sliced for a standard nozzle; the printer has High Flow.: 'Laminado para una boquilla estándar; la impresora tiene High Flow.'
+  The print changed while you were deciding, so nothing was canceled.: 'La impresión cambió mientras decidía, así que no se canceló nada.'
+  Klipper isn't ready, so the nozzle size can't be changed: 'Klipper no está listo, así que no se puede cambiar el tamaño de la boquilla'
   Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.: 'Laminado para una boquilla de {:g} mm en T{}; la impresora tiene {:g} mm.'
   Sliced for {}, not {}.: 'Laminado para {}, no para {}.'
   Slicer: Laminador
@@ -5903,6 +5909,7 @@ translations:
   The printer can measure pressure advance on its own. Run it on the PA calibration screen.: 'La impresora puede medir el pressure advance por sí sola. Ejecútalo en la pantalla Calibración PA.'
   The printer can pause at a chosen layer, for a filament swap or an insert. Set the layer from the print preview.: 'La impresora puede pausar en una capa elegida, para cambiar de filamento o colocar un inserto. Define la capa desde la vista previa de impresión.'
   The printer changed while you were deciding. Try again.: "La impresora cambió mientras decidías. Inténtalo de nuevo."
+  The printer changed.: "La impresora cambió."
   The printer config has no section for this toolhead: "La configuración de la impresora no tiene sección para este cabezal"
   The printer could not connect to one of its boards at startup.: 'La impresora no pudo conectar con una de sus placas al arrancar.'
   'The printer could not get the head ready: homing, picking up the head or heating the nozzle failed.': 'La impresora no pudo preparar el cabezal: falló el referenciado, la toma del cabezal o el calentamiento de la boquilla.'

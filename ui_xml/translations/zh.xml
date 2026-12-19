@@ -903,6 +903,7 @@
   <translation tag="Cam" zh="摄像"/>
   <translation tag="Camera" zh="摄像头"/>
   <translation tag="Camera checks the bed is empty before each print" zh="每次打印前用摄像头检查热床是否为空"/>
+  <translation tag="Can&apos;t change this while a print is running." zh="打印期间无法更改。"/>
   <translation tag="Can&apos;t connect — try forgetting and re-pairing the printer" zh="无法连接 — 请尝试忘记并重新配对打印机"/>
   <translation tag="Can&apos;t move filament while the print is paused" zh="打印暂停期间无法移动耗材"/>
   <translation tag="Can&apos;t reach this printer. Save anyway?" zh="无法连接到此打印机。仍要保存吗？"/>
@@ -2829,7 +2830,9 @@
   <translation tag="Klipper has not come up. It may not be running on the printer." zh="Klipper 尚未启动。它可能没有在打印机上运行。"/>
   <translation tag="Klipper has not loaded the timelapse macros, so no frames are captured. Add this line to printer.cfg and restart Klipper:" zh="Klipper 尚未加载延时摄影宏，因此不会拍摄任何帧。请将这一行添加到 printer.cfg 并重启 Klipper："/>
   <translation tag="Klipper is halted — restart firmware to continue" zh="Klipper 已停止 — 请重启固件以继续"/>
+  <translation tag="Klipper is not ready." zh="Klipper 尚未就绪。"/>
   <translation tag="Klipper is restarting. Timelapse frames are captured from the next print." zh="Klipper 正在重启。延时摄影帧将从下一次打印开始拍摄。"/>
+  <translation tag="Klipper isn&apos;t ready, so the nozzle size can&apos;t be changed" zh="Klipper 尚未就绪，因此无法更改喷嘴尺寸"/>
   <translation tag="Klipper may restart" zh="Klipper 可能会重启"/>
   <translation tag="Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper&apos;s message below lists the boards." zh="主机上的 Klipper 已更新，但一块或多块控制板上的固件较旧。下方 Klipper 的消息列出了这些主板。"/>
   <translation tag="Klipper or Moonraker may restart while it updates." zh="更新期间 Klipper 或 Moonraker 可能会重启。"/>
@@ -5030,7 +5033,9 @@
   <translation tag="Sliced colors" zh="切片颜色"/>
   <translation tag="Sliced for a Different Setup" zh="为不同配置切片"/>
   <translation tag="Sliced for a High Flow nozzle on T{}; the printer has a standard one." zh="已按 T{} 的 High Flow 喷嘴切片；打印机装的是标准喷嘴。"/>
+  <translation tag="Sliced for a High Flow nozzle; the printer has a standard one." zh="已按 High Flow 喷嘴切片；打印机装的是标准喷嘴。"/>
   <translation tag="Sliced for a standard nozzle on T{}; the printer has High Flow." zh="已按 T{} 的标准喷嘴切片；打印机装的是 High Flow 喷嘴。"/>
+  <translation tag="Sliced for a standard nozzle; the printer has High Flow." zh="已按标准喷嘴切片；打印机装的是 High Flow 喷嘴。"/>
   <translation tag="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm." zh="按 {:g} mm 喷嘴（T{}）切片；打印机为 {:g} mm。"/>
   <translation tag="Sliced for a {:g} mm nozzle; the printer has {:g} mm." zh="按 {:g} mm 喷嘴切片；打印机为 {:g} mm。"/>
   <translation tag="Sliced for {}, not {}." zh="为 {} 切片，而不是 {}。"/>
@@ -5680,6 +5685,7 @@
   <translation tag="The previous settings come back in %d seconds unless you keep these." zh="如果不保留这些设置，之前的设置将在 %d 秒后恢复。"/>
   <translation tag="The print already moved to another toolhead" zh="打印已转移到另一个工具头"/>
   <translation tag="The print can no longer resume from here" zh="无法再从此处恢复打印"/>
+  <translation tag="The print changed while you were deciding, so nothing was canceled." zh="您决定时打印已更改，因此未取消任何内容。"/>
   <translation tag="The print ended before any layer was printed. Nothing was changed." zh="打印在任何一层完成前就结束了。未做任何更改。"/>
   <translation tag="The print ended before the first strip. Nothing was changed." zh="打印在第一条测试条之前就结束了。未做任何更改。"/>
   <translation tag="The print file is damaged" zh="打印文件已损坏"/>
@@ -5703,6 +5709,7 @@
   <translation tag="The printer can measure pressure advance on its own. Run it on the PA calibration screen." zh="打印机可以自行测量压力提前量(pressure advance)。在 PA 校准界面运行。"/>
   <translation tag="The printer can pause at a chosen layer, for a filament swap or an insert. Set the layer from the print preview." zh="打印机可在选定的层暂停,用于换料或嵌入零件。在打印预览中设置层。"/>
   <translation tag="The printer changed while you were deciding. Try again." zh="您决定期间打印机状态已变化，请重试。"/>
+  <translation tag="The printer changed." zh="打印机已更改。"/>
   <translation tag="The printer config has no section for this toolhead" zh="打印机配置中没有此工具头的配置段"/>
   <translation tag="The printer could not connect to one of its boards at startup." zh="打印机启动时无法连接其中一块主板。"/>
   <translation tag="The printer could not get the head ready: homing, picking up the head or heating the nozzle failed." zh="打印机无法让工具头就绪：归位、装上工具头或加热喷嘴失败。"/>

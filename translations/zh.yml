@@ -940,6 +940,7 @@ translations:
   Camera: 摄像头
   Camera checks the bed is empty before each print: '每次打印前用摄像头检查热床是否为空'
   Can't restart Klipper while a print is running.: 打印期间无法重启 Klipper。
+  Can't change this while a print is running.: "打印期间无法更改。"
   Can't connect — try forgetting and re-pairing the printer: 无法连接 — 请尝试忘记并重新配对打印机
   Can't move filament while the print is paused: 打印暂停期间无法移动耗材
   Can't read filament RFID tag: 无法读取耗材 RFID 标签
@@ -2957,6 +2958,7 @@ translations:
   Klipper has no [virtual_sdcard] section.: "Klipper 没有 [virtual_sdcard] 部分。"
   'Klipper has not loaded the timelapse macros, so no frames are captured. Add this line to printer.cfg and restart Klipper:': 'Klipper 尚未加载延时摄影宏，因此不会拍摄任何帧。请将这一行添加到 printer.cfg 并重启 Klipper：'
   Klipper is halted — restart firmware to continue: Klipper 已停止 — 请重启固件以继续
+  Klipper is not ready.: "Klipper 尚未就绪。"
   Klipper is restarting. Timelapse frames are captured from the next print.: 'Klipper 正在重启。延时摄影帧将从下一次打印开始拍摄。'
   Klipper may restart: Klipper 可能会重启
   ? Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper's message below lists the boards.
@@ -5191,6 +5193,10 @@ translations:
   Sliced for a Different Setup: '为不同配置切片'
   Sliced for a High Flow nozzle on T{}; the printer has a standard one.: '已按 T{} 的 High Flow 喷嘴切片；打印机装的是标准喷嘴。'
   Sliced for a standard nozzle on T{}; the printer has High Flow.: '已按 T{} 的标准喷嘴切片；打印机装的是 High Flow 喷嘴。'
+  Sliced for a High Flow nozzle; the printer has a standard one.: '已按 High Flow 喷嘴切片；打印机装的是标准喷嘴。'
+  Sliced for a standard nozzle; the printer has High Flow.: '已按标准喷嘴切片；打印机装的是 High Flow 喷嘴。'
+  The print changed while you were deciding, so nothing was canceled.: '您决定时打印已更改，因此未取消任何内容。'
+  Klipper isn't ready, so the nozzle size can't be changed: 'Klipper 尚未就绪，因此无法更改喷嘴尺寸'
   Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.: '按 {:g} mm 喷嘴（T{}）切片；打印机为 {:g} mm。'
   Sliced for {}, not {}.: '为 {} 切片，而不是 {}。'
   Slicer: 切片软件
@@ -5903,6 +5909,7 @@ translations:
   The printer can measure pressure advance on its own. Run it on the PA calibration screen.: '打印机可以自行测量压力提前量(pressure advance)。在 PA 校准界面运行。'
   The printer can pause at a chosen layer, for a filament swap or an insert. Set the layer from the print preview.: '打印机可在选定的层暂停,用于换料或嵌入零件。在打印预览中设置层。'
   The printer changed while you were deciding. Try again.: "您决定期间打印机状态已变化，请重试。"
+  The printer changed.: "打印机已更改。"
   The printer config has no section for this toolhead: "打印机配置中没有此工具头的配置段"
   The printer could not connect to one of its boards at startup.: '打印机启动时无法连接其中一块主板。'
   'The printer could not get the head ready: homing, picking up the head or heating the nozzle failed.': '打印机无法让工具头就绪：归位、装上工具头或加热喷嘴失败。'

@@ -940,6 +940,7 @@ translations:
   Camera: Telecamera
   Camera checks the bed is empty before each print: 'La telecamera controlla che il piano sia vuoto prima di ogni stampa'
   Can't restart Klipper while a print is running.: Impossibile riavviare Klipper durante una stampa.
+  Can't change this while a print is running.: "Non si può cambiare durante una stampa."
   Can't connect — try forgetting and re-pairing the printer: Impossibile connettersi — prova a dimenticare e associare di nuovo la stampante
   Can't move filament while the print is paused: Impossibile muovere il filamento con la stampa in pausa
   Can't read filament RFID tag: Impossibile leggere il tag RFID del filamento
@@ -2957,6 +2958,7 @@ translations:
   Klipper has no [virtual_sdcard] section.: "Klipper non ha una sezione [virtual_sdcard]."
   'Klipper has not loaded the timelapse macros, so no frames are captured. Add this line to printer.cfg and restart Klipper:': 'Klipper non ha caricato le macro del timelapse, quindi non vengono catturati fotogrammi. Aggiungi questa riga a printer.cfg e riavvia Klipper:'
   Klipper is halted — restart firmware to continue: Klipper è fermo — riavvia il firmware per continuare
+  Klipper is not ready.: "Klipper non è pronto."
   Klipper is restarting. Timelapse frames are captured from the next print.: 'Klipper si sta riavviando. I fotogrammi del timelapse vengono catturati dalla prossima stampa.'
   Klipper may restart: Klipper potrebbe riavviarsi
   ? Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper's message below lists the boards.
@@ -5191,6 +5193,10 @@ translations:
   Sliced for a Different Setup: 'Preparato per un''altra configurazione'
   Sliced for a High Flow nozzle on T{}; the printer has a standard one.: 'Elaborato per un ugello High Flow su T{}; la stampante ha un ugello standard.'
   Sliced for a standard nozzle on T{}; the printer has High Flow.: 'Elaborato per un ugello standard su T{}; la stampante ha High Flow.'
+  Sliced for a High Flow nozzle; the printer has a standard one.: 'Elaborato per un ugello High Flow; la stampante ha un ugello standard.'
+  Sliced for a standard nozzle; the printer has High Flow.: 'Elaborato per un ugello standard; la stampante ha High Flow.'
+  The print changed while you were deciding, so nothing was canceled.: 'La stampa è cambiata mentre decidevi, quindi non è stato annullato nulla.'
+  Klipper isn't ready, so the nozzle size can't be changed: 'Klipper non è pronto, quindi la dimensione dell''ugello non può essere cambiata'
   Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.: 'Preparato per un ugello da {:g} mm su T{}; la stampante ha {:g} mm.'
   Sliced for {}, not {}.: 'Preparato per {}, non per {}.'
   Slicer: Slicer
@@ -5903,6 +5909,7 @@ translations:
   The printer can measure pressure advance on its own. Run it on the PA calibration screen.: 'La stampante può misurare il pressure advance da sola. Eseguilo nella schermata Calibrazione PA.'
   The printer can pause at a chosen layer, for a filament swap or an insert. Set the layer from the print preview.: 'La stampante può mettersi in pausa a un layer scelto, per cambiare filamento o inserire un componente. Imposta il layer dall''anteprima di stampa.'
   The printer changed while you were deciding. Try again.: "La stampante è cambiata mentre decidevi. Riprova."
+  The printer changed.: "La stampante è cambiata."
   The printer config has no section for this toolhead: "La configurazione della stampante non ha una sezione per questa testina"
   The printer could not connect to one of its boards at startup.: 'All''avvio la stampante non è riuscita a connettersi a una delle sue schede.'
   'The printer could not get the head ready: homing, picking up the head or heating the nozzle failed.': 'La stampante non è riuscita a preparare la testina: l''homing, il prelievo della testina o il riscaldamento dell''ugello non sono riusciti.'

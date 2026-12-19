@@ -597,8 +597,13 @@ bool show_demo_overlay(const std::string& name, std::string* error) {
             }
             return false;
         }
-        static helix::ExternalPrintNozzleWarning demo(nullptr, nullptr);
-        demo.ask("demo", mismatches);
+        static helix::ExternalPrintNozzleWarning demo(nullptr, nullptr, [] {
+            helix::RunningJob job;
+            job.in_progress = true;
+            job.filename = "demo.gcode";
+            return job;
+        });
+        demo.ask("demo", "demo.gcode", mismatches);
         return true;
     }
 

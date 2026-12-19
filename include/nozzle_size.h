@@ -66,6 +66,9 @@ struct PrinterInputs {
     std::vector<std::string> stored_volume_types;
     /// A print is running or paused.
     bool printing = false;
+    /// Klippy is ready. A config edit's RESTART does not clear a shutdown or an error
+    /// (an MCU still in shutdown stays so), so the edit would time out and be reverted.
+    bool klippy_ready = true;
     /// Whether the printer registers SET_NOZZLE_DIAMETER, as discovery's query found.
     /// Unknown holds every head read-only: the config is not edited on a guess.
     CommandProbe size_command = CommandProbe::Unknown;

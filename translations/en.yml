@@ -945,6 +945,7 @@ translations:
   Camera: Camera
   Camera checks the bed is empty before each print: Camera checks the bed is empty before each print
   Can't restart Klipper while a print is running.: Can't restart Klipper while a print is running.
+  Can't change this while a print is running.: Can't change this while a print is running.
   Can't connect — try forgetting and re-pairing the printer: Can't connect — try forgetting and re-pairing the printer
   Can't move filament while the print is paused: Can't move filament while the print is paused
   Can't read filament RFID tag: Can't read filament RFID tag
@@ -2944,6 +2945,7 @@ translations:
   Klipper has no [virtual_sdcard] section.: Klipper has no [virtual_sdcard] section.
   'Klipper has not loaded the timelapse macros, so no frames are captured. Add this line to printer.cfg and restart Klipper:': 'Klipper has not loaded the timelapse macros, so no frames are captured. Add this line to printer.cfg and restart Klipper:'
   Klipper is halted — restart firmware to continue: Klipper is halted — restart firmware to continue
+  Klipper is not ready.: Klipper is not ready.
   Klipper is restarting. Timelapse frames are captured from the next print.: Klipper is restarting. Timelapse frames are captured from the next print.
   Klipper may restart: Klipper may restart
   ? Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper's message below lists the boards.
@@ -5166,6 +5168,10 @@ translations:
   Sliced for a Different Setup: Sliced for a Different Setup
   Sliced for a High Flow nozzle on T{}; the printer has a standard one.: Sliced for a High Flow nozzle on T{}; the printer has a standard one.
   Sliced for a standard nozzle on T{}; the printer has High Flow.: Sliced for a standard nozzle on T{}; the printer has High Flow.
+  Sliced for a High Flow nozzle; the printer has a standard one.: Sliced for a High Flow nozzle; the printer has a standard one.
+  Sliced for a standard nozzle; the printer has High Flow.: Sliced for a standard nozzle; the printer has High Flow.
+  The print changed while you were deciding, so nothing was canceled.: The print changed while you were deciding, so nothing was canceled.
+  Klipper isn't ready, so the nozzle size can't be changed: 'Klipper isn''t ready, so the nozzle size can''t be changed'
   Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.: Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.
   Sliced for {}, not {}.: Sliced for {}, not {}.
   Slicer: Slicer
@@ -5870,6 +5876,7 @@ translations:
   The printer can measure pressure advance on its own. Run it on the PA calibration screen.: The printer can measure pressure advance on its own. Run it on the PA calibration screen.
   The printer can pause at a chosen layer, for a filament swap or an insert. Set the layer from the print preview.: The printer can pause at a chosen layer, for a filament swap or an insert. Set the layer from the print preview.
   The printer changed while you were deciding. Try again.: The printer changed while you were deciding. Try again.
+  The printer changed.: The printer changed.
   The printer config has no section for this toolhead: The printer config has no section for this toolhead
   The printer could not connect to one of its boards at startup.: The printer could not connect to one of its boards at startup.
   'The printer could not get the head ready: homing, picking up the head or heating the nozzle failed.': 'The printer could not get the head ready: homing, picking up the head or heating the nozzle failed.'

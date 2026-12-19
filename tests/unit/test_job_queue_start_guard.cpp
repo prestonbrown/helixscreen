@@ -47,12 +47,15 @@
 #include "job_queue_start.h"
 #include "job_queue_state.h"
 #include "moonraker_api.h"
+#include "moonraker_api_mock.h"
+#include "moonraker_client_mock.h"
 #include "panel_widget_manager.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "queued_job_options.h"
 #include "queued_job_start.h"
 #include "src/ui/panel_widgets/job_queue_widget.h"
+#include "standing_print_options.h"
 #include "test_helpers/pre_print_option_sets.h"
 #include "test_helpers/printer_state_test_access.h"
 
@@ -782,4 +785,35 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK_FALSE(shown("btn_toggle_queue"));
     CHECK(shown("btn_start_queue"));
     lv_obj_delete(modal);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "starting a paused queue is this screen's start; a refused start is not",
+                 "[job_queue][external_nozzle]") {
+    JobQueueState jqs{nullptr, nullptr};
+    helix::ScopedJobQueueSubjects subject_guard;
+    helix::ScopedJobQueueState scoped_state(&jqs);
+    jqs.init_subjects();
+    JobQueueStatus status;
+    status.queue_state = "paused";
+    JobQueueStateTestAccess::deliver_status(jqs, status);
+    REQUIRE(jqs.run_state() == helix::QueueRunState::Paused);
+
+    MoonrakerClientMock client;
+    MoonrakerAPIMock api(client, get_printer_state());
+    client.connect("ws://mock/websocket", []() {}, []() {});
+    set_moonraker_api(&api);
+    JobQueueModal modal;
+
+    helix::screen_start_ledger().withdraw_any();
+    JobQueueModalTestAccess::toggle_queue(modal);
+    helix::ui::UpdateQueue::instance().drain();
+    // Moonraker starts the next file itself; history adds it with no start call here.
+    CHECK(helix::screen_start_ledger().claim("queued.gcode"));
+
+    client.fail_next("server.job_queue.start", MoonrakerError::unknown("queue refused"));
+    JobQueueModalTestAccess::toggle_queue(modal);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK_FALSE(helix::screen_start_ledger().claim("other.gcode"));
+    set_moonraker_api(nullptr);
 }

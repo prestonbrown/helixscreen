@@ -976,6 +976,11 @@ std::string config_edit_target_file(const std::map<std::string, SectionLocation>
     return location.file_path;
 }
 
+bool save_config_defines(const std::string& root_content, const std::string& section,
+                         const std::string& key) {
+    return autosave_structure(root_content).find_key(section, key).has_value();
+}
+
 // Routing between the plugin and the file API
 
 ConfigEditRoute config_edit_route(PluginFeatureState state) {
@@ -1566,9 +1571,14 @@ void KlipperConfigEditor::restart_and_monitor(IMoonrakerAPI& api, RestartRecover
                                               std::vector<ExpectedSetting> expected,
                                               RestartKind restart) {
     if (restart == RestartKind::None) {
-        // The edit is the whole job; the backup stays where it was written.
-        if (on_success)
+        // The edit is the whole job. Its backup goes now: no restart follows to judge the
+        // edit, and a backup left behind is what a later failed edit would restore over
+        // newer content.
+        if (recovery.cleanup) {
+            recovery.cleanup(api, std::move(on_success));
+        } else if (on_success) {
             on_success();
+        }
         return;
     }
     // The write callbacks run on a worker thread; PrinterState and lv_tr belong to
