@@ -5,19 +5,21 @@ or, for a 1.1 fix, off `release/1.1`.
 
 | Branch | Purpose | `RELEASE_CHANNEL` | A tag here publishes to |
 |--------|---------|-------------------|-------------------------|
-| `main` | The trunk. All development lands here. Versions `1.2.0-alpha.N`. | `dev` | dev |
+| `main` | The trunk. All development lands here. Versions `1.2.0-beta.N`. | `beta` | beta and dev |
 | `release/1.1` | The 1.1 line: `1.1.0` and its fixes. | `stable` | stable |
 | `release/1.0` | The 1.0 maintenance line. | `stable` | stable |
 
-**The trunk publishes alphas to dev; a release branch holds beta.** `main` tags
-`X.Y.0-alpha.N`, which publish to the dev channel only. Betas and release
-candidates come from that minor's release branch, whose `beta` channel publishes
-to dev as well. Semver puts `1.2.0-alpha.N` below `1.2.0-beta.1`, so a dev install
-moves forward from the last alpha to the first beta, and `release.yml`'s downgrade
-guard never refuses either line.
+**The trunk carries the next minor through alpha, beta and rc.** Its
+`RELEASE_CHANNEL` names the stage: `dev` while it tags `X.Y.0-alpha.N`, then `beta`
+for `X.Y.0-beta.N` and `X.Y.0-rc.N`, which publish to beta and to dev. Beta has no
+feature freeze; the freeze starts at the first rc. The minor's release branch is cut
+from the trunk at the `X.Y.0` stable release, and in the same change the trunk goes
+back to `dev` with the next minor's first alpha. Semver puts `1.2.0-alpha.N` below
+`1.2.0-beta.1`, and both below `1.2.0`, so each move is a forward one and
+`release.yml`'s downgrade guard never refuses it.
 
 **There is no development branch.** Work goes to `main` through a feature branch
-and a merge, and `main` is what ships to the dev channel.
+and a merge, and `main` is what ships to the prerelease channels.
 
 ## Which way fixes flow
 

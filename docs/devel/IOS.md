@@ -148,7 +148,7 @@ Once configured:
   the IPA (SDK floor, required Info.plist keys, signature) without uploading anything.
 - **Publish.** `publish-ios` uploads that IPA to TestFlight with `xcrun altool`. It runs only
   after the GitHub release is published, because App Store Connect never accepts a build number
-  twice. Stable and beta releases upload; the trunk's dev alphas do not. A beta's build number
+  twice. Stable and beta releases upload; dev-channel alphas do not. A beta's build number
   sorts below the stable release it leads to, so a beta upload never blocks that release's.
   Which TestFlight build goes to App Store review is chosen in App Store Connect.
 
