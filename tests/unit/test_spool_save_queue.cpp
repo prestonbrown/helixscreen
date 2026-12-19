@@ -12,6 +12,7 @@
 #include "ams_error.h"
 #include "ams_state.h"
 #include "app_globals.h"
+#include "display_numbering.h"
 #include "external_spool_slot.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
@@ -68,6 +69,7 @@ struct QueueFixture : LVGLTestFixture {
     RefusableLanes* lanes = nullptr;
     helix::test::ToastLog toasts;
     std::vector<SpoolSaveReport> reports;
+    const bool numbered_from_zero = lane_numbering_from_zero();
 
     QueueFixture() : api(client, get_printer_state()) {
         auto& ams = AmsState::instance();
@@ -81,6 +83,7 @@ struct QueueFixture : LVGLTestFixture {
         lanes = owned.get();
         ams.set_backend(std::move(owned));
         ams.set_moonraker_api(&api);
+        set_lane_numbering_from_zero(false);
         get_printer_state().capabilities_state().set_spoolman_available(true);
         client.spoolman_mock().get_mock_spools().clear();
         for (const int id : {7, 9}) {
@@ -98,6 +101,7 @@ struct QueueFixture : LVGLTestFixture {
         toasts.shown.clear();
     }
     ~QueueFixture() override {
+        set_lane_numbering_from_zero(numbered_from_zero);
         SpoolSaveQueue::instance().abandon_all();
         {
             const helix::test::ToastLog swallowed;
