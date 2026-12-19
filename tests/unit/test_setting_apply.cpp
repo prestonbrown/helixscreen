@@ -51,6 +51,9 @@ class SettingMockClient : public helix::testing::MockClientSubclass {
     /// configfile.save_config_pending_items: the values a calibration staged. Null answers none.
     json pending_reply;
     bool fail_pending_query = false;
+    /// What printer.info answers (state, message) while it returns a non-empty state; an
+    /// empty state leaves the answer to the mock.
+    std::function<std::pair<std::string, std::string>()> info_override;
     /// Runs when the live command arrives.
     std::function<void()> on_gcode;
     /// Runs on every request, with its method, before it is answered.
@@ -100,6 +103,14 @@ class SettingMockClient : public helix::testing::MockClientSubclass {
         }
         if (on_call)
             on_call(method);
+        if (method == "printer.info" && info_override) {
+            const auto [state, message] = info_override();
+            if (!state.empty()) {
+                if (success_cb)
+                    success_cb({{"result", {{"state", state}, {"state_message", message}}}});
+                return 0;
+            }
+        }
         if (method == "printer.gcode.script") {
             if (on_gcode)
                 on_gcode();
@@ -776,4 +787,200 @@ TEST_CASE_METHOD(LVGLTestFixture, "a failed edit puts back and forgets only the 
                     "config/.helix_backups/printer.cfg.helix_backup") != deleted.end());
     CHECK(std::find(deleted.begin(), deleted.end(),
                     "config/.helix_backups/other.cfg.helix_backup") == deleted.end());
+}
+
+namespace {
+
+SettingChange restart_change() {
+    return rules::restart_only("extruder",
+                               {{ConfigEdit::Type::ADD_KEY, "pressure_advance", "0.0375"}});
+}
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "a print that starts while the restart is judged gets no second restart",
+                 "[settings_apply][refusal][restart]") {
+    auto& ps = get_printer_state();
+    PrinterStateTestAccess::reset(ps);
+    ps.init_subjects(false);
+    Bench bench;
+    // Klipper is READY on the old value; a print starts from another client at that moment.
+    bench.client.settings_reply = {{"extruder", {{"pressure_advance", 0.04}}}};
+    bool started = false;
+    bench.client.on_call = [&started, &ps](const std::string& method) {
+        if (method == "printer.restart" && !started) {
+            started = true;
+            helix::ui::queue_update("test::print_starts", [&ps]() {
+                helix::test::set_wire_state(ps, PrintJobState::PRINTING);
+            });
+        }
+    };
+    SettingApplier applier;
+    applier.set_restart_timeout_ms(3000);
+    applier.editor().set_restart_poll_interval(std::chrono::milliseconds(1));
+    REQUIRE(applier.apply(bench.api, restart_change(), bench.recorder()));
+    REQUIRE(wait_for_result(*this, bench));
+
+    CHECK(started);
+    CHECK(bench.seen.results[0].outcome == Outcome::Failed);
+    // The file is put back; the print is not restarted over.
+    CHECK(bench.client.copied_over("config/printer.cfg"));
+    CHECK(bench.client.count("printer.restart") == 1);
+    CHECK(bench.seen.results[0].error.find("not restarted") != std::string::npos);
+    PrinterStateTestAccess::reset(ps);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "a READY Klipper that holds the wrong value fails at once, not at the timeout",
+                 "[settings_apply][restart]") {
+    Bench bench;
+    bench.client.settings_reply = {{"extruder", {{"pressure_advance", 0.04}}}};
+    SettingApplier applier;
+    applier.set_restart_timeout_ms(12000);
+    applier.editor().set_restart_poll_interval(std::chrono::milliseconds(1));
+    const auto start = std::chrono::steady_clock::now();
+    REQUIRE(applier.apply(bench.api, restart_change(), bench.recorder()));
+    REQUIRE(wait_for_result(*this, bench));
+
+    CHECK(bench.seen.results[0].outcome == Outcome::Failed);
+    CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds(6));
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "a RESTART that is refused leaves the edit saved, not failed",
+                 "[settings_apply][restart]") {
+    Bench bench;
+    bench.client.fail_next("printer.restart");
+    SettingApplier applier;
+    applier.set_restart_timeout_ms(600);
+    applier.editor().set_restart_poll_interval(std::chrono::milliseconds(1));
+    REQUIRE(applier.apply(bench.api, restart_change(), bench.recorder()));
+    REQUIRE(wait_for_result(*this, bench));
+
+    CHECK(bench.seen.results[0].outcome == Outcome::SavedForNextRestart);
+    CHECK(bench.seen.results[0].route == Route::Restart);
+    CHECK(bench.config_now().find("pressure_advance: 0.0375") != std::string::npos);
+    CHECK_FALSE(bench.client.copied_over("config/printer.cfg"));
+    const auto deleted = bench.api.files_mock().deleted_files();
+    CHECK(std::find(deleted.begin(), deleted.end(),
+                    "config/.helix_backups/printer.cfg.helix_backup") != deleted.end());
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "an MCU fault is undone with FIRMWARE_RESTART until Klippy is READY",
+                 "[settings_apply][restart]") {
+    Bench bench;
+    bench.client.settings_reply = {{"extruder", {{"pressure_advance", 0.04}}}};
+    // The new config loads, the MCU does not connect, and a plain RESTART never clears it.
+    bench.client.info_override = [&bench]() -> std::pair<std::string, std::string> {
+        if (bench.client.count("printer.firmware_restart") == 0 &&
+            bench.client.count("printer.restart") >= 1) {
+            return {"error", "MCU 'mcu' error during connect"};
+        }
+        return {};
+    };
+    SettingApplier applier;
+    applier.set_restart_timeout_ms(600);
+    applier.editor().set_restart_poll_interval(std::chrono::milliseconds(1));
+    REQUIRE(applier.apply(bench.api, restart_change(), bench.recorder()));
+    REQUIRE(wait_for_result(*this, bench));
+
+    CHECK(bench.seen.results[0].outcome == Outcome::Failed);
+    INFO("error: " << bench.seen.results[0].error);
+    CHECK(bench.client.count("printer.firmware_restart") == 1);
+    CHECK(bench.seen.results[0].error.find("Original config restored.") != std::string::npos);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "an undo that does not bring Klippy back is not reported as done",
+                 "[settings_apply][restart]") {
+    Bench bench;
+    bench.client.settings_reply = {{"extruder", {{"pressure_advance", 0.04}}}};
+    bench.client.info_override = [&bench]() -> std::pair<std::string, std::string> {
+        if (bench.client.count("printer.restart") >= 2) {
+            return {"startup", ""}; // the undo's restart never gets Klippy back
+        }
+        return {};
+    };
+    SettingApplier applier;
+    applier.set_restart_timeout_ms(300);
+    applier.editor().set_restart_poll_interval(std::chrono::milliseconds(1));
+    REQUIRE(applier.apply(bench.api, restart_change(), bench.recorder()));
+    REQUIRE(wait_for_result(*this, bench));
+
+    CHECK(bench.seen.results[0].outcome == Outcome::Failed);
+    CHECK(bench.seen.results[0].error.find("did not come back ready") != std::string::npos);
+    CHECK(bench.seen.results[0].error.find("Original config restored.") == std::string::npos);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "a print that starts between the write and the restart is never restarted over",
+                 "[settings_apply][refusal][restart]") {
+    auto& ps = get_printer_state();
+    PrinterStateTestAccess::reset(ps);
+    ps.init_subjects(false);
+    Bench bench;
+    bool started = false;
+    bench.client.on_call = [&started, &ps](const std::string& method) {
+        if (method == "server.files.copy" && !started) {
+            started = true;
+            helix::ui::queue_update("test::print_starts", [&ps]() {
+                helix::test::set_wire_state(ps, PrintJobState::PRINTING);
+            });
+        }
+    };
+    SettingApplier applier;
+    REQUIRE(applier.apply(bench.api, restart_change(), bench.recorder()));
+    REQUIRE(wait_for_result(*this, bench));
+
+    CHECK(started);
+    CHECK(bench.seen.results[0].outcome == Outcome::Failed);
+    CHECK(bench.client.count("printer.restart") == 0);
+    PrinterStateTestAccess::reset(ps);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "Klippy going down during the save stops the live command",
+                 "[settings_apply][refusal]") {
+    Bench bench;
+    bench.client.on_call = [](const std::string& method) {
+        if (method == "server.files.copy") {
+            helix::ui::queue_update("test::klippy_down", []() {
+                get_printer_state().set_klippy_state_sync(KlippyState::SHUTDOWN);
+            });
+        }
+    };
+    SettingApplier applier;
+    REQUIRE(applier.apply(bench.api, pa_change(), bench.recorder()));
+    REQUIRE(wait_for_result(*this, bench));
+    get_printer_state().set_klippy_state_sync(KlippyState::READY);
+
+    CHECK(bench.seen.results[0].outcome == Outcome::SavedForNextRestart);
+    CHECK(bench.client.scripts().empty());
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "a printer switch that destroys the applier sends nothing",
+                 "[settings_apply][refusal][lifetime]") {
+    Bench bench;
+    auto applier = std::make_unique<SettingApplier>();
+    bench.client.on_call = [&bench, &applier](const std::string& method) {
+        if (method == "server.files.copy" && applier) {
+            // The switch tears the panel, and its applier, down before the new API is set.
+            helix::ui::queue_update("test::switch", [&bench, &applier]() {
+                applier.reset();
+                set_moonraker_api(&bench.api);
+            });
+        }
+    };
+    REQUIRE(applier->apply(bench.api, pa_change(), bench.recorder()));
+    wait_until(
+        [&applier]() {
+            helix::ui::UpdateQueue::instance().drain();
+            return !applier;
+        },
+        5000);
+    wait_until([]() { return false; }, 300);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    set_moonraker_api(nullptr);
+
+    CHECK(bench.seen.results.empty());
+    CHECK(bench.client.scripts().empty());
 }

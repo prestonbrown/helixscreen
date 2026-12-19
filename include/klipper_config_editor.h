@@ -154,6 +154,16 @@ struct RestartWatch {
     bool saw_restart = false;
 };
 
+/// What the error says when the edit is on disk but the RESTART that should load it did not
+/// go out and Klipper never restarted. The next restart loads the change.
+inline constexpr const char* kSavedWithoutRestartError =
+    "Saved, but Klipper was not restarted; the next restart loads it.";
+
+/// Whether Klippy is in a state only FIRMWARE_RESTART clears: shut down, or an MCU that never
+/// connected or lost the protocol (its error message names it).
+[[nodiscard]] bool klippy_needs_firmware_restart(std::optional<KlippyState> state,
+                                                 const std::string& message);
+
 /// The watch a monitor with @p restart_timeout_ms starts from.
 RestartWatch restart_watch_for(int restart_timeout_ms);
 
@@ -400,13 +410,17 @@ class KlipperConfigEditor {
 
     ConfigEditRoute route() const;
 
-    /// Undo an edit whose restart failed: restore through @p recovery, restart
-    /// again, and report @p problem with what the undo did. The restart is a RESTART,
-    /// or a FIRMWARE_RESTART when @p klippy_shut_down: only that clears `shutdown`.
-    /// Any thread.
-    static void revert_after_failed_restart(IMoonrakerAPI& api, const RestartRecovery& recovery,
-                                            ErrorCallback on_error, const std::string& problem,
-                                            bool klippy_shut_down);
+    /// Undo an edit whose restart failed, on the monitor thread: ask the main thread whether
+    /// a job holds the machine, restore through @p recovery, then restart again unless one does,
+    /// and report @p problem with what the undo did. The restart is a RESTART, or a
+    /// FIRMWARE_RESTART when @p firmware_restart (klippy_needs_firmware_restart()). The undo is
+    /// reported done only once Klippy is READY again; a fault a RESTART leaves latched gets one
+    /// FIRMWARE_RESTART more.
+    void revert_after_failed_restart(IMoonrakerAPI& api, const RestartRecovery& recovery,
+                                     ErrorCallback on_error, const std::string& problem,
+                                     bool firmware_restart, int restart_timeout_ms,
+                                     std::chrono::milliseconds poll_interval,
+                                     std::shared_ptr<std::atomic<bool>> cancel);
 
     /// Undo by copying the backup of each of @p files over it, then forgetting those
     /// backups; clean up by deleting them. Backups of any other edit are left alone.

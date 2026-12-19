@@ -214,8 +214,11 @@ void SettingApplier::run_restart(IMoonrakerAPI& api, std::shared_ptr<const Setti
     const auto token = lifetime_.token();
     auto on_error = [this, token, done](const std::string& error) {
         token.defer("SettingApplier::failed", [this, done, error]() {
-            spdlog::warn("[SettingApply] Not applied: {}", error);
-            finish(done, result_of(Outcome::Failed, Route::Restart, error));
+            // The edit is on disk and the restart never happened: the next one loads it.
+            const bool saved = error == system::kSavedWithoutRestartError;
+            spdlog::warn("[SettingApply] {}: {}", saved ? "Saved only" : "Not applied", error);
+            finish(done, result_of(saved ? Outcome::SavedForNextRestart : Outcome::Failed,
+                                   Route::Restart, error));
         });
     };
     editor_.safe_multi_edit(

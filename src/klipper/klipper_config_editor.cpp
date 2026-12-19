@@ -1369,37 +1369,138 @@ void announce_expected_restart(IMoonrakerAPI& api, const std::string& message = 
 
 } // namespace
 
-void KlipperConfigEditor::revert_after_failed_restart(IMoonrakerAPI& api,
-                                                      const RestartRecovery& recovery,
-                                                      ErrorCallback on_error,
-                                                      const std::string& problem,
-                                                      bool klippy_shut_down) {
-    const char* command = klippy_shut_down ? "FIRMWARE_RESTART" : "RESTART";
+namespace {
+
+/// Waits for @p future on a monitor thread, in short steps so a cancel is noticed.
+/// nullopt when the editor is going away or no answer came in @p limit.
+template <typename T>
+std::optional<T> wait_for_answer(std::future<T>& future, const std::atomic<bool>& cancel,
+                                 std::chrono::milliseconds limit) {
+    const auto deadline = std::chrono::steady_clock::now() + limit;
+    while (std::chrono::steady_clock::now() < deadline) {
+        if (cancel.load())
+            return std::nullopt;
+        if (future.wait_for(std::chrono::milliseconds(50)) == std::future_status::ready)
+            return future.get();
+    }
+    return std::nullopt;
+}
+
+} // namespace
+
+bool klippy_needs_firmware_restart(std::optional<KlippyState> state, const std::string& message) {
+    if (state == KlippyState::SHUTDOWN)
+        return true;
+    if (state != KlippyState::ERROR)
+        return false;
+    // An MCU that never connected ("MCU 'mcu' error during connect") or lost the protocol stays
+    // latched through a RESTART.
+    const std::string text = lowercase(message);
+    return text.find("error during connect") != std::string::npos ||
+           text.find("protocol error") != std::string::npos;
+}
+
+void KlipperConfigEditor::revert_after_failed_restart(
+    IMoonrakerAPI& api, const RestartRecovery& recovery, ErrorCallback on_error,
+    const std::string& problem, bool firmware_restart, int restart_timeout_ms,
+    std::chrono::milliseconds poll_interval, std::shared_ptr<std::atomic<bool>> cancel) {
+    const auto report = [&on_error](const std::string& text) {
+        if (on_error)
+            on_error(text);
+    };
+
+    // A job may have started while the restart was failing: the file goes back either way,
+    // the restart only when nothing holds the machine. The question belongs to the main thread.
+    auto asked = std::make_shared<std::promise<std::string>>();
+    auto asked_future = asked->get_future();
+    lifetime_token_.defer("KlipperConfigEditor::revert_check", [this, asked]() {
+        const char* reason = restart_refusal_source_ ? restart_refusal_source_() : nullptr;
+        asked->set_value(reason ? std::string(lv_tr(reason)) : std::string());
+    });
+    const auto refusal = wait_for_answer(asked_future, *cancel, std::chrono::seconds(10));
+    if (cancel->load())
+        return;
+
+    auto restored = std::make_shared<std::promise<std::string>>();
+    auto restored_future = restored->get_future();
     recovery.restore(
-        api,
-        [&api, on_error, problem, command, klippy_shut_down]() {
-            spdlog::info("[ConfigEditor] Backups restored, sending recovery {}", command);
-            announce_expected_restart(api, klippy_shut_down ? "" : kKlipperRestartingToast);
-            auto on_sent = [on_error, problem]() {
-                if (on_error)
-                    on_error(problem + ". Original config restored.");
-            };
-            auto on_send_error = [on_error, problem, command](const MoonrakerError& err) {
-                spdlog::error("[ConfigEditor] Recovery {} failed: {}", command, err.message);
-                if (on_error)
-                    on_error(problem + ". Backups restored but restart failed: " + err.message);
-            };
-            if (klippy_shut_down) {
-                api.restart_firmware(std::move(on_sent), std::move(on_send_error));
-            } else {
-                api.restart_klipper(std::move(on_sent), std::move(on_send_error));
+        api, [restored]() { restored->set_value({}); },
+        [restored](const std::string& err) { restored->set_value(err.empty() ? "unknown" : err); });
+    const auto restore_error = wait_for_answer(restored_future, *cancel, std::chrono::seconds(60));
+    if (cancel->load())
+        return;
+    if (!restore_error || !restore_error->empty()) {
+        const std::string why = restore_error ? *restore_error : "no answer";
+        spdlog::error("[ConfigEditor] Failed to restore backups: {}", why);
+        report(problem + ", AND backup restore failed: " + why);
+        return;
+    }
+    if (!refusal || !refusal->empty()) {
+        const std::string why = refusal ? *refusal : "the printer's state could not be read";
+        spdlog::warn("[ConfigEditor] Backups restored; recovery restart not sent: {}", why);
+        report(problem + ". Original config restored; Klipper was not restarted: " + why);
+        return;
+    }
+
+    // The undo is only done once Klipper is READY on the original config.
+    std::string last_state = "no answer";
+    for (int attempt = 0; attempt < 2; ++attempt) {
+        const char* command = firmware_restart ? "FIRMWARE_RESTART" : "RESTART";
+        spdlog::info("[ConfigEditor] Backups restored, sending recovery {}", command);
+        announce_expected_restart(api, firmware_restart ? "" : kKlipperRestartingToast);
+        auto sent = std::make_shared<std::promise<std::string>>();
+        auto sent_future = sent->get_future();
+        auto on_sent = [sent]() { sent->set_value({}); };
+        auto on_send_error = [sent](const MoonrakerError& err) {
+            sent->set_value(err.message.empty() ? "unknown" : err.message);
+        };
+        if (firmware_restart) {
+            api.restart_firmware(on_sent, on_send_error);
+        } else {
+            api.restart_klipper(on_sent, on_send_error);
+        }
+        const auto send_error = wait_for_answer(sent_future, *cancel, std::chrono::seconds(30));
+        if (cancel->load())
+            return;
+        if (!send_error || !send_error->empty()) {
+            const std::string why = send_error ? *send_error : "no answer";
+            spdlog::error("[ConfigEditor] Recovery {} failed: {}", command, why);
+            report(problem + ". Backups restored but restart failed: " + why);
+            return;
+        }
+
+        const auto start = std::chrono::steady_clock::now();
+        RestartWatch watch = restart_watch_for(restart_timeout_ms);
+        bool needs_firmware = false;
+        while (true) {
+            if (cancel->load())
+                return;
+            const PolledKlippy polled = poll_klippy(api);
+            if (cancel->load())
+                return;
+            const int elapsed = elapsed_ms_since(start);
+            last_state = polled.state_text;
+            needs_firmware = klippy_needs_firmware_restart(polled.state, polled.message);
+            const RestartVerdict verdict = judge_restart_poll(watch, polled.state, elapsed);
+            if (verdict == RestartVerdict::Ready) {
+                spdlog::info("[ConfigEditor] Klippy ready {}ms after the recovery {}", elapsed,
+                             command);
+                report(problem + ". Original config restored.");
+                return;
             }
-        },
-        [on_error, problem](const std::string& restore_err) {
-            spdlog::error("[ConfigEditor] Failed to restore backups: {}", restore_err);
-            if (on_error)
-                on_error(problem + ", AND backup restore failed: " + restore_err);
-        });
+            if (verdict == RestartVerdict::Failed)
+                break;
+            std::this_thread::sleep_for(poll_interval);
+        }
+        // An MCU fault a plain RESTART does not clear: one FIRMWARE_RESTART more.
+        if (!needs_firmware || firmware_restart)
+            break;
+        firmware_restart = true;
+    }
+    spdlog::error("[ConfigEditor] Klipper did not come back after the recovery restart ({})",
+                  last_state);
+    report(problem + ". Original config restored, but Klipper did not come back ready (state '" +
+           last_state + "'); restart it from the printer.");
 }
 
 // Safe edits: write, RESTART, revert if Klipper does not come back
@@ -1757,20 +1858,22 @@ void KlipperConfigEditor::send_restart_and_monitor(IMoonrakerAPI& api, RestartRe
     announce_expected_restart(api, restart_announcement_.empty() ? kKlipperRestartingToast
                                                                  : restart_announcement_);
     const char* command = restart_command_name(restart);
-    auto on_sent = [this, &api, recovery, on_success, on_error, restart_timeout_ms, expected,
-                    command, poll_interval = restart_poll_interval_]() {
+    // The write is on disk whatever happens to the send, so the watch starts either way:
+    // a lost reply may still have restarted Klipper, and a refused one has not.
+    auto watch_restart = [this, &api, recovery, on_success, on_error, restart_timeout_ms, expected,
+                          command, poll_interval = restart_poll_interval_](bool unconfirmed) {
         // HttpExecutor::fast(), never a raw std::thread: a spawn failure is
         // std::terminate on AD5M (#724, #837). The future goes to
         // track_restart_monitor() so ~KlipperConfigEditor() can wait this
         // loop out: it holds `this` and `api` by reference and outlives neither.
         track_restart_monitor(helix::http::HttpExecutor::fast().submit(
-            [&api, recovery, on_success, on_error, restart_timeout_ms, expected, command,
-             poll_interval, cancel = monitor_cancel_]() {
+            [this, &api, recovery, on_success, on_error, restart_timeout_ms, expected, command,
+             poll_interval, unconfirmed, cancel = monitor_cancel_]() {
                 const auto start = std::chrono::steady_clock::now();
                 RestartWatch watch = restart_watch_for(restart_timeout_ms);
                 std::string problem;
                 std::string last_state = "no answer";
-                bool saw_shutdown = false;
+                bool needs_firmware = false;
 
                 while (true) {
                     if (cancel->load()) {
@@ -1783,18 +1886,21 @@ void KlipperConfigEditor::send_restart_and_monitor(IMoonrakerAPI& api, RestartRe
                         return;
                     const int elapsed = elapsed_ms_since(start);
                     last_state = polled.state_text;
-                    saw_shutdown = saw_shutdown || polled.state == KlippyState::SHUTDOWN;
+                    needs_firmware = needs_firmware ||
+                                     klippy_needs_firmware_restart(polled.state, polled.message);
                     RestartVerdict verdict = judge_restart_poll(watch, polled.state, elapsed);
                     if (polled.state == KlippyState::ERROR && !polled.message.empty())
                         problem = "Klipper reported: " + polled.message;
 
                     if (verdict == RestartVerdict::Ready) {
-                        if (expected.empty()) {
+                        const bool never_restarted = unconfirmed && !watch.saw_restart;
+                        if (expected.empty() && !never_restarted) {
                             spdlog::info("[ConfigEditor] Klippy ready {}ms after {}", elapsed,
                                          command);
                             break;
                         }
-                        const auto settings = query_config_settings(api);
+                        const auto settings =
+                            expected.empty() ? std::nullopt : query_config_settings(api);
                         std::string mismatch;
                         if (settings && settings_hold(*settings, expected, &mismatch)) {
                             spdlog::info("[ConfigEditor] Klippy ready {}ms after {} with the "
@@ -1802,14 +1908,29 @@ void KlipperConfigEditor::send_restart_and_monitor(IMoonrakerAPI& api, RestartRe
                                          elapsed, command);
                             break;
                         }
+                        if (never_restarted) {
+                            // The send failed and Klipper never went down: the edit is on disk
+                            // and loads at the next restart.
+                            spdlog::warn("[ConfigEditor] {} was not confirmed and Klipper did "
+                                         "not restart; the edit waits for the next restart",
+                                         command);
+                            recovery.cleanup(api, [on_error]() {
+                                if (on_error)
+                                    on_error(kSavedWithoutRestartError);
+                            });
+                            return;
+                        }
                         problem = settings ? "Klipper restarted, but " + mismatch +
                                                  ". A SAVE_CONFIG value in printer.cfg may "
                                                  "override it."
                                            : "Klipper restarted, but its settings could "
                                              "not be read";
                         spdlog::debug("[ConfigEditor] {} ({}ms)", problem, elapsed);
-                        verdict = elapsed >= watch.timeout_ms ? RestartVerdict::Failed
-                                                              : RestartVerdict::Waiting;
+                        // Klipper is READY and reads the wrong value: waiting changes nothing.
+                        // Only an unreadable answer is worth another look.
+                        verdict = (settings || elapsed >= watch.timeout_ms)
+                                      ? RestartVerdict::Failed
+                                      : RestartVerdict::Waiting;
                     }
 
                     if (verdict == RestartVerdict::Failed) {
@@ -1820,7 +1941,9 @@ void KlipperConfigEditor::send_restart_and_monitor(IMoonrakerAPI& api, RestartRe
                         spdlog::error("[ConfigEditor] Config edit failed after {} ({}ms): {}; "
                                       "reverting",
                                       command, elapsed, problem);
-                        revert_after_failed_restart(api, recovery, on_error, problem, saw_shutdown);
+                        revert_after_failed_restart(api, recovery, on_error, problem,
+                                                    needs_firmware, restart_timeout_ms,
+                                                    poll_interval, cancel);
                         return;
                     }
                     std::this_thread::sleep_for(poll_interval);
@@ -1833,12 +1956,11 @@ void KlipperConfigEditor::send_restart_and_monitor(IMoonrakerAPI& api, RestartRe
                 });
             }));
     };
-    auto on_send_error = [on_error, command](const MoonrakerError& err) {
+    auto on_send_error = [watch_restart, command](const MoonrakerError& err) {
         spdlog::error("[ConfigEditor] {} failed: {}", command, err.message);
-        if (on_error)
-            on_error(std::string("Failed to send ") + command + ": " + err.message);
+        watch_restart(true);
     };
-    api.restart_klipper(std::move(on_sent), std::move(on_send_error));
+    api.restart_klipper([watch_restart]() { watch_restart(false); }, std::move(on_send_error));
 }
 
 void KlipperConfigEditor::safe_edit_value(IMoonrakerAPI& api, const std::string& section,
