@@ -314,6 +314,34 @@ TEST_CASE_METHOD(PickerFixture, "ColorPickerView: a long press removes chips unt
     CHECK(view.color() == seed[1]);
 }
 
+TEST_CASE_METHOD(PickerFixture,
+                 "ColorPickerView: lane colors lead the strip, once each, and are not removable",
+                 "[color_picker]") {
+    const auto seed = ColorRecents::seed(ColorRecents::Kind::Filament);
+    REQUIRE(seed.size() > 2);
+    ColorPickerConfig cfg;
+    // The second lane repeats the first, and the third is also a recent.
+    cfg.lead_colors = [&] { return std::vector<uint32_t>{0xAA0001, 0xAA0001, seed[1]}; };
+    attach(0x123456, cfg);
+    const auto& strip = view.strip_colors();
+    REQUIRE(strip.size() > 3);
+    CHECK(strip[0] == 0xAA0001);
+    CHECK(strip[1] == seed[1]);
+    CHECK(strip[2] == seed[0]);
+    CHECK(std::count(strip.begin(), strip.end(), seed[1]) == 1);
+
+    view.hold_chip(0); // a lane color: no edit mode
+    CHECK_FALSE(view.strip_editing());
+    view.hold_chip(2); // a recent: edit mode, and removing it leaves the lanes
+    CHECK(view.strip_editing());
+    view.pick_chip(1);
+    CHECK(ColorRecents::list(ColorRecents::Kind::Filament) == seed);
+    view.pick_chip(2);
+    const auto now = ColorRecents::list(ColorRecents::Kind::Filament);
+    CHECK(std::count(now.begin(), now.end(), seed[0]) == 0);
+    CHECK(std::count(now.begin(), now.end(), seed[1]) == 1);
+}
+
 TEST_CASE_METHOD(PickerFixture, "ColorPickerView: a custom strip is fixed and de-duplicated",
                  "[color_picker]") {
     ColorPickerConfig cfg;

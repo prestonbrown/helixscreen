@@ -3356,6 +3356,20 @@ void AmsEditOverlay::open_color_page() {
     helix::ui::ColorPickerConfig cfg;
     cfg.palette = helix::ColorPalette::Filament;
     cfg.strip = helix::ui::ColorStrip::FilamentRecents;
+    // The printer's lane colors lead the strip, in lane order.
+    cfg.lead_colors = [] {
+        std::vector<uint32_t> lanes;
+        if (const AmsBackend* backend = AmsState::instance().get_backend()) {
+            const int count = backend->get_system_info().total_slots;
+            for (int i = 0; i < count; ++i) {
+                const SlotInfo lane = backend->get_slot_info(i);
+                if (lane.status != SlotStatus::EMPTY && lane.color_rgb != 0) {
+                    lanes.push_back(lane.color_rgb);
+                }
+            }
+        }
+        return lanes;
+    };
     const std::vector<uint32_t> colors = draft_colors();
     const uint32_t editing = colors[static_cast<size_t>(
         std::clamp(selected_seg_, 0, (multi_color_editable() ? shown_colors() : 1) - 1))];
