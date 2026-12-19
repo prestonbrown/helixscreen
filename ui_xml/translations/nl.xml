@@ -3607,6 +3607,8 @@
   <translation tag="Not measured" nl="Niet gemeten"/>
   <translation tag="Not now" nl="Niet nu"/>
   <translation tag="Not run" nl="Niet uitgevoerd"/>
+  <translation tag="Not saved: a different spool is here now." nl="Niet opgeslagen: er zit hier nu een andere spoel."/>
+  <translation tag="Not saved: the printer changed." nl="Niet opgeslagen: de printer is gewijzigd."/>
   <translation tag="Not saved: {}. Try again." nl="Niet opgeslagen: {}. Probeer opnieuw."/>
   <translation tag="Not set" nl="Niet ingesteld"/>
   <translation tag="Not set (limited)" nl="Niet ingesteld (beperkt)"/>
@@ -4733,6 +4735,7 @@
   <translation tag="Saved {} mm" nl="{} mm opgeslagen"/>
   <translation tag="Saved {} mm for {}" nl="{} mm opgeslagen voor {}"/>
   <translation tag="Saved {} mm, {} mm after Save" nl="{} mm opgeslagen, {} mm na Opslaan"/>
+  <translation tag="Saved, but Spoolman is offline, so price, location, lot and notes weren&apos;t." nl="Opgeslagen, maar Spoolman is offline, dus prijs, locatie, lot en notities niet."/>
   <translation tag="Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved." nl="Opgeslagen. Spoolman is offline, dus prijs, locatie, lot en notities blijven hier onopgeslagen."/>
   <translation tag="Saved. The Calibration screen shows the new results." nl="Opgeslagen. Het kalibratiescherm toont de nieuwe resultaten."/>
   <translation tag="Saves a camera photo after layer 2 and when each print ends, shown in print history." nl="Slaat na laag 2 en aan het eind van elke print een camerafoto op, te zien in de printgeschiedenis."/>
@@ -5823,6 +5826,7 @@
   <translation tag="The slot asked to eject still has its filament loaded in the toolhead." nl="Het slot dat moet worden uitgeworpen heeft zijn filament nog geladen in de printkop."/>
   <translation tag="The slot chosen for this tool change has no filament at its inlet." nl="Het slot dat voor deze toolwissel is gekozen heeft geen filament bij de inlaat."/>
   <translation tag="The speed of one fan you choose" nl="Het toerental van één gekozen ventilator"/>
+  <translation tag="The spool&apos;s record was saved, but a different spool is here now." nl="De gegevens van de spoel zijn opgeslagen, maar er zit hier nu een andere spoel."/>
   <translation tag="The step didn&apos;t finish" nl="De stap is niet voltooid"/>
   <translation tag="The subnet mask is not valid. Use a form such as 255.255.255.0 or 24." nl="Het subnetmasker is ongeldig. Gebruik een vorm als 255.255.255.0 of 24."/>
   <translation tag="The temperature was changed elsewhere." nl="De temperatuur is elders gewijzigd."/>

@@ -3607,6 +3607,8 @@
   <translation tag="Not measured" ja="未測定"/>
   <translation tag="Not now" ja="後で"/>
   <translation tag="Not run" ja="未実行"/>
+  <translation tag="Not saved: a different spool is here now." ja="保存されていません: 現在は別のスプールが入っています。"/>
+  <translation tag="Not saved: the printer changed." ja="保存されていません: プリンターが切り替わりました。"/>
   <translation tag="Not saved: {}. Try again." ja="保存されていません: {}。もう一度お試しください。"/>
   <translation tag="Not set" ja="未設定"/>
   <translation tag="Not set (limited)" ja="未設定（制限あり）"/>
@@ -4733,6 +4735,7 @@
   <translation tag="Saved {} mm" ja="保存値 {} mm"/>
   <translation tag="Saved {} mm for {}" ja="{} mm を {} に保存しました"/>
   <translation tag="Saved {} mm, {} mm after Save" ja="保存値 {} mm、保存後 {} mm"/>
+  <translation tag="Saved, but Spoolman is offline, so price, location, lot and notes weren&apos;t." ja="保存しましたが、Spoolmanがオフラインのため、価格、場所、ロット、メモは保存されていません。"/>
   <translation tag="Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved." ja="保存しました。Spoolmanがオフラインのため、価格、場所、ロット、メモは未保存のままここに残ります。"/>
   <translation tag="Saved. The Calibration screen shows the new results." ja="保存しました。キャリブレーション画面に新しい結果が表示されます。"/>
   <translation tag="Saves a camera photo after layer 2 and when each print ends, shown in print history." ja="レイヤー2の後と各印刷の終了時にカメラの写真を保存し、印刷履歴に表示します。"/>
@@ -5823,6 +5826,7 @@
   <translation tag="The slot asked to eject still has its filament loaded in the toolhead." ja="取り出しを要求されたスロットのフィラメントが、まだツールヘッドに装填されています。"/>
   <translation tag="The slot chosen for this tool change has no filament at its inlet." ja="このツール交換で選ばれたスロットの入口にフィラメントがありません。"/>
   <translation tag="The speed of one fan you choose" ja="選んだファン1つの速度"/>
+  <translation tag="The spool&apos;s record was saved, but a different spool is here now." ja="スプールの記録は保存されましたが、現在は別のスプールが入っています。"/>
   <translation tag="The step didn&apos;t finish" ja="ステップは完了しませんでした"/>
   <translation tag="The subnet mask is not valid. Use a form such as 255.255.255.0 or 24." ja="サブネットマスクが無効です。255.255.255.0 や 24 のような形式で入力してください。"/>
   <translation tag="The temperature was changed elsewhere." ja="温度が別の場所で変更されました。"/>

@@ -3740,6 +3740,8 @@ translations:
   Not sure: わからない
   Not turned: '未回転'
   Not run: '未実行'
+  'Not saved: a different spool is here now.': '保存されていません: 現在は別のスプールが入っています。'
+  'Not saved: the printer changed.': '保存されていません: プリンターが切り替わりました。'
   'Not saved: {}. Try again.': "保存されていません: {}。もう一度お試しください。"
   Not set: 未設定
   'Not undone: the lane changed since that save.': '元に戻せません: 保存後にレーンが変更されました。'
@@ -4884,6 +4886,7 @@ translations:
   Saved to the printer config. It survives a restart.: "プリンターの設定に保存しました。再起動後も保持されます。"
   Saved to {}. It applies whenever this filament becomes active.: '{}に保存しました。このフィラメントが使用中になるたびに適用されます。'
   Saved values, and whether to ask before running: '保存した値と、実行前に確認するかどうか'
+  Saved, but Spoolman is offline, so price, location, lot and notes weren't.: '保存しましたが、Spoolmanがオフラインのため、価格、場所、ロット、メモは保存されていません。'
   Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved.: '保存しました。Spoolmanがオフラインのため、価格、場所、ロット、メモは未保存のままここに残ります。'
   Saved. The Calibration screen shows the new results.: '保存しました。キャリブレーション画面に新しい結果が表示されます。'
   Saves a camera photo after layer 2 and when each print ends, shown in print history.: 'レイヤー2の後と各印刷の終了時にカメラの写真を保存し、印刷履歴に表示します。'
@@ -6017,6 +6020,7 @@ translations:
   The slot asked to eject still has its filament loaded in the toolhead.: 取り出しを要求されたスロットのフィラメントが、まだツールヘッドに装填されています。
   The slot chosen for this tool change has no filament at its inlet.: このツール交換で選ばれたスロットの入口にフィラメントがありません。
   The speed of one fan you choose: 選んだファン1つの速度
+  The spool's record was saved, but a different spool is here now.: 'スプールの記録は保存されましたが、現在は別のスプールが入っています。'
   The step didn't finish: "ステップは完了しませんでした"
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: 'サブネットマスクが無効です。255.255.255.0 や 24 のような形式で入力してください。'
   The temperature was changed elsewhere.: "温度が別の場所で変更されました。"

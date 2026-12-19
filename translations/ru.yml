@@ -3740,6 +3740,8 @@ translations:
   Not sure: Не уверен
   Not turned: 'Не повёрнут'
   Not run: 'Не выполнено'
+  'Not saved: a different spool is here now.': 'Не сохранено: сейчас здесь другая катушка.'
+  'Not saved: the printer changed.': 'Не сохранено: принтер изменился.'
   'Not saved: {}. Try again.': "Не сохранено: {}. Попробуйте ещё раз."
   Not set: Не задана
   'Not undone: the lane changed since that save.': 'Не отменено: канал изменился после сохранения.'
@@ -4884,6 +4886,7 @@ translations:
   Saved to the printer config. It survives a restart.: "Сохранено в конфигурации принтера. Значение сохранится после перезапуска."
   Saved to {}. It applies whenever this filament becomes active.: Сохранено в {}. Применяется каждый раз, когда этот филамент становится активным.
   Saved values, and whether to ask before running: 'Сохранённые значения и запрос перед запуском'
+  Saved, but Spoolman is offline, so price, location, lot and notes weren't.: 'Сохранено, но Spoolman не в сети, поэтому цена, расположение, партия и заметки не сохранены.'
   Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved.: 'Сохранено. Spoolman не в сети, поэтому цена, расположение, партия и заметки остаются здесь несохранёнными.'
   Saved. The Calibration screen shows the new results.: 'Сохранено. На экране калибровки показаны новые результаты.'
   Saves a camera photo after layer 2 and when each print ends, shown in print history.: 'Сохраняет снимок камеры после 2-го слоя и в конце каждой печати; он показывается в истории печати.'
@@ -6017,6 +6020,7 @@ translations:
   The slot asked to eject still has its filament loaded in the toolhead.: В слоте, который нужно извлечь, филамент всё ещё загружен в печатающую головку.
   The slot chosen for this tool change has no filament at its inlet.: У слота, выбранного для этой смены инструмента, нет филамента на входе.
   The speed of one fan you choose: Скорость выбранного вентилятора
+  The spool's record was saved, but a different spool is here now.: 'Запись катушки сохранена, но сейчас здесь другая катушка.'
   The step didn't finish: "Шаг не завершён"
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: 'Недопустимая маска подсети. Используйте формат вроде 255.255.255.0 или 24.'
   The temperature was changed elsewhere.: "Температуру изменили в другом месте."

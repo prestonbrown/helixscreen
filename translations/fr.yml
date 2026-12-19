@@ -3755,6 +3755,8 @@ translations:
   Not sure: Je ne sais pas
   Not turned: 'Pas tourné'
   Not run: 'Non exécuté'
+  'Not saved: a different spool is here now.': 'Non enregistré : une autre bobine est ici maintenant.'
+  'Not saved: the printer changed.': 'Non enregistré : l''imprimante a changé.'
   'Not saved: {}. Try again.': "Non enregistré : {}. Réessayez."
   Not set: Non défini
   'Not undone: the lane changed since that save.': 'Non annulé : la voie a changé depuis cet enregistrement.'
@@ -4889,6 +4891,7 @@ translations:
   Saved to the printer config. It survives a restart.: "Enregistré dans la config de l'imprimante. Elle survit à un redémarrage."
   Saved to {}. It applies whenever this filament becomes active.: Enregistré sur {}. Appliqué chaque fois que ce filament devient actif.
   Saved values, and whether to ask before running: 'Valeurs enregistrées et demande de confirmation avant exécution ou non'
+  Saved, but Spoolman is offline, so price, location, lot and notes weren't.: 'Enregistré, mais Spoolman est hors ligne, donc pas le prix, l''emplacement, le lot ni les notes.'
   Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved.: 'Enregistré. Spoolman est hors ligne, donc le prix, l''emplacement, le lot et les notes restent ici sans être enregistrés.'
   Saved. The Calibration screen shows the new results.: 'Enregistré. L''écran Calibration affiche les nouveaux résultats.'
   Saves a camera photo after layer 2 and when each print ends, shown in print history.: 'Enregistre une photo de la caméra après la couche 2 et à la fin de chaque impression, visible dans l''historique d''impression.'
@@ -6020,6 +6023,7 @@ translations:
   The slot asked to eject still has its filament loaded in the toolhead.: Le slot à éjecter a encore son filament chargé dans la tête d'outil.
   The slot chosen for this tool change has no filament at its inlet.: Le slot choisi pour ce changement d'outil n'a pas de filament à son entrée.
   The speed of one fan you choose: La vitesse d'un ventilateur choisi
+  The spool's record was saved, but a different spool is here now.: 'La fiche de la bobine a été enregistrée, mais une autre bobine est ici maintenant.'
   The step didn't finish: "L'étape n'a pas abouti"
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: 'Le masque de sous-réseau n''est pas valide. Utilisez une forme comme 255.255.255.0 ou 24.'
   The temperature was changed elsewhere.: "La température a été modifiée ailleurs."

@@ -1789,9 +1789,8 @@ which has no camera). On the New Spool list the header also carries the search f
 A lane of a printer with more than one lane starts with the **lane strip**: a chip per
 lane (its number and a color dot), the edited one lit, scrolling sideways
 (`refresh_lane_strip()`, the `ams_edit_lane_*` subjects). A tap on a chip moves the editor
-to that lane in place (`switch_lane()`); a save still running for the lane left behind
-finishes from its capture, and a change still waiting behind it holds the strip until the
-save settles. A spool in no lane (the dryer, the external spool, Add) has no strip.
+to that lane in place (`switch_lane()`); saves running or waiting for the lane left behind
+finish in the queue (§ "Saving"). A spool in no lane (the dryer, the external spool, Add) has no strip.
 
 Under it, three fields in one row: **Filament** (brand and product, "Not set" for a lane
 nobody has described, never a generic PLA), **Color** (the swatch and its name; the
@@ -1827,14 +1826,37 @@ the load on Lane 2 finishes.", `save_wait_reason()`, else "Saving..."), or why i
 
 #### Saving
 
-Each confirmed change writes at once (`commit_live()`): a panel's Confirm, a keypad's Set
-or preset, the color page closing, Slot Settings closing. A save already running holds the
-next one back, which is resent against what the first settled (`rebase_edits()`), so two
-quick changes both land. A save the printer refuses keeps the panel that sent it open
-with the reason; Back on that panel drops its pick only (`drop_brand_panel_pick()`) and
-restores what the lane showed. A save that is only waiting reads as Saving on the summary.
-Failures after the write started show on the summary line. There is no Save button and no
-unsaved-changes prompt.
+Each confirmed change writes at once: a panel's Confirm, a keypad's Set or preset, the
+color page closing, Slot Settings closing. There is no Save button and no unsaved-changes
+prompt.
+
+`change_from_form()` fills one `SpoolChange` (`include/spool_change.h#SpoolChange`): the
+lane, external spool or target; what it held and which spool it was linked to as the user
+saw it; what the user wants; and the operation (`SpoolOp`: Edit, Unlink, Take, Untracked,
+CreateSpoolman, CreateRegistry, Clear). A link change is always named by its control, never
+read out of two ids. An edit that would put another filament on a tracked spool asks
+**Different filament?** first; the answer carries the change itself.
+
+`SpoolSaveQueue` (`include/spool_save_queue.h#SpoolSaveQueue`) then owns it. Each lane has
+one queue, which outlives the editor:
+
+1. The lane must still hold the spool the user saw. Checked again before every later write.
+2. The Details fields, then the spool's record in Spoolman or the registry, or a new spool.
+3. The lane that held a spool being taken is cleared.
+4. The lane is written through the opener's callback and its echo awaited. Fields the user
+   did not touch keep what the lane reads now (`lane_write()`).
+
+`settle()` is the one way out, and every change ends saved or with a message: in the editor
+that confirmed it (`show_outcome()`), else as a toast that names the lane. A failure drops
+the changes waiting behind it, each with its own message. A printer switch settles
+everything as not saved, said once the new printer's screen is up
+(`abandon_all()` / `show_abandoned()`).
+
+In the editor a failed edit keeps the user's values for another try; a failed link change,
+or any change whose spool is gone, shows the lane again. A spool that was created but did
+not reach its lane is linked by the next try, not created twice. Back on a panel drops its
+pick only (`drop_brand_panel_pick()`), and Back from the form **Other** opened for a missing
+material puts the old brand and material back.
 
 #### The Filament panel
 
@@ -2039,6 +2061,10 @@ difference between the backend and the slot the opener passed. The mock scenario
 `lane2_filled` / `lane2_empty` flip a lane to watch it
 ([MOCK_ENVIRONMENT_VARIABLES.md](MOCK_ENVIRONMENT_VARIABLES.md#lane-sensor-scenarios)).
 
+With nothing held, the form also shows what the lane holds now (`show_lane_if_clean()`), the
+external spool's included. A new weight alone updates only the weights; the Details fields
+are emptied and fetched again only when the linked spool is another one.
+
 #### Lane Settings
 
 The lane's own settings are not spool data, so they never enter `SlotInfo`, but they
@@ -2152,15 +2178,10 @@ as the edit states it.
 
 **Lifetime.** One fetch of the linked spool feeds identity and the Details fields; a
 cover (keypad, QR scanner) drops it with `lifetime_`, and `on_activate()` re-arms it. Save
-completions are owed to Spoolman and the slot, so they run on `object_lifetime_`. Every
-save runs from a `SaveCapture` (`capture_save()`): the slot it commits, its original and
-saved values and the callback it began with. A Spoolman save and a Details PATCH both
-finish from that capture through `commit_capture()`, so each commits even when the editor
-closed before Spoolman answered; only closing the editor checks that the session is still
-the one showing. Back, the weight keypad and the scanner stay shut while a save is in
-flight, so its completion never pops something pushed on top. While a save for a slot is
-still running, that slot's editor does not reopen ("Still saving this spool…"), so a newer
-session never edits the pre-save slot or races the late commit. A record landing after
+outcomes come from `SpoolSaveQueue`, and one reaches the form only while the session that
+confirmed the change is still showing. Back, the weight keypad and the scanner stay shut
+while a save runs, so its completion never pops something pushed on top. While a save for a
+slot is still running, that slot's editor does not reopen ("Still saving this spool…"). A record landing after
 Reset to tag leaves the reset alone. A save with Details edits whose record never loaded
 keeps them and says so; with Spoolman offline it commits the slot's own edits and keeps
 the Details edits in the editor. A Details PATCH that fails, or lands ahead of a Spoolman
@@ -2193,6 +2214,7 @@ are pure functions with their own tests:
 | The spool tiles: favorites first, then the common spools, and their labels | `spool_assign::spool_tiles()`, `spool_tile_label()`, `common_spools()` |
 | Whether a card line repeats the material | `spool_assign::product_names_material()` |
 | Whether Undo still applies, and whether a save left anything to undo | `spool_assign::undo_still_applies()`, `save_changed_lane()` |
+| What a confirmed change writes, asks and refuses | `include/spool_change.h` |
 | How a remaining weight reads | `include/spool_remaining_format.h` (below) |
 | What the lane-setting dropdowns offer, refuse and write | `include/ui_ams_lane_settings.h` |
 | Whether a print blocks a clear or a move | `clear_spool_blocked_by_print()` |

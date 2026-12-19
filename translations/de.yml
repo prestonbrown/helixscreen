@@ -3740,6 +3740,8 @@ translations:
   Not sure: Nicht sicher
   Not turned: 'Ungedreht'
   Not run: 'Nicht ausgeführt'
+  'Not saved: a different spool is here now.': 'Nicht gespeichert: Hier ist jetzt eine andere Spule.'
+  'Not saved: the printer changed.': 'Nicht gespeichert: Der Drucker wurde gewechselt.'
   'Not saved: {}. Try again.': "Nicht gespeichert: {}. Bitte erneut versuchen."
   Not set: Nicht festgelegt
   'Not undone: the lane changed since that save.': 'Nicht rückgängig gemacht: Die Spur hat sich seitdem geändert.'
@@ -4884,6 +4886,7 @@ translations:
   Saved to the printer config. It survives a restart.: "In der Druckerkonfiguration gespeichert. Der Wert bleibt nach einem Neustart erhalten."
   Saved to {}. It applies whenever this filament becomes active.: Auf {} gespeichert. Der Wert wird angewendet, sobald dieses Filament aktiv wird.
   Saved values, and whether to ask before running: 'Gespeicherte Werte und ob vor dem Ausführen gefragt wird'
+  Saved, but Spoolman is offline, so price, location, lot and notes weren't.: 'Gespeichert, aber Spoolman ist offline, daher Preis, Standort, Los und Notizen nicht.'
   Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved.: 'Gespeichert. Spoolman ist offline, daher bleiben Preis, Standort, Los und Notizen hier ungespeichert.'
   Saved. The Calibration screen shows the new results.: 'Gespeichert. Der Kalibrierungsbildschirm zeigt die neuen Ergebnisse.'
   Saves a camera photo after layer 2 and when each print ends, shown in print history.: 'Speichert nach Schicht 2 und am Ende jedes Drucks ein Kamerafoto, das im Druckverlauf angezeigt wird.'
@@ -6017,6 +6020,7 @@ translations:
   The slot asked to eject still has its filament loaded in the toolhead.: Der Slot, der ausgeworfen werden soll, hat sein Filament noch im Werkzeugkopf geladen.
   The slot chosen for this tool change has no filament at its inlet.: Der für diesen Werkzeugwechsel gewählte Slot hat kein Filament am Einlass.
   The speed of one fan you choose: Drehzahl eines gewählten Lüfters
+  The spool's record was saved, but a different spool is here now.: 'Der Eintrag der Spule wurde gespeichert, aber hier ist jetzt eine andere Spule.'
   The step didn't finish: "Der Schritt wurde nicht abgeschlossen"
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: 'Die Subnetzmaske ist ungültig. Verwende eine Form wie 255.255.255.0 oder 24.'
   The temperature was changed elsewhere.: "Die Temperatur wurde anderswo geändert."

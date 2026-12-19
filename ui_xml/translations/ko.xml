@@ -3607,6 +3607,8 @@
   <translation tag="Not measured" ko="측정 안 됨"/>
   <translation tag="Not now" ko="나중에"/>
   <translation tag="Not run" ko="실행되지 않음"/>
+  <translation tag="Not saved: a different spool is here now." ko="저장되지 않음: 지금은 다른 스풀이 있습니다."/>
+  <translation tag="Not saved: the printer changed." ko="저장되지 않음: 프린터가 변경되었습니다."/>
   <translation tag="Not saved: {}. Try again." ko="저장되지 않음: {}. 다시 시도하세요."/>
   <translation tag="Not set" ko="설정되지 않음"/>
   <translation tag="Not set (limited)" ko="설정되지 않음 (제한됨)"/>
@@ -4733,6 +4735,7 @@
   <translation tag="Saved {} mm" ko="{} mm 저장됨"/>
   <translation tag="Saved {} mm for {}" ko="{1}에 대해 {0} mm 저장됨"/>
   <translation tag="Saved {} mm, {} mm after Save" ko="{} mm 저장됨 (저장 후 {} mm)"/>
+  <translation tag="Saved, but Spoolman is offline, so price, location, lot and notes weren&apos;t." ko="저장되었지만 Spoolman이 오프라인 상태이므로 가격, 위치, 로트 번호 및 메모는 저장되지 않았습니다."/>
   <translation tag="Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved." ko="저장되었습니다. Spoolman이 오프라인 상태이므로 가격, 위치, 로트 번호 및 메모는 저장되지 않고 여기에만 남습니다."/>
   <translation tag="Saved. The Calibration screen shows the new results." ko="저장되었습니다. 보정 화면에서 새 결과를 확인할 수 있습니다."/>
   <translation tag="Saves a camera photo after layer 2 and when each print ends, shown in print history." ko="2번 레이어 완료 후와 각 출력 종료 시 카메라 사진을 저장하여 출력 기록에 표시합니다."/>
@@ -5823,6 +5826,7 @@
   <translation tag="The slot asked to eject still has its filament loaded in the toolhead." ko="배출을 요청한 슬롯의 필라멘트가 아직 툴헤드에 로드되어 있습니다."/>
   <translation tag="The slot chosen for this tool change has no filament at its inlet." ko="이 툴 변경에 선택된 슬롯의 진입부에 필라멘트가 없습니다."/>
   <translation tag="The speed of one fan you choose" ko="선택한 단일 팬의 속도"/>
+  <translation tag="The spool&apos;s record was saved, but a different spool is here now." ko="스풀 기록은 저장되었지만 지금은 다른 스풀이 있습니다."/>
   <translation tag="The step didn&apos;t finish" ko="단계가 완료되지 않았습니다"/>
   <translation tag="The subnet mask is not valid. Use a form such as 255.255.255.0 or 24." ko="서브넷 마스크가 올바르지 않습니다. 255.255.255.0 또는 24 형식으로 입력하세요."/>
   <translation tag="The temperature was changed elsewhere." ko="다른 곳에서 온도가 변경되었습니다."/>

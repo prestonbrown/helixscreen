@@ -3740,6 +3740,8 @@ translations:
   Not sure: 不确定
   Not turned: '未转动'
   Not run: '未运行'
+  'Not saved: a different spool is here now.': '未保存：此处现在是另一个料盘。'
+  'Not saved: the printer changed.': '未保存：打印机已更改。'
   'Not saved: {}. Try again.': "未保存：{}。请重试。"
   Not set: 未设置
   'Not undone: the lane changed since that save.': 未撤销：保存后耗材通道已更改。
@@ -4884,6 +4886,7 @@ translations:
   Saved to the printer config. It survives a restart.: "已保存到打印机配置。重启后仍然有效。"
   Saved to {}. It applies whenever this filament becomes active.: 已保存到{}。每当该耗材启用时都会应用。
   Saved values, and whether to ask before running: '保存的值,以及运行前是否询问'
+  Saved, but Spoolman is offline, so price, location, lot and notes weren't.: '已保存，但 Spoolman 离线，因此价格、位置、批次和备注未保存。'
   Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved.: '已保存。Spoolman 离线，因此价格、位置、批次和备注暂留在此处，尚未保存。'
   Saved. The Calibration screen shows the new results.: '已保存。校准界面会显示新的结果。'
   Saves a camera photo after layer 2 and when each print ends, shown in print history.: '在第 2 层之后和每次打印结束时保存一张摄像头照片，显示在打印历史中。'
@@ -6017,6 +6020,7 @@ translations:
   The slot asked to eject still has its filament loaded in the toolhead.: 要弹出的槽位的耗材仍加载在工具头中。
   The slot chosen for this tool change has no filament at its inlet.: 此次换料选择的槽位入口处没有耗材。
   The speed of one fan you choose: 所选风扇的转速
+  The spool's record was saved, but a different spool is here now.: '料盘记录已保存，但此处现在是另一个料盘。'
   The step didn't finish: "该步骤未完成"
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: '子网掩码无效。请使用 255.255.255.0 或 24 这样的格式。'
   The temperature was changed elsewhere.: "温度已在其他位置更改。"

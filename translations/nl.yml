@@ -3827,6 +3827,8 @@ translations:
   Not sure: Weet niet
   Not turned: Niet gedraaid
   Not run: Niet uitgevoerd
+  'Not saved: a different spool is here now.': 'Niet opgeslagen: er zit hier nu een andere spoel.'
+  'Not saved: the printer changed.': 'Niet opgeslagen: de printer is gewijzigd.'
   'Not saved: {}. Try again.': 'Niet opgeslagen: {}. Probeer opnieuw.'
   Not set: Niet ingesteld
   'Not undone: the lane changed since that save.': 'Niet ongedaan gemaakt: de baan is gewijzigd sinds die opslag.'
@@ -4979,6 +4981,7 @@ translations:
   Saved to the printer config. It survives a restart.: Opgeslagen in de printerconfig. Het blijft na een herstart behouden.
   Saved to {}. It applies whenever this filament becomes active.: Opgeslagen op {}. Het wordt toegepast zodra dit filament actief wordt.
   Saved values, and whether to ask before running: Opgeslagen waarden, en of er gevraagd wordt voor het uitvoeren
+  Saved, but Spoolman is offline, so price, location, lot and notes weren't.: 'Opgeslagen, maar Spoolman is offline, dus prijs, locatie, lot en notities niet.'
   Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved.: Opgeslagen. Spoolman is offline, dus prijs, locatie, lot en notities blijven hier onopgeslagen.
   Saved. The Calibration screen shows the new results.: Opgeslagen. Het kalibratiescherm toont de nieuwe resultaten.
   Saves a camera photo after layer 2 and when each print ends, shown in print history.: Slaat na laag 2 en aan het eind van elke print een camerafoto op, te zien in de printgeschiedenis.
@@ -6108,6 +6111,7 @@ translations:
   The slot asked to eject still has its filament loaded in the toolhead.: Het slot dat moet worden uitgeworpen heeft zijn filament nog geladen in de printkop.
   The slot chosen for this tool change has no filament at its inlet.: Het slot dat voor deze toolwissel is gekozen heeft geen filament bij de inlaat.
   The speed of one fan you choose: Het toerental van één gekozen ventilator
+  The spool's record was saved, but a different spool is here now.: 'De gegevens van de spoel zijn opgeslagen, maar er zit hier nu een andere spoel.'
   The step didn't finish: De stap is niet voltooid
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: Het subnetmasker is ongeldig. Gebruik een vorm als 255.255.255.0 of 24.
   The temperature was changed elsewhere.: De temperatuur is elders gewijzigd.

@@ -388,6 +388,29 @@ TEST_CASE_METHOD(QueueFixture, "another material is refused while Spoolman is of
                                                  "material can't be saved."});
 }
 
+TEST_CASE("choosing the linked spool's own material over a lane that reads another is kept",
+          "[live_save][ams]") {
+    // The firmware says PETG, the linked spool is ASA, and the user picks ASA.
+    SpoolChange change;
+    change.base.spoolman_id = 7;
+    change.base.material = "PETG";
+    change.base.remaining_weight_g = 850.0f;
+    change.seen = change.wanted = change.base;
+    change.wanted.material = "ASA";
+    SpoolInfo record;
+    record.id = 7;
+    record.material = "ASA";
+    change.contradicting_record = record;
+
+    SlotInfo now = change.seen;
+    now.remaining_weight_g = 600.0f; // the lane moved on meanwhile
+    const SlotInfo written = spool_change::lane_write(change, now);
+    CHECK(written.material == "ASA");
+    CHECK(written.remaining_weight_g == Catch::Approx(600.0f));
+    // For the spool's own record it is no change at all.
+    CHECK_FALSE(spool_change::must_ask_identity(change, true));
+}
+
 TEST_CASE("which changes ask about a different filament first", "[live_save][ams]") {
     MoonrakerClientMock client;
     MoonrakerAPIMock api(client, get_printer_state());

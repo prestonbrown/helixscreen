@@ -3667,6 +3667,8 @@
   <translation tag="Not measured" pl="Niezmierzone"/>
   <translation tag="Not now" pl="Nie teraz"/>
   <translation tag="Not run" pl="Nie uruchomiono"/>
+  <translation tag="Not saved: a different spool is here now." pl="Nie zapisano: jest tu teraz inna szpula."/>
+  <translation tag="Not saved: the printer changed." pl="Nie zapisano: zmieniono drukarkę."/>
   <translation tag="Not saved: {}. Try again." pl="Nie zapisano: {}. Spróbuj ponownie."/>
   <translation tag="Not set" pl="Nie ustawiono"/>
   <translation tag="Not set (limited)" pl="Brak (ograniczone)"/>
@@ -4805,6 +4807,7 @@
   <translation tag="Saved {} mm" pl="Zapisano {} mm"/>
   <translation tag="Saved {} mm for {}" pl="Zapisano {} mm dla {}"/>
   <translation tag="Saved {} mm, {} mm after Save" pl="Zapisano {} mm, {} mm po zapisie"/>
+  <translation tag="Saved, but Spoolman is offline, so price, location, lot and notes weren&apos;t." pl="Zapisano, ale Spoolman jest offline, więc cena, lokalizacja, partia i notatki nie zostały zapisane."/>
   <translation tag="Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved." pl="Zapisano. Spoolman jest offline, więc cena, lokalizacja, partia i notatki zostają tutaj niezapisane."/>
   <translation tag="Saved. The Calibration screen shows the new results." pl="Zapisano. Ekran Kalibracja pokazuje nowe wyniki."/>
   <translation tag="Saves a camera photo after layer 2 and when each print ends, shown in print history." pl="Zapisuje zdjęcie z kamery po 2. warstwie i na końcu każdego wydruku, widoczne w historii wydruków."/>
@@ -5895,6 +5898,7 @@
   <translation tag="The slot asked to eject still has its filament loaded in the toolhead." pl="Slot, który ma zostać wysunięty, wciąż ma filament załadowany w głowicy."/>
   <translation tag="The slot chosen for this tool change has no filament at its inlet." pl="Slot wybrany do tej zmiany narzędzia nie ma filamentu na wejściu."/>
   <translation tag="The speed of one fan you choose" pl="Prędkość wybranego wentylatora"/>
+  <translation tag="The spool&apos;s record was saved, but a different spool is here now." pl="Zapisano dane szpuli, ale jest tu teraz inna szpula."/>
   <translation tag="The step didn&apos;t finish" pl="Krok się nie zakończył"/>
   <translation tag="The subnet mask is not valid. Use a form such as 255.255.255.0 or 24." pl="Maska podsieci jest nieprawidłowa. Użyj formy 255.255.255.0 lub 24."/>
   <translation tag="The temperature was changed elsewhere." pl="Temperatura została zmieniona gdzie indziej."/>

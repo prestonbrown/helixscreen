@@ -652,6 +652,7 @@ src/ui/filament/ui_indx_device_flows.cpp
 src/ui/filament/ui_snapmaker_device_flows.cpp
 src/ui/calibration/ui_snapmaker_nozzle_offset_overlay.cpp
 src/ui/filament/ui_guided_device_flow.cpp
+src/ui/filament/ui_ams_edit_filament_panel.cpp
 src/ui/filament/ui_ams_edit_follow_up.cpp
 src/ui/filament/ui_ams_edit_overlay.cpp
 src/ui/filament/ui_ams_lane_settings.cpp

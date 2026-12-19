@@ -704,7 +704,7 @@ class AmsEditOverlay : public OverlayBase {
     /// The lane strip: a chip per lane of the backend, the edited one lit.
     void refresh_lane_strip();
     /// A chip tapped: the editor moves to that lane. A save running for the lane left
-    /// behind finishes from its capture.
+    /// behind finishes in SpoolSaveQueue.
     void switch_lane(int index);
     /// The Filament panel: brands on the left (those on the printer first), the
     /// chosen brand's products on the right, "Other" last.
