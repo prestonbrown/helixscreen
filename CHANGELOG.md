@@ -5,7 +5,7 @@ All notable changes to HelixScreen will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.2.0-beta.1] - 2026-12-16
+## [1.2.0-beta.1] - 2026-12-18
 
 The first beta of the 1.2 line, published to the Beta and Dev channels. A beta is intended to be usable day to day and may have rough edges; features can still arrive between betas, and the feature freeze starts at the first release candidate. iPhone and iPad testers can join through the public TestFlight link. Over 1.1, 1.2 brings:
 
@@ -21,7 +21,8 @@ The first beta of the 1.2 line, published to the Beta and Dev channels. A beta i
 - **Android and iPhone** - Android TV, kiosk mode, printer power from Android, sharp drawing at native resolution, and the iPhone and iPad app through TestFlight.
 - **Five new languages** - Polish, Turkish, Dutch, Korean and English (UK).
 - **New themes** - Petrol and Bamboo, and themes can style buttons and progress bars.
-- **K-Touch recovery** - a small recovery program that installs updates and brings the screen back when an update fails.
+- **Spool tags** - scan a tagged spool with a LaneTag reader and pick its lane on the screen.
+- **K-Touch setup and recovery** - WiFi setup from your phone with a list of networks, a boot splash, and a small recovery program that installs updates and brings the screen back when an update fails.
 - **Light and safety** - hold to fire the lock screen E-Stop, Z jogs that never go below Z 0, a chamber light that follows the screen's sleep, a setting for the K2 community firmware's chamber light idle timer, and a Service Mode for working inside the printer.
 
 **Upgrading a K-Touch from 1.1?** The first install of 1.2 on a K-Touch has to be done over USB: 1.2 lays out the K-Touch's memory differently, and the new layout can only be written over USB. Use the browser flasher, the easy installer or the `@flash_args` command in [Moving from 1.1 to 1.2](docs/user/guide/install-esp32.md#moving-from-11-to-12). Updates after that are installed by the recovery program.
@@ -37,9 +38,11 @@ The first beta of the 1.2 line, published to the Beta and Dev channels. A beta i
 - **More toolhead pictures** (#1873) - the EVA 2.4 head (Zero G Mercury One.1), the Qidi X-3 head with its silver front cover (X-Plus 3, X-Smart 3, X-Max 3), and the Dragon Burner on the Duender.
 - **A home layout for 16:10 screens** (#2122) - 1024x600 and 1280x720 screens, and the iPhone Plus and Pro Max, get a default home screen with no empty band across the middle on printers without a tool changer. An unedited layout picks it up on its own.
 - **A CFS runout that clears itself ends its warning** - on the K2 CFS, when a runout ends with the spool still loaded, the slot keeps feeding and a notice says printing continues normally.
-
 - **K-Touch recovery program** - the K-Touch now carries a small separate recovery program. When HelixScreen fails to start after an update, it shows **Recovery**, downloads the last version that worked (or the newest release) over WiFi, installs it and restarts. It joins the WiFi network the panel saved, and goes back to the version the panel was running if an update cannot be downloaded after three tries. An update whose own start browns out goes back to the last good release. When an update is given back without installing, the panel says "Update to vX didn't run" once.
 - **K-Touch on a weak power supply** (#2356) - after two power-supply resets in a row the panel caps its backlight at 40% for the session and shows "Power supply too weak for full brightness"; a minute of steady running clears it, and a restart after such a session stays capped until a real power-on. The backlight now stays dark until the first screen is drawn, so a boot never flashes an empty panel.
+- **Spool tags with LaneTag** (#1861) - on a printer running LaneTag for Klipper, a scanned spool opens a picker that shows the spool and your lanes, and a tap puts it there. On other screens a toast offers the same. **Scan Spool Tag** in a slot's menu waits for the next tag for that slot, and a spool Spoolman does not know keeps the weight its tag states. **Settings > Spoolman** shows the reader, with a **Pick the Lane Here** switch. While LaneTag sets pressure advance, the Tune screen says so and leaves the value to it.
+- **K-Touch WiFi setup from a phone** - the setup screen shows a code that joins your phone to the panel's setup network, and the page lists the networks in range, can show the password, and says when it is connecting. It warns when the printer address is not on the network the panel joined. A failed attempt puts the saved network back, and a saved network that never connects brings setup back after three starts with its name filled in. Setup stays open until it is used when no network is saved.
+- **K-Touch boot splash** - the panel shows the HelixScreen logo while it starts instead of a dark screen.
 - **Home layouts to pick from** - **Edit** mode has a **Layout** button, and the **+** that adds a page offers the same cards: Glance, Balanced and Pro (and Empty for a new page). Each card shows where the tiles go on that page's grid. A tap applies it, and a page you arranged yourself asks first. Pro appears from medium screens up. A page you have not edited follows its layout when the defaults improve.
 - **Idle Print Status shows a tip and a greeting** - when nothing is printing, the Print Status tile shows a greeting with your lifetime totals ("Good evening - 18 prints - 41 h"), a rotating tip and the last print's picture. Smaller tiles drop the extras before the tip. A per-tile switch in edit mode turns it off. The default layouts no longer carry a separate Tips tile, and an unedited layout picks that up on its own.
 - **Screen fades into sleep and back on wake** - the screen fades to dark over about a third of a second and back up on wake, where the display allows it, and switches at once where a fade would stutter.
@@ -78,13 +81,6 @@ The first beta of the 1.2 line, published to the Beta and Dev channels. A beta i
 - **Klipper starts after a reboot on the WonderMaker ZR Ultra S** (#2336) - its stock screen client is what started Klipper at boot, so once the installer turned that client off, Klipper stayed down. The installer now enables Klipper's service in that case and lists it in its plan, and uninstall puts it back.
 - **Community K2 image keeps its own update entry** (#2257) - on the K2 community image, which updates HelixScreen itself, the installer leaves Moonraker's HelixScreen update entry as the image set it, and still writes the current version file and Moonraker's service allowlist.
 
-**Screens and display**
-
-- **Remote screen on 24-bit displays** (#2334) - the remote screen viewer works on boards that draw at 24 bits per pixel, such as the FLSun V400 and Speeder Pad.
-- **E-Stop icon size** - the E-Stop and drying icons stay in proportion to their button on larger screens instead of shrinking to a quarter of it.
-- **Printer picture on wide screens** - a wide screen shows the printer picture from the smaller render when the larger one is missing, instead of a blank widget.
-- **A crash in two translations** (#2333) - the pressure advance tower screen no longer crashes in Korean or Dutch.
-
 **Diagnostics**
 
 - **Debug bundles on hosts with a huge system log** - a debug bundle or crash report reads only the end of the system log, so it no longer stalls on a host whose log has grown to gigabytes.
@@ -111,6 +107,14 @@ The first beta of the 1.2 line, published to the Beta and Dev channels. A beta i
 
 **Screens and display**
 
+- **Remote screen on 24-bit displays** (#2334) - the remote screen viewer works on boards that draw at 24 bits per pixel, such as the FLSun V400 and Speeder Pad.
+- **E-Stop icon size** - the E-Stop and drying icons stay in proportion to their button on larger screens instead of shrinking to a quarter of it.
+- **Printer picture on wide screens** - a wide screen shows the printer picture from the smaller render when the larger one is missing, instead of a blank widget.
+- **A crash in two translations** (#2333) - the pressure advance tower screen no longer crashes in Korean or Dutch.
+- **Print Status taps** - a tap on the Print Status tip opens the tip without opening Print Files too, and the tile ignores taps while the printer is disconnected.
+- **Print Files without a connection** - the screen says there is nothing to show instead of drawing a bare grid.
+- **Timelapse video on your phone** - the QR code for a timelapse video works on phones Moonraker does not trust: the screen passes the video on itself while the video browser is open.
+- **Spoolman setup** (#2363) - the Not configured row in Settings opens the Spoolman setup.
 - **E-Stop confirm** - a second press of the E-Stop while its confirmation is open confirms it, and a dismissed dialog never leaves the button dead.
 - **Remote screen wake** - the browser tap that wakes a dimmed display no longer clicks what is under it.
 - **Backlight** - a capped backlight rises over the whole fade, and the sysfs backlight writes its power state only when it changes.
@@ -119,6 +123,7 @@ The first beta of the 1.2 line, published to the Beta and Dev channels. A beta i
 
 ### Changed
 
+- **Belt Balance** - the belt check is now called Belt Balance.
 - **Install guide** - the install guide is now a short chooser that links to its own pages for the Raspberry Pi, Android, iPhone and iPad, and the installer reference. The FLSUN T1 installs as a Klipper host, and the iPhone needs iOS 16 or later.
 - **User guide** - new pages explain beta releases and how to go back to stable, and the guide now covers the Printers dashboard, the settings rows added in 1.2, and standalone dryers.
 - **LVGL 9.6.1** - the graphics library moves to 9.6.1.
