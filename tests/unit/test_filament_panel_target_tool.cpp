@@ -383,6 +383,33 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Filament panel: Pick up is refused while pr
     CHECK(ModalStack::instance().stack_empty());
 }
 
+// Pause, change heads, RESUME is how a print goes on after a runout: Pick up
+// answers to the tool-change verdict, which confirms the swap on a paused job
+// whatever the setting says.
+TEST_CASE_METHOD(LVGLUITestFixture, "Filament panel: Pick up stays open on a paused print and asks",
+                 "[filament][target_tool][confirm]") {
+    TargetToolHarness h(*this);
+    ConfirmSetting confirm(false);
+    h.choose(2);
+    // The panel reads the harness's state; a moves_machine guard reads the app's.
+    for (helix::PrinterState* s : {&h.state, &state()}) {
+        s->update_from_status({{"print_stats", {{"state", "paused"}}}});
+    }
+    settle(h);
+    lv_obj_t* pickup = lv_obj_find_by_name(h.root, "btn_target_tool_pickup");
+    REQUIRE(pickup != nullptr);
+    CHECK_FALSE(lv_obj_has_state(pickup, LV_STATE_DISABLED));
+
+    h.client.clear_gcode_script_history();
+    TA::handle_target_tool_action(*h.panel);
+    settle(h);
+    CHECK_FALSE(h.sent_line("T2"));
+    REQUIRE(ModalStack::instance().top_dialog() != nullptr);
+    helix::test::answer_top_modal("btn_primary");
+    settle(h);
+    CHECK(h.sent_line("T2"));
+}
+
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "Filament panel: with the carriage empty a preset skips the mounted-tool macro",
                  "[filament][target_tool]") {

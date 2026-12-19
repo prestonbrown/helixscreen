@@ -93,10 +93,11 @@ BackendCaps read_backend_caps(AmsBackend* backend, AmsSystemInfo& info_out, int 
 }
 
 bool print_blocks_load_now(const AmsBackend* backend, PrinterState& state) {
-    return print_blocks_filament_load(
-        state.print_state().get_print_lifecycle(), backend && backend->filament_ops_self_home(),
-        backend && backend->self_home_skipped_when_homed(), toolhead_is_homed(state),
-        backend && backend->load_unloads_toolhead_now());
+    return print_blocks_filament_load(state.print_state().get_print_lifecycle(),
+                                      backend && backend->paused_refuses_filament_ops(),
+                                      backend && backend->self_home_skipped_when_homed(),
+                                      toolhead_is_homed(state),
+                                      backend && backend->load_unloads_toolhead_now());
 }
 
 FilamentHeadView read_filament_head_view(AmsBackend* backend, PrinterState& state,
@@ -117,7 +118,7 @@ FilamentHeadView read_filament_head_view(AmsBackend* backend, PrinterState& stat
     view.supports_park = usable_tool_park(backend) != nullptr;
     view.system_busy = sys.is_busy();
     view.print_blocks_op = print_blocks_filament_op(state.print_state().get_print_lifecycle(),
-                                                    backend->filament_ops_self_home());
+                                                    backend->paused_refuses_filament_ops());
     view.print_blocks_load = print_blocks_load_now(backend, state);
     if (const AmsError link = unit_link_refusal(*backend); !link.success()) {
         view.link_refusal = link.user_msg;
@@ -212,7 +213,7 @@ OpButtonGating read_external_spool_gating(AmsBackend* backend, PrintState lifecy
         info = backend->get_system_info();
     return compute_op_button_gating(build_external_spool_gating_state(
         read_unload_target_loaded(backend, info, kExternalSpoolSlot), backend && info.is_busy(),
-        lifecycle, backend && backend->filament_ops_self_home()));
+        lifecycle, backend && backend->paused_refuses_filament_ops()));
 }
 
 FilamentOpPlan plan_live_unload(const BackendCaps& caps, int target_slot, bool target_is_loaded) {

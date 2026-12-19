@@ -47,14 +47,17 @@
 #include "ams_backend_happy_hare.h"
 #include "ams_backend_qidi.h"
 #include "ams_backend_snapmaker.h"
+#include "ams_backend_toolchanger.h"
 #include "ams_error.h"
 #include "filament_op_execute.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "print_start_phase.h"
+#include "printer_discovery.h"
 #include "printer_state.h"
 #include "test_helpers/afc_test_access.h"
 #include "test_helpers/snapmaker_test_access.h"
+#include "toolchanger_addon.h"
 #if HELIX_HAS_IFS
 #include "test_helpers/ad5x_ifs_test_access.h"
 #endif
@@ -384,6 +387,71 @@ TEST_CASE_METHOD(PausedGateFixture,
     SECTION("QIDI, via its direct refuse_if_printing() call site") {
         auto backend = make<helix::AmsBackendQidi>();
         CHECK(backend->call_refuse_if_printing().success());
+    }
+}
+
+// WonderMaker ZR with head-mounting LOAD_FILAMENT / UNLOAD_FILAMENT
+//
+// Its load and unload fetch a docked head, a tool change inside the op, so a
+// paused job refuses them. The swap itself (T<n>) homes nothing and stays open:
+// pause, change heads, RESUME is how a print goes on after a runout.
+
+namespace {
+
+helix::PrinterDiscovery zr_with_mounting_load() {
+    nlohmann::json objects = nlohmann::json::array(
+        {"custom_hall", "save_variables", "extruder", "extruder1", "gcode_macro T0",
+         "gcode_macro T1", "gcode_macro PARK_CURRENT_TOOL", "gcode_macro LOAD_FILAMENT",
+         "gcode_macro UNLOAD_FILAMENT", "gcode_macro _ZR_LOAD_UNLOAD_MOUNTS_TOOL"});
+    for (int i = 0; i < 2; ++i) {
+        objects.push_back("filament_switch_sensor docked" + std::to_string(i));
+        objects.push_back("filament_switch_sensor filament" + std::to_string(i));
+    }
+    helix::PrinterDiscovery hw;
+    hw.parse_objects(objects);
+    return hw;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(PausedGateFixture,
+                 "a paused ZR swaps heads but refuses its head-mounting load and unload",
+                 "[ams][safety][paused][toolchanger][wondermaker_zr]") {
+    auto backend = make<helix::AmsBackendToolChanger>();
+    backend->set_discovered_tools({"T0", "T1"});
+    const auto hw = zr_with_mounting_load();
+    backend->set_tool_commands(helix::toolchanger_addon::resolve_tool_commands(hw));
+    backend->set_tool_sensor(helix::toolchanger_addon::resolve_tool_sensor(hw));
+    backend->set_tool_feed(helix::toolchanger_addon::resolve_tool_feed(hw));
+    REQUIRE(backend->filament_ops_mount_head());
+    set_homed_axes("xyz"); // a paused job is homed
+    set_print_state(helix::PrintJobState::PAUSED);
+    mock_client.clear_gcode_script_history();
+    // Every send path: the double's own capture and what reached Moonraker.
+    auto sent = [&] {
+        std::vector<std::string> all = backend->dispatched;
+        const auto& wire = mock_client.gcode_script_history();
+        all.insert(all.end(), wire.begin(), wire.end());
+        return all;
+    };
+
+    SECTION("the swap is sent") {
+        REQUIRE(backend->change_tool(1).success());
+        CHECK(sent() == std::vector<std::string>{"T1"});
+    }
+
+    SECTION("load and unload are refused and send nothing") {
+        for (const AmsError& err : {backend->load_filament(1), backend->unload_filament(1)}) {
+            REQUIRE_FALSE(err.success());
+            CHECK(err.user_msg == "Can't move filament while the print is paused");
+        }
+        CHECK(sent().empty());
+    }
+
+    SECTION("a printing job refuses the swap") {
+        set_print_state(helix::PrintJobState::PRINTING);
+        CHECK_FALSE(backend->change_tool(1).success());
+        CHECK(sent().empty());
     }
 }
 
