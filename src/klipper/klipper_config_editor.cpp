@@ -1821,8 +1821,14 @@ void KlipperConfigEditor::send_plugin_edits(IMoonrakerAPI& api, nlohmann::json e
                             }),
         [on_error](const MoonrakerError& err) {
             spdlog::error("[ConfigEditor] Plugin config edit failed: {}", err.message);
-            if (on_error)
-                on_error("Config edit refused: " + err.message);
+            if (on_error) {
+                // A reply that never came says nothing about the disk: the edit may be saved.
+                on_error(err.is_transport_loss()
+                             ? "The printer did not confirm the config edit, so it may or may not "
+                               "be saved. Check the setting before saving again: " +
+                                   err.message
+                             : "Config edit refused: " + err.message);
+            }
         });
 }
 

@@ -811,6 +811,17 @@ TEST_CASE_METHOD(LVGLTestFixture, "MPC to PID drops the model keys MPC_CALIBRATE
     CHECK(written.find("\nsensor_responsiveness: 0.1") == std::string::npos);
 }
 
+TEST_CASE_METHOD(LVGLTestFixture, "an include outside the config folder does not block a save",
+                 "[settings_apply][merged]") {
+    Bench bench("[include ../shared/macros.cfg]\n[extruder]\npressure_advance: 0.04\n");
+    SettingApplier applier;
+    REQUIRE(applier.apply(bench.api, pa_change(), bench.recorder()));
+    REQUIRE(wait_for_result(*this, bench));
+
+    CHECK(bench.seen.results[0].outcome == Outcome::Applied);
+    CHECK(bench.config_now().find("pressure_advance: 0.0375") != std::string::npos);
+}
+
 TEST_CASE_METHOD(LVGLTestFixture, "a written key that a later include redefines is set there too",
                  "[settings_apply][merged]") {
     Bench bench;

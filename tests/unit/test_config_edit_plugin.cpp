@@ -119,6 +119,8 @@ class ConfigPluginMockClient : public helix::testing::MockClientSubclass {
     json settings_reply;
     /// When set, printer.info answers this Klippy state (with a state message).
     std::string klippy_state_reply;
+    /// When set, server.helix.config_edit answers with a lost reply (a timeout).
+    bool edit_reply_lost = false;
     /// The next this many printer.info requests get no answer from Moonraker (an error reply).
     std::atomic<int> info_errors{0};
 
@@ -169,6 +171,15 @@ class ConfigPluginMockClient : public helix::testing::MockClientSubclass {
         }
         if (on_write && (method == "server.helix.config_edit" || method == "server.files.copy")) {
             on_write();
+        }
+        if (method == "server.helix.config_edit" && edit_reply_lost) {
+            MoonrakerError lost;
+            lost.type = MoonrakerErrorType::TIMEOUT;
+            lost.message = "no reply";
+            lost.method = method;
+            if (error_cb)
+                error_cb(lost);
+            return 0;
         }
         if (method == "server.helix.config_edit") {
             if (success_cb)
@@ -1507,6 +1518,20 @@ TEST_CASE_METHOD(LVGLTestFixture, "the plugin route removes a key the SAVE_CONFI
     const auto edits = bench.client.params_of("server.helix.config_edit");
     REQUIRE(edits.size() == 1);
     CHECK(edits[0].dump().find("pressure_advance_model") != std::string::npos);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "a plugin edit whose reply is lost is not reported as refused",
+                 "[plugin_config_edit][config][editor]") {
+    PluginBench bench({{"printer.cfg", kShaperRoot}}, {{"shaper_freq_x", option("40")}});
+    bench.client.config_reply = read_result("input_shaper", {{"shaper_freq_x", option("40")}});
+    bench.client.edit_reply_lost = true;
+    EditorRun run;
+    run_multi_edit(*this, bench.editor, bench.api, "input_shaper",
+                   {{ConfigEdit::Type::ADD_KEY, "shaper_freq_x", "41.6"}}, run);
+
+    CHECK_FALSE(run.succeeded);
+    CHECK(run.error.find("may or may not be saved") != std::string::npos);
+    CHECK(run.error.find("refused") == std::string::npos);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "a plugin edit whose RESTART is refused is saved, not failed",
