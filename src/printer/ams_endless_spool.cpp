@@ -86,8 +86,10 @@ EndlessSpoolStatus endless_spool_status(const EndlessSpoolCapabilities& caps) {
         // runout would still stop the print, and saying "it will switch"
         // (the On sentence) is the false promise this state exists to retract.
         out.kind = EndlessSpoolStatusKind::OnWithoutBackup;
-        out.text = lv_tr("Endless Spool is on but no two slots hold matching filament, so nothing "
-                         "will switch on runout");
+        out.text = caps.backup_loaded_only
+                       ? lv_tr("Endless Spool is on, loaded spool has no backup")
+                       : lv_tr("Endless Spool is on but no two slots hold matching filament, so "
+                               "nothing will switch on runout");
         break;
     }
 
@@ -100,6 +102,7 @@ EndlessSpoolStatus endless_spool_status(const EndlessSpoolCapabilities& caps) {
     // Second line: why it is the way it is, or why you cannot change it here.
     // Both halves matter - "nothing will switch" without "and the firmware owns
     // that decision" is the greyed-control-with-no-explanation complaint.
+    out.headline = out.text;
     const std::string reason = endless_spool_restriction_text(caps.restriction);
     if (!reason.empty()) {
         out.text += "\n" + reason;

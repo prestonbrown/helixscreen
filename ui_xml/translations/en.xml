@@ -1771,6 +1771,7 @@
   <translation tag="Endless Spool change failed" en="Endless Spool change failed"/>
   <translation tag="Endless Spool is configured in its package, not from here" en="Endless Spool is configured in its package, not from here"/>
   <translation tag="Endless Spool is on but no two slots hold matching filament, so nothing will switch on runout" en="Endless Spool is on but no two slots hold matching filament, so nothing will switch on runout"/>
+  <translation tag="Endless Spool is on, loaded spool has no backup" en="Endless Spool is on, loaded spool has no backup"/>
   <translation tag="Endless Spool is turned off" en="Endless Spool is turned off"/>
   <translation tag="Endless Spool is turned off on this MMU" en="Endless Spool is turned off on this MMU"/>
   <translation tag="Endless Spool state unknown" en="Endless Spool state unknown"/>
@@ -2627,7 +2628,9 @@
   <translation tag="Idle timeout in {}" en="Idle timeout in {}"/>
   <translation tag="If Moonraker is local or your screen is attached to the printer directly, we&apos;ll connect automatically" en="If Moonraker is local or your screen is attached to the printer directly, we&apos;ll connect automatically"/>
   <translation tag="If Moonraker is local or your screen is attached to the printer, we&apos;ll connect automatically" en="If Moonraker is local or your screen is attached to the printer, we&apos;ll connect automatically"/>
+  <translation tag="If a {:g} mm nozzle is fitted, set it in Settings &gt; Printing &gt; Toolhead." en="If a {:g} mm nozzle is fitted, set it in Settings &gt; Printing &gt; Toolhead."/>
   <translation tag="If the extruder has no tension lever, see your printer&apos;s manual." en="If the extruder has no tension lever, see your printer&apos;s manual."/>
+  <translation tag="If the nozzles are fitted as the file says, set them in Settings &gt; Printing &gt; Toolhead." en="If the nozzles are fitted as the file says, set them in Settings &gt; Printing &gt; Toolhead."/>
   <translation tag="Ignore" en="Ignore"/>
   <translation tag="Ignore the click that fires when you lift after scrolling" en="Ignore the click that fires when you lift after scrolling"/>
   <translation tag="Ignored: never warns" en="Ignored: never warns"/>
@@ -2827,12 +2830,14 @@
   <translation tag="Klipper has not loaded the timelapse macros, so no frames are captured. Add this line to printer.cfg and restart Klipper:" en="Klipper has not loaded the timelapse macros, so no frames are captured. Add this line to printer.cfg and restart Klipper:"/>
   <translation tag="Klipper is halted — restart firmware to continue" en="Klipper is halted — restart firmware to continue"/>
   <translation tag="Klipper is restarting. Timelapse frames are captured from the next print." en="Klipper is restarting. Timelapse frames are captured from the next print."/>
+  <translation tag="Klipper isn&apos;t ready, so the nozzle size can&apos;t be changed" en="Klipper isn&apos;t ready, so the nozzle size can&apos;t be changed"/>
   <translation tag="Klipper may restart" en="Klipper may restart"/>
   <translation tag="Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper&apos;s message below lists the boards." en="Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper&apos;s message below lists the boards."/>
   <translation tag="Klipper or Moonraker may restart while it updates." en="Klipper or Moonraker may restart while it updates."/>
   <translation tag="Klipper ready" en="Klipper ready"/>
   <translation tag="Klipper reserves &apos;default&apos; for new calibrations. Choose another name." en="Klipper reserves &apos;default&apos; for new calibrations. Choose another name."/>
   <translation tag="Klipper restarting - macros activating" en="Klipper restarting - macros activating"/>
+  <translation tag="Klipper restarting..." en="Klipper restarting..."/>
   <translation tag="Klipper restarts before calibrating." en="Klipper restarts before calibrating."/>
   <translation tag="Klipper restarts, about 20 s" en="Klipper restarts, about 20 s"/>
   <translation tag="Klipper shut down" en="Klipper shut down"/>
@@ -5029,8 +5034,11 @@
   <translation tag="Sliced colors" en="Sliced colors"/>
   <translation tag="Sliced for a Different Setup" en="Sliced for a Different Setup"/>
   <translation tag="Sliced for a High Flow nozzle on T{}; the printer has a standard one." en="Sliced for a High Flow nozzle on T{}; the printer has a standard one."/>
+  <translation tag="Sliced for a High Flow nozzle; the printer has a standard one." en="Sliced for a High Flow nozzle; the printer has a standard one."/>
   <translation tag="Sliced for a standard nozzle on T{}; the printer has High Flow." en="Sliced for a standard nozzle on T{}; the printer has High Flow."/>
+  <translation tag="Sliced for a standard nozzle; the printer has High Flow." en="Sliced for a standard nozzle; the printer has High Flow."/>
   <translation tag="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm." en="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm."/>
+  <translation tag="Sliced for a {:g} mm nozzle; the printer has {:g} mm." en="Sliced for a {:g} mm nozzle; the printer has {:g} mm."/>
   <translation tag="Sliced for {}, not {}." en="Sliced for {}, not {}."/>
   <translation tag="Slicer" en="Slicer"/>
   <translation tag="Slide the paper back and forth." en="Slide the paper back and forth."/>
@@ -5678,6 +5686,7 @@
   <translation tag="The previous settings come back in %d seconds unless you keep these." en="The previous settings come back in %d seconds unless you keep these."/>
   <translation tag="The print already moved to another toolhead" en="The print already moved to another toolhead"/>
   <translation tag="The print can no longer resume from here" en="The print can no longer resume from here"/>
+  <translation tag="The print changed while you were deciding, so nothing was canceled." en="The print changed while you were deciding, so nothing was canceled."/>
   <translation tag="The print ended before any layer was printed. Nothing was changed." en="The print ended before any layer was printed. Nothing was changed."/>
   <translation tag="The print ended before the first strip. Nothing was changed." en="The print ended before the first strip. Nothing was changed."/>
   <translation tag="The print file is damaged" en="The print file is damaged"/>
@@ -5824,6 +5833,7 @@
   <translation tag="The shell could not start: {}" en="The shell could not start: {}"/>
   <translation tag="The shell exited. Tap the terminal to start a new one." en="The shell exited. Tap the terminal to start a new one."/>
   <translation tag="The sides should converge at the same height. Apart means the {} is a little off." en="The sides should converge at the same height. Apart means the {} is a little off."/>
+  <translation tag="The size is saved and takes effect at the next Klipper restart." en="The size is saved and takes effect at the next Klipper restart."/>
   <translation tag="The slot asked to eject still has its filament loaded in the toolhead." en="The slot asked to eject still has its filament loaded in the toolhead."/>
   <translation tag="The slot chosen for this tool change has no filament at its inlet." en="The slot chosen for this tool change has no filament at its inlet."/>
   <translation tag="The speed of one fan you choose" en="The speed of one fan you choose"/>
@@ -6542,7 +6552,7 @@
   <translation tag="What happens next" en="What happens next"/>
   <translation tag="What happens when a print ends" en="What happens when a print ends"/>
   <translation tag="What it does" en="What it does"/>
-  <translation tag="When a slicer uploads and starts a file that moves past this printer&apos;s travel, heats past its limits or uses a missing tool, keep the file but do not start it." en="When a slicer uploads and starts a file that moves past this printer&apos;s travel, heats past its limits or uses a missing tool, keep the file but do not start it."/>
+  <translation tag="When a slicer uploads and starts a file that moves past this printer&apos;s travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it." en="When a slicer uploads and starts a file that moves past this printer&apos;s travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it."/>
   <translation tag="When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs." en="When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs."/>
   <translation tag="When it is safe, restart the firmware." en="When it is safe, restart the firmware."/>
   <translation tag="When this spool runs out, printing continues from {}." en="When this spool runs out, printing continues from {}."/>

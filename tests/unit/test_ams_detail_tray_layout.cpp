@@ -2065,7 +2065,9 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     lv_subject_set_int(AmsState::instance().get_endless_state_subject(),
                        static_cast<int>(helix::printer::EndlessSpoolStatusKind::Off));
     lv_subject_set_string(AmsState::instance().get_endless_text_subject(),
-                          "Endless spool is off: a runout stops the print");
+                          "Endless spool is off\nThe printer's firmware chooses where to switch");
+    lv_subject_set_string(AmsState::instance().get_endless_headline_subject(),
+                          "Endless spool is off");
     lv_obj_update_layout(test_screen());
     panel_->refresh_slots();
     process_lvgl(20);
@@ -2081,6 +2083,12 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     CAPTURE(sa.y1, sa.y2, cc.y1, cc.y2, head.y2);
     CHECK(cc.y2 < sa.y1);
     CHECK(head.y2 < sa.y1);
+    // The panel shows the sentence without its reason, so the line takes one row of the
+    // diagram's height.
+    lv_obj_t* text = lv_obj_find_by_name(status, "endless_status_text");
+    REQUIRE(text != nullptr);
+    const lv_font_t* font = lv_obj_get_style_text_font(text, LV_PART_MAIN);
+    CHECK(lv_obj_get_height(text) <= lv_font_get_line_height(font) * 3 / 2);
 }
 
 TEST_CASE_METHOD(AmsTrayPanelFixture,

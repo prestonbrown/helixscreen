@@ -14,6 +14,7 @@
 #include "i_moonraker_api.h"
 #include "job_queue_state.h"
 #include "printer_state.h"
+#include "standing_print_options.h"
 #include "system/usage_actions.h"
 
 #include <lvgl/lvgl.h>
@@ -249,7 +250,19 @@ void JobQueueModal::toggle_queue() {
     };
 
     if (is_paused) {
-        api->queue().start_queue(on_success, on_error);
+        // Moonraker starts the next queued file by itself: the job history adds next is
+        // this screen's. An empty queue starts nothing, so it leaves no note. A refused
+        // start takes the note back; a lost answer says nothing.
+        const bool starts_a_job = !jqs->get_jobs().empty();
+        if (starts_a_job) {
+            helix::screen_start_ledger().note_any();
+        }
+        api->queue().start_queue(on_success, [on_error, starts_a_job](const MoonrakerError& err) {
+            if (starts_a_job && !err.is_transport_loss()) {
+                helix::screen_start_ledger().withdraw_any();
+            }
+            on_error(err);
+        });
     } else {
         api->queue().pause_queue(on_success, on_error);
     }

@@ -1876,6 +1876,7 @@ translations:
   Endless Spool change failed: 'Modifica della bobina infinita non riuscita'
   Endless Spool is configured in its package, not from here: La bobina infinita si configura nel suo plugin, non da qui
   Endless Spool is on but no two slots hold matching filament, so nothing will switch on runout: La bobina infinita è attiva, ma nessuna coppia di slot ha filamento compatibile, quindi nulla cambierà all'esaurimento
+  Endless Spool is on, loaded spool has no backup: 'La bobina infinita è attiva, la bobina caricata non ha un''alternativa'
   Endless Spool is turned off: "La bobina infinita è disattivata"
   Endless Spool is turned off on this MMU: 'La bobina infinita è disattivata su questo MMU'
   Endless Spool state unknown: Stato della bobina infinita sconosciuto
@@ -2746,6 +2747,10 @@ translations:
   Idle timeout in {}: 'Timeout di inattività tra {}'
   If Moonraker is local or your screen is attached to the printer directly, we'll connect automatically: Se Moonraker è locale o lo schermo è collegato direttamente alla stampante, la connessione sarà automatica
   If Moonraker is local or your screen is attached to the printer, we'll connect automatically: Se Moonraker è locale o lo schermo è collegato alla stampante, la connessione sarà automatica
+  Sliced for a {:g} mm nozzle; the printer has {:g} mm.: 'Preparato per un ugello da {:g} mm; la stampante ha {:g} mm.'
+  If a {:g} mm nozzle is fitted, set it in Settings > Printing > Toolhead.: 'Se è montato un ugello da {:g} mm, impostalo in Impostazioni > Stampa > Testina.'
+  If the nozzles are fitted as the file says, set them in Settings > Printing > Toolhead.: 'Se gli ugelli montati sono quelli indicati dal file, impostali in Impostazioni > Stampa > Testina.'
+  The size is saved and takes effect at the next Klipper restart.: 'La dimensione è salvata e avrà effetto al prossimo riavvio di Klipper.'
   If the extruder has no tension lever, see your printer's manual.: "Se l'estrusore non ha una leva di tensione, consultare il manuale della stampante."
   Ignore: Ignora
   Ignore the click that fires when you lift after scrolling: Ignora il clic che si attiva al rilascio dopo lo scorrimento
@@ -5188,6 +5193,11 @@ translations:
   Sliced for a Different Setup: 'Preparato per un''altra configurazione'
   Sliced for a High Flow nozzle on T{}; the printer has a standard one.: 'Elaborato per un ugello High Flow su T{}; la stampante ha un ugello standard.'
   Sliced for a standard nozzle on T{}; the printer has High Flow.: 'Elaborato per un ugello standard su T{}; la stampante ha High Flow.'
+  Sliced for a High Flow nozzle; the printer has a standard one.: 'Elaborato per un ugello High Flow; la stampante ha un ugello standard.'
+  Sliced for a standard nozzle; the printer has High Flow.: 'Elaborato per un ugello standard; la stampante ha High Flow.'
+  Klipper restarting...: 'Riavvio di Klipper...'
+  The print changed while you were deciding, so nothing was canceled.: 'La stampa è cambiata mentre decidevi, quindi non è stato annullato nulla.'
+  Klipper isn't ready, so the nozzle size can't be changed: 'Klipper non è pronto, quindi la dimensione dell''ugello non può essere cambiata'
   Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.: 'Preparato per un ugello da {:g} mm su T{}; la stampante ha {:g} mm.'
   Sliced for {}, not {}.: 'Preparato per {}, non per {}.'
   Slicer: Slicer
@@ -6782,8 +6792,8 @@ translations:
   What happens next: 'Cosa succede dopo'
   What happens when a print ends: 'Cosa succede al termine di una stampa'
   What it does: Cosa fa
-  ? When a slicer uploads and starts a file that moves past this printer's travel, heats past its limits or uses a missing tool, keep the file but do not start it.
-  : 'Quando uno slicer carica e avvia un file che va oltre la corsa di questa stampante, scalda oltre i suoi limiti o usa uno strumento mancante, mantieni il file ma non avviarlo.'
+  ? When a slicer uploads and starts a file that moves past this printer's travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it.
+  : 'Quando uno slicer carica e avvia un file che va oltre la corsa di questa stampante, scalda oltre i suoi limiti, usa uno strumento mancante o è stato elaborato per un''altra dimensione ugello, mantieni il file ma non avviarlo.'
   When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs.: Se abilitato, viene eseguita solo la macro. Se disabilitato, le temperature vengono impostate prima, poi la macro viene eseguita.
   When it is safe, restart the firmware.: Quando è sicuro, riavvia il firmware.
   When this spool runs out, printing continues from {}.: 'Quando questa bobina si esaurisce, la stampa continua da {}.'

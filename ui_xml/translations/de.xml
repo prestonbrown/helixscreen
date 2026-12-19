@@ -1771,6 +1771,7 @@
   <translation tag="Endless Spool change failed" de="Ändern der Endlosspule fehlgeschlagen"/>
   <translation tag="Endless Spool is configured in its package, not from here" de="Die Endlosspule wird im zugehörigen Plugin konfiguriert, nicht hier"/>
   <translation tag="Endless Spool is on but no two slots hold matching filament, so nothing will switch on runout" de="Die Endlosspule ist an, aber es gibt keine zwei Slots mit passendem Filament, daher wird bei Filamentende nichts gewechselt"/>
+  <translation tag="Endless Spool is on, loaded spool has no backup" de="Endlosspule ist an, die geladene Spule hat keine Ersatzspule"/>
   <translation tag="Endless Spool is turned off" de="Endlosspule ist ausgeschaltet"/>
   <translation tag="Endless Spool is turned off on this MMU" de="Die Endlosspule ist auf diesem MMU deaktiviert"/>
   <translation tag="Endless Spool state unknown" de="Endlosspule: Status unbekannt"/>
@@ -2627,7 +2628,9 @@
   <translation tag="Idle timeout in {}" de="Leerlauf-Timeout in {}"/>
   <translation tag="If Moonraker is local or your screen is attached to the printer directly, we&apos;ll connect automatically" de="Wenn Moonraker lokal ist oder der Bildschirm direkt am Drucker angeschlossen ist, verbinden wir automatisch"/>
   <translation tag="If Moonraker is local or your screen is attached to the printer, we&apos;ll connect automatically" de="Ist Moonraker lokal oder der Bildschirm am Drucker angeschlossen, verbinden wir automatisch"/>
+  <translation tag="If a {:g} mm nozzle is fitted, set it in Settings &gt; Printing &gt; Toolhead." de="Ist eine {:g}-mm-Düse montiert, stellen Sie sie unter Einstellungen &gt; Drucken &gt; Werkzeugkopf ein."/>
   <translation tag="If the extruder has no tension lever, see your printer&apos;s manual." de="Hat der Extruder keinen Spannhebel, siehe Druckerhandbuch."/>
+  <translation tag="If the nozzles are fitted as the file says, set them in Settings &gt; Printing &gt; Toolhead." de="Sind die Düsen so montiert, wie die Datei es angibt, stellen Sie sie unter Einstellungen &gt; Drucken &gt; Werkzeugkopf ein."/>
   <translation tag="Ignore" de="Ignorieren"/>
   <translation tag="Ignore the click that fires when you lift after scrolling" de="Klick ignorieren, der nach dem Scrollen beim Loslassen ausgelöst wird"/>
   <translation tag="Ignored: never warns" de="Ignoriert: warnt nie"/>
@@ -2827,12 +2830,14 @@
   <translation tag="Klipper has not loaded the timelapse macros, so no frames are captured. Add this line to printer.cfg and restart Klipper:" de="Klipper hat die Zeitraffer-Makros nicht geladen, daher werden keine Bilder aufgenommen. Füge diese Zeile zur printer.cfg hinzu und starte Klipper neu:"/>
   <translation tag="Klipper is halted — restart firmware to continue" de="Klipper ist angehalten — Firmware neu starten, um fortzufahren"/>
   <translation tag="Klipper is restarting. Timelapse frames are captured from the next print." de="Klipper startet neu. Zeitraffer-Bilder werden ab dem nächsten Druck aufgenommen."/>
+  <translation tag="Klipper isn&apos;t ready, so the nozzle size can&apos;t be changed" de="Klipper ist nicht bereit, daher lässt sich die Düsengröße nicht ändern"/>
   <translation tag="Klipper may restart" de="Klipper startet eventuell neu"/>
   <translation tag="Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper&apos;s message below lists the boards." de="Klipper auf dem Host wurde aktualisiert, und die Firmware auf einer oder mehreren Steuerplatinen ist älter. Klippers Meldung unten listet die Platinen auf."/>
   <translation tag="Klipper or Moonraker may restart while it updates." de="Klipper oder Moonraker können während des Updates neu starten."/>
   <translation tag="Klipper ready" de="Klipper bereit"/>
   <translation tag="Klipper reserves &apos;default&apos; for new calibrations. Choose another name." de="Klipper reserviert &apos;default&apos; für neue Kalibrierungen. Wählen Sie einen anderen Namen."/>
   <translation tag="Klipper restarting - macros activating" de="Klipper startet neu - Makros werden aktiviert"/>
+  <translation tag="Klipper restarting..." de="Klipper wird neu gestartet..."/>
   <translation tag="Klipper restarts before calibrating." de="Klipper startet vor dem Kalibrieren neu."/>
   <translation tag="Klipper restarts, about 20 s" de="Klipper startet neu, etwa 20 s"/>
   <translation tag="Klipper shut down" de="Klipper heruntergefahren"/>
@@ -5029,8 +5034,11 @@
   <translation tag="Sliced colors" de="Slice-Farben"/>
   <translation tag="Sliced for a Different Setup" de="Für ein anderes Setup gesliced"/>
   <translation tag="Sliced for a High Flow nozzle on T{}; the printer has a standard one." de="Für eine High-Flow-Düse an T{} gesliced; der Drucker hat eine Standarddüse."/>
+  <translation tag="Sliced for a High Flow nozzle; the printer has a standard one." de="Für eine High-Flow-Düse gesliced; der Drucker hat eine Standarddüse."/>
   <translation tag="Sliced for a standard nozzle on T{}; the printer has High Flow." de="Für eine Standarddüse an T{} gesliced; der Drucker hat eine High-Flow-Düse."/>
+  <translation tag="Sliced for a standard nozzle; the printer has High Flow." de="Für eine Standarddüse gesliced; der Drucker hat eine High-Flow-Düse."/>
   <translation tag="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm." de="Für eine {:g}-mm-Düse an T{} gesliced; der Drucker hat {:g} mm."/>
+  <translation tag="Sliced for a {:g} mm nozzle; the printer has {:g} mm." de="Für eine {:g}-mm-Düse gesliced; der Drucker hat {:g} mm."/>
   <translation tag="Sliced for {}, not {}." de="Für {} gesliced, nicht für {}."/>
   <translation tag="Slicer" de="Slicer"/>
   <translation tag="Slide the paper back and forth." de="Schiebe das Papier hin und her."/>
@@ -5678,6 +5686,7 @@
   <translation tag="The previous settings come back in %d seconds unless you keep these." de="Die vorherigen Einstellungen kehren in %d Sekunden zurück, wenn du diese nicht behältst."/>
   <translation tag="The print already moved to another toolhead" de="Der Druck ist bereits auf einen anderen Werkzeugkopf gewechselt"/>
   <translation tag="The print can no longer resume from here" de="Der Druck kann von hier nicht mehr fortgesetzt werden"/>
+  <translation tag="The print changed while you were deciding, so nothing was canceled." de="Der Druck hat sich geändert, während Sie entschieden haben. Es wurde nichts abgebrochen."/>
   <translation tag="The print ended before any layer was printed. Nothing was changed." de="Der Druck endete, bevor eine Schicht gedruckt wurde. Nichts wurde geändert."/>
   <translation tag="The print ended before the first strip. Nothing was changed." de="Der Druck endete vor dem ersten Streifen. Nichts wurde geändert."/>
   <translation tag="The print file is damaged" de="Die Druckdatei ist beschädigt"/>
@@ -5824,6 +5833,7 @@
   <translation tag="The shell could not start: {}" de="Die Shell konnte nicht starten: {}"/>
   <translation tag="The shell exited. Tap the terminal to start a new one." de="Die Shell wurde beendet. Tippe auf das Terminal, um eine neue zu starten."/>
   <translation tag="The sides should converge at the same height. Apart means the {} is a little off." de="Die Seiten sollten sich auf gleicher Höhe treffen. Auseinander heißt: {} ist etwas daneben."/>
+  <translation tag="The size is saved and takes effect at the next Klipper restart." de="Die Größe ist gespeichert und gilt ab dem nächsten Klipper-Neustart."/>
   <translation tag="The slot asked to eject still has its filament loaded in the toolhead." de="Der Slot, der ausgeworfen werden soll, hat sein Filament noch im Werkzeugkopf geladen."/>
   <translation tag="The slot chosen for this tool change has no filament at its inlet." de="Der für diesen Werkzeugwechsel gewählte Slot hat kein Filament am Einlass."/>
   <translation tag="The speed of one fan you choose" de="Drehzahl eines gewählten Lüfters"/>
@@ -6542,7 +6552,7 @@
   <translation tag="What happens next" de="Wie es weitergeht"/>
   <translation tag="What happens when a print ends" de="Was am Druckende passiert"/>
   <translation tag="What it does" de="Was es tut"/>
-  <translation tag="When a slicer uploads and starts a file that moves past this printer&apos;s travel, heats past its limits or uses a missing tool, keep the file but do not start it." de="Wenn ein Slicer eine Datei hochlädt und startet, die über den Verfahrweg dieses Druckers hinausfährt, über seine Grenzen heizt oder ein fehlendes Werkzeug nutzt, die Datei behalten, aber nicht starten."/>
+  <translation tag="When a slicer uploads and starts a file that moves past this printer&apos;s travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it." de="Wenn ein Slicer eine Datei hochlädt und startet, die über den Verfahrweg dieses Druckers hinausfährt, über seine Grenzen heizt, ein fehlendes Werkzeug nutzt oder für eine andere Düsengröße gesliced wurde, die Datei behalten, aber nicht starten."/>
   <translation tag="When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs." de="Wenn aktiviert, wird nur das Makro ausgeführt. Wenn deaktiviert, werden zuerst die Temperaturen gesetzt, dann das Makro."/>
   <translation tag="When it is safe, restart the firmware." de="Wenn es sicher ist, die Firmware neu starten."/>
   <translation tag="When this spool runs out, printing continues from {}." de="Wenn diese Spule ausläuft, wird mit {} weitergedruckt."/>

@@ -1903,6 +1903,7 @@ translations:
   Endless Spool change failed: 'Échec de la modification de la bobine infinie'
   Endless Spool is configured in its package, not from here: La bobine infinie se configure dans son plugin, pas ici
   Endless Spool is on but no two slots hold matching filament, so nothing will switch on runout: 'La bobine infinie est activée, mais aucune paire de slots ne contient le même filament : rien ne changera en fin de filament'
+  Endless Spool is on, loaded spool has no backup: 'La bobine infinie est activée, la bobine chargée n''a pas de secours'
   Endless Spool is turned off: "La bobine infinie est désactivée"
   Endless Spool is turned off on this MMU: 'La bobine infinie est désactivée sur ce MMU'
   Endless Spool state unknown: État de la bobine infinie inconnu
@@ -2768,6 +2769,10 @@ translations:
   Idle timeout in {}: 'Délai d''inactivité dans {}'
   If Moonraker is local or your screen is attached to the printer directly, we'll connect automatically: Si Moonraker est local ou si votre écran est connecté directement à l'imprimante, la connexion sera automatique
   If Moonraker is local or your screen is attached to the printer, we'll connect automatically: Si Moonraker est local ou si votre écran est connecté à l'imprimante, la connexion sera automatique
+  Sliced for a {:g} mm nozzle; the printer has {:g} mm.: 'Tranché pour une buse de {:g} mm ; l''imprimante a {:g} mm.'
+  If a {:g} mm nozzle is fitted, set it in Settings > Printing > Toolhead.: 'Si une buse de {:g} mm est montée, indiquez-la dans Paramètres > Impression > Tête d''outil.'
+  If the nozzles are fitted as the file says, set them in Settings > Printing > Toolhead.: 'Si les buses montées sont celles du fichier, indiquez-les dans Paramètres > Impression > Tête d''outil.'
+  The size is saved and takes effect at the next Klipper restart.: 'La taille est enregistrée et prendra effet au prochain redémarrage de Klipper.'
   If the extruder has no tension lever, see your printer's manual.: "Si l'extrudeur n'a pas de levier de tension, consultez le manuel de votre imprimante."
   Ignore: Ignorer
   Ignore the click that fires when you lift after scrolling: Ignorer le clic déclenché au relâchement après un défilement
@@ -5193,6 +5198,11 @@ translations:
   Sliced for a Different Setup: 'Tranché pour une autre configuration'
   Sliced for a High Flow nozzle on T{}; the printer has a standard one.: 'Découpé pour une buse High Flow sur T{} ; l''imprimante a une buse standard.'
   Sliced for a standard nozzle on T{}; the printer has High Flow.: 'Découpé pour une buse standard sur T{} ; l''imprimante a une buse High Flow.'
+  Sliced for a High Flow nozzle; the printer has a standard one.: 'Découpé pour une buse High Flow ; l''imprimante a une buse standard.'
+  Sliced for a standard nozzle; the printer has High Flow.: 'Découpé pour une buse standard ; l''imprimante a une buse High Flow.'
+  Klipper restarting...: 'Redémarrage de Klipper...'
+  The print changed while you were deciding, so nothing was canceled.: 'L''impression a changé pendant votre choix, rien n''a donc été annulé.'
+  Klipper isn't ready, so the nozzle size can't be changed: 'Klipper n''est pas prêt, la taille de la buse ne peut donc pas être modifiée'
   Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.: 'Tranché pour une buse de {:g} mm sur T{} ; l''imprimante a {:g} mm.'
   Sliced for {}, not {}.: 'Tranché pour {}, pas pour {}.'
   Slicer: Trancheur
@@ -6784,8 +6794,8 @@ translations:
   What happens next: 'Ce qui se passe ensuite'
   What happens when a print ends: 'Ce qui se passe à la fin d''une impression'
   What it does: Ce que ça fait
-  ? When a slicer uploads and starts a file that moves past this printer's travel, heats past its limits or uses a missing tool, keep the file but do not start it.
-  : 'Quand un trancheur envoie et lance un fichier qui dépasse la course de cette imprimante, chauffe au-delà de ses limites ou utilise un outil absent, garder le fichier sans le lancer.'
+  ? When a slicer uploads and starts a file that moves past this printer's travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it.
+  : 'Quand un trancheur envoie et lance un fichier qui dépasse la course de cette imprimante, chauffe au-delà de ses limites, utilise un outil absent ou a été tranché pour une autre taille de buse, garder le fichier sans le lancer.'
   When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs.: Quand activé, seule la macro s'exécute. Quand désactivé, les températures sont définies d'abord, puis la macro s'exécute.
   When it is safe, restart the firmware.: Quand vous pouvez le faire sans risque, redémarrez le firmware.
   When this spool runs out, printing continues from {}.: 'Quand cette bobine est vide, l''impression reprend depuis {}.'

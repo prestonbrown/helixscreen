@@ -1828,6 +1828,7 @@
   <translation tag="Endless Spool change failed" ru="Не удалось изменить бесконечную катушку"/>
   <translation tag="Endless Spool is configured in its package, not from here" ru="Бесконечная катушка настраивается в своём плагине, не здесь"/>
   <translation tag="Endless Spool is on but no two slots hold matching filament, so nothing will switch on runout" ru="Бесконечная катушка включена, но нет двух слотов с совпадающим филаментом, поэтому переключение при обрыве не сработает"/>
+  <translation tag="Endless Spool is on, loaded spool has no backup" ru="Бесконечная катушка включена, у загруженной катушки нет резервной"/>
   <translation tag="Endless Spool is turned off" ru="Бесконечная катушка выключена"/>
   <translation tag="Endless Spool is turned off on this MMU" ru="Бесконечная катушка отключена на этом MMU"/>
   <translation tag="Endless Spool state unknown" ru="Бесконечная катушка: состояние неизвестно"/>
@@ -2687,7 +2688,9 @@
   <translation tag="Idle timeout in {}" ru="Тайм-аут простоя через {}"/>
   <translation tag="If Moonraker is local or your screen is attached to the printer directly, we&apos;ll connect automatically" ru="Если Moonraker локальный или экран подключён к принтеру напрямую, подключение произойдёт автоматически"/>
   <translation tag="If Moonraker is local or your screen is attached to the printer, we&apos;ll connect automatically" ru="Если Moonraker локальный или экран подключён к принтеру, подключение произойдёт автоматически"/>
+  <translation tag="If a {:g} mm nozzle is fitted, set it in Settings &gt; Printing &gt; Toolhead." ru="Если установлено сопло {:g} мм, укажите его в Настройки &gt; Печать &gt; Печатающая головка."/>
   <translation tag="If the extruder has no tension lever, see your printer&apos;s manual." ru="Если у экструдера нет рычага прижима, см. руководство к принтеру."/>
+  <translation tag="If the nozzles are fitted as the file says, set them in Settings &gt; Printing &gt; Toolhead." ru="Если установлены сопла, указанные в файле, укажите их в Настройки &gt; Печать &gt; Печатающая головка."/>
   <translation tag="Ignore" ru="Игнорировать"/>
   <translation tag="Ignore the click that fires when you lift after scrolling" ru="Игнорировать клик, возникающий при отпускании после прокрутки"/>
   <translation tag="Ignored: never warns" ru="Игнорируется: без предупреждений"/>
@@ -2887,12 +2890,14 @@
   <translation tag="Klipper has not loaded the timelapse macros, so no frames are captured. Add this line to printer.cfg and restart Klipper:" ru="Klipper не загрузил макросы таймлапса, поэтому кадры не снимаются. Добавьте эту строку в printer.cfg и перезапустите Klipper:"/>
   <translation tag="Klipper is halted — restart firmware to continue" ru="Klipper остановлен — перезапустите прошивку, чтобы продолжить"/>
   <translation tag="Klipper is restarting. Timelapse frames are captured from the next print." ru="Klipper перезапускается. Кадры таймлапса будут сниматься со следующей печати."/>
+  <translation tag="Klipper isn&apos;t ready, so the nozzle size can&apos;t be changed" ru="Klipper не готов, поэтому размер сопла нельзя изменить"/>
   <translation tag="Klipper may restart" ru="Klipper может перезапуститься"/>
   <translation tag="Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper&apos;s message below lists the boards." ru="Klipper на хосте обновлён, а прошивка на одной или нескольких платах управления старше. Платы перечислены в сообщении Klipper ниже."/>
   <translation tag="Klipper or Moonraker may restart while it updates." ru="Во время обновления Klipper или Moonraker могут перезапуститься."/>
   <translation tag="Klipper ready" ru="Klipper готов"/>
   <translation tag="Klipper reserves &apos;default&apos; for new calibrations. Choose another name." ru="Klipper резервирует &apos;default&apos; для новых калибровок. Выберите другое имя."/>
   <translation tag="Klipper restarting - macros activating" ru="Перезапуск Klipper - активация макросов"/>
+  <translation tag="Klipper restarting..." ru="Перезапуск Klipper..."/>
   <translation tag="Klipper restarts before calibrating." ru="Klipper перезапустится перед калибровкой."/>
   <translation tag="Klipper restarts, about 20 s" ru="Klipper перезапускается, около 20 с"/>
   <translation tag="Klipper shut down" ru="Klipper остановлен"/>
@@ -5101,8 +5106,11 @@
   <translation tag="Sliced colors" ru="Цвета из слайсера"/>
   <translation tag="Sliced for a Different Setup" ru="Нарезано для другой конфигурации"/>
   <translation tag="Sliced for a High Flow nozzle on T{}; the printer has a standard one." ru="Нарезано для сопла High Flow на T{}; в принтере стандартное сопло."/>
+  <translation tag="Sliced for a High Flow nozzle; the printer has a standard one." ru="Нарезано для сопла High Flow; в принтере стандартное сопло."/>
   <translation tag="Sliced for a standard nozzle on T{}; the printer has High Flow." ru="Нарезано для стандартного сопла на T{}; в принтере сопло High Flow."/>
+  <translation tag="Sliced for a standard nozzle; the printer has High Flow." ru="Нарезано для стандартного сопла; в принтере сопло High Flow."/>
   <translation tag="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm." ru="Нарезано для сопла {:g} мм на T{}; у принтера {:g} мм."/>
+  <translation tag="Sliced for a {:g} mm nozzle; the printer has {:g} mm." ru="Нарезано для сопла {:g} мм; у принтера {:g} мм."/>
   <translation tag="Sliced for {}, not {}." ru="Нарезано для {}, а не для {}."/>
   <translation tag="Slicer" ru="Слайсер"/>
   <translation tag="Slide the paper back and forth." ru="Двигайте бумагу вперёд и назад."/>
@@ -5750,6 +5758,7 @@
   <translation tag="The previous settings come back in %d seconds unless you keep these." ru="Прежние настройки вернутся через %d с, если вы не оставите эти."/>
   <translation tag="The print already moved to another toolhead" ru="Печать уже перешла на другую печатающую головку"/>
   <translation tag="The print can no longer resume from here" ru="Печать больше нельзя продолжить отсюда"/>
+  <translation tag="The print changed while you were deciding, so nothing was canceled." ru="Печать изменилась, пока вы решали, поэтому ничего не отменено."/>
   <translation tag="The print ended before any layer was printed. Nothing was changed." ru="Печать завершилась до первого слоя. Ничего не изменено."/>
   <translation tag="The print ended before the first strip. Nothing was changed." ru="Печать закончилась до первой полоски. Ничего не изменено."/>
   <translation tag="The print file is damaged" ru="Файл печати повреждён"/>
@@ -5896,6 +5905,7 @@
   <translation tag="The shell could not start: {}" ru="Не удалось запустить оболочку: {}"/>
   <translation tag="The shell exited. Tap the terminal to start a new one." ru="Оболочка завершилась. Коснитесь терминала, чтобы запустить новую."/>
   <translation tag="The sides should converge at the same height. Apart means the {} is a little off." ru="Стороны должны сходиться на одной высоте. Расхождение значит, что {} немного не тот."/>
+  <translation tag="The size is saved and takes effect at the next Klipper restart." ru="Размер сохранён и вступит в силу при следующем перезапуске Klipper."/>
   <translation tag="The slot asked to eject still has its filament loaded in the toolhead." ru="В слоте, который нужно извлечь, филамент всё ещё загружен в печатающую головку."/>
   <translation tag="The slot chosen for this tool change has no filament at its inlet." ru="У слота, выбранного для этой смены инструмента, нет филамента на входе."/>
   <translation tag="The speed of one fan you choose" ru="Скорость выбранного вентилятора"/>
@@ -6614,7 +6624,7 @@
   <translation tag="What happens next" ru="Что будет дальше"/>
   <translation tag="What happens when a print ends" ru="Что происходит по окончании печати"/>
   <translation tag="What it does" ru="Что делает"/>
-  <translation tag="When a slicer uploads and starts a file that moves past this printer&apos;s travel, heats past its limits or uses a missing tool, keep the file but do not start it." ru="Если слайсер загружает и запускает файл, который выходит за ход этого принтера, нагревает выше его пределов или использует отсутствующий инструмент, сохранить файл, но не запускать печать."/>
+  <translation tag="When a slicer uploads and starts a file that moves past this printer&apos;s travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it." ru="Если слайсер загружает и запускает файл, который выходит за ход этого принтера, нагревает выше его пределов, использует отсутствующий инструмент или нарезан под другой размер сопла, сохранить файл, но не запускать печать."/>
   <translation tag="When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs." ru="Когда включено, запускается только макрос. Когда выключено, сначала задаются температуры, затем запускается макрос."/>
   <translation tag="When it is safe, restart the firmware." ru="Когда это будет безопасно, перезапустите прошивку."/>
   <translation tag="When this spool runs out, printing continues from {}." ru="Когда эта катушка закончится, печать продолжится с {}."/>

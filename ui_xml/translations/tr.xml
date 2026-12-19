@@ -1771,6 +1771,7 @@
   <translation tag="Endless Spool change failed" tr="Kesintisiz Makara değişimi başarısız"/>
   <translation tag="Endless Spool is configured in its package, not from here" tr="Kesintisiz Makara ayarları buradan değil, kendi paketinden yapılır"/>
   <translation tag="Endless Spool is on but no two slots hold matching filament, so nothing will switch on runout" tr="Kesintisiz Makara açık, ancak eşleşen filament bulunan iki yuva yok. Filament bitince otomatik geçiş yapılamaz"/>
+  <translation tag="Endless Spool is on, loaded spool has no backup" tr="Kesintisiz Makara açık, yüklü makaranın yedeği yok"/>
   <translation tag="Endless Spool is turned off" tr="Kesintisiz Makara kapalı"/>
   <translation tag="Endless Spool is turned off on this MMU" tr="Bu MMU&apos;da Kesintisiz Makara kapalı"/>
   <translation tag="Endless Spool state unknown" tr="Kesintisiz Makara durumu bilinmiyor"/>
@@ -2627,7 +2628,9 @@
   <translation tag="Idle timeout in {}" tr="Boşta zaman aşımı {} içinde"/>
   <translation tag="If Moonraker is local or your screen is attached to the printer directly, we&apos;ll connect automatically" tr="Moonraker yerelse veya ekran doğrudan yazıcıya bağlıysa otomatik bağlanacağız"/>
   <translation tag="If Moonraker is local or your screen is attached to the printer, we&apos;ll connect automatically" tr="Moonraker yerelse veya ekran yazıcıya bağlıysa otomatik bağlanacağız"/>
+  <translation tag="If a {:g} mm nozzle is fitted, set it in Settings &gt; Printing &gt; Toolhead." tr="{:g} mm nozul takılıysa, bunu Ayarlar &gt; Yazdırılıyor &gt; Baskı Kafası bölümünde ayarlayın."/>
   <translation tag="If the extruder has no tension lever, see your printer&apos;s manual." tr="Ekstrüderde gerginlik kolu yoksa yazıcının kılavuzuna bakın."/>
+  <translation tag="If the nozzles are fitted as the file says, set them in Settings &gt; Printing &gt; Toolhead." tr="Dosyada belirtilen nozullar takılıysa, bunları Ayarlar &gt; Yazdırılıyor &gt; Baskı Kafası bölümünde ayarlayın."/>
   <translation tag="Ignore" tr="Yoksay"/>
   <translation tag="Ignore the click that fires when you lift after scrolling" tr="Kaydırmadan sonra parmağınızı kaldırırken oluşan tıklamayı yok say"/>
   <translation tag="Ignored: never warns" tr="Yok sayıldı: uyarı vermez"/>
@@ -2827,12 +2830,14 @@
   <translation tag="Klipper has not loaded the timelapse macros, so no frames are captured. Add this line to printer.cfg and restart Klipper:" tr="Klipper timelapse makrolarını yüklemediğinden kare kaydedilmiyor. Şu satırı printer.cfg dosyasına ekleyip Klipper’ı yeniden başlatın:"/>
   <translation tag="Klipper is halted — restart firmware to continue" tr="Klipper durduruldu — devam etmek için firmware&apos;i yeniden başlatın"/>
   <translation tag="Klipper is restarting. Timelapse frames are captured from the next print." tr="Klipper yeniden başlatılıyor. Timelapse kareleri sonraki baskıdan itibaren kaydedilecek."/>
+  <translation tag="Klipper isn&apos;t ready, so the nozzle size can&apos;t be changed" tr="Klipper hazır değil, bu yüzden nozul boyutu değiştirilemez"/>
   <translation tag="Klipper may restart" tr="Klipper yeniden başlayabilir"/>
   <translation tag="Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper&apos;s message below lists the boards." tr="Ana bilgisayardaki Klipper güncellendi ancak bazı kontrol kartlarının firmware’i daha eski. İlgili kartlar aşağıdaki Klipper mesajında listeleniyor."/>
   <translation tag="Klipper or Moonraker may restart while it updates." tr="Güncelleme sırasında Klipper veya Moonraker yeniden başlayabilir."/>
   <translation tag="Klipper ready" tr="Klipper hazır"/>
   <translation tag="Klipper reserves &apos;default&apos; for new calibrations. Choose another name." tr="Klipper yeni kalibrasyonlar için &apos;default&apos; adını ayırır. Başka bir ad seçin."/>
   <translation tag="Klipper restarting - macros activating" tr="Klipper yeniden başlıyor — makrolar etkinleştiriliyor"/>
+  <translation tag="Klipper restarting..." tr="Klipper yeniden başlatılıyor..."/>
   <translation tag="Klipper restarts before calibrating." tr="Klipper kalibrasyondan önce yeniden başlar."/>
   <translation tag="Klipper restarts, about 20 s" tr="Klipper yeniden başlıyor, yaklaşık 20 sn"/>
   <translation tag="Klipper shut down" tr="Klipper kapatıldı"/>
@@ -5029,8 +5034,11 @@
   <translation tag="Sliced colors" tr="Dilimlenen renkler"/>
   <translation tag="Sliced for a Different Setup" tr="Farklı bir yapılandırma için dilimlenmiş"/>
   <translation tag="Sliced for a High Flow nozzle on T{}; the printer has a standard one." tr="T{} üzerinde Yüksek Akışlı nozul için dilimlenmiş; yazıcıda standart nozul takılı."/>
+  <translation tag="Sliced for a High Flow nozzle; the printer has a standard one." tr="Yüksek Akışlı nozul için dilimlenmiş; yazıcıda standart nozul takılı."/>
   <translation tag="Sliced for a standard nozzle on T{}; the printer has High Flow." tr="T{} üzerinde standart nozul için dilimlenmiş; yazıcıda Yüksek Akışlı nozul takılı."/>
+  <translation tag="Sliced for a standard nozzle; the printer has High Flow." tr="Standart nozul için dilimlenmiş; yazıcıda Yüksek Akışlı nozul takılı."/>
   <translation tag="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm." tr="{:g} mm nozul için T{} üzerinde dilimlenmiş; yazıcıda {:g} mm nozul takılı."/>
+  <translation tag="Sliced for a {:g} mm nozzle; the printer has {:g} mm." tr="{:g} mm nozul için dilimlenmiş; yazıcıda {:g} mm nozul takılı."/>
   <translation tag="Sliced for {}, not {}." tr="{} için dilimlenmiş; {} için değil."/>
   <translation tag="Slicer" tr="Dilimleyici"/>
   <translation tag="Slide the paper back and forth." tr="Kâğıdı ileri geri hareket ettirin."/>
@@ -5678,6 +5686,7 @@
   <translation tag="The previous settings come back in %d seconds unless you keep these." tr="Bu ayarları korumazsanız %d saniye içinde önceki ayarlar geri gelecek."/>
   <translation tag="The print already moved to another toolhead" tr="Baskı zaten başka bir kafaya aktarıldı"/>
   <translation tag="The print can no longer resume from here" tr="Baskı artık bu noktadan sürdürülemez"/>
+  <translation tag="The print changed while you were deciding, so nothing was canceled." tr="Siz karar verirken yazdırma değişti, bu yüzden hiçbir şey iptal edilmedi."/>
   <translation tag="The print ended before any layer was printed. Nothing was changed." tr="Hiçbir katman basılmadan baskı sona erdi. Hiçbir şey değiştirilmedi."/>
   <translation tag="The print ended before the first strip. Nothing was changed." tr="Baskı ilk şeritten önce sona erdi. Hiçbir ayar değiştirilmedi."/>
   <translation tag="The print file is damaged" tr="Baskı dosyası bozuk"/>
@@ -5824,6 +5833,7 @@
   <translation tag="The shell could not start: {}" tr="Kabuk başlatılamadı: {}"/>
   <translation tag="The shell exited. Tap the terminal to start a new one." tr="Kabuk oturumu kapandı. Yeni oturum başlatmak için terminale dokunun."/>
   <translation tag="The sides should converge at the same height. Apart means the {} is a little off." tr="İki taraf aynı yükseklikte birleşmelidir. Ayrı kalmaları {} ayarının biraz hatalı olduğunu gösterir."/>
+  <translation tag="The size is saved and takes effect at the next Klipper restart." tr="Boyut kaydedildi ve Klipper&apos;ın bir sonraki yeniden başlatılmasında geçerli olur."/>
   <translation tag="The slot asked to eject still has its filament loaded in the toolhead." tr="Çıkarılması istenen yuvanın filamenti hâlâ baskı kafasında yüklü."/>
   <translation tag="The slot chosen for this tool change has no filament at its inlet." tr="Bu kafa değişimi için seçilen yuvanın girişinde filament yok."/>
   <translation tag="The speed of one fan you choose" tr="Seçtiğiniz tek bir fanın hızı"/>
@@ -6542,7 +6552,7 @@
   <translation tag="What happens next" tr="Sonra ne olacak"/>
   <translation tag="What happens when a print ends" tr="Baskı bittiğinde ne olur"/>
   <translation tag="What it does" tr="Ne işe yarar"/>
-  <translation tag="When a slicer uploads and starts a file that moves past this printer&apos;s travel, heats past its limits or uses a missing tool, keep the file but do not start it." tr="Dilimleyici, yazıcının hareket veya sıcaklık sınırlarını aşan ya da bulunmayan bir kafa kullanan dosya gönderirse dosyayı sakla fakat baskıyı başlatma."/>
+  <translation tag="When a slicer uploads and starts a file that moves past this printer&apos;s travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it." tr="Dilimleyici, yazıcının hareket veya sıcaklık sınırlarını aşan, bulunmayan bir kafa kullanan ya da başka bir nozul boyutu için dilimlenmiş dosya gönderirse dosyayı sakla fakat baskıyı başlatma."/>
   <translation tag="When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs." tr="Etkinse yalnızca makro çalışır. Devre dışıysa önce sıcaklıklar ayarlanır, sonra makro çalıştırılır."/>
   <translation tag="When it is safe, restart the firmware." tr="Güvenli olduğunda firmware&apos;i yeniden başlatın."/>
   <translation tag="When this spool runs out, printing continues from {}." tr="Bu makara bittiğinde baskı {} üzerinden devam eder."/>

@@ -1876,6 +1876,7 @@ translations:
   Endless Spool change failed: '更改无限料盘失败'
   Endless Spool is configured in its package, not from here: 无限料盘在其插件中配置，而非此处
   Endless Spool is on but no two slots hold matching filament, so nothing will switch on runout: 无限料盘已开启，但没有两个槽位装有相同的耗材，因此耗材用尽时不会切换
+  Endless Spool is on, loaded spool has no backup: '无限料盘已开启，但已加载的料盘没有备用'
   Endless Spool is turned off: "无限料盘已关闭"
   Endless Spool is turned off on this MMU: '此 MMU 上的无限料盘已关闭'
   Endless Spool state unknown: 无限料盘状态未知
@@ -2746,6 +2747,10 @@ translations:
   Idle timeout in {}: '{} 后空闲超时'
   If Moonraker is local or your screen is attached to the printer directly, we'll connect automatically: 如果 Moonraker 在本地或屏幕直接连接到打印机，将自动连接
   If Moonraker is local or your screen is attached to the printer, we'll connect automatically: 如果 Moonraker 在本地或屏幕连接到打印机，将自动连接
+  Sliced for a {:g} mm nozzle; the printer has {:g} mm.: '按 {:g} mm 喷嘴切片；打印机为 {:g} mm。'
+  If a {:g} mm nozzle is fitted, set it in Settings > Printing > Toolhead.: '如果实际安装的是 {:g} mm 喷嘴，请在 设置 > 打印 > 工具头 中设置。'
+  If the nozzles are fitted as the file says, set them in Settings > Printing > Toolhead.: '如果实际安装的喷嘴与文件一致，请在 设置 > 打印 > 工具头 中设置。'
+  The size is saved and takes effect at the next Klipper restart.: '尺寸已保存，将在 Klipper 下次重启时生效。'
   If the extruder has no tension lever, see your printer's manual.: "如果挤出机没有张紧杆,请参阅打印机手册。"
   Ignore: 忽略
   Ignore the click that fires when you lift after scrolling: 忽略滚动后抬起手指时触发的点击
@@ -5188,6 +5193,11 @@ translations:
   Sliced for a Different Setup: '为不同配置切片'
   Sliced for a High Flow nozzle on T{}; the printer has a standard one.: '已按 T{} 的 High Flow 喷嘴切片；打印机装的是标准喷嘴。'
   Sliced for a standard nozzle on T{}; the printer has High Flow.: '已按 T{} 的标准喷嘴切片；打印机装的是 High Flow 喷嘴。'
+  Sliced for a High Flow nozzle; the printer has a standard one.: '已按 High Flow 喷嘴切片；打印机装的是标准喷嘴。'
+  Sliced for a standard nozzle; the printer has High Flow.: '已按标准喷嘴切片；打印机装的是 High Flow 喷嘴。'
+  Klipper restarting...: 'Klipper 重启中...'
+  The print changed while you were deciding, so nothing was canceled.: '您决定时打印已更改，因此未取消任何内容。'
+  Klipper isn't ready, so the nozzle size can't be changed: 'Klipper 尚未就绪，因此无法更改喷嘴尺寸'
   Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.: '按 {:g} mm 喷嘴（T{}）切片；打印机为 {:g} mm。'
   Sliced for {}, not {}.: '为 {} 切片，而不是 {}。'
   Slicer: 切片软件
@@ -6782,8 +6792,8 @@ translations:
   What happens next: '接下来会发生什么'
   What happens when a print ends: '打印结束时的操作'
   What it does: 作用
-  ? When a slicer uploads and starts a file that moves past this printer's travel, heats past its limits or uses a missing tool, keep the file but do not start it.
-  : '当切片软件上传并启动的文件超出此打印机的行程、加热超过其上限或使用不存在的工具时，保留文件但不开始打印。'
+  ? When a slicer uploads and starts a file that moves past this printer's travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it.
+  : '当切片软件上传并启动的文件超出此打印机的行程、加热超过其上限、使用不存在的工具或是为其他喷嘴尺寸切片时，保留文件但不开始打印。'
   When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs.: 启用时仅运行宏。禁用时先设置温度，然后运行宏。
   When it is safe, restart the firmware.: 在安全时重启固件。
   When this spool runs out, printing continues from {}.: '此料盘用尽时，将从{}继续打印。'

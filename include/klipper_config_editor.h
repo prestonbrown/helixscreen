@@ -114,14 +114,41 @@ struct ExpectedSetting {
 bool settings_hold(const nlohmann::json& settings, const std::vector<ExpectedSetting>& expected,
                    std::string* mismatch = nullptr);
 
-/// What the FIRMWARE_RESTART monitor makes of one printer.info poll.
+/// How long a safe edit waits for Klipper to come back READY by default.
+inline constexpr int kSafeEditRestartTimeoutMs = 15000;
+
+/// The restart a safe edit sends once the file is written. A value only the
+/// host reads needs RESTART; FIRMWARE_RESTART also resets the MCUs, which some
+/// printers do not survive cleanly. The restart that undoes a failed edit is
+/// always a FIRMWARE_RESTART. None saves the file and sends no restart; the backup
+/// is removed once the file is written.
+enum class RestartKind {
+    Firmware, ///< FIRMWARE_RESTART: host and MCUs
+    Klipper,  ///< RESTART: the host reloads its config
+    None,     ///< no restart: the file is saved and Klipper runs on until its next one
+};
+
+/// The command @p restart sends, for logs and error text.
+[[nodiscard]] inline const char* restart_command_name(RestartKind restart) {
+    switch (restart) {
+    case RestartKind::Klipper:
+        return "RESTART";
+    case RestartKind::None:
+        return "none";
+    case RestartKind::Firmware:
+        break;
+    }
+    return "FIRMWARE_RESTART";
+}
+
+/// What the restart monitor makes of one printer.info poll.
 enum class RestartVerdict {
     Waiting, ///< poll again
     Ready,   ///< Klippy is ready on the restarted config
     Failed,  ///< the restart left Klippy in error, or not ready in time
 };
 
-/// The FIRMWARE_RESTART monitor's memory across polls. Right after the restart
+/// The restart monitor's memory across polls. Right after the restart
 /// is accepted, printer.info can still answer with the old Klippy's state, so
 /// a READY or ERROR counts only once a poll has seen the restart (Klippy
 /// starting, or Moonraker without a Klippy) or `settle_ms` have passed.
@@ -194,7 +221,7 @@ class KlipperConfigEditor {
 
     KlipperConfigEditor();
 
-    /// Cancels any in-flight FIRMWARE_RESTART health monitor and waits for it to
+    /// Cancels any in-flight restart health monitor and waits for it to
     /// unwind. The monitor polls on an HttpExecutor::fast() worker while holding
     /// `this` and the IMoonrakerAPI by reference, and this editor is a member of
     /// InputShaperPanel / PIDCalibrationPanel — both destroyed by
@@ -286,14 +313,15 @@ class KlipperConfigEditor {
     /// must run on the main thread; elsewhere it refuses.
     void set_restart_refusal_source(RestartRefusalSource source);
 
-    /// How often the FIRMWARE_RESTART health monitor polls Klippy's state and
+    /// How often the restart health monitor polls Klippy's state and
     /// the cancel flag. A monitor already running keeps the interval it started with.
     void set_restart_poll_interval(std::chrono::milliseconds interval) {
         restart_poll_interval_ = interval;
     }
 
-    /// The toast that announces the editor's FIRMWARE_RESTART, untranslated
-    /// English. Empty, the default, shows the generic "Firmware restarting...".
+    /// The toast that announces the editor's restart, untranslated
+    /// English. Empty, the default, shows "Firmware restarting..." (or "Klipper restarting..."
+    /// for a plain RESTART).
     void set_restart_announcement(std::string message) {
         restart_announcement_ = std::move(message);
     }
@@ -310,7 +338,8 @@ class KlipperConfigEditor {
     /// @param restart_timeout_ms How long to wait for Klipper to come back (default 15000ms)
     void safe_edit_value(IMoonrakerAPI& api, const std::string& section, const std::string& key,
                          const std::string& new_value, SuccessCallback on_success,
-                         ErrorCallback on_error, int restart_timeout_ms = 15000);
+                         ErrorCallback on_error,
+                         int restart_timeout_ms = kSafeEditRestartTimeoutMs);
 
     /// Apply multiple edits to the same section atomically.
     /// All edits are applied to the in-memory content string before uploading.
@@ -328,8 +357,9 @@ class KlipperConfigEditor {
     /// Call safe_multi_edit() and safe_edit_value() from the main thread.
     void safe_multi_edit(IMoonrakerAPI& api, const std::string& section,
                          const std::vector<ConfigEdit>& edits, SuccessCallback on_success,
-                         ErrorCallback on_error, int restart_timeout_ms = 15000,
-                         std::vector<ExpectedSetting> expected = {});
+                         ErrorCallback on_error, int restart_timeout_ms = kSafeEditRestartTimeoutMs,
+                         std::vector<ExpectedSetting> expected = {},
+                         RestartKind restart = RestartKind::Firmware);
 
   private:
     /// How a restart that Klipper does not survive is undone, and what a
@@ -343,7 +373,7 @@ class KlipperConfigEditor {
     void file_api_multi_edit(IMoonrakerAPI& api, const std::string& section,
                              const std::vector<ConfigEdit>& edits, SuccessCallback on_success,
                              ErrorCallback on_error, int restart_timeout_ms,
-                             std::vector<ExpectedSetting> expected);
+                             std::vector<ExpectedSetting> expected, RestartKind restart);
 
     /// The plugin route: read the section, write through
     /// server.helix.config_edit, then restart. Falls back to the file route
@@ -351,19 +381,21 @@ class KlipperConfigEditor {
     void plugin_multi_edit(IMoonrakerAPI& api, const std::string& section,
                            const std::vector<ConfigEdit>& edits, SuccessCallback on_success,
                            ErrorCallback on_error, int restart_timeout_ms,
-                           std::vector<ExpectedSetting> expected);
+                           std::vector<ExpectedSetting> expected, RestartKind restart);
 
-    /// Send FIRMWARE_RESTART and watch Klipper come back (judge_restart_poll());
+    /// Send @p restart and watch Klipper come back (judge_restart_poll());
     /// @p recovery undoes the edit when it does not come back READY with every
     /// @p expected setting within @p restart_timeout_ms.
     void restart_and_monitor(IMoonrakerAPI& api, RestartRecovery recovery,
                              SuccessCallback on_success, ErrorCallback on_error,
-                             int restart_timeout_ms, std::vector<ExpectedSetting> expected);
+                             int restart_timeout_ms, std::vector<ExpectedSetting> expected,
+                             RestartKind restart);
 
     /// restart_and_monitor() after its main-thread check: announce, restart, watch.
     void send_restart_and_monitor(IMoonrakerAPI& api, RestartRecovery recovery,
                                   SuccessCallback on_success, ErrorCallback on_error,
-                                  int restart_timeout_ms, std::vector<ExpectedSetting> expected);
+                                  int restart_timeout_ms, std::vector<ExpectedSetting> expected,
+                                  RestartKind restart);
 
     ConfigEditRoute route() const;
 
