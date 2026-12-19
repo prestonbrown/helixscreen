@@ -1924,7 +1924,7 @@ detect_rollback_dir() {
 
     # Filesystem device backing the install partition — candidates on the same
     # device free no space when we relocate there.
-    _install_dev=$(_fs_id "$install_parent")
+    _install_dev=$(_fs_device "$install_parent")
 
     for _cand in $_candidates; do
         [ -d "$_cand" ] || continue
@@ -1938,7 +1938,7 @@ detect_rollback_dir() {
             continue
         fi
 
-        _dev=$(_fs_id "$_cand")
+        _dev=$(_fs_device "$_cand")
         # Skip tmpfs — volatile RAM, a reboot mid-update loses the rollback.
         [ "$_dev" = "tmpfs" ] && continue
         # Skip same filesystem as the install — relocating there frees nothing.
