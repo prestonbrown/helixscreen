@@ -286,6 +286,27 @@ TEST_CASE_METHOD(LinkedLaneEditor, "a scanned spool leaves the lane that held it
     leave();
 }
 
+TEST_CASE_METHOD(LinkedLaneEditor, "a spool refused from the spool list says so over the list",
+                 "[ams_edit_overlay][live_save]") {
+    const auto tap = [this](lv_obj_t* under, const char* name) {
+        lv_obj_t* target = lv_obj_find_by_name(under, name);
+        REQUIRE(target);
+        lv_obj_send_event(target, LV_EVENT_CLICKED, nullptr);
+        settle();
+    };
+    open(0);
+    tap(overlay.get_root(), "btn_my_spools");
+    REQUIRE(access.page() == AmsEditOverlay::kPageList);
+    lanes->refuse = true;
+    lv_obj_t* row = lv_obj_find_by_name(overlay.get_root(), "spool_assign_row_0");
+    REQUIRE(row);
+    tap(row, "row_use");
+    CHECK(backend->get_slot_info(0).spoolman_id == 7);
+    REQUIRE(toasts.shown.size() == 1);
+    CHECK(toasts.shown[0].message == "Not saved: refused. Try again.");
+    leave();
+}
+
 TEST_CASE_METHOD(LinkedLaneEditor, "a save that settles under the color page keeps the page's pick",
                  "[ams_edit_overlay][live_save][color_picker]") {
     open(0);

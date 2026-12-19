@@ -723,6 +723,7 @@ TEST_CASE("an AFC with no Spoolman refuses a spool link before writing it",
         // AFC publishes false for its Spoolman URL when none is configured.
         helper.feed_afc_state({{"spoolman", false}});
         helper.clear_captured_gcodes();
+        CHECK(helper.link_spool_refusal() == "AFC has no Spoolman configured");
         const AmsError err = helix::test::apply_edit(helper, 0, linked);
         CHECK_FALSE(err.success());
         CHECK(err.user_msg == "AFC has no Spoolman configured");
@@ -731,6 +732,7 @@ TEST_CASE("an AFC with no Spoolman refuses a spool link before writing it",
     }
     SECTION("Spoolman on: the link is sent") {
         helper.feed_afc_state({{"spoolman", "http://192.0.2.1:7912"}});
+        CHECK(helper.link_spool_refusal().empty());
         REQUIRE(helix::test::apply_edit(helper, 0, linked).success());
         CHECK(helper.has_gcode("SET_SPOOL_ID LANE=lane1 SPOOL_ID=7"));
     }

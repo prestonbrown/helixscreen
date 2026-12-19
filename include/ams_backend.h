@@ -960,6 +960,12 @@ class AmsBackend : public AmsCapabilityHost {
         return {};
     }
 
+    /// Why no Spoolman spool can be linked to a lane here, or empty. The edit itself is
+    /// refused with the same words; a move asks first, before it empties the old lane.
+    [[nodiscard]] virtual std::string link_spool_refusal() const {
+        return {};
+    }
+
     /**
      * @brief Firmware "seated & loaded" for this slot.
      *

@@ -686,6 +686,7 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
 
     // Configuration
     AmsError apply_user_edit(int slot_index, const SlotInfo& info) override;
+    [[nodiscard]] std::string link_spool_refusal() const override;
 
     /// The lane's inline colour scan (a TD-1), which SlotInfo keeps apart from
     /// color_rgb: the scanner's colour is the reading.
@@ -910,6 +911,7 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// or false/null without one); unset until a frame states it. AFC's
     /// SET_SPOOL_ID does nothing without one and still answers OK.
     std::optional<bool> afc_spoolman_configured_;
+    [[nodiscard]] std::string link_spool_refusal_locked() const;
 
     // User-attached slot identity (FilamentSlotOverrideStore)
     //

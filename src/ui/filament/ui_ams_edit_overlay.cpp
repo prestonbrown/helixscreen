@@ -4781,9 +4781,11 @@ void AmsEditOverlay::restore_original_values() {
 
 void AmsEditOverlay::show_save_problem(const std::string& message) {
     set_save_state(kSaveFailed, message);
-    // A panel, the color page or the keypad covers the summary's line: say it there too.
+    // Only the summary has the line. Another page, the color page or the keypad hides it: say
+    // it there too.
     lv_obj_t* top = helix::nav::top_overlay();
-    if (top != nullptr && top != overlay_root_) {
+    if ((top != nullptr && top != overlay_root_) ||
+        lv_subject_get_int(&page_subject_) != kPageSummary) {
         ToastManager::instance().show(ToastSeverity::WARNING, message.c_str(), 4000);
     }
 }

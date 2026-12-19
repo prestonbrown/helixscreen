@@ -493,6 +493,12 @@ bool SpoolSaveQueue::start_move(const std::shared_ptr<Run>& run) {
         fail(run, refusal);
         return false;
     }
+    if (change.slot_index >= 0 && link.spoolman_id > 0) {
+        if (const std::string refusal = backend->link_spool_refusal(); !refusal.empty()) {
+            fail(run, not_saved_message(PendingOutcome::Failed, refusal));
+            return false;
+        }
+    }
     run->from = from;
     run->from_held = backend->get_slot_info(from);
     spdlog::info("[SpoolSaveQueue] Moving a spool from slot {} to slot {}", from,

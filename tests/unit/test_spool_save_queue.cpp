@@ -42,6 +42,10 @@ struct RefusableLanes : AmsBackendMock {
     int refuse_lane = -1;       ///< only this one refuses
     bool one_lane_only = false; ///< refuses a spool another lane holds, as AFC does
     bool records_ready = true;
+    std::string no_links; ///< why no spool can be linked at all
+    std::string link_spool_refusal() const override {
+        return no_links;
+    }
     std::vector<std::pair<int, int>> writes; ///< lane and the spool written to it
     AmsError apply_user_edit(int slot_index, const SlotInfo& info) override {
         bool held_elsewhere = false;
@@ -373,6 +377,16 @@ TEST_CASE_METHOD(QueueFixture,
         CHECK(reports[0].saved);
         CHECK(lane(0).spoolman_id == 9);
         CHECK(lane(2).spoolman_id == 0);
+    }
+    SECTION("no spool can be linked here: the old lane is never cleared") {
+        lanes->no_links = "no Spoolman";
+        lanes->writes.clear();
+        submit_watched(change);
+        settle();
+        REQUIRE(reports.size() == 1);
+        CHECK(reports[0].message == "Not saved: no Spoolman. Try again.");
+        CHECK(lanes->writes.empty());
+        CHECK(lane(2).spoolman_id == 9);
     }
     SECTION("refused: the spool is back where it was") {
         lanes->refuse_lane = 0;
