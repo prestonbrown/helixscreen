@@ -29,6 +29,17 @@ TEST_CASE("a lane's first tag id links only a lane linked to nothing", "[ams][ta
     CHECK_FALSE(t.observe(2, seated(42, 42)));
 }
 
+TEST_CASE("a lane's first tag id never replaces a registry spool",
+          "[ams][tag_link][local_spools]") {
+    TagSpoolLinkTracker t;
+    TagSpoolSighting holding_local = seated(42);
+    holding_local.lane_holds_local = true;
+    CHECK_FALSE(t.observe(0, holding_local));
+    // The same lane, once the registry spool is gone, is a lane linked to nothing.
+    CHECK_FALSE(t.observe(0, empty_lane()));
+    CHECK(t.observe(0, seated(42)) == 42);
+}
+
 TEST_CASE("an insert links the lane to its tag's spool, replacing the link", "[ams][tag_link]") {
     TagSpoolLinkTracker t;
     CHECK_FALSE(t.observe(0, empty_lane(7)));

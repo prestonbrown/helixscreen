@@ -183,6 +183,33 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK_FALSE(translucent(spools[1].id));
 }
 
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "SpoolmanListView - a spool with an unknown remaining weight draws full",
+                 "[spoolman_list_view][ui_integration][local_spools]") {
+    SpoolmanListView view;
+    lv_obj_t* container = lv_obj_create(test_screen());
+    lv_obj_set_size(container, 400, 600);
+    lv_obj_set_scrollable(container, true);
+    lv_obj_set_flex_flow(container, LV_FLEX_FLOW_COLUMN);
+    view.setup(container);
+
+    auto spools = make_test_spools(2);
+    spools[0].remaining_weight_g = SpoolInfo::kRemainingUnknown;
+    spools[1].remaining_weight_g = 250.0;
+    view.populate(spools, 0);
+    process_lvgl(50);
+
+    const auto fill = [&](int id) {
+        lv_obj_t* row = find_row_for_spool(container, id);
+        REQUIRE(row != nullptr);
+        lv_obj_t* canvas = lv_obj_find_by_name(row, "spool_canvas");
+        REQUIRE(canvas != nullptr);
+        return ui_spool_canvas_get_fill_level(canvas);
+    };
+    CHECK(fill(spools[0].id) == Catch::Approx(1.0f));
+    CHECK(fill(spools[1].id) == Catch::Approx(0.25f));
+}
+
 TEST_CASE_METHOD(LVGLUITestFixture, "SpoolmanListView - active indicator moves to the new spool",
                  "[spoolman_list_view][ui_integration]") {
     SpoolmanListView view;

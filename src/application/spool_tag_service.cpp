@@ -266,10 +266,6 @@ std::string reader_status_text(const ScanState& state) {
     return lv_tr("No reader found");
 }
 
-lv_subject_t* spool_source_available_subject() {
-    return s_source_available.is_live() ? &s_source_available : nullptr;
-}
-
 lv_subject_t* available_subject() {
     return s_available.is_live() ? &s_available : nullptr;
 }

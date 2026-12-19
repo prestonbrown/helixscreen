@@ -292,3 +292,22 @@ TEST_CASE_METHOD(LVGLTestFixture, "Undo of a spool chosen for a lane-linked plac
     CHECK(places.positions()[0].kind == Kind::Lane);
     CHECK(places.positions()[0].lane == 1);
 }
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "A registry spool with no material still fills the place it is put in",
+                 "[dryer_spools][local_spools]") {
+    helix::ui::DryerSpoolPlaces places;
+    places.open("ff_vds", 4, nullptr);
+
+    helix::ui::AmsEditOverlay::SpoolTarget target = places.editor_target(0, "Chamber A · Left");
+    SlotInfo registry;
+    helix::set_spool_link(registry, helix::LinkedSpool::local(5));
+    REQUIRE(registry.material.empty());
+    target.commit(registry);
+    REQUIRE(places.positions()[0].kind == Kind::Spool);
+    CHECK(places.positions()[0].spool.local_spool_id == 5);
+
+    // A pick naming no spool and no material empties the place.
+    target.commit(SlotInfo{});
+    CHECK(places.positions()[0].kind != Kind::Spool);
+}

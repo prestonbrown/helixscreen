@@ -7,6 +7,7 @@
 #include "ui_panel_spoolman.h"
 
 #include "../test_helpers/ams_edit_overlay_view_access.h"
+#include "../test_helpers/modal_answer.h"
 #include "../test_helpers/toast_log.h"
 #include "local_spool_links.h"
 #include "mock/lanetag_mock_producer.h"
@@ -148,6 +149,49 @@ TEST_CASE_METHOD(RegistryEditorFixture,
     CHECK(local_spool_in(0) == 0);
     CHECK(producer.registry()["lanes"].value(helix::registry_lane_name(3), "") == "3");
     CHECK(producer.registry()["lanes"].value(helix::registry_lane_name(0), "") == "");
+}
+
+TEST_CASE_METHOD(RegistryEditorFixture,
+                 "Clear Lane on a registry spool offers to archive it there, and only on a tick",
+                 "[local_spools][ams_edit_overlay][clear_spool]") {
+    {
+        REQUIRE(open_picker(2));
+        AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());
+        access.call_row_use(row_of(access, "3"));
+        settle();
+        REQUIRE(local_spool_in(2) == 3);
+        close_editor_overlay();
+    }
+    const bool archive = GENERATE(false, true);
+    CAPTURE(archive);
+
+    REQUIRE(get_ams_edit_overlay().show_for_slot(
+        test_screen(), 2, backend->get_slot_info(2), nullptr,
+        [this](const AmsEditOverlay::EditResult& r) { commit_like_consumer(r); }));
+    settle();
+    AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());
+    access.click("btn_clear_spool");
+    settle();
+    REQUIRE_FALSE(ModalStack::instance().stack_empty());
+
+    lv_obj_t* dialog = ModalStack::instance().top_dialog();
+    lv_obj_t* spoolman_box = lv_obj_find_by_name(dialog, "clear_archive_check");
+    lv_obj_t* registry_box = lv_obj_find_by_name(dialog, "clear_archive_local_check");
+    REQUIRE(spoolman_box != nullptr);
+    REQUIRE(registry_box != nullptr);
+    CHECK(lv_obj_is_hidden(spoolman_box));
+    REQUIRE_FALSE(lv_obj_is_hidden(registry_box));
+    CHECK_FALSE(lv_obj_has_state(registry_box, LV_STATE_CHECKED));
+    if (archive) {
+        lv_obj_add_state(registry_box, LV_STATE_CHECKED);
+        lv_obj_send_event(registry_box, LV_EVENT_VALUE_CHANGED, nullptr);
+    }
+    helix::test::answer_top_modal("btn_primary");
+    settle();
+
+    CHECK(local_spool_in(2) == 0);
+    CHECK(producer.registry()["spool_3"].value("archived", false) == archive);
+    close_editor_overlay();
 }
 
 TEST_CASE_METHOD(RegistryEditorFixture, "closing the editor while its spool list is out is safe",

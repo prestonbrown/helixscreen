@@ -2,23 +2,34 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "ui_ams_lane_spool.h"
+#include "ui_modal.h"
 #include "ui_spool_tag_pick_modal.h"
+#include "ui_spool_tag_prompt.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/toast_log.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
 #include "core/update_queue.h"
+#include "mock/lanetag_mock_producer.h"
+#include "spool_tag_controller.h"
+#include "spool_tag_service.h"
 
+#include <algorithm>
+#include <functional>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
 
 using helix::AmsBackendMock;
 using helix::AmsState;
 using helix::ui::LaneState;
 using helix::ui::LaneSummary;
 using helix::ui::SpoolTagPickModal;
+namespace st = helix::spool_tags;
 
 namespace {
 
@@ -206,4 +217,79 @@ TEST_CASE("Spool tag pick: the details line lists what the tag states, in order"
     CHECK(SpoolTagPickModal::details_text(s) == "230\xC2\xB0"
                                                 "C \xC2\xB7 bed 60\xC2\xB0"
                                                 "C");
+}
+
+namespace {
+
+/// The prompt as the app runs it, its tag source a producer under the test's hand.
+struct PromptFixture : public PickFixture {
+    helix::mock::LanetagMockProducer producer;
+    std::vector<std::string> calls;
+
+    PromptFixture() {
+        install_backend();
+        helix::ui::start_spool_tag_prompt(st::version_subject(), st::subjects_lifetime());
+        st::controller().attach(
+            [this](const std::string& method, const nlohmann::json& params,
+                   std::function<void(const nlohmann::json&)> ok,
+                   std::function<void(const std::string&)> fail) {
+                calls.push_back(method.substr(method.rfind('.') + 1));
+                const auto reply = producer.call(calls.back(), params);
+                reply.ok ? ok(reply.result) : fail(reply.error);
+            },
+            [](int, const st::Scan&, auto done) { done(std::nullopt); });
+        push();
+    }
+    ~PromptFixture() override {
+        st::controller().detach();
+        helix::ui::UpdateQueue::instance().drain();
+    }
+    void push() {
+        st::controller().update_from_status({{"lanetag_klipper", producer.status()}});
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        process_lvgl(400);
+    }
+    void read_tag() {
+        producer.scan({{"uid", "04A1B2C3D4E5F6"}, {"title", "Generic PETG"}, {"material", "PETG"}});
+        push();
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(PromptFixture, "Spool tag prompt: the picker closes when the read is gone",
+                 "[spool_tags][spool_tag_pick]") {
+    st::controller().set_may_lease(true);
+    push();
+    read_tag();
+    REQUIRE_FALSE(ModalStack::instance().stack_empty());
+
+    // Someone answered it on another screen.
+    REQUIRE(producer.call("cancel", nlohmann::json::object()).ok);
+    push();
+    CHECK(ModalStack::instance().stack_empty());
+    CHECK(std::count(calls.begin(), calls.end(), "cancel") == 0);
+}
+
+TEST_CASE_METHOD(PromptFixture,
+                 "Spool tag prompt: the toast gives way to the picker, or to nothing",
+                 "[spool_tags][spool_tag_pick]") {
+    helix::test::ToastLog toasts;
+    read_tag();
+    REQUIRE(toasts.shown.size() == 1);
+    REQUIRE_FALSE(helix::ui::last_action_toast_dismissed());
+    REQUIRE(ModalStack::instance().stack_empty());
+
+    SECTION("this screen became the one that asks") {
+        st::controller().set_may_lease(true);
+        push();
+        CHECK_FALSE(ModalStack::instance().stack_empty());
+    }
+    SECTION("the read is gone") {
+        REQUIRE(producer.call("cancel", nlohmann::json::object()).ok);
+        push();
+        CHECK(ModalStack::instance().stack_empty());
+    }
+    CHECK(toasts.shown.size() == 1);
+    CHECK(helix::ui::last_action_toast_dismissed());
 }

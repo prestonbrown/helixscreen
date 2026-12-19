@@ -296,3 +296,35 @@ TEST_CASE("An edit that keeps the spool's identity keeps its name", "[lane][spoo
         CHECK(edited.spool_name == "Bench reel");
     }
 }
+
+// A registry spool owns its identity just as a Spoolman one does.
+TEST_CASE("an edit of a registry spool's own fields is dropped and reported, as for Spoolman's",
+          "[lane][spool_name][local_spools]") {
+    const helix::LinkedSpool link =
+        GENERATE(helix::LinkedSpool::spoolman(7), helix::LinkedSpool::local(7));
+    {
+        CAPTURE(link.spoolman_id, link.local_spool_id);
+        SlotInfo original;
+        helix::set_spool_link(original, link);
+        original.brand = "Polymaker";
+        original.material = "PLA";
+        original.spool_name = "PolyLite";
+
+        SlotInfo edited = original;
+        edited.brand = "Sunlu";
+
+        SECTION("a linked spool keeps its name when its material is edited") {
+            SlotInfo renamed = original;
+            renamed.material = "PETG";
+            CHECK_FALSE(helix::ams::drop_stale_spool_name(original, renamed));
+            CHECK(renamed.spool_name == "PolyLite");
+        }
+        SECTION("the spool's own brand comes back, and the edit says it was dropped") {
+            const SlotInfo applied = helix::ams::keep_spool_owned_identity(original, edited, {});
+            CHECK(applied.brand == "Polymaker");
+            const auto dropped = helix::ams::spool_owned_fields_dropped(original, edited, applied);
+            REQUIRE(dropped.size() == 1);
+            CHECK(dropped.front() == "brand");
+        }
+    }
+}

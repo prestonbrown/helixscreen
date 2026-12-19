@@ -61,6 +61,7 @@ TEST_CASE("Spool registry: a record reads as the spool views draw it", "[spool_r
     REQUIRE(parsed);
     const SpoolInfo& s = parsed->info;
     CHECK(s.id == 3);
+    CHECK(s.local_registry);
     CHECK(s.vendor == "Example");
     CHECK(s.material == "PLA");
     CHECK(s.filament_name == "PLA Basic");
@@ -197,6 +198,11 @@ TEST_CASE("Spool registry: a record that breaks a rule is skipped", "[spool_regi
         {"name over 256 bytes", "/filament/name", std::string(257, 'A')},
         {"comment over 1024 bytes", "/comment", std::string(1025, 'A')},
         {"location with a control character", "/location", "shelf\n2"},
+        {"lot number not text", "/lot_nr", 12},
+        {"first used not text", "/first_used", 12},
+        {"last used not text", "/last_used", 12},
+        {"registered not text", "/registered", 12},
+        {"updated not text", "/updated", 12},
         {"comment with an escape", "/comment", "a\x1b[2J"},
         {"vendor name ill-formed", "/filament/vendor/name", "Ex\xFF"},
         {"vendor without a name", "/filament/vendor", json::object()},

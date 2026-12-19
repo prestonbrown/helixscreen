@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "../test_helpers/ams_backend_mock_timing_test_access.h"
+#include "../test_helpers/backend_user_edit.h"
 #include "../test_helpers/scoped_runtime_config.h"
 #include "ams_backend_mock.h"
 #include "runtime_config.h"
@@ -636,4 +637,16 @@ TEST_CASE("AmsBackendMock clearing the loaded lane to a bare bay unloads it", "[
     CHECK(info.current_slot == -1);
     CHECK(info.current_tool == -1);
     CHECK_FALSE(info.filament_loaded);
+}
+
+TEST_CASE("AmsBackendMock clearing a lane to a bare bay drops its registry link",
+          "[ams][mock][local_spools]") {
+    AmsBackendMock backend(4);
+    SlotInfo linked = backend.get_slot_info(1);
+    helix::set_spool_link(linked, helix::LinkedSpool::local(7));
+    REQUIRE(helix::test::apply_edit(backend, 1, linked).success());
+    REQUIRE(backend.get_slot_info(1).local_spool_id == 7);
+
+    backend.force_slot_cleared(1);
+    CHECK(backend.get_slot_info(1).local_spool_id == 0);
 }
