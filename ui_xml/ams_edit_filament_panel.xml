@@ -26,8 +26,8 @@
       <lv_obj name="brand_columns"
               width="100%" flex_grow="1" flex_flow="row" style_pad_all="0" style_pad_gap="#space_sm" scrollable="false">
         <lv_obj name="brand_column"
-                width="1" height="100%" flex_grow="2" flex_flow="column" style_pad_all="0" style_pad_gap="#space_xs"
-                scroll_dir="ver" scrollbar_mode="auto">
+                width="1" height="100%" flex_grow="2" flex_flow="column" style_pad_all="0" style_pad_right="#space_md"
+                style_pad_gap="#space_xs" scroll_dir="ver" scrollbar_mode="auto">
           <repeat count="ams_edit_brand_count">
             <ams_edit_pick_row index="${i}"
                                label_subject="ams_edit_brand_label_${i}" selected_subject="ams_edit_brand_selected"
@@ -35,8 +35,8 @@
           </repeat>
         </lv_obj>
         <lv_obj name="product_column"
-                width="1" height="100%" flex_grow="3" flex_flow="column" style_pad_all="0" style_pad_gap="#space_xs"
-                scroll_dir="ver" scrollbar_mode="auto">
+                width="1" height="100%" flex_grow="3" flex_flow="column" style_pad_all="0" style_pad_right="#space_md"
+                style_pad_gap="#space_xs" scroll_dir="ver" scrollbar_mode="auto">
           <repeat count="ams_edit_product_count">
             <ams_edit_pick_row index="${i}"
                                label_subject="ams_edit_product_label_${i}" detail_subject="ams_edit_product_detail_${i}"
