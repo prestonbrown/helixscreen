@@ -33,6 +33,7 @@
 #include "platform_capabilities.h"
 #include "platform_info.h"
 #include "printer_state.h"
+#include "setting_rules.h"
 #include "shaper_response.h"
 #include "shaper_selection.h"
 #include "theme_manager.h"
@@ -1102,55 +1103,51 @@ void InputShaperPanel::save_configuration() {
         return;
     }
 
-    auto token = lifetime_.token();
+    // The section is there for SET_INPUT_SHAPER only when the config already had shaper
+    // values at the start of this run; anything else loads the section by restarting.
+    const bool section_configured = has_config_before_ && config_before_.is_configured;
+    applier_.set_restart_timeout_ms(static_cast<int>(save_restart_timeout_ms_));
 
-    // Both callbacks land on an HTTP thread, and by the time they do the panel
-    // is normally gone: handle_save_clicked() calls go_back() the moment this
-    // function returns, so the panel's token is expired for every callback
-    // below. That splits the work in two.
-    //
-    // The toast is a GLOBAL concern - it is the only thing that tells the user
-    // their config was rolled back because Klipper failed to restart - so it
-    // must survive panel teardown. It goes through the global update queue,
-    // capturing values only and never `this`. (ToastManager is a singleton, but
-    // main-thread only, hence still needing the hop.)
-    //
-    // Only the config-card refresh belongs to the panel, so only that half is
-    // guarded by the panel's token.
-    // safe_multi_edit() ends in FIRMWARE_RESTART and announces it; this is
-    // the announcement's text.
-    config_editor_.set_restart_announcement(TR_NOOP("Saving config... Klipper will restart."));
-    config_editor_.safe_multi_edit(
-        *api_, "input_shaper", edits,
-        [this, token]() {
-            helix::ui::queue_update("InputShaperPanel::save_config_success_toast", []() {
-                spdlog::info("[InputShaper] Input shaper settings written and Klipper restarted");
-                ToastManager::instance().show(ToastSeverity::SUCCESS,
-                                              lv_tr("Input shaper settings applied!"), 2500);
-            });
-
-            token.defer("InputShaperPanel::save_config_refresh", [this]() {
-                // Re-read what the printer now reports so the "current config"
-                // card matches the file we just wrote.
-                if (!api_)
-                    return;
-                auto tok2 = lifetime_.token();
-                api_->advanced().get_input_shaper_config(
-                    [this, tok2](const InputShaperConfig& config) {
-                        tok2.defer("InputShaperPanel::populate_after_save",
-                                   [this, config]() { populate_current_config(config); });
-                    },
-                    [](const MoonrakerError&) {});
-            });
-        },
-        [](const std::string& err) {
-            helix::ui::queue_update("InputShaperPanel::save_config_error_toast", [err]() {
-                spdlog::error("[InputShaper] Failed to save input shaper config: {}", err);
+    // The panel is usually closed (handle_save_clicked() calls go_back() the moment this
+    // returns), but the applier lives as long as the panel does and answers on the main
+    // thread, so the verdict still reaches the user: the toast is theirs only to see.
+    const bool started = applier_.apply(
+        *api_, helix::settings_apply::rules::input_shaper(edits, section_configured),
+        [this](const helix::settings_apply::Result& result) {
+            using helix::settings_apply::Outcome;
+            if (result.outcome == Outcome::Failed) {
+                spdlog::error("[InputShaper] Failed to save input shaper config: {}", result.error);
                 ToastManager::instance().show(ToastSeverity::ERROR,
                                               lv_tr("Failed to save configuration"), 3000);
-            });
-        },
-        static_cast<int>(save_restart_timeout_ms_));
+                return;
+            }
+            if (result.outcome == Outcome::SavedForNextRestart) {
+                ToastManager::instance().show(
+                    ToastSeverity::WARNING,
+                    lv_tr(helix::settings_apply::saved_for_next_restart_message()), 5000);
+                return;
+            }
+            spdlog::info("[InputShaper] Input shaper settings saved ({})",
+                         result.route == helix::settings_apply::Route::Live ? "live"
+                                                                            : "Klipper restarted");
+            ToastManager::instance().show(ToastSeverity::SUCCESS,
+                                          lv_tr("Input shaper settings applied!"), 2500);
+            if (!api_)
+                return;
+            // Re-read what the printer now reports so the "current config" card
+            // matches what was just saved.
+            auto tok = lifetime_.token();
+            api_->advanced().get_input_shaper_config(
+                [this, tok](const InputShaperConfig& config) {
+                    tok.defer("InputShaperPanel::populate_after_save",
+                              [this, config]() { populate_current_config(config); });
+                },
+                [](const MoonrakerError&) {});
+        });
+    if (!started) {
+        ToastManager::instance().show(ToastSeverity::ERROR, lv_tr("Failed to save configuration"),
+                                      3000);
+    }
 }
 
 // RESULT CALLBACKS (from API)
@@ -2225,9 +2222,8 @@ void InputShaperPanel::handle_retry_clicked() {
 
 void InputShaperPanel::handle_save_clicked() {
     spdlog::debug("[InputShaper] Save clicked - writing shaper settings to the printer's config");
-    // No SET_INPUT_SHAPER first: safe_multi_edit() ends in a FIRMWARE_RESTART that
-    // reloads the very config we are about to write, so a runtime apply would be
-    // overwritten seconds later by the same values.
+    // The settings layer saves the file and applies the same values, so no
+    // SET_INPUT_SHAPER is sent here.
     save_configuration();
     clear_results();
     set_state(State::IDLE);

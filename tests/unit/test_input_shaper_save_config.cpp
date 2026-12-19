@@ -400,11 +400,45 @@ TEST_CASE_METHOD(SaveConfigFixture, "the success toast survives the panel closin
     REQUIRE(settle());
 
     CHECK(toasts.saw("Input shaper settings applied!"));
-    // The restart is announced in the save's own words, not as a bare firmware
-    // restart.
+    // A section the config did not have yet loads by restarting Klipper, and says so.
     CHECK(toasts.messages().size() >= 2);
+    CHECK(toasts.saw("Klipper restarting"));
     CHECK_FALSE(toasts.saw("Firmware restarting"));
 
     // The write itself still happened - the toast is not standing in for it.
     CHECK(has_substr(uploaded(kOptionsPath), "shaper_type_x: mzv"));
+}
+
+// A config that already has [input_shaper] takes the values live
+
+TEST_CASE_METHOD(SaveConfigFixture,
+                 "save_configuration applies the shaper live when the config already has one",
+                 "[input_shaper][save_config][live]") {
+    InputShaperConfig before;
+    before.is_configured = true;
+    before.shaper_type_x = "mzv";
+    before.shaper_freq_x = 47.4f;
+    before.shaper_type_y = "mzv";
+    before.shaper_freq_y = 35.0f;
+    ::InputShaperPanelTestAccess::seed_config_before(panel_, before);
+    ::InputShaperPanelTestAccess::seed_axis(panel_, 'X', make_x_result(), make_curves(), kMzvChip);
+    ::InputShaperPanelTestAccess::seed_axis(panel_, 'Y', make_y_result(), make_curves(), kMzvChip);
+    client_.clear_gcode_script_history();
+
+    ToastRecorder toasts;
+    ::InputShaperPanelTestAccess::save(panel_);
+    // handle_save_clicked() closes the panel the moment save returns.
+    panel_.on_deactivate(DeactivateReason::NavigateAway);
+    REQUIRE(settle());
+
+    CHECK(has_substr(uploaded(kOptionsPath), "shaper_freq_x: 41.6"));
+    CHECK(toasts.saw("Input shaper settings applied!"));
+    // Nothing restarts: no announcement, and the values go to the running Klipper.
+    CHECK_FALSE(toasts.saw("restarting"));
+    bool sent = false;
+    for (const auto& script : client_.gcode_script_history()) {
+        sent = sent || script == "SET_INPUT_SHAPER SHAPER_TYPE_X=mzv SHAPER_FREQ_X=41.6 "
+                                 "SHAPER_TYPE_Y=mzv SHAPER_FREQ_Y=32.6";
+    }
+    CHECK(sent);
 }

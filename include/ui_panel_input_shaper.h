@@ -14,10 +14,10 @@
 #include "core/subject.h"
 #include "core/timer_guard.h"
 #include "input_shaper_calibrator.h"
-#include "klipper_config_editor.h"
 #include "live_sweep_preview.h"
 #include "overlay_base.h"
 #include "platform_capabilities.h"
+#include "setting_apply.h"
 #include "shaper_selection.h"
 #include "subject_managed_panel.h"
 
@@ -63,8 +63,9 @@ struct InputShaperPanelTestAccess; // test-only friend (tests/test_helpers/)
  * Saving is NOT SAVE_CONFIG: that would persist whatever SHAPER_CALIBRATE
  * staged (the firmware's own recommendation) and ignore the chip the user
  * picked. Save rewrites [input_shaper] in the printer's config via
- * KlipperConfigEditor::safe_multi_edit(), which backs the file up and reverts
- * it if Klipper fails to come back.
+ * settings_apply::SettingApplier: a live SET_INPUT_SHAPER when the config already
+ * has [input_shaper], otherwise a RESTART that backs the file up and reverts it if
+ * Klipper fails to come back.
  *
  * ## Usage:
  * ```cpp
@@ -504,13 +505,15 @@ class InputShaperPanel : public OverlayBase {
     AxisChartData x_chart_;
     AxisChartData y_chart_;
 
-    /// Writes [input_shaper] into the printer's config, with backup + revert
-    helix::system::KlipperConfigEditor config_editor_;
+    /// Saves [input_shaper] to the printer's config and applies it: live where the
+    /// config already has the section, with a restart (backup + revert) where it
+    /// does not. A member of the panel, not of what is on screen: the verdict still
+    /// arrives, and toasts, after the panel has been closed.
+    helix::settings_apply::SettingApplier applier_;
 
-    /// How long safe_multi_edit() waits for Klipper to come back after the
-    /// FIRMWARE_RESTART it ends with, before reverting the file. 30s is the
-    /// budget a real MCU reset needs; tests shorten it so the health monitor
-    /// reaches its verdict in about a second.
+    /// How long a restart waits for Klipper to come back before the file is
+    /// reverted. Tests shorten it so the health monitor reaches its verdict in
+    /// about a second.
     uint32_t save_restart_timeout_ms_ = 30000;
 
     // Freq data availability subjects (gating chart visibility in XML)

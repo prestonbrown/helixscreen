@@ -16,6 +16,7 @@
 #include "async_lifetime_guard.h"
 #include "klipper_config_editor.h"
 
+#include <chrono>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -84,6 +85,11 @@ class SettingApplier {
 
     [[nodiscard]] bool busy() const {
         return busy_;
+    }
+
+    /// How often a restart polls Klippy's state while it waits for READY.
+    void set_restart_poll_interval(std::chrono::milliseconds interval) {
+        editor_.set_restart_poll_interval(interval);
     }
 
     /// How long a restart waits for Klipper to come back READY before it is undone.
