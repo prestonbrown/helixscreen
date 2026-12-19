@@ -27,6 +27,7 @@
 #include "../test_helpers/modal_answer.h"
 #include "../test_helpers/scoped_breakpoint.h"
 #include "../test_helpers/scoped_platform_tier.h"
+#include "../test_helpers/toast_log.h"
 #include "../test_helpers/toolchanger_test_access.h"
 #include "../test_helpers/widget_in_tree.h"
 #include "../ui_test_utils.h"
@@ -497,6 +498,20 @@ TEST_CASE_METHOD(BoxWinsFixture, "settling a disagreement on a lane with no mate
         CHECK(access.working_info().color_rgb == 0xFF0000U);
     }
     close_editor_overlay();
+}
+
+TEST_CASE_METHOD(BoxWinsFixture, "leaving while an unlink waits for a material says so",
+                 "[ams_edit_overlay][box_wins][live_save]") {
+    SlotInfo lane = box_lane();
+    lane.material.clear();
+    open(true, lane);
+    tap("btn_unlink_disagreeing");
+    settle();
+    helix::test::ToastLog toasts;
+    close_editor_overlay();
+    settle();
+    CHECK_FALSE(captured.saved);
+    CHECK(toasts.shown.size() == 1);
 }
 
 TEST_CASE_METHOD(BoxWinsFixture,
