@@ -959,6 +959,12 @@ _fs_id() {
     df -kP "$1" 2>/dev/null | tail -1 | awk '{print $1 " " $NF}'
 }
 
+# Echo the device holding a path ("tmpfs" for any tmpfs). Two mounts of one
+# device share its free space, which is what this answers and _fs_id does not.
+_fs_device() {
+    df -kP "$1" 2>/dev/null | tail -1 | awk '{print $1}'
+}
+
 # Echo free space in MB on the filesystem holding a path.
 _fs_free_mb() {
     df -kP "$1" 2>/dev/null | tail -1 | awk '{print int($4/1024)}'

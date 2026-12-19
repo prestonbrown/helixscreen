@@ -545,6 +545,37 @@ esac
     [ -f "$INSTALL_DIR/bin/helix-screen" ]
 }
 
+# Args: device and mount point the one rollback candidate reports.
+rollback_candidate_on() {
+    local cand="$BATS_TEST_TMPDIR/cand"
+    mkdir -p "$cand"
+    export HELIX_ROLLBACK_CANDIDATES="$cand"
+    mock_command_script "df" '
+for _path in "$@"; do :; done
+echo "Filesystem  1K-blocks  Used Available Use% Mounted on"
+case "$_path" in
+    '"$cand"'*) echo "'"$1"' 99999999 0 9999999 1% '"$2"'" ;;
+    *) echo "/dev/installfs 1048576 0 51200 95% /opt" ;;
+esac
+'
+    run detect_rollback_dir 100 "$BATS_TEST_TMPDIR"
+}
+
+@test "detect_rollback_dir: a roomy mount of another disk qualifies" {
+    rollback_candidate_on /dev/otherfs /data
+    [ "$status" -eq 0 ] || fail "refused: $output"
+}
+
+@test "detect_rollback_dir: a tmpfs never holds the rollback copy" {
+    rollback_candidate_on tmpfs /data
+    [ "$status" -ne 0 ] || fail "accepted: $output"
+}
+
+@test "detect_rollback_dir: a second mount of the install's disk does not qualify" {
+    rollback_candidate_on /dev/installfs /data
+    [ "$status" -ne 0 ] || fail "accepted: $output"
+}
+
 # The removal guard: only a helixscreen-rollback dir below a named parent.
 
 @test "_is_rollback_dir_path: a rollback dir directly under /, however / is spelled, is refused" {
