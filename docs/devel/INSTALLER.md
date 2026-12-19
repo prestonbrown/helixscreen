@@ -1235,7 +1235,7 @@ ssh root@printer-ip "sh /data/install.sh --local /data/helixscreen-ad5m.zip"
 
 ### "Insufficient disk space"
 
-**Cause**: The target filesystem needs at least 50MB free, plus temp space for extraction (~3x archive size).
+**Cause**: The target filesystem needs at least 50MB free, plus temp space for extraction (twice the archive size plus 20MB).
 
 **Fix**: Free space, or override the temp directory: `TMP_DIR=/path/with/space sh install.sh`
 

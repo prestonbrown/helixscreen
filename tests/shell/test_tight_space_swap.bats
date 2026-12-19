@@ -82,7 +82,7 @@ setup_existing_install() {
 #
 #   INSTALL_PARENT  -> tight free space, device /dev/installfs
 #   ROOMY dir       -> ample free space, device /dev/roomyfs
-#   pre-flight TMP  -> ample (so the extract pre-flight check passes)
+#   TMP_DIR         -> ample free space, device /dev/stagefs, so the swap is a copy
 #
 # du -ms <new_install> reports a size LARGER than the install-fs free space so
 # the tight branch is taken.
@@ -107,11 +107,13 @@ case "$_path" in
     '"$roomy"'*)
         echo "/dev/roomyfs   99999999 0 '"$roomy_free_kb"' 1% '"$roomy"'" ;;
     '"$install_parent"'*)
-        echo "/dev/installfs 1048576 0 '"$install_free_kb"' 95% '"$install_parent"'" ;;
+        # Moving the old install off this disk frees the room it took.
+        _free='"$install_free_kb"'
+        [ -d '"$INSTALL_DIR"' ] || _free=$((_free + '"$new_install_mb"' * 1024))
+        echo "/dev/installfs 1048576 0 $_free 95% '"$install_parent"'" ;;
     *)
-        # Default (e.g. TMP_DIR pre-flight check): the install filesystem, so the
-        # same mount point; report plenty of room.
-        echo "/dev/installfs 1048576 0 1048576 0% '"$install_parent"'" ;;
+        # Default: TMP_DIR, staged on another disk with plenty of room.
+        echo "/dev/stagefs 1048576 0 1048576 0% /stage" ;;
 esac
 '
 
@@ -512,8 +514,26 @@ echo "/dev/tmpfs 1048576 0 40960 95% /"
     run extract_release "ad5m"
 
     [ "$status" -ne 0 ]
-    # 3 x 20MB + the 20MB margin; one allocated block would ask for 23MB and pass.
-    [[ "$output" == *"need 80MB"* ]] || fail "unexpected output: $output"
+    # 2 x 20MB + the 20MB margin; one allocated block would ask for 22MB and pass.
+    [[ "$output" == *"needs 60MB"* ]] || fail "unexpected output: $output"
+}
+
+@test "staged on the install's own filesystem: the swap is a rename and needs no room for a second copy" {
+    setup_existing_install
+    create_test_tarball "ad5m"
+    export HELIX_ROLLBACK_CANDIDATES="$BATS_TEST_TMPDIR/does-not-exist"
+    mock_command_script "du" 'echo "200	stub"'
+    # 50MB left once the 200MB tree is unpacked beside the install.
+    mock_command_script "df" '
+echo "Filesystem  1K-blocks  Used Available Use% Mounted on"
+echo "/dev/installfs 1048576 0 51200 95% /"
+'
+
+    run extract_release "ad5m"
+
+    [ "$status" -eq 0 ] || fail "$output"
+    [ -d "$INSTALL_DIR/ui_xml" ]
+    grep -q "old binary" "${INSTALL_DIR}.old/bin/helix-screen"
 }
 
 @test "the install-partition check sizes the new tree by the larger of allocated and apparent" {

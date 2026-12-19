@@ -86,6 +86,37 @@ mock_has_privs() {
     _has_no_new_privs() { return 1; }
 }
 
+# A 10MB archive needs 2 x 10 + 20 = 40MB free to unpack.
+stage_10mb_archive() {
+    setup_existing_install
+    create_test_tarball "pi"
+    # gzip ignores zero padding after the stream, so the archive still unpacks.
+    truncate -s 10M "$TMP_DIR/helixscreen.tar.gz"
+}
+
+@test "extraction goes ahead with twice the archive plus 20MB free" {
+    stage_10mb_archive
+    _fs_free_mb() { echo 40; }
+
+    run extract_release "pi"
+    [ "$status" -eq 0 ] || fail "$output"
+    [ -f "$INSTALL_DIR/ui_xml/test.xml" ]
+}
+
+@test "extraction refused for space: the first error line has the free and needed MB" {
+    stage_10mb_archive
+    _fs_free_mb() { echo 39; }
+
+    run extract_release "pi"
+    [ "$status" -ne 0 ]
+    local first
+    first=$(printf '%s\n' "$output" | grep -m1 '^ERROR:')
+    [[ "$first" == *"39MB free"* ]] || fail "$output"
+    [[ "$first" == *"needs 40MB"* ]] || fail "$output"
+    # The existing install is untouched.
+    grep -q "old binary" "$INSTALL_DIR/bin/helix-screen"
+}
+
 # Atomic swap when parent dir is writable
 
 @test "self-update: uses atomic swap when parent dir is writable" {
