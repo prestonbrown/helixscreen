@@ -104,5 +104,7 @@ void detach_registry_source();
 void registry_state_changed(const spool_tags::ScanState& state);
 /// The session's registry source, nullptr between sessions.
 [[nodiscard]] std::shared_ptr<RegistrySpoolSource> registry_spool_source();
+/// Spool @p id as the session's source holds it, archived or not; nullopt when it holds none.
+[[nodiscard]] std::optional<SpoolInfo> held_registry_spool(int id);
 
 } // namespace helix

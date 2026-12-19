@@ -129,7 +129,7 @@ struct Rig {
     }
 };
 
-SpoolInfo find(const SpoolListing& l, int id) {
+SpoolInfo listed(const SpoolListing& l, int id) {
     for (const SpoolInfo& s : l.spools) {
         if (s.id == id) {
             return s;
@@ -233,7 +233,7 @@ TEST_CASE("Spool source: the registry lists spools that are not archived, one li
     const SpoolListing listing = rig.read();
     REQUIRE(listing.spools.size() == 2);
     CHECK(listing.active_id == -1);
-    CHECK(find(listing, 3).remaining_weight_g == 900.0);
+    CHECK(listed(listing, 3).remaining_weight_g == 900.0);
     // The first read asks for everything; the archived ones are not asked for.
     REQUIRE(rig.calls_to("spools").size() == 1);
     CHECK_FALSE(rig.calls_to("spools")[0].contains("since"));
@@ -247,7 +247,7 @@ TEST_CASE("Spool source: the registry lists spools that are not archived, one li
 TEST_CASE("Spool source: a spool of no stated weight reads as unknown, not as empty",
           "[spool_source]") {
     Rig rig;
-    const SpoolInfo spool = find(rig.read(), 5);
+    const SpoolInfo spool = listed(rig.read(), 5);
     CHECK_FALSE(spool.remaining_known());
     CHECK(spool.remaining_weight_g == SpoolInfo::kRemainingUnknown);
     CHECK_FALSE(spool.is_low());
@@ -259,7 +259,7 @@ TEST_CASE("Spool source: a filament weight alone gives a percent of the spool", 
     json db = seeded_registry();
     db["spool_3"]["initial_weight"] = nullptr;
     rig.producer.seed_registry(db);
-    const SpoolInfo spool = find(rig.read(), 3);
+    const SpoolInfo spool = listed(rig.read(), 3);
     CHECK(spool.remaining_weight_g == 900.0);
     CHECK(spool.remaining_percent() == Catch::Approx(90.0));
 }
@@ -309,7 +309,7 @@ TEST_CASE("Spool source: a spool another client removed leaves the list", "[spoo
 TEST_CASE("Spool source: a saved edit sends the changed fields, then reads what changed",
           "[spool_source]") {
     Rig rig;
-    const SpoolInfo was = find(rig.read(), 3);
+    const SpoolInfo was = listed(rig.read(), 3);
     SpoolInfo edited = was;
     edited.remaining_weight_g = 400;
 
@@ -325,12 +325,12 @@ TEST_CASE("Spool source: a saved edit sends the changed fields, then reads what 
     // The reply moved the revision, so the list was read again from the one it held.
     REQUIRE(rig.calls_to("spools").size() == 2);
     CHECK(rig.calls_to("spools")[1].at("since") == 7);
-    CHECK(find(rig.read(), 3).remaining_weight_g == 400.0);
+    CHECK(listed(rig.read(), 3).remaining_weight_g == 400.0);
 }
 
 TEST_CASE("Spool source: an edit that changes nothing sends nothing", "[spool_source]") {
     Rig rig;
-    const SpoolInfo was = find(rig.read(), 3);
+    const SpoolInfo was = listed(rig.read(), 3);
     bool saved = false;
     rig.source->edit(was, was, [&] { saved = true; }, [](const std::string&) {});
     CHECK(saved);
@@ -341,7 +341,7 @@ TEST_CASE("Spool source: a refused edit reports the refusal and leaves the list 
           "[spool_source]") {
     Rig rig;
     const SpoolListing before = rig.read();
-    const SpoolInfo was = find(before, 3);
+    const SpoolInfo was = listed(before, 3);
     SpoolInfo edited = was;
     // A negative weight is outside what a record may hold.
     edited.spool_weight_g = -5;
@@ -356,8 +356,8 @@ TEST_CASE("Spool source: a refused edit reports the refusal and leaves the list 
     // Nothing was read again, and what is held is what it was.
     CHECK(rig.calls_to("spools").size() == 1);
     const SpoolListing after = rig.read();
-    CHECK(find(after, 3).spool_weight_g == was.spool_weight_g);
-    CHECK(find(after, 3).remaining_weight_g == was.remaining_weight_g);
+    CHECK(listed(after, 3).spool_weight_g == was.spool_weight_g);
+    CHECK(listed(after, 3).remaining_weight_g == was.remaining_weight_g);
 }
 
 TEST_CASE("Spool source: archive and delete take the spool out of the list", "[spool_source]") {
@@ -522,7 +522,7 @@ TEST_CASE("Spool source: a spool made by hand lands in the list the next read re
     CHECK(created.remaining_weight_g == 750.0);
 
     const SpoolListing after = rig.read();
-    CHECK(find(after, created.id).color_hex == "00AA55");
+    CHECK(listed(after, created.id).color_hex == "00AA55");
     // The call carries no id: that is what makes a record.
     const auto sets = rig.calls_to("spool_set");
     REQUIRE(sets.size() == 1);

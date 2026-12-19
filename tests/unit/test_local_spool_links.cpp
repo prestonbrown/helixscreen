@@ -8,6 +8,7 @@
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/afc_test_access.h"
 #include "../test_helpers/gcode_recording_api.h"
+#include "../test_helpers/mock_client_subclass.h"
 #include "../test_helpers/toolchanger_test_access.h"
 #include "ams_backend_afc.h"
 #include "ams_backend_toolchanger.h"
@@ -74,9 +75,9 @@ json registry(json lanes = json::object()) {
 }
 
 /// A mock client that keeps every JSON-RPC request sent through it.
-class RecordingClient : public MoonrakerClientMock {
+class RecordingClient : public helix::testing::MockClientSubclass {
   public:
-    using MoonrakerClientMock::MoonrakerClientMock;
+    using MockClientSubclass::MockClientSubclass;
     using MoonrakerClientMock::send_jsonrpc;
     std::vector<json> sent;
 
@@ -130,7 +131,8 @@ class Afc : public helix::AmsBackendAfc {
 };
 
 template <typename BackendT> struct Rig : LVGLTestFixture {
-    RecordingClient client{MoonrakerClientMock::PrinterType::VORON_24};
+    helix::testing::ShutdownFirst<RecordingClient> client{
+        MoonrakerClientMock::PrinterType::VORON_24};
     helix::test::GcodeRecordingApi api{client, get_printer_state()};
     std::unique_ptr<helix::test::RegisteredBackend<BackendT>> backend;
     helix::mock::LanetagMockProducer producer;

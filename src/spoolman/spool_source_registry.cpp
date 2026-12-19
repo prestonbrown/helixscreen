@@ -315,4 +315,9 @@ std::shared_ptr<RegistrySpoolSource> registry_spool_source() {
     return s_source;
 }
 
+std::optional<SpoolInfo> held_registry_spool(int id) {
+    const spool_registry::Record* held = s_source ? s_source->held().find(id) : nullptr;
+    return held != nullptr ? std::optional<SpoolInfo>(held->info) : std::nullopt;
+}
+
 } // namespace helix

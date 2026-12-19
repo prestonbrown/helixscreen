@@ -4614,14 +4614,13 @@ void AmsEditOverlay::report_save_problem(bool live, const char* message) {
 #if !defined(HELIX_PLATFORM_ESP32)
 void AmsEditOverlay::run_registry_save(const SaveCapture& cap) {
     const int id = spool_link_of(cap.saving).local_spool_id;
-    const std::shared_ptr<helix::RegistrySpoolSource> source = helix::registry_spool_source();
-    const helix::spool_registry::Record* held =
-        source != nullptr ? source->held().find(id) : nullptr;
-    if (held == nullptr) {
+    const std::shared_ptr<helix::ISpoolSource> source = helix::registry_spool_source();
+    const std::optional<SpoolInfo> held = helix::held_registry_spool(id);
+    if (!held) {
         report_save_problem(save_is_live(cap), lv_tr("That spool is no longer in the registry."));
         return;
     }
-    const SpoolInfo edited = spool_assign::spool_edited_by_lane(held->info, cap.saving);
+    const SpoolInfo edited = spool_assign::spool_edited_by_lane(*held, cap.saving);
     // Owed to the registry and the slot, not to the screen: the commit comes from the
     // capture, so it lands even when the editor closes before the registry answers.
     auto token = object_lifetime_.token();
@@ -4632,7 +4631,7 @@ void AmsEditOverlay::run_registry_save(const SaveCapture& cap) {
     }
     begin_slot_save(cap.slot_index);
     source->edit(
-        held->info, edited,
+        *held, edited,
         [this, token, cap]() {
             token.defer("AmsEditOverlay::registry_saved", [this, cap]() {
                 if (cap.session == session_) {
