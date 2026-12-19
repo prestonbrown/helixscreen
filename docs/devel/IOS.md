@@ -60,6 +60,10 @@ post-build step on the `main` target.
 (network label printers). Without those two keys, discovery and connections to LAN hosts fail
 silently. A service type missing from `NSBonjourServices` cannot be browsed at all.
 
+SDL is built with `SDL_HIDAPI` off. Its game controller driver links CoreBluetooth, and App Store
+Connect warns (ITMS-90683) about an app that links it without `NSBluetoothAlwaysUsageDescription`.
+CI fails if the app links CoreBluetooth.
+
 `ITSAppUsesNonExemptEncryption` is false: the app uses only the encryption iOS itself provides
 (HTTPS through `NSURLSession`), so TestFlight does not ask about export compliance on each upload.
 
