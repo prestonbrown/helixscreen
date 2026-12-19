@@ -307,6 +307,7 @@ translations:
   A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the clearest reading.: '{:.0f} Hz 的持续嗡鸣与皮带的音调重合（风扇？）。关闭风扇可获得最清晰的读数。'
   ? A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen.
   : '向工具头供应多种耗材的系统,显示槽位数量。在耗材系统界面管理槽位。'
+  'A tag read opens the lane picker on this screen. Off: another screen or the web page picks.': '读取标签后在此屏幕上打开耗材通道选择。关闭：由其他屏幕或网页选择。'
   ? A target of {1} °C was asked for, outside this heater's allowed range of {2} to {3} °C. Slicer start G-code for a hotter filament usually asks for it.
   : 请求的目标温度为 {1} °C，超出该加热器允许的 {2} 至 {3} °C 范围。通常是为更高温耗材准备的切片起始 G-code 发出的请求。
   A temperature reading went outside its valid range.: '温度读数超出有效范围。'
@@ -706,10 +707,10 @@ translations:
   Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: '皮带A的音调低得多。调整之前，请在同一位置再拨一次两条皮带以确认'
   Belt B: '皮带 B'
   Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything: '皮带B的音调低得多。调整之前，请在同一位置再拨一次两条皮带以确认'
-  Belt Tension: 皮带张力
+  Belt Balance: '皮带平衡'
+  Belt Balance needs a CoreXY printer. This one is {}.: '皮带平衡需要 CoreXY 打印机。此打印机为{}。'
   Belt Tension Check: 皮带张力检查
-  Belt Tension needs a CoreXY printer. This one is {}.: '皮带张力需要 CoreXY 打印机。此打印机为{}。'
-  Belt compare: '皮带对比'
+  Belt balance: '皮带平衡'
   Belt tension: "皮带张力"
   Belt tension and cutter calibration: "皮带张紧与切刀校准"
   Belt tensioning completed: "皮带张紧完成"
@@ -1264,9 +1265,10 @@ translations:
   Compare: '对比'
   Compare belt paths with a resonance sweep: "用共振扫频比较皮带路径"
   Compare belts: 比较皮带
+  Compare the belts with the Belt Balance tool, or measure the tension as your manual shows.: '使用皮带平衡工具比较皮带,或按手册测量张力。'
   Compare your belt paths: 比较皮带路径
-  ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen.
-  : '用加速度计比较 CoreXY 打印机两条皮带的路径,帮助你调平它们的张力。在皮带张力界面运行。'
+  ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Balance screen.
+  : '用加速度计比较 CoreXY 打印机两条皮带的路径,帮助你调平它们的张力。在皮带平衡界面运行。'
   Compensation: '补偿'
   Compensation off: '补偿已关闭'
   Compensation on: '补偿已开启'
@@ -2591,6 +2593,7 @@ translations:
   Hold anywhere to cancel: 长按任意位置取消
   Hold slicer prints that do not fit: '暂缓不适合的切片软件打印'
   Hold the chamber light on after a pause, error or cancel: "暂停、出错或取消后保持腔体灯常亮"
+  Hold the spool's tag to the reader: '请将料盘标签靠近读卡器'
   Hold to stop: 长按停止
   Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.: 将{}完全按在打印头上。锁定装置会锁住它，它将成为已安装的工具。
   Holding nozzle at {} to purge previous filament.: 将喷嘴保持在 {} 以清洗之前的耗材。
@@ -3340,7 +3343,6 @@ translations:
   Measure pressure advance: 测量压力提前
   Measure pressure advance automatically: '自动测量压力提前'
   Measure resonances: 测量共振
-  Measure the tension with the Belt Tension tool, or as your manual shows.: "使用皮带张力工具或按手册测量张力。"
   Measure this zone first: "请先测量此区间"
   ? Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed.
   : 从热床开始测量高度。边角干净、没有多余也没有缺口的位置对应正确的K值。每一行是一个高度范围,以及打印时打印机报告的K值。
@@ -3630,6 +3632,7 @@ translations:
   No prints this week: 本周暂无打印
   No prints yet: 暂无打印记录
   No profiles available: 无可用配置
+  No reader found: '未找到读卡器'
   No reply from the gateway or the internet: "网关和互联网均无响应"
   No sensor fitted for this distance: "未安装此距离的传感器"
   No sensors detected: 未检测到传感器
@@ -4012,12 +4015,15 @@ translations:
   Phomemo (Bluetooth): Phomemo（蓝牙）
   Phomemo M110: Phomemo M110
   Phone: 电话
+  Phone connected. Scan the code again to open the setup page.: '手机已连接。再次扫描二维码即可打开设置页面。'
   Phone puts 1 2 3 on the top row, calculator puts 7 8 9 there: 电话布局第一行为 1 2 3，计算器布局第一行为 7 8 9
   Photo unavailable: '照片不可用'
   Pick: 选取
   Pick Color: 选择颜色
   Pick a lane that holds filament.: '请选择装有耗材的耗材通道。'
   Pick how HelixScreen behaves. You can change any of these later in Settings.: '选择 HelixScreen 的行为方式。以后可在“设置”中更改。'
+  Pick lane: '选择耗材通道'
+  Pick the Lane Here: '在此选择耗材通道'
   Pick the best band: 选择最佳区段
   Pick the material below: 请在下方选择材料
   Pick up: '装上'
@@ -4378,6 +4384,7 @@ translations:
   Push the filament into the head until the extruder grabs it, then try again.: '请将耗材推入工具头直到挤出机咬住，然后重试。'
   ? Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again.
   : 请将耗材推入 {} 直到送料器夹住它，将末端剪平，并检查槽位传感器没有卡住，然后重试。
+  'Put it in:': '放入：'
   Put the build plate back on the bed.: '请将打印板放回热床。'
   Put the build plate back on, aligned, then retry.: '请将打印板对准放回，然后重试。'
   Put the strand back into its lane so the unit loads it, then run the pass.: '把耗材放回耗材通道让单元加载，然后运行本轮。'
@@ -4444,6 +4451,7 @@ translations:
   Re-syncs Happy Hare's tracked state with the hardware.: 将 Happy Hare 跟踪的状态与硬件重新同步。
   Re-test: 重新测试
   Reaches {:g} mm from the center, past this printer's {:g} mm radius.: '距中心 {:g} mm，超出此打印机 {:g} mm 的半径。'
+  'Reader error: {}': '读卡器错误：{}'
   Reading a slot's RFID tag moves filament, and the toolhead is still loaded.: 读取槽位的 RFID 标签需要移动耗材，而工具头仍处于加载状态。
   Reading the current settings...: '正在读取当前设置...'
   Readings don't repeat: "读数无法重复"
@@ -4893,14 +4901,18 @@ translations:
   Scan Label: 扫描标签
   Scan QR Code: 扫描 QR 码
   Scan Spool QR Code: 扫描料盘 QR 码
+  Scan Spool Tag: '扫描料盘标签'
   Scan and select a Bluetooth printer first: 请先扫描并选择蓝牙打印机
   Scan for Printers: 扫描打印机
+  ? Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
+  : '用手机相机扫描二维码加入“{}”，或从任意手机或计算机加入。设置页面会自动打开。'
   Scan the spool label with your barcode scanner: '请用条码扫描器扫描料盘标签'
   Scan with your phone to save these values: 用手机扫描以保存这些数值
   Scanner: 扫描器
   ? Scanner bonded but didn't attach as a keyboard. Try turning the scanner off and on, then tap Pair again. If that fails, add ClassicBondedOnly=false to /etc/bluetooth/input.conf.
   : 扫描器已绑定但未作为键盘连接。请尝试关闭再开启扫描器，然后再次点击 Pair。如果仍然失败，请在 /etc/bluetooth/input.conf 中添加 ClassicBondedOnly=false。
   Scanning for networks...: 正在扫描网络...
+  Scanning is off: '扫描已关闭'
   Scanning...: 正在扫描...
   'Score: 0': '得分: 0'
   'Score: {}': '得分：{}'
@@ -5030,11 +5042,13 @@ translations:
   Set %s to %s: '将 %s 设置为 %s'
   Set Active: 设为活动
   Set PIN: 设置 PIN
+  Set Up WiFi: '设置 WiFi'
   Set a drying temperature and a duration, then start again.: 请设置烘干温度和时长，然后重新开始。
   Set and watch the bed temperature: 设置并监控热床温度
   Set and watch the chamber temperature: 设置并监控腔体温度
   Set and watch the nozzle temperature: 设置并监控喷嘴温度
   Set both heights: "设置两个高度"
+  Set by tag reader: '由标签读取器设置'
   Set duration between 1 and {} minutes: '请设置 1 到 {} 分钟之间的时长'
   Set how bright the screen is and when it rests. You can change any of these later in Settings.: '设置屏幕亮度以及何时休眠。以后可在“设置”中更改。'
   Set local timezone for time display: 设置本地时区以显示时间
@@ -5211,15 +5225,19 @@ translations:
   Spool Info: 料盘信息
   Spool Not Found: '找不到料盘'
   Spool Size: 料盘尺寸
+  Spool Tag Reader: '料盘标签读卡器'
   Spool Weight (g): 料盘重量（克）
   Spool archived: 料盘已归档
   Spool created successfully: 料盘创建成功
   Spool deleted: 料盘已删除
+  'Spool detected: {}': '检测到料盘：{}'
   Spool is empty, archive it in Spoolman: '料盘已空，在 Spoolman 中归档'
   Spool menu: '料盘操作'
   Spool motor: 料盘电机
   Spool saved: 料盘已保存
+  Spool scanned: '已扫描料盘'
   Spool switching per tool and lane: '按工具和耗材通道切换料盘'
+  'Spool tag read: {}': '已读取料盘标签：{}'
   Spool wt (g): 料盘重量 (g)
   Spoolman: Spoolman
   Spoolman Details: 'Spoolman 详情'
@@ -6606,6 +6624,7 @@ translations:
   Use Hyperlapse: '使用超延时'
   Use Measured Color: '使用实测颜色'
   Use New Address: '使用新地址'
+  Use Settings Instead: '改用设置'
   Use This Height: "使用此高度"
   Use Unload before Eject: '请先使用“卸载”，再使用“弹出”'
   Use as bypass: "用作旁路"
@@ -7066,6 +7085,7 @@ translations:
   one look at each tower: "每个测试塔看一眼"
   one restart: 重启一次
   optional: 可选
+  or open {} in a browser: '或在浏览器中打开 {}'
   or type a macro name: 或输入宏名称
   over memory budget: 超出内存预算
   paper test: '纸张测试'

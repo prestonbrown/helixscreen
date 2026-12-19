@@ -595,6 +595,17 @@ TEST_CASE("read_field reads only the asked type", "[json_utils]") {
     CHECK_FALSE(ju::read_integer_field(j, "b").has_value());
 }
 
+TEST_CASE("read_integer refuses an integer an int cannot hold rather than wrapping it",
+          "[json_utils]") {
+    CHECK(ju::read_integer(json(2147483647)) == std::optional<int>(2147483647));
+    CHECK(ju::read_integer(json(-2147483647 - 1)) == std::optional<int>(-2147483647 - 1));
+    CHECK_FALSE(ju::read_integer(json(2147483648LL)).has_value());
+    CHECK_FALSE(ju::read_integer(json(-2147483649LL)).has_value());
+    // 2^32 + 1: wraps to 1 when narrowed.
+    CHECK_FALSE(ju::read_integer(json::parse("4294967297")).has_value());
+    CHECK_FALSE(ju::read_integer(json::parse("18446744073709551615")).has_value());
+}
+
 TEST_CASE("string_array builds the array json::array builds, in order", "[json_utils]") {
     const json built = helix::json_util::string_array({"state", "filename", "", "state"});
     CHECK(built == json::array({"state", "filename", "", "state"}));

@@ -307,6 +307,7 @@ translations:
   A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the clearest reading.: 'Ровный гул на {:.0f} Гц совпадает с тоном ремней (вентилятор?). Выключите вентиляторы для более чистого результата.'
   ? A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen.
   : 'Система, подающая несколько филаментов на печатающую головку, отображается с числом слотов. Слотами можно управлять на экране системы филамента.'
+  'A tag read opens the lane picker on this screen. Off: another screen or the web page picks.': 'Прочитанная метка открывает выбор канала на этом экране. Выкл.: выбирает другой экран или веб-страница.'
   ? A target of {1} °C was asked for, outside this heater's allowed range of {2} to {3} °C. Slicer start G-code for a hotter filament usually asks for it.
   : Запрошена температура {1} °C вне допустимого диапазона этого нагревателя от {2} до {3} °C. Обычно её запрашивает стартовый G-code слайсера для более горячего филамента.
   A temperature reading went outside its valid range.: 'Показание температуры вышло за допустимый диапазон.'
@@ -706,10 +707,10 @@ translations:
   Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'Ремень A звучит заметно ниже. Дёрните оба ремня ещё раз в том же месте, чтобы убедиться, прежде чем что-то подтягивать'
   Belt B: 'Ремень B'
   Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'Ремень B звучит заметно ниже. Дёрните оба ремня ещё раз в том же месте, чтобы убедиться, прежде чем что-то подтягивать'
-  Belt Tension: Натяжение ремня
+  Belt Balance: 'Баланс ремней'
+  Belt Balance needs a CoreXY printer. This one is {}.: 'Для баланса ремней нужен принтер CoreXY. Этот принтер: {}.'
   Belt Tension Check: Проверка натяжения ремня
-  Belt Tension needs a CoreXY printer. This one is {}.: 'Для натяжения ремня нужен принтер CoreXY. Этот принтер: {}.'
-  Belt compare: 'Сравнение ремней'
+  Belt balance: 'Баланс ремней'
   Belt tension: "Натяжение ремня"
   Belt tension and cutter calibration: "Натяжение ремней и калибровка резака"
   Belt tensioning completed: "Натяжение ремней завершено"
@@ -1264,9 +1265,10 @@ translations:
   Compare: 'Сравнить'
   Compare belt paths with a resonance sweep: "Сравнение путей ремней резонансным свипом"
   Compare belts: Сравнить ремни
+  Compare the belts with the Belt Balance tool, or measure the tension as your manual shows.: 'Сравните ремни инструментом «Баланс ремней» или измерьте натяжение по руководству.'
   Compare your belt paths: Сравните пути ремней
-  ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen.
-  : 'Сравнивает два контура ремней принтера CoreXY с помощью акселерометра, чтобы выровнять их натяжение. Запускается на экране «Натяжение ремня».'
+  ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Balance screen.
+  : 'Сравнивает два контура ремней принтера CoreXY с помощью акселерометра, чтобы выровнять их натяжение. Запускается на экране «Баланс ремней».'
   Compensation: 'Компенсация'
   Compensation off: 'Компенсация выключена'
   Compensation on: 'Компенсация включена'
@@ -2591,6 +2593,7 @@ translations:
   Hold anywhere to cancel: Удерживайте в любом месте для отмены
   Hold slicer prints that do not fit: 'Задерживать печать из слайсера, если файл не подходит'
   Hold the chamber light on after a pause, error or cancel: "Оставлять подсветку камеры включённой после паузы, ошибки или отмены"
+  Hold the spool's tag to the reader: 'Поднесите метку катушки к считывателю'
   Hold to stop: Удерживайте для остановки
   Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.: Удерживайте {} плотно на головке. Защелка зафиксирует его, и он станет установленным инструментом.
   Holding nozzle at {} to purge previous filament.: Удержание сопла при {} для очистки от предыдущего филамента.
@@ -3340,7 +3343,6 @@ translations:
   Measure pressure advance: Измерить Pressure Advance
   Measure pressure advance automatically: 'Автоматически измеряет Pressure Advance'
   Measure resonances: Измерить резонансы
-  Measure the tension with the Belt Tension tool, or as your manual shows.: "Измерьте натяжение инструментом «Натяжение ремня» или по руководству."
   Measure this zone first: "Сначала измерьте эту зону"
   ? Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed.
   : Отсчитывайте высоту от стола. Острые углы без наплывов и пропусков означают верный K. Каждая строка - диапазон высот и K, который принтер сообщал во время его печати.
@@ -3630,6 +3632,7 @@ translations:
   No prints this week: Нет печатей за неделю
   No prints yet: Нет печатей
   No profiles available: Профили недоступны
+  No reader found: 'Считыватель не найден'
   No reply from the gateway or the internet: "Нет ответа от шлюза и из интернета"
   No sensor fitted for this distance: "Для этого расстояния нет датчика"
   No sensors detected: Датчики не обнаружены
@@ -4012,12 +4015,15 @@ translations:
   Phomemo (Bluetooth): Phomemo (Bluetooth)
   Phomemo M110: Phomemo M110
   Phone: Телефон
+  Phone connected. Scan the code again to open the setup page.: 'Телефон подключён. Отсканируйте код ещё раз, чтобы открыть страницу настройки.'
   Phone puts 1 2 3 on the top row, calculator puts 7 8 9 there: 'Телефон: 1 2 3 в верхнем ряду, калькулятор: 7 8 9'
   Photo unavailable: 'Фото недоступно'
   Pick: Выбрать
   Pick Color: Выбрать цвет
   Pick a lane that holds filament.: 'Выберите канал с филаментом.'
   Pick how HelixScreen behaves. You can change any of these later in Settings.: 'Выберите, как будет вести себя HelixScreen. Всё это можно изменить позже в Настройках.'
+  Pick lane: 'Выбрать канал'
+  Pick the Lane Here: 'Выбирать канал здесь'
   Pick the best band: Выберите лучшую полосу
   Pick the material below: Выберите материал ниже
   Pick up: 'Установить'
@@ -4378,6 +4384,7 @@ translations:
   Push the filament into the head until the extruder grabs it, then try again.: 'Вставьте филамент в головку до захвата экструдером, затем попробуйте снова.'
   ? Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again.
   : Протолкните филамент в {}, пока фидер его не захватит, ровно обрежьте его конец и убедитесь, что датчик слота не залип, затем попробуйте снова.
+  'Put it in:': 'Поставить в:'
   Put the build plate back on the bed.: 'Установите печатную пластину обратно на стол.'
   Put the build plate back on, aligned, then retry.: 'Установите печатную пластину на место ровно, затем повторите.'
   Put the strand back into its lane so the unit loads it, then run the pass.: 'Вставьте пруток обратно в канал, чтобы блок его загрузил, затем запустите проход.'
@@ -4444,6 +4451,7 @@ translations:
   Re-syncs Happy Hare's tracked state with the hardware.: Повторно синхронизирует отслеживаемое состояние Happy Hare с оборудованием.
   Re-test: Повторить тест
   Reaches {:g} mm from the center, past this printer's {:g} mm radius.: 'Достигает {:g} мм от центра, за пределами радиуса {:g} мм этого принтера.'
+  'Reader error: {}': 'Ошибка считывателя: {}'
   Reading a slot's RFID tag moves filament, and the toolhead is still loaded.: Чтение RFID-метки слота перемещает филамент, а печатающая головка всё ещё загружена.
   Reading the current settings...: 'Чтение текущих настроек...'
   Readings don't repeat: "Показания не повторяются"
@@ -4893,14 +4901,18 @@ translations:
   Scan Label: Сканировать этикетку
   Scan QR Code: Сканировать QR-код
   Scan Spool QR Code: Сканировать QR-код катушки
+  Scan Spool Tag: 'Сканировать метку катушки'
   Scan and select a Bluetooth printer first: Сначала найдите и выберите Bluetooth-принтер
   Scan for Printers: Поиск принтеров
+  ? Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
+  : 'Отсканируйте код камерой телефона, чтобы подключиться к «{}», или подключитесь с любого телефона или компьютера. Страница настройки откроется сама.'
   Scan the spool label with your barcode scanner: 'Отсканируйте этикетку катушки сканером штрих-кодов'
   Scan with your phone to save these values: Отсканируйте телефоном, чтобы сохранить эти значения
   Scanner: Сканер
   ? Scanner bonded but didn't attach as a keyboard. Try turning the scanner off and on, then tap Pair again. If that fails, add ClassicBondedOnly=false to /etc/bluetooth/input.conf.
   : Сканер сопряжён, но не подключился как клавиатура. Попробуйте выключить и включить сканер, затем снова нажмите Pair. Если не поможет, добавьте ClassicBondedOnly=false в /etc/bluetooth/input.conf.
   Scanning for networks...: Поиск сетей...
+  Scanning is off: 'Сканирование выключено'
   Scanning...: Сканирование...
   'Score: 0': 'Счёт: 0'
   'Score: {}': 'Счёт: {}'
@@ -5030,11 +5042,13 @@ translations:
   Set %s to %s: 'Задать для %s материал %s'
   Set Active: Сделать активной
   Set PIN: Установить PIN
+  Set Up WiFi: 'Настройка WiFi'
   Set a drying temperature and a duration, then start again.: Задайте температуру и длительность сушки, затем запустите снова.
   Set and watch the bed temperature: Установка и контроль температуры стола
   Set and watch the chamber temperature: Установка и контроль температуры камеры
   Set and watch the nozzle temperature: Установка и контроль температуры сопла
   Set both heights: "Задайте обе высоты"
+  Set by tag reader: 'Задаётся считывателем меток'
   Set duration between 1 and {} minutes: 'Установите длительность от 1 до {} минут'
   Set how bright the screen is and when it rests. You can change any of these later in Settings.: 'Настройте яркость экрана и когда он отдыхает. Всё это можно изменить позже в Настройках.'
   Set local timezone for time display: Установить часовой пояс для отображения времени
@@ -5211,15 +5225,19 @@ translations:
   Spool Info: Информация о катушке
   Spool Not Found: 'Катушка не найдена'
   Spool Size: Размер катушки
+  Spool Tag Reader: 'Считыватель меток катушек'
   Spool Weight (g): Вес катушки (г)
   Spool archived: Катушка архивирована
   Spool created successfully: Катушка успешно создана
   Spool deleted: Катушка удалена
+  'Spool detected: {}': 'Обнаружена катушка: {}'
   Spool is empty, archive it in Spoolman: 'Катушка пуста, архивировать в Spoolman'
   Spool menu: 'Меню катушки'
   Spool motor: Мотор катушки
   Spool saved: Катушка сохранена
+  Spool scanned: 'Катушка отсканирована'
   Spool switching per tool and lane: 'Переключение катушек по инструменту и каналу'
+  'Spool tag read: {}': 'Прочитана метка катушки: {}'
   Spool wt (g): Вес катушки (г)
   Spoolman: Spoolman
   Spoolman Details: 'Сведения Spoolman'
@@ -6606,6 +6624,7 @@ translations:
   Use Hyperlapse: 'Гиперлапс'
   Use Measured Color: 'Использовать измеренный цвет'
   Use New Address: 'Использовать новый адрес'
+  Use Settings Instead: 'Использовать Настройки'
   Use This Height: "Использовать эту высоту"
   Use Unload before Eject: 'Используйте «Выгрузить» перед «Извлечь»'
   Use as bypass: "Использовать как обход"
@@ -7066,6 +7085,7 @@ translations:
   one look at each tower: "один взгляд на каждую башню"
   one restart: один перезапуск
   optional: необязательно
+  or open {} in a browser: 'или откройте {} в браузере'
   or type a macro name: или введите название макроса
   over memory budget: превышен бюджет памяти
   paper test: 'проверка бумагой'

@@ -2294,7 +2294,7 @@ class BeltResonanceCollector : public std::enable_shared_from_this<BeltResonance
                 path));
             return;
         case calibration::ResonanceCsvError::MULTI_CHIP:
-            complete_error("More than one accelerometer reported. Belt Tension supports one.");
+            complete_error("More than one accelerometer reported. Belt Balance supports one.");
             return;
         case calibration::ResonanceCsvError::EMPTY:
         case calibration::ResonanceCsvError::NO_PSD_COLUMN:

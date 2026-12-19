@@ -307,6 +307,7 @@ translations:
   A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the clearest reading.: 'Un zumbido constante a {:.0f} Hz coincide con la nota de las correas (¿un ventilador?). Apague los ventiladores para una lectura más clara.'
   ? A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen.
   : 'Un sistema que alimenta varios filamentos al cabezal, mostrado con su número de ranuras. Gestiona las ranuras en la pantalla del sistema de filamento.'
+  'A tag read opens the lane picker on this screen. Off: another screen or the web page picks.': 'Una etiqueta leída abre el selector de carril en esta pantalla. Desactivado: elige otra pantalla o la página web.'
   ? A target of {1} °C was asked for, outside this heater's allowed range of {2} to {3} °C. Slicer start G-code for a hotter filament usually asks for it.
   : Se pidió una temperatura objetivo de {1} °C, fuera del rango permitido de este calentador, de {2} a {3} °C. Suele pedirla el G-code de inicio del laminador para un filamento más caliente.
   A temperature reading went outside its valid range.: 'Una lectura de temperatura salió de su rango válido.'
@@ -706,10 +707,10 @@ translations:
   Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'La correa A suena mucho más grave. Vuelve a pulsar ambas correas en el mismo punto para confirmarlo antes de ajustar nada'
   Belt B: 'Correa B'
   Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'La correa B suena mucho más grave. Vuelve a pulsar ambas correas en el mismo punto para confirmarlo antes de ajustar nada'
-  Belt Tension: Tensión de correa
+  Belt Balance: 'Equilibrio de correas'
+  Belt Balance needs a CoreXY printer. This one is {}.: 'El equilibrio de correas necesita una impresora CoreXY. Esta es {}.'
   Belt Tension Check: Verificación de tensión de correa
-  Belt Tension needs a CoreXY printer. This one is {}.: 'La tensión de correa necesita una impresora CoreXY. Esta es {}.'
-  Belt compare: 'Comparar correas'
+  Belt balance: 'Equilibrio de correas'
   Belt tension: "Tensión de correa"
   Belt tension and cutter calibration: "Tensión de correas y calibración del cortador"
   Belt tensioning completed: "Tensado de correas completado"
@@ -1264,9 +1265,10 @@ translations:
   Compare: 'Comparar'
   Compare belt paths with a resonance sweep: "Compara las rutas de correa con un barrido de resonancia"
   Compare belts: Comparar correas
+  Compare the belts with the Belt Balance tool, or measure the tension as your manual shows.: 'Compara las correas con la herramienta Equilibrio de correas o mide la tensión según el manual.'
   Compare your belt paths: Compara las rutas de tus correas
-  ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen.
-  : 'Compara los dos recorridos de correa de una impresora CoreXY con el acelerómetro, para igualar su tensión. Ejecútalo en la pantalla Tensión de correa.'
+  ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Balance screen.
+  : 'Compara los dos recorridos de correa de una impresora CoreXY con el acelerómetro, para igualar su tensión. Ejecútalo en la pantalla Equilibrio de correas.'
   Compensation: 'Compensación'
   Compensation off: 'Compensación desactivada'
   Compensation on: 'Compensación activada'
@@ -2591,6 +2593,7 @@ translations:
   Hold anywhere to cancel: Mantén pulsado en cualquier lugar para cancelar
   Hold slicer prints that do not fit: 'Retener impresiones del laminador que no caben'
   Hold the chamber light on after a pause, error or cancel: "Mantener encendida la luz de cámara tras una pausa, un error o una cancelación"
+  Hold the spool's tag to the reader: 'Acerca la etiqueta de la bobina al lector'
   Hold to stop: Mantén pulsado para detener
   Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.: Sujete {} completamente en el cabezal. El cierre se bloquea y pasa a ser la herramienta montada.
   Holding nozzle at {} to purge previous filament.: Manteniendo la boquilla a {} para purgar el filamento anterior.
@@ -3340,7 +3343,6 @@ translations:
   Measure pressure advance: Medir pressure advance
   Measure pressure advance automatically: 'Mide el Pressure Advance automáticamente'
   Measure resonances: Medir resonancias
-  Measure the tension with the Belt Tension tool, or as your manual shows.: "Mide la tensión con la herramienta Tensión de correa o según el manual."
   Measure this zone first: "Mide primero esta zona"
   ? Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed.
   : Mide desde la cama. Esquinas nítidas sin abultamiento ni huecos indican el K correcto. Cada fila es un rango de altura y el K que informó la impresora mientras se imprimía.
@@ -3630,6 +3632,7 @@ translations:
   No prints this week: Sin impresiones esta semana
   No prints yet: Sin impresiones aún
   No profiles available: No hay perfiles disponibles
+  No reader found: 'No se encontró ningún lector'
   No reply from the gateway or the internet: "Sin respuesta de la puerta de enlace ni de Internet"
   No sensor fitted for this distance: "No hay sensor instalado para esta distancia"
   No sensors detected: No se detectaron sensores
@@ -4012,12 +4015,15 @@ translations:
   Phomemo (Bluetooth): Phomemo (Bluetooth)
   Phomemo M110: Phomemo M110
   Phone: Teléfono
+  Phone connected. Scan the code again to open the setup page.: 'Teléfono conectado. Escanee el código de nuevo para abrir la página de configuración.'
   Phone puts 1 2 3 on the top row, calculator puts 7 8 9 there: Teléfono pone 1 2 3 en la fila superior; calculadora, 7 8 9
   Photo unavailable: 'Foto no disponible'
   Pick: Elegir
   Pick Color: Elegir Color
   Pick a lane that holds filament.: 'Elija un carril con filamento.'
   Pick how HelixScreen behaves. You can change any of these later in Settings.: 'Elige cómo se comporta HelixScreen. Puedes cambiarlo más tarde en Ajustes.'
+  Pick lane: 'Elegir carril'
+  Pick the Lane Here: 'Elegir el carril aquí'
   Pick the best band: Elige la mejor franja
   Pick the material below: Elige el material abajo
   Pick up: 'Montar'
@@ -4378,6 +4384,7 @@ translations:
   Push the filament into the head until the extruder grabs it, then try again.: 'Empuja el filamento en el cabezal hasta que el extrusor lo agarre e inténtalo de nuevo.'
   ? Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again.
   : Empuja el filamento en {} hasta que el alimentador lo agarre, corta su extremo limpio y comprueba que el sensor de la ranura no esté atascado, e inténtalo de nuevo.
+  'Put it in:': 'Ponerla en:'
   Put the build plate back on the bed.: 'Vuelve a colocar la placa de impresión en la cama.'
   Put the build plate back on, aligned, then retry.: 'Vuelve a colocar la placa de impresión alineada y reintenta.'
   Put the strand back into its lane so the unit loads it, then run the pass.: 'Vuelva a meter el filamento en su carril para que la unidad lo cargue y luego ejecute la pasada.'
@@ -4444,6 +4451,7 @@ translations:
   Re-syncs Happy Hare's tracked state with the hardware.: Vuelve a sincronizar el estado registrado de Happy Hare con el hardware.
   Re-test: Probar de nuevo
   Reaches {:g} mm from the center, past this printer's {:g} mm radius.: 'Llega a {:g} mm del centro, más allá del radio de {:g} mm de esta impresora.'
+  'Reader error: {}': 'Error del lector: {}'
   Reading a slot's RFID tag moves filament, and the toolhead is still loaded.: Leer la etiqueta RFID de una ranura mueve el filamento, y el cabezal sigue cargado.
   Reading the current settings...: 'Leyendo la configuración actual...'
   Readings don't repeat: "Las lecturas no se repiten"
@@ -4893,14 +4901,18 @@ translations:
   Scan Label: Escanear etiqueta
   Scan QR Code: Escanear Código QR
   Scan Spool QR Code: Escanear Código QR de Bobina
+  Scan Spool Tag: 'Escanear etiqueta de bobina'
   Scan and select a Bluetooth printer first: Escanee y seleccione una impresora Bluetooth primero
   Scan for Printers: Buscar Impresoras
+  ? Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
+  : 'Escanee el código con la cámara del teléfono para unirse a "{}", o únase desde cualquier teléfono u ordenador. La página de configuración se abre sola.'
   Scan the spool label with your barcode scanner: 'Escanee la etiqueta de la bobina con su escáner de código de barras'
   Scan with your phone to save these values: Escanee con su teléfono para guardar estos valores
   Scanner: Escáner
   ? Scanner bonded but didn't attach as a keyboard. Try turning the scanner off and on, then tap Pair again. If that fails, add ClassicBondedOnly=false to /etc/bluetooth/input.conf.
   : El escáner está vinculado pero no se conectó como teclado. Intente apagar y encender el escáner, y luego toque Pair de nuevo. Si eso falla, agregue ClassicBondedOnly=false a /etc/bluetooth/input.conf.
   Scanning for networks...: Buscando redes...
+  Scanning is off: 'El escaneo está desactivado'
   Scanning...: Escaneando...
   'Score: 0': 'Puntuación: 0'
   'Score: {}': 'Puntuación: {}'
@@ -5030,11 +5042,13 @@ translations:
   Set %s to %s: 'Asignar %s a %s'
   Set Active: Establecer activo
   Set PIN: Establecer PIN
+  Set Up WiFi: 'Configurar WiFi'
   Set a drying temperature and a duration, then start again.: Configura una temperatura y una duración de secado, y vuelve a empezar.
   Set and watch the bed temperature: Ajustar y controlar la temperatura de cama
   Set and watch the chamber temperature: Ajustar y controlar la temperatura de cámara
   Set and watch the nozzle temperature: Ajustar y controlar la temperatura de boquilla
   Set both heights: "Fija las dos alturas"
+  Set by tag reader: 'Fijado por el lector de etiquetas'
   Set duration between 1 and {} minutes: 'Establezca una duración entre 1 y {} minutos'
   Set how bright the screen is and when it rests. You can change any of these later in Settings.: 'Elige el brillo de la pantalla y cuándo descansa. Puedes cambiarlo más tarde en Ajustes.'
   Set local timezone for time display: Establecer zona horaria local para la hora
@@ -5211,15 +5225,19 @@ translations:
   Spool Info: Info de bobina
   Spool Not Found: 'Bobina no encontrada'
   Spool Size: Tamaño de bobina
+  Spool Tag Reader: 'Lector de etiquetas de bobina'
   Spool Weight (g): Peso de Bobina (g)
   Spool archived: Bobina archivada
   Spool created successfully: Bobina creada correctamente
   Spool deleted: Bobina eliminada
+  'Spool detected: {}': 'Bobina detectada: {}'
   Spool is empty, archive it in Spoolman: 'La bobina está vacía, archivarla en Spoolman'
   Spool menu: 'Menú de bobina'
   Spool motor: Motor de bobina
   Spool saved: Bobina guardada
+  Spool scanned: 'Bobina escaneada'
   Spool switching per tool and lane: 'Cambio de bobina por herramienta y carril'
+  'Spool tag read: {}': 'Etiqueta de bobina leída: {}'
   Spool wt (g): Peso bobina (g)
   Spoolman: Spoolman
   Spoolman Details: 'Detalles de Spoolman'
@@ -6606,6 +6624,7 @@ translations:
   Use Hyperlapse: 'Usar Hyperlapse'
   Use Measured Color: 'Usar color medido'
   Use New Address: 'Usar nueva dirección'
+  Use Settings Instead: 'Usar Ajustes en su lugar'
   Use This Height: "Usar esta altura"
   Use Unload before Eject: 'Use Descargar antes de Expulsar'
   Use as bypass: "Usar como bypass"
@@ -7066,6 +7085,7 @@ translations:
   one look at each tower: "una mirada a cada torre"
   one restart: un reinicio
   optional: opcional
+  or open {} in a browser: 'o abra {} en un navegador'
   or type a macro name: o escriba un nombre de macro
   over memory budget: por encima del presupuesto de memoria
   paper test: 'prueba del papel'

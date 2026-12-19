@@ -109,8 +109,9 @@ case "$_path" in
     '"$install_parent"'*)
         echo "/dev/installfs 1048576 0 '"$install_free_kb"' 95% '"$install_parent"'" ;;
     *)
-        # Default (e.g. TMP_DIR pre-flight check) — report plenty of room.
-        echo "/dev/installfs 1048576 0 1048576 0% /" ;;
+        # Default (e.g. TMP_DIR pre-flight check): the install filesystem, so the
+        # same mount point; report plenty of room.
+        echo "/dev/installfs 1048576 0 1048576 0% '"$install_parent"'" ;;
 esac
 '
 

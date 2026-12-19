@@ -154,6 +154,14 @@ json* node_for_write(json& root, const std::string& ptr, const char** why) {
 
 namespace {
 
+/// The Moonraker host a new config starts with. A desktop or printer-side screen runs beside
+/// Moonraker; the K-Touch runs none, so loopback is never right there and it starts with no host.
+#if defined(HELIX_PLATFORM_ESP32)
+const char* const kFreshConfigHost = "";
+#else
+const char* const kFreshConfigHost = "127.0.0.1";
+#endif
+
 /// Parses a JSON text compiled into the binary. The tables below are data rather than
 /// brace-init constructors: a `json{{...}}` literal inlines its element copies at the use site,
 /// while a text and one parse call are a fraction of that on the firmware. A malformed text is
@@ -706,7 +714,7 @@ static void recover_config_from_backup_or_defaults(json& data, ConfigStorage& st
 
     if (!restored) {
         spdlog::warn("[Config] No valid backup — resetting to defaults");
-        data = get_default_config("127.0.0.1", false);
+        data = get_default_config(kFreshConfigHost, false);
         NOTIFY_ERROR("Settings were corrupted and could not be recovered — reset to defaults");
     }
 }
@@ -936,7 +944,7 @@ void Config::init(const std::string& config_path, LoadPolicy policy) {
                          "defaults under its {} seeded key(s)",
                          data.size());
             run_display_migrations(data);
-            json fresh = get_default_config("127.0.0.1", false);
+            json fresh = get_default_config(kFreshConfigHost, false);
             fresh.merge_patch(data);
             fresh["config_version"] = kCurrentConfigVersion;
             data = std::move(fresh);
@@ -1027,7 +1035,7 @@ void Config::init(const std::string& config_path, LoadPolicy policy) {
                     spdlog::warn("[Config] config_version {} is older than this build migrates "
                                  "(oldest: {}); starting from defaults, previous config kept at {}",
                                  version_before, kMinMigratableConfigVersion, snapshot);
-                    json fresh = get_default_config("127.0.0.1", false);
+                    json fresh = get_default_config(kFreshConfigHost, false);
                     carry_across_migration_floor(data, fresh);
                     data = std::move(fresh);
                     config_modified = true;
@@ -1051,7 +1059,7 @@ void Config::init(const std::string& config_path, LoadPolicy policy) {
 #endif
     } else {
         spdlog::info("[Config] Creating default config at {}", path);
-        data = get_default_config("127.0.0.1", false);
+        data = get_default_config(kFreshConfigHost, false);
         config_modified = true;
     }
 
@@ -1067,7 +1075,7 @@ void Config::init(const std::string& config_path, LoadPolicy policy) {
             data["printers"] = json::object();
         }
         if (get_printer_ids().empty()) {
-            data["printers"]["default"] = get_default_printer_config("127.0.0.1");
+            data["printers"]["default"] = get_default_printer_config(kFreshConfigHost);
             data["active_printer_id"] = "default";
             config_modified = true;
         }
@@ -1086,7 +1094,7 @@ void Config::init(const std::string& config_path, LoadPolicy policy) {
     if (!active_printer_id_.empty()) {
         json& printer = data["printers"][active_printer_id_];
         if (printer.is_null()) {
-            printer = get_default_printer_config("127.0.0.1");
+            printer = get_default_printer_config(kFreshConfigHost);
             config_modified = true;
         } else if (printer.is_object()) {
             auto ensure = [&](const char* key, json value) {

@@ -32,6 +32,7 @@
 #include "plugin_menu_context.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
+#include "spool_tag_controller.h"
 #include "spoolman_types.h"
 #include "system/usage_actions.h"
 #include "ui/ui_widget_helpers.h"
@@ -803,6 +804,11 @@ void AmsContextMenu::handle_spoolman() {
     dispatch_ams_action(MenuAction::SPOOLMAN);
 }
 
+void AmsContextMenu::handle_scan_tag() {
+    spdlog::info("[AmsContextMenu] Scan tag requested for slot {}", get_item_index());
+    dispatch_ams_action(MenuAction::SCAN_TAG);
+}
+
 void AmsContextMenu::handle_scan_qr() {
     spdlog::info("[AmsContextMenu] Scan QR requested for slot {}", get_item_index());
     dispatch_ams_action(MenuAction::SCAN_QR);
@@ -829,6 +835,7 @@ void AmsContextMenu::register_callbacks() {
         {"ams_context_mark_available_cb", on_mark_available_cb},
         {"ams_context_spoolman_cb", on_spoolman_cb},
         {"ams_context_scan_qr_cb", on_scan_qr_cb},
+        {"ams_context_scan_tag_cb", on_scan_tag_cb},
         {"ams_context_purge_cb", on_purge_cb},
         {"ams_context_bypass_toggle_cb", on_bypass_toggle_cb},
     });
@@ -937,6 +944,13 @@ void AmsContextMenu::on_spoolman_cb(lv_event_t* /*e*/) {
     auto* self = get_active_instance();
     if (self) {
         self->handle_spoolman();
+    }
+}
+
+void AmsContextMenu::on_scan_tag_cb(lv_event_t* /*e*/) {
+    auto* self = get_active_instance();
+    if (self) {
+        self->handle_scan_tag();
     }
 }
 
@@ -1091,6 +1105,13 @@ void dispatch_slot_menu_action(const SlotMenuHost& host, AmsContextMenu::MenuAct
 
     case MenuAction::SCAN_QR:
         scan_qr_into_slot(host, slot);
+        break;
+
+    case MenuAction::SCAN_TAG:
+        if (backend) {
+            helix::spool_tags::controller().arm(slot, backend->tag_lane_name(slot));
+            NOTIFY_INFO(lv_tr("Hold the spool's tag to the reader"));
+        }
         break;
 
     default:

@@ -302,6 +302,7 @@ translations:
   A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the clearest reading.: Een constante brom op {:.0f} Hz valt samen met de toon van de riemen (een ventilator?). Zet ventilatoren uit voor de zuiverste meting.
   ? A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen.
   : Een systeem dat meerdere filamenten naar de printkop voert, met het aantal slots. Beheer de slots op het scherm filamentsysteem.
+  'A tag read opens the lane picker on this screen. Off: another screen or the web page picks.': 'Een gelezen tag opent de baankeuze op dit scherm. Uit: een ander scherm of de webpagina kiest.'
   ? A target of {1} °C was asked for, outside this heater's allowed range of {2} to {3} °C. Slicer start G-code for a hotter filament usually asks for it.
   : Er werd een doel van {1} °C gevraagd, buiten het toegestane bereik van deze verwarming van {2} tot {3} °C. Meestal vraagt de start-G-code van de slicer dit voor een heter filament.
   A temperature reading went outside its valid range.: Een temperatuurmeting viel buiten het geldige bereik.
@@ -706,10 +707,10 @@ translations:
   Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: Riem A meet veel lager. Tokkel beide riemen nogmaals op dezelfde plek om het te bevestigen voordat je iets verdraait
   Belt B: Riem B
   Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything: Riem B meet veel lager. Tokkel beide riemen nogmaals op dezelfde plek om het te bevestigen voordat je iets verdraait
-  Belt Tension: Riemspanning
+  Belt Balance: 'Riembalans'
+  Belt Balance needs a CoreXY printer. This one is {}.: 'Riembalans vereist een CoreXY-printer. Deze is {}.'
   Belt Tension Check: Riemspanning controleren
-  Belt Tension needs a CoreXY printer. This one is {}.: Riemspanning vereist een CoreXY-printer. Deze is {}.
-  Belt compare: Riemen vergelijken
+  Belt balance: 'Riembalans'
   Belt tension: Riemspanning
   Belt tension and cutter calibration: Riemspanning en snijderkalibratie
   Belt tensioning completed: Riemspanning afgerond
@@ -1263,9 +1264,10 @@ translations:
   Compare: Vergelijken
   Compare belt paths with a resonance sweep: Riempaden vergelijken met een resonantiesweep
   Compare belts: Riemen vergelijken
+  Compare the belts with the Belt Balance tool, or measure the tension as your manual shows.: 'Vergelijk de riemen met de tool Riembalans, of meet de spanning zoals je handleiding aangeeft.'
   Compare your belt paths: Vergelijk je riempaden
-  ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen.
-  : Vergelijkt de twee riempaden van een CoreXY-printer met de accelerometer, zodat je de spanning gelijk kunt maken. Voer het uit op het scherm Riemspanning.
+  ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Balance screen.
+  : 'Vergelijkt de twee riempaden van een CoreXY-printer met de accelerometer, zodat je de spanning gelijk kunt maken. Voer het uit op het scherm Riembalans.'
   Compensation: 'Compensatie'
   Compensation off: 'Compensatie uit'
   Compensation on: 'Compensatie aan'
@@ -2605,6 +2607,7 @@ translations:
   Hold anywhere to cancel: Houd ergens ingedrukt om te annuleren
   Hold slicer prints that do not fit: Slicerprints die niet passen vasthouden
   Hold the chamber light on after a pause, error or cancel: "Kamerverlichting aan laten na een pauze, fout of annulering"
+  Hold the spool's tag to the reader: 'Houd de tag van de spoel bij de lezer'
   Hold to stop: Ingedrukt houden om te stoppen
   Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.: Houd {} volledig op de kop. De vergrendeling klikt erop vast en het wordt de gemonteerde tool.
   Holding nozzle at {} to purge previous filament.: Nozzle wordt op {} gehouden om het vorige filament te purgen.
@@ -3409,7 +3412,6 @@ translations:
   Measure pressure advance: Pressure advance meten
   Measure pressure advance automatically: Pressure advance automatisch meten
   Measure resonances: Resonanties meten
-  Measure the tension with the Belt Tension tool, or as your manual shows.: Meet de spanning met de tool Riemspanning, of zoals je handleiding aangeeft.
   Measure this zone first: Meet eerst deze zone
   ? Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed.
   : Meet vanaf de plaat omhoog. Scherpe hoeken zonder bolling en zonder gat geven de juiste K aan. Elke rij is een hoogtebereik met de K die de printer tijdens het printen meldde.
@@ -3715,6 +3717,7 @@ translations:
   No prints this week: Geen prints deze week
   No prints yet: Nog geen prints
   No profiles available: Geen profielen beschikbaar
+  No reader found: 'Geen lezer gevonden'
   No reply from the gateway or the internet: Geen antwoord van de gateway of het internet
   No sensor fitted for this distance: Geen sensor aanwezig voor deze afstand
   No sensors detected: Geen sensoren gedetecteerd
@@ -4098,12 +4101,15 @@ translations:
   Phomemo (Bluetooth): Phomemo (Bluetooth)
   Phomemo M110: Phomemo M110
   Phone: Telefoon
+  Phone connected. Scan the code again to open the setup page.: 'Telefoon verbonden. Scan de code opnieuw om de instellingspagina te openen.'
   Phone puts 1 2 3 on the top row, calculator puts 7 8 9 there: Telefoon zet 1 2 3 bovenaan, rekenmachine zet daar 7 8 9
   Photo unavailable: Foto niet beschikbaar
   Pick: Kiezen
   Pick Color: Kleur kiezen
   Pick a lane that holds filament.: Kies een baan met filament.
   Pick how HelixScreen behaves. You can change any of these later in Settings.: Kies hoe HelixScreen zich gedraagt. Je kunt dit later allemaal wijzigen in Instellingen.
+  Pick lane: 'Kies baan'
+  Pick the Lane Here: 'Kies de baan hier'
   Pick the best band: Kies de beste band
   Pick the material below: Kies hieronder het materiaal
   Pick up: Oppakken
@@ -4467,6 +4473,7 @@ translations:
   Push the filament into the head until the extruder grabs it, then try again.: Duw het filament in de printkop tot de extruder het pakt en probeer het opnieuw.
   ? Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again.
   : Duw het filament in {} tot de toevoer het pakt, knip het uiteinde recht af, controleer dat de sensor van het slot niet vastzit en probeer het opnieuw.
+  'Put it in:': 'Plaatsen in:'
   Put the build plate back on the bed.: Leg de printplaat terug op het bed.
   Put the build plate back on, aligned, then retry.: Leg de printplaat recht terug en probeer het opnieuw.
   Put the strand back into its lane so the unit loads it, then run the pass.: Steek de streng terug in zijn baan zodat de unit hem laadt en start dan de doorgang.
@@ -4533,6 +4540,7 @@ translations:
   Re-syncs Happy Hare's tracked state with the hardware.: Synchroniseert de door Happy Hare bijgehouden status opnieuw met de hardware.
   Re-test: Opnieuw testen
   Reaches {:g} mm from the center, past this printer's {:g} mm radius.: Reikt {:g} mm vanaf het midden, voorbij de straal van {:g} mm van deze printer.
+  'Reader error: {}': 'Lezerfout: {}'
   Reading a slot's RFID tag moves filament, and the toolhead is still loaded.: Het lezen van de RFID-tag van een slot beweegt filament, en de printkop is nog geladen.
   Reading the current settings...: Huidige instellingen lezen...
   Readings don't repeat: Metingen herhalen zich niet
@@ -4987,14 +4995,18 @@ translations:
   Scan Label: Label scannen
   Scan QR Code: QR-code scannen
   Scan Spool QR Code: QR-code spoel scannen
+  Scan Spool Tag: 'Spoeltag scannen'
   Scan and select a Bluetooth printer first: Scan en kies eerst een Bluetooth-printer
   Scan for Printers: Printers zoeken
+  ? Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
+  : 'Scan de code met de camera van je telefoon om verbinding te maken met "{}", of maak verbinding vanaf een telefoon of computer. De instellingspagina opent vanzelf.'
   Scan the spool label with your barcode scanner: Scan het spoellabel met je barcodescanner
   Scan with your phone to save these values: Scan met je telefoon om deze waarden op te slaan
   Scanner: Scanner
   ? Scanner bonded but didn't attach as a keyboard. Try turning the scanner off and on, then tap Pair again. If that fails, add ClassicBondedOnly=false to /etc/bluetooth/input.conf.
   : Scanner gekoppeld maar niet als toetsenbord verbonden. Zet de scanner uit en aan en tik opnieuw op Koppelen. Lukt dat niet, voeg dan ClassicBondedOnly=false toe aan /etc/bluetooth/input.conf.
   Scanning for networks...: Netwerken zoeken...
+  Scanning is off: 'Scannen staat uit'
   Scanning...: Zoeken...
   'Score: 0': 'Score: 0'
   'Score: {}': 'Score: {}'
@@ -5124,11 +5136,13 @@ translations:
   Set %s to %s: '%s instellen op %s'
   Set Active: Actief maken
   Set PIN: Pincode instellen
+  Set Up WiFi: 'WiFi instellen'
   Set a drying temperature and a duration, then start again.: Stel een droogtemperatuur en -duur in en start opnieuw.
   Set and watch the bed temperature: Bedtemperatuur instellen en volgen
   Set and watch the chamber temperature: Kamertemperatuur instellen en volgen
   Set and watch the nozzle temperature: Nozzletemperatuur instellen en volgen
   Set both heights: Beide hoogtes instellen
+  Set by tag reader: 'Ingesteld door taglezer'
   Set duration between 1 and {} minutes: Stel een duur in tussen 1 en {} minuten
   Set how bright the screen is and when it rests. You can change any of these later in Settings.: Stel de helderheid van het scherm in en wanneer het rust. Je kunt dit later wijzigen in Instellingen.
   Set local timezone for time display: Lokale tijdzone instellen voor tijdweergave
@@ -5305,15 +5319,19 @@ translations:
   Spool Info: Spoelinfo
   Spool Not Found: Spoel niet gevonden
   Spool Size: Spoelgrootte
+  Spool Tag Reader: 'Spoeltaglezer'
   Spool Weight (g): Spoelgewicht (g)
   Spool archived: Spoel gearchiveerd
   Spool created successfully: Spoel aangemaakt
   Spool deleted: Spoel verwijderd
+  'Spool detected: {}': 'Spoel gedetecteerd: {}'
   Spool is empty, archive it in Spoolman: Spoel is leeg, archiveer hem in Spoolman
   Spool menu: Spoelmenu
   Spool motor: Spoelmotor
   Spool saved: Spoel opgeslagen
+  Spool scanned: 'Spoel gescand'
   Spool switching per tool and lane: Spoelwissel per tool en baan
+  'Spool tag read: {}': 'Spoeltag gelezen: {}'
   Spool wt (g): Spoelgew. (g)
   Spool {}: Spoel {}
   Spoolman: Spoolman
@@ -6723,6 +6741,7 @@ translations:
   Use Hyperlapse: Hyperlapse gebruiken
   Use Measured Color: 'Gemeten kleur gebruiken'
   Use New Address: Nieuw adres gebruiken
+  Use Settings Instead: 'Gebruik in plaats daarvan Instellingen'
   Use This Height: Deze hoogte gebruiken
   Use Unload before Eject: Ontladen vóór uitwerpen gebruiken
   Use as bypass: Als bypass gebruiken
@@ -7185,6 +7204,7 @@ translations:
   one look at each tower: één blik op elke toren
   one restart: één herstart
   optional: optioneel
+  or open {} in a browser: 'of open {} in een browser'
   or type a macro name: of typ een macronaam
   over memory budget: boven geheugenbudget
   paper test: papiertest

@@ -271,6 +271,7 @@
   <translation tag="A spool&apos;s own price in Spoolman is used when it has one. These prices cover every other spool." pt="O preço próprio de um carretel no Spoolman é usado quando ele tem um. Estes preços valem para qualquer outro carretel."/>
   <translation tag="A steady hum at {:.0f} Hz sits on the belts&apos; note (a fan?). Turn fans off for the clearest reading." pt="Um zumbido constante em {:.0f} Hz coincide com a nota das correias (um ventilador?). Desligue os ventiladores para uma leitura mais clara."/>
   <translation tag="A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen." pt="Um sistema que alimenta vários filamentos ao cabeçote, mostrado com o número de slots. Gerencie os slots na tela do sistema de filamento."/>
+  <translation tag="A tag read opens the lane picker on this screen. Off: another screen or the web page picks." pt="Uma etiqueta lida abre a escolha da lane nesta tela. Desligado: outra tela ou a página web escolhe."/>
   <translation tag="A target of {1} °C was asked for, outside this heater&apos;s allowed range of {2} to {3} °C. Slicer start G-code for a hotter filament usually asks for it." pt="Foi pedida uma temperatura alvo de {1} °C, fora da faixa permitida deste aquecedor de {2} a {3} °C. Geralmente é o G-code inicial do fatiador para um filamento mais quente que pede isso."/>
   <translation tag="A temperature reading went outside its valid range." pt="Uma leitura de temperatura saiu da faixa válida."/>
   <translation tag="A temperature sensor read a value outside its configured minimum or maximum, so the firmware stopped every heater to be safe." pt="Um sensor de temperatura leu um valor fora do mínimo ou máximo configurado, então o firmware desligou todos os aquecedores por segurança."/>
@@ -668,10 +669,10 @@
   <translation tag="Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything" pt="A correia A soa bem mais grave. Toque as duas correias de novo no mesmo ponto para confirmar antes de ajustar qualquer coisa"/>
   <translation tag="Belt B" pt="Correia B"/>
   <translation tag="Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything" pt="A correia B soa bem mais grave. Toque as duas correias de novo no mesmo ponto para confirmar antes de ajustar qualquer coisa"/>
-  <translation tag="Belt Tension" pt="Tensão da correia"/>
+  <translation tag="Belt Balance" pt="Equilíbrio das correias"/>
+  <translation tag="Belt Balance needs a CoreXY printer. This one is {}." pt="O equilíbrio das correias precisa de uma impressora CoreXY. Esta é {}."/>
   <translation tag="Belt Tension Check" pt="Verificação de tensão da correia"/>
-  <translation tag="Belt Tension needs a CoreXY printer. This one is {}." pt="A tensão da correia precisa de uma impressora CoreXY. Esta é {}."/>
-  <translation tag="Belt compare" pt="Comparar correias"/>
+  <translation tag="Belt balance" pt="Equilíbrio das correias"/>
   <translation tag="Belt tension" pt="Tensão da correia"/>
   <translation tag="Belt tension and cutter calibration" pt="Tensão das correias e calibração do cortador"/>
   <translation tag="Belt tensioning completed" pt="Tensionamento das correias concluído"/>
@@ -1209,8 +1210,9 @@
   <translation tag="Compare" pt="Comparar"/>
   <translation tag="Compare belt paths with a resonance sweep" pt="Compare os caminhos das correias com uma varredura de ressonância"/>
   <translation tag="Compare belts" pt="Comparar correias"/>
+  <translation tag="Compare the belts with the Belt Balance tool, or measure the tension as your manual shows." pt="Compare as correias com a ferramenta Equilíbrio das correias ou meça a tensão conforme o manual."/>
   <translation tag="Compare your belt paths" pt="Compare os caminhos das correias"/>
-  <translation tag="Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen." pt="Compara os dois caminhos de correia de uma impressora CoreXY com o acelerômetro, para igualar a tensão. Execute na tela Tensão da correia."/>
+  <translation tag="Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Balance screen." pt="Compara os dois caminhos de correia de uma impressora CoreXY com o acelerômetro, para igualar a tensão. Execute na tela Equilíbrio das correias."/>
   <translation tag="Compensation" pt="Compensação"/>
   <translation tag="Compensation off" pt="Compensação desligada"/>
   <translation tag="Compensation on" pt="Compensação ligada"/>
@@ -2472,6 +2474,7 @@
   <translation tag="Hold anywhere to cancel" pt="Segure em qualquer lugar para cancelar"/>
   <translation tag="Hold slicer prints that do not fit" pt="Reter impressões do fatiador que não cabem"/>
   <translation tag="Hold the chamber light on after a pause, error or cancel" pt="Manter a luz da câmara acesa após uma pausa, erro ou cancelamento"/>
+  <translation tag="Hold the spool&apos;s tag to the reader" pt="Aproxime a etiqueta do carretel do leitor"/>
   <translation tag="Hold to stop" pt="Segure para parar"/>
   <translation tag="Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool." pt="Segure {} totalmente no cabeçote. A trava se fecha nela e ela passa a ser a ferramenta montada."/>
   <translation tag="Holding nozzle at {} to purge previous filament." pt="Mantendo o bico a {} para purgar o filamento anterior."/>
@@ -3201,7 +3204,6 @@
   <translation tag="Measure pressure advance" pt="Medir pressure advance"/>
   <translation tag="Measure pressure advance automatically" pt="Mede o Pressure Advance automaticamente"/>
   <translation tag="Measure resonances" pt="Medir ressonâncias"/>
-  <translation tag="Measure the tension with the Belt Tension tool, or as your manual shows." pt="Meça a tensão com a ferramenta Tensão da correia ou conforme o manual."/>
   <translation tag="Measure this zone first" pt="Meça esta zona primeiro"/>
   <translation tag="Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed." pt="Meça a partir da mesa. Cantos nítidos, sem bojo e sem falhas, indicam o K certo. Cada linha é uma faixa de altura e o K que a impressora informou enquanto a imprimia."/>
   <translation tag="Measure your own" pt="Medir o seu"/>
@@ -3499,6 +3501,7 @@
   <translation tag="No prints this week" pt="Sem impressões esta semana"/>
   <translation tag="No prints yet" pt="Sem impressões ainda"/>
   <translation tag="No profiles available" pt="Nenhum perfil disponível"/>
+  <translation tag="No reader found" pt="Nenhum leitor encontrado"/>
   <translation tag="No reply from the gateway or the internet" pt="Sem resposta do gateway nem da internet"/>
   <translation tag="No sensor fitted for this distance" pt="Nenhum sensor instalado para esta distância"/>
   <translation tag="No sensors detected" pt="Nenhum sensor detectado"/>
@@ -3867,12 +3870,15 @@
   <translation tag="Phomemo (Bluetooth)" pt="Phomemo (Bluetooth)"/>
   <translation tag="Phomemo M110" pt="Phomemo M110"/>
   <translation tag="Phone" pt="Telefone"/>
+  <translation tag="Phone connected. Scan the code again to open the setup page." pt="Telefone conectado. Escaneie o código de novo para abrir a página de configuração."/>
   <translation tag="Phone puts 1 2 3 on the top row, calculator puts 7 8 9 there" pt="Telefone põe 1 2 3 na linha de cima, calculadora põe 7 8 9"/>
   <translation tag="Photo unavailable" pt="Foto indisponível"/>
   <translation tag="Pick" pt="Escolher"/>
   <translation tag="Pick Color" pt="Escolher Cor"/>
   <translation tag="Pick a lane that holds filament." pt="Escolha uma lane com filamento."/>
   <translation tag="Pick how HelixScreen behaves. You can change any of these later in Settings." pt="Escolha como o HelixScreen se comporta. Você pode mudar tudo depois em Configurações."/>
+  <translation tag="Pick lane" pt="Escolher lane"/>
+  <translation tag="Pick the Lane Here" pt="Escolher a lane aqui"/>
   <translation tag="Pick the best band" pt="Escolha a melhor faixa"/>
   <translation tag="Pick the material below" pt="Escolha o material abaixo"/>
   <translation tag="Pick up" pt="Montar"/>
@@ -4230,6 +4236,7 @@
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." pt="Empurre o filamento no extrusor até parar. Ele é puxado automaticamente, ou toque em Extrudar."/>
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." pt="Empurre o filamento no cabeçote até o extrusor prendê-lo e tente novamente."/>
   <translation tag="Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot&apos;s sensor is not stuck, then try again." pt="Empurre o filamento em {} até o alimentador pegá-lo, corte a ponta reta e verifique se o sensor do slot não está preso, e tente novamente."/>
+  <translation tag="Put it in:" pt="Colocar em:"/>
   <translation tag="Put the build plate back on the bed." pt="Recoloque a placa na mesa."/>
   <translation tag="Put the build plate back on, aligned, then retry." pt="Recoloque a placa, alinhada, e tente novamente."/>
   <translation tag="Put the strand back into its lane so the unit loads it, then run the pass." pt="Coloque o filamento de volta na lane para que a unidade o carregue e então execute a passagem."/>
@@ -4295,6 +4302,7 @@
   <translation tag="Re-syncs Happy Hare&apos;s tracked state with the hardware." pt="Ressincroniza o estado rastreado do Happy Hare com o hardware."/>
   <translation tag="Re-test" pt="Testar novamente"/>
   <translation tag="Reaches {:g} mm from the center, past this printer&apos;s {:g} mm radius." pt="Chega a {:g} mm do centro, além do raio de {:g} mm desta impressora."/>
+  <translation tag="Reader error: {}" pt="Erro do leitor: {}"/>
   <translation tag="Reading a slot&apos;s RFID tag moves filament, and the toolhead is still loaded." pt="Ler a etiqueta RFID de um slot move o filamento, e o cabeçote ainda está carregado."/>
   <translation tag="Reading the current settings..." pt="Lendo as configurações atuais..."/>
   <translation tag="Readings don&apos;t repeat" pt="As leituras não se repetem"/>
@@ -4738,13 +4746,16 @@
   <translation tag="Scan Label" pt="Escanear Etiqueta"/>
   <translation tag="Scan QR Code" pt="Escanear Código QR"/>
   <translation tag="Scan Spool QR Code" pt="Escanear Código QR da Bobina"/>
+  <translation tag="Scan Spool Tag" pt="Ler etiqueta do carretel"/>
   <translation tag="Scan and select a Bluetooth printer first" pt="Escaneie e selecione uma impressora Bluetooth primeiro"/>
   <translation tag="Scan for Printers" pt="Buscar Impressoras"/>
+  <translation tag="Scan the code with your phone&apos;s camera to join &quot;{}&quot;, or join it from any phone or computer. The setup page opens by itself." pt="Escaneie o código com a câmera do telefone para entrar em &quot;{}&quot;, ou entre a partir de qualquer telefone ou computador. A página de configuração abre sozinha."/>
   <translation tag="Scan the spool label with your barcode scanner" pt="Escaneie a etiqueta do carretel com o leitor de código de barras"/>
   <translation tag="Scan with your phone to save these values" pt="Escaneie com o telefone para salvar estes valores"/>
   <translation tag="Scanner" pt="Leitor"/>
   <translation tag="Scanner bonded but didn&apos;t attach as a keyboard. Try turning the scanner off and on, then tap Pair again. If that fails, add ClassicBondedOnly=false to /etc/bluetooth/input.conf." pt="Scanner emparelhado, mas não conectou como teclado. Tente desligar e ligar o scanner, depois toque em Pair novamente. Se isso falhar, adicione ClassicBondedOnly=false em /etc/bluetooth/input.conf."/>
   <translation tag="Scanning for networks..." pt="Escaneando redes..."/>
+  <translation tag="Scanning is off" pt="A leitura está desligada"/>
   <translation tag="Scanning..." pt="Escaneando..."/>
   <translation tag="Score: 0" pt="Pontuação: 0"/>
   <translation tag="Score: {}" pt="Pontuação: {}"/>
@@ -4872,11 +4883,13 @@
   <translation tag="Set %s to %s" pt="Definir %s como %s"/>
   <translation tag="Set Active" pt="Definir Ativo"/>
   <translation tag="Set PIN" pt="Definir PIN"/>
+  <translation tag="Set Up WiFi" pt="Configurar WiFi"/>
   <translation tag="Set a drying temperature and a duration, then start again." pt="Defina uma temperatura e uma duração de secagem e inicie novamente."/>
   <translation tag="Set and watch the bed temperature" pt="Ajustar e acompanhar a temperatura da mesa"/>
   <translation tag="Set and watch the chamber temperature" pt="Ajustar e acompanhar a temperatura da câmara"/>
   <translation tag="Set and watch the nozzle temperature" pt="Ajustar e acompanhar a temperatura do bico"/>
   <translation tag="Set both heights" pt="Defina as duas alturas"/>
+  <translation tag="Set by tag reader" pt="Definido pelo leitor de etiquetas"/>
   <translation tag="Set duration between 1 and {} minutes" pt="Defina uma duração entre 1 e {} minutos"/>
   <translation tag="Set how bright the screen is and when it rests. You can change any of these later in Settings." pt="Defina o brilho da tela e quando ela descansa. Você pode mudar tudo depois em Configurações."/>
   <translation tag="Set local timezone for time display" pt="Definir fuso horário local para exibição"/>
@@ -5050,15 +5063,19 @@
   <translation tag="Spool Info" pt="Info da bobina"/>
   <translation tag="Spool Not Found" pt="Carretel não encontrado"/>
   <translation tag="Spool Size" pt="Tamanho do Carretel"/>
+  <translation tag="Spool Tag Reader" pt="Leitor de etiquetas do carretel"/>
   <translation tag="Spool Weight (g)" pt="Peso do Carretel (g)"/>
   <translation tag="Spool archived" pt="Carretel arquivado"/>
   <translation tag="Spool created successfully" pt="Bobina criada com sucesso"/>
   <translation tag="Spool deleted" pt="Carretel excluído"/>
+  <translation tag="Spool detected: {}" pt="Carretel detectado: {}"/>
   <translation tag="Spool is empty, archive it in Spoolman" pt="O carretel está vazio, arquivá-lo no Spoolman"/>
   <translation tag="Spool menu" pt="Menu do carretel"/>
   <translation tag="Spool motor" pt="Motor da bobina"/>
   <translation tag="Spool saved" pt="Carretel salvo"/>
+  <translation tag="Spool scanned" pt="Carretel escaneado"/>
   <translation tag="Spool switching per tool and lane" pt="Troca de carretel por ferramenta e lane"/>
+  <translation tag="Spool tag read: {}" pt="Etiqueta do carretel lida: {}"/>
   <translation tag="Spool wt (g)" pt="Peso carretel (g)"/>
   <translation tag="Spool {}" pt="Bobina {}"/>
   <translation tag="Spoolman" pt="Spoolman"/>
@@ -6365,6 +6382,7 @@
   <translation tag="Use Measured Color" pt="Usar cor medida"/>
   <translation tag="Use New Address" pt="Usar novo endereço"/>
   <translation tag="Use Scan" pt="Usar leitura"/>
+  <translation tag="Use Settings Instead" pt="Usar Configurações"/>
   <translation tag="Use This Height" pt="Usar esta altura"/>
   <translation tag="Use Unload before Eject" pt="Use Descarregar antes de Ejetar"/>
   <translation tag="Use as bypass" pt="Usar como bypass"/>
@@ -6823,6 +6841,7 @@
   <translation tag="one look at each tower" pt="uma olhada em cada torre"/>
   <translation tag="one restart" pt="um reinício"/>
   <translation tag="optional" pt="opcional"/>
+  <translation tag="or open {} in a browser" pt="ou abra {} em um navegador"/>
   <translation tag="or type a macro name" pt="ou digite um nome de macro"/>
   <translation tag="over memory budget" pt="acima do orçamento de memória"/>
   <translation tag="paper test" pt="teste do papel"/>

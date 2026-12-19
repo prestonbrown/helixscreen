@@ -11,6 +11,7 @@
 #include "moonraker_client_mock_spoolman.h"
 #include "moonraker_spoolman_api.h"
 #include "printer_state.h"
+#include "spool_tag_controller.h"
 #include "spoolman_active_spool_sync.h"
 #include "spoolman_types.h"
 #include "tune_controller.h"
@@ -195,6 +196,23 @@ TEST_CASE_METHOD(ApplyFixture, "a spool with no saved K or a running print sends
     CHECK(client.last_send_script() == "M220 S110");
     get_printer_state().update_from_status({{"print_stats", {{"state", "standby"}}}});
     helix::ui::UpdateQueue::instance().drain();
+}
+
+TEST_CASE_METHOD(ApplyFixture, "a tag reader's PA override keeps a spool's saved K unsent",
+                 "[spoolman][pa_tune][spool_tags]") {
+    auto& tags = helix::spool_tags::controller();
+    tags.attach([](const std::string&, const json&, std::function<void(const json&)> ok,
+                   std::function<void(const std::string&)>) { ok(json::object()); },
+                [](int, const helix::spool_tags::Scan&, auto) {});
+    tags.update_from_status({{"lanetag_klipper", {{"contract", "1.0"}, {"pa_override", true}}}});
+    helix::tune::set_speed_percent(&api, 110);
+    helix::spoolman_sync::apply_saved_pressure_advance(spool_with_k(0.04f));
+    CHECK(client.last_send_script() == "M220 S110");
+
+    tags.update_from_status({{"lanetag_klipper", {{"pa_override", false}}}});
+    helix::spoolman_sync::apply_saved_pressure_advance(spool_with_k(0.04f));
+    tags.detach();
+    CHECK(client.last_send_script() == "SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.0400");
 }
 
 TEST_CASE("saving a K keeps the filament's other extra fields", "[spoolman][pa_tune]") {

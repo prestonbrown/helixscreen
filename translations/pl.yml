@@ -305,6 +305,7 @@ translations:
   A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the clearest reading.: 'Stały szum {:.0f} Hz leży na dźwięku pasków (wentylator?). Wyłącz wentylatory, aby odczyt był jak najczystszy.'
   ? A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen.
   : System podający kilka filamentów do głowicy, z liczbą slotów. Slotami zarządzasz na ekranie systemu filamentu.
+  'A tag read opens the lane picker on this screen. Off: another screen or the web page picks.': 'Odczytany tag otwiera wybór toru na tym ekranie. Wył.: wybiera inny ekran lub strona WWW.'
   ? A target of {1} °C was asked for, outside this heater's allowed range of {2} to {3} °C. Slicer start G-code for a hotter filament usually asks for it.
   : Zażądano temperatury {1} °C, poza dozwolonym zakresem tej grzałki od {2} do {3} °C. Zwykle robi to początkowy G-code slicera dla gorętszego filamentu.
   A temperature reading went outside its valid range.: Odczyt temperatury wyszedł poza prawidłowy zakres.
@@ -709,10 +710,10 @@ translations:
   Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'Pasek A brzmi dużo niżej. Szarpnij oba paski ponownie w tym samym miejscu, aby to potwierdzić, zanim cokolwiek zmienisz'
   Belt B: 'Pasek B'
   Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'Pasek B brzmi dużo niżej. Szarpnij oba paski ponownie w tym samym miejscu, aby to potwierdzić, zanim cokolwiek zmienisz'
-  Belt Tension: Napięcie pasków
+  Belt Balance: 'Balans pasków'
+  Belt Balance needs a CoreXY printer. This one is {}.: 'Balans pasków wymaga drukarki CoreXY. Ta jest {}.'
   Belt Tension Check: Sprawdzenie napięcia pasków
-  Belt Tension needs a CoreXY printer. This one is {}.: Napięcie pasków wymaga drukarki CoreXY. Ta jest {}.
-  Belt compare: Porównanie pasków
+  Belt balance: 'Balans pasków'
   Belt tension: Napięcie pasków
   Belt tension and cutter calibration: Napięcie pasków i kalibracja obcinaka
   Belt tensioning completed: Napinanie pasków zakończone
@@ -1266,9 +1267,10 @@ translations:
   Compare: 'Porównaj'
   Compare belt paths with a resonance sweep: Porównaj ścieżki pasków przemiataniem rezonansu
   Compare belts: Porównaj paski
+  Compare the belts with the Belt Balance tool, or measure the tension as your manual shows.: 'Porównaj paski narzędziem Balans pasków albo zmierz napięcie zgodnie z instrukcją.'
   Compare your belt paths: Porównaj ścieżki pasków
-  ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen.
-  : Porównuje akcelerometrem obie ścieżki pasków drukarki CoreXY, aby wyrównać ich napięcie. Uruchom na ekranie Napięcie pasków.
+  ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Balance screen.
+  : 'Porównuje akcelerometrem obie ścieżki pasków drukarki CoreXY, aby wyrównać ich napięcie. Uruchom na ekranie Balans pasków.'
   Compensation: 'Kompensacja'
   Compensation off: 'Kompensacja wyłączona'
   Compensation on: 'Kompensacja włączona'
@@ -2609,6 +2611,7 @@ translations:
   Hold anywhere to cancel: Przytrzymaj gdziekolwiek, aby anulować
   Hold slicer prints that do not fit: Wstrzymuj wydruki ze slicera, które się nie mieszczą
   Hold the chamber light on after a pause, error or cancel: "Pozostaw oświetlenie komory włączone po pauzie, błędzie lub anulowaniu"
+  Hold the spool's tag to the reader: 'Przyłóż tag szpuli do czytnika'
   Hold to stop: 'Przytrzymaj, aby zatrzymać'
   Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.: Przytrzymaj {} dociśnięte do głowicy. Zatrzask je zablokuje i stanie się zamontowanym narzędziem.
   Holding nozzle at {} to purge previous filament.: Dysza trzyma {}, aby wypłukać poprzedni filament.
@@ -3403,7 +3406,6 @@ translations:
   Measure pressure advance: Zmierz pressure advance
   Measure pressure advance automatically: Automatycznie zmierz pressure advance
   Measure resonances: Zmierz rezonanse
-  Measure the tension with the Belt Tension tool, or as your manual shows.: Zmierz napięcie narzędziem Napięcie pasków albo zgodnie z instrukcją.
   Measure this zone first: Najpierw zmierz tę strefę
   ? Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed.
   : Mierz od płyty w górę. Ostre narożniki bez wybrzuszeń i szczelin oznaczają właściwe K. Każdy wiersz to zakres wysokości i K zgłaszane przez drukarkę w trakcie druku.
@@ -3709,6 +3711,7 @@ translations:
   No prints this week: Brak wydruków w tym tygodniu
   No prints yet: Jeszcze brak wydruków
   No profiles available: Brak dostępnych profili
+  No reader found: 'Nie znaleziono czytnika'
   No reply from the gateway or the internet: "Brak odpowiedzi od bramy i z internetu"
   No sensor fitted for this distance: Brak czujnika dla tego dystansu
   No sensors detected: Nie wykryto czujników
@@ -4092,12 +4095,15 @@ translations:
   Phomemo (Bluetooth): Phomemo (Bluetooth)
   Phomemo M110: Phomemo M110
   Phone: Telefon
+  Phone connected. Scan the code again to open the setup page.: 'Telefon połączony. Zeskanuj kod ponownie, aby otworzyć stronę konfiguracji.'
   Phone puts 1 2 3 on the top row, calculator puts 7 8 9 there: Telefon ma 1 2 3 w górnym rzędzie, kalkulator ma tam 7 8 9
   Photo unavailable: Zdjęcie niedostępne
   Pick: Wybierz
   Pick Color: Wybierz kolor
   Pick a lane that holds filament.: 'Wybierz tor z filamentem.'
   Pick how HelixScreen behaves. You can change any of these later in Settings.: Wybierz, jak zachowuje się HelixScreen. Każde z tych ustawień zmienisz później w Ustawieniach.
+  Pick lane: 'Wybierz tor'
+  Pick the Lane Here: 'Wybierz tor tutaj'
   Pick the best band: Wybierz najlepsze pasmo
   Pick the material below: Wybierz materiał poniżej
   Pick up: Pobierz
@@ -4461,6 +4467,7 @@ translations:
   Push the filament into the head until the extruder grabs it, then try again.: Wsuń filament do głowicy, aż ekstruder go chwyci, potem spróbuj ponownie.
   ? Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again.
   : Wsuń filament do {}, aż podajnik go chwyci, utnij koniec równo i sprawdź, czy czujnik slotu się nie zaciął, potem spróbuj ponownie.
+  'Put it in:': 'Włóż do:'
   Put the build plate back on the bed.: 'Załóż z powrotem płytę roboczą na stół.'
   Put the build plate back on, aligned, then retry.: Załóż z powrotem płytę roboczą, wyrównaną, potem ponów.
   Put the strand back into its lane so the unit loads it, then run the pass.: 'Włóż filament z powrotem do toru, aby moduł go załadował, a potem uruchom przebieg.'
@@ -4527,6 +4534,7 @@ translations:
   Re-syncs Happy Hare's tracked state with the hardware.: Synchronizuje stan śledzony przez Happy Hare ze sprzętem.
   Re-test: Testuj ponownie
   Reaches {:g} mm from the center, past this printer's {:g} mm radius.: Sięga {:g} mm od środka, poza promień {:g} mm tej drukarki.
+  'Reader error: {}': 'Błąd czytnika: {}'
   Reading a slot's RFID tag moves filament, and the toolhead is still loaded.: Odczyt tagu RFID slotu przesuwa filament, a głowica nadal jest załadowana.
   Reading the current settings...: Odczyt bieżących ustawień...
   Readings don't repeat: Odczyty się nie powtarzają
@@ -4981,14 +4989,18 @@ translations:
   Scan Label: Skanuj etykietę
   Scan QR Code: Skanuj kod QR
   Scan Spool QR Code: Skanuj kod QR szpuli
+  Scan Spool Tag: 'Skanuj tag szpuli'
   Scan and select a Bluetooth printer first: Najpierw wyszukaj i wybierz drukarkę Bluetooth
   Scan for Printers: Szukaj drukarek
+  ? Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
+  : 'Zeskanuj kod aparatem telefonu, aby połączyć się z „{}", albo połącz się z dowolnego telefonu lub komputera. Strona konfiguracji otworzy się sama.'
   Scan the spool label with your barcode scanner: Zeskanuj etykietę szpuli czytnikiem kodów
   Scan with your phone to save these values: Zeskanuj telefonem, aby zapisać te wartości
   Scanner: Skaner
   ? Scanner bonded but didn't attach as a keyboard. Try turning the scanner off and on, then tap Pair again. If that fails, add ClassicBondedOnly=false to /etc/bluetooth/input.conf.
   : Skaner sparowany, ale nie podłączył się jako klawiatura. Wyłącz i włącz skaner, potem dotknij Paruj ponownie. Jeśli to nie pomoże, dodaj ClassicBondedOnly=false do /etc/bluetooth/input.conf.
   Scanning for networks...: Wyszukiwanie sieci...
+  Scanning is off: 'Skanowanie jest wyłączone'
   Scanning...: Skanowanie...
   'Score: 0': 'Wynik: 0'
   'Score: {}': 'Wynik: {}'
@@ -5118,11 +5130,13 @@ translations:
   Set %s to %s: Ustaw %s na %s
   Set Active: Ustaw jako aktywne
   Set PIN: Ustaw PIN
+  Set Up WiFi: 'Skonfiguruj WiFi'
   Set a drying temperature and a duration, then start again.: Ustaw temperaturę i czas suszenia, potem zacznij ponownie.
   Set and watch the bed temperature: Ustawiaj i obserwuj temperaturę stołu
   Set and watch the chamber temperature: Ustawiaj i obserwuj temperaturę komory
   Set and watch the nozzle temperature: Ustawiaj i obserwuj temperaturę dyszy
   Set both heights: Ustaw obie wysokości
+  Set by tag reader: 'Ustawione przez czytnik tagów'
   Set duration between 1 and {} minutes: Ustaw czas od 1 do {} minut
   Set how bright the screen is and when it rests. You can change any of these later in Settings.: Ustaw jasność ekranu i kiedy ma się wygaszać. Każde z tych ustawień zmienisz później w Ustawieniach.
   Set local timezone for time display: Ustaw lokalną strefę czasową wyświetlania czasu
@@ -5299,15 +5313,19 @@ translations:
   Spool Info: Informacje o szpuli
   Spool Not Found: Nie znaleziono szpuli
   Spool Size: Rozmiar szpuli
+  Spool Tag Reader: 'Czytnik tagów szpul'
   Spool Weight (g): Waga szpuli (g)
   Spool archived: Szpula zarchiwizowana
   Spool created successfully: Szpula utworzona
   Spool deleted: Szpula usunięta
+  'Spool detected: {}': 'Wykryto szpulę: {}'
   Spool is empty, archive it in Spoolman: Szpula pusta, zarchiwizuj ją w Spoolman
   Spool menu: Menu szpuli
   Spool motor: Silnik szpuli
   Spool saved: Szpula zapisana
+  Spool scanned: 'Zeskanowano szpulę'
   Spool switching per tool and lane: Przełączanie szpul na narzędzie i tor
+  'Spool tag read: {}': 'Odczytano tag szpuli: {}'
   Spool wt (g): Waga szp. (g)
   Spoolman: Spoolman
   Spoolman Details: Szczegóły Spoolman
@@ -6711,6 +6729,7 @@ translations:
   Use Hyperlapse: Użyj Hyperlapse
   Use Measured Color: 'Użyj zmierzonego koloru'
   Use New Address: Użyj nowego adresu
+  Use Settings Instead: 'Użyj zamiast tego Ustawień'
   Use This Height: Użyj tej wysokości
   Use Unload before Eject: Rozładuj przed wysunięciem
   Use as bypass: Użyj jako obejście
@@ -7173,6 +7192,7 @@ translations:
   one look at each tower: jedno spojrzenie na każdą wieżę
   one restart: jeden restart
   optional: opcjonalnie
+  or open {} in a browser: 'lub otwórz {} w przeglądarce'
   or type a macro name: albo wpisz nazwę makra
   over memory budget: ponad budżet pamięci
   paper test: test z kartką

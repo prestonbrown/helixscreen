@@ -208,6 +208,9 @@ void register_print_handlers(std::unordered_map<std::string, MethodHandler>& reg
  */
 void register_object_handlers(std::unordered_map<std::string, MethodHandler>& registry);
 
+/// printer.lanetag_klipper.* (HELIX_MOCK_LANETAG); "Method not found" while it is off.
+void register_lanetag_handlers(std::unordered_map<std::string, MethodHandler>& registry);
+
 /**
  * @brief Register history method handlers
  *

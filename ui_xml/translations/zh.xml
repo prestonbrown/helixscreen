@@ -271,6 +271,7 @@
   <translation tag="A spool&apos;s own price in Spoolman is used when it has one. These prices cover every other spool." zh="Spoolman 中的料盘有自己的价格时使用该价格。其他料盘使用这些价格。"/>
   <translation tag="A steady hum at {:.0f} Hz sits on the belts&apos; note (a fan?). Turn fans off for the clearest reading." zh="{:.0f} Hz 的持续嗡鸣与皮带的音调重合（风扇？）。关闭风扇可获得最清晰的读数。"/>
   <translation tag="A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen." zh="向工具头供应多种耗材的系统,显示槽位数量。在耗材系统界面管理槽位。"/>
+  <translation tag="A tag read opens the lane picker on this screen. Off: another screen or the web page picks." zh="读取标签后在此屏幕上打开耗材通道选择。关闭：由其他屏幕或网页选择。"/>
   <translation tag="A target of {1} °C was asked for, outside this heater&apos;s allowed range of {2} to {3} °C. Slicer start G-code for a hotter filament usually asks for it." zh="请求的目标温度为 {1} °C，超出该加热器允许的 {2} 至 {3} °C 范围。通常是为更高温耗材准备的切片起始 G-code 发出的请求。"/>
   <translation tag="A temperature reading went outside its valid range." zh="温度读数超出有效范围。"/>
   <translation tag="A temperature sensor read a value outside its configured minimum or maximum, so the firmware stopped every heater to be safe." zh="温度传感器读数超出其配置的最小值或最大值，为安全起见，固件已停止所有加热器。"/>
@@ -668,10 +669,10 @@
   <translation tag="Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything" zh="皮带A的音调低得多。调整之前，请在同一位置再拨一次两条皮带以确认"/>
   <translation tag="Belt B" zh="皮带 B"/>
   <translation tag="Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything" zh="皮带B的音调低得多。调整之前，请在同一位置再拨一次两条皮带以确认"/>
-  <translation tag="Belt Tension" zh="皮带张力"/>
+  <translation tag="Belt Balance" zh="皮带平衡"/>
+  <translation tag="Belt Balance needs a CoreXY printer. This one is {}." zh="皮带平衡需要 CoreXY 打印机。此打印机为{}。"/>
   <translation tag="Belt Tension Check" zh="皮带张力检查"/>
-  <translation tag="Belt Tension needs a CoreXY printer. This one is {}." zh="皮带张力需要 CoreXY 打印机。此打印机为{}。"/>
-  <translation tag="Belt compare" zh="皮带对比"/>
+  <translation tag="Belt balance" zh="皮带平衡"/>
   <translation tag="Belt tension" zh="皮带张力"/>
   <translation tag="Belt tension and cutter calibration" zh="皮带张紧与切刀校准"/>
   <translation tag="Belt tensioning completed" zh="皮带张紧完成"/>
@@ -1209,8 +1210,9 @@
   <translation tag="Compare" zh="对比"/>
   <translation tag="Compare belt paths with a resonance sweep" zh="用共振扫频比较皮带路径"/>
   <translation tag="Compare belts" zh="比较皮带"/>
+  <translation tag="Compare the belts with the Belt Balance tool, or measure the tension as your manual shows." zh="使用皮带平衡工具比较皮带,或按手册测量张力。"/>
   <translation tag="Compare your belt paths" zh="比较皮带路径"/>
-  <translation tag="Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen." zh="用加速度计比较 CoreXY 打印机两条皮带的路径,帮助你调平它们的张力。在皮带张力界面运行。"/>
+  <translation tag="Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Balance screen." zh="用加速度计比较 CoreXY 打印机两条皮带的路径,帮助你调平它们的张力。在皮带平衡界面运行。"/>
   <translation tag="Compensation" zh="补偿"/>
   <translation tag="Compensation off" zh="补偿已关闭"/>
   <translation tag="Compensation on" zh="补偿已开启"/>
@@ -2472,6 +2474,7 @@
   <translation tag="Hold anywhere to cancel" zh="长按任意位置取消"/>
   <translation tag="Hold slicer prints that do not fit" zh="暂缓不适合的切片软件打印"/>
   <translation tag="Hold the chamber light on after a pause, error or cancel" zh="暂停、出错或取消后保持腔体灯常亮"/>
+  <translation tag="Hold the spool&apos;s tag to the reader" zh="请将料盘标签靠近读卡器"/>
   <translation tag="Hold to stop" zh="长按停止"/>
   <translation tag="Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool." zh="将{}完全按在打印头上。锁定装置会锁住它，它将成为已安装的工具。"/>
   <translation tag="Holding nozzle at {} to purge previous filament." zh="将喷嘴保持在 {} 以清洗之前的耗材。"/>
@@ -3201,7 +3204,6 @@
   <translation tag="Measure pressure advance" zh="测量压力提前"/>
   <translation tag="Measure pressure advance automatically" zh="自动测量压力提前"/>
   <translation tag="Measure resonances" zh="测量共振"/>
-  <translation tag="Measure the tension with the Belt Tension tool, or as your manual shows." zh="使用皮带张力工具或按手册测量张力。"/>
   <translation tag="Measure this zone first" zh="请先测量此区间"/>
   <translation tag="Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed." zh="从热床开始测量高度。边角干净、没有多余也没有缺口的位置对应正确的K值。每一行是一个高度范围,以及打印时打印机报告的K值。"/>
   <translation tag="Measure your own" zh="自行测量"/>
@@ -3499,6 +3501,7 @@
   <translation tag="No prints this week" zh="本周暂无打印"/>
   <translation tag="No prints yet" zh="暂无打印记录"/>
   <translation tag="No profiles available" zh="无可用配置"/>
+  <translation tag="No reader found" zh="未找到读卡器"/>
   <translation tag="No reply from the gateway or the internet" zh="网关和互联网均无响应"/>
   <translation tag="No sensor fitted for this distance" zh="未安装此距离的传感器"/>
   <translation tag="No sensors detected" zh="未检测到传感器"/>
@@ -3867,12 +3870,15 @@
   <translation tag="Phomemo (Bluetooth)" zh="Phomemo（蓝牙）"/>
   <translation tag="Phomemo M110" zh="Phomemo M110"/>
   <translation tag="Phone" zh="电话"/>
+  <translation tag="Phone connected. Scan the code again to open the setup page." zh="手机已连接。再次扫描二维码即可打开设置页面。"/>
   <translation tag="Phone puts 1 2 3 on the top row, calculator puts 7 8 9 there" zh="电话布局第一行为 1 2 3，计算器布局第一行为 7 8 9"/>
   <translation tag="Photo unavailable" zh="照片不可用"/>
   <translation tag="Pick" zh="选取"/>
   <translation tag="Pick Color" zh="选择颜色"/>
   <translation tag="Pick a lane that holds filament." zh="请选择装有耗材的耗材通道。"/>
   <translation tag="Pick how HelixScreen behaves. You can change any of these later in Settings." zh="选择 HelixScreen 的行为方式。以后可在“设置”中更改。"/>
+  <translation tag="Pick lane" zh="选择耗材通道"/>
+  <translation tag="Pick the Lane Here" zh="在此选择耗材通道"/>
   <translation tag="Pick the best band" zh="选择最佳区段"/>
   <translation tag="Pick the material below" zh="请在下方选择材料"/>
   <translation tag="Pick up" zh="装上"/>
@@ -4230,6 +4236,7 @@
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." zh="将耗材推入挤出机直到推不动为止。挤出机会自动咬入，或点击“挤出”。"/>
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." zh="请将耗材推入工具头直到挤出机咬住，然后重试。"/>
   <translation tag="Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot&apos;s sensor is not stuck, then try again." zh="请将耗材推入 {} 直到送料器夹住它，将末端剪平，并检查槽位传感器没有卡住，然后重试。"/>
+  <translation tag="Put it in:" zh="放入："/>
   <translation tag="Put the build plate back on the bed." zh="请将打印板放回热床。"/>
   <translation tag="Put the build plate back on, aligned, then retry." zh="请将打印板对准放回，然后重试。"/>
   <translation tag="Put the strand back into its lane so the unit loads it, then run the pass." zh="把耗材放回耗材通道让单元加载，然后运行本轮。"/>
@@ -4295,6 +4302,7 @@
   <translation tag="Re-syncs Happy Hare&apos;s tracked state with the hardware." zh="将 Happy Hare 跟踪的状态与硬件重新同步。"/>
   <translation tag="Re-test" zh="重新测试"/>
   <translation tag="Reaches {:g} mm from the center, past this printer&apos;s {:g} mm radius." zh="距中心 {:g} mm，超出此打印机 {:g} mm 的半径。"/>
+  <translation tag="Reader error: {}" zh="读卡器错误：{}"/>
   <translation tag="Reading a slot&apos;s RFID tag moves filament, and the toolhead is still loaded." zh="读取槽位的 RFID 标签需要移动耗材，而工具头仍处于加载状态。"/>
   <translation tag="Reading the current settings..." zh="正在读取当前设置..."/>
   <translation tag="Readings don&apos;t repeat" zh="读数无法重复"/>
@@ -4738,13 +4746,16 @@
   <translation tag="Scan Label" zh="扫描标签"/>
   <translation tag="Scan QR Code" zh="扫描 QR 码"/>
   <translation tag="Scan Spool QR Code" zh="扫描料盘 QR 码"/>
+  <translation tag="Scan Spool Tag" zh="扫描料盘标签"/>
   <translation tag="Scan and select a Bluetooth printer first" zh="请先扫描并选择蓝牙打印机"/>
   <translation tag="Scan for Printers" zh="扫描打印机"/>
+  <translation tag="Scan the code with your phone&apos;s camera to join &quot;{}&quot;, or join it from any phone or computer. The setup page opens by itself." zh="用手机相机扫描二维码加入“{}”，或从任意手机或计算机加入。设置页面会自动打开。"/>
   <translation tag="Scan the spool label with your barcode scanner" zh="请用条码扫描器扫描料盘标签"/>
   <translation tag="Scan with your phone to save these values" zh="用手机扫描以保存这些数值"/>
   <translation tag="Scanner" zh="扫描器"/>
   <translation tag="Scanner bonded but didn&apos;t attach as a keyboard. Try turning the scanner off and on, then tap Pair again. If that fails, add ClassicBondedOnly=false to /etc/bluetooth/input.conf." zh="扫描器已绑定但未作为键盘连接。请尝试关闭再开启扫描器，然后再次点击 Pair。如果仍然失败，请在 /etc/bluetooth/input.conf 中添加 ClassicBondedOnly=false。"/>
   <translation tag="Scanning for networks..." zh="正在扫描网络..."/>
+  <translation tag="Scanning is off" zh="扫描已关闭"/>
   <translation tag="Scanning..." zh="正在扫描..."/>
   <translation tag="Score: 0" zh="得分: 0"/>
   <translation tag="Score: {}" zh="得分：{}"/>
@@ -4872,11 +4883,13 @@
   <translation tag="Set %s to %s" zh="将 %s 设置为 %s"/>
   <translation tag="Set Active" zh="设为活动"/>
   <translation tag="Set PIN" zh="设置 PIN"/>
+  <translation tag="Set Up WiFi" zh="设置 WiFi"/>
   <translation tag="Set a drying temperature and a duration, then start again." zh="请设置烘干温度和时长，然后重新开始。"/>
   <translation tag="Set and watch the bed temperature" zh="设置并监控热床温度"/>
   <translation tag="Set and watch the chamber temperature" zh="设置并监控腔体温度"/>
   <translation tag="Set and watch the nozzle temperature" zh="设置并监控喷嘴温度"/>
   <translation tag="Set both heights" zh="设置两个高度"/>
+  <translation tag="Set by tag reader" zh="由标签读取器设置"/>
   <translation tag="Set duration between 1 and {} minutes" zh="请设置 1 到 {} 分钟之间的时长"/>
   <translation tag="Set how bright the screen is and when it rests. You can change any of these later in Settings." zh="设置屏幕亮度以及何时休眠。以后可在“设置”中更改。"/>
   <translation tag="Set local timezone for time display" zh="设置本地时区以显示时间"/>
@@ -5050,15 +5063,19 @@
   <translation tag="Spool Info" zh="料盘信息"/>
   <translation tag="Spool Not Found" zh="找不到料盘"/>
   <translation tag="Spool Size" zh="料盘尺寸"/>
+  <translation tag="Spool Tag Reader" zh="料盘标签读卡器"/>
   <translation tag="Spool Weight (g)" zh="料盘重量（克）"/>
   <translation tag="Spool archived" zh="料盘已归档"/>
   <translation tag="Spool created successfully" zh="料盘创建成功"/>
   <translation tag="Spool deleted" zh="料盘已删除"/>
+  <translation tag="Spool detected: {}" zh="检测到料盘：{}"/>
   <translation tag="Spool is empty, archive it in Spoolman" zh="料盘已空，在 Spoolman 中归档"/>
   <translation tag="Spool menu" zh="料盘操作"/>
   <translation tag="Spool motor" zh="料盘电机"/>
   <translation tag="Spool saved" zh="料盘已保存"/>
+  <translation tag="Spool scanned" zh="已扫描料盘"/>
   <translation tag="Spool switching per tool and lane" zh="按工具和耗材通道切换料盘"/>
+  <translation tag="Spool tag read: {}" zh="已读取料盘标签：{}"/>
   <translation tag="Spool wt (g)" zh="料盘重量 (g)"/>
   <translation tag="Spool {}" zh="料盘 {}"/>
   <translation tag="Spoolman" zh="Spoolman"/>
@@ -6365,6 +6382,7 @@
   <translation tag="Use Measured Color" zh="使用实测颜色"/>
   <translation tag="Use New Address" zh="使用新地址"/>
   <translation tag="Use Scan" zh="使用扫描"/>
+  <translation tag="Use Settings Instead" zh="改用设置"/>
   <translation tag="Use This Height" zh="使用此高度"/>
   <translation tag="Use Unload before Eject" zh="请先使用“卸载”，再使用“弹出”"/>
   <translation tag="Use as bypass" zh="用作旁路"/>
@@ -6823,6 +6841,7 @@
   <translation tag="one look at each tower" zh="每个测试塔看一眼"/>
   <translation tag="one restart" zh="重启一次"/>
   <translation tag="optional" zh="可选"/>
+  <translation tag="or open {} in a browser" zh="或在浏览器中打开 {}"/>
   <translation tag="or type a macro name" zh="或输入宏名称"/>
   <translation tag="over memory budget" zh="超出内存预算"/>
   <translation tag="paper test" zh="纸张测试"/>

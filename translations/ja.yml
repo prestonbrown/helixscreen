@@ -307,6 +307,7 @@ translations:
   A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the clearest reading.: '{:.0f} Hz の一定のうなりがベルトの音と重なっています（ファン？）。ファンを止めると、よりはっきり測定できます。'
   ? A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen.
   : '複数のフィラメントをツールヘッドに送るシステムで、スロット数を表示します。スロットはフィラメントシステム画面で管理できます。'
+  'A tag read opens the lane picker on this screen. Off: another screen or the web page picks.': 'タグを読み取ると、この画面でレーン選択が開きます。オフ: 別の画面またはWebページで選択します。'
   ? A target of {1} °C was asked for, outside this heater's allowed range of {2} to {3} °C. Slicer start G-code for a hotter filament usually asks for it.
   : '{1} °C の目標温度が要求されましたが、このヒーターの許容範囲 {2}～{3} °C の外です。高温のフィラメント用のスライサー開始 G-code が要求していることがよくあります。'
   A temperature reading went outside its valid range.: '温度の読み取り値が有効範囲を外れました。'
@@ -706,10 +707,10 @@ translations:
   Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'ベルトAがかなり低く鳴っています。調整する前に、両方のベルトを同じ位置でもう一度はじいて確認してください'
   Belt B: 'ベルト B'
   Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'ベルトBがかなり低く鳴っています。調整する前に、両方のベルトを同じ位置でもう一度はじいて確認してください'
-  Belt Tension: ベルトテンション
+  Belt Balance: 'ベルトバランス'
+  Belt Balance needs a CoreXY printer. This one is {}.: 'ベルトバランスには CoreXY プリンターが必要です。このプリンターは{}です。'
   Belt Tension Check: ベルトテンション確認
-  Belt Tension needs a CoreXY printer. This one is {}.: 'ベルトテンションには CoreXY プリンターが必要です。このプリンターは{}です。'
-  Belt compare: 'ベルト比較'
+  Belt balance: 'ベルトバランス'
   Belt tension: "ベルトテンション"
   Belt tension and cutter calibration: "ベルトテンションとカッターのキャリブレーション"
   Belt tensioning completed: "ベルトの張り調整が完了しました"
@@ -1264,9 +1265,10 @@ translations:
   Compare: '比較'
   Compare belt paths with a resonance sweep: "共振スイープでベルトパスを比較"
   Compare belts: ベルトを比較
+  Compare the belts with the Belt Balance tool, or measure the tension as your manual shows.: 'ベルトバランスツールでベルトを比較するか、マニュアルの方法で張力を測定します。'
   Compare your belt paths: ベルト経路を比較
-  ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen.
-  : 'CoreXYプリンターの2本のベルト経路を加速度センサーで比較し、張力を揃えられるようにします。ベルトテンション画面で実行できます。'
+  ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Balance screen.
+  : 'CoreXYプリンターの2本のベルト経路を加速度センサーで比較し、張力を揃えられるようにします。ベルトバランス画面で実行できます。'
   Compensation: '補正'
   Compensation off: '補正オフ'
   Compensation on: '補正オン'
@@ -2591,6 +2593,7 @@ translations:
   Hold anywhere to cancel: どこかを長押ししてキャンセル
   Hold slicer prints that do not fit: '合わないスライサーの印刷を保留'
   Hold the chamber light on after a pause, error or cancel: "一時停止、エラー、キャンセルの後もチャンバーライトを点灯したままにする"
+  Hold the spool's tag to the reader: 'スプールのタグをリーダーにかざしてください'
   Hold to stop: 長押しで停止
   Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.: '{}をヘッドにしっかり押し当ててください。ラッチがロックし、装着中のツールになります。'
   Holding nozzle at {} to purge previous filament.: 前のフィラメントをパージするためノズルを {} に保持しています。
@@ -3340,7 +3343,6 @@ translations:
   Measure pressure advance: Pressure Advanceを測定
   Measure pressure advance automatically: 'Pressure Advance を自動で測定します'
   Measure resonances: 共振を測定
-  Measure the tension with the Belt Tension tool, or as your manual shows.: "ベルトテンションツールまたはマニュアルの方法で測定します。"
   Measure this zone first: "まずこのゾーンを測定"
   ? Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed.
   : ベッドから高さを測ってください。膨らみもすき間もないきれいな角が正しいKです。各行は高さの範囲と、その印刷中にプリンターが報告したKです。
@@ -3630,6 +3632,7 @@ translations:
   No prints this week: 今週の印刷なし
   No prints yet: 印刷履歴なし
   No profiles available: 利用可能なプロファイルがありません
+  No reader found: 'リーダーが見つかりません'
   No reply from the gateway or the internet: "ゲートウェイからもインターネットからも応答がありません"
   No sensor fitted for this distance: "この距離用のセンサーが取り付けられていません"
   No sensors detected: センサーが検出されませんでした
@@ -4012,12 +4015,15 @@ translations:
   Phomemo (Bluetooth): Phomemo (Bluetooth)
   Phomemo M110: Phomemo M110
   Phone: 電話
+  Phone connected. Scan the code again to open the setup page.: 'スマートフォンが接続されました。もう一度コードをスキャンすると設定ページが開きます。'
   Phone puts 1 2 3 on the top row, calculator puts 7 8 9 there: 電話は上段が 1 2 3、計算機は上段が 7 8 9
   Photo unavailable: '写真を表示できません'
   Pick: 選択
   Pick Color: 色を選択
   Pick a lane that holds filament.: 'フィラメントのあるレーンを選んでください。'
   Pick how HelixScreen behaves. You can change any of these later in Settings.: 'HelixScreen の動作を選択します。すべて後で「設定」から変更できます。'
+  Pick lane: 'レーンを選択'
+  Pick the Lane Here: 'ここでレーンを選択'
   Pick the best band: 最適な区間を選択
   Pick the material below: 下で材料を選択
   Pick up: '装着'
@@ -4378,6 +4384,7 @@ translations:
   Push the filament into the head until the extruder grabs it, then try again.: 'エクストルーダーがつかむまでフィラメントをヘッドに押し込んでから、もう一度お試しください。'
   ? Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again.
   : フィーダーがつかむまで {} にフィラメントを押し込み、先端をきれいにカットし、スロットのセンサーが固着していないことを確認してから、もう一度お試しください。
+  'Put it in:': '入れる場所:'
   Put the build plate back on the bed.: 'ビルドプレートをベッドに戻してください。'
   Put the build plate back on, aligned, then retry.: 'ビルドプレートを位置を合わせて戻してから、再試行してください。'
   Put the strand back into its lane so the unit loads it, then run the pass.: 'ユニットが装填できるようフィラメントをレーンに戻してから、パスを実行してください。'
@@ -4444,6 +4451,7 @@ translations:
   Re-syncs Happy Hare's tracked state with the hardware.: Happy Hare が追跡している状態をハードウェアと再同期します。
   Re-test: 再テスト
   Reaches {:g} mm from the center, past this printer's {:g} mm radius.: '中心から{:g} mmに達します。このプリンターの半径は{:g} mmです。'
+  'Reader error: {}': 'リーダーのエラー: {}'
   Reading a slot's RFID tag moves filament, and the toolhead is still loaded.: スロットの RFID タグを読み取るとフィラメントが動きますが、ツールヘッドにまだ装填されています。
   Reading the current settings...: '現在の設定を読み取り中...'
   Readings don't repeat: "測定値が再現しません"
@@ -4893,14 +4901,18 @@ translations:
   Scan Label: ラベルをスキャン
   Scan QR Code: QR コードをスキャン
   Scan Spool QR Code: スプール QR コードをスキャン
+  Scan Spool Tag: 'スプールのタグをスキャン'
   Scan and select a Bluetooth printer first: 先に Bluetooth プリンターをスキャンして選択してください
   Scan for Printers: プリンターをスキャン
+  ? Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
+  : 'スマートフォンのカメラでコードをスキャンして「{}」に接続するか、任意のスマートフォンやパソコンから接続してください。設定ページは自動で開きます。'
   Scan the spool label with your barcode scanner: 'バーコードスキャナーでスプールのラベルをスキャンしてください'
   Scan with your phone to save these values: スマートフォンでスキャンして値を保存
   Scanner: スキャナー
   ? Scanner bonded but didn't attach as a keyboard. Try turning the scanner off and on, then tap Pair again. If that fails, add ClassicBondedOnly=false to /etc/bluetooth/input.conf.
   : スキャナーはボンディングされましたが、キーボードとして接続されませんでした。スキャナーの電源を入れ直してから、もう一度 Pair をタップしてください。それでも失敗する場合は、/etc/bluetooth/input.conf に ClassicBondedOnly=false を追加してください。
   Scanning for networks...: ネットワークをスキャン中...
+  Scanning is off: 'スキャンはオフです'
   Scanning...: スキャン中...
   'Score: 0': 'スコア: 0'
   'Score: {}': 'スコア: {}'
@@ -5030,11 +5042,13 @@ translations:
   Set %s to %s: '%s を %s に設定'
   Set Active: アクティブに設定
   Set PIN: PIN を設定
+  Set Up WiFi: 'WiFiを設定'
   Set a drying temperature and a duration, then start again.: 乾燥温度と時間を設定してから、もう一度開始してください。
   Set and watch the bed temperature: ベッド温度の設定と監視
   Set and watch the chamber temperature: チャンバー温度の設定と監視
   Set and watch the nozzle temperature: ノズル温度の設定と監視
   Set both heights: "両方の高さを設定"
+  Set by tag reader: 'タグリーダーが設定'
   Set duration between 1 and {} minutes: '時間は 1〜{} 分にしてください'
   Set how bright the screen is and when it rests. You can change any of these later in Settings.: '画面の明るさと休止するタイミングを設定します。すべて後で「設定」から変更できます。'
   Set local timezone for time display: 時刻表示用のローカルタイムゾーンを設定
@@ -5211,15 +5225,19 @@ translations:
   Spool Info: スプール情報
   Spool Not Found: 'スプールが見つかりません'
   Spool Size: スプールサイズ
+  Spool Tag Reader: 'スプールタグリーダー'
   Spool Weight (g): スプール重量（g）
   Spool archived: スプールをアーカイブしました
   Spool created successfully: スプールを作成しました
   Spool deleted: スプールを削除しました
+  'Spool detected: {}': 'スプールを検出: {}'
   Spool is empty, archive it in Spoolman: 'スプールは空です。Spoolmanでアーカイブ'
   Spool menu: 'スプールのメニュー'
   Spool motor: スプールモーター
   Spool saved: スプールを保存しました
+  Spool scanned: 'スプールをスキャンしました'
   Spool switching per tool and lane: 'ツールとレーンごとのスプール切り替え'
+  'Spool tag read: {}': 'スプールのタグを読み取りました: {}'
   Spool wt (g): スプール重量 (g)
   Spoolman: Spoolman
   Spoolman Details: 'Spoolmanの詳細'
@@ -6606,6 +6624,7 @@ translations:
   Use Hyperlapse: 'ハイパーラプスを使う'
   Use Measured Color: '測定した色を使用'
   Use New Address: '新しいアドレスを使用'
+  Use Settings Instead: '代わりに設定を使う'
   Use This Height: "この高さを使用"
   Use Unload before Eject: '先に「アンロード」してから「排出」してください'
   Use as bypass: "バイパスとして使用"
@@ -7066,6 +7085,7 @@ translations:
   one look at each tower: "各タワーを 1 回確認"
   one restart: 再起動1回
   optional: 任意
+  or open {} in a browser: 'またはブラウザで {} を開く'
   or type a macro name: またはマクロ名を入力
   over memory budget: メモリ予算超過
   paper test: '紙テスト'

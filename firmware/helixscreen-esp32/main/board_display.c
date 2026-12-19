@@ -26,7 +26,7 @@ static bool s_backlight_ok;
 static SemaphoreHandle_t s_backlight_lock;
 static esp_timer_handle_t s_ramp_timer;
 static backlight_ramp s_ramp;
-// The panel stays dark until the first frame reaches it (board_display_reveal): lit any
+// The panel stays dark until the boot splash reaches it (board_display_reveal): lit any
 // earlier it shows whatever the panel holds before that frame, and the backlight's surge
 // lands in the middle of bring-up. Until then a set only records the level the reveal
 // lights at.

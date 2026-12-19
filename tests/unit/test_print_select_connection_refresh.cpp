@@ -80,6 +80,14 @@ class ConnectionRefreshFixture : private PrintSelectGlobalStateReset,
     CountingAPI* counting_ = nullptr;
 };
 
+/// Set up but never visited, connection state left as initialized.
+class UnvisitedFixture : private PrintSelectGlobalStateReset, public PrintSelectPanelFixture {
+  public:
+    UnvisitedFixture()
+        : PrintSelectPanelFixture(PrintSelectFilelistHandler::Unregistered,
+                                  PrintSelectVisit::Deferred) {}
+};
+
 } // namespace
 
 TEST_CASE_METHOD(ConnectionRefreshFixture,
@@ -105,4 +113,18 @@ TEST_CASE_METHOD(ConnectionRefreshFixture, "Print select: a reconnect lists agai
     set_connection(ConnectionState::CONNECTED);
     drain();
     REQUIRE(listings() == 2);
+}
+
+TEST_CASE_METHOD(UnvisitedFixture,
+                 "Print select: a first visit with no connection shows the empty state",
+                 "[print_select][refresh][connection]") {
+    // Reached from Home's Print Status tile before any printer was connected:
+    // nothing will be listed, so the panel must not open on a bare card grid.
+    mock_client_.disconnect();
+    NavigationManager::instance().set_active(PanelId::PrintSelect);
+    drain();
+
+    lv_obj_t* cards = lv_obj_find_by_name(panel_obj_, "card_view_container");
+    REQUIRE(cards != nullptr);
+    CHECK(lv_obj_has_flag(cards, LV_OBJ_FLAG_HIDDEN));
 }

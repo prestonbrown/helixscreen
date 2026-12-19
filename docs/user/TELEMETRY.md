@@ -239,7 +239,7 @@ Counted in Panel Usage as `feature_actions`: how many times each feature on a fi
 |------|--------------|
 | `coach_run_started`, `coach_result_shown`, `coach_result_saved` | A First-Layer Coach print starts, its result shows, its result is saved |
 | `pa_tower_started` | A pressure advance tower print starts |
-| `belt_tension_compared` | A belt tension run finishes with a comparison |
+| `belt_tension_compared` | A Belt Balance run finishes with a comparison |
 | `calibration_run_started` | A guided calibration run starts |
 | `dryer_started_ams`, `dryer_started_chamber`, `dryer_started_bed` | Filament drying starts in a filament unit, the chamber, or on the bed |
 | `spool_tag_paired` | A spool tag is paired with a slot |

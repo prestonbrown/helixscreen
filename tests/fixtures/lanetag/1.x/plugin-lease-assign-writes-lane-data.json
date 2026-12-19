@@ -1,0 +1,30 @@
+{
+  "contract": "1.0",
+  "case": "With lane_data: auto, no other lane_data producer and only the lanetag-helixscreen plugin's lease, an assign writes lane_data as in v0.13.1",
+  "status": {
+    "lanetag_klipper": {
+      "contract": "1.0",
+      "pending": true,
+      "screen": "helixscreen",
+      "choices": {
+        "hint": "",
+        "create_spool": false,
+        "slots": [
+          {"slot": 1, "lane": "lane1", "label": "Slot 1", "material": "PLA", "color": "FF0000", "loaded": true},
+          {"slot": 2, "lane": "lane2", "label": "Slot 2", "material": "", "color": "000000", "loaded": false}
+        ]
+      }
+    }
+  },
+  "calls": [
+    {
+      "method": "printer.lanetag_klipper.assign",
+      "params": {"slot": 2},
+      "result": {}
+    }
+  ],
+  "after": {
+    "lanetag_klipper": {"pending": false, "choices": null, "screen": "helixscreen"}
+  },
+  "lane_data_written": true
+}

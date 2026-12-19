@@ -310,6 +310,7 @@
   <translation tag="A spool&apos;s own price in Spoolman is used when it has one. These prices cover every other spool." ru="Если у катушки в Spoolman есть цена, используется она. Эти цены применяются ко всем остальным катушкам."/>
   <translation tag="A steady hum at {:.0f} Hz sits on the belts&apos; note (a fan?). Turn fans off for the clearest reading." ru="Ровный гул на {:.0f} Гц совпадает с тоном ремней (вентилятор?). Выключите вентиляторы для более чистого результата."/>
   <translation tag="A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen." ru="Система, подающая несколько филаментов на печатающую головку, отображается с числом слотов. Слотами можно управлять на экране системы филамента."/>
+  <translation tag="A tag read opens the lane picker on this screen. Off: another screen or the web page picks." ru="Прочитанная метка открывает выбор канала на этом экране. Выкл.: выбирает другой экран или веб-страница."/>
   <translation tag="A target of {1} °C was asked for, outside this heater&apos;s allowed range of {2} to {3} °C. Slicer start G-code for a hotter filament usually asks for it." ru="Запрошена температура {1} °C вне допустимого диапазона этого нагревателя от {2} до {3} °C. Обычно её запрашивает стартовый G-code слайсера для более горячего филамента."/>
   <translation tag="A temperature reading went outside its valid range." ru="Показание температуры вышло за допустимый диапазон."/>
   <translation tag="A temperature sensor read a value outside its configured minimum or maximum, so the firmware stopped every heater to be safe." ru="Датчик температуры показал значение вне настроенного минимума или максимума, поэтому прошивка ради безопасности остановила все нагреватели."/>
@@ -713,10 +714,10 @@
   <translation tag="Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything" ru="Ремень A звучит заметно ниже. Дёрните оба ремня ещё раз в том же месте, чтобы убедиться, прежде чем что-то подтягивать"/>
   <translation tag="Belt B" ru="Ремень B"/>
   <translation tag="Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything" ru="Ремень B звучит заметно ниже. Дёрните оба ремня ещё раз в том же месте, чтобы убедиться, прежде чем что-то подтягивать"/>
-  <translation tag="Belt Tension" ru="Натяжение ремня"/>
+  <translation tag="Belt Balance" ru="Баланс ремней"/>
+  <translation tag="Belt Balance needs a CoreXY printer. This one is {}." ru="Для баланса ремней нужен принтер CoreXY. Этот принтер: {}."/>
   <translation tag="Belt Tension Check" ru="Проверка натяжения ремня"/>
-  <translation tag="Belt Tension needs a CoreXY printer. This one is {}." ru="Для натяжения ремня нужен принтер CoreXY. Этот принтер: {}."/>
-  <translation tag="Belt compare" ru="Сравнение ремней"/>
+  <translation tag="Belt balance" ru="Баланс ремней"/>
   <translation tag="Belt tension" ru="Натяжение ремня"/>
   <translation tag="Belt tension and cutter calibration" ru="Натяжение ремней и калибровка резака"/>
   <translation tag="Belt tensioning completed" ru="Натяжение ремней завершено"/>
@@ -1254,8 +1255,9 @@
   <translation tag="Compare" ru="Сравнить"/>
   <translation tag="Compare belt paths with a resonance sweep" ru="Сравнение путей ремней резонансным свипом"/>
   <translation tag="Compare belts" ru="Сравнить ремни"/>
+  <translation tag="Compare the belts with the Belt Balance tool, or measure the tension as your manual shows." ru="Сравните ремни инструментом «Баланс ремней» или измерьте натяжение по руководству."/>
   <translation tag="Compare your belt paths" ru="Сравните пути ремней"/>
-  <translation tag="Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen." ru="Сравнивает два контура ремней принтера CoreXY с помощью акселерометра, чтобы выровнять их натяжение. Запускается на экране «Натяжение ремня»."/>
+  <translation tag="Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Balance screen." ru="Сравнивает два контура ремней принтера CoreXY с помощью акселерометра, чтобы выровнять их натяжение. Запускается на экране «Баланс ремней»."/>
   <translation tag="Compensation" ru="Компенсация"/>
   <translation tag="Compensation off" ru="Компенсация выключена"/>
   <translation tag="Compensation on" ru="Компенсация включена"/>
@@ -2523,6 +2525,7 @@
   <translation tag="Hold anywhere to cancel" ru="Удерживайте в любом месте для отмены"/>
   <translation tag="Hold slicer prints that do not fit" ru="Задерживать печать из слайсера, если файл не подходит"/>
   <translation tag="Hold the chamber light on after a pause, error or cancel" ru="Оставлять подсветку камеры включённой после паузы, ошибки или отмены"/>
+  <translation tag="Hold the spool&apos;s tag to the reader" ru="Поднесите метку катушки к считывателю"/>
   <translation tag="Hold to stop" ru="Удерживайте для остановки"/>
   <translation tag="Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool." ru="Удерживайте {} плотно на головке. Защелка зафиксирует его, и он станет установленным инструментом."/>
   <translation tag="Holding nozzle at {} to purge previous filament." ru="Удержание сопла при {} для очистки от предыдущего филамента."/>
@@ -3252,7 +3255,6 @@
   <translation tag="Measure pressure advance" ru="Измерить Pressure Advance"/>
   <translation tag="Measure pressure advance automatically" ru="Автоматически измеряет Pressure Advance"/>
   <translation tag="Measure resonances" ru="Измерить резонансы"/>
-  <translation tag="Measure the tension with the Belt Tension tool, or as your manual shows." ru="Измерьте натяжение инструментом «Натяжение ремня» или по руководству."/>
   <translation tag="Measure this zone first" ru="Сначала измерьте эту зону"/>
   <translation tag="Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed." ru="Отсчитывайте высоту от стола. Острые углы без наплывов и пропусков означают верный K. Каждая строка - диапазон высот и K, который принтер сообщал во время его печати."/>
   <translation tag="Measure your own" ru="Измерить свой"/>
@@ -3550,6 +3552,7 @@
   <translation tag="No prints this week" ru="Нет печатей за неделю"/>
   <translation tag="No prints yet" ru="Нет печатей"/>
   <translation tag="No profiles available" ru="Профили недоступны"/>
+  <translation tag="No reader found" ru="Считыватель не найден"/>
   <translation tag="No reply from the gateway or the internet" ru="Нет ответа от шлюза и из интернета"/>
   <translation tag="No sensor fitted for this distance" ru="Для этого расстояния нет датчика"/>
   <translation tag="No sensors detected" ru="Датчики не обнаружены"/>
@@ -3918,12 +3921,15 @@
   <translation tag="Phomemo (Bluetooth)" ru="Phomemo (Bluetooth)"/>
   <translation tag="Phomemo M110" ru="Phomemo M110"/>
   <translation tag="Phone" ru="Телефон"/>
+  <translation tag="Phone connected. Scan the code again to open the setup page." ru="Телефон подключён. Отсканируйте код ещё раз, чтобы открыть страницу настройки."/>
   <translation tag="Phone puts 1 2 3 on the top row, calculator puts 7 8 9 there" ru="Телефон: 1 2 3 в верхнем ряду, калькулятор: 7 8 9"/>
   <translation tag="Photo unavailable" ru="Фото недоступно"/>
   <translation tag="Pick" ru="Выбрать"/>
   <translation tag="Pick Color" ru="Выбрать цвет"/>
   <translation tag="Pick a lane that holds filament." ru="Выберите канал с филаментом."/>
   <translation tag="Pick how HelixScreen behaves. You can change any of these later in Settings." ru="Выберите, как будет вести себя HelixScreen. Всё это можно изменить позже в Настройках."/>
+  <translation tag="Pick lane" ru="Выбрать канал"/>
+  <translation tag="Pick the Lane Here" ru="Выбирать канал здесь"/>
   <translation tag="Pick the best band" ru="Выберите лучшую полосу"/>
   <translation tag="Pick the material below" ru="Выберите материал ниже"/>
   <translation tag="Pick up" ru="Установить"/>
@@ -4293,6 +4299,7 @@
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." ru="Вставьте филамент в экструдер до упора. Он будет захвачен автоматически, или нажмите «Экструзия»."/>
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." ru="Вставьте филамент в головку до захвата экструдером, затем попробуйте снова."/>
   <translation tag="Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot&apos;s sensor is not stuck, then try again." ru="Протолкните филамент в {}, пока фидер его не захватит, ровно обрежьте его конец и убедитесь, что датчик слота не залип, затем попробуйте снова."/>
+  <translation tag="Put it in:" ru="Поставить в:"/>
   <translation tag="Put the build plate back on the bed." ru="Установите печатную пластину обратно на стол."/>
   <translation tag="Put the build plate back on, aligned, then retry." ru="Установите печатную пластину на место ровно, затем повторите."/>
   <translation tag="Put the strand back into its lane so the unit loads it, then run the pass." ru="Вставьте пруток обратно в канал, чтобы блок его загрузил, затем запустите проход."/>
@@ -4358,6 +4365,7 @@
   <translation tag="Re-syncs Happy Hare&apos;s tracked state with the hardware." ru="Повторно синхронизирует отслеживаемое состояние Happy Hare с оборудованием."/>
   <translation tag="Re-test" ru="Повторить тест"/>
   <translation tag="Reaches {:g} mm from the center, past this printer&apos;s {:g} mm radius." ru="Достигает {:g} мм от центра, за пределами радиуса {:g} мм этого принтера."/>
+  <translation tag="Reader error: {}" ru="Ошибка считывателя: {}"/>
   <translation tag="Reading a slot&apos;s RFID tag moves filament, and the toolhead is still loaded." ru="Чтение RFID-метки слота перемещает филамент, а печатающая головка всё ещё загружена."/>
   <translation tag="Reading the current settings..." ru="Чтение текущих настроек..."/>
   <translation tag="Readings don&apos;t repeat" ru="Показания не повторяются"/>
@@ -4801,13 +4809,16 @@
   <translation tag="Scan Label" ru="Сканировать этикетку"/>
   <translation tag="Scan QR Code" ru="Сканировать QR-код"/>
   <translation tag="Scan Spool QR Code" ru="Сканировать QR-код катушки"/>
+  <translation tag="Scan Spool Tag" ru="Сканировать метку катушки"/>
   <translation tag="Scan and select a Bluetooth printer first" ru="Сначала найдите и выберите Bluetooth-принтер"/>
   <translation tag="Scan for Printers" ru="Поиск принтеров"/>
+  <translation tag="Scan the code with your phone&apos;s camera to join &quot;{}&quot;, or join it from any phone or computer. The setup page opens by itself." ru="Отсканируйте код камерой телефона, чтобы подключиться к «{}», или подключитесь с любого телефона или компьютера. Страница настройки откроется сама."/>
   <translation tag="Scan the spool label with your barcode scanner" ru="Отсканируйте этикетку катушки сканером штрих-кодов"/>
   <translation tag="Scan with your phone to save these values" ru="Отсканируйте телефоном, чтобы сохранить эти значения"/>
   <translation tag="Scanner" ru="Сканер"/>
   <translation tag="Scanner bonded but didn&apos;t attach as a keyboard. Try turning the scanner off and on, then tap Pair again. If that fails, add ClassicBondedOnly=false to /etc/bluetooth/input.conf." ru="Сканер сопряжён, но не подключился как клавиатура. Попробуйте выключить и включить сканер, затем снова нажмите Pair. Если не поможет, добавьте ClassicBondedOnly=false в /etc/bluetooth/input.conf."/>
   <translation tag="Scanning for networks..." ru="Поиск сетей..."/>
+  <translation tag="Scanning is off" ru="Сканирование выключено"/>
   <translation tag="Scanning..." ru="Сканирование..."/>
   <translation tag="Score: 0" ru="Счёт: 0"/>
   <translation tag="Score: {}" ru="Счёт: {}"/>
@@ -4935,11 +4946,13 @@
   <translation tag="Set %s to %s" ru="Задать для %s материал %s"/>
   <translation tag="Set Active" ru="Сделать активной"/>
   <translation tag="Set PIN" ru="Установить PIN"/>
+  <translation tag="Set Up WiFi" ru="Настройка WiFi"/>
   <translation tag="Set a drying temperature and a duration, then start again." ru="Задайте температуру и длительность сушки, затем запустите снова."/>
   <translation tag="Set and watch the bed temperature" ru="Установка и контроль температуры стола"/>
   <translation tag="Set and watch the chamber temperature" ru="Установка и контроль температуры камеры"/>
   <translation tag="Set and watch the nozzle temperature" ru="Установка и контроль температуры сопла"/>
   <translation tag="Set both heights" ru="Задайте обе высоты"/>
+  <translation tag="Set by tag reader" ru="Задаётся считывателем меток"/>
   <translation tag="Set duration between 1 and {} minutes" ru="Установите длительность от 1 до {} минут"/>
   <translation tag="Set how bright the screen is and when it rests. You can change any of these later in Settings." ru="Настройте яркость экрана и когда он отдыхает. Всё это можно изменить позже в Настройках."/>
   <translation tag="Set local timezone for time display" ru="Установить часовой пояс для отображения времени"/>
@@ -5113,15 +5126,19 @@
   <translation tag="Spool Info" ru="Информация о катушке"/>
   <translation tag="Spool Not Found" ru="Катушка не найдена"/>
   <translation tag="Spool Size" ru="Размер катушки"/>
+  <translation tag="Spool Tag Reader" ru="Считыватель меток катушек"/>
   <translation tag="Spool Weight (g)" ru="Вес катушки (г)"/>
   <translation tag="Spool archived" ru="Катушка архивирована"/>
   <translation tag="Spool created successfully" ru="Катушка успешно создана"/>
   <translation tag="Spool deleted" ru="Катушка удалена"/>
+  <translation tag="Spool detected: {}" ru="Обнаружена катушка: {}"/>
   <translation tag="Spool is empty, archive it in Spoolman" ru="Катушка пуста, архивировать в Spoolman"/>
   <translation tag="Spool menu" ru="Меню катушки"/>
   <translation tag="Spool motor" ru="Мотор катушки"/>
   <translation tag="Spool saved" ru="Катушка сохранена"/>
+  <translation tag="Spool scanned" ru="Катушка отсканирована"/>
   <translation tag="Spool switching per tool and lane" ru="Переключение катушек по инструменту и каналу"/>
+  <translation tag="Spool tag read: {}" ru="Прочитана метка катушки: {}"/>
   <translation tag="Spool wt (g)" ru="Вес катушки (г)"/>
   <translation tag="Spool {}" ru="Катушка {}"/>
   <translation tag="Spoolman" ru="Spoolman"/>
@@ -6434,6 +6451,7 @@
   <translation tag="Use Measured Color" ru="Использовать измеренный цвет"/>
   <translation tag="Use New Address" ru="Использовать новый адрес"/>
   <translation tag="Use Scan" ru="Взять скан"/>
+  <translation tag="Use Settings Instead" ru="Использовать Настройки"/>
   <translation tag="Use This Height" ru="Использовать эту высоту"/>
   <translation tag="Use Unload before Eject" ru="Используйте «Выгрузить» перед «Извлечь»"/>
   <translation tag="Use as bypass" ru="Использовать как обход"/>
@@ -6895,6 +6913,7 @@
   <translation tag="one look at each tower" ru="один взгляд на каждую башню"/>
   <translation tag="one restart" ru="один перезапуск"/>
   <translation tag="optional" ru="необязательно"/>
+  <translation tag="or open {} in a browser" ru="или откройте {} в браузере"/>
   <translation tag="or type a macro name" ru="или введите название макроса"/>
   <translation tag="over memory budget" ru="превышен бюджет памяти"/>
   <translation tag="paper test" ru="проверка бумагой"/>

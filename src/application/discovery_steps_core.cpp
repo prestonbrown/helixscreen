@@ -27,6 +27,7 @@
 #include "printer_print_state.h"
 #include "printer_profile_state.h"
 #include "printer_state.h"
+#include "spool_tag_service.h"
 #include "standalone_dryer.h"
 #include "system/crash_handler.h"
 #include "system/telemetry_manager.h"
@@ -129,6 +130,12 @@ void standalone_dryers_step(DiscoveryContext& ctx) {
         return true;
     });
     dryers.on_discovery(ctx.hw);
+}
+
+// Talk to the printer's spool tag source; the status replay that follows says whether it
+// has one this build reads.
+void spool_tags_step(DiscoveryContext& ctx) {
+    spool_tags::attach_printer(ctx.api);
 }
 
 // Undo what an interrupted pressure-advance run left on the printer. A run this
@@ -287,6 +294,7 @@ constexpr DiscoveryStep kCoreSteps[] = {
     {"zoffset_persistence", false, zoffset_persistence_step, nullptr},
     {"material_zoffset", false, material_zoffset_step, nullptr},
     {"standalone_dryers", false, standalone_dryers_step, nullptr},
+    {"spool_tags", false, spool_tags_step, nullptr},
     {"pa_run_recovery", false, pa_run_recovery_step, nullptr},
     {"temp_graph_seed", false, temp_graph_seed_step, nullptr},
     {"status_dispatch", false, status_dispatch_step, "post_status_dispatch"},

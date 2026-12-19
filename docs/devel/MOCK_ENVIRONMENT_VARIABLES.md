@@ -1490,6 +1490,27 @@ HELIX_MOCK_FF_VDS=1 ./build/bin/helix-screen --test
 HELIX_MOCK_AMS=none HELIX_MOCK_FF_VDS=1 ./build/bin/helix-screen --test
 ```
 
+### `HELIX_MOCK_LANETAG`
+
+lanetag-klipper's screen contract (contract 1.0): the `lanetag_klipper` status object, the
+`printer.lanetag_klipper.*` endpoints a screen calls (`screen`, `assign`, `consumed`, `cancel`,
+`rescan`, `prompt`, `create_spool`) and the per-client screen lease, on the simulation clock.
+It offers a pending scan to four slots, `lane1` to `lane4`.
+
+| Property | Value |
+|----------|-------|
+| **Values** | `1` on; `pa` also publishes `pa_override: true`; `scan` starts with a tag waiting for a slot |
+| **Default** | Unset: no `lanetag_klipper` object, and the endpoints answer "Method not found" |
+| **File** | `src/mock/moonraker_client_mock_lanetag.cpp`, the producer in `src/mock/lanetag_mock_producer.cpp` |
+
+`NFC_TEST_SCAN [UID=] [MATERIAL=] [COLOR=] [TITLE=] [SPOOL=]` is a mock-only command that reads
+a tag (a generic PETG by default) and offers it. The contract vectors in
+`tests/fixtures/lanetag/1.x/` replay against the same producer.
+
+```bash
+HELIX_MOCK_LANETAG=scan ./build/bin/helix-screen --test
+```
+
 ### `HELIX_MOCK_DRYER`
 
 Enable filament dryer simulation in mock mode.
@@ -2098,7 +2119,7 @@ Unrecognized values are not rejected — they land in the generic `probe` bucket
 
 ### `HELIX_MOCK_KINEMATICS`
 
-Override the kinematics string the mock reports in `configfile.config.printer.kinematics`. Bed-moves detection (which drives bed-slinger vs. CoreXY UI decisions) and the Belt Tension Start gate (which requires CoreXY) read this.
+Override the kinematics string the mock reports in `configfile.config.printer.kinematics`. Bed-moves detection (which drives bed-slinger vs. CoreXY UI decisions) and the Belt Balance Start gate (which requires CoreXY) read this.
 
 | Property | Value |
 |----------|-------|
@@ -2670,7 +2691,7 @@ HELIX_MOCK_BELT_TUNE_SCRIPT="B:flat,104" ./build/bin/helix-screen --test --sim-s
 ### Live sweep preview under `--test`
 
 No variable switches this on: under `--test` the live sweep charts (Input Shaper panel and
-wizard step, Belt Tension) are fed by the mock printer's own accelerometer stream, so the
+wizard step, Belt Balance) are fed by the mock printer's own accelerometer stream, so the
 whole path from the loop thread to the chart runs without hardware.
 
 - **The stream.** `MockAccelBatchSource` (`include/accel_batch_source_mock.h`) plays a synthetic

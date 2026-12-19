@@ -9,7 +9,31 @@
 #include <cstdint>
 #include <string>
 
+struct esp_netif_obj;
+
 namespace helix::esp::portal {
+
+/// The setup access point's address, 4.3.2.1. Not a private range on purpose: current Android
+/// skips its captive-portal check when the probe host resolves to a private address and reports
+/// "no internet" instead of opening the sign-in page. WLED uses the same address.
+inline constexpr std::uint32_t kSetupIpHostOrder = 0x04030201;
+
+/// Where put_ap_at() left the access point.
+enum class ApAddress {
+    Moved,   ///< At the new address, handing out leases there.
+    KeptOld, ///< Its DHCP server would not start at the new address; back at the old one.
+    NoDhcp,  ///< Its DHCP server would not start at either; joining phones get no lease.
+};
+
+/// The log line's words for @p where.
+const char* ap_address_name(ApAddress where);
+
+/// Moves the SoftAP @p ap_netif to @p ip_host_order (a /24 with itself as gateway) and has its
+/// DHCP server name that address as the DNS server, so a joining phone's lookups reach the
+/// portal's DNS. A DHCP server that will not restart is tried once more, then the old address
+/// goes back so a phone still gets a lease. Call it before the access point starts, so no
+/// phone holds a lease from the old range.
+ApAddress put_ap_at(esp_netif_obj* ap_netif, std::uint32_t ip_host_order);
 
 /// "HelixScreen-XXXX", from the last two bytes of the SoftAP MAC.
 std::string ap_ssid();

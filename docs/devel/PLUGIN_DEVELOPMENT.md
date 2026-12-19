@@ -157,7 +157,7 @@ Each `widgets` entry:
 | `colspan`, `rowspan` | number | `1` | 1 to 8 grid cells; whole cells unless `half_cells` |
 | `max_colspan`, `max_rowspan` | number | `0` | `0` = not resizable on that axis; otherwise `colspan` to 8 |
 | `half_cells` | boolean | `false` | resizes in half cells, and the spans above may be written as halves (`1.5`) |
-| `hidden_when_native` | string | absent | a Klipper object (1-64 printable ASCII bytes, e.g. `ff_vds`). While HelixScreen reads it natively (the rule of `helix.dryer.native`), the tile is out of the catalog and home does not draw it, even where a user placed it. The saved placement stays and returns when the object is no longer native. An invalid value rejects the manifest |
+| `hidden_when_native` | string | absent | a Klipper object (1-64 printable ASCII bytes, e.g. `ff_vds`). While HelixScreen reads it natively (the rule of `helix.printer.native`), the tile is out of the catalog and home does not draw it, even where a user placed it. The saved placement stays and returns when the object is no longer native. An invalid value rejects the manifest |
 
 Widget tiles appear in the home panel's widget catalog under the Plugins category, never
 enabled by default, one instance each. A tile's saved placement survives a disabled or
@@ -744,7 +744,7 @@ callbacks, which run under your own permissions (`helix.gcode` needs `gcode`).
 
 | Call | Returns | Notes |
 |---|---|---|
-| `helix.dryer.native(object)` | boolean | `true` when HelixScreen reads that Klipper object itself, on any printer, before or after discovery. `object` is 1-64 printable ASCII bytes |
+| `helix.dryer.native(object)` | boolean | `true` when HelixScreen reads that dryer object itself, on any printer, before or after discovery. `object` is 1-64 printable ASCII bytes. `helix.printer.native` answers for every object, dryers included |
 | `helix.dryer.register(spec)` | handle | raises with the refusal reason; registering an id again replaces that dryer; at most 4 dryers per plugin |
 | `d:update(t)` | | merges a reading; raises on an invalid one and merges nothing |
 | `d:remove()` | | the dryer leaves every screen and its callbacks are released |
@@ -896,6 +896,7 @@ place.
 |---|---|---|
 | `helix.printer.get(name)` | value or `nil` | `nil` before the app subject exists; an unknown name is an error |
 | `helix.printer.watch(name, fn)` | | `fn(value)` on each change, not for the current value; a watch lives until the plugin unloads, there is no unwatch |
+| `helix.printer.native(object)` | boolean | `true` while HelixScreen serves that Klipper object itself (a dryer it drives, `lanetag_klipper` once its contract is read), so a plugin for it stands down. `object` is 1-64 printable ASCII bytes |
 
 Fields (`src/plugin/lua_bind_printer.cpp#printer_fields`):
 

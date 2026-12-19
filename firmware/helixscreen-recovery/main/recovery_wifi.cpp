@@ -266,6 +266,14 @@ bool connect_saved(int timeout_ms, std::string& error) {
 bool run_portal(const std::function<void(const PortalStatus&)>& show, int timeout_ms,
                 int saved_retry_ms) {
     const std::string ap_ssid = esp::portal::ap_ssid();
+    // Before the access point starts, so no phone gets a lease from the old range.
+    const esp::portal::ApAddress where =
+        esp::portal::put_ap_at(s_ap_netif, esp::portal::kSetupIpHostOrder);
+    if (where == esp::portal::ApAddress::Moved) {
+        ESP_LOGI(kTag, "access point %s", esp::portal::ap_address_name(where));
+    } else {
+        ESP_LOGW(kTag, "access point %s", esp::portal::ap_address_name(where));
+    }
     esp_wifi_set_mode(WIFI_MODE_APSTA);
     scan();
     wifi_config_t ap = {};
@@ -297,8 +305,10 @@ bool run_portal(const std::function<void(const PortalStatus&)>& show, int timeou
     esp_netif_ip_info_t ip = {};
     esp_netif_get_ip_info(s_ap_netif, &ip);
     const int dns = esp::portal::open_dns_socket(ip.ip.addr, kDnsPollMs);
+    char ip_str[16] = {};
+    esp_ip4addr_ntoa(&ip.ip, ip_str, static_cast<int>(sizeof(ip_str)));
 
-    PortalStatus status{ap_ssid, "http://192.168.4.1", {}};
+    PortalStatus status{ap_ssid, std::string("http://") + ip_str, {}};
     show(status);
     const int64_t start_us = esp_timer_get_time();
     int64_t next_saved_us = start_us + static_cast<int64_t>(saved_retry_ms) * 1000;
