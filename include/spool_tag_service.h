@@ -42,7 +42,8 @@ void deinit_subjects();
 /// it keeps what the spool registry had yet to hear. The api outlives the session: detach_printer()
 /// runs before it is destroyed.
 void attach_printer(IMoonrakerAPI& api);
-/// A printer switch or shutdown: give the lease back and stop sending.
+/// The printer goes (a switch, a new address, shutdown): give the lease back, stop sending,
+/// and refuse any call through a spool source still held.
 void detach_printer();
 
 } // namespace helix::spool_tags

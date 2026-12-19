@@ -908,6 +908,35 @@ TEST_CASE_METHOD(AfcSessionRig, "what one printer's registry did not hear is not
     CHECK(slot(0).local_spool_id == first);
 }
 
+TEST_CASE_METHOD(SessionRig,
+                 "a spool source kept past its printer changes no other printer's spools",
+                 "[spool_tags][local_spools]") {
+    const std::shared_ptr<RegistrySpoolSource> kept = helix::registry_spool_source();
+    const int id = kept->held().spools().begin()->first;
+    bool removed = false;
+    std::string refused;
+    const auto remove = [&] {
+        kept->remove(id, [&] { removed = true; }, [&](const std::string& m) { refused = m; });
+        frames();
+    };
+    SECTION("the next printer") {
+        st::detach_printer();
+        st::attach_printer(api);
+        frames();
+        remove();
+        CHECK_FALSE(removed);
+        CHECK_FALSE(refused.empty());
+        CHECK(helix::registry_spool_source()->held().find(id) != nullptr);
+    }
+    SECTION("the same printer, reconnected") {
+        st::attach_printer(api);
+        frames();
+        remove();
+        CHECK(removed);
+        CHECK(helix::registry_spool_source()->held().find(id) == nullptr);
+    }
+}
+
 TEST_CASE_METHOD(SessionRig, "a scanned tag's spool is remembered, weight and all",
                  "[spool_tags][local_spools]") {
     REQUIRE(helix::registry_spool_source()->held().since().has_value());

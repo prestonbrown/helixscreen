@@ -57,6 +57,9 @@ helix::WidgetSubjects s_subjects{"SpoolTagSubjects"};
 bool s_bump_pending = false;
 /// Ends with each printer's session, so an answer from an earlier one does nothing.
 AsyncLifetimeGuard s_session;
+/// Ends when the printer does, not when its session restarts after a reconnect. A source an
+/// open dialog kept past it must not reach the next printer's registry.
+AsyncLifetimeGuard s_printer;
 helix::ui::LvglTimerGuard s_tick_timer;
 
 void set_int_if_changed(helix::Subject& subject, int value) {
@@ -282,9 +285,14 @@ SubjectLifetime subjects_lifetime() {
 void attach_printer(IMoonrakerAPI& api) {
     end_session();
     IMoonrakerAPI* a = &api;
-    const auto request = [](Call call, nlohmann::json params,
-                            std::function<void(const nlohmann::json&)> ok,
-                            std::function<void(const std::string&)> fail) {
+    const auto request = [printer =
+                              s_printer.token()](Call call, nlohmann::json params,
+                                                 std::function<void(const nlohmann::json&)> ok,
+                                                 std::function<void(const std::string&)> fail) {
+        if (printer.expired()) { // L081_OK: main thread only, like every caller of a source
+            fail("This printer's session has ended");
+            return;
+        }
         controller().request(call, std::move(params), std::move(ok), std::move(fail));
     };
     attach_registry_source(request);
@@ -329,6 +337,7 @@ void attach_printer(IMoonrakerAPI& api) {
 void detach_printer() {
     end_session();
     forget_local_spool_links();
+    s_printer.invalidate();
 }
 
 } // namespace helix::spool_tags

@@ -20,6 +20,7 @@
 #include "printer_state.h"
 #include "printer_temperature_state.h"
 #include "sound_manager.h"
+#include "spool_tag_service.h"
 #include "utils/network_validation.h"
 #if !defined(HELIX_PLATFORM_ESP32)
 #include "system/moonraker_local_probe.h"
@@ -246,6 +247,8 @@ void forget_loopback_refusals() {
 }
 
 bool retarget_printer_connection() {
+    // Before the disconnect: the tag source's lease goes back over this connection.
+    spool_tags::detach_printer();
     IMoonrakerClient* client = disconnect_for_retarget();
     if (!client) {
         return false;
