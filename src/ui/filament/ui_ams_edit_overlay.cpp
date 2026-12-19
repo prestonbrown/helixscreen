@@ -4203,10 +4203,8 @@ void AmsEditOverlay::handle_back() {
         if (back_to_edit_spool()) {
             return;
         }
-        if (save_running()) {
-            return; // a change is still on its way to the printer
-        }
-        spdlog::debug("[AmsEditOverlay] Back on editor - cancelling");
+        // A save still running is the queue's to finish and report.
+        spdlog::debug("[AmsEditOverlay] Back on editor - closing");
         working_info_ = original_info_;
         close_editor(false);
         break;

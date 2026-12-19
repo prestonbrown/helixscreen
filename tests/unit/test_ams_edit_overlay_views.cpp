@@ -2923,37 +2923,6 @@ TEST_CASE_METHOD(EditorFixture, "the editor reopens while its last close is stil
     display.set_animations_enabled(animations_were_enabled);
 }
 
-TEST_CASE_METHOD(MockApiUiFixture, "a save in flight holds Back shut",
-                 "[ams_edit_overlay][save][session]") {
-    mock_spool(client, 7);
-    set_spoolman_available(true);
-    auto& overlay = get_ams_edit_overlay();
-    AmsEditOverlayViewTestAccess access(overlay);
-    REQUIRE(overlay.show_for_slot(test_screen(), 0, tracked_slot(), &api, nullptr));
-    UpdateQueue::instance().drain();
-    process_lvgl(10);
-    lv_obj_t* root = overlay.get_root();
-
-    client.defer_next("server.spoolman.proxy");
-    access.confirm_weight(321);
-    UpdateQueue::instance().drain();
-    access.call_handle_back();
-    UpdateQueue::instance().drain();
-    process_lvgl(10);
-    CHECK(NavigationManager::instance().is_panel_on_top(root));
-
-    // Settled, Back works again.
-    client.fire_deferred("server.spoolman.proxy");
-    UpdateQueue::instance().drain();
-    UpdateQueue::instance().drain();
-    process_lvgl(10);
-    access.call_handle_back();
-    UpdateQueue::instance().drain();
-    process_lvgl(10);
-    CHECK_FALSE(NavigationManager::instance().is_panel_on_top(root));
-    set_spoolman_available(false);
-}
-
 TEST_CASE_METHOD(MockApiUiFixture, "a Spoolman save completes even if the editor was covered",
                  "[ams_edit_overlay][save][session]") {
     SpoolInfo& a = mock_spool(client, 7);

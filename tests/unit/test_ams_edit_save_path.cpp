@@ -140,6 +140,32 @@ TEST_CASE_METHOD(LinkedLaneEditor,
     CHECK(toasts.shown.empty());
 }
 
+TEST_CASE_METHOD(LinkedLaneEditor, "Back leaves the editor while a save runs",
+                 "[ams_edit_overlay][save][live_save]") {
+    open(0);
+    client.defer_next(kProxy);
+    access.confirm_weight(500.0f);
+    settle();
+    access.call_handle_back();
+    settle();
+    lv_obj_t* root = overlay.get_root();
+    const bool still_open = root && NavigationManager::instance().is_panel_in_stack(root);
+    CHECK_FALSE(still_open);
+
+    SECTION("the save lands on its lane") {
+        client.fire_deferred(kProxy);
+        settle();
+        CHECK(backend->get_slot_info(0).remaining_weight_g == Catch::Approx(500.0f));
+        CHECK(toasts.shown.empty());
+    }
+    SECTION("a failure names the lane") {
+        client.fire_deferred_error(kProxy, MoonrakerError::unknown("unreachable"));
+        settle();
+        CHECK(backend->get_slot_info(0).remaining_weight_g == Catch::Approx(850.0f));
+        CHECK(toasts_naming("Gate 1: ") == 1);
+    }
+}
+
 TEST_CASE_METHOD(
     LinkedLaneEditor,
     "a Spoolman save that fails after the editor closed names the lane for each change",
