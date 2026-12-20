@@ -202,6 +202,7 @@ src/printer/qidi_status_parse.cpp
 src/printer/ams_backend_snapmaker.cpp
 src/printer/ams_backend_snapmaker_auto_load.cpp
 src/printer/ams_backend_toolchanger.cpp
+src/printer/toolchanger_fw_load.cpp
 src/printer/ams_endless_spool.cpp
 src/printer/ams_environment_zone.cpp
 src/printer/dryer_request.cpp
@@ -738,6 +739,7 @@ src/ui/filament/filament_product_form.cpp
 src/ui/filament/ui_filament_product_edit_modal.cpp
 src/ui/filament/ui_filament_motion_glyph.cpp
 src/ui/filament/ui_filament_path_anim.cpp
+src/ui/filament/filament_ink.cpp
 src/ui/filament/ui_filament_path_canvas.cpp
 src/ui/filament/ui_filament_path_glyphs.cpp
 src/ui/filament/ui_filament_path_layers.cpp
