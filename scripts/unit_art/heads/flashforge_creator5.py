@@ -8,14 +8,11 @@ BLOCK, RECESS, TOOL, DUCT, DARK, HOTEND = "#7a7c81", "#5f6166", "#6c6e73", "#737
 TOP = 1.16
 BLOCK_LEFT, BLOCK_RIGHT, BLOCK_BOTTOM, BLOCK_DEPTH = -0.56, 0.115, 0.33, 0.66
 TOOL_LEFT, TOOL_RIGHT, TOOL_BOTTOM, TOOL_FRONT, TOOL_BACK = 0.128, 0.56, 0.284, 0.17, 0.49
+# The tool stands a little proud of the block's flat top.
+TOOL_TOP = TOP + 0.10
 NOZZLE_Y = BLOCK_DEPTH / 2
 FAN_Z = 0.53
-# The rail runs front to back in a slot across the top of the block, against the tool.
-RAIL_CUT_LEFT, RAIL_CUT_FLOOR = BLOCK_RIGHT - 0.23, TOP - 0.22
-BLOCK_OUTLINE = [
-    (BLOCK_LEFT, BLOCK_BOTTOM), (BLOCK_RIGHT, BLOCK_BOTTOM), (BLOCK_RIGHT, RAIL_CUT_FLOOR), (RAIL_CUT_LEFT, RAIL_CUT_FLOOR),
-    (RAIL_CUT_LEFT, TOP), (BLOCK_LEFT, TOP),
-]
+BLOCK_OUTLINE = [(BLOCK_LEFT, BLOCK_BOTTOM), (BLOCK_RIGHT, BLOCK_BOTTOM), (BLOCK_RIGHT, TOP), (BLOCK_LEFT, TOP)]
 TIP = (0.365, NOZZLE_Y, -0.08)
 CHANNEL_END = [(0.43, 0.108), (0.455, 0.12), (0.465, 0.145), (0.465, 0.185), (0.45, 0.215)]
 CHANNEL_OUTLINE = [(BLOCK_RIGHT, BLOCK_BOTTOM), (BLOCK_RIGHT, 0.108)] + CHANNEL_END
@@ -43,7 +40,7 @@ def _tool_fan(d):
 
 
 def _tool(d):
-    d.solid(rounded([(TOOL_LEFT, TOOL_BOTTOM), (TOOL_RIGHT, TOOL_BOTTOM), (TOOL_RIGHT, TOP), (TOOL_LEFT, TOP)], 0.045), TOOL_FRONT, TOOL_BACK, TOOL, bevel=FRONT_BEVEL)
+    d.solid(rounded([(TOOL_LEFT, TOOL_BOTTOM), (TOOL_RIGHT, TOOL_BOTTOM), (TOOL_RIGHT, TOOL_TOP), (TOOL_LEFT, TOOL_TOP)], 0.045), TOOL_FRONT, TOOL_BACK, TOOL, bevel=FRONT_BEVEL)
     y = TOOL_FRONT - 0.002
     d.face(rounded([(0.23, 0.42), (0.38, 0.42), (0.38, 0.62), (0.23, 0.62)], 0.012), y, DARK, amb=0.9, dif=0.2, spec=0.0)
     if d.detail:
@@ -51,7 +48,7 @@ def _tool(d):
             z = 0.455 + i * 0.045
             d.face([(0.235, z), (0.375, z), (0.375, z + 0.014), (0.235, z + 0.014)], y - 0.001, "#55575c")
     _tool_fan(d)
-    d.tube(0.34, NOZZLE_Y, TOP, TOP + 0.05, 0.05, "#26272b")
+    d.tube(0.34, NOZZLE_Y, TOOL_TOP, TOOL_TOP + 0.05, 0.05, "#26272b")
 
 
 def _hotend(d):
@@ -75,4 +72,4 @@ def draw_art(scene, tier):
         wordmark(d, "FLASHFORGE", -0.22, 0.43, 0.042, 0.062, 0.012, "#e4e5e7", 0.008)
 
 
-HEAD = HeadDef("flashforge_creator5", "FLASHFORGE_CREATOR5", draw_art, TIP, entry=(0.34, NOZZLE_Y, TOP + 0.05), size=0.85)
+HEAD = HeadDef("flashforge_creator5", "FLASHFORGE_CREATOR5", draw_art, TIP, entry=(0.34, NOZZLE_Y, TOOL_TOP + 0.05), size=0.85)
