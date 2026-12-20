@@ -605,23 +605,16 @@ TEST_CASE_METHOD(FetcherFixture,
     CHECK_FALSE(std::filesystem::exists(second));
 }
 
-TEST_CASE_METHOD(FetcherFixture,
-                 "Fetcher: preview_cache_sweep_partials removes stale .part files and keeps "
-                 "complete copies",
+TEST_CASE_METHOD(FetcherFixture, "Fetcher: a copy too big for the free disk is not downloaded",
                  "[gcode_preview_fetcher]") {
-    const auto dir = cache_.dir / "gcode_temp";
-    std::filesystem::create_directories(dir);
-    const auto complete = dir / "preview_123.gcode";
-    const auto part1 = dir / "preview_123.gcode.1.part";
-    const auto part2 = dir / "preview_456.gcode.part";
-    {
-        std::ofstream(complete, std::ios::binary) << "G1 X1\n";
-        std::ofstream(part1, std::ios::binary) << "partial";
-        std::ofstream(part2, std::ios::binary) << "partial";
-    }
+    std::vector<GcodePreviewFetcher::Unavailable> why;
+    fetcher_.ensure_local(
+        "gcodes", REMOTE, local_, 1ull << 60,
+        [](const std::string&, GcodePreviewFetcher::Source) {},
+        [&](GcodePreviewFetcher::Unavailable w) { why.push_back(w); });
+    drain();
 
-    CHECK(helix::gcode::preview_cache_sweep_partials(dir.string()) == 2);
-    CHECK(std::filesystem::exists(complete));
-    CHECK_FALSE(std::filesystem::exists(part1));
-    CHECK_FALSE(std::filesystem::exists(part2));
+    CHECK(transfers_.held_count() == 0);
+    REQUIRE(why.size() == 1);
+    CHECK(why[0] == GcodePreviewFetcher::Unavailable::NoSpace);
 }

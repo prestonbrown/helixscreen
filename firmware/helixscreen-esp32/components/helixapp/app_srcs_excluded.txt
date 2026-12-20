@@ -157,6 +157,7 @@ src/helix_splash.cpp  # not in the v1 Core+AMS cut
 src/helix_watchdog.cpp  # not in the v1 Core+AMS cut
 src/helix_verify_main.cpp  # entry point of helix-verify, an installer tool for Linux printers
 src/main.cpp  # not in the v1 Core+AMS cut
+src/print/gcode_preview_sweep.cpp  # not in the v1 Core+AMS cut
 src/print/thumbnail_processor.cpp  # not in the v1 Core+AMS cut
 src/print/timelapse_download.cpp  # not in the v1 Core+AMS cut
 src/print/timelapse_player_decoder.cpp  # not in the v1 Core+AMS cut

@@ -229,6 +229,7 @@
 #include "filament_sensor_manager.h"
 #include "gcode_file_modifier.h"
 #include "gcode_preview_cache.h"
+#include "gcode_preview_sweep.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "helix-xml/src/xml/lv_xml_translation.h"
 #include "hv/hlog.h" // libhv logging - sync level with spdlog
@@ -623,11 +624,17 @@ int Application::run(int argc, char** argv) {
         spdlog::warn("[Application] Booting in SAFE MODE — Moonraker connection deferred");
     }
 
-    // Cleanup stale temp files from G-code modifications and interrupted preview downloads
-    size_t cleaned = helix::gcode::GCodeFileModifier::cleanup_temp_files();
-    cleaned += helix::gcode::preview_cache_sweep_partials(get_helix_cache_dir("gcode_temp"));
+    // Cleanup stale temp files from G-code modifications
+    const size_t cleaned = helix::gcode::GCodeFileModifier::cleanup_temp_files();
     if (cleaned > 0) {
         spdlog::info("[Application] Cleaned up {} stale G-code temp file(s)", cleaned);
+    }
+    // Every preview copy is stale before the first view opens one. Set them
+    // aside now, before any preview can, and delete them in the background.
+    {
+        const std::string gcode_temp = get_helix_cache_dir("gcode_temp");
+        helix::gcode::set_aside_stale_previews(gcode_temp);
+        m_preview_sweeper.start(gcode_temp);
     }
 
     // Reclaim cache directories an older layout left on the wrong filesystem.
