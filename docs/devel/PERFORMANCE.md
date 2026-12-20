@@ -423,6 +423,41 @@ Adventurer 5M Pro with Klipper Mod (2026-02-06, `af71b3e335`). It has not been m
 the CC1, so compare it with the AD5M's 15 MB telemetry median below. **GuppyScreen:** use the
 GrumpyScreen column, an actively developed fork of the same code.
 
+## Memory, measured on the Creator 5 Pro (2026-12-20)
+
+In plain terms: on a 256 MB Creator 5 Pro, starting HelixScreen lowers available memory by
+8 MB, and starting GrumpyScreen lowers it by 3 MB. HelixScreen needs about 5 MB more by that
+measure, or about 36 MB more if every resident page of its program code is counted.
+
+Board: Creator 5 Pro test unit, MIPS, 228 MB `MemTotal`, no swap, stock kernel 5.10.186,
+Z-Mod, 800x480. Idle on Home, no print. For each row: stop the UI, drop the page cache, wait
+25 s, read the no-screen baseline, start the UI, read at 75 s (the 30 s readings agree within
+0.3 MB).
+
+| MB (kB / 1000) | GrumpyScreen 0.0.9 | 1.1.0-rc.3 | 1.2.0-beta.1, run 1 | run 2 |
+|---|---:|---:|---:|---:|
+| **`MemAvailable` lost to the UI** | **2.8** | **12.5** | **8.3** | **8.0** |
+| `MemFree` lost to the UI | 7.8 | 55.8 | 59.4 | 58.5 |
+| `VmRSS`, UI process | 7.1 | 32.3 | 38.8 | 39.0 |
+| `RssAnon`, UI process | 2.9 | 9.9 | 7.0 | 7.1 |
+| `RssFile`, UI process | 4.2 | 22.4 | 31.8 | 31.8 |
+| `VmRSS`, watchdog and launcher | none | 4.7 | 4.0 | 4.0 |
+| `VmSize`, UI process | 10.7 | 52.5 | 64.4 | 64.5 |
+| `MemAvailable` with the UI up | 144.9 | 136.2 | 139.6 | 139.8 |
+
+- **`MemFree` is the wrong figure to quote.** It counts the page cache the start filled, about
+  46 MB for beta.1, as used. The kernel gives that back on demand.
+- **`MemAvailable` is the optimistic figure.** It treats clean program code as free, but the
+  idle loop needs some of it resident (about 11 MB on the CC1, above).
+- **rc.3 after 3.7 days up** read 32.4 MB `VmRSS`, 10.0 MB anonymous: no growth over a fresh
+  start.
+- **Hot-code ordering is not in either build.** Its list covers armv7 only, and this kernel
+  has no `/proc/<pid>/smaps` or `pagemap` to trace a MIPS one with.
+- The beta.1 runs had the HelixPrint plugin prompt open over Home, so they read slightly high.
+- **Not measured here:** a print, and OpenCreator's own kernel and services.
+- The GrumpyScreen release is a legacy-NaN binary that the stock kernel refuses. The run used
+  a copy with the NaN2008 bit set in its ELF header, code unchanged.
+
 ## Memory, from telemetry
 
 `memory_snapshot` events with more than 10 minutes of uptime, 2026-10-01 to 2026-11-06.
@@ -437,13 +472,20 @@ GrumpyScreen column, an actively developed fork of the same code.
 | cc1 | 114 MB | 13 / 15 MB | 36 / 30 MB |
 | ad5m | 107 MB | 15 / 18 MB | 37 / 34 MB |
 
-The AD5M and CC1 are the boards under memory pressure. Across all telemetry, 59 of 61
-Creator 5 devices report 472-473 MB (the other two are desktop installs). The fleet's
-Creator 5 Pro test unit is the exception at 228 MB with no swap: its U-Boot (the same
-2013.07 build the AD5X runs, which picks the kernel's `mem=` from the DRAM it detects)
-boots it with `mem=236M@0x0` only, where a 512 MB board also gets `mem=256M@0x30000000`.
-It is a 256 MB unit, or one whose second DRAM bank does not detect. Do not read its
-memory headroom as typical.
+The AD5M and CC1 are the boards under memory pressure. The
+Creator 5 ships in two sizes: of 158 Creator 5 installs in telemetry from 2026-10-01 to
+2026-12-11, 117 report about 472 MB and 41 report 209-223 MB. The fleet's Creator 5 Pro is a
+256 MB unit: its U-Boot picks the kernel's `mem=` from the DRAM it detects and boots it with
+`mem=236M@0x0` only, where a 512 MB board also gets `mem=256M@0x30000000`.
+
+The same period on the Creator 5, snapshots past 10 minutes of uptime, split by who built the
+app. The `creator5` platform (0.99.115, 0.99.118) is the Klipper4FlashForge fork, not ours.
+
+| Build | Devices | RSS, median device (range) | Peak RSS (`VmHWM`), median / worst device | Lowest available, median / worst device |
+|---|---:|---:|---:|---:|
+| Ours, all | 23 | 34 (17-44) MB | 42 / 72 MB | 228 / 74 MB |
+| Ours, 256 MB units | 10 | 35 (17-42) MB | 43 / 48 MB | 106 / 74 MB |
+| Klipper4FlashForge fork | 34 | 41 (21-65) MB | 62 / 118 MB | 259 / 116 MB |
 
 ### What the AMS views keep after closing, 2026-11-22
 
