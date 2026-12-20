@@ -100,26 +100,47 @@ second time.
 
 HelixScreen's macro applies nothing unless `helix_material_offset_enabled` is 1 in
 `[save_variables]`. `MaterialZOffsetState::set_enabled()` writes it with the setting
-(`enable_gcode()`), and `reconcile()` (when Settings opens, and when a Save finds the switch
-on while the setting is off) writes the setting's value wherever the printer disagrees,
+(`enable_gcode()`), and `reconcile()` (when Settings opens) writes the setting's value wherever the printer disagrees,
 either way, so a send that never landed is corrected. The row is `active()` only once the switch reads on, so a value is
 never saved per material while the macro ignores the table. The vendor row has no switch:
 its start macro applies the table on every print.
 
-**The fold is refused whenever the start macro applies offsets on its own**
-(`start_macro_applies()`: always for the vendor row, while the switch is on for HelixScreen's),
-whatever the screen's setting. `save_route()` answers `MacroOwnsOffset` and the Save explains
-itself; `save_dirty_offsets()` drops `global_dirty` itself in that case, so no caller (the
-header and Controls save, the tool-offset calibration panel, a later one) can fold the
-material offset into the probe. Callers ask `folds_global(facts)`, never `saves_global()`
-alone. `save_dirty_offsets()` also refuses anything ending in `SAVE_CONFIG` while a job holds
-the machine.
+**Where the start macro applies offsets on its own** (`start_macro_applies()`: always for the
+vendor row, while the switch is on for HelixScreen's) **and the setting is off, a Save folds
+only the user's adjustment.** The live gcode offset is what the macro applied at print start
+plus whatever the user stepped, and the macro re-applies its own absolute offset on top of
+the probe at the next print. Folding the whole live offset would count the material's offset
+twice (#1401). The adjustment is the pending delta, the Z steps made in HelixScreen since the
+last save or print start, the same rule as a toolchanger that re-applies each head's offset
+(`folds_adjustment_only()`). The Save is the machine-wide save (restart confirm, `SAVE_CONFIG`,
+refused during a print) with the live offset first set to the adjustment:
+
+```
+SET_GCODE_OFFSET Z=<pending delta>
+Z_OFFSET_APPLY_PROBE
+```
+
+`Z_OFFSET_APPLY_PROBE` folds the current gcode Z offset into the probe's `z_offset`, so every
+material then shifts by the adjustment. Which material the macro applied is never needed, so a
+material the slicer did not pass, or one no variable can name, saves the same way. An apply that
+fails puts the live offset back, and a successful one spends the delta, so neither a retry nor
+a failed `SAVE_CONFIG` folds anything twice. Steps made elsewhere (a console's
+`SET_GCODE_OFFSET Z_ADJUST`) are not in the delta and offer no Save. The setting and the
+printer's switch are never touched by a Save, so a printer switch that disagrees with the
+setting saves in one tap too.
+
+With the setting on, nothing changes: the Save is the print's material entry, and the fold
+is never the answer. `save_dirty_offsets()` decides the fold itself (`folds_global()` is the
+same rule for callers that ask first), so no caller (header and Controls save, tool-offset
+calibration panel, a later one) can fold a material's own offset into the probe. It also
+refuses anything ending in `SAVE_CONFIG` while a job holds the machine.
 
 ## Which material a Save writes
 
 `MaterialZOffsetState::save_target()`:
 
-- **Feature off, or no row ready:** nullopt. The machine-wide save is exactly what it was.
+- **Feature off, or no row ready:** nullopt. The machine-wide save is what it was, except that
+  where the start macro applies offsets anyway only the adjustment is folded (above).
 - **HelixScreen's macro:** what the macro last applied (`_HELIX_MATERIAL.applied`), once it
   has run since Klipper started (`apply_count > 0`). Before then the material is unknown
   and **no save is offered** (`save_withheld()`): with the feature on, the machine-wide
