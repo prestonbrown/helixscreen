@@ -47,6 +47,9 @@ void Application::shutdown() {
     // during widget deletion, observer cleanup, or lv_deinit still produces
     // a crash.txt. Uninstalled at the very end of shutdown(), below.
 
+    // The preview sweep stops at its next pause; whatever is left goes next run.
+    m_preview_sweeper.stop();
+
     // Stop hot reloader thread before anything else
     if (m_hot_reloader) {
         m_hot_reloader->stop();

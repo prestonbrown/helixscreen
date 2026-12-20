@@ -60,9 +60,7 @@ DownloadRefusal check_download(const DownloadCheck& check) {
     if (check.needs_platform_tls) {
         return DownloadRefusal::NeedsTls;
     }
-    if (check.listed_size > 0 && check.free_bytes &&
-        (*check.free_bytes < kDownloadHeadroomBytes ||
-         check.listed_size > *check.free_bytes - kDownloadHeadroomBytes)) {
+    if (check.listed_size > 0 && !helix::fs::download_fits(check.listed_size, check.free_bytes)) {
         return DownloadRefusal::NoSpace;
     }
     return DownloadRefusal::None;

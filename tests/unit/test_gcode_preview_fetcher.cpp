@@ -625,3 +625,17 @@ TEST_CASE_METHOD(FetcherFixture,
     CHECK_FALSE(std::filesystem::exists(part1));
     CHECK_FALSE(std::filesystem::exists(part2));
 }
+
+TEST_CASE_METHOD(FetcherFixture, "Fetcher: a copy too big for the free disk is not downloaded",
+                 "[gcode_preview_fetcher]") {
+    std::vector<GcodePreviewFetcher::Unavailable> why;
+    fetcher_.ensure_local(
+        "gcodes", REMOTE, local_, 1ull << 60,
+        [](const std::string&, GcodePreviewFetcher::Source) {},
+        [&](GcodePreviewFetcher::Unavailable w) { why.push_back(w); });
+    drain();
+
+    CHECK(transfers_.held_count() == 0);
+    REQUIRE(why.size() == 1);
+    CHECK(why[0] == GcodePreviewFetcher::Unavailable::NoSpace);
+}
