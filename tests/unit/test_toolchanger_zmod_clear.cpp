@@ -261,3 +261,22 @@ TEST_CASE("an edit of a cleared Z-Mod head saves and ends its unset state",
                                                         : head2_states("PLA", "8C8C89"));
     CHECK_FALSE(c5.reads_unset(1));
 }
+
+TEST_CASE("an eject with spool info not kept leaves a cleared Z-Mod head unset",
+          "[toolchanger][zmod][clear][lane_data]") {
+    C5 c5;
+    c5.feed(head2_states("PLA", "8C8C89"));
+    c5.clear(1);
+    REQUIRE(c5.reads_unset(1));
+
+    static_cast<AmsBackend&>(c5.tc()).lane_emptied(1, /*keep_identity=*/false);
+    C5::settle();
+
+    // The head going on stating the pair it was cleared over is still no choice.
+    c5.feed(head2_states("PLA", "8C8C89"));
+    c5.tc().refresh_lane_records();
+    C5::settle();
+    CHECK(c5.reads_unset(1));
+    CHECK(c5.record("T1")["helix_cleared_over"] ==
+          json{{"filament_type", "PLA"}, {"color", "#8C8C89"}});
+}

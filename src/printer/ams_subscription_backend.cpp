@@ -648,6 +648,9 @@ void AmsSubscriptionBackend::lane_emptied(int slot_index, bool keep_identity) {
         note_local_link_dropped_locked(slot_index);
         helix::ams::FilamentSlotOverride emptied;
         emptied.fingerprint = it->second.fingerprint;
+        // The stand-in pair a Clear hid stays hidden: dropped, the next
+        // statement of it would read as the lane's filament again.
+        emptied.cleared_over = it->second.cleared_over;
         it->second = emptied;
         helix::ams::reset_lane_to_machine_readings(lane_id(slot_index));
         if (SlotInfo* slot = cached_slot_locked(slot_index)) {
