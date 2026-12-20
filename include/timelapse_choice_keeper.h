@@ -16,10 +16,12 @@ class IMoonrakerAPI;
  *
  * A firmware that records timelapses itself and clears its setting when each
  * print ends would record nothing for a print another client starts. This
- * hands it the user's choice back (timelapse::Recorder::restore_line())
- * whenever the firmware reports a setting, a job ends or the recorder changes,
- * and no job holds the machine. It also feeds the choice from SettingsManager
- * into PrinterState. Lives for the app; main thread only.
+ * hands it the user's choice back (timelapse::Recorder::restore_line()) after
+ * a job ends and when the firmware first reports. A report at any other idle
+ * moment is a change made elsewhere (the printer's own screen, another
+ * client, another HelixScreen) and becomes the choice, so two screens agree
+ * instead of overriding each other. It also feeds the choice from
+ * SettingsManager into PrinterState. Lives for the app; main thread only.
  */
 class TimelapseChoiceKeeper {
   public:
@@ -36,13 +38,18 @@ class TimelapseChoiceKeeper {
   private:
     /// Restores once the status frames of one change have settled.
     void restore_soon();
+    void on_firmware_report(int setting);
 
     IMoonrakerAPI* api_;
     ObserverGuard choice_observer_;
     ObserverGuard print_state_observer_;
-    ObserverGuard recorder_observer_;
     ObserverGuard firmware_setting_observer_;
     ui::LvglTimerGuard restore_timer_;
+    bool had_job_ = false;
+    int last_report_ = -1;
+    /// When the last job ended; the report that follows soon after is the firmware's reset.
+    uint32_t reset_window_start_ = 0;
+    bool in_reset_window_ = false;
 };
 
 } // namespace helix
