@@ -971,7 +971,9 @@ beside it, so Moonraker's metadata, thumbnails and every client work.
 - **When:** on each upload, copy or overwrite of a `.3mf` (Moonraker's
   `file_manager:filelist_changed`), and once at startup for any `.3mf` not yet
   converted. One conversion runs at a time, off Moonraker's event loop, streaming
-  the inflate (well under 1MB of memory).
+  the inflate (well under 1MB of memory). While a print runs on a single-core host
+  or one with under 256 MB of memory, it takes at most 15% of one core and 4 MB/s,
+  so a large file takes longer to appear.
 - **Name:** `<stem>.gcode` (`<stem>` is the name without `.gcode.3mf`). It is
   written only if that path is free or holds the plugin's own earlier conversion
   of the same source; a file there already identical to the plate (same md5) is

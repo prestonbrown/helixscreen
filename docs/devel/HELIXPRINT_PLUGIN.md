@@ -496,7 +496,9 @@ GIL its event loop needs. The timeout, `worker_timeout()` in `helix_gcode_reader
 same rule. While printing it runs only on a multi-core host with at least 256 MB
 (`LOW_MEMORY_HOST_KB`: below it the worker pushes Klipper's pages into swap, and the faults can
 stall its reactor past the 100 ms of steps queued while homing); a print starting on any other
-host kills the worker and requeues the file. A file deleted while its worker ran is forgotten, sidecar
+host kills the worker and requeues the file. There .3mf conversion is paced instead
+(`moonraker-plugin/helix_3mf.py#Helix3mfConverter/_throttle`, a `DutyCycleLimiter`): it streams
+in under 1 MB, and a slicer may be waiting on it. A file deleted while its worker ran is forgotten, sidecar
 included; one changed meanwhile loses the sidecar just written and is queued again. An embedded
 thumbnail block is dropped once it passes its cap or meets a line that is not base64, and the
 comments after it are read as usual; an extruding move far off the footprint grid is clipped to

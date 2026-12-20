@@ -34,6 +34,8 @@ from typing import (
 
 # job_state values after which a print no longer holds the printer
 IDLE_JOB_STATES = ("standby", "complete", "cancelled", "error")
+# and those in which one does
+ACTIVE_JOB_STATES = ("printing", "paused")
 
 
 def is_hidden(path: str) -> bool:
@@ -384,6 +386,16 @@ async def store_without_print(finalize: Callable[[Dict[str, Any]], Awaitable[Any
     return result, str(item.get("path", "")).lstrip("/")
 
 
+async def print_running(klippy_apis: Any) -> Optional[bool]:
+    """Whether Klipper has a print running or paused; None when it cannot say."""
+    try:
+        status = await klippy_apis.query_objects({"print_stats": None})
+    except Exception:
+        return None
+    state = ((status or {}).get("print_stats") or {}).get("state")
+    return state in ACTIVE_JOB_STATES
+
+
 async def already_started(server: Any, klippy_apis: Any, path: str) -> bool:
     """Whether @p path is the file Klipper is printing now or is waiting in
     Moonraker's job queue: starting or queueing it again would print it twice.
@@ -392,7 +404,7 @@ async def already_started(server: Any, klippy_apis: Any, path: str) -> bool:
     try:
         status = await klippy_apis.query_objects({"print_stats": None})
         stats = (status or {}).get("print_stats") or {}
-        if stats.get("filename") == path and stats.get("state") in ("printing", "paused"):
+        if stats.get("filename") == path and stats.get("state") in ACTIVE_JOB_STATES:
             return True
     except Exception:
         pass

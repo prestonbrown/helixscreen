@@ -867,6 +867,7 @@ def whole_file_analysis_allowed(printing: bool, cpu_count: Optional[int],
                                 memory_kb: Optional[int]) -> bool:
     """Whole-file analysis runs while printing only on a multi-core host with
     at least LOW_MEMORY_HOST_KB; memory that cannot be read does not hold it.
+    Where it may not run, .3mf conversion still does, under a DutyCycleLimiter.
 
     The printing file's own layer index is the exception: the follower builds
     it on any host, rate-capped by RateLimiter, never past file_position.

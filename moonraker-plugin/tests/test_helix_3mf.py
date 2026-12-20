@@ -175,6 +175,12 @@ class FakeDatabase:
 class FakeKlippyApis:
     def __init__(self):
         self.started: List[str] = []
+        self.print_state = "standby"
+
+    async def query_objects(self, objects):
+        if self.print_state is None:
+            raise ServerError("Klippy Host not connected", 503)
+        return {"print_stats": {"state": self.print_state}}
 
     async def start_print(self, filename, wait_klippy_started=False, user=None):
         self.started.append(filename)
@@ -902,12 +908,12 @@ class TestUnreadableEntries:
         [entry] = await listing(conv)
         assert entry["state"] == "failed" and "NotImplementedError" in entry["error"]
 
-    def test_a_plate_missing_from_the_archive_is_a_conversion_error(self, tmp_path):
+    def test_a_plate_missing_from_the_archive_is_a_conversion_error(self, env, tmp_path):
         src = tmp_path / "a.gcode.3mf"
         make_3mf(src, {1: plate_gcode(1)}, thumbnails=False)
         dest = tmp_path / "out.partial"
         with pytest.raises(ConversionError, match="KeyError"):
-            Helix3mfConverter._extract(src, 5, dest)
+            env.make()._extract(src, 5, dest)
         assert not dest.exists()
 
     def test_an_oversized_md5_entry_is_not_read(self, tmp_path):
@@ -966,7 +972,7 @@ class TestRaces:
         conv = await started(env)
         data = plate_gcode(9)
         make_3mf(env.gc / "a.gcode.3mf", {9: data})
-        real_extract = Helix3mfConverter._extract
+        real_extract = conv._extract
         arrivals = []
 
         def extract_while_user_uploads(full, plate, dest):
@@ -1317,7 +1323,7 @@ class TestPendingUpFront:
     async def test_every_plate_is_listed_pending_before_any_is_written(self, env, monkeypatch):
         conv = await started(env)
         make_3mf(env.gc / "a.gcode.3mf", {1: plate_gcode(1), 2: plate_gcode(2), 3: plate_gcode(3)})
-        real_extract = Helix3mfConverter._extract
+        real_extract = conv._extract
         seen: Dict[int, Any] = {}
 
         def extract_and_look(full, plate, dest):
@@ -1357,3 +1363,110 @@ class TestPendingUpFront:
         monkeypatch.undo()
         again = await started(env)
         assert [e["state"] for e in await listing(again)] == ["done", "done"]
+
+
+LOW_MEMORY_KB = 117464
+
+
+class TestPacedWhilePrinting:
+    """On a host that may not analyze whole files during a print, every pass
+    over a file during one goes through a DutyCycleLimiter."""
+
+    @pytest.fixture
+    def paced(self, monkeypatch):
+        """Each limiter made, as the list of byte counts it was given."""
+        made: List[List[int]] = []
+
+        class Limiter:
+            def __init__(self):
+                self.calls: List[int] = []
+                made.append(self.calls)
+
+            def pace(self, done):
+                self.calls.append(done)
+
+        monkeypatch.setattr(helix_3mf.reader, "DutyCycleLimiter", Limiter)
+        return made
+
+    def converter(self, env, state="printing", cpu_count=2, memory_kb=LOW_MEMORY_KB):
+        env.apis.print_state = state
+        conv = env.make()
+        conv.cpu_count, conv.memory_kb = cpu_count, memory_kb
+        return conv
+
+    async def run(self, conv):
+        await conv.start()
+        await conv.wait_idle()
+        assert [e["state"] for e in await listing(conv)] == ["done"]
+
+    @pytest.mark.asyncio
+    async def test_the_extraction_is_paced_to_its_last_byte(self, env, paced):
+        data = plate_gcode(1)
+        make_3mf(env.gc / "a.gcode.3mf", {1: data})
+        await self.run(self.converter(env))
+        assert (env.gc / "a.gcode").read_bytes() == data
+        assert len(paced) == 1
+        # From the first chunk, where the limiter starts counting.
+        assert paced[0][0] == 0 and paced[0][-1] == len(data) - helix_3mf.CHUNK_SIZE
+
+    @pytest.mark.asyncio
+    async def test_checksums_of_an_existing_output_are_paced(self, env, paced):
+        data = plate_gcode(1)
+        make_3mf(env.gc / "a.gcode.3mf", {1: data})
+        (env.gc / "a.gcode").write_bytes(data)
+        await self.run(self.converter(env))
+        assert env.fm.uploads == []    # reused: read, never extracted
+        assert len(paced) == 1 and paced[0][-1] == len(data) - helix_3mf.CHUNK_SIZE
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("state, cpu_count, memory_kb, expected", [
+        ("paused", 2, LOW_MEMORY_KB, True),
+        ("printing", 1, 1024 * 1024, True),
+        ("printing", 2, 1024 * 1024, False),
+        ("standby", 2, LOW_MEMORY_KB, False),
+        ("complete", 1, LOW_MEMORY_KB, False),
+    ])
+    async def test_only_a_weak_host_with_a_print_is_paced(
+        self, env, paced, state, cpu_count, memory_kb, expected
+    ):
+        make_3mf(env.gc / "a.gcode.3mf", {1: plate_gcode(1)})
+        await self.run(self.converter(env, state, cpu_count, memory_kb))
+        assert bool(paced) is expected
+
+    @pytest.mark.asyncio
+    async def test_a_pass_follows_a_print_that_starts_and_ends_during_it(self, env, paced):
+        conv = self.converter(env, "standby")
+        conv.active = True
+        pace = conv._throttle()
+        pace(10)
+        assert paced == []
+        await conv.on_job_state_changed(None, {}, {"state": "printing"})
+        pace(20)
+        pace(50)
+        # Counted from where the limiter took over, so its byte cap does not
+        # charge the print for what was read before it.
+        assert paced == [[0, 30]]
+        await conv.on_job_state_changed(None, {}, {"state": "complete"})
+        pace(60)
+        assert paced == [[0, 30]]
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("state, expected", [("standby", False), (None, True)])
+    async def test_klipper_corrects_a_stale_state_and_silence_keeps_it(
+        self, env, paced, state, expected
+    ):
+        conv = self.converter(env, state)
+        conv.printing = True
+        make_3mf(env.gc / "a.gcode.3mf", {1: plate_gcode(1)})
+        await self.run(conv)
+        assert bool(paced) is expected
+
+    @pytest.mark.asyncio
+    async def test_a_closed_converter_finishes_without_pacing(self, env, paced):
+        conv = self.converter(env)
+        conv.printing = True
+        pace = conv._throttle()
+        pace(10)
+        await conv.close()
+        pace(20)
+        assert paced == [[0]]
