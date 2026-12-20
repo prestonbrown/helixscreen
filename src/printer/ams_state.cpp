@@ -578,6 +578,21 @@ AmsBackend* AmsState::get_backend() const {
     return get_backend(0);
 }
 
+int AmsState::lane_holding_spool(int spool_id, int except) const {
+    const AmsBackend* backend = get_backend();
+    if (backend == nullptr || spool_id <= 0) {
+        return -1;
+    }
+    const AmsSystemInfo info = backend->get_system_info();
+    for (int i = 0; i < info.total_slots; ++i) {
+        const SlotInfo* lane = info.get_slot_global(i);
+        if (i != except && lane != nullptr && lane->spoolman_id == spool_id) {
+            return i;
+        }
+    }
+    return -1;
+}
+
 bool AmsState::is_available() const {
     assert_main_thread();
     const auto primary = system_info(0);

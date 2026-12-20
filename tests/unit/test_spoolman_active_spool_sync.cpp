@@ -253,52 +253,111 @@ TEST_CASE_METHOD(SyncFixture, "clearing the active spool keeps an unlinked bypas
     CHECK(kept->color_rgb == 0x1A1A1A);
 }
 
-TEST_CASE_METHOD(SyncFixture,
+/// A two-tool changer with T0 on the carriage.
+struct MountedChangerFixture : SyncFixture {
+    helix::ToolState& tools = helix::ToolState::instance();
+
+    MountedChangerFixture() {
+        tools.deinit_subjects();
+        tools.init_subjects(false);
+        helix::PrinterDiscovery hw;
+        hw.parse_objects(json::array({"extruder", "extruder1", "heater_bed"}));
+        tools.init_tools(hw);
+
+        auto changer = std::make_unique<AmsBackendToolChanger>(nullptr, nullptr);
+        changer->set_discovered_tools({"T0", "T1"});
+        AmsState::instance().set_backend(std::move(changer));
+        AmsState::instance().init_subjects(true);
+        AmsState::instance().sync_from_backend();
+        REQUIRE(tools.tools().size() == 2);
+        mount_t0();
+        // A changer never reads as bypass, so the bypass gate cannot be what admits a link.
+        REQUIRE_FALSE(AmsState::instance().active_spool_describes_bypass());
+    }
+    ~MountedChangerFixture() override {
+        tools.deinit_subjects();
+    }
+
+    /// The bare backend reports no mounted tool, and an edit re-reads the topology from it.
+    void mount_t0() {
+        helix::ToolTopology mounted;
+        mounted.tool_count = 2;
+        mounted.active_tool = 0;
+        mounted.tool_to_slot = {tools.tools()[0].backend_slot, tools.tools()[1].backend_slot};
+        mounted.backend_index = tools.tools()[0].backend_index;
+        tools.set_ams_topology(mounted);
+        REQUIRE(tools.active_tool_index() == 0);
+    }
+
+    SlotInfo lane_of(int tool) {
+        const auto lane = AmsState::instance().lane_feeding_tool(tool);
+        REQUIRE(lane.has_value());
+        return lane->info;
+    }
+
+    void link(int tool, int spoolman_id) {
+        const auto lane = AmsState::instance().lane_feeding_tool(tool);
+        REQUIRE(lane.has_value());
+        SlotInfo linked = lane->info;
+        linked.spoolman_id = spoolman_id;
+        REQUIRE(AmsState::instance().commit_slot_edit(lane->slot, lane->info, linked).success());
+        mount_t0();
+    }
+
+    void activate_spool(int id) {
+        const size_t index = spoolman.spool_requests.size();
+        notify_active_spool(id);
+        REQUIRE(spoolman.spool_requests.size() == index + 1);
+        spoolman.answer_with_spool(index, id);
+        pump();
+    }
+};
+
+TEST_CASE_METHOD(MountedChangerFixture,
                  "a toolchanger tool with no spool links the active one on the lane that feeds it",
                  "[spoolman_sync][toolchanger][lane_truth]") {
-    auto& tools = helix::ToolState::instance();
-    tools.deinit_subjects();
-    tools.init_subjects(false);
-    helix::PrinterDiscovery hw;
-    hw.parse_objects(json::array({"extruder", "extruder1", "heater_bed"}));
-    tools.init_tools(hw);
-
-    auto changer = std::make_unique<AmsBackendToolChanger>(nullptr, nullptr);
-    changer->set_discovered_tools({"T0", "T1"});
-    AmsState::instance().set_backend(std::move(changer));
-    AmsState::instance().init_subjects(true);
-    AmsState::instance().sync_from_backend();
-    REQUIRE(tools.tools().size() == 2);
-
-    // The bare backend reports no mounted tool; mount T0 on the same topology.
-    helix::ToolTopology mounted;
-    mounted.tool_count = 2;
-    mounted.active_tool = 0;
-    mounted.tool_to_slot = {tools.tools()[0].backend_slot, tools.tools()[1].backend_slot};
-    mounted.backend_index = tools.tools()[0].backend_index;
-    tools.set_ams_topology(mounted);
-    REQUIRE(tools.active_tool_index() == 0);
-    // A changer never reads as bypass, so the bypass gate cannot be what admits this link.
-    REQUIRE_FALSE(AmsState::instance().active_spool_describes_bypass());
-
-    notify_active_spool(42);
-    REQUIRE(spoolman.spool_requests.size() == 1);
-    spoolman.answer_with_spool(0, 42);
-    pump();
-
+    activate_spool(42);
     // The tool's spool is its lane's: the link went to the lane, not to ToolState.
-    const auto lane = AmsState::instance().lane_feeding_tool(0);
-    REQUIRE(lane.has_value());
-    CHECK(lane->info.spoolman_id == 42);
+    CHECK(lane_of(0).spoolman_id == 42);
     CHECK(external_spool_id() == 0);
 
     // Already linked: a different active spool does not displace it.
-    notify_active_spool(43);
-    spoolman.answer_with_spool(1, 43);
-    pump();
-    CHECK(AmsState::instance().lane_feeding_tool(0)->info.spoolman_id == 42);
+    mount_t0();
+    activate_spool(43);
+    CHECK(lane_of(0).spoolman_id == 42);
+}
 
-    tools.deinit_subjects();
+TEST_CASE_METHOD(MountedChangerFixture,
+                 "the spool of a docked tool's lane is not linked to the mounted tool's",
+                 "[spoolman_sync][toolchanger][lane_truth]") {
+    link(1, 42);
+
+    activate_spool(42);
+    CHECK(lane_of(0).spoolman_id == 0);
+    CHECK(lane_of(1).spoolman_id == 42);
+}
+
+TEST_CASE_METHOD(SyncFixture, "the lane holding a spool is found by id, never the lane asking",
+                 "[spoolman_sync]") {
+    auto mock = std::make_unique<AmsBackendMock>(4);
+    mock->set_operation_delay(0);
+    AmsBackendMock* backend = mock.get();
+    AmsState::instance().set_backend(std::move(mock));
+    const auto link = [&](int slot, int spoolman_id) {
+        SlotInfo info = backend->get_slot_info(slot);
+        info.spoolman_id = spoolman_id;
+        REQUIRE(backend->apply_user_edit(slot, info).success());
+    };
+    link(0, 7);
+    link(1, 0);
+    link(2, 9);
+    link(3, 0);
+    const AmsState& ams = AmsState::instance();
+    CHECK(ams.lane_holding_spool(7, -1) == 0);
+    CHECK(ams.lane_holding_spool(9, 2) == -1);
+    CHECK(ams.lane_holding_spool(9, 0) == 2);
+    // No spool is held by every lane that holds none.
+    CHECK(ams.lane_holding_spool(0, -1) == -1);
 }
 
 TEST_CASE_METHOD(SyncFixture, "an AMS lane's active spool is not linked to a tool's lane",
