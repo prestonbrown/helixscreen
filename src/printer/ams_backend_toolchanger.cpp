@@ -1499,23 +1499,42 @@ void AmsBackendToolChanger::apply_material_reading_locked(
             restated = true;
         }
         seen = std::move(value);
+        // What a Clear wrote is the firmware's stand-in for "nothing", not a choice
+        // anyone made: the head reads as unset while it states exactly that.
+        bool states_clear_write = false;
+        if (const auto cleared = cleared_writes_.find(static_cast<int>(i));
+            cleared != cleared_writes_.end()) {
+            states_clear_write = slot->material == cleared->second.material && slot->rgb &&
+                                 (*slot->rgb & 0xFFFFFFu) == cleared->second.rgb;
+            if (states_clear_write) {
+                cleared->second.echoed = true;
+            } else if (cleared->second.echoed) {
+                cleared_writes_.erase(cleared);
+            }
+        }
         // The firmware's statement of what this head holds, replaced whole each
         // time the frame carries it.
         helix::ams::Observation vendor(helix::ams::ObservationSource::Firmware);
-        if (!slot->material.empty()) {
+        if (!slot->material.empty() && !states_clear_write) {
             vendor.material = slot->material;
         }
-        if (slot->rgb) {
+        if (slot->rgb && !states_clear_write) {
             vendor.color_rgb = *slot->rgb;
         }
         helix::ams::ingest(lane_id(static_cast<int>(i)), vendor);
+        if (states_clear_write) {
+            if (SlotInfo* painted = cached_slot_locked(static_cast<int>(i))) {
+                clear_override_fields(*painted);
+            }
+        }
         // What the record copies at the next read (on_lane_records_read_locked):
         // a head stating both, and not reported empty.
         if (i >= firmware_identity_.size()) {
             firmware_identity_.resize(i + 1);
         }
         firmware_identity_[i].reset();
-        if (slot->rgb && !slot->material.empty() && slot->filament_present != false) {
+        if (slot->rgb && !slot->material.empty() && slot->filament_present != false &&
+            !states_clear_write) {
             firmware_identity_[i] = std::make_pair(slot->material, *slot->rgb);
         }
         if (slot->filament_present) {
@@ -3418,6 +3437,9 @@ AmsError AmsBackendToolChanger::apply_user_edit(int slot_index, const SlotInfo& 
             auto& slot = system_info_.units[0].slots[slot_index];
             const int old_mapped_tool = slot.mapped_tool;
             slot.assign_filament_fields(info);
+            if (!info.material.empty() || info.color_rgb != kAmsDefaultSlotColor) {
+                cleared_writes_.erase(slot_index);
+            }
 
             // Tool mapping change: persist via ASSIGN_TOOL outside the lock.
             // slot.mapped_tool stores "which G-code tool number activates this physical
@@ -3474,6 +3496,14 @@ AmsError AmsBackendToolChanger::apply_user_edit(int slot_index, const SlotInfo& 
             if (remembered != remembered_spool_.end()) {
                 remembered->second = {firmware_type, rgb & 0xFFFFFFu};
             }
+            if (info.material.empty() && info.color_rgb == kAmsDefaultSlotColor) {
+                cleared_writes_[slot_index] = {firmware_type, rgb & 0xFFFFFFu, false};
+            }
+        }
+        if (info.material.empty() && info.color_rgb == kAmsDefaultSlotColor) {
+            // The head's old statement is gone with the Clear; the lane reads unset at once.
+            helix::ams::drop_lane_source(lane_id(slot_index),
+                                         helix::ams::ObservationSource::Firmware);
         }
         AmsError sent = execute_gcode(
             write_gcode(slot_index, IMoonrakerAPI::gcode_param_value(firmware_type), rgb));

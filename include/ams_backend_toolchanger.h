@@ -1012,6 +1012,16 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     /// remember_lane_spool(), or the edit that assigned it another spool;
     /// absent where the record named neither. Under mutex_.
     std::unordered_map<int, std::pair<std::string, std::uint32_t>> remembered_spool_;
+    /// Per head, the type and 24-bit colour a Clear wrote to the firmware: Z-Mod keeps no
+    /// "nothing" value it is known to accept with a colour, so the write is its first listed
+    /// type and nearest palette colour. A head stating exactly that pair reads as unset until
+    /// the firmware states anything else or the user edits it. Under mutex_.
+    struct ClearedWrite {
+        std::string material;
+        std::uint32_t rgb = 0;
+        bool echoed = false; ///< the firmware has stated the pair since the Clear
+    };
+    std::unordered_map<int, ClearedWrite> cleared_writes_;
     /// Each afclite lane's spool_id as last published, by lane name.
     std::unordered_map<std::string, int> afc_lane_spool_seen_;
     /// Latest per-dock occupancy from the dock sensors, indexed by slot: true
