@@ -33,12 +33,12 @@
     <swatch_paint name="lane_disc"
                   width="#lane_disc" height="#lane_disc" bind_color="$color_subject" clickable="false"
                   event_bubble="true">
-      <bind_flag_if cond="$filled_subject eq 0" flag="hidden"/>
+      <bind_flag_if_eq subject="$filled_subject" flag="hidden" ref_value="0"/>
     </swatch_paint>
     <lv_obj name="lane_ring"
             width="#lane_disc" height="#lane_disc" style_radius="9999" style_bg_opa="0" style_border_width="2"
             style_border_color="#text_muted" scrollable="false" clickable="false" event_bubble="true" hidden="true">
-      <bind_flag_if cond="$filled_subject eq 1" flag="hidden"/>
+      <bind_flag_if_eq subject="$filled_subject" flag="hidden" ref_value="1"/>
     </lv_obj>
     <text_body name="chip_label" text="" bind_text="$label_subject" clickable="false" event_bubble="true"/>
     <event_cb trigger="clicked" callback="$callback" user_data="$index"/>
