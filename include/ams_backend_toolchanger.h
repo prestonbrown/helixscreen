@@ -15,6 +15,7 @@
 #include "mount_feed_sequence.h"
 #include "notice.h"
 #include "toolchanger_addon.h"
+#include "toolchanger_fw_load.h"
 
 #include <chrono>
 #include <cstdint>
@@ -709,9 +710,11 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     /// Send a tool operation: set @p action optimistically, dispatch @p gcode
     /// through ensure_homed_then(), and resolve on the macro's ack, waiting up
     /// to @p timeout_ms for it. Caller must NOT hold mutex_ and must have
-    /// passed check_preconditions().
+    /// passed check_preconditions(). @p fw_load_head names the head a load the
+    /// firmware runs itself feeds, so the step bar can follow its stages.
     AmsError dispatch_operation(std::string gcode, AmsAction action,
-                                uint32_t timeout_ms = IMoonrakerAPI::kAmsOperationTimeoutMs);
+                                uint32_t timeout_ms = IMoonrakerAPI::kAmsOperationTimeoutMs,
+                                std::optional<int> fw_load_head = std::nullopt);
 
   private:
     // Mount-to-feed (mount_feed_sequence.h)
@@ -1281,6 +1284,26 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     /// dispatch has been resolved — by its ack, by klipper-toolchanger taking
     /// the operation over, or by a newer dispatch superseding it.
     std::optional<AmsAction> pending_dispatch_action_;
+
+    /// True once a console marker moved the action while a dispatch was pending
+    /// (Z-Mod narrates its swaps; the macro's ack is the only end it gives).
+    /// Guarded by mutex_.
+    bool dispatch_saw_marker_ = false;
+
+    /// The stages of a Z-Mod load the firmware runs itself. Guarded by mutex_.
+    helix::toolchanger_addon::FwLoadSteps fw_load_;
+
+    /// Whether the pending dispatch's action was moved by console markers and
+    /// nothing that really owns the operation has taken it over. Caller holds
+    /// mutex_.
+    [[nodiscard]] bool marker_dispatch_resolvable_locked() const;
+
+    /// Forget the progress a dispatch showed: marker flag, firmware load stages
+    /// and the step they lit. Caller holds mutex_.
+    void clear_dispatch_progress_locked();
+
+    /// Publish the firmware load's lit stage as the step. Caller holds mutex_.
+    void publish_fw_load_locked();
 
     /// Monotonic dispatch counter. The ack carries the generation it was issued
     /// under, so an ack that lands after a newer dispatch resolves nothing.

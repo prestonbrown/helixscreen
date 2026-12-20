@@ -46,7 +46,7 @@ template <typename Base> class GcodeCaptureBackend : public Base {
     AmsError execute_gcode(const std::string& gcode,
                            helix::SharedCallback<void()> on_complete) override {
         sent_.push_back(gcode);
-        (void)on_complete;
+        acks_.push_back(std::move(on_complete));
         if (fail_gcode_) {
             return AmsErrorHelper::command_failed(gcode, "simulated send failure");
         }
@@ -57,7 +57,7 @@ template <typename Base> class GcodeCaptureBackend : public Base {
                            helix::SharedCallback<void(const MoonrakerError&)> on_error,
                            bool silent) override {
         sent_.push_back(gcode);
-        (void)on_complete;
+        acks_.push_back(std::move(on_complete));
         (void)silent;
         last_on_error_ = std::move(on_error);
         if (fail_gcode_) {
@@ -77,6 +77,19 @@ template <typename Base> class GcodeCaptureBackend : public Base {
         err.message = message;
         last_on_error_(err);
         helix::ui::UpdateQueue::instance().drain();
+    }
+
+    /// Answer the Nth completion-callback send (0-based) as the macro finishing,
+    /// then run what the backend queued for the main thread.
+    void ack(size_t index) {
+        if (index >= acks_.size() || !acks_[index]) {
+            return;
+        }
+        acks_[index]();
+        helix::ui::UpdateQueue::instance().drain();
+    }
+    [[nodiscard]] size_t ack_count() const {
+        return acks_.size();
     }
 
     /// Make every subsequent execute_gcode() fail, to exercise the error legs.
@@ -99,6 +112,7 @@ template <typename Base> class GcodeCaptureBackend : public Base {
     /// read an empty history of everything else.
     std::vector<std::string> sent_;
     bool fail_gcode_ = false;
+    std::vector<helix::SharedCallback<void()>> acks_;
     helix::SharedCallback<void(const MoonrakerError&)> last_on_error_;
 };
 

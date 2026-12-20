@@ -303,6 +303,7 @@ void AmsBackendToolChanger::register_zmod_marker_listener() {
                 line.find("Unload attempt for T") == std::string::npos &&
                 line.find("_T_IN") == std::string::npos &&
                 line.find("_T_OUT") == std::string::npos &&
+                line.find("emperature normalization") == std::string::npos &&
                 line.find(": home") == std::string::npos &&
                 line.find(": HEAD") == std::string::npos &&
                 line.find("ERROR (both)") == std::string::npos &&
@@ -336,6 +337,14 @@ void AmsBackendToolChanger::on_zmod_marker_line(const std::string& line) {
             // action, the direction latch and the step bar's index, while its
             // absent fields leave the tool and dock state the object carries alone.
             apply_tool_sensor_locked(*reading);
+            if (pending_dispatch_action_.has_value() &&
+                system_info_.action != *pending_dispatch_action_) {
+                dispatch_saw_marker_ = true;
+            }
+            if (fw_load_.active()) {
+                fw_load_.apply(helix::toolchanger_addon::parse_fw_load_line(line));
+                publish_fw_load_locked();
+            }
             // A swap nothing of ours dispatched has no ack to end it. Opened
             // here, ended by end_marker_swap_on_idle_locked().
             const bool swapping = system_info_.action == AmsAction::SELECTING ||
@@ -639,6 +648,18 @@ OperationStepModel AmsBackendToolChanger::get_operation_step_model(StepOperation
 
     std::lock_guard<std::mutex> lock(mutex_);
 
+    if (fw_load_.active()) {
+        OperationStepModel fw_model;
+        int fw_index = 0;
+        for (const auto stage : fw_load_.stages()) {
+            fw_model.steps.push_back(
+                {lv_tr(helix::toolchanger_addon::fw_load_stage_label(stage)), fw_index++, false,
+                 /*live_temp=*/stage == helix::toolchanger_addon::FwLoadStage::Heat,
+                 helix::toolchanger_addon::fw_load_stage_action(stage)});
+        }
+        return fw_model;
+    }
+
     // A swap under way with no run of ours behind it (the Filament panel's
     // Pick up, another client's T<n> or park) is a tool change, whatever the
     // carriage held: its bar is the changer's own steps, not a filament op's.
@@ -695,7 +716,7 @@ OperationStepModel AmsBackendToolChanger::get_operation_step_model(StepOperation
 
 lv_subject_t* AmsBackendToolChanger::get_operation_step_index_subject(StepOperationType /*op*/) {
     std::lock_guard<std::mutex> lock(mutex_);
-    if (!mounts_to_feed_ && !feeder_state_reported_ && !direction_reported_) {
+    if (!mounts_to_feed_ && !feeder_state_reported_ && !direction_reported_ && !fw_load_.active()) {
         return nullptr;
     }
     // Same route the U1 uses: apply_tool_sensor_locked() writes the step index
@@ -707,6 +728,10 @@ lv_subject_t* AmsBackendToolChanger::get_operation_step_index_subject(StepOperat
 std::optional<StepOperationType> AmsBackendToolChanger::running_step_operation() const {
     // Main thread, like every feed_run_ access.
     if (!feed_run_) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (fw_load_.active()) {
+            return StepOperationType::LOAD_FRESH;
+        }
         return std::nullopt;
     }
     return feed_run_->request().load ? StepOperationType::LOAD_FRESH : StepOperationType::UNLOAD;
@@ -1918,6 +1943,8 @@ uint64_t AmsBackendToolChanger::begin_dispatch_locked(AmsAction action) {
     // drops it, so it can never resolve the operation now running.
     const uint64_t generation = ++dispatch_generation_;
     pending_dispatch_action_ = action;
+    dispatch_saw_marker_ = false;
+    fw_load_.end();
     controller_op_is_park_ = action == AmsAction::UNLOADING;
     // This dispatch's ack owns the action now.
     marker_swap_open_ = false;
@@ -1960,6 +1987,7 @@ void AmsBackendToolChanger::abandon_dispatch(uint64_t generation) {
             return;
         }
         pending_dispatch_action_.reset();
+        clear_dispatch_progress_locked();
         // A fault a frame raised meanwhile is the machine's answer and stays.
         if (ams_action_holds_system(system_info_.action)) {
             // A swap the controller reports running is someone else's (the
@@ -1981,6 +2009,33 @@ void AmsBackendToolChanger::abandon_dispatch(uint64_t generation) {
     emit_event(EVENT_STATE_CHANGED);
 }
 
+bool AmsBackendToolChanger::marker_dispatch_resolvable_locked() const {
+    if (!dispatch_saw_marker_ || feed_active_ || sensor_error_ ||
+        system_info_.action == AmsAction::ERROR) {
+        return false;
+    }
+    // A phase source that says idle ends its own operations: while its last
+    // word is a busy one, the operation is its.
+    return !(operation_idle_reported_ && operation_word_action(last_operation_word_).has_value());
+}
+
+void AmsBackendToolChanger::clear_dispatch_progress_locked() {
+    const bool showed_steps = dispatch_saw_marker_ || fw_load_.active();
+    dispatch_saw_marker_ = false;
+    fw_load_.end();
+    if (showed_steps) {
+        system_info_.operation_phase = -1;
+        step_action_.reset();
+        operation_confirmed_ = false;
+        feeder_opened_this_operation_ = false;
+    }
+}
+
+void AmsBackendToolChanger::publish_fw_load_locked() {
+    system_info_.operation_phase = fw_load_.index();
+    step_action_ = fw_load_.action();
+}
+
 void AmsBackendToolChanger::finalize_dispatch_after_macro(uint64_t generation) {
     bool changed = false;
     {
@@ -1996,8 +2051,12 @@ void AmsBackendToolChanger::finalize_dispatch_after_macro(uint64_t generation) {
         //     or an "error" one.
         // In all three the operation is already resolved or is still legitimately
         // running, and forcing IDLE would either lie or truncate it.
+        //
+        // Console markers (Z-Mod) move the action on their own while the macro
+        // runs; that is the macro narrating itself, not a takeover.
         if (generation != dispatch_generation_ || !pending_dispatch_action_.has_value() ||
-            system_info_.action != *pending_dispatch_action_) {
+            (system_info_.action != *pending_dispatch_action_ &&
+             !marker_dispatch_resolvable_locked())) {
             spdlog::debug("[AMS ToolChanger] Macro ack for dispatch #{} resolves nothing (current "
                           "action {}, generation {})",
                           generation, ams_action_to_string(system_info_.action),
@@ -2011,6 +2070,7 @@ void AmsBackendToolChanger::finalize_dispatch_after_macro(uint64_t generation) {
         spdlog::info("[AMS ToolChanger] Macro complete (gcode ack) with no toolchanger status "
                      "change -> IDLE");
         pending_dispatch_action_.reset();
+        clear_dispatch_progress_locked();
         system_info_.action = AmsAction::IDLE;
         system_info_.operation_detail.clear();
         changed = true;
@@ -2021,11 +2081,15 @@ void AmsBackendToolChanger::finalize_dispatch_after_macro(uint64_t generation) {
 }
 
 AmsError AmsBackendToolChanger::dispatch_operation(std::string gcode, AmsAction action,
-                                                   uint32_t timeout_ms) {
+                                                   uint32_t timeout_ms,
+                                                   std::optional<int> fw_load_head) {
     uint64_t generation;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         generation = begin_dispatch_locked(action);
+        if (fw_load_head) {
+            fw_load_.begin(system_info_.current_tool == *fw_load_head);
+        }
     }
     // Publish the optimistic action immediately, and OUTSIDE mutex_: the
     // filament panel's completion observer has to see the operation start
@@ -2900,7 +2964,9 @@ AmsError AmsBackendToolChanger::do_load_filament(int slot_index) {
     std::string cmd = tool_feed_.head_gcode[head];
     spdlog::info("[AMS ToolChanger] Feeding tool {} via {}: {}", slot_index,
                  tool_feed_.provider_name, cmd);
-    return dispatch_operation(std::move(cmd), AmsAction::LOADING);
+    return dispatch_operation(std::move(cmd), AmsAction::LOADING,
+                              IMoonrakerAPI::kAmsOperationTimeoutMs,
+                              zmod_c5_row_active() ? std::optional<int>(slot_index) : std::nullopt);
 }
 
 AmsError AmsBackendToolChanger::do_unload_filament(int slot_index) {
@@ -3112,6 +3178,7 @@ void AmsBackendToolChanger::on_klipper_restarted() {
     {
         std::lock_guard<std::mutex> lock(mutex_);
         pending_dispatch_action_.reset();
+        clear_dispatch_progress_locked();
         ++dispatch_generation_;
         // Whatever the controller was doing died with it.
         last_operation_word_.clear();
