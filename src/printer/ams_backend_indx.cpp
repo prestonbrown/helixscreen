@@ -774,9 +774,12 @@ std::string load_line(int slot_index, const SlotInfo& slot, const indx::Reading&
 
     std::optional<std::string> line;
     if (measure || (action != nullptr && ask)) {
+        // INDX's own word is sent as it stands: the family match that finds a
+        // preset for a lane's material would rename it.
+        const auto held = indx::material_word(recorded, {});
         auto type = indx::material_word(slot.material, presets);
-        if (!type) {
-            type = indx::material_word(recorded, presets);
+        if (!type || (held && helix::text_io::to_upper(slot.material) == *held)) {
+            type = held;
         }
         if (type) {
             line = measure ? fmt::format("LOAD_FILAMENT TOOL={} TYPE={}", slot_index, *type)
