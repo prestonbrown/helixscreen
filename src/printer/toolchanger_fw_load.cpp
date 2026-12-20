@@ -79,6 +79,13 @@ void FwLoadSteps::begin(bool tool_mounted, bool needs_home) {
     index_ = needs_home ? 0 : -1;
 }
 
+void FwLoadSteps::begin_console() {
+    active_ = true;
+    pick_optional_ = false;
+    stages_ = {FwLoadStage::Heat, FwLoadStage::Load};
+    index_ = -1;
+}
+
 void FwLoadSteps::end() {
     active_ = false;
     pick_optional_ = false;
@@ -95,11 +102,11 @@ bool FwLoadSteps::apply(FwLoadEvent event) {
     case FwLoadEvent::Pick:
         reached = FwLoadStage::Pick;
         break;
+    case FwLoadEvent::Loading:
     case FwLoadEvent::Heating:
         reached = FwLoadStage::Heat;
         break;
     case FwLoadEvent::Heated:
-    case FwLoadEvent::Loading:
         reached = FwLoadStage::Load;
         break;
     case FwLoadEvent::Homed: {

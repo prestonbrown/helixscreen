@@ -140,6 +140,12 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     /// toolhead within seconds, which turns idle_timeout to Printing.
     static constexpr std::chrono::seconds kMarkerSwapQuietGrace{30};
 
+    /// A head's heater, as the printer reports it: temperature and target.
+    struct HeadHeat {
+        float temperature = 0.0f;
+        float target = 0.0f;
+    };
+
     /// Constant capability answers; see BackendTraits.
     static constexpr BackendTraits kTraits = [] {
         BackendTraits t;
@@ -1292,6 +1298,16 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
 
     /// The stages of a Z-Mod load the firmware runs itself. Guarded by mutex_.
     helix::toolchanger_addon::FwLoadSteps fw_load_;
+
+    /// The head a firmware load heats and feeds, -1 when unknown. Guarded by mutex_.
+    int fw_load_head_ = -1;
+
+    /// Nullopt when the heater is unknown. Main thread.
+    [[nodiscard]] virtual std::optional<HeadHeat> head_heat(int head) const;
+
+    /// Lights the load stage once the heating stage's head has reached its
+    /// target. Main thread; must NOT hold mutex_.
+    void poll_fw_load_heat();
 
     /// Whether the pending dispatch's action was moved by console markers and
     /// nothing that really owns the operation has taken it over. Caller holds

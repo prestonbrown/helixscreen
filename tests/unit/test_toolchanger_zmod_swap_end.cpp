@@ -314,8 +314,16 @@ TEST_CASE("A firmware load from unhomed motors shows homing, and an early dock l
     ToolChangerTestAccess::feed_zmod_marker(tc, "// X-Offset: 0.0000 _T_IN");
     ToolChangerTestAccess::feed_zmod_marker(tc, "// Head: T3");
     CHECK(tc.get_system_info().operation_phase == 1);
+    // LOAD_FILAMENT says what it will do before it heats: nozzle at 177 C, no
+    // target yet.
+    tc.set_head_heat(3, 177.0f, 0.0f);
     ToolChangerTestAccess::feed_zmod_marker(
         tc, "info Loading filament at 240.0 for 125.0mm at 3.33 mm/s");
+    CHECK(tc.get_system_info().operation_phase == 2);
+    tc.set_head_heat(3, 200.0f, 240.0f);
+    CHECK(tc.get_system_info().operation_phase == 2);
+    // The load starts when the head reaches its target.
+    tc.set_head_heat(3, 239.5f, 240.0f);
     CHECK(tc.get_system_info().operation_phase == 3);
     replay(tc, kObservedLoadDock);
     CHECK(tc.get_system_info().operation_phase == 4);
@@ -331,27 +339,44 @@ TEST_CASE("A firmware load from a homed machine has no homing step", "[toolchang
     CHECK(tc.get_system_info().operation_phase < 0);
 }
 
-TEST_CASE("A LOAD_FILAMENT typed into the console reads as loading until Klipper goes idle",
+TEST_CASE("A LOAD_FILAMENT typed into the console reads as heating, then loading, until idle",
           "[toolchanger][zmod][steps]") {
     ToolChangerHelper tc(4);
-    ready_c5_loader(tc);
+    ready_c5_loader(tc, /*mounted=*/3);
+    tc.set_head_heat(3, 177.0f, 0.0f);
 
     tc.feed(json{{"idle_timeout", {{"state", "Printing"}}}});
     ToolChangerTestAccess::feed_zmod_marker(
         tc, "info Loading filament at 240.0 for 125.0mm at 3.33 mm/s");
+    CHECK(tc.get_system_info().action == AmsAction::HEATING);
+    tc.set_head_heat(3, 239.5f, 240.0f);
     CHECK(tc.get_system_info().action == AmsAction::LOADING);
     tc.feed(json{{"idle_timeout", {{"state", "Ready"}}}});
     CHECK_FALSE(tc.get_system_info().is_busy());
+    CHECK(tc.get_system_info().operation_phase < 0);
+}
+
+TEST_CASE("A load from a head already at its target passes heating at once",
+          "[toolchanger][zmod][steps]") {
+    ToolChangerHelper tc(4);
+    ready_c5_loader(tc, /*mounted=*/3);
+    tc.set_head_heat(3, 240.0f, 240.0f);
+    tc.feed(json{{"idle_timeout", {{"state", "Printing"}}}});
+    ToolChangerTestAccess::feed_zmod_marker(
+        tc, "info Loading filament at 240.0 for 125.0mm at 3.33 mm/s");
+    CHECK(tc.get_system_info().action == AmsAction::LOADING);
 }
 
 TEST_CASE("A console pickup that goes on to load reads as loading, not as a swap",
           "[toolchanger][zmod][steps]") {
     ToolChangerHelper tc(4);
     ready_c5_loader(tc);
+    tc.set_head_heat(3, 240.0f, 240.0f);
 
     tc.feed(json{{"idle_timeout", {{"state", "Printing"}}}});
     ToolChangerTestAccess::feed_zmod_marker(tc, "// Grab attempt for T3: 1 of 5...");
     REQUIRE(tc.get_system_info().action == AmsAction::SELECTING);
+    tc.feed(json{{"zmod_color", {{"active_tool_id", 3}}}});
     ToolChangerTestAccess::feed_zmod_marker(
         tc, "info Loading filament at 240.0 for 125.0mm at 3.33 mm/s");
     CHECK(tc.get_system_info().action == AmsAction::LOADING);

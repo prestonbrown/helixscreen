@@ -33,6 +33,9 @@ class FwLoadSteps {
     /// is optional. The dock stage lights only after the filament stage: a dock
     /// before the pickup is the firmware putting the old tool away.
     void begin(bool tool_mounted, bool needs_home);
+    /// Starts a load nothing of ours dispatched (a console LOAD_FILAMENT): the
+    /// stages the console can prove, heating and loading.
+    void begin_console();
     void end();
     [[nodiscard]] bool active() const {
         return active_;
@@ -47,6 +50,10 @@ class FwLoadSteps {
     /// Whether the stage at @p index may go unlit.
     [[nodiscard]] bool optional(size_t index) const {
         return index < stages_.size() && stages_[index] == FwLoadStage::Pick && pick_optional_;
+    }
+    /// Whether the lit stage is the heating one.
+    [[nodiscard]] bool heating() const {
+        return active_ && index_ >= 0 && stages_[static_cast<size_t>(index_)] == FwLoadStage::Heat;
     }
     /// Index into stages() of the lit stage, -1 before any evidence.
     [[nodiscard]] int index() const {

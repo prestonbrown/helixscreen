@@ -357,6 +357,7 @@ void AmsBackendToolChanger::on_zmod_marker_line(const std::string& line) {
                 marker_swap_opened_at_ = feed_clock_();
             }
         }
+        poll_fw_load_heat();
         emit_event(EVENT_STATE_CHANGED);
         return;
     }
@@ -381,8 +382,10 @@ void AmsBackendToolChanger::on_zmod_marker_line(const std::string& line) {
                 if (idle || (swapping && marker_swap_open_)) {
                     system_info_.action = AmsAction::LOADING;
                     system_info_.operation_detail.clear();
-                    system_info_.operation_phase = -1;
-                    step_action_.reset();
+                    fw_load_head_ = system_info_.current_tool;
+                    fw_load_.begin_console();
+                    fw_load_.apply(fw_event);
+                    publish_fw_load_locked();
                     if (!marker_swap_open_) {
                         marker_swap_open_ = true;
                         marker_swap_saw_printing_ = klipper_printing_.value_or(true);
@@ -391,6 +394,7 @@ void AmsBackendToolChanger::on_zmod_marker_line(const std::string& line) {
                 }
             }
         }
+        poll_fw_load_heat();
         emit_event(EVENT_STATE_CHANGED);
         return;
     }
@@ -1057,6 +1061,7 @@ void AmsBackendToolChanger::prepare_for_resume(int /*slot_index*/, ResumeReadyCa
 
 void AmsBackendToolChanger::handle_status(const nlohmann::json& params) {
     bool state_changed = false;
+    bool watch_head_heat = false;
     bool sensor_fault = false;
     std::string failure_toast;
     NoticeSeverity failure_severity = NoticeSeverity::WARNING;
@@ -1077,6 +1082,8 @@ void AmsBackendToolChanger::handle_status(const nlohmann::json& params) {
                 }
             }
         }
+
+        watch_head_heat = fw_load_.heating();
 
         if (const auto* tc_data = json_util::find_object(params, "toolchanger")) {
             spdlog::trace("[AMS ToolChanger] Received toolchanger status update");
@@ -1173,6 +1180,12 @@ void AmsBackendToolChanger::handle_status(const nlohmann::json& params) {
             frame_print_state_current_ = true;
         }
     }
+    // The head's temperature arrives with the same frames, on the status
+    // thread; reading it waits for the main thread.
+    if (watch_head_heat) {
+        lifetime_.token().defer("AmsBackendToolChanger::fw_load_heat",
+                                [this]() { poll_fw_load_heat(); });
+    }
     flush_owed_heaters_off();
 
     // Emit event OUTSIDE the lock to avoid deadlock if the callback
@@ -1220,6 +1233,7 @@ bool AmsBackendToolChanger::end_marker_swap_on_idle_locked(const nlohmann::json&
     system_info_.operation_detail.clear();
     system_info_.operation_phase = -1;
     step_action_.reset();
+    fw_load_.end();
     operation_confirmed_ = false;
     feeder_opened_this_operation_ = false;
     return true;
@@ -2083,6 +2097,42 @@ void AmsBackendToolChanger::clear_dispatch_progress_locked() {
     }
 }
 
+std::optional<AmsBackendToolChanger::HeadHeat> AmsBackendToolChanger::head_heat(int head) const {
+    if (!api_ || head < 0) {
+        return std::nullopt;
+    }
+    const auto& extruders = api_->printer_state().temperature_state().extruders();
+    const auto it = extruders.find(helix::mount_feed::heater_name(head));
+    if (it == extruders.end()) {
+        return std::nullopt;
+    }
+    return HeadHeat{it->second.temperature, it->second.target};
+}
+
+void AmsBackendToolChanger::poll_fw_load_heat() {
+    int head = -1;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (!fw_load_.heating()) {
+            return;
+        }
+        head = fw_load_head_;
+    }
+    const auto heat = head_heat(head);
+    // Within the 1 C Z-Mod's TEMPERATURE_WAIT allows below its target.
+    if (!heat || heat->target <= 0.0f || heat->temperature < heat->target - 2.0f) {
+        return;
+    }
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (!fw_load_.heating() || !fw_load_.apply(helix::toolchanger_addon::FwLoadEvent::Heated)) {
+            return;
+        }
+        publish_fw_load_locked();
+    }
+    emit_event(EVENT_STATE_CHANGED);
+}
+
 void AmsBackendToolChanger::publish_fw_load_locked() {
     system_info_.operation_phase = fw_load_.index();
     step_action_ = fw_load_.action();
@@ -2142,6 +2192,7 @@ AmsError AmsBackendToolChanger::dispatch_operation(std::string gcode, AmsAction 
         std::lock_guard<std::mutex> lock(mutex_);
         generation = begin_dispatch_locked(action);
         if (fw_load_head) {
+            fw_load_head_ = *fw_load_head;
             fw_load_.begin(system_info_.current_tool == *fw_load_head, needs_home);
             publish_fw_load_locked();
         }

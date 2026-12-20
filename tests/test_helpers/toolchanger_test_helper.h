@@ -13,6 +13,8 @@
 #include "moonraker_error.h"
 
 #include <functional>
+#include <map>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -119,6 +121,12 @@ template <typename Base> class GcodeCaptureBackend : public Base {
 class ToolChangerHelper : public GcodeCaptureBackend<AmsBackendToolChanger> {
   private:
     bool homed_ = true;
+    std::map<int, HeadHeat> heat_;
+
+    [[nodiscard]] std::optional<HeadHeat> head_heat(int head) const override {
+        const auto it = heat_.find(head);
+        return it == heat_.end() ? std::nullopt : std::make_optional(it->second);
+    }
 
   public:
     explicit ToolChangerHelper(int tool_count) {
@@ -133,6 +141,13 @@ class ToolChangerHelper : public GcodeCaptureBackend<AmsBackendToolChanger> {
     /// a homing step.
     void set_homed(bool homed) {
         homed_ = homed;
+    }
+    /// A head's heater as the printer reports it, then the frame that carries it
+    /// to the backend.
+    void set_head_heat(int head, float temperature, float target) {
+        heat_[head] = HeadHeat{temperature, target};
+        feed(json{{"extruder", {{"temperature", temperature}}}});
+        helix::ui::UpdateQueue::instance().drain();
     }
     [[nodiscard]] bool toolhead_homed() const override {
         return homed_;
