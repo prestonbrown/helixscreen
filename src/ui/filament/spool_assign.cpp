@@ -402,16 +402,4 @@ int spool_key(const LinkedSpool& link) {
     return link.local_spool_id > 0 ? -link.local_spool_id : 0;
 }
 
-int lane_holding(const std::vector<int>& lane_keys, int key, int except) {
-    if (key == 0) {
-        return -1;
-    }
-    for (std::size_t i = 0; i < lane_keys.size(); ++i) {
-        if (static_cast<int>(i) != except && lane_keys[i] == key) {
-            return static_cast<int>(i);
-        }
-    }
-    return -1;
-}
-
 } // namespace helix::spool_assign

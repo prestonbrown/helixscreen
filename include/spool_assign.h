@@ -233,8 +233,4 @@ inline constexpr float kArchiveBelowGrams = 20.0f;
 /// when their keys are equal and not 0.
 [[nodiscard]] int spool_key(const LinkedSpool& link);
 
-/// The first lane in @p lane_keys (each lane's spool_key(), by lane index) other than
-/// @p except that holds the spool @p key; -1 when none does.
-[[nodiscard]] int lane_holding(const std::vector<int>& lane_keys, int key, int except);
-
 } // namespace helix::spool_assign

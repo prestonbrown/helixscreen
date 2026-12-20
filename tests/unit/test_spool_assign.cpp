@@ -448,20 +448,6 @@ TEST_CASE("a spool of either tracker is named by a key that never meets the othe
     CHECK(spool_key(LinkedSpool{}) == 0);
 }
 
-TEST_CASE("the lane holding a spool is found by tracker and id, never the lane asking",
-          "[spool-assign][local_spools]") {
-    const std::vector<int> lanes = {spool_key(LinkedSpool::spoolman(7)),
-                                    spool_key(LinkedSpool::local(7)), 0,
-                                    spool_key(LinkedSpool::local(9))};
-    // Spoolman's spool 7 and the registry's spool 7 are two spools.
-    CHECK(lane_holding(lanes, spool_key(LinkedSpool::spoolman(7)), -1) == 0);
-    CHECK(lane_holding(lanes, spool_key(LinkedSpool::local(7)), -1) == 1);
-    CHECK(lane_holding(lanes, spool_key(LinkedSpool::local(9)), 3) == -1);
-    CHECK(lane_holding(lanes, spool_key(LinkedSpool::local(9)), 0) == 3);
-    // No spool is held by every lane that holds none.
-    CHECK(lane_holding(lanes, 0, -1) == -1);
-}
-
 TEST_CASE("a lane's filament identity written to its registry spool leaves the weights alone",
           "[spool-assign][local_spools]") {
     SpoolInfo record;
