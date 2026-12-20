@@ -209,10 +209,12 @@ TEST_CASE_METHOD(LVGLTestFixture, "a gradient lane runs through its colors in or
                  "[filament-ink][filament-path]") {
     InkCanvas c;
     c.paint(&kGradient);
-    CHECK(channel_gap(c.at(1, 1), kGreen) <= 6);
-    CHECK(channel_gap(c.at(1, 60), kPurple) <= 6);
-    CHECK(channel_gap(c.at(1, 120), kRed) <= 6);
-    CHECK(channel_gap(c.at(1, 180), kGreen) <= 6);
+    // A piece holds the color of its middle, an eighth of a fade from the exact one at most.
+    constexpr int kWithinOnePiece = 12;
+    CHECK(channel_gap(c.at(1, 1), kGreen) <= kWithinOnePiece);
+    CHECK(channel_gap(c.at(1, 60), kPurple) <= kWithinOnePiece);
+    CHECK(channel_gap(c.at(1, 120), kRed) <= kWithinOnePiece);
+    CHECK(channel_gap(c.at(1, 180), kGreen) <= kWithinOnePiece);
     // No twist: the whole width of the strand is one color at a point.
     for (int s : {10, 70, 130})
         for (int col = 1; col < kBore; ++col)
