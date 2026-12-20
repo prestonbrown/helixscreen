@@ -31,7 +31,7 @@ class SdlWindow {
             lv_display_delete(display);
         }
         lv_sdl_quit();
-        SDL_ResetHint(SDL_HINT_RENDER_DRIVER);
+        SDL_SetHint(SDL_HINT_RENDER_DRIVER, nullptr); // SDL_ResetHint needs SDL 2.24
         lv_tick_set_cb(nullptr);
         lv_delay_set_cb(nullptr);
         lv_display_set_default(previous_);
