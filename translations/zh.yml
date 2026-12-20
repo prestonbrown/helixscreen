@@ -1446,6 +1446,7 @@ translations:
   "Learn the basics: the setup wizard, moving around the screens, and touch gestures.": "了解基本操作：设置向导、在界面间切换以及触摸手势。"
   Load a new spool into {}, or turn on auto refill with a matching spool, then resume.: 请在 {} 中装入新料盘，或开启自动续料并使用匹配的料盘，然后恢复。
   Load all stopped: '全部装载已停止'
+  "Load and purge": "加载并排料"
   "Load and unload": "加载和卸载"
   ? Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion.
   : 请分多次短距离加载或卸载，或调高挤出机段中的 max_extrude_only_distance。请检查切片软件与起始 G-code 在相对/绝对挤出上是否一致。

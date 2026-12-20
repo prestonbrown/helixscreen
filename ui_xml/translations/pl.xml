@@ -3071,6 +3071,7 @@
   <translation tag="Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one" pl="Załaduj nową szpulę do tego slotu albo włącz Auto-Refill, aby przełączyć na pasującą"/>
   <translation tag="Load a new spool into {}, or turn on auto refill with a matching spool, then resume." pl="Załaduj nową szpulę do {} albo włącz automatyczne doładowanie z pasującą szpulą, potem wznów."/>
   <translation tag="Load all stopped" pl="Ładowanie wszystkich zatrzymane"/>
+  <translation tag="Load and purge" pl="Ładowanie i płukanie"/>
   <translation tag="Load and unload" pl="Ładowanie i rozładowanie"/>
   <translation tag="Load and unload filament at the tool by hand" pl="Ładuj i rozładowuj filament przy narzędziu ręcznie"/>
   <translation tag="Load canceled: nozzle target dropped" pl="Ładowanie anulowane: cel dyszy spadł"/>

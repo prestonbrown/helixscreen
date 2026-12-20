@@ -3011,6 +3011,7 @@
   <translation tag="Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one" es="Cargue una bobina nueva en esta ranura, o active el rellenado automático para cambiar a una equivalente"/>
   <translation tag="Load a new spool into {}, or turn on auto refill with a matching spool, then resume." es="Carga una bobina nueva en {}, o activa el rellenado automático con una bobina compatible, y reanuda."/>
   <translation tag="Load all stopped" es="Carga de todo detenida"/>
+  <translation tag="Load and purge" es="Cargar y purgar"/>
   <translation tag="Load and unload" es="Cargar y descargar"/>
   <translation tag="Load and unload filament at the tool by hand" es="Carga y descarga el filamento a mano en la herramienta"/>
   <translation tag="Load canceled: nozzle target dropped" es="Carga cancelada: el objetivo de la boquilla bajó"/>
