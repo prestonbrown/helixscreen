@@ -143,6 +143,9 @@ class SettingsManager {
     /// False when the save failed.
     [[nodiscard]] bool set_bed_drying_record(const helix::bed_drying::RunRecord& record);
     bool clear_bed_drying_record();
+    /// The Custom choice's last bed temperature and length; defaults when never set.
+    helix::bed_drying::CustomRun get_bed_drying_custom() const;
+    void set_bed_drying_custom(const helix::bed_drying::CustomRun& run);
 
     // MAINTENANCE METERS
 
