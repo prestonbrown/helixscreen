@@ -19,8 +19,11 @@
 #include "spool_source_registry.h"
 #include "spool_tag_controller.h"
 
+#include <array>
+#include <cstddef>
 #include <fstream>
 #include <memory>
+#include <new>
 #include <string>
 #include <vector>
 
@@ -405,6 +408,29 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     printer.push();
     settle(*this);
     CHECK(printer.reads == reads_when_closed);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "Spool panel: one destroyed while open hears of no new registry session",
+                 "[spool_source][panel][lifetime]") {
+    RegistryPrinter printer;
+    // Its storage is overwritten once it is gone, so a call into it cannot end early and pass:
+    // every flag reads true and every pointer is bad.
+    alignas(SpoolmanPanel) static std::array<std::byte, sizeof(SpoolmanPanel)> storage;
+    auto* panel = new (storage.data()) SpoolmanPanel();
+    panel->init_subjects();
+    panel->register_callbacks();
+    REQUIRE(panel->create(test_screen()) != nullptr);
+    panel->on_activate();
+    settle(*this);
+    REQUIRE(printer.reads > 0);
+    panel->~SpoolmanPanel();
+    storage.fill(std::byte{0x01});
+
+    const int reads_when_destroyed = printer.reads;
+    printer.connect();
+    settle(*this);
+    CHECK(printer.reads == reads_when_destroyed);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,

@@ -20,8 +20,8 @@
     <text_input name="probe_config_input"
                 width="100%" keyboard_hint="numeric" bind_text="probe_config_edit_value" max_length="12"/>
 
-    <!-- Warning about firmware restart -->
-    <text_small text="Saves to Klipper config and restarts firmware." style_text_color="#warning"/>
+    <!-- Warning about the Klipper restart -->
+    <text_small text="Saves to Klipper config and restarts Klipper." style_text_color="#warning"/>
 
     <dialog_frame-footer>
       <modal_button_row secondary_text="Cancel"

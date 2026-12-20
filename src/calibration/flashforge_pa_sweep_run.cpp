@@ -219,9 +219,25 @@ class SweepRun final : public pacal::Run, public std::enable_shared_from_this<Sw
                                           req_.tool_index));
             return;
         }
+        // The record goes down before the first command changes anything, so a run that
+        // dies can be undone from it. Without one the recovery falls back to the config.
+        auto self = shared_from_this();
+        api_.database_post_item(
+            kSavedStateNamespace, kSavedStateKey, saved_run_state_to_json({req_.extruder, snap}),
+            [self, snap]() { self->begin_sweep(snap); },
+            [self](const MoonrakerError& err) {
+                // An older record may still be in the database: a run that dies now would be
+                // undone from it.
+                spdlog::warn("[PaSweep] Could not save the printer's state: {}", err.message);
+                self->end_without_sweep("Could not save the printer's state before the run: " +
+                                        err.message);
+            });
+    }
+
+    void begin_sweep(const Snapshot& snap) {
         {
             std::lock_guard<std::mutex> lock(m_);
-            if (disconnected_) {
+            if (disconnected_ || sweep_) {
                 return;
             }
             sweep_.emplace(Config{}, req_.tool_index, req_.extruder, snap);
@@ -230,6 +246,14 @@ class SweepRun final : public pacal::Run, public std::enable_shared_from_this<Sw
             }
         }
         pump();
+    }
+
+    /// The printer is back to its own values: the record has nothing left to undo.
+    void drop_saved_state() {
+        api_.database_delete_item(
+            kSavedStateNamespace, kSavedStateKey, nullptr, [](const MoonrakerError& err) {
+                spdlog::warn("[PaSweep] Could not delete the saved state: {}", err.message);
+            });
     }
 
     /// Send whatever the sweep wants next, unless a step is still in flight.
@@ -421,6 +445,7 @@ class SweepRun final : public pacal::Run, public std::enable_shared_from_this<Sw
             spdlog::error("[PaSweep] Step {} failed: {}", static_cast<int>(current_.phase),
                           message);
             restore_failed = current_.phase == Phase::Restore && in_flight_;
+            restore_failed_ = restore_failed_ || restore_failed;
             in_flight_ = false;
             if (sweep_) {
                 sweep_->fail(message);
@@ -431,7 +456,8 @@ class SweepRun final : public pacal::Run, public std::enable_shared_from_this<Sw
             // be set, or the drivers back with Klipper's position wrong. Either
             // way: drivers on, machine unhomed.
             spdlog::warn("[PaSweep] Restore failed: releasing the latch and unhoming");
-            client_.gcode_script(latch_recovery_gcode(1.f, 1.f));
+            client_.gcode_script(sweep_ ? sweep_->failed_restore_fallback()
+                                        : latch_recovery_gcode(1.f, 1.f));
         }
         pump();
     }
@@ -484,12 +510,14 @@ class SweepRun final : public pacal::Run, public std::enable_shared_from_this<Sw
     void finish() {
         std::optional<float> k;
         std::string error;
+        bool restored = false;
         {
             std::lock_guard<std::mutex> lock(m_);
             if (finished_) {
                 return;
             }
             finished_ = true;
+            restored = !restore_failed_;
             k = sweep_->result();
             if (!k) {
                 error = failure_message(*sweep_);
@@ -497,6 +525,9 @@ class SweepRun final : public pacal::Run, public std::enable_shared_from_this<Sw
         }
         unregister();
         release_hold();
+        if (restored) {
+            drop_saved_state();
+        }
         if (silenced_.load()) {
             spdlog::info("[PaSweep] Stopped; restore sent");
             return;
@@ -564,6 +595,7 @@ class SweepRun final : public pacal::Run, public std::enable_shared_from_this<Sw
     bool finished_ = false;
     bool disconnected_ = false;
     bool stopped_before_snapshot_ = false;
+    bool restore_failed_ = false;
 };
 
 } // namespace
@@ -575,44 +607,50 @@ std::shared_ptr<pacal::Run> start_run(IMoonrakerAPI& api, IMoonrakerClient& clie
     return run;
 }
 
-void check_interrupted_run(std::function<IMoonrakerAPI*()> api_now,
-                           std::function<void()> on_recovered) {
-    const json objects = {
-        {std::string(kPinX), nullptr},
-        {std::string(kPinY), nullptr},
-        {"toolhead", helix::json_util::string_array({"position"})},
-        {"idle_timeout", helix::json_util::string_array({"state"})},
-        {"print_stats", helix::json_util::string_array({"state"})},
-        {"configfile", helix::json_util::string_array({"settings"})},
-    };
+namespace {
+
+/// The two looks and the fix, over the status objects @p objects names.
+void check_interrupted_run_over(const std::function<IMoonrakerAPI*()>& api_now,
+                                const std::function<void()>& on_recovered, const json& objects,
+                                const std::optional<SavedRunState>& saved) {
     IMoonrakerAPI* api = api_now();
     if (!api) {
         return;
     }
     api->get_client().send_jsonrpc(
         "printer.objects.query", json{{"objects", objects}},
-        [api_now, on_recovered, objects](const json& first_response) {
+        [api_now, on_recovered, objects, saved](const json& first_response) {
             const json* first = query_status(first_response);
-            if (!first ||
-                latch_recovery_gcode(pin_value(first, kPinX), pin_value(first, kPinY)).empty()) {
+            if (!first) {
+                return;
+            }
+            if (latch_recovery_gcode(pin_value(first, kPinX), pin_value(first, kPinY)).empty()) {
+                // The latch is clear, so no run owns this record: it is an old run's.
+                if (saved) {
+                    spdlog::info("[PaSweep] Latch clear at connect; dropping an old run record");
+                    if (IMoonrakerAPI* now = api_now()) {
+                        now->database_delete_item(kSavedStateNamespace, kSavedStateKey);
+                    }
+                }
                 return;
             }
             spdlog::warn(
                 "[PaSweep] X/Y latch set at connect; checking whether a run still owns it");
             const json first_copy = *first;
             helix::ui::queue_update("PaSweep::stale_check", [api_now, on_recovered, objects,
-                                                             first_copy]() {
-                helix::run_after_ms(kStaleCheckMs, [api_now, on_recovered, objects, first_copy]() {
+                                                             first_copy, saved]() {
+                helix::run_after_ms(kStaleCheckMs, [api_now, on_recovered, objects, first_copy,
+                                                    saved]() {
                     IMoonrakerAPI* api = api_now();
                     if (!api) {
                         return;
                     }
                     api->get_client().send_jsonrpc(
                         "printer.objects.query", json{{"objects", objects}},
-                        [api_now, on_recovered, first_copy](const json& second_response) {
+                        [api_now, on_recovered, first_copy, saved](const json& second_response) {
                             const json* second = query_status(second_response);
                             const std::string fix =
-                                second ? stale_latch_recovery_gcode(first_copy, *second)
+                                second ? stale_latch_recovery_gcode(first_copy, *second, saved)
                                        : std::string();
                             if (fix.empty()) {
                                 spdlog::info("[PaSweep] The latch is in use; leaving it");
@@ -625,7 +663,11 @@ void check_interrupted_run(std::function<IMoonrakerAPI*()> api_now,
                             spdlog::warn("[PaSweep] Undoing an interrupted run: {}", fix);
                             api->execute_gcode(
                                 fix,
-                                [on_recovered]() {
+                                [api_now, on_recovered]() {
+                                    if (IMoonrakerAPI* now = api_now()) {
+                                        now->database_delete_item(kSavedStateNamespace,
+                                                                  kSavedStateKey);
+                                    }
                                     helix::ui::queue_update("PaSweep::recovered", on_recovered);
                                 },
                                 [](const MoonrakerError& err) {
@@ -636,11 +678,56 @@ void check_interrupted_run(std::function<IMoonrakerAPI*()> api_now,
                                 0, /*silent=*/true, /*on_queued=*/nullptr,
                                 /*caller_surfaces_errors=*/false);
                         },
-                        [](const MoonrakerError&) {}, 0, true);
+                        [](const MoonrakerError& err) {
+                            spdlog::warn("[PaSweep] Could not take the second look: {}",
+                                         err.message);
+                        },
+                        0, true);
                 });
             });
         },
-        [](const MoonrakerError&) {}, 0, true);
+        [](const MoonrakerError& err) {
+            spdlog::warn("[PaSweep] Could not check for an interrupted run: {}", err.message);
+        },
+        0, true);
+}
+
+} // namespace
+
+void check_interrupted_run(std::function<IMoonrakerAPI*()> api_now,
+                           std::function<void()> on_recovered) {
+    IMoonrakerAPI* api = api_now();
+    if (!api) {
+        return;
+    }
+    json objects = {
+        {std::string(kPinX), nullptr},
+        {std::string(kPinY), nullptr},
+        {"idle_timeout", helix::json_util::string_array({"state"})},
+        {"print_stats", helix::json_util::string_array({"state"})},
+        {"toolhead", helix::json_util::string_array(
+                         {"position", "extruder", "max_accel", "square_corner_velocity"})},
+    };
+    // The record of what the run changed; a lookup that fails or finds nothing leaves
+    // the recovery to the config, which the second look reads.
+    auto go = [api_now, on_recovered, objects](std::optional<SavedRunState> saved) mutable {
+        if (!saved) {
+            objects["configfile"] = helix::json_util::string_array({"settings"});
+        } else {
+            objects[saved->extruder] = helix::json_util::string_array({"pressure_advance"});
+        }
+        helix::ui::queue_update(
+            "PaSweep::stale_objects", [api_now, on_recovered, objects, saved]() {
+                check_interrupted_run_over(api_now, on_recovered, objects, saved);
+            });
+    };
+    api->database_get_item(
+        kSavedStateNamespace, kSavedStateKey,
+        [go](const json& value) mutable { go(saved_run_state_from_json(value)); },
+        [go](const MoonrakerError& err) mutable {
+            spdlog::info("[PaSweep] No saved run state ({}); the config will do", err.message);
+            go(std::nullopt);
+        });
 }
 
 } // namespace helix::flashforge::pa_sweep

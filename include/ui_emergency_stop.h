@@ -451,7 +451,6 @@ class EmergencyStopOverlay {
     /// While a restart is in flight, toast that one is and return true, so the
     /// caller sends nothing. Main thread only.
     bool refuse_restart_in_flight();
-    void restart_klipper();
     /// True, after toasting why, when a Moonraker restart cannot be sent now:
     /// no connection to carry it, a job holding the machine, or a Klipper
     /// restart still in flight. Main thread only.
@@ -459,6 +458,12 @@ class EmergencyStopOverlay {
     void restart_moonraker();
 
   public:
+    /// Restart Klipper (printer.restart): the host reloads its config and the MCUs
+    /// keep running. Escalates to the recovery chain when Klippy's host is not
+    /// connected. Guarded against a restart already in flight; a caller offers it
+    /// behind its own confirmation.
+    void restart_klipper();
+
     /// Restart Klipper firmware: the platform-correct sequence (a plain
     /// printer.firmware_restart where that is right), guarded against a
     /// restart already in flight, with the recovery dialogs suppressed for

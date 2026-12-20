@@ -519,6 +519,7 @@ translations:
   Anonymous data to help improve HelixScreen: Анонимные данные для улучшения HelixScreen
   Anonymous usage statistics: Анонимная статистика использования
   Another client has been running a command for {} — try again when it finishes: 'Другой клиент выполняет команду уже {} — повторите попытку, когда она завершится'
+  Another config change is still being applied.: "Другое изменение конфигурации ещё применяется."
   Another extruder found. Is it a tool?: 'Найден ещё один экструдер. Это инструмент?'
   Another filament is already in the toolhead, so the Box will not feed {}.: В печатающей головке уже есть другой филамент, поэтому Бокс не будет подавать {}.
   Another filament operation is heating the nozzle.: "Другая операция с филаментом нагревает сопло."
@@ -928,6 +929,7 @@ translations:
   Calibration may still be running — response timed out: 'Калибровка может ещё выполняться — время ожидания истекло'
   Calibration move may still be running — printer connection was interrupted: 'Движение калибровки может ещё выполняться — соединение с принтером прервано'
   Calibration request not valid: 'Недопустимый запрос калибровки'
+  Calibration results are waiting to be saved; saving this restarts Klipper.: "Результаты калибровки ожидают сохранения; сохранение перезапустит Klipper."
   Calibration runs at {}, about {} min: Калибровка при {}, около {} мин
   Calibration saved: Калибровка сохранена
   Calibration saved but cannot apply on SDL display: Калибровка сохранена, но не может быть применена на SDL дисплее
@@ -940,6 +942,7 @@ translations:
   Camera: Камера
   Camera checks the bed is empty before each print: 'Камера проверяет, что стол пуст, перед каждой печатью'
   Can't restart Klipper while a print is running.: Нельзя перезапустить Klipper во время печати.
+  Can't change this while a print is running.: "Нельзя изменить во время печати."
   Can't connect — try forgetting and re-pairing the printer: Не удаётся подключиться — забудьте принтер и выполните сопряжение заново
   Can't move filament while the print is paused: Невозможно перемещать филамент, пока печать на паузе
   Can't read filament RFID tag: Не удаётся прочитать RFID-метку филамента
@@ -1473,10 +1476,12 @@ translations:
   Use {}: "Использовать {}"
   Used when a material has no entry: "Используется, если у материала нет записи"
   "User Guide": "Руководство пользователя"
+  'Your config could not be put back: {}': "Не удалось восстановить вашу конфигурацию: {}"
   "Your filament system": "Ваша система филамента"
   '{} could not be checked from Home - review it and tap Print': 'Не удалось проверить {} с главного экрана – проверьте файл и нажмите «Печать»'
   Could not apply the new IPv4 settings.: 'Не удалось применить новые настройки IPv4.'
   Could not change printer.cfg: Не удалось изменить printer.cfg
+  Could not check for unsaved calibration results. Try again.: "Не удалось проверить несохранённые результаты калибровки. Повторите попытку."
   ? "Could not check webcam status.\nCheck printer connection."
   : "Не удалось проверить статус веб-камеры.\nПроверьте подключение принтера."
   Could not confirm cancel: Не удалось подтвердить отмену
@@ -2084,6 +2089,7 @@ translations:
   Failed to restart Klipper: 'Не удалось перезапустить Klipper'
   Failed to restart Moonraker.: Не удалось перезапустить Moonraker.
   'Failed to restart: {}': 'Не удалось перезапустить: {}'
+  Failed to restore {}; its backup is kept in {}: "Не удалось восстановить {}; резервная копия сохранена в {}"
   'Failed to resume: {}': 'Не удалось возобновить: {}'
   'Failed to rewrite G-code for Filament Mapping: {}': 'Не удалось переписать G-code для сопоставления филамента: {}'
   Failed to save LED configuration: Не удалось сохранить настройки LED
@@ -2956,14 +2962,17 @@ translations:
   Klipper has no [virtual_sdcard] section.: "В Klipper нет раздела [virtual_sdcard]."
   'Klipper has not loaded the timelapse macros, so no frames are captured. Add this line to printer.cfg and restart Klipper:': 'Klipper не загрузил макросы таймлапса, поэтому кадры не снимаются. Добавьте эту строку в printer.cfg и перезапустите Klipper:'
   Klipper is halted — restart firmware to continue: Klipper остановлен — перезапустите прошивку, чтобы продолжить
+  Klipper is not ready.: "Klipper не готов."
   Klipper is restarting. Timelapse frames are captured from the next print.: 'Klipper перезапускается. Кадры таймлапса будут сниматься со следующей печати.'
   Klipper may restart: Klipper может перезапуститься
   ? Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper's message below lists the boards.
   : Klipper на хосте обновлён, а прошивка на одной или нескольких платах управления старше. Платы перечислены в сообщении Klipper ниже.
   Klipper or Moonraker may restart while it updates.: 'Во время обновления Klipper или Moonraker могут перезапуститься.'
   Klipper ready: Klipper готов
+  'Klipper reported an error: {}': "Klipper сообщил об ошибке: {}"
   Klipper reserves 'default' for new calibrations. Choose another name.: "Klipper резервирует 'default' для новых калибровок. Выберите другое имя."
   Klipper restarting - macros activating: 'Перезапуск Klipper - активация макросов'
+  Klipper restarting...: "Klipper перезапускается..."
   Klipper restarts before calibrating.: 'Klipper перезапустится перед калибровкой.'
   Klipper restarts, about 20 s: Klipper перезапускается, около 20 с
   Klipper shut down: Klipper остановлен
@@ -2972,6 +2981,7 @@ translations:
   : "Klipper перестал сообщать о ходе. На небольших принтерах его анализу может не хватить памяти, и Klipper зависнет так, что перезапуск прошивки до него не дойдёт. Выключите и снова включите принтер (или перезапустите Klipper по SSH), затем повторите попытку."
   Klipper stopped reporting progress. Its analysis can run out of memory on small printers; restart Klipper, then try again.: "Klipper перестал сообщать о ходе. На небольших принтерах его анализу может не хватить памяти; перезапустите Klipper и повторите попытку."
   Klipper stopped while the printer was finishing a step, so the remaining steps did not run.: ''
+  Klipper was not ready {}s after the restart: "Klipper не был готов через {} с после перезапуска"
   Klipper will restart to apply changes.: Klipper перезапустится для применения изменений.
   Klipper will restart to apply new settings.: Klipper перезапустится для применения новых настроек.
   'Klipper: ': 'Klipper: '
@@ -4653,6 +4663,7 @@ translations:
   Restart Firmware?: Перезапустить прошивку?
   Restart HelixScreen: Перезапустить HelixScreen
   Restart Klipper: Перезапустить Klipper
+  Restart Klipper to save?: "Перезапустить Klipper для сохранения?"
   Restart Klipper without rebooting: Перезапуск Klipper без перезагрузки
   Restart Klipper?: 'Перезапустить Klipper?'
   Restart Moonraker: Перезапустить Moonraker
@@ -4856,6 +4867,7 @@ translations:
   Save Z-Offset?: Сохранить Z-Offset?
   Save a support bundle: Сохранить пакет для поддержки
   Save all: 'Сохранить все'
+  Save and Restart: "Сохранить и перезапустить"
   Save and restart Klipper: Сохранить и перезапустить Klipper
   Save as {} mesh?: "Сохранить как сетку {}?"
   Save calibration: Сохранить калибровку
@@ -4897,9 +4909,11 @@ translations:
   Saved values, and whether to ask before running: 'Сохранённые значения и запрос перед запуском'
   Saved, but Spoolman is offline, so price, location, lot and notes weren't.: 'Сохранено, но Spoolman не в сети, поэтому цена, расположение, партия и заметки не сохранены.'
   Saved, but {} could not be cleared and still shows this spool.: 'Сохранено, но {} не удалось очистить, и там всё ещё показана эта катушка.'
+  Saved. It takes effect at the next Klipper restart.: "Сохранено. Вступит в силу после следующего перезапуска Klipper."
   Saved. The Calibration screen shows the new results.: 'Сохранено. На экране калибровки показаны новые результаты.'
   Saves a camera photo after layer 2 and when each print ends, shown in print history.: 'Сохраняет снимок камеры после 2-го слоя и в конце каждой печати; он показывается в истории печати.'
   Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear.: Сохраняет позицию печати примерно раз в секунду, чтобы печать можно было продолжить после отключения питания. На SD-карте это увеличивает износ.
+  Saves to Klipper config and restarts Klipper.: "Сохраняет в конфигурации Klipper и перезапускает Klipper."
   Saves to Klipper config and restarts firmware.: Сохраняет в конфигурацию Klipper и перезапускает прошивку.
   'Saves to Spoolman spool #{}': 'Сохраняется в катушку Spoolman #{}'
   Saves when the filament operation finishes.: 'Сохранится после завершения операции с филаментом.'
@@ -5198,7 +5212,6 @@ translations:
   Sliced for a standard nozzle on T{}; the printer has High Flow.: 'Нарезано для стандартного сопла на T{}; в принтере сопло High Flow.'
   Sliced for a High Flow nozzle; the printer has a standard one.: 'Нарезано для сопла High Flow; в принтере стандартное сопло.'
   Sliced for a standard nozzle; the printer has High Flow.: 'Нарезано для стандартного сопла; в принтере сопло High Flow.'
-  Klipper restarting...: 'Перезапуск Klipper...'
   The print changed while you were deciding, so nothing was canceled.: 'Печать изменилась, пока вы решали, поэтому ничего не отменено.'
   Klipper isn't ready, so the nozzle size can't be changed: 'Klipper не готов, поэтому размер сопла нельзя изменить'
   Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.: 'Нарезано для сопла {:g} мм на T{}; у принтера {:g} мм.'
@@ -5227,6 +5240,7 @@ translations:
   Soft filament is never unloaded: "Мягкий филамент никогда не выгружается"
   Software Updates: Обновления ПО
   Solid: 'Заливка'
+  Some backup files could not be restored.: "Не удалось восстановить некоторые файлы резервной копии."
   Some filaments don't match the slicer's intent.: Некоторые филаменты не соответствуют замыслу слайсера.
   'Some mapped slots are short on filament:': 'В некоторых сопоставленных слотах мало филамента:'
   Some settings will take effect after restart.: Некоторые настройки вступят в силу после перезапуска.
@@ -5682,6 +5696,7 @@ translations:
   The buffer saw no movement for 16 seconds. Check for a blockage between the CFS and the extruder, or a stuck buffer: Буфер не фиксировал движение 16 секунд. Проверьте засор между CFS и экструдером или заклинивший буфер
   The build plate should be on the bed but reads as removed.: 'Печатная пластина должна быть на столе, но числится снятой.'
   The calibration was asked for with invalid settings.: 'Калибровка запрошена с недопустимыми настройками.'
+  The calibration's results are still waiting to be saved. Saving your pick now restarts Klipper and drops them.: "Результаты калибровки ещё ждут сохранения. Если сохранить ваш выбор сейчас, Klipper перезапустится, а они будут отброшены."
   The camera did not confirm that timelapse recording started.: 'Камера не подтвердила начало записи таймлапса.'
   The camera saw filament stuck to the nozzle.: 'Камера заметила филамент, налипший на сопло.'
   The camera saw material where it should not be.: 'Камера заметила материал там, где его быть не должно.'
@@ -5695,9 +5710,15 @@ translations:
   'The chamber temperature reading is out of range: its sensor is loose or damaged.': 'Показание температуры камеры вне диапазона: датчик отошёл или повреждён.'
   The chamber wait already ended; nothing was stopped.: 'Ожидание камеры уже закончилось; ничего не остановлено.'
   The chamber's circulation fan is on but reads no speed.: 'Вентилятор циркуляции камеры включён, но скорость не определяется.'
+  "The change could not be checked: the printer's settings could not be read": "Не удалось проверить изменение: настройки принтера не прочитаны"
   ? The change takes effect after Klipper restarts. This will restart Klipper firmware. Any active operations will be interrupted.
   : Изменение вступает в силу после перезапуска Klipper. Прошивка Klipper будет перезапущена. Активные операции будут прерваны.
+  The change takes effect after Klipper restarts. This will restart Klipper. Any active operations will be interrupted.: "Изменение вступает в силу после перезапуска Klipper. Klipper будет перезапущен. Активные операции будут прерваны."
   'The change was not applied: the current settings could not be saved for a revert.': 'Изменение не применено: не удалось сохранить текущие настройки для отката.'
+  'The change was not applied: the printer still uses the old value': "Изменение не применено: принтер по-прежнему использует старое значение"
+  The change was not saved, and {} could not be put back. Its backup is kept in {}.: "Изменение не сохранено, а {} не удалось восстановить. Резервная копия хранится в {}."
+  The change was not saved. Your config was not changed.: "Изменение не сохранено. Ваша конфигурация не изменена."
+  The change was not saved. Your config was put back.: "Изменение не сохранено. Ваша конфигурация восстановлена."
   ? 'The coach listens for a message the printer sends as each strip starts, and this printer''s configuration does not load the module that sends it. Add this line to printer.cfg, restart Klipper, and try again: [respond]'
   : 'Помощник ждёт сообщение, которое принтер отправляет в начале каждой полоски, а конфигурация этого принтера не загружает модуль, который его отправляет. Добавьте эту строку в printer.cfg, перезапустите Klipper и попробуйте снова: [respond]'
   The colors this head was printed in: 'Цвета, в которых напечатана эта печатающая головка'
@@ -5913,6 +5934,7 @@ translations:
   The printer can measure pressure advance on its own. Run it on the PA calibration screen.: 'Принтер может сам измерить pressure advance. Запускается на экране «Калибровка PA».'
   The printer can pause at a chosen layer, for a filament swap or an insert. Set the layer from the print preview.: 'Принтер может встать на паузу на выбранном слое, для смены филамента или вставки детали. Слой задается в предпросмотре печати.'
   The printer changed while you were deciding. Try again.: "Состояние принтера изменилось, пока вы решали. Повторите попытку."
+  The printer changed.: "Принтер изменился."
   The printer config has no section for this toolhead: "В конфигурации принтера нет секции для этой головки"
   The printer could not connect to one of its boards at startup.: 'При запуске принтер не смог подключиться к одной из своих плат.'
   'The printer could not get the head ready: homing, picking up the head or heating the nozzle failed.': 'Принтер не смог подготовить головку: не удалась парковка, захват головки или нагрев сопла.'
@@ -5921,6 +5943,7 @@ translations:
   The printer did not change its bed check: 'Принтер не изменил проверку стола'
   'The printer did not change its bed check: {}': 'Принтер не изменил проверку стола: {}'
   The printer did not confirm the calibration.: "Принтер не подтвердил калибровку."
+  The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again.: "Принтер не подтвердил изменение, поэтому оно могло сохраниться. Проверьте настройку перед повторным сохранением."
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': 'Принтер не подтвердил начало печати ({}). Печать ещё может начаться: проверьте принтер, прежде чем запускать её снова.'
   The printer did not finish the calibration.: "Принтер не завершил калибровку."
   The printer did not report its toolhead limits.: 'Принтер не сообщил пределы печатающей головки.'
@@ -6008,6 +6031,7 @@ translations:
   The printer swaps between several toolheads. Manage the tools on the filament system screen.: 'Принтер переключается между несколькими печатающими головками. Инструментами можно управлять на экране системы филамента.'
   The printer was stopped: 'Принтер был остановлен'
   The printer's computer fell behind: Компьютер принтера не успевает
+  The printer's config could not be read, so nothing was changed.: "Не удалось прочитать конфигурацию принтера, поэтому ничего не изменено."
   The printer's firmware chooses where to switch on runout: Прошивка принтера сама выбирает, на что переключиться при обрыве
   ? The remaining steps will not run. The printer finishes the command it is running first, and its heaters stay on until then.
   : "Остальные шаги не будут выполнены. Сначала принтер завершит текущую команду, нагреватели до тех пор останутся включены."
@@ -7440,6 +7464,11 @@ translations:
   '{} → {}: no filament loaded.': '{} → {}: филамент не загружен.'
   "{}'s nozzle is still heating": 'Сопло {} всё ещё нагревается'
   '{}, {}': '{}, {}'
+  '{}. Your config could not be put back: {}': "{}. Не удалось восстановить вашу конфигурацию: {}"
+  '{}. Your config was put back, but Klipper did not come back ready. Restart it from the printer.': "{}. Ваша конфигурация восстановлена, но Klipper не вернулся в готовность. Перезапустите его на принтере."
+  '{}. Your config was put back, but Klipper was not restarted: {}': "{}. Ваша конфигурация восстановлена, но Klipper не был перезапущен: {}"
+  '{}. Your config was put back, but the restart did not go through. Restart Klipper from the printer.': "{}. Ваша конфигурация восстановлена, но перезапуск не удался. Перезапустите Klipper на принтере."
+  '{}. Your config was put back.': "{}. Ваша конфигурация восстановлена."
   '{}/{} · needs you': "{}/{} · нужны вы"
   '{}: the second change was not saved': '{}: второе изменение не сохранено'
   "{}: the tag names Spoolman spool #{}, which doesn't exist": '{}: метка указывает катушку Spoolman #{}, которой не существует'

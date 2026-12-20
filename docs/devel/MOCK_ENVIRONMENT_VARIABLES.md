@@ -333,6 +333,34 @@ Serve a JSON file as the result of `server.helix.3mf_conversions`, the printer-s
 | **Default** | unset (no converter) |
 | **File** | `src/mock/moonraker_client_mock_files.cpp` |
 
+### `HELIX_MOCK_CONFIG_DIR`
+
+Serve the mock printer's Klipper config root from a local directory, and write every config save back into it, so a `--test` run's Save edits files you can read afterwards.
+
+A Klipper restart re-reads `[extruder]` from the file last written, so `nozzle_diameter` follows the config. Config backups and restores copy files inside the directory; the backups stay there as `.helix_backups/`.
+
+| Property | Value |
+|----------|-------|
+| **Values** | path to a directory (each file under it is served as `config/<relative path>`) |
+| **Default** | unset (the config root is empty unless a mock printer injects files) |
+| **File** | `src/mock/moonraker_api_mock.cpp` (`MoonrakerAPIMock`, `MoonrakerFileTransferAPIMock::upload_file`) |
+
+Put a `printer.cfg` (with its includes) in the directory, and the config editor reads, backs up and rewrites it as it would on a printer.
+
+```bash
+HELIX_MOCK_CONFIG_DIR=/tmp/mock-config ./build/bin/helix-screen --test -vv
+```
+
+### `HELIX_MOCK_RESTART_KEEPS_OLD_VALUES`
+
+A mock Klipper restart ignores the config files written since the last one and reports the values it had, so a restart-checked save (nozzle size, probe) fails its check and the edit is undone.
+
+| Property | Value |
+|----------|-------|
+| **Values** | `1` on |
+| **Default** | unset |
+| **File** | `src/mock/moonraker_client_mock_discovery.cpp` (`apply_written_config`) |
+
 ### `HELIX_MOCK_PLUGINS_DIR`
 
 Serve the `config/helixscreen/plugins/` folder of the mock printer from a local directory, so a `--test` run lists and downloads plugins exactly like a printer would.

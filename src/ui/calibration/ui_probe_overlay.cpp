@@ -25,6 +25,7 @@
 #include "probe_preparation.h"
 #include "probe_sensor_manager.h"
 #include "probe_sensor_types.h"
+#include "setting_rules.h"
 #include "toolhead_homing.h"
 #include "ui/ui_widget_helpers.h"
 
@@ -996,29 +997,25 @@ void ProbeOverlay::handle_config_save() {
         return;
     }
 
-    // Use the safe edit flow: backup -> edit -> firmware restart -> monitor -> revert on failure
-    // Both editor calls answer on a background thread.
-    config_editor_.load_config_files(
+    // The settings layer: backup -> edit -> RESTART -> monitor -> revert on failure. The
+    // answer arrives on the main thread, and not at all once the overlay is gone.
+    const bool started = applier_.apply(
         *api_,
-        lifetime_.bg_cb("ProbeOverlay::config_loaded",
-                        [this, section, field, new_value](
-                            std::map<std::string, helix::system::SectionLocation> /*section_map*/) {
-                            auto token = lifetime_.token();
-                            config_editor_.safe_edit_value(
-                                *api_, section, field, new_value,
-                                [this, token]() {
-                                    spdlog::info("[Probe] Config edit saved successfully");
-                                    token.defer([this]() {
-                                        // Reload config values to reflect the change
-                                        load_config_values();
-                                    });
-                                },
-                                // The safe-edit flow has already reverted the file.
-                                [field](const std::string& err) {
-                                    notify_config_edit_failed(field, err);
-                                });
-                        }),
-        [field](const std::string& err) { notify_config_edit_failed(field, err); });
+        helix::settings_apply::rules::restart_only(
+            section, {{helix::system::ConfigEdit::Type::SET_VALUE, field, new_value}}),
+        [this, field](const helix::settings_apply::Result& result) {
+            if (result.outcome != helix::settings_apply::Outcome::Applied) {
+                // The edit flow has already reverted the file.
+                notify_config_edit_failed(field, result.error);
+                return;
+            }
+            spdlog::info("[Probe] Config edit saved successfully");
+            // Reload config values to reflect the change
+            load_config_values();
+        });
+    if (!started) {
+        notify_config_edit_failed(field, lv_tr("Another config change is still being applied."));
+    }
 }
 
 void ProbeOverlay::handle_config_cancel() {

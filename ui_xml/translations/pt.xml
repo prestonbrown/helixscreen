@@ -487,6 +487,7 @@
   <translation tag="Anonymous data to help improve HelixScreen" pt="Dados anônimos para melhorar o HelixScreen"/>
   <translation tag="Anonymous usage statistics" pt="Estatísticas de uso anônimas"/>
   <translation tag="Another client has been running a command for {} — try again when it finishes" pt="Outro cliente está executando um comando há {} — tente novamente quando terminar"/>
+  <translation tag="Another config change is still being applied." pt="Outra alteração de configuração ainda está sendo aplicada."/>
   <translation tag="Another extruder found. Is it a tool?" pt="Outro extrusor encontrado. É uma ferramenta?"/>
   <translation tag="Another filament is already in the toolhead, so the Box will not feed {}." pt="Já há outro filamento no cabeçote, então a Caixa não vai alimentar {}."/>
   <translation tag="Another filament operation is heating the nozzle." pt="Outra operação de filamento está aquecendo o bico."/>
@@ -891,6 +892,7 @@
   <translation tag="Calibration may still be running — response timed out" pt="A calibração pode ainda estar em execução — tempo esgotado"/>
   <translation tag="Calibration move may still be running — printer connection was interrupted" pt="O movimento de calibração pode ainda estar em execução — a conexão com a impressora foi interrompida"/>
   <translation tag="Calibration request not valid" pt="Pedido de calibração inválido"/>
+  <translation tag="Calibration results are waiting to be saved; saving this restarts Klipper." pt="Os resultados da calibração aguardam para ser guardados; guardar reinicia o Klipper."/>
   <translation tag="Calibration runs at {}, about {} min" pt="A calibração corre a {}, cerca de {} min"/>
   <translation tag="Calibration saved" pt="Calibração salva"/>
   <translation tag="Calibration saved but cannot apply on SDL display" pt="Calibração salva mas não pode ser aplicada no display SDL"/>
@@ -902,6 +904,7 @@
   <translation tag="Cam" pt="Cam"/>
   <translation tag="Camera" pt="Câmera"/>
   <translation tag="Camera checks the bed is empty before each print" pt="A câmera verifica se a mesa está vazia antes de cada impressão"/>
+  <translation tag="Can&apos;t change this while a print is running." pt="Não é possível alterar durante uma impressão."/>
   <translation tag="Can&apos;t connect — try forgetting and re-pairing the printer" pt="Não foi possível conectar — tente esquecer e parear a impressora novamente"/>
   <translation tag="Can&apos;t move filament while the print is paused" pt="Não é possível mover o filamento com a impressão pausada"/>
   <translation tag="Can&apos;t reach this printer. Save anyway?" pt="Não foi possível alcançar esta impressora. Salvar mesmo assim?"/>
@@ -1378,6 +1381,7 @@
   <translation tag="Could not answer the connection request" pt="Não foi possível responder à solicitação de conexão"/>
   <translation tag="Could not apply the new IPv4 settings." pt="Não foi possível aplicar as novas configurações IPv4."/>
   <translation tag="Could not change printer.cfg" pt="Não foi possível alterar printer.cfg"/>
+  <translation tag="Could not check for unsaved calibration results. Try again." pt="Não foi possível verificar resultados de calibração não salvos. Tente novamente."/>
   <translation tag="Could not check webcam status.&#10;Check printer connection." pt="Não foi possível verificar status da webcam.&#10;Verifique a conexão da impressora."/>
   <translation tag="Could not check {} - it stays in the queue" pt="Não foi possível verificar {} – permanece na fila"/>
   <translation tag="Could not confirm cancel" pt="Não foi possível confirmar o cancelamento"/>
@@ -1977,6 +1981,7 @@
   <translation tag="Failed to restart Klipper" pt="Falha ao reiniciar o Klipper"/>
   <translation tag="Failed to restart Moonraker." pt="Falha ao reiniciar Moonraker."/>
   <translation tag="Failed to restart: {}" pt="Falha ao reiniciar: {}"/>
+  <translation tag="Failed to restore {}; its backup is kept in {}" pt="Não foi possível restaurar {}; o backup foi mantido em {}"/>
   <translation tag="Failed to resume: {}" pt="Falha ao retomar: {}"/>
   <translation tag="Failed to rewrite G-code for Filament Mapping: {}" pt="Falha ao reescrever G-code para o mapeamento de filamento: {}"/>
   <translation tag="Failed to save LED configuration" pt="Falha ao salvar configuração de LED"/>
@@ -2828,15 +2833,17 @@
   <translation tag="Klipper has not come up. It may not be running on the printer." pt="O Klipper não iniciou. Ele pode não estar em execução na impressora."/>
   <translation tag="Klipper has not loaded the timelapse macros, so no frames are captured. Add this line to printer.cfg and restart Klipper:" pt="O Klipper não carregou as macros de timelapse, então nenhum quadro é capturado. Adicione esta linha ao printer.cfg e reinicie o Klipper:"/>
   <translation tag="Klipper is halted — restart firmware to continue" pt="O Klipper está parado — reinicie o firmware para continuar"/>
+  <translation tag="Klipper is not ready." pt="O Klipper não está pronto."/>
   <translation tag="Klipper is restarting. Timelapse frames are captured from the next print." pt="O Klipper está reiniciando. Os quadros do timelapse são capturados a partir da próxima impressão."/>
   <translation tag="Klipper isn&apos;t ready, so the nozzle size can&apos;t be changed" pt="O Klipper não está pronto, então o tamanho do bico não pode ser alterado"/>
   <translation tag="Klipper may restart" pt="O Klipper pode reiniciar"/>
   <translation tag="Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper&apos;s message below lists the boards." pt="O Klipper no host foi atualizado, e o firmware de uma ou mais placas controladoras é mais antigo. A mensagem do Klipper abaixo lista as placas."/>
   <translation tag="Klipper or Moonraker may restart while it updates." pt="O Klipper ou o Moonraker podem reiniciar durante a atualização."/>
   <translation tag="Klipper ready" pt="Klipper pronto"/>
+  <translation tag="Klipper reported an error: {}" pt="O Klipper reportou um erro: {}"/>
   <translation tag="Klipper reserves &apos;default&apos; for new calibrations. Choose another name." pt="O Klipper reserva &apos;default&apos; para novas calibrações. Escolha outro nome."/>
   <translation tag="Klipper restarting - macros activating" pt="Reiniciando o Klipper - ativando macros"/>
-  <translation tag="Klipper restarting..." pt="Reiniciando o Klipper..."/>
+  <translation tag="Klipper restarting..." pt="Klipper reiniciando..."/>
   <translation tag="Klipper restarts before calibrating." pt="O Klipper reinicia antes de calibrar."/>
   <translation tag="Klipper restarts, about 20 s" pt="O Klipper reinicia, cerca de 20 s"/>
   <translation tag="Klipper shut down" pt="Klipper desligou"/>
@@ -2844,6 +2851,7 @@
   <translation tag="Klipper stopped reporting progress. Its analysis can run out of memory on small printers and leave Klipper stuck, where a firmware restart cannot reach it. Power-cycle the printer (or restart Klipper over SSH), then try again." pt="O Klipper parou de informar o progresso. A análise pode ficar sem memória em impressoras pequenas e deixar o Klipper travado, onde um reinício de firmware não o alcança. Desligue e ligue a impressora (ou reinicie o Klipper via SSH) e tente novamente."/>
   <translation tag="Klipper stopped reporting progress. Its analysis can run out of memory on small printers; restart Klipper, then try again." pt="O Klipper parou de informar o progresso. A análise pode ficar sem memória em impressoras pequenas; reinicie o Klipper e tente novamente."/>
   <translation tag="Klipper stopped while the printer was finishing a step, so the remaining steps did not run."/>
+  <translation tag="Klipper was not ready {}s after the restart" pt="O Klipper não estava pronto {} s após o reinício"/>
   <translation tag="Klipper will restart to apply changes." pt="O Klipper será reiniciado para aplicar as alterações."/>
   <translation tag="Klipper will restart to apply new settings." pt="Klipper será reiniciado para aplicar as novas configurações."/>
   <translation tag="Klipper: " pt="Klipper: "/>
@@ -4506,6 +4514,7 @@
   <translation tag="Restart Firmware?" pt="Reiniciar firmware?"/>
   <translation tag="Restart HelixScreen" pt="Reiniciar HelixScreen"/>
   <translation tag="Restart Klipper" pt="Reiniciar Klipper"/>
+  <translation tag="Restart Klipper to save?" pt="Reiniciar o Klipper para salvar?"/>
   <translation tag="Restart Klipper without rebooting" pt="Reiniciar o Klipper sem reiniciar o host"/>
   <translation tag="Restart Klipper?" pt="Reiniciar o Klipper?"/>
   <translation tag="Restart Moonraker" pt="Reiniciar Moonraker"/>
@@ -4704,6 +4713,7 @@
   <translation tag="Save Z-Offset?" pt="Salvar Z-Offset?"/>
   <translation tag="Save a support bundle" pt="Guardar um pacote de suporte"/>
   <translation tag="Save all" pt="Salvar tudo"/>
+  <translation tag="Save and Restart" pt="Salvar e reiniciar"/>
   <translation tag="Save and restart Klipper" pt="Salvar e reiniciar o Klipper"/>
   <translation tag="Save as {} mesh?" pt="Salvar como malha de {}?"/>
   <translation tag="Save calibration" pt="Salvar calibração"/>
@@ -4746,9 +4756,11 @@
   <translation tag="Saved {} mm, {} mm after Save" pt="Salvo {} mm, {} mm após salvar"/>
   <translation tag="Saved, but Spoolman is offline, so price, location, lot and notes weren&apos;t." pt="Salvo, mas o Spoolman está offline, então o preço, a localização, o lote e as notas não foram salvos."/>
   <translation tag="Saved, but {} could not be cleared and still shows this spool." pt="Salvo, mas não foi possível limpar {}, que ainda mostra este carretel."/>
+  <translation tag="Saved. It takes effect at the next Klipper restart." pt="Salvo. Tem efeito na próxima reinicialização do Klipper."/>
   <translation tag="Saved. The Calibration screen shows the new results." pt="Salvo. A tela de calibração mostra os novos resultados."/>
   <translation tag="Saves a camera photo after layer 2 and when each print ends, shown in print history." pt="Salva uma foto da câmera após a camada 2 e ao fim de cada impressão, exibida no histórico de impressão."/>
   <translation tag="Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear." pt="Salva a posição da impressão cerca de uma vez por segundo para que a impressão possa ser retomada após uma queda de energia. Em um cartão SD isso aumenta o desgaste."/>
+  <translation tag="Saves to Klipper config and restarts Klipper." pt="Salva na configuração do Klipper e reinicia o Klipper."/>
   <translation tag="Saves to Klipper config and restarts firmware." pt="Salva na configuração do Klipper e reinicia o firmware."/>
   <translation tag="Saves to Spoolman spool #{}" pt="Salva no carretel #{} do Spoolman"/>
   <translation tag="Saves when the filament operation finishes." pt="Salva quando a operação de filamento terminar."/>
@@ -5066,6 +5078,7 @@
   <translation tag="Soft filament is never unloaded" pt="Filamento flexível nunca é descarregado"/>
   <translation tag="Software Updates" pt="Atualizações de Software"/>
   <translation tag="Solid" pt="Sólido"/>
+  <translation tag="Some backup files could not be restored." pt="Alguns ficheiros de cópia de segurança não puderam ser restaurados."/>
   <translation tag="Some filaments don&apos;t match the slicer&apos;s intent." pt="Alguns filamentos não correspondem à intenção do fatiador."/>
   <translation tag="Some mapped slots are short on filament:" pt="Alguns slots mapeados estão com pouco filamento:"/>
   <translation tag="Some settings will take effect after restart." pt="Algumas configurações terão efeito após reiniciar."/>
@@ -5500,6 +5513,7 @@
   <translation tag="The buffer saw no movement for 16 seconds. Check for a blockage between the CFS and the extruder, or a stuck buffer" pt="O buffer não detectou movimento por 16 segundos. Verifique se há obstrução entre o CFS e o extrusor, ou um buffer travado"/>
   <translation tag="The build plate should be on the bed but reads as removed." pt="A placa deveria estar na mesa, mas aparece como retirada."/>
   <translation tag="The calibration was asked for with invalid settings." pt="A calibração foi pedida com configurações inválidas."/>
+  <translation tag="The calibration&apos;s results are still waiting to be saved. Saving your pick now restarts Klipper and drops them." pt="Os resultados da calibração ainda aguardam para ser salvos. Salvar sua escolha agora reinicia o Klipper e os descarta."/>
   <translation tag="The camera did not confirm that timelapse recording started." pt="A câmera não confirmou o início da gravação do timelapse."/>
   <translation tag="The camera saw filament stuck to the nozzle." pt="A câmera viu filamento grudado no bico."/>
   <translation tag="The camera saw material where it should not be." pt="A câmera viu material onde não deveria haver."/>
@@ -5512,8 +5526,14 @@
   <translation tag="The chamber temperature reading is out of range: its sensor is loose or damaged." pt="A leitura da temperatura da câmara está fora da faixa: o sensor está solto ou danificado."/>
   <translation tag="The chamber wait already ended; nothing was stopped." pt="A espera da câmara já terminou; nada foi parado."/>
   <translation tag="The chamber&apos;s circulation fan is on but reads no speed." pt="O ventilador de circulação da câmara está ligado, mas não indica velocidade."/>
+  <translation tag="The change could not be checked: the printer&apos;s settings could not be read" pt="Não foi possível verificar a alteração: as definições da impressora não puderam ser lidas"/>
   <translation tag="The change takes effect after Klipper restarts. This will restart Klipper firmware. Any active operations will be interrupted." pt="A mudança tem efeito depois que o Klipper reiniciar. O firmware Klipper será reiniciado. Operações ativas serão interrompidas."/>
+  <translation tag="The change takes effect after Klipper restarts. This will restart Klipper. Any active operations will be interrupted." pt="A mudança tem efeito depois que o Klipper reiniciar. O Klipper será reiniciado. Operações ativas serão interrompidas."/>
   <translation tag="The change was not applied: the current settings could not be saved for a revert." pt="A alteração não foi aplicada: não foi possível salvar as configurações atuais para reverter."/>
+  <translation tag="The change was not applied: the printer still uses the old value" pt="A alteração não foi aplicada: a impressora continua a usar o valor anterior"/>
+  <translation tag="The change was not saved, and {} could not be put back. Its backup is kept in {}." pt="A alteração não foi guardada e não foi possível restaurar {}. A cópia de segurança está em {}."/>
+  <translation tag="The change was not saved. Your config was not changed." pt="A alteração não foi guardada. A sua configuração não foi modificada."/>
+  <translation tag="The change was not saved. Your config was put back." pt="A alteração não foi guardada. A sua configuração foi restaurada."/>
   <translation tag="The coach listens for a message the printer sends as each strip starts, and this printer&apos;s configuration does not load the module that sends it. Add this line to printer.cfg, restart Klipper, and try again: [respond]" pt="O treinador espera uma mensagem que a impressora envia no início de cada faixa, e a configuração desta impressora não carrega o módulo que a envia. Adicione esta linha ao printer.cfg, reinicie o Klipper e tente novamente: [respond]"/>
   <translation tag="The colors this head was printed in" pt="As cores em que este cabeçote foi impresso"/>
   <translation tag="The colors this unit was printed in" pt="As cores em que esta unidade foi impressa"/>
@@ -5713,6 +5733,7 @@
   <translation tag="The printer can measure pressure advance on its own. Run it on the PA calibration screen." pt="A impressora pode medir o pressure advance por conta própria. Execute na tela Calibração de PA."/>
   <translation tag="The printer can pause at a chosen layer, for a filament swap or an insert. Set the layer from the print preview." pt="A impressora pode pausar em uma camada escolhida, para trocar o filamento ou colocar um inserto. Defina a camada na pré-visualização da impressão."/>
   <translation tag="The printer changed while you were deciding. Try again." pt="A impressora mudou enquanto você decidia. Tente novamente."/>
+  <translation tag="The printer changed." pt="A impressora mudou."/>
   <translation tag="The printer config has no section for this toolhead" pt="A configuração da impressora não tem seção para este cabeçote"/>
   <translation tag="The printer could not connect to one of its boards at startup." pt="A impressora não conseguiu se conectar a uma de suas placas na inicialização."/>
   <translation tag="The printer could not get the head ready: homing, picking up the head or heating the nozzle failed." pt="A impressora não conseguiu preparar o cabeçote: falhou o homing, a coleta do cabeçote ou o aquecimento do bico."/>
@@ -5721,6 +5742,7 @@
   <translation tag="The printer did not change its bed check" pt="A impressora não alterou a verificação da mesa"/>
   <translation tag="The printer did not change its bed check: {}" pt="A impressora não alterou a verificação da mesa: {}"/>
   <translation tag="The printer did not confirm the calibration." pt="A impressora não confirmou a calibração."/>
+  <translation tag="The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again." pt="A impressora não confirmou a alteração, por isso pode estar guardada ou não. Verifique a definição antes de guardar novamente."/>
   <translation tag="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again." pt="A impressora não confirmou o início da impressão ({}). Ela ainda pode começar: verifique a impressora antes de iniciar de novo."/>
   <translation tag="The printer did not finish the calibration." pt="A impressora não concluiu a calibração."/>
   <translation tag="The printer did not report its toolhead limits." pt="A impressora não informou os limites do cabeçote."/>
@@ -5802,6 +5824,7 @@
   <translation tag="The printer swaps between several toolheads. Manage the tools on the filament system screen." pt="A impressora alterna entre vários cabeçotes. Gerencie as ferramentas na tela do sistema de filamento."/>
   <translation tag="The printer was stopped" pt="A impressora foi parada"/>
   <translation tag="The printer&apos;s computer fell behind" pt="O computador da impressora ficou para trás"/>
+  <translation tag="The printer&apos;s config could not be read, so nothing was changed." pt="Não foi possível ler a configuração da impressora, por isso nada foi alterado."/>
   <translation tag="The printer&apos;s firmware chooses where to switch on runout" pt="O firmware da impressora escolhe para onde trocar ao acabar"/>
   <translation tag="The printer&apos;s firmware sets this nozzle size" pt="O firmware da impressora define este tamanho de bico"/>
   <translation tag="The printer&apos;s map changed" pt="O mapa da impressora mudou"/>
@@ -6676,6 +6699,7 @@
   <translation tag="Your PID values are kept. You can switch back here any time." pt="Os seus valores PID são mantidos. Pode voltar aqui a qualquer momento."/>
   <translation tag="Your arrangement on this page is replaced. Widget settings stay." pt="Sua organização desta página será substituída. As configurações dos widgets são mantidas."/>
   <translation tag="Your completed prints will appear here" pt="Suas impressões concluídas aparecerão aqui"/>
+  <translation tag="Your config could not be put back: {}" pt="Não foi possível restaurar a sua configuração: {}"/>
   <translation tag="Your filament system" pt="Seu sistema de filamento"/>
   <translation tag="Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)." pt="Seu arquivo pede paredes externas a {0:.0f} mm/s. Esta impressora vibrou mais a {1:.0f}-{2:.0f} mm/s na última Verificação de artefatos verticais, o que pode imprimir finas linhas verticais nas paredes ao longo de X ou Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)."/>
   <translation tag="Your files" pt="Seus arquivos"/>
@@ -7191,6 +7215,11 @@
   <translation tag="{}% left" pt="{}% restante"/>
   <translation tag="{}&apos;s nozzle is still heating" pt="O bico de {} ainda está aquecendo"/>
   <translation tag="{}, {}" pt="{}, {}"/>
+  <translation tag="{}. Your config could not be put back: {}" pt="{}. Não foi possível restaurar a sua configuração: {}"/>
+  <translation tag="{}. Your config was put back, but Klipper did not come back ready. Restart it from the printer." pt="{}. A sua configuração foi restaurada, mas o Klipper não voltou a ficar pronto. Reinicie-o a partir da impressora."/>
+  <translation tag="{}. Your config was put back, but Klipper was not restarted: {}" pt="{}. A sua configuração foi restaurada, mas o Klipper não foi reiniciado: {}"/>
+  <translation tag="{}. Your config was put back, but the restart did not go through. Restart Klipper from the printer." pt="{}. A sua configuração foi restaurada, mas o reinício não foi concluído. Reinicie o Klipper a partir da impressora."/>
+  <translation tag="{}. Your config was put back." pt="{}. A sua configuração foi restaurada."/>
   <translation tag="{}/{} · needs you" pt="{}/{} · precisa de você"/>
   <translation tag="{}: the second change was not saved" pt="{}: a segunda alteração não foi salva"/>
   <translation tag="{}: the tag names Spoolman spool #{}, which doesn&apos;t exist" pt="{}: a etiqueta indica o carretel #{} do Spoolman, que não existe"/>

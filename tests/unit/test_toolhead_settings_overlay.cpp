@@ -369,7 +369,7 @@ TEST_CASE_METHOD(ToolheadFixture,
     CHECK(wait_until(
         []() {
             helix::ui::UpdateQueue::instance().drain();
-            return toast_says("saved and takes effect at the next Klipper restart");
+            return toast_says("It takes effect at the next Klipper restart");
         },
         5000));
     CHECK_FALSE(sent_gcode(run.client, kKalicoCommand));
@@ -415,7 +415,7 @@ TEST_CASE_METHOD(ToolheadFixture,
     CHECK(wait_until(
         []() {
             helix::ui::UpdateQueue::instance().drain();
-            return toast_says("saved and takes effect at the next Klipper restart");
+            return toast_says("It takes effect at the next Klipper restart");
         },
         5000));
     // Not reverted, not restarted.

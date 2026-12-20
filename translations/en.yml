@@ -524,6 +524,7 @@ translations:
   Anonymous data to help improve HelixScreen: Anonymous data to help improve HelixScreen
   Anonymous usage statistics: Anonymous usage statistics
   Another client has been running a command for {} — try again when it finishes: Another client has been running a command for {} — try again when it finishes
+  Another config change is still being applied.: Another config change is still being applied.
   Another extruder found. Is it a tool?: Another extruder found. Is it a tool?
   Another filament is already in the toolhead, so the Box will not feed {}.: Another filament is already in the toolhead, so the Box will not feed {}.
   Another filament operation is heating the nozzle.: Another filament operation is heating the nozzle.
@@ -933,6 +934,7 @@ translations:
   Calibration may still be running — response timed out: Calibration may still be running — response timed out
   Calibration move may still be running — printer connection was interrupted: Calibration move may still be running — printer connection was interrupted
   Calibration request not valid: Calibration request not valid
+  Calibration results are waiting to be saved; saving this restarts Klipper.: Calibration results are waiting to be saved; saving this restarts Klipper.
   Calibration runs at {}, about {} min: Calibration runs at {}, about {} min
   Calibration saved: Calibration saved
   Calibration saved but cannot apply on SDL display: Calibration saved but cannot apply on SDL display
@@ -945,6 +947,7 @@ translations:
   Camera: Camera
   Camera checks the bed is empty before each print: Camera checks the bed is empty before each print
   Can't restart Klipper while a print is running.: Can't restart Klipper while a print is running.
+  Can't change this while a print is running.: Can't change this while a print is running.
   Can't connect — try forgetting and re-pairing the printer: Can't connect — try forgetting and re-pairing the printer
   Can't move filament while the print is paused: Can't move filament while the print is paused
   Can't read filament RFID tag: Can't read filament RFID tag
@@ -1476,10 +1479,12 @@ translations:
   Use {}: Use {}
   Used when a material has no entry: Used when a material has no entry
   "User Guide": "User Guide"
+  'Your config could not be put back: {}': 'Your config could not be put back: {}'
   "Your filament system": "Your filament system"
   '{} could not be checked from Home - review it and tap Print': '{} could not be checked from Home - review it and tap Print'
   Could not apply the new IPv4 settings.: Could not apply the new IPv4 settings.
   Could not change printer.cfg: Could not change printer.cfg
+  Could not check for unsaved calibration results. Try again.: Could not check for unsaved calibration results. Try again.
   ? "Could not check webcam status.\nCheck printer connection."
   : "Could not check webcam status.\nCheck printer connection."
   Could not confirm cancel: Could not confirm cancel
@@ -2077,6 +2082,7 @@ translations:
   Failed to restart Klipper: Failed to restart Klipper
   Failed to restart Moonraker.: Failed to restart Moonraker.
   'Failed to restart: {}': 'Failed to restart: {}'
+  Failed to restore {}; its backup is kept in {}: Failed to restore {}; its backup is kept in {}
   'Failed to resume: {}': 'Failed to resume: {}'
   'Failed to rewrite G-code for Filament Mapping: {}': 'Failed to rewrite G-code for Filament Mapping: {}'
   Failed to save LED configuration: Failed to save LED configuration
@@ -2943,14 +2949,17 @@ translations:
   Klipper has no [virtual_sdcard] section.: Klipper has no [virtual_sdcard] section.
   'Klipper has not loaded the timelapse macros, so no frames are captured. Add this line to printer.cfg and restart Klipper:': 'Klipper has not loaded the timelapse macros, so no frames are captured. Add this line to printer.cfg and restart Klipper:'
   Klipper is halted — restart firmware to continue: Klipper is halted — restart firmware to continue
+  Klipper is not ready.: Klipper is not ready.
   Klipper is restarting. Timelapse frames are captured from the next print.: Klipper is restarting. Timelapse frames are captured from the next print.
   Klipper may restart: Klipper may restart
   ? Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper's message below lists the boards.
   : Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper's message below lists the boards.
   Klipper or Moonraker may restart while it updates.: Klipper or Moonraker may restart while it updates.
   Klipper ready: Klipper ready
+  'Klipper reported an error: {}': 'Klipper reported an error: {}'
   Klipper reserves 'default' for new calibrations. Choose another name.: Klipper reserves 'default' for new calibrations. Choose another name.
   Klipper restarting - macros activating: Klipper restarting - macros activating
+  Klipper restarting...: Klipper restarting...
   Klipper restarts before calibrating.: Klipper restarts before calibrating.
   Klipper restarts, about 20 s: Klipper restarts, about 20 s
   Klipper shut down: Klipper shut down
@@ -2959,6 +2968,7 @@ translations:
   : Klipper stopped reporting progress. Its analysis can run out of memory on small printers and leave Klipper stuck, where a firmware restart cannot reach it. Power-cycle the printer (or restart Klipper over SSH), then try again.
   Klipper stopped reporting progress. Its analysis can run out of memory on small printers; restart Klipper, then try again.: Klipper stopped reporting progress. Its analysis can run out of memory on small printers; restart Klipper, then try again.
   Klipper stopped while the printer was finishing a step, so the remaining steps did not run.: Klipper stopped while the printer was finishing a step, so the remaining steps did not run.
+  Klipper was not ready {}s after the restart: Klipper was not ready {}s after the restart
   Klipper will restart to apply changes.: Klipper will restart to apply changes.
   Klipper will restart to apply new settings.: Klipper will restart to apply new settings.
   'Klipper: ': 'Klipper: '
@@ -4628,6 +4638,7 @@ translations:
   Restart Firmware?: Restart Firmware?
   Restart HelixScreen: Restart HelixScreen
   Restart Klipper: Restart Klipper
+  Restart Klipper to save?: Restart Klipper to save?
   Restart Klipper without rebooting: Restart Klipper without rebooting
   Restart Klipper?: Restart Klipper?
   Restart Moonraker: Restart Moonraker
@@ -4830,6 +4841,7 @@ translations:
   Save Z-Offset?: Save Z-Offset?
   Save a support bundle: Save a support bundle
   Save all: Save all
+  Save and Restart: Save and Restart
   Save and restart Klipper: Save and restart Klipper
   Save as {} mesh?: Save as {} mesh?
   Save calibration: Save calibration
@@ -4873,9 +4885,11 @@ translations:
   Saved values, and whether to ask before running: Saved values, and whether to ask before running
   Saved, but Spoolman is offline, so price, location, lot and notes weren't.: Saved, but Spoolman is offline, so price, location, lot and notes weren't.
   Saved, but {} could not be cleared and still shows this spool.: Saved, but {} could not be cleared and still shows this spool.
+  Saved. It takes effect at the next Klipper restart.: Saved. It takes effect at the next Klipper restart.
   Saved. The Calibration screen shows the new results.: Saved. The Calibration screen shows the new results.
   Saves a camera photo after layer 2 and when each print ends, shown in print history.: Saves a camera photo after layer 2 and when each print ends, shown in print history.
   Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear.: Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear.
+  Saves to Klipper config and restarts Klipper.: Saves to Klipper config and restarts Klipper.
   Saves to Klipper config and restarts firmware.: Saves to Klipper config and restarts firmware.
   'Saves to Spoolman spool #{}': 'Saves to Spoolman spool #{}'
   Saves when the filament operation finishes.: Saves when the filament operation finishes.
@@ -5173,7 +5187,6 @@ translations:
   Sliced for a standard nozzle on T{}; the printer has High Flow.: Sliced for a standard nozzle on T{}; the printer has High Flow.
   Sliced for a High Flow nozzle; the printer has a standard one.: Sliced for a High Flow nozzle; the printer has a standard one.
   Sliced for a standard nozzle; the printer has High Flow.: Sliced for a standard nozzle; the printer has High Flow.
-  Klipper restarting...: Klipper restarting...
   The print changed while you were deciding, so nothing was canceled.: The print changed while you were deciding, so nothing was canceled.
   Klipper isn't ready, so the nozzle size can't be changed: 'Klipper isn''t ready, so the nozzle size can''t be changed'
   Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.: Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.
@@ -5202,6 +5215,7 @@ translations:
   Soft filament is never unloaded: Soft filament is never unloaded
   Software Updates: Software Updates
   Solid: Solid
+  Some backup files could not be restored.: Some backup files could not be restored.
   Some filaments don't match the slicer's intent.: Some filaments don't match the slicer's intent.
   'Some mapped slots are short on filament:': 'Some mapped slots are short on filament:'
   Some settings will take effect after restart.: Some settings will take effect after restart.
@@ -5650,6 +5664,7 @@ translations:
   The buffer saw no movement for 16 seconds. Check for a blockage between the CFS and the extruder, or a stuck buffer: The buffer saw no movement for 16 seconds. Check for a blockage between the CFS and the extruder, or a stuck buffer
   The build plate should be on the bed but reads as removed.: The build plate should be on the bed but reads as removed.
   The calibration was asked for with invalid settings.: The calibration was asked for with invalid settings.
+  The calibration's results are still waiting to be saved. Saving your pick now restarts Klipper and drops them.: The calibration's results are still waiting to be saved. Saving your pick now restarts Klipper and drops them.
   The camera did not confirm that timelapse recording started.: The camera did not confirm that timelapse recording started.
   The camera saw filament stuck to the nozzle.: The camera saw filament stuck to the nozzle.
   The camera saw material where it should not be.: The camera saw material where it should not be.
@@ -5663,9 +5678,15 @@ translations:
   'The chamber temperature reading is out of range: its sensor is loose or damaged.': 'The chamber temperature reading is out of range: its sensor is loose or damaged.'
   The chamber wait already ended; nothing was stopped.: The chamber wait already ended; nothing was stopped.
   The chamber's circulation fan is on but reads no speed.: The chamber's circulation fan is on but reads no speed.
+  "The change could not be checked: the printer's settings could not be read": "The change could not be checked: the printer's settings could not be read"
   ? The change takes effect after Klipper restarts. This will restart Klipper firmware. Any active operations will be interrupted.
   : The change takes effect after Klipper restarts. This will restart Klipper firmware. Any active operations will be interrupted.
+  The change takes effect after Klipper restarts. This will restart Klipper. Any active operations will be interrupted.: The change takes effect after Klipper restarts. This will restart Klipper. Any active operations will be interrupted.
   'The change was not applied: the current settings could not be saved for a revert.': 'The change was not applied: the current settings could not be saved for a revert.'
+  'The change was not applied: the printer still uses the old value': 'The change was not applied: the printer still uses the old value'
+  The change was not saved, and {} could not be put back. Its backup is kept in {}.: The change was not saved, and {} could not be put back. Its backup is kept in {}.
+  The change was not saved. Your config was not changed.: The change was not saved. Your config was not changed.
+  The change was not saved. Your config was put back.: The change was not saved. Your config was put back.
   ? "The coach listens for a message the printer sends as each strip starts, and this printer's configuration does not load the module that sends it. Add this line to printer.cfg, restart Klipper, and try again: [respond]"
   : "The coach listens for a message the printer sends as each strip starts, and this printer's configuration does not load the module that sends it. Add this line to printer.cfg, restart Klipper, and try again: [respond]"
   The colors this head was printed in: The colors this head was printed in
@@ -5880,6 +5901,7 @@ translations:
   The printer can measure pressure advance on its own. Run it on the PA calibration screen.: The printer can measure pressure advance on its own. Run it on the PA calibration screen.
   The printer can pause at a chosen layer, for a filament swap or an insert. Set the layer from the print preview.: The printer can pause at a chosen layer, for a filament swap or an insert. Set the layer from the print preview.
   The printer changed while you were deciding. Try again.: The printer changed while you were deciding. Try again.
+  The printer changed.: The printer changed.
   The printer config has no section for this toolhead: The printer config has no section for this toolhead
   The printer could not connect to one of its boards at startup.: The printer could not connect to one of its boards at startup.
   'The printer could not get the head ready: homing, picking up the head or heating the nozzle failed.': 'The printer could not get the head ready: homing, picking up the head or heating the nozzle failed.'
@@ -5888,6 +5910,7 @@ translations:
   The printer did not change its bed check: The printer did not change its bed check
   'The printer did not change its bed check: {}': 'The printer did not change its bed check: {}'
   The printer did not confirm the calibration.: The printer did not confirm the calibration.
+  The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again.: The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again.
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': 'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.'
   The printer did not finish the calibration.: The printer did not finish the calibration.
   The printer did not report its toolhead limits.: The printer did not report its toolhead limits.
@@ -5973,6 +5996,7 @@ translations:
   The printer swaps between several toolheads. Manage the tools on the filament system screen.: The printer swaps between several toolheads. Manage the tools on the filament system screen.
   The printer was stopped: The printer was stopped
   The printer's computer fell behind: The printer's computer fell behind
+  The printer's config could not be read, so nothing was changed.: The printer's config could not be read, so nothing was changed.
   The printer's firmware chooses where to switch on runout: The printer's firmware chooses where to switch on runout
   ? The remaining steps will not run. The printer finishes the command it is running first, and its heaters stay on until then.
   : The remaining steps will not run. The printer finishes the command it is running first, and its heaters stay on until then.
@@ -7401,6 +7425,11 @@ translations:
   '{} → {}: no filament loaded.': '{} → {}: no filament loaded.'
   "{}'s nozzle is still heating": "{}'s nozzle is still heating"
   '{}, {}': '{}, {}'
+  '{}. Your config could not be put back: {}': '{}. Your config could not be put back: {}'
+  '{}. Your config was put back, but Klipper did not come back ready. Restart it from the printer.': '{}. Your config was put back, but Klipper did not come back ready. Restart it from the printer.'
+  '{}. Your config was put back, but Klipper was not restarted: {}': '{}. Your config was put back, but Klipper was not restarted: {}'
+  '{}. Your config was put back, but the restart did not go through. Restart Klipper from the printer.': '{}. Your config was put back, but the restart did not go through. Restart Klipper from the printer.'
+  '{}. Your config was put back.': '{}. Your config was put back.'
   '{}/{} · needs you': '{}/{} · needs you'
   '{}: the second change was not saved': '{}: the second change was not saved'
   "{}: the tag names Spoolman spool #{}, which doesn't exist": "{}: the tag names Spoolman spool #{}, which doesn't exist"

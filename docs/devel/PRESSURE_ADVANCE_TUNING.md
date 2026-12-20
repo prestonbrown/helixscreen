@@ -57,9 +57,9 @@ field added to the extruder subscription),
    leaves a test K live; only an accepted band changes it. A run that printed no layer,
    or one the user discards, also restores the K it started with.
 7. The result is applied live and shown with a note to turn pressure advance off in the slicer's
-   filament profile. Save for <material> stores it per material (below). Save to Config writes `pressure_advance` into the extruder's section (the
-   same `KlipperConfigEditor` route the nonlinear tuner saves through, with a Klipper
-   restart). Save to Spool writes it to the active spool's Spoolman filament. It is always
+   filament profile. Save for <material> stores it per material (below). Save to Config writes `pressure_advance` into the extruder's section and applies it live
+   (`settings_apply`, `rules::pressure_advance`, the route the nonlinear tuner also uses: no
+   Klipper restart, the value is read back from the extruder's status). Save to Spool writes it to the active spool's Spoolman filament. It is always
    published to Moonraker's database (below).
 
 The run belongs to the overlay object, not its widget tree: backing out to Print Status
@@ -282,9 +282,11 @@ Firmware behavior the overlay is built around:
   `printing` frame. After the command returns, a terminal state for `PA tower` ends
   PREPARING, and a tower not printing within `kTowerStartTimeoutMs` gives up.
 - **Save** writes `pa::nonlinear_config_keys` into the extruder's section through
-  `KlipperConfigEditor::safe_multi_edit` and comments out `pressure_advance`, which Klipper
-  refuses once nothing reads it. A `pressure_advance` in another file's `[extruder]` is not
-  reached; the error then says so.
+  `settings_apply` (`rules::nonlinear_pressure_advance`) and comments out `pressure_advance`,
+  which Klipper refuses once nothing reads it. The model's `SET_PRESSURE_ADVANCE_MODEL`
+  command applies the values live, with no restart. Every other copy of
+  `pressure_advance` (an include, or a repeat in the same file) is commented out too; one the
+  SAVE_CONFIG block holds refuses the save.
 
 Not yet verified on hardware: nothing in the fleet runs bleeding-edge-v2.
 

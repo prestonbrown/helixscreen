@@ -519,6 +519,7 @@ translations:
   Anonymous data to help improve HelixScreen: 匿名数据以帮助改进 HelixScreen
   Anonymous usage statistics: 匿名使用统计
   Another client has been running a command for {} — try again when it finishes: '另一个客户端已运行命令 {} — 请在其完成后重试'
+  Another config change is still being applied.: "另一项配置更改仍在应用中。"
   Another extruder found. Is it a tool?: '发现另一个挤出机。它是工具吗？'
   Another filament is already in the toolhead, so the Box will not feed {}.: 工具头内已有其他耗材，料盒不会送入 {}。
   Another filament operation is heating the nozzle.: "其他耗材操作正在加热喷嘴。"
@@ -928,6 +929,7 @@ translations:
   Calibration may still be running — response timed out: '校准可能仍在运行 — 响应超时'
   Calibration move may still be running — printer connection was interrupted: '校准移动可能仍在运行 — 打印机连接已中断'
   Calibration request not valid: '校准请求无效'
+  Calibration results are waiting to be saved; saving this restarts Klipper.: "校准结果正等待保存;保存会重启 Klipper。"
   Calibration runs at {}, about {} min: 在 {} 下校准，约 {} 分钟
   Calibration saved: 校准已保存
   Calibration saved but cannot apply on SDL display: 校准已保存，但无法在 SDL 显示上应用
@@ -940,6 +942,7 @@ translations:
   Camera: 摄像头
   Camera checks the bed is empty before each print: '每次打印前用摄像头检查热床是否为空'
   Can't restart Klipper while a print is running.: 打印期间无法重启 Klipper。
+  Can't change this while a print is running.: "打印期间无法更改。"
   Can't connect — try forgetting and re-pairing the printer: 无法连接 — 请尝试忘记并重新配对打印机
   Can't move filament while the print is paused: 打印暂停期间无法移动耗材
   Can't read filament RFID tag: 无法读取耗材 RFID 标签
@@ -1473,10 +1476,12 @@ translations:
   Use {}: "使用 {}"
   Used when a material has no entry: "材料没有条目时使用"
   "User Guide": "用户指南"
+  'Your config could not be put back: {}': "无法恢复您的配置:{}"
   "Your filament system": "您的耗材系统"
   '{} could not be checked from Home - review it and tap Print': '无法从主页检查 {} – 请查看后点按打印'
   Could not apply the new IPv4 settings.: '无法应用新的 IPv4 设置。'
   Could not change printer.cfg: 无法更改 printer.cfg
+  Could not check for unsaved calibration results. Try again.: "无法检查未保存的校准结果。请重试。"
   ? "Could not check webcam status.\nCheck printer connection."
   : "无法检查摄像头状态。\n请检查打印机连接。"
   Could not confirm cancel: 无法确认取消
@@ -2084,6 +2089,7 @@ translations:
   Failed to restart Klipper: '重启 Klipper 失败'
   Failed to restart Moonraker.: 重启 Moonraker 失败。
   'Failed to restart: {}': 重启失败：{}
+  Failed to restore {}; its backup is kept in {}: "无法恢复 {}；其备份保留在 {}"
   'Failed to resume: {}': '恢复失败: {}'
   'Failed to rewrite G-code for Filament Mapping: {}': 为耗材映射改写 G-code 失败：{}
   Failed to save LED configuration: 保存 LED 配置失败
@@ -2956,14 +2962,17 @@ translations:
   Klipper has no [virtual_sdcard] section.: "Klipper 没有 [virtual_sdcard] 部分。"
   'Klipper has not loaded the timelapse macros, so no frames are captured. Add this line to printer.cfg and restart Klipper:': 'Klipper 尚未加载延时摄影宏，因此不会拍摄任何帧。请将这一行添加到 printer.cfg 并重启 Klipper：'
   Klipper is halted — restart firmware to continue: Klipper 已停止 — 请重启固件以继续
+  Klipper is not ready.: "Klipper 尚未就绪。"
   Klipper is restarting. Timelapse frames are captured from the next print.: 'Klipper 正在重启。延时摄影帧将从下一次打印开始拍摄。'
   Klipper may restart: Klipper 可能会重启
   ? Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper's message below lists the boards.
   : 主机上的 Klipper 已更新，但一块或多块控制板上的固件较旧。下方 Klipper 的消息列出了这些主板。
   Klipper or Moonraker may restart while it updates.: '更新期间 Klipper 或 Moonraker 可能会重启。'
   Klipper ready: Klipper就绪
+  'Klipper reported an error: {}': "Klipper 报告了错误:{}"
   Klipper reserves 'default' for new calibrations. Choose another name.: "Klipper 将 'default' 保留用于新的校准。请选择其他名称。"
   Klipper restarting - macros activating: '正在重启 Klipper - 正在启用宏'
+  Klipper restarting...: "Klipper 重启中..."
   Klipper restarts before calibrating.: '校准前 Klipper 将重启。'
   Klipper restarts, about 20 s: Klipper 重启，约 20 秒
   Klipper shut down: Klipper已关闭
@@ -2972,6 +2981,7 @@ translations:
   : "Klipper 停止报告进度。在小型打印机上，其分析可能耗尽内存并使 Klipper 卡住，此时固件重启无法到达。请将打印机断电重启（或通过 SSH 重启 Klipper），然后重试。"
   Klipper stopped reporting progress. Its analysis can run out of memory on small printers; restart Klipper, then try again.: "Klipper 停止报告进度。在小型打印机上，其分析可能耗尽内存；请重启 Klipper 后重试。"
   Klipper stopped while the printer was finishing a step, so the remaining steps did not run.: ''
+  Klipper was not ready {}s after the restart: "重启 {} 秒后 Klipper 仍未就绪"
   Klipper will restart to apply changes.: Klipper 将重启以应用更改。
   Klipper will restart to apply new settings.: Klipper 将重启以应用新设置。
   'Klipper: ': 'Klipper: '
@@ -4653,6 +4663,7 @@ translations:
   Restart Firmware?: 重启固件？
   Restart HelixScreen: 重启 HelixScreen
   Restart Klipper: 重启 Klipper
+  Restart Klipper to save?: "重启 Klipper 以保存？"
   Restart Klipper without rebooting: 无需重启主机即可重启 Klipper
   Restart Klipper?: '重启 Klipper？'
   Restart Moonraker: 重启 Moonraker
@@ -4856,6 +4867,7 @@ translations:
   Save Z-Offset?: 保存 Z 偏移？
   Save a support bundle: 保存支持包
   Save all: '全部保存'
+  Save and Restart: "保存并重启"
   Save and restart Klipper: 保存并重启 Klipper
   Save as {} mesh?: "另存为 {} 网格？"
   Save calibration: 保存校准
@@ -4897,9 +4909,11 @@ translations:
   Saved values, and whether to ask before running: '保存的值,以及运行前是否询问'
   Saved, but Spoolman is offline, so price, location, lot and notes weren't.: '已保存，但 Spoolman 离线，因此价格、位置、批次和备注未保存。'
   Saved, but {} could not be cleared and still shows this spool.: '已保存，但无法清除 {}，它仍显示此料盘。'
+  Saved. It takes effect at the next Klipper restart.: "已保存。将在下次 Klipper 重启后生效。"
   Saved. The Calibration screen shows the new results.: '已保存。校准界面会显示新的结果。'
   Saves a camera photo after layer 2 and when each print ends, shown in print history.: '在第 2 层之后和每次打印结束时保存一张摄像头照片，显示在打印历史中。'
   Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear.: 大约每秒保存一次打印位置，以便断电后可以恢复打印。在 SD 卡上这会增加磨损。
+  Saves to Klipper config and restarts Klipper.: "保存到 Klipper 配置并重启 Klipper。"
   Saves to Klipper config and restarts firmware.: 保存到 Klipper 配置并重启固件。
   'Saves to Spoolman spool #{}': '保存到 Spoolman 料盘 #{}'
   Saves when the filament operation finishes.: '耗材操作完成后保存。'
@@ -5198,7 +5212,6 @@ translations:
   Sliced for a standard nozzle on T{}; the printer has High Flow.: '已按 T{} 的标准喷嘴切片；打印机装的是 High Flow 喷嘴。'
   Sliced for a High Flow nozzle; the printer has a standard one.: '已按 High Flow 喷嘴切片；打印机装的是标准喷嘴。'
   Sliced for a standard nozzle; the printer has High Flow.: '已按标准喷嘴切片；打印机装的是 High Flow 喷嘴。'
-  Klipper restarting...: 'Klipper 重启中...'
   The print changed while you were deciding, so nothing was canceled.: '您决定时打印已更改，因此未取消任何内容。'
   Klipper isn't ready, so the nozzle size can't be changed: 'Klipper 尚未就绪，因此无法更改喷嘴尺寸'
   Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.: '按 {:g} mm 喷嘴（T{}）切片；打印机为 {:g} mm。'
@@ -5227,6 +5240,7 @@ translations:
   Soft filament is never unloaded: "软性耗材不会卸载"
   Software Updates: 软件更新
   Solid: '实心'
+  Some backup files could not be restored.: "部分备份文件无法恢复。"
   Some filaments don't match the slicer's intent.: 部分耗材与切片软件的设定不一致。
   'Some mapped slots are short on filament:': '部分已映射槽位耗材不足：'
   Some settings will take effect after restart.: 某些设置将在重启后生效。
@@ -5682,6 +5696,7 @@ translations:
   The buffer saw no movement for 16 seconds. Check for a blockage between the CFS and the extruder, or a stuck buffer: 缓冲器已 16 秒未检测到运动。请检查 CFS 与挤出机之间是否堵塞，或缓冲器是否卡住
   The build plate should be on the bed but reads as removed.: '打印板应在热床上，却显示为已取下。'
   The calibration was asked for with invalid settings.: '校准请求的设置无效。'
+  The calibration's results are still waiting to be saved. Saving your pick now restarts Klipper and drops them.: "校准结果仍在等待保存。现在保存您的选择会重启 Klipper，并丢弃这些结果。"
   The camera did not confirm that timelapse recording started.: '摄像头未确认延时摄影已开始录制。'
   The camera saw filament stuck to the nozzle.: '摄像头发现耗材粘在喷嘴上。'
   The camera saw material where it should not be.: '摄像头在不该有材料的地方发现了材料。'
@@ -5695,9 +5710,15 @@ translations:
   'The chamber temperature reading is out of range: its sensor is loose or damaged.': '腔体温度读数超出范围：其传感器松动或损坏。'
   The chamber wait already ended; nothing was stopped.: '腔体等待已经结束，未停止任何操作。'
   The chamber's circulation fan is on but reads no speed.: '腔体循环风扇已开启，但读不到转速。'
+  "The change could not be checked: the printer's settings could not be read": "无法确认此更改:读取不到打印机的设置"
   ? The change takes effect after Klipper restarts. This will restart Klipper firmware. Any active operations will be interrupted.
   : 更改在 Klipper 重启后生效。将重启 Klipper 固件。所有正在进行的操作将被中断。
+  The change takes effect after Klipper restarts. This will restart Klipper. Any active operations will be interrupted.: "更改在 Klipper 重启后生效。将重启 Klipper。所有正在进行的操作将被中断。"
   'The change was not applied: the current settings could not be saved for a revert.': '未应用更改：无法保存当前设置以便还原。'
+  'The change was not applied: the printer still uses the old value': "更改未生效:打印机仍在使用旧值"
+  The change was not saved, and {} could not be put back. Its backup is kept in {}.: "更改未保存,且 {} 无法恢复。其备份保存在 {}。"
+  The change was not saved. Your config was not changed.: "更改未保存。您的配置没有被修改。"
+  The change was not saved. Your config was put back.: "更改未保存。您的配置已恢复。"
   ? 'The coach listens for a message the printer sends as each strip starts, and this printer''s configuration does not load the module that sends it. Add this line to printer.cfg, restart Klipper, and try again: [respond]'
   : 教练需要接收打印机在每条测试条开始时发送的消息，而这台打印机的配置没有加载发送该消息的模块。请在 printer.cfg 中添加这一行，重启 Klipper 后再试：[respond]
   The colors this head was printed in: '这个工具头打印时使用的颜色'
@@ -5913,6 +5934,7 @@ translations:
   The printer can measure pressure advance on its own. Run it on the PA calibration screen.: '打印机可以自行测量压力提前量(pressure advance)。在 PA 校准界面运行。'
   The printer can pause at a chosen layer, for a filament swap or an insert. Set the layer from the print preview.: '打印机可在选定的层暂停,用于换料或嵌入零件。在打印预览中设置层。'
   The printer changed while you were deciding. Try again.: "您决定期间打印机状态已变化，请重试。"
+  The printer changed.: "打印机已更改。"
   The printer config has no section for this toolhead: "打印机配置中没有此工具头的配置段"
   The printer could not connect to one of its boards at startup.: '打印机启动时无法连接其中一块主板。'
   'The printer could not get the head ready: homing, picking up the head or heating the nozzle failed.': '打印机无法让工具头就绪：归位、装上工具头或加热喷嘴失败。'
@@ -5921,6 +5943,7 @@ translations:
   The printer did not change its bed check: '打印机未更改热床检查'
   'The printer did not change its bed check: {}': '打印机未更改热床检查：{}'
   The printer did not confirm the calibration.: "打印机未确认校准。"
+  The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again.: "打印机未确认此更改,因此它可能已保存。再次保存前请检查该设置。"
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': '打印机未确认打印已开始 ({})。它仍可能开始：再次开始前请检查打印机。'
   The printer did not finish the calibration.: "打印机未完成校准。"
   The printer did not report its toolhead limits.: '打印机未报告其工具头限制。'
@@ -6008,6 +6031,7 @@ translations:
   The printer swaps between several toolheads. Manage the tools on the filament system screen.: '打印机在多个工具头之间切换。在耗材系统界面管理工具。'
   The printer was stopped: '打印机已停止'
   The printer's computer fell behind: 打印机的主机处理滞后
+  The printer's config could not be read, so nothing was changed.: "无法读取打印机的配置,因此未做任何更改。"
   The printer's firmware chooses where to switch on runout: 耗材用尽时切换到哪里由打印机固件自行选择
   ? The remaining steps will not run. The printer finishes the command it is running first, and its heaters stay on until then.
   : "其余步骤不会运行。打印机会先完成正在运行的命令，在此之前加热器保持开启。"
@@ -7440,6 +7464,11 @@ translations:
   '{} → {}: no filament loaded.': '{} → {}: 未加载耗材。'
   "{}'s nozzle is still heating": '{}的喷嘴仍在加热'
   '{}, {}': '{}、{}'
+  '{}. Your config could not be put back: {}': "{}。无法恢复您的配置:{}"
+  '{}. Your config was put back, but Klipper did not come back ready. Restart it from the printer.': "{}。您的配置已恢复,但 Klipper 未恢复就绪。请在打印机上重启它。"
+  '{}. Your config was put back, but Klipper was not restarted: {}': "{}。您的配置已恢复,但 Klipper 未重启:{}"
+  '{}. Your config was put back, but the restart did not go through. Restart Klipper from the printer.': "{}。您的配置已恢复,但重启未完成。请在打印机上重启 Klipper。"
+  '{}. Your config was put back.': "{}。您的配置已恢复。"
   '{}/{} · needs you': "{}/{} · 需要你操作"
   '{}: the second change was not saved': '{}：第二次更改未保存'
   "{}: the tag names Spoolman spool #{}, which doesn't exist": '{}：标签指定的 Spoolman 料盘 #{} 不存在'

@@ -104,6 +104,12 @@ git log --no-merges --oneline 3a389b8cc2..main --not origin/release/1.1
   turned on in Settings > Safety & Alerts (off by default), a slicer's upload-and-print is now
   also held when the file was sliced for another nozzle size. The file stays uploaded.
 
+**Settings**
+
+- **Pressure advance, input shaper and nozzle size change without a restart** - where the
+  firmware allows it, a new value takes effect at once and is saved. Elsewhere Klipper restarts
+  normally instead of through a firmware restart, and the screen asks first.
+
 **Printer-specific**
 
 - **Forge-X: update from Mainsail and Fluidd** (#2147) - a Forge-X install on the AD5M
@@ -113,6 +119,9 @@ git log --no-merges --oneline 3a389b8cc2..main --not origin/release/1.1
 
 ### Fixed
 
+- **The CFS drawing no longer shrinks under a long Endless Spool message** - lanes are wide
+  enough to tap, and the message no longer says no lanes match when only the loaded lane has
+  no backup.
 - **Probe handling after switching from a K2 to a printer HelixScreen cannot name** - the
   second printer kept the K2's probe, so Calibration offered it the K2's nozzle-touch probe
   steps and the Printer Manager named the K2's sensor. It is treated as a standard probe again.
