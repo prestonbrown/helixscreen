@@ -1,5 +1,26 @@
+diff --git a/src/drivers/sdl/lv_sdl_private.h b/src/drivers/sdl/lv_sdl_private.h
+index 7287dac04..c82fb92a2 100644
+--- a/src/drivers/sdl/lv_sdl_private.h
++++ b/src/drivers/sdl/lv_sdl_private.h
+@@ -49,6 +49,8 @@ typedef lv_result_t (*lv_sdl_backend_resize_display_t)(lv_display_t * disp);
+ typedef lv_result_t (*lv_sdl_backend_redraw_t)(lv_display_t * disp);
+ typedef SDL_Renderer * (*lv_sdl_backend_get_renderer_t)(lv_display_t * disp);
+ typedef void (*lv_sdl_backend_deinit_display_t)(lv_display_t * disp);
++/*Replace a renderer whose graphics context is gone, and everything made with it.*/
++typedef lv_result_t (*lv_sdl_backend_reset_renderer_t)(lv_display_t * disp);
+ 
+ typedef struct {
+     lv_sdl_backend_init_display_t init_display;
+@@ -56,6 +58,7 @@ typedef struct {
+     lv_sdl_backend_deinit_display_t deinit_display;
+     lv_sdl_backend_redraw_t redraw;
+     lv_sdl_backend_get_renderer_t get_renderer;
++    lv_sdl_backend_reset_renderer_t reset_renderer; /*NULL when the backend has none*/
+ } lv_sdl_backend_ops_t;
+ 
+ extern const lv_sdl_backend_ops_t lv_sdl_backend_ops;
 diff --git a/src/drivers/sdl/lv_sdl_window.c b/src/drivers/sdl/lv_sdl_window.c
-index 76d2497ef..0a7292432 100644
+index 76d2497ef..169c4d4fe 100644
 --- a/src/drivers/sdl/lv_sdl_window.c
 +++ b/src/drivers/sdl/lv_sdl_window.c
 @@ -20,6 +20,16 @@
@@ -192,7 +213,7 @@ index 76d2497ef..0a7292432 100644
                      break;
                  case SDL_WINDOWEVENT_CLOSE:
                      lv_display_delete(disp);
-@@ -272,16 +386,152 @@ static void sdl_event_handler(lv_timer_t * t)
+@@ -272,15 +386,165 @@ static void sdl_event_handler(lv_timer_t * t)
              }
          }
          if(event.type == SDL_QUIT) {
@@ -207,6 +228,20 @@ index 76d2497ef..0a7292432 100644
              exit(0);
  #endif
          }
++        if(event.type == SDL_RENDER_DEVICE_RESET && lv_sdl_backend_ops.reset_renderer) {
++            /*The event names no window. Android sends it on resume when the GL context did
++             *not outlive the pause.*/
++            lv_display_t * disp;
++            for(disp = lv_display_get_next(NULL); disp; disp = lv_display_get_next(disp)) {
++                if(lv_sdl_get_disp_from_win_id(SDL_GetWindowID(lv_sdl_window_get_window(disp))) != disp) continue;
++                if(lv_sdl_backend_ops.reset_renderer(disp) != LV_RESULT_OK) continue;
++#ifdef HELIX_SDL_APP_SCREEN
++                /*The logical size lives in the renderer.*/
++                apply_app_resolution(disp);
++#endif
++                lv_sdl_backend_ops.redraw(disp);
++            }
++        }
 +        if(event.type == SDL_APP_WILLENTERBACKGROUND) {
 +            extern void helix_notify_app_backgrounded(void);
 +            helix_notify_app_backgrounded();
@@ -215,9 +250,9 @@ index 76d2497ef..0a7292432 100644
 +            extern void helix_notify_app_foregrounded(void);
 +            helix_notify_app_foregrounded();
 +        }
-     }
- }
- 
++    }
++}
++
 +#ifdef HELIX_SDL_APP_SCREEN
 +/* On Android LVGL draws at the native surface size: how large the UI reads on a
 + * dense panel is the UI scale's job (src/application/application_display.cpp),
@@ -270,7 +305,7 @@ index 76d2497ef..0a7292432 100644
 +            "apply_app_resolution: native size unavailable (%dx%d)",
 +            native_w, native_h);
 +        return;
-+    }
+     }
 +
 +    int32_t logical_w = native_w;
 +    int32_t logical_h = native_h;
@@ -342,13 +377,12 @@ index 76d2497ef..0a7292432 100644
 +    HELIX_APP_LOG(HELIX_APP_LOG_INFO,
 +        "logical %dx%d -> %dx%d (native %dx%d, %.1fx)",
 +        prev_w, prev_h, logical_w, logical_h, native_w, native_h, (double)scale);
-+}
+ }
 +#endif
-+
+ 
  static lv_result_t window_create(lv_display_t * disp)
  {
-     LV_ASSERT(disp != NULL);
-@@ -297,24 +547,142 @@ static lv_result_t window_create(lv_display_t * disp)
+@@ -297,24 +561,142 @@ static lv_result_t window_create(lv_display_t * disp)
  #if LV_SDL_FULLSCREEN
      flag |= SDL_WINDOW_FULLSCREEN;
  #endif
@@ -493,7 +527,7 @@ index 76d2497ef..0a7292432 100644
      return LV_RESULT_OK;
  }
  
-@@ -339,19 +707,24 @@ static void res_chg_event_cb(lv_event_t * e)
+@@ -339,19 +721,24 @@ static void res_chg_event_cb(lv_event_t * e)
  
  static void release_disp_cb(lv_event_t * e)
  {
