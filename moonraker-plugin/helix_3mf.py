@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Any, Awaitable, Callable, Dict, Iterable, List, Optional, Tuple
 
 import helix_file_queue as file_queue
+import helix_gcode_reader as reader
 
 # Database namespace holding one record list per source .3mf
 DB_NAMESPACE = "helix_3mf"
@@ -106,11 +107,15 @@ def plate_entry(plate: int) -> str:
     return f"{PLATE_PREFIX}{plate}{PLATE_SUFFIX}"
 
 
-def file_md5(path: Path) -> str:
+def file_md5(path: Path, throttle: Optional[Callable[[int], None]] = None) -> str:
     digest = hashlib.md5()
     with open(path, "rb") as f:
+        done = 0
         for chunk in iter(lambda: f.read(CHUNK_SIZE), b""):
             digest.update(chunk)
+            done += len(chunk)
+            if throttle is not None:
+                throttle(done)
     return digest.hexdigest()
 
 
@@ -234,6 +239,7 @@ def plan_output(
     multi: bool,
     plate_md5: str,
     records: Iterable[Conversion],
+    md5_of: Callable[[Path], str] = file_md5,
 ) -> Tuple[PlanAction, str, bool]:
     """Decide where a plate goes: (action, output, owned).
 
@@ -255,7 +261,7 @@ def plan_output(
         # claimed, even when it points at an identical file.
         if path.is_symlink() or not path.is_file():
             continue
-        md5 = file_md5(path)
+        md5 = md5_of(path)
         owner = next(
             (r for r in records
              if r.output == name and r.state in (STATE_DONE, STATE_PENDING)),
@@ -321,10 +327,13 @@ class Helix3mfConverter(file_queue.FileTracker):
         temp_dir: str,
         start_on_upload: bool,
         prints_3mf_natively: Callable[[Any], Optional[bool]],
+        cpu_count: Optional[int] = None,
+        memory_kb: Optional[int] = None,
     ) -> None:
         """@p prints_3mf_natively answers the capability question for this
         Moonraker (helix_capabilities.prints_3mf_natively): True, False or
-        None when it cannot tell."""
+        None when it cannot tell. @p cpu_count and @p memory_kb default to
+        this host's."""
         self.server = server
         self._prints_3mf_natively = prints_3mf_natively
         self.eventloop = server.get_event_loop()
@@ -349,6 +358,10 @@ class Helix3mfConverter(file_queue.FileTracker):
         self._active: Optional[_Request] = None
         # Owned outputs whose delete was refused because a print holds them.
         self._deferred_deletes: List[Conversion] = []
+        self.printing = False
+        self.cpu_count = os.cpu_count() if cpu_count is None else cpu_count
+        self.memory_kb = reader.host_memory_kb() if memory_kb is None else memory_kb
+        self._closed = False
 
     # -- lifecycle -----------------------------------------------------------
 
@@ -401,6 +414,7 @@ class Helix3mfConverter(file_queue.FileTracker):
         return True
 
     async def close(self) -> None:
+        self._closed = True
         if self._original_finalize is not None:
             self.file_manager.finalize_upload = self._original_finalize
             self._original_finalize = None
@@ -444,8 +458,12 @@ class Helix3mfConverter(file_queue.FileTracker):
     async def on_job_state_changed(
         self, job_event: Any, prev_stats: Dict[str, Any], new_stats: Dict[str, Any]
     ) -> None:
-        if not self.active or new_stats.get("state", "") not in file_queue.IDLE_JOB_STATES:
+        state = new_stats.get("state", "")
+        if state in file_queue.ACTIVE_JOB_STATES:
+            self.printing = True
+        if not self.active or state not in file_queue.IDLE_JOB_STATES:
             return
+        self.printing = False
         if self._deferred_deletes:
             deferred, self._deferred_deletes = self._deferred_deletes, []
             await self._drop_outputs(deferred, keep=())
@@ -503,6 +521,38 @@ class Helix3mfConverter(file_queue.FileTracker):
         for source in sorted(found):
             self.enqueue(source)
 
+    # -- pacing --------------------------------------------------------------
+
+    def _throttle(self) -> Callable[[int], None]:
+        """A throttle for one pass over a file, on a worker thread. It paces
+        while a print runs on a host that may not analyze whole files then,
+        and follows a print that starts or ends during the pass. A closed
+        converter never paces: Moonraker's exit waits for its threads."""
+        limiter = None  # type: Optional[reader.DutyCycleLimiter]
+        base = 0
+
+        def pace(done: int) -> None:
+            nonlocal limiter, base
+            if self._closed or reader.whole_file_analysis_allowed(
+                    self.printing, self.cpu_count, self.memory_kb):
+                limiter = None
+                return
+            if limiter is None:
+                limiter, base = reader.DutyCycleLimiter(), done
+            limiter.pace(done - base)
+
+        return pace
+
+    def _file_md5(self, path: Path) -> str:
+        return file_md5(path, self._throttle())
+
+    async def _read_print_state(self) -> None:
+        """A Moonraker restarted during a print gets no job event for it, nor
+        for a print that Klipper's restart ended."""
+        running = await file_queue.print_running(self.klippy_apis)
+        if running is not None:
+            self.printing = running
+
     # -- conversion ----------------------------------------------------------
 
     def _up_to_date(self, source: str, mtime: float, size: int) -> bool:
@@ -533,6 +583,7 @@ class Helix3mfConverter(file_queue.FileTracker):
                 return await self._start_existing(source, user)
             return _print_result()
 
+        await self._read_print_state()
         previous = self.records.get(source, [])
         try:
             plan = await self.eventloop.run_in_thread(self._read_plates, full)
@@ -568,7 +619,7 @@ class Helix3mfConverter(file_queue.FileTracker):
                 Conversion.from_dict(c.to_dict())
                 for s, g in self.records.items() if s != source for c in g
             ] + [Conversion.from_dict(c.to_dict()) for c in previous]
-            plan_args = (self.gc_path, source, plate, multi, plate_md5, known)
+            plan_args = (self.gc_path, source, plate, multi, plate_md5, known, self._file_md5)
             action, output, owned = await self.eventloop.run_in_thread(plan_output, *plan_args)
             if action == "taken":
                 conv.state = STATE_FAILED
@@ -690,7 +741,7 @@ class Helix3mfConverter(file_queue.FileTracker):
                 held = self.gc_path / output
                 if held.is_file():
                     conv.output, conv.owned = output, True
-                    conv.output_md5 = await self.eventloop.run_in_thread(file_md5, held)
+                    conv.output_md5 = await self.eventloop.run_in_thread(self._file_md5, held)
             else:
                 conv.state, conv.error = STATE_FAILED, f"publishing the output failed: {e}"
             return _print_result()
@@ -701,11 +752,10 @@ class Helix3mfConverter(file_queue.FileTracker):
             bool(result.get("print_started")), bool(result.get("print_queued"))
         )
 
-    @staticmethod
-    def _extract(full: Path, plate: int, dest: Path) -> str:
+    def _extract(self, full: Path, plate: int, dest: Path) -> str:
         try:
             with zipfile.ZipFile(full) as zf:
-                return extract_plate(zf, plate, dest)
+                return extract_plate(zf, plate, dest, self._throttle())
         except ConversionError:
             raise
         except Exception as e:
@@ -769,7 +819,7 @@ class Helix3mfConverter(file_queue.FileTracker):
             path = self.gc_path / conv.output
             try:
                 unchanged = path.is_file() and await self.eventloop.run_in_thread(
-                    file_md5, path
+                    self._file_md5, path
                 ) == conv.output_md5
             except OSError:
                 unchanged = False
