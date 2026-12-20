@@ -5192,7 +5192,6 @@
   <translation tag="Start Probing" fr="Démarrer le palpage"/>
   <translation tag="Start Tuning" fr="Démarrer le réglage"/>
   <translation tag="Start a new {} h interval? The hours counted so far are discarded." fr="Commencer un nouvel intervalle de {} h ? Les heures comptées jusqu’ici sont perdues."/>
-  <translation tag="Start a print first: Save needs the Z offset your start macro applies." fr="Lancez d’abord une impression : l’enregistrement a besoin du Z-Offset que votre macro de démarrage applique."/>
   <translation tag="Start anyway?" fr="Démarrer quand même ?"/>
   <translation tag="Start at" fr="Commencer à"/>
   <translation tag="Start drying" fr="Démarrer le séchage"/>

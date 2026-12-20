@@ -5184,7 +5184,6 @@
   <translation tag="Start Probing" ja="プローブ開始"/>
   <translation tag="Start Tuning" ja="チューニングを開始"/>
   <translation tag="Start a new {} h interval? The hours counted so far are discarded." ja="新しい {} 時間の間隔を開始しますか？これまでの時間は破棄されます。"/>
-  <translation tag="Start a print first: Save needs the Z offset your start macro applies." ja="先に印刷を開始してください。保存には、開始マクロが適用する Z-Offset が必要です。"/>
   <translation tag="Start anyway?" ja="それでも開始しますか？"/>
   <translation tag="Start at" ja="開始位置"/>
   <translation tag="Start drying" ja="乾燥開始"/>

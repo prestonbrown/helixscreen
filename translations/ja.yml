@@ -5351,7 +5351,6 @@ translations:
   Start Probing: プローブ開始
   Start Tuning: "チューニングを開始"
   Start a new {} h interval? The hours counted so far are discarded.: '新しい {} 時間の間隔を開始しますか？これまでの時間は破棄されます。'
-  'Start a print first: Save needs the Z offset your start macro applies.': '先に印刷を開始してください。保存には、開始マクロが適用する Z-Offset が必要です。'
   Start anyway?: 'それでも開始しますか？'
   Start at: 開始位置
   Start Check: チェック開始

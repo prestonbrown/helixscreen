@@ -229,8 +229,18 @@ void apply_and_save_or(IMoonrakerAPI* api, helix::ui::SaveConfigWatch& save_watc
     // restart means a SAVE_CONFIG reported failed (a restart outlasting the watch)
     // cannot leave a Save up that would fold the same delta a second time.
     const bool spends_pending_delta = ps && !pre_apply.empty();
+    // The pre-apply replaced the live offset with the adjustment alone. An apply
+    // that fails puts the live offset back, so the print keeps the offset the user
+    // set and a retry folds the same adjustment.
+    std::string restore_live;
+    if (ps && !pre_apply.empty()) {
+        restore_live = fmt::format("SET_GCODE_OFFSET Z={:.3f}",
+                                   static_cast<double>(lv_subject_get_int(
+                                       ps->motion_state().get_gcode_z_offset_subject())) /
+                                       1000.0);
+    }
     auto send_apply = [api, apply_cmd, apply_script, &save_watch, on_saved, on_error, ps,
-                       spends_pending_delta]() {
+                       spends_pending_delta, restore_live]() {
         // ERROR_OWNERSHIP_OK: the error callback forwards to on_error, which every
         // caller surfaces (a toast in ControlsPanel and PrintTuneOverlay, the
         // calibration result in ZOffsetCalibrationPanel). The gate reads only the
@@ -246,8 +256,14 @@ void apply_and_save_or(IMoonrakerAPI* api, helix::ui::SaveConfigWatch& save_watc
                 }
                 begin_save_config(api, save_watch, on_saved, on_error);
             },
-            [apply_cmd, on_error](const MoonrakerError& err) {
+            [api, apply_cmd, on_error, restore_live](const MoonrakerError& err) {
                 spdlog::error("[ZOffsetUtils] {} failed: {}", apply_cmd, err.message);
+                if (!restore_live.empty()) {
+                    helix::ui::run_on_main("ZOffsetUtils::restore_live", [api, restore_live]() {
+                        spdlog::info("[ZOffsetUtils] Restoring the live offset: {}", restore_live);
+                        api->execute_gcode(restore_live, nullptr, nullptr);
+                    });
+                }
                 if (!on_error)
                     return;
                 // Klipper's reply arrives on the WebSocket thread; on_error is UI-facing.
@@ -586,26 +602,18 @@ AdjustResult adjust(IMoonrakerAPI* api, PrinterState* ps, double session_base_mm
 
 namespace {
 
-/// The start macro applies per-material offsets on its own while Z offset by
-/// material is off here: the live gcode offset is what the macro applied plus
-/// the user's adjustment, and a machine-wide save folds only the adjustment.
-/// Not where each pickup re-applies the head's own offset, which already tracks
-/// the adjustment as its pending delta.
-bool macro_owns_live_offset() {
-    const auto& by_material = helix::material_zoffset::MaterialZOffsetState::instance();
-    return !by_material.active() && by_material.start_macro_applies() &&
-           !get_printer_state().profile_state().z_offset_reapplied_per_head();
-}
-
-/// What the live offset holds above what the start macro applied, in microns;
-/// nullopt when that is not known (no print seen, no table entry for it).
-std::optional<int> adjustment_over_macro_microns(int live_microns) {
-    const auto applied =
-        helix::material_zoffset::MaterialZOffsetState::instance().macro_applied_microns();
-    if (!applied) {
-        return std::nullopt;
+/// The firmware sets part of the live offset itself, so only the user's
+/// adjustment, the pending delta, is theirs to save: where each pickup
+/// re-applies the head's own offset, and where the start macro sets a
+/// per-material offset while Z offset by material is off here. The macro's
+/// share comes back at every print, so folding the whole live offset would
+/// apply it twice (prestonbrown/helixscreen#1401).
+bool folds_adjustment_only(PrinterState& ps) {
+    if (ps.profile_state().z_offset_reapplied_per_head()) {
+        return true;
     }
-    return live_microns - *applied;
+    const auto& by_material = helix::material_zoffset::MaterialZOffsetState::instance();
+    return !by_material.active() && by_material.start_macro_applies();
 }
 
 } // namespace
@@ -617,10 +625,8 @@ SaveAvailability current_save_availability() {
     // answer and the XML bindings are computed from the same input.
     facts.manual_save_supported =
         lv_subject_get_int(ps.profile_state().get_z_offset_can_save_subject()) != 0;
-    // Where each pickup re-applies the head's own offset, the live value is that
-    // offset plus the user's adjustment, and only the adjustment is unsaved.
     facts.global_dirty =
-        ps.profile_state().z_offset_reapplied_per_head()
+        folds_adjustment_only(ps)
             ? ps.motion_state().get_pending_z_offset_delta() != 0
             : lv_subject_get_int(ps.motion_state().get_gcode_z_offset_subject()) != 0;
     facts.tools_dirty =
@@ -636,10 +642,6 @@ SaveAvailability current_save_availability() {
         const auto target = by_material.save_target();
         facts.manual_save_supported = target.has_value();
         facts.global_dirty = target && live != target->stored.value_or(0);
-    } else if (macro_owns_live_offset()) {
-        // Unknown still counts as dirty: the Save is offered, and says what to do.
-        const auto adjustment = adjustment_over_macro_microns(live);
-        facts.global_dirty = adjustment.value_or(live) != 0;
     }
     return facts;
 }
@@ -656,19 +658,10 @@ bool material_owns_gcode_offset() {
     return helix::material_zoffset::MaterialZOffsetState::instance().save_target().has_value();
 }
 
-/// The start macro applies a per-material offset and what it applied is not
-/// known, so no adjustment can be told apart from it.
-bool applied_offset_unknown() {
-    return macro_owns_live_offset() &&
-           !adjustment_over_macro_microns(
-                lv_subject_get_int(get_printer_state().motion_state().get_gcode_z_offset_subject()))
-                .has_value();
-}
-
 } // namespace
 
 bool folds_global(const SaveAvailability& facts) {
-    return saves_global(facts) && !material_owns_gcode_offset() && !applied_offset_unknown();
+    return saves_global(facts) && !material_owns_gcode_offset();
 }
 
 bool save_enabled() {
@@ -850,9 +843,10 @@ std::optional<SaveAvailabilityPublisher>& save_available_storage() {
     return storage;
 }
 
-/// Where each pickup re-applies the head's own offset, the firmware has already
-/// dropped an adjustment the user never saved by the time the next print starts,
-/// and Print Tune shows that print's offsets. A delta still pending from an
+/// Where the firmware sets part of the live offset (each pickup re-applying the
+/// head's own, or the start macro's absolute per-material offset), it has
+/// already dropped an adjustment the user never saved by the time the next print
+/// starts, and Print Tune shows that print's offsets. A delta still pending from an
 /// earlier print would fold an adjustment nobody can see into every head, so a
 /// print start drops it.
 void drop_unsaved_delta_at_print_start(lv_observer_t*, lv_subject_t* subject) {
@@ -867,7 +861,7 @@ void drop_unsaved_delta_at_print_start(lv_observer_t*, lv_subject_t* subject) {
         cancel_idle_store();
     }
     PrinterState& ps = get_printer_state();
-    if (started && ps.profile_state().z_offset_reapplied_per_head() &&
+    if (started && folds_adjustment_only(ps) &&
         ps.motion_state().get_pending_z_offset_delta() != 0) {
         spdlog::info("[ZOffsetUtils] Print started: dropping an unsaved {} um adjustment",
                      ps.motion_state().get_pending_z_offset_delta());
@@ -1067,8 +1061,7 @@ void run_material_save(const std::string& material, int microns) {
 SaveRoute current_save_route() {
     const auto& by_material = helix::material_zoffset::MaterialZOffsetState::instance();
     return save_route(save_available(current_save_availability()),
-                      by_material.save_target().has_value(), applied_offset_unknown(),
-                      machine_motion_blocked_now());
+                      by_material.save_target().has_value(), machine_motion_blocked_now());
 }
 
 void save_dirty_offsets_shared() {
@@ -1087,13 +1080,6 @@ void save_dirty_offsets_shared() {
     if (filament_operation_active()) {
         // The buttons are disabled here; this holds for any other caller.
         spdlog::warn("[ZOffsetUtils] Z-offset save refused while a filament operation runs");
-        return;
-    }
-    if (route == SaveRoute::AppliedUnknown) {
-        spdlog::warn("[ZOffsetUtils] Z-offset save refused: the offset the start macro applied is "
-                     "not known");
-        NOTIFY_WARNING("{}", lv_tr("Start a print first: Save needs the Z offset your start "
-                                   "macro applies."));
         return;
     }
     if (route == SaveRoute::Refused) {
@@ -1165,15 +1151,14 @@ void save_dirty_offsets_shared() {
 
 namespace {
 
-/// Z_OFFSET_APPLY_* folds the whole live offset into the saved one. On a
-/// firmware that re-applies each head's own Z offset at pickup, the live offset
-/// carries the mounted head's offset on top of the user's adjustment, and
-/// folding it would shift every head by one head's calibration. The returned
+/// Z_OFFSET_APPLY_* folds the whole live offset into the saved one. Where the
+/// firmware sets part of the live offset (folds_adjustment_only), folding it
+/// would save the head's or the material's own offset into the probe. The returned
 /// command sets the live offset to the adjustment alone (the pending delta), for
 /// the apply to fold. Empty everywhere else.
-std::string per_head_fold_gcode(PrinterState* ps, ZOffsetCalibrationStrategy strategy) {
+std::string adjustment_fold_gcode(PrinterState* ps, ZOffsetCalibrationStrategy strategy) {
     if (!ps || strategy == ZOffsetCalibrationStrategy::FIRMWARE_MANAGED ||
-        !ps->profile_state().z_offset_reapplied_per_head()) {
+        !folds_adjustment_only(*ps)) {
         return {};
     }
     return fmt::format("SET_GCODE_OFFSET Z={:.3f}",
@@ -1233,24 +1218,11 @@ void save_dirty_offsets(IMoonrakerAPI* api, helix::ui::SaveConfigWatch& save_wat
     }
     // Every caller that can fold reaches here, so the fold is decided here too,
     // whatever the caller computed.
-    std::string fold_gcode = per_head_fold_gcode(ps, strategy);
-    if (global_dirty) {
-        if (material_owns_gcode_offset() || applied_offset_unknown()) {
-            spdlog::warn("[ZOffsetUtils] Not folding the machine-wide offset into the probe: a "
-                         "per-material Z offset owns it");
-            global_dirty = false;
-        } else if (macro_owns_live_offset()) {
-            // The macro re-applies its own offset on top of the probe at every
-            // print, so only what the user added goes into the probe.
-            const int live =
-                lv_subject_get_int(get_printer_state().motion_state().get_gcode_z_offset_subject());
-            fold_gcode = fmt::format(
-                "SET_GCODE_OFFSET Z={:.3f}",
-                static_cast<double>(adjustment_over_macro_microns(live).value_or(0)) / 1000.0);
-            spdlog::info("[ZOffsetUtils] Folding only the adjustment over the start macro's "
-                         "offset: {}",
-                         fold_gcode);
-        }
+    std::string fold_gcode = adjustment_fold_gcode(ps, strategy);
+    if (global_dirty && material_owns_gcode_offset()) {
+        spdlog::warn("[ZOffsetUtils] Not folding the machine-wide offset into the probe: a "
+                     "per-material Z offset owns it");
+        global_dirty = false;
     }
 
     auto& ts = helix::ToolState::instance();

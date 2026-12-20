@@ -5321,7 +5321,6 @@ translations:
   Start Probing: '프로빙 시작'
   Start Tuning: '튜닝 시작'
   Start a new {} h interval? The hours counted so far are discarded.: '새 {}시간 주기를 시작할까요? 지금까지 누적된 시간은 초기화됩니다.'
-  'Start a print first: Save needs the Z offset your start macro applies.': '먼저 출력을 시작하세요. 저장하려면 시작 매크로가 적용하는 Z 오프셋이 필요합니다.'
   Start anyway?: '그래도 시작할까요?'
   Start at: '시작 위치'
   Start Check: '점검 시작'

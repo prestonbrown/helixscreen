@@ -325,7 +325,7 @@ adjustment is for this head until a Save after the print (`ZOffsetTuneHint::SAVE
 
 `Z_OFFSET_APPLY_PROBE` writes that coil section as `z_offset - homing_origin.z`, and
 here `homing_origin.z` also holds the mounted head's own offset. So the save folds the
-user's adjustment alone (`src/ui/calibration/z_offset_utils.cpp#per_head_fold_gcode`): it sets the
+user's adjustment alone (`src/ui/calibration/z_offset_utils.cpp#adjustment_fold_gcode`): it sets the
 live offset to the pending delta, then applies, in one script, then runs `SAVE_CONFIG`.
 What counts as unsaved is that pending delta, never the live offset
 (`current_save_availability()`). Adjustments on several heads in one print add up.

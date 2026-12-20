@@ -5256,7 +5256,6 @@
   <translation tag="Start Probing" pl="Rozpocznij pomiar"/>
   <translation tag="Start Tuning" pl="Zacznij strojenie"/>
   <translation tag="Start a new {} h interval? The hours counted so far are discarded." pl="Rozpocząć nowy interwał {} h? Dotychczas naliczone godziny zostaną odrzucone."/>
-  <translation tag="Start a print first: Save needs the Z offset your start macro applies." pl="Najpierw rozpocznij wydruk: Zapisz potrzebuje offsetu Z, który stosuje Twoje makro startowe."/>
   <translation tag="Start anyway?" pl="Uruchomić mimo to?"/>
   <translation tag="Start at" pl="Zacznij od"/>
   <translation tag="Start drying" pl="Rozpocznij suszenie"/>

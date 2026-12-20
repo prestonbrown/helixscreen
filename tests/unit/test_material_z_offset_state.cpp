@@ -26,6 +26,7 @@
 #include "moonraker_client_mock.h"
 #include "panel_widget_manager.h"
 #include "printer_discovery.h"
+#include "printer_motion_state.h"
 #include "printer_print_state.h"
 #include "printer_profile_state.h"
 #include "printer_state.h"
@@ -35,6 +36,7 @@
 #include "tool_state.h"
 #include "z_offset_utils.h"
 
+#include <cmath>
 #include <functional>
 #include <set>
 #include <string>
@@ -115,6 +117,14 @@ class MaterialStateFixture : public LVGLUITestFixture {
         status(json{{"gcode_move", json{{"homing_origin", {0.0, 0.0, mm, 0.0}}}}});
     }
 
+    /// The printer's live offset, of which @p stepped_mm came from Z steps made here.
+    void adjusted_mm(double live_mm, double stepped_mm) {
+        auto& motion = get_printer_state().motion_state();
+        motion.clear_pending_z_offset_delta();
+        motion.add_pending_z_offset_delta(static_cast<int>(std::lround(stepped_mm * 1000.0)));
+        live_offset_mm(live_mm);
+    }
+
     /// Run a save and drain until its callback reports.
     std::pair<bool, std::string> save(const std::string& material, int microns) {
         bool finished = false;
@@ -125,6 +135,10 @@ class MaterialStateFixture : public LVGLUITestFixture {
         });
         REQUIRE(wait_until([&] { return finished; }, 5000));
         return result;
+    }
+
+    bool sent_anything_that_restarts() const {
+        return api.contains("SAVE_CONFIG");
     }
 
     bool sent_anything_that_folds_or_restarts() const {
@@ -311,14 +325,12 @@ TEST_CASE_METHOD(MaterialStateFixture,
 TEST_CASE("material zoffset: where a Save goes", "[material_zoffset][zoffset]") {
     using helix::zoffset::save_route;
     using R = helix::zoffset::SaveRoute;
-    //                 available  per-material  applied unknown  motion blocked
-    CHECK(save_route(false, true, true, true) == R::None);
-    CHECK(save_route(true, true, true, true) == R::PerMaterial);
-    CHECK(save_route(true, true, false, false) == R::PerMaterial);
-    CHECK(save_route(true, false, true, false) == R::AppliedUnknown);
-    CHECK(save_route(true, false, true, true) == R::AppliedUnknown);
-    CHECK(save_route(true, false, false, false) == R::MachineWide);
-    CHECK(save_route(true, false, false, true) == R::Refused);
+    //                 available  per-material  motion blocked
+    CHECK(save_route(false, true, true) == R::None);
+    CHECK(save_route(true, true, true) == R::PerMaterial);
+    CHECK(save_route(true, true, false) == R::PerMaterial);
+    CHECK(save_route(true, false, false) == R::MachineWide);
+    CHECK(save_route(true, false, true) == R::Refused);
 }
 
 TEST_CASE_METHOD(MaterialStateFixture,
@@ -393,8 +405,8 @@ TEST_CASE_METHOD(MaterialStateFixture,
 }
 
 TEST_CASE_METHOD(MaterialStateFixture,
-                 "material zoffset state: with the setting off, a Save folds only the adjustment "
-                 "over what the start macro applied",
+                 "material zoffset state: with the setting off, a Save folds only the Z steps "
+                 "made here",
                  "[material_zoffset][zoffset]") {
     helix::zoffset::reset_shared_save();
     helix::IMoonrakerAPI* previous = get_moonraker_api();
@@ -413,13 +425,15 @@ TEST_CASE_METHOD(MaterialStateFixture,
     // Scripts that put anything of a material into the probe or the table.
     auto wrote_a_material = [this]() { return api.contains("SAVE_VARIABLE"); };
 
-    SECTION("vendor macro, no material passed: the whole babystep is the adjustment") {
+    const json kVendorTable = {
+        {"gcode_macro _START_PRINT_VARS", {{"offset_default", 0.0}, {"offset_petg", 0.08}}}};
+
+    SECTION("vendor macro, no material passed: the whole Z step is folded") {
         // The K2: "Material type not passed into START_PRINT! Using default Z offset of 0.0".
         discover({"START_PRINT", "_START_PRINT_VARS"}, true);
-        status(json{
-            {"gcode_macro _START_PRINT_VARS", {{"offset_default", 0.0}, {"offset_petg", 0.08}}}});
+        status(kVendorTable);
         state().note_print_file("");
-        live_offset_mm(-0.040);
+        adjusted_mm(-0.040, -0.040);
         REQUIRE_FALSE(state().active());
         CHECK(helix::zoffset::current_save_route() == SaveRoute::MachineWide);
         tap_save();
@@ -427,62 +441,73 @@ TEST_CASE_METHOD(MaterialStateFixture,
         CHECK(api.sent.front() == "SET_GCODE_OFFSET Z=-0.040\nZ_OFFSET_APPLY_PROBE");
         CHECK_FALSE(wrote_a_material());
     }
-    SECTION("vendor macro, a material applied: only the difference is folded") {
+    SECTION("vendor macro, a material applied: only the Z steps are folded, never its offset") {
         discover({"START_PRINT", "_START_PRINT_VARS"}, true);
-        status(json{
-            {"gcode_macro _START_PRINT_VARS", {{"offset_default", 0.0}, {"offset_petg", 0.08}}}});
+        status(kVendorTable);
         state().note_print_file("PETG");
-        live_offset_mm(0.09);
+        adjusted_mm(0.09, 0.01);
         tap_save();
         confirm_fold();
         CHECK(api.sent.front() == "SET_GCODE_OFFSET Z=0.010\nZ_OFFSET_APPLY_PROBE");
         CHECK_FALSE(wrote_a_material());
     }
-    SECTION("vendor macro, nothing adjusted: no Save is offered") {
+    SECTION("vendor macro, a material no variable can name: its Z steps still save") {
         discover({"START_PRINT", "_START_PRINT_VARS"}, true);
-        status(json{{"gcode_macro _START_PRINT_VARS", {{"offset_petg", 0.08}}}});
+        status(kVendorTable);
+        state().note_print_file("PLA Matte");
+        adjusted_mm(0.03, 0.03);
+        tap_save();
+        confirm_fold();
+        CHECK(api.sent.front() == "SET_GCODE_OFFSET Z=0.030\nZ_OFFSET_APPLY_PROBE");
+    }
+    SECTION("vendor macro, the live offset back at 0 after a print: no Save is offered") {
+        // A restart (the save's own SAVE_CONFIG) or an end macro clears the
+        // material's offset; a Save then would put minus that offset in the probe.
+        discover({"START_PRINT", "_START_PRINT_VARS"}, true);
+        status(kVendorTable);
         state().note_print_file("PETG");
-        live_offset_mm(0.08);
+        adjusted_mm(0.08, 0.0);
+        adjusted_mm(0.0, 0.0);
+        CHECK_FALSE(helix::zoffset::save_available());
+        tap_save();
+        CHECK(api.sent.empty());
+    }
+    SECTION("vendor macro, nothing stepped here: no Save is offered") {
+        discover({"START_PRINT", "_START_PRINT_VARS"}, true);
+        status(kVendorTable);
+        state().note_print_file("PETG");
+        adjusted_mm(0.08, 0.0);
         CHECK_FALSE(helix::zoffset::save_available());
         CHECK(helix::zoffset::current_save_route() == SaveRoute::None);
         tap_save();
         CHECK(ModalStack::instance().top_dialog() == nullptr);
         CHECK(api.sent.empty());
     }
-    SECTION("vendor macro, no print seen: refused, and nothing is folded or written") {
+    SECTION("vendor macro, a failed apply puts the live offset back and a retry folds the same "
+            "steps") {
         discover({"START_PRINT", "_START_PRINT_VARS"}, true);
-        status(json{{"gcode_macro _START_PRINT_VARS", {{"offset_petg", 0.08}}}});
-        live_offset_mm(0.09);
-        CHECK(helix::zoffset::current_save_route() == SaveRoute::AppliedUnknown);
-        CHECK_FALSE(helix::zoffset::folds_global(helix::zoffset::current_save_availability()));
+        status(json{{"gcode_macro _START_PRINT_VARS", {{"offset_petg", 0.05}}}});
+        state().note_print_file("PETG");
+        adjusted_mm(0.03, -0.02);
+        const std::string fold = "SET_GCODE_OFFSET Z=-0.020\nZ_OFFSET_APPLY_PROBE";
+        api.fail.insert(fold);
         tap_save();
-        CHECK(ModalStack::instance().top_dialog() == nullptr);
-        CHECK(api.sent.empty());
-    }
-    SECTION("vendor macro, the print's material has no entry and there is no default: refused") {
-        discover({"START_PRINT", "_START_PRINT_VARS"}, true);
-        status(json{{"gcode_macro _START_PRINT_VARS", {{"offset_petg", 0.08}}}});
-        state().note_print_file("ABS");
-        live_offset_mm(0.09);
-        CHECK(helix::zoffset::current_save_route() == SaveRoute::AppliedUnknown);
+        confirm_fold();
+        // Klipper ran the script's first line before the apply failed.
+        live_offset_mm(-0.020);
+        REQUIRE(wait_until([this] { return api.contains("SET_GCODE_OFFSET Z=0.030"); }, 5000));
+        CHECK_FALSE(sent_anything_that_restarts());
+        live_offset_mm(0.03);
+        api.fail.clear();
+        api.sent.clear();
         tap_save();
-        CHECK(api.sent.empty());
-    }
-    SECTION("a caller that asks to fold the global offset is refused while it is unknown") {
-        discover({"START_PRINT", "_START_PRINT_VARS"}, true);
-        status(json{{"gcode_macro _START_PRINT_VARS", {{"offset_petg", 0.08}}}});
-        live_offset_mm(0.09);
-        helix::zoffset::save_dirty_offsets(
-            &api, watch, ZOffsetCalibrationStrategy::PROBE_CALIBRATE,
-            get_printer_state().get_discovery(), true, []() {}, [](const std::string&) {},
-            &get_printer_state());
-        process_lvgl(50);
-        CHECK_FALSE(sent_anything_that_folds_or_restarts());
+        confirm_fold();
+        CHECK(api.sent.front() == fold);
     }
     SECTION("HelixScreen's macro on at the printer, off here: one tap, no reconcile") {
         discover_helix_macro();
         status(kPetgApplied);
-        live_offset_mm(0.09);
+        adjusted_mm(0.09, 0.04);
         REQUIRE(state().switch_disagrees());
         api.sent.clear();
         tap_save();

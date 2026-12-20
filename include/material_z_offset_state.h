@@ -80,14 +80,11 @@ class MaterialZOffsetState {
     /// The printer-side switch is on while this screen's setting is off.
     [[nodiscard]] bool switch_disagrees() const;
     /// The start macro applies per-material offsets at print start whatever
-    /// the setting says, so no save may fold the live offset into the probe.
+    /// the setting says, so a save folds only the user's adjustment into the
+    /// probe, never the whole live offset.
     [[nodiscard]] bool start_macro_applies() const;
     /// The setting is on and the row can write: Saves go per material.
     [[nodiscard]] bool active() const;
-    /// What the start macro applied at the current or last print's start, in
-    /// microns: the table entry of the print's material, DEFAULT when it passed
-    /// none. nullopt when no print was seen or the table holds neither.
-    [[nodiscard]] std::optional<int> macro_applied_microns() const;
     [[nodiscard]] const Table& table() const {
         return table_;
     }

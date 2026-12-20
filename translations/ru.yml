@@ -5351,7 +5351,6 @@ translations:
   Start Probing: Начать зондирование
   Start Tuning: "Начать настройку"
   Start a new {} h interval? The hours counted so far are discarded.: 'Начать новый интервал {} ч? Отсчитанные часы будут сброшены.'
-  'Start a print first: Save needs the Z offset your start macro applies.': 'Сначала запустите печать: для сохранения нужен Z-Offset, который применяет стартовый макрос.'
   Start anyway?: 'Всё равно начать?'
   Start at: Начать с
   Start Check: Начать проверку

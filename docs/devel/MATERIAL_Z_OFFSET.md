@@ -108,23 +108,26 @@ its start macro applies the table on every print.
 **Where the start macro applies offsets on its own** (`start_macro_applies()`: always for the
 vendor row, while the switch is on for HelixScreen's) **and the setting is off, a Save folds
 only the user's adjustment.** The live gcode offset is what the macro applied at print start
-plus whatever the user babystepped, and the macro re-applies its own absolute offset on top of
+plus whatever the user stepped, and the macro re-applies its own absolute offset on top of
 the probe at the next print. Folding the whole live offset would count the material's offset
-twice (#1401); the difference does not. The Save is the machine-wide save (restart confirm,
-`SAVE_CONFIG`, refused during a print) with the live offset first set to the adjustment:
+twice (#1401). The adjustment is the pending delta, the Z steps made in HelixScreen since the
+last save or print start, the same rule as a toolchanger that re-applies each head's offset
+(`folds_adjustment_only()`). The Save is the machine-wide save (restart confirm, `SAVE_CONFIG`,
+refused during a print) with the live offset first set to the adjustment:
 
 ```
-SET_GCODE_OFFSET Z=<live - applied>
+SET_GCODE_OFFSET Z=<pending delta>
 Z_OFFSET_APPLY_PROBE
 ```
 
 `Z_OFFSET_APPLY_PROBE` folds the current gcode Z offset into the probe's `z_offset`, so every
-material then shifts by the adjustment. "Applied" is `MaterialZOffsetState::macro_applied_microns()`:
-the table entry of the print's material (DEFAULT when the print passed none), the same value
-`save_target()` reports as `stored`. With no print seen, or no entry for that material and no
-DEFAULT, it is unknown: `save_route()` answers `AppliedUnknown` and the tap says to start a
-print first. The setting and the printer's switch are never touched by a Save, so a printer
-switch that disagrees with the setting saves in one tap too.
+material then shifts by the adjustment. Which material the macro applied is never needed, so a
+material the slicer did not pass, or one no variable can name, saves the same way. An apply that
+fails puts the live offset back, and a successful one spends the delta, so neither a retry nor
+a failed `SAVE_CONFIG` folds anything twice. Steps made elsewhere (a console's
+`SET_GCODE_OFFSET Z_ADJUST`) are not in the delta and offer no Save. The setting and the
+printer's switch are never touched by a Save, so a printer switch that disagrees with the
+setting saves in one tap too.
 
 With the setting on, nothing changes: the Save is the print's material entry, and the fold
 is never the answer. `save_dirty_offsets()` decides the fold itself (`folds_global()` is the
