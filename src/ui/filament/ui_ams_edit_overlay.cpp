@@ -4630,12 +4630,9 @@ void AmsEditOverlay::register_callbacks() {
              lv_obj_t* target = lv_event_get_current_target_obj(e);
              lv_obj_t* use = lv_obj_find_by_name(target, "row_use");
              lv_obj_t* row = use ? target : lv_obj_get_parent(target);
-             if (!use) {
-                 use = target;
-             }
-             // The row follows Use: a disabled or absent Use (a pinned spool, the current one)
-             // leaves the row inert too.
-             if (lv_obj_has_state(use, LV_STATE_DISABLED) || lv_obj_is_hidden(use)) {
+             // A tap on the row follows its Use: disabled (a pinned spool) or absent (the
+             // lane's own) leaves the row inert.
+             if (use && (lv_obj_has_state(use, LV_STATE_DISABLED) || lv_obj_is_hidden(use))) {
                  return;
              }
              const auto index =
