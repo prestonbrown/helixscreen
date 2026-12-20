@@ -6344,6 +6344,7 @@ translations:
   This print does not report layers, so no layer pause can be scheduled.: Ten wydruk nie raportuje warstw, więc nie można zaplanować pauzy na warstwie.
   This print needs about %.0fg but the spool has about %.0fg remaining. Start anyway?: Ten wydruk wymaga około %.0fg, a na szpuli zostało około %.0fg. Rozpocząć mimo to?
   This print never reports layer {}.: Ten wydruk nigdy nie zgłasza warstwy {}.
+  This printer can record timelapses. Turn recording on or off in the timelapse settings.: 'Ta drukarka może nagrywać timelapse. Włącz lub wyłącz nagrywanie w ustawieniach timelapse.'
   This printer cannot calibrate tool offsets automatically: Ta drukarka nie może automatycznie kalibrować offsetów narzędzi
   This printer cannot stream the sweep to the screen: Ta drukarka nie może przesyłać przemiatania na ekran
   This printer doesn't accept that nozzle size: "Ta drukarka nie przyjmuje takiego rozmiaru dyszy"
@@ -6355,6 +6356,7 @@ translations:
   This printer has no [save_variables] store yet. Update the helper macros to add one, then restart Klipper.: Ta drukarka nie ma jeszcze magazynu [save_variables]. Zaktualizuj makra pomocnicze, aby go dodać, potem zrestartuj Klippera.
   This printer has no automatic unload. Cut the filament at the head and pull it out by hand.: Ta drukarka nie ma automatycznego rozładowania. Utnij filament przy głowicy i wyciągnij go ręcznie.
   This printer has no such toolhead: "Ta drukarka nie ma takiej głowicy"
+  This printer has no timelapse recording: 'Ta drukarka nie nagrywa timelapse'
   This printer has no timezone, so its clock reads UTC. Pick yours.: Ta drukarka nie ma ustawionej strefy czasowej, więc jej zegar pokazuje UTC. Wybierz swoją.
   This printer has no {} command, so the Z-offset cannot be saved.: Ta drukarka nie ma polecenia {}, więc nie można zapisać offsetu Z.
   'This printer keeps the Z offset on its own: nothing to save.': 'Ta drukarka sama przechowuje Offset Z: nie ma czego zapisywać.'

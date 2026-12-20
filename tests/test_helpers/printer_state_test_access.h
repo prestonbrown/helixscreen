@@ -145,6 +145,7 @@ class PrinterStateTestAccess {
                 &ps.calibration_state(),
                 &ps.hardware_validation_state(),
                 &ps.composite_visibility_state(),
+                &ps.timelapse_state(),
                 &ps.network_state(),
                 &ps.versions_state(),
                 &ps.excluded_objects_state(),

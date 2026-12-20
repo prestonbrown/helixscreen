@@ -6009,6 +6009,7 @@
   <translation tag="This print does not report layers, so no layer pause can be scheduled." tr="Bu baskı katman bilgisi bildirmediğinden katmanda duraklatma planlanamıyor."/>
   <translation tag="This print needs about %.0fg but the spool has about %.0fg remaining. Start anyway?" tr="Bu baskı yaklaşık %.0fg gerektiriyor, ancak makarada yaklaşık %.0fg kaldı. Yine de başlatılsın mı?"/>
   <translation tag="This print never reports layer {}." tr="Bu baskı hiçbir zaman {} katmanını bildirmiyor."/>
+  <translation tag="This printer can record timelapses. Turn recording on or off in the timelapse settings." tr="Bu yazıcı timelapse kaydedebilir. Kaydı timelapse ayarlarından açıp kapatın."/>
   <translation tag="This printer cannot calibrate tool offsets automatically" tr="Bu yazıcı kafa ofsetlerini otomatik kalibre edemiyor"/>
   <translation tag="This printer cannot stream the sweep to the screen" tr="Bu yazıcı tarama verilerini ekrana aktaramıyor"/>
   <translation tag="This printer doesn&apos;t accept that nozzle size" tr="Bu yazıcı belirtilen nozul boyutunu kabul etmiyor"/>
@@ -6020,6 +6021,7 @@
   <translation tag="This printer has no [save_variables] store yet. Update the helper macros to add one, then restart Klipper." tr="Bu yazıcıda henüz [save_variables] depolaması yok. Eklemek için yardımcı makroları güncelleyin, ardından Klipper&apos;ı yeniden başlatın."/>
   <translation tag="This printer has no automatic unload. Cut the filament at the head and pull it out by hand." tr="Bu yazıcı otomatik filament boşaltmayı desteklemiyor. Filamenti kafada kesin ve elle çıkarın."/>
   <translation tag="This printer has no such toolhead" tr="Bu yazıcıda böyle bir baskı kafası yok"/>
+  <translation tag="This printer has no timelapse recording" tr="Bu yazıcıda timelapse kaydı yok"/>
   <translation tag="This printer has no timezone, so its clock reads UTC. Pick yours." tr="Bu yazıcıda saat dilimi ayarlı değil; saat UTC gösteriyor. Kendi saat diliminizi seçin."/>
   <translation tag="This printer has no {} command, so the Z-offset cannot be saved." tr="Bu yazıcıda {} komutu bulunmadığından Z ofseti kaydedilemiyor."/>
   <translation tag="This printer keeps the Z offset on its own: nothing to save." tr="Bu yazıcı Z ofsetini otomatik olarak saklar. Kaydetmeniz gerekmez."/>

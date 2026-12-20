@@ -6250,6 +6250,7 @@ translations:
   This print does not report layers, so no layer pause can be scheduled.: 'Esta impresión no informa capas, así que no se puede programar una pausa en una capa.'
   This print needs about %.0fg but the spool has about %.0fg remaining. Start anyway?: Esta impresión necesita aproximadamente %.0fg pero la bobina tiene aproximadamente %.0fg restantes. ¿Iniciar de todos modos?
   This print never reports layer {}.: 'Esta impresión nunca informa la capa {}.'
+  This printer can record timelapses. Turn recording on or off in the timelapse settings.: 'Esta impresora puede grabar timelapses. Activa o desactiva la grabación en los ajustes de timelapse.'
   This printer cannot calibrate tool offsets automatically: Esta impresora no puede calibrar los offsets de herramienta automáticamente
   This printer cannot stream the sweep to the screen: 'Esta impresora no puede mostrar el barrido en pantalla'
   This printer doesn't accept that nozzle size: "Esta impresora no acepta ese tamaño de boquilla"
@@ -6261,6 +6262,7 @@ translations:
   This printer has no [save_variables] store yet. Update the helper macros to add one, then restart Klipper.: "Esta impresora aún no tiene un almacén [save_variables]. Actualiza las macros de ayuda para añadirlo y reinicia Klipper."
   This printer has no automatic unload. Cut the filament at the head and pull it out by hand.: Esta impresora no tiene descarga automática. Corte el filamento en el cabezal y sáquelo a mano.
   This printer has no such toolhead: "Esta impresora no tiene ese cabezal"
+  This printer has no timelapse recording: 'Esta impresora no tiene grabación de timelapse'
   This printer has no timezone, so its clock reads UTC. Pick yours.: "Esta impresora no tiene zona horaria, así que su reloj marca UTC. Elige la tuya."
   'This printer has no {} command, so the Z-offset cannot be saved.': 'Esta impresora no tiene el comando {}, así que no se puede guardar el Z-offset.'
   'This printer keeps the Z offset on its own: nothing to save.': 'Esta impresora guarda el Offset Z por sí misma: no hay nada que guardar.'

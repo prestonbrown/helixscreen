@@ -15,6 +15,7 @@
 #include "printer_profile_state.h"
 #include "printer_state.h"
 #include "printer_temperature_state.h"
+#include "printer_timelapse_state.h"
 #include "printer_versions_state.h"
 
 #include "../catch_amalgamated.hpp"
@@ -39,6 +40,7 @@ TEST_CASE("PrinterState domain accessors return the owned members",
         {&ps.calibration_state(), &cps.calibration_state()},
         {&ps.hardware_validation_state(), &cps.hardware_validation_state()},
         {&ps.composite_visibility_state(), &cps.composite_visibility_state()},
+        {&ps.timelapse_state(), &cps.timelapse_state()},
         {&ps.network_state(), &cps.network_state()},
         {&ps.versions_state(), &cps.versions_state()},
         {&ps.excluded_objects_state(), &cps.excluded_objects_state()},

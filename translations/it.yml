@@ -6250,6 +6250,7 @@ translations:
   This print does not report layers, so no layer pause can be scheduled.: 'Questa stampa non riporta gli strati, quindi non è possibile programmare una pausa a uno strato.'
   This print needs about %.0fg but the spool has about %.0fg remaining. Start anyway?: Questa stampa richiede circa %.0fg ma la bobina ne ha circa %.0fg rimanenti. Avviare comunque?
   This print never reports layer {}.: 'Questa stampa non riporta mai lo strato {}.'
+  This printer can record timelapses. Turn recording on or off in the timelapse settings.: 'Questa stampante può registrare timelapse. Attiva o disattiva la registrazione nelle impostazioni del timelapse.'
   This printer cannot calibrate tool offsets automatically: Questa stampante non può calibrare automaticamente gli offset degli strumenti
   This printer cannot stream the sweep to the screen: 'Questa stampante non può mostrare la scansione sullo schermo'
   This printer doesn't accept that nozzle size: "Questa stampante non accetta questa dimensione dell'ugello"
@@ -6261,6 +6262,7 @@ translations:
   This printer has no [save_variables] store yet. Update the helper macros to add one, then restart Klipper.: "Questa stampante non ha ancora un archivio [save_variables]. Aggiorna le macro di ausilio per aggiungerlo, poi riavvia Klipper."
   This printer has no automatic unload. Cut the filament at the head and pull it out by hand.: Questa stampante non ha lo scarico automatico. Taglia il filamento sulla testina ed estrailo a mano.
   This printer has no such toolhead: "Questa stampante non ha una testina di questo tipo"
+  This printer has no timelapse recording: 'Questa stampante non ha la registrazione timelapse'
   This printer has no timezone, so its clock reads UTC. Pick yours.: "Questa stampante non ha un fuso orario, quindi l'orologio segna UTC. Scegli il tuo."
   'This printer has no {} command, so the Z-offset cannot be saved.': 'Questa stampante non ha il comando {}, quindi l''offset Z non può essere salvato.'
   'This printer keeps the Z offset on its own: nothing to save.': 'Questa stampante conserva l''Offset Z da sola: niente da salvare.'

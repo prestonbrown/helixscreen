@@ -327,7 +327,7 @@ constexpr std::array<CapChipSpec, kCapChipCount> kSpecs = {{
              "filament is left. Browse them on the Filament Management screen."),
      PM_DESKTOP_SCREEN(open_spoolman)},
     {C::Timelapse, "pm_chip_timelapse", "pm_chip_text_timelapse", TR_NOOP("Timelapse"),
-     TR_NOOP("The Moonraker timelapse plugin is installed. Set how it records in the timelapse "
+     TR_NOOP("This printer can record timelapses. Turn recording on or off in the timelapse "
              "settings."),
      PM_DESKTOP_SCREEN(open_timelapse)},
     {C::HelixMacros, "pm_chip_helix_macros", "pm_chip_text_helix_macros",

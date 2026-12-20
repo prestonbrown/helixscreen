@@ -3623,9 +3623,8 @@ TEST_CASE_METHOD(HelixTestFixture,
     const bool forgex = GENERATE(true, false);
     const std::string route = GENERATE(std::string("remap"), std::string("modify"));
     CAPTURE(forgex, route);
-    REQUIRE(state.profile_state().set_printer_type(forgex ? "FlashForge Adventurer 5M (ForgeX)"
-                                                          : "FlashForge Adventurer 5M",
-                                                   true, false, false));
+    REQUIRE(state.profile_state().set_printer_type(
+        forgex ? "FlashForge Adventurer 5M (ForgeX)" : "FlashForge Adventurer 5M", true, false));
     const std::string root = forgex ? "helix_staging/modified_" : ".helix_temp/modified_";
     if (route == "remap") {
         manager.modify_and_print_with_remap(kRemapFixture, {{1, 2}}, nullptr);

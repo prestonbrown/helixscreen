@@ -46,7 +46,7 @@
                style_min_width="content" variant="ghost" style_bg_color="#elevated_bg" style_bg_opa="255"
                icon="dots_vertical" text="More" icon_position="top">
       <bind_style_if name="button_square" cond="ps_strip_stacked eq 0 and ui_is_ultrawide eq 0"/>
-      <bind_flag_if cond="(print_status_camera_available ne 0) + (timelapse_owner eq 1) + (led_controllable ne 0) lt 2"
+      <bind_flag_if cond="(print_status_camera_available ne 0) + (timelapse_mid_print eq 1) + (led_controllable ne 0) lt 2"
                     flag="hidden"/>
       <event_cb trigger="clicked" callback="on_print_status_more"/>
     </ui_button>
@@ -55,7 +55,7 @@
                style_min_width="content" variant="ghost" style_bg_color="#elevated_bg" style_bg_opa="255" icon="webcam"
                text="Camera" icon_position="top">
       <bind_style_if name="button_square" cond="ps_strip_stacked eq 0 and ui_is_ultrawide eq 0"/>
-      <bind_flag_if cond="print_status_camera_available ne 0 and timelapse_owner ne 1 and led_controllable eq 0"
+      <bind_flag_if cond="print_status_camera_available ne 0 and timelapse_mid_print ne 1 and led_controllable eq 0"
                     flag="hidden" invert="true"/>
       <event_cb trigger="clicked" callback="on_print_status_open_camera"/>
     </ui_button>
@@ -64,7 +64,7 @@
                style_min_width="content" variant="ghost" style_bg_color="#elevated_bg" style_bg_opa="255"
                bind_icon="timelapse_button_icon" text="Timelapse" icon_position="top">
       <bind_style_if name="button_square" cond="ps_strip_stacked eq 0 and ui_is_ultrawide eq 0"/>
-      <bind_flag_if cond="timelapse_owner eq 1 and print_status_camera_available eq 0 and led_controllable eq 0"
+      <bind_flag_if cond="timelapse_mid_print eq 1 and print_status_camera_available eq 0 and led_controllable eq 0"
                     flag="hidden" invert="true"/>
       <event_cb trigger="clicked" callback="on_print_status_timelapse"/>
     </ui_button>
@@ -73,7 +73,7 @@
                style_min_width="content" variant="ghost" style_bg_color="#elevated_bg" style_bg_opa="255"
                bind_icon="light_button_icon" text="Light" icon_position="top">
       <bind_style_if name="button_square" cond="ps_strip_stacked eq 0 and ui_is_ultrawide eq 0"/>
-      <bind_flag_if cond="led_controllable ne 0 and print_status_camera_available eq 0 and timelapse_owner ne 1"
+      <bind_flag_if cond="led_controllable ne 0 and print_status_camera_available eq 0 and timelapse_mid_print ne 1"
                     flag="hidden" invert="true"/>
       <bind_state_if_eq subject="led_command_in_flight" state="disabled" ref_value="1"/>
       <event_cb trigger="clicked" callback="on_print_status_light"/>

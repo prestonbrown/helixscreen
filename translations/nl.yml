@@ -6352,6 +6352,7 @@ translations:
   This print does not report layers, so no layer pause can be scheduled.: Deze print meldt geen lagen, dus er kan geen laagpauze worden ingepland.
   This print needs about %.0fg but the spool has about %.0fg remaining. Start anyway?: Deze print heeft ongeveer %.0fg nodig, maar de spoel heeft nog ongeveer %.0fg. Toch starten?
   This print never reports layer {}.: Deze print meldt laag {} nooit.
+  This printer can record timelapses. Turn recording on or off in the timelapse settings.: 'Deze printer kan timelapses opnemen. Zet opnemen aan of uit in de timelapse-instellingen.'
   This printer cannot calibrate tool offsets automatically: Deze printer kan tool-offsets niet automatisch kalibreren
   This printer cannot stream the sweep to the screen: Deze printer kan de sweep niet naar het scherm streamen
   This printer doesn't accept that nozzle size: Deze printer accepteert die nozzlediameter niet
@@ -6363,6 +6364,7 @@ translations:
   This printer has no [save_variables] store yet. Update the helper macros to add one, then restart Klipper.: Deze printer heeft nog geen [save_variables]-opslag. Werk de hulpmacro's bij om er een toe te voegen en herstart daarna Klipper.
   This printer has no automatic unload. Cut the filament at the head and pull it out by hand.: Deze printer heeft geen automatisch ontladen. Knip het filament bij de printkop af en trek het er handmatig uit.
   This printer has no such toolhead: Deze printer heeft zo'n printkop niet
+  This printer has no timelapse recording: 'Deze printer kan geen timelapses opnemen'
   This printer has no timezone, so its clock reads UTC. Pick yours.: Deze printer heeft geen tijdzone, dus de klok toont UTC. Kies de jouwe.
   This printer has no {} command, so the Z-offset cannot be saved.: Deze printer heeft geen {}-commando, dus de Z-offset kan niet worden opgeslagen.
   'This printer keeps the Z offset on its own: nothing to save.': 'Deze printer houdt de Z-offset zelf bij: niets op te slaan.'

@@ -6009,6 +6009,7 @@
   <translation tag="This print does not report layers, so no layer pause can be scheduled." zh="此打印未报告层信息，因此无法设置按层暂停。"/>
   <translation tag="This print needs about %.0fg but the spool has about %.0fg remaining. Start anyway?" zh="本次打印需要约 %.0fg，但料盘仅剩约 %.0fg。仍要开始吗？"/>
   <translation tag="This print never reports layer {}." zh="此打印从不报告第 {} 层。"/>
+  <translation tag="This printer can record timelapses. Turn recording on or off in the timelapse settings." zh="此打印机可以录制延时摄影。在延时摄影设置中开启或关闭录制。"/>
   <translation tag="This printer cannot calibrate tool offsets automatically" zh="此打印机无法自动校准工具偏移"/>
   <translation tag="This printer cannot stream the sweep to the screen" zh="此打印机无法在屏幕上实时显示扫描"/>
   <translation tag="This printer doesn&apos;t accept that nozzle size" zh="此打印机不支持该喷嘴尺寸"/>
@@ -6020,6 +6021,7 @@
   <translation tag="This printer has no [save_variables] store yet. Update the helper macros to add one, then restart Klipper." zh="这台打印机还没有 [save_variables] 存储。请更新帮助宏以添加，然后重启 Klipper。"/>
   <translation tag="This printer has no automatic unload. Cut the filament at the head and pull it out by hand." zh="此打印机没有自动退料功能。请在工具头处剪断耗材，然后用手拉出。"/>
   <translation tag="This printer has no such toolhead" zh="此打印机没有该工具头"/>
+  <translation tag="This printer has no timelapse recording" zh="此打印机没有延时摄影录制功能"/>
   <translation tag="This printer has no timezone, so its clock reads UTC. Pick yours." zh="此打印机未设置时区，时钟显示的是 UTC。请选择您的时区。"/>
   <translation tag="This printer has no {} command, so the Z-offset cannot be saved." zh="此打印机没有 {} 命令，因此无法保存 Z 偏移。"/>
   <translation tag="This printer keeps the Z offset on its own: nothing to save." zh="这台打印机会自行保存 Z 偏移：无需保存。"/>

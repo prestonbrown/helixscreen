@@ -258,7 +258,7 @@ struct HeaterOffScope {
     }
     ~HeaterOffScope() {
         set_moonraker_manager(nullptr);
-        state.profile_state().set_printer_type(saved_type, true, false, false);
+        state.profile_state().set_printer_type(saved_type, true, false);
         helix::ui::set_test_toast_hook(nullptr);
         AudioSettingsManager::instance().set_completion_alert_mode(saved_mode);
         test::set_wire_state(state, PrintJobState::STANDBY);
@@ -277,8 +277,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     const bool firmware_owns = GENERATE(false, true);
     CAPTURE(firmware_owns);
     REQUIRE(state().profile_state().set_printer_type(
-        firmware_owns ? "Creality K2 Plus (Jacobean firmware)" : "Creality K2 Plus", true, false,
-        false));
+        firmware_owns ? "Creality K2 Plus (Jacobean firmware)" : "Creality K2 Plus", true, false));
     REQUIRE(state().profile_state().firmware_owns_error_heaters() == firmware_owns);
     test::set_wire_state(state(), PrintJobState::PRINTING);
     UpdateQueue::instance().drain();

@@ -6250,6 +6250,7 @@ translations:
   This print does not report layers, so no layer pause can be scheduled.: 'Эта печать не сообщает слои, поэтому паузу на слое запланировать нельзя.'
   This print needs about %.0fg but the spool has about %.0fg remaining. Start anyway?: Для этой печати нужно около %.0fг, но на катушке осталось около %.0fг. Всё равно начать?
   This print never reports layer {}.: 'Эта печать никогда не сообщает слой {}.'
+  This printer can record timelapses. Turn recording on or off in the timelapse settings.: 'Этот принтер умеет записывать таймлапсы. Включить или выключить запись можно в настройках таймлапса.'
   This printer cannot calibrate tool offsets automatically: Этот принтер не может калибровать смещения инструментов автоматически
   This printer cannot stream the sweep to the screen: 'Этот принтер не может показывать развёртку на экране'
   This printer doesn't accept that nozzle size: "Этот принтер не принимает такой размер сопла"
@@ -6261,6 +6262,7 @@ translations:
   This printer has no [save_variables] store yet. Update the helper macros to add one, then restart Klipper.: "На этом принтере ещё нет хранилища [save_variables]. Обновите вспомогательные макросы, чтобы добавить его, затем перезапустите Klipper."
   This printer has no automatic unload. Cut the filament at the head and pull it out by hand.: У этого принтера нет автоматической выгрузки. Отрежьте филамент у головки и вытащите его вручную.
   This printer has no such toolhead: "У этого принтера нет такой головки"
+  This printer has no timelapse recording: 'У этого принтера нет записи таймлапса'
   This printer has no timezone, so its clock reads UTC. Pick yours.: "У этого принтера не задан часовой пояс, поэтому часы показывают UTC. Выберите свой."
   'This printer has no {} command, so the Z-offset cannot be saved.': 'У этого принтера нет команды {}, поэтому Z-смещение нельзя сохранить.'
   'This printer keeps the Z offset on its own: nothing to save.': 'Этот принтер сам хранит Смещение Z: сохранять нечего.'

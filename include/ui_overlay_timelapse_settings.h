@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "core/observer_guard.h"
 #include "i_moonraker_api.h"
 #include "lvgl.h"
 #include "moonraker_types.h"
@@ -85,6 +86,13 @@ class TimelapseSettingsOverlay : public OverlayBase {
     /// Show the timelapse macro card when Klipper lacks TIMELAPSE_TAKE_FRAME
     void refresh_macro_card();
 
+    /// Asks whatever records timelapses on this printer to turn recording on
+    /// or off; the switch moves when the printer reports the change.
+    void request_recording(bool on);
+
+    /// Shows the recording setting the printer reports.
+    void show_recording(bool on);
+
     /**
      * @brief Update mode info text based on current selection
      * @param mode_index 0=Layer Macro, 1=Hyperlapse
@@ -111,7 +119,10 @@ class TimelapseSettingsOverlay : public OverlayBase {
     lv_obj_t* framerate_dropdown_ = nullptr;
     lv_obj_t* autorender_switch_ = nullptr;
 
+    ObserverGuard recording_observer_;
+
     void on_ui_destroyed() override {
+        recording_observer_.reset();
         enable_switch_ = nullptr;
         mode_dropdown_ = nullptr;
         framerate_dropdown_ = nullptr;
