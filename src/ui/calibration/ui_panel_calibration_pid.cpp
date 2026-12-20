@@ -26,7 +26,6 @@
 #include "core/timer_guard.h"
 #include "filament_database.h"
 #include "i_moonraker_api.h"
-#include "klipper_config_editor.h"
 #include "klippy_state.h"
 #include "locale_formats.h"
 #include "observe_language.h"
@@ -37,6 +36,7 @@
 #include "printer_network_state.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
+#include "setting_rules.h"
 #include "temperature_service.h"
 #include "thermal_rate_model.h"
 #include "tool_fan_names.h"
@@ -1871,11 +1871,21 @@ void PIDCalibrationPanel::start_migration(CalibMethod target, bool adding_fan) {
 
     EmergencyStopOverlay::instance().suppress_recovery_dialog(helix::recovery_suppression::EXTRA);
 
+    // The answer arrives on the main thread, and not at all once the panel is gone; a run
+    // that has been left or aborted since is not this migration's to continue.
     auto token = run_lifetime_.token();
-    config_editor_.safe_multi_edit(
-        *api_, section, edits,
-        [this, token, target, names_fan]() {
-            token.defer([this, target, names_fan]() {
+    applier_.set_restart_timeout_ms(migration_restart_timeout_ms_);
+    const bool started = applier_.apply(
+        *api_,
+        helix::settings_apply::rules::restart_only(section, std::move(edits), std::move(expected)),
+        [this, token, target, names_fan](const helix::settings_apply::Result& result) {
+            token.defer("PIDCal::migration_done", [this, target, names_fan, result]() {
+                if (result.outcome != helix::settings_apply::Outcome::Applied) {
+                    spdlog::error("[PIDCal] Migration failed: {}", result.error);
+                    lv_subject_set_string(&subj_error_message_, result.error.c_str());
+                    set_state(State::ERROR);
+                    return;
+                }
                 current_control_ =
                     (target == CalibMethod::MPC) ? ControlType::MPC : ControlType::PID;
                 heater_names_cooling_fan_ = names_fan;
@@ -1883,15 +1893,12 @@ void PIDCalibrationPanel::start_migration(CalibMethod target, bool adding_fan) {
                 spdlog::info("[PIDCal] Migration complete, starting calibration");
                 begin_calibration_when_ready(target);
             });
-        },
-        [this, token](const std::string& err) {
-            token.defer([this, err]() {
-                spdlog::error("[PIDCal] Migration failed: {}", err);
-                lv_subject_set_string(&subj_error_message_, err.c_str());
-                set_state(State::ERROR);
-            });
-        },
-        migration_restart_timeout_ms_, std::move(expected));
+        });
+    if (!started) {
+        spdlog::error("[PIDCal] Migration not started: another config change is in flight");
+        lv_subject_set_string(&subj_error_message_, lv_tr("Failed to save configuration"));
+        set_state(State::ERROR);
+    }
 }
 
 void PIDCalibrationPanel::send_mpc_calibrate() {

@@ -522,6 +522,7 @@ translations:
   Anonymous data to help improve HelixScreen: Anonimowe dane pomagające ulepszać HelixScreen
   Anonymous usage statistics: Anonimowe statystyki użycia
   Another client has been running a command for {} — try again when it finishes: 'Inny klient od {} wykonuje polecenie — spróbuj ponownie, gdy skończy'
+  Another config change is still being applied.: "Inna zmiana konfiguracji jest wciąż stosowana."
   Another extruder found. Is it a tool?: 'Znaleziono kolejny ekstruder. Czy to narzędzie?'
   Another filament is already in the toolhead, so the Box will not feed {}.: W głowicy jest już inny filament, więc Box nie poda {}.
   Another filament operation is heating the nozzle.: Inna operacja na filamencie grzeje dyszę.
@@ -931,6 +932,7 @@ translations:
   Calibration may still be running — response timed out: Kalibracja może nadal trwać — przekroczono czas odpowiedzi
   Calibration move may still be running — printer connection was interrupted: Ruch kalibracyjny może nadal trwać — połączenie z drukarką zostało przerwane
   Calibration request not valid: Nieprawidłowe żądanie kalibracji
+  Calibration results are waiting to be saved; saving this restarts Klipper.: "Wyniki kalibracji czekają na zapis; zapis uruchomi Klippera ponownie."
   Calibration runs at {}, about {} min: Kalibracja w {}, ok. {} min
   Calibration saved: Kalibracja zapisana
   Calibration saved but cannot apply on SDL display: Kalibracja zapisana, ale nie można jej zastosować na ekranie SDL
@@ -943,6 +945,7 @@ translations:
   Camera: Kamera
   Camera checks the bed is empty before each print: Kamera sprawdza przed każdym drukiem, czy stół jest pusty
   Can't restart Klipper while a print is running.: Nie można zrestartować Klippera w trakcie drukowania.
+  Can't change this while a print is running.: "Nie można tego zmienić podczas druku."
   Can't connect — try forgetting and re-pairing the printer: Nie można się połączyć — spróbuj zapomnieć drukarkę i sparować ją ponownie
   Can't move filament while the print is paused: Nie można ruszać filamentem, gdy druk jest wstrzymany
   Can't read filament RFID tag: Nie można odczytać tagu RFID filamentu
@@ -1475,10 +1478,12 @@ translations:
   Use {}: Użyj {}
   Used when a material has no entry: Używane, gdy materiał nie ma wpisu
   User Guide: Podręcznik użytkownika
+  'Your config could not be put back: {}': "Nie udało się przywrócić Twojej konfiguracji: {}"
   Your filament system: Twój system filamentu
   '{} could not be checked from Home - review it and tap Print': Nie udało się sprawdzić {} z ekranu głównego - przejrzyj i dotknij Drukuj
   Could not apply the new IPv4 settings.: Nie udało się zastosować nowych ustawień IPv4.
   Could not change printer.cfg: Nie udało się zmienić printer.cfg
+  Could not check for unsaved calibration results. Try again.: "Nie udało się sprawdzić niezapisanych wyników kalibracji. Spróbuj ponownie."
   ? 'Could not check webcam status.
 
     Check printer connection.'
@@ -2090,6 +2095,7 @@ translations:
   Failed to restart Klipper: Nie udało się zrestartować Klippera
   Failed to restart Moonraker.: Nie udało się zrestartować Moonrakera.
   'Failed to restart: {}': 'Nie udało się zrestartować: {}'
+  Failed to restore {}; its backup is kept in {}: "Nie udało się przywrócić {}; kopia zapasowa pozostaje w {}"
   'Failed to resume: {}': 'Nie udało się wznowić: {}'
   'Failed to rewrite G-code for Filament Mapping: {}': 'Nie udało się przepisać G-code do mapowania filamentu: {}'
   Failed to save LED configuration: Nie udało się zapisać konfiguracji LED
@@ -2976,14 +2982,17 @@ translations:
   Klipper has no [virtual_sdcard] section.: Klipper nie ma sekcji [virtual_sdcard].
   'Klipper has not loaded the timelapse macros, so no frames are captured. Add this line to printer.cfg and restart Klipper:': 'Klipper nie wczytał makr timelapse, więc klatki nie są rejestrowane. Dodaj tę linię do printer.cfg i zrestartuj Klippera:'
   Klipper is halted — restart firmware to continue: Klipper zatrzymany — zrestartuj firmware, aby kontynuować
+  Klipper is not ready.: "Klipper nie jest gotowy."
   Klipper is restarting. Timelapse frames are captured from the next print.: Klipper się restartuje. Klatki timelapse będą rejestrowane od następnego druku.
   Klipper may restart: Klipper może się zrestartować
   ? Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper's message below lists the boards.
   : Klipper na hoście został zaktualizowany, a firmware na co najmniej jednej płycie sterującej jest starszy. Komunikat Klippera poniżej wymienia płyty.
   Klipper or Moonraker may restart while it updates.: Klipper lub Moonraker mogą się zrestartować podczas aktualizacji.
   Klipper ready: Klipper gotowy
+  'Klipper reported an error: {}': "Klipper zgłosił błąd: {}"
   Klipper reserves 'default' for new calibrations. Choose another name.: Klipper rezerwuje nazwę „default” dla nowych kalibracji. Wybierz inną nazwę.
   Klipper restarting - macros activating: Restart Klippera - aktywacja makr
+  Klipper restarting...: "Restart Klippera..."
   Klipper restarts before calibrating.: Klipper zrestartuje się przed kalibracją.
   Klipper restarts, about 20 s: Klipper się restartuje, ok. 20 s
   Klipper shut down: Klipper wyłączony
@@ -2992,6 +3001,7 @@ translations:
   : Klipper przestał raportować postęp. Na małych drukarkach jego analizie może zabraknąć pamięci i Klipper się zawiesza, a restart firmware go nie obudzi. Wyłącz i włącz drukarkę (albo zrestartuj Klippera przez SSH), potem spróbuj ponownie.
   Klipper stopped reporting progress. Its analysis can run out of memory on small printers; restart Klipper, then try again.: Klipper przestał raportować postęp. Na małych drukarkach jego analizie może zabraknąć pamięci; zrestartuj Klippera i spróbuj ponownie.
   Klipper stopped while the printer was finishing a step, so the remaining steps did not run.: Klipper zatrzymał się, gdy drukarka kończyła krok, więc pozostałe kroki się nie wykonały.
+  Klipper was not ready {}s after the restart: "Klipper nie był gotowy {} s po ponownym uruchomieniu"
   Klipper will restart to apply changes.: Klipper zrestartuje się, aby zastosować zmiany.
   Klipper will restart to apply new settings.: Klipper zrestartuje się, aby zastosować nowe ustawienia.
   'Klipper: ': 'Klipper: '
@@ -4736,6 +4746,7 @@ translations:
   Restart Firmware?: Zrestartować firmware?
   Restart HelixScreen: Uruchom ponownie HelixScreen
   Restart Klipper: Uruchom ponownie Klippera
+  Restart Klipper to save?: "Uruchomić ponownie Klippera, aby zapisać?"
   Restart Klipper without rebooting: Uruchom ponownie Klippera bez restartu systemu
   Restart Klipper?: Zrestartować Klippera?
   Restart Moonraker: Uruchom ponownie Moonrakera
@@ -4938,6 +4949,7 @@ translations:
   Save Z-Offset?: Zapisać offset Z?
   Save a support bundle: Zapisz pakiet dla wsparcia
   Save all: Zapisz wszystko
+  Save and Restart: "Zapisz i uruchom ponownie"
   Save and restart Klipper: Zapisz i uruchom ponownie Klippera
   Save as {} mesh?: Zapisać jako siatkę {}?
   Save calibration: Zapisz kalibrację
@@ -4977,10 +4989,12 @@ translations:
   Saved to the printer config. It survives a restart.: Zapisano w konfiguracji drukarki. Przetrwa restart.
   Saved to {}. It applies whenever this filament becomes active.: Zapisano w {}. Obowiązuje zawsze, gdy ten filament jest aktywny.
   Saved values, and whether to ask before running: Zapisane wartości i czy pytać przed uruchomieniem
+  Saved. It takes effect at the next Klipper restart.: "Zapisano. Zadziała po następnym restarcie Klippera."
   Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved.: Zapisano. Spoolman jest offline, więc cena, lokalizacja, partia i notatki zostają tutaj niezapisane.
   Saved. The Calibration screen shows the new results.: Zapisano. Ekran Kalibracja pokazuje nowe wyniki.
   Saves a camera photo after layer 2 and when each print ends, shown in print history.: Zapisuje zdjęcie z kamery po 2. warstwie i na końcu każdego wydruku, widoczne w historii wydruków.
   Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear.: Zapisuje pozycję druku mniej więcej co sekundę, aby wydruk mógł być wznowiony po zaniku zasilania. Na karcie SD zwiększa to zużycie.
+  Saves to Klipper config and restarts Klipper.: "Zapisuje w konfiguracji Klippera i restartuje Klippera."
   Saves to Klipper config and restarts firmware.: Zapisuje do konfiguracji Klippera i restartuje firmware.
   'Saves to Spoolman spool #{}': 'Zapisuje do szpuli Spoolman #{}'
   Saves when the filament operation finishes.: Zapisze po zakończeniu operacji na filamencie.
@@ -5278,7 +5292,6 @@ translations:
   Sliced for a standard nozzle on T{}; the printer has High Flow.: Pokrojony dla standardowej dyszy na T{}; drukarka ma High Flow.
   Sliced for a High Flow nozzle; the printer has a standard one.: 'Pokrojony dla dyszy High Flow; drukarka ma standardową.'
   Sliced for a standard nozzle; the printer has High Flow.: 'Pokrojony dla standardowej dyszy; drukarka ma High Flow.'
-  Klipper restarting...: 'Restart Klippera...'
   The print changed while you were deciding, so nothing was canceled.: 'Wydruk zmienił się w trakcie decyzji, więc nic nie zostało anulowane.'
   Klipper isn't ready, so the nozzle size can't be changed: 'Klipper nie jest gotowy, więc nie można zmienić rozmiaru dyszy'
   Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.: Pokrojony dla dyszy {:g} mm na T{}; drukarka ma {:g} mm.
@@ -5307,6 +5320,7 @@ translations:
   Soft filament is never unloaded: Miękki filament nigdy nie jest rozładowywany
   Software Updates: Aktualizacje oprogramowania
   Solid: 'Pełny'
+  Some backup files could not be restored.: "Nie udało się przywrócić niektórych plików kopii zapasowej."
   Some filaments don't match the slicer's intent.: Niektóre filamenty nie zgadzają się z ustawieniami slicera.
   'Some mapped slots are short on filament:': 'Niektórym przypisanym slotom brakuje filamentu:'
   Some settings will take effect after restart.: Niektóre ustawienia zadziałają po restarcie.
@@ -5760,6 +5774,7 @@ translations:
   The buffer saw no movement for 16 seconds. Check for a blockage between the CFS and the extruder, or a stuck buffer: Bufor nie wykrył ruchu przez 16 sekund. Sprawdź, czy nie ma blokady między CFS a ekstruderem albo zablokowanego bufora
   The build plate should be on the bed but reads as removed.: Płyta robocza powinna być na stole, ale jest odczytywana jako zdjęta.
   The calibration was asked for with invalid settings.: Kalibracja została zlecona z nieprawidłowymi ustawieniami.
+  The calibration's results are still waiting to be saved. Saving your pick now restarts Klipper and drops them.: "Wyniki kalibracji nadal czekają na zapis. Zapisanie wyboru teraz uruchamia Klippera ponownie i je odrzuca."
   The camera did not confirm that timelapse recording started.: Kamera nie potwierdziła rozpoczęcia nagrywania timelapse.
   The camera saw filament stuck to the nozzle.: Kamera wykryła filament przyklejony do dyszy.
   The camera saw material where it should not be.: Kamera wykryła materiał tam, gdzie nie powinno go być.
@@ -5773,9 +5788,15 @@ translations:
   'The chamber temperature reading is out of range: its sensor is loose or damaged.': 'Odczyt temperatury komory poza zakresem: czujnik jest luźny lub uszkodzony.'
   The chamber wait already ended; nothing was stopped.: Oczekiwanie na komorę już się zakończyło; nic nie zatrzymano.
   The chamber's circulation fan is on but reads no speed.: Wentylator cyrkulacji komory jest włączony, ale nie odczytuje prędkości.
+  "The change could not be checked: the printer's settings could not be read": "Nie udało się sprawdzić zmiany: nie można odczytać ustawień drukarki"
   ? The change takes effect after Klipper restarts. This will restart Klipper firmware. Any active operations will be interrupted.
   : Zmiana zadziała po restarcie Klippera. Firmware Klipper zostanie zrestartowany. Trwające operacje zostaną przerwane.
+  The change takes effect after Klipper restarts. This will restart Klipper. Any active operations will be interrupted.: "Zmiana zadziała po restarcie Klippera. Klipper zostanie zrestartowany. Trwające operacje zostaną przerwane."
   'The change was not applied: the current settings could not be saved for a revert.': 'Zmiany nie zastosowano: nie udało się zapisać bieżących ustawień do przywrócenia.'
+  'The change was not applied: the printer still uses the old value': "Zmiana nie została zastosowana: drukarka nadal używa starej wartości"
+  The change was not saved, and {} could not be put back. Its backup is kept in {}.: "Zmiana nie została zapisana, a {} nie udało się przywrócić. Kopia zapasowa znajduje się w {}."
+  The change was not saved. Your config was not changed.: "Zmiana nie została zapisana. Twoja konfiguracja nie została zmieniona."
+  The change was not saved. Your config was put back.: "Zmiana nie została zapisana. Twoja konfiguracja została przywrócona."
   ? 'The coach listens for a message the printer sends as each strip starts, and this printer''s configuration does not load the module that sends it. Add this line to printer.cfg, restart Klipper, and try again: [respond]'
   : 'Trener czeka na komunikat, który drukarka wysyła na początku każdego paska, a konfiguracja tej drukarki nie ładuje modułu, który go wysyła. Dodaj ten wiersz do printer.cfg, zrestartuj Klippera i spróbuj ponownie: [respond]'
   The colors this head was printed in: Kolory, w jakich wydrukowano tę głowicę
@@ -5989,6 +6010,7 @@ translations:
   The printer can measure pressure advance on its own. Run it on the PA calibration screen.: Drukarka może sama zmierzyć pressure advance. Uruchom to na ekranie kalibracji PA.
   The printer can pause at a chosen layer, for a filament swap or an insert. Set the layer from the print preview.: Drukarka może zatrzymać się na wybranej warstwie, aby wymienić filament lub włożyć wkładkę. Ustaw warstwę w podglądzie wydruku.
   The printer changed while you were deciding. Try again.: "Drukarka zmieniła się w trakcie decyzji. Spróbuj ponownie."
+  The printer changed.: "Drukarka została zmieniona."
   The printer config has no section for this toolhead: "Konfiguracja drukarki nie ma sekcji dla tej głowicy"
   The printer could not connect to one of its boards at startup.: Drukarka nie połączyła się z jedną z płyt przy starcie.
   'The printer could not get the head ready: homing, picking up the head or heating the nozzle failed.': 'Drukarka nie przygotowała głowicy: bazowanie, pobranie głowicy lub grzanie dyszy nie powiodło się.'
@@ -5997,6 +6019,7 @@ translations:
   The printer did not change its bed check: Drukarka nie zmieniła sprawdzania stołu
   'The printer did not change its bed check: {}': 'Drukarka nie zmieniła sprawdzania stołu: {}'
   The printer did not confirm the calibration.: "Drukarka nie potwierdziła kalibracji."
+  The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again.: "Drukarka nie potwierdziła zmiany, więc może być zapisana albo nie. Sprawdź ustawienie przed ponownym zapisem."
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': 'Drukarka nie potwierdziła rozpoczęcia druku ({}). Może jeszcze wystartować: sprawdź drukarkę, zanim uruchomisz go ponownie.'
   The printer did not finish the calibration.: "Drukarka nie zakończyła kalibracji."
   The printer did not report its toolhead limits.: Drukarka nie podała limitów głowicy.
@@ -6082,6 +6105,7 @@ translations:
   The printer swaps between several toolheads. Manage the tools on the filament system screen.: Drukarka przełącza się między kilkoma głowicami. Zarządzaj narzędziami na ekranie systemu filamentu.
   The printer was stopped: Drukarka została zatrzymana
   The printer's computer fell behind: Komputer drukarki nie nadążył
+  The printer's config could not be read, so nothing was changed.: "Nie udało się odczytać konfiguracji drukarki, więc nic nie zmieniono."
   The printer's firmware chooses where to switch on runout: Firmware drukarki wybiera, na co przełączyć po skończeniu filamentu
   ? The remaining steps will not run. The printer finishes the command it is running first, and its heaters stay on until then.
   : Pozostałe kroki się nie wykonają. Drukarka najpierw dokończy bieżące polecenie, a jej grzałki pozostaną do tego czasu włączone.
@@ -7527,6 +7551,11 @@ translations:
   '{} → {}: no filament loaded.': '{} → {}: brak załadowanego filamentu.'
   '{}''s nozzle is still heating': Dysza {} nadal się grzeje
   '{}, {}': '{}, {}'
+  '{}. Your config could not be put back: {}': "{}. Nie udało się przywrócić Twojej konfiguracji: {}"
+  '{}. Your config was put back, but Klipper did not come back ready. Restart it from the printer.': "{}. Twoja konfiguracja została przywrócona, ale Klipper nie wrócił do gotowości. Uruchom go ponownie z drukarki."
+  '{}. Your config was put back, but Klipper was not restarted: {}': "{}. Twoja konfiguracja została przywrócona, ale Klipper nie został uruchomiony ponownie: {}"
+  '{}. Your config was put back, but the restart did not go through. Restart Klipper from the printer.': "{}. Twoja konfiguracja została przywrócona, ale ponowne uruchomienie się nie powiodło. Uruchom Klippera ponownie z drukarki."
+  '{}. Your config was put back.': "{}. Twoja konfiguracja została przywrócona."
   '{}/{} · needs you': '{}/{} · wymaga twojej uwagi'
   '{}: the tag names Spoolman spool #{}, which doesn''t exist': '{}: tag wskazuje szpulę Spoolman #{}, która nie istnieje'
   '{}: {} at {}°C': '{}: {} przy {}°C'

@@ -629,7 +629,7 @@ TEST_CASE("KlipperConfigEditor::load_config_files stops at a printer teardown mi
     helix::ui::UpdateQueue::instance().drain();
 
     CHECK_FALSE(completed);
-    CHECK(error.find("disconnected") != std::string::npos);
+    CHECK(error.find("could not be read") != std::string::npos);
 }
 
 TEST_CASE("KlipperConfigEditor::load_config_files still resolves plain includes",
@@ -901,7 +901,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     REQUIRE(helix::http::HttpExecutor::fast().inflight() == 0);
 
     CHECK_FALSE(succeeded);
-    CHECK(error.find("not found") != std::string::npos);
+    CHECK(error.find("was not saved") != std::string::npos);
 
     // Nothing was written anywhere - not a new [extrudr], not a backup.
     auto written = api.get_uploaded_config("printer.cfg");

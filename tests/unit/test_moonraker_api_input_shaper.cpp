@@ -17,12 +17,14 @@
 #include "../../include/calibration_types.h" // For InputShaperResult
 #include "../../include/moonraker_api.h"
 #include "../../include/moonraker_client_mock.h"
+#include "../../include/printer_calibration_state.h"
 #include "../../include/printer_state.h"
 #include "../../include/resonance_console.h"
 #include "../../lvgl/lvgl.h"
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/log_capture.h"
 #include "../ui_test_utils.h"
+#include "app_globals.h"
 #include "mock/moonraker_client_mock_impl.h"
 
 #include <algorithm>
@@ -1468,4 +1470,31 @@ TEST_CASE_METHOD(InputShaperTestFixture, "sweep progress carries each console fr
     CHECK(console_hz.front() == 5.0f);
     CHECK(console_hz.back() == 135.0f);
     CHECK(sweep_hz == console_hz);
+}
+
+TEST_CASE_METHOD(InputShaperTestFixture,
+                 "the shaper config answers with the live-applied one until Klipper restarts",
+                 "[input_shaper][live]") {
+    auto& calibration = get_printer_state().calibration_state();
+    InputShaperConfig applied;
+    applied.is_configured = true;
+    applied.shaper_type_x = "ei";
+    applied.shaper_freq_x = 52.5f;
+    calibration.note_input_shaper_applied(applied);
+
+    InputShaperConfig answered;
+    bool answered_ok = false;
+    api_->advanced().get_input_shaper_config(
+        [&](const InputShaperConfig& config) {
+            answered = config;
+            answered_ok = true;
+        },
+        [](const MoonrakerError&) {});
+    REQUIRE(answered_ok);
+    CHECK(answered.shaper_type_x == "ei");
+    CHECK(answered.shaper_freq_x == Catch::Approx(52.5f));
+
+    // A restart reloads the file, which is then the truth again.
+    calibration.reset_klippy_volatile();
+    CHECK_FALSE(calibration.applied_input_shaper().has_value());
 }

@@ -20,6 +20,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <dirent.h>
+#include <filesystem>
 #include <sys/stat.h>
 
 // Directory path for thumbnail cache (test G-code dir comes from RuntimeConfig::TEST_GCODE_DIR)
@@ -30,6 +31,25 @@ static constexpr const char* kThumbnailCacheDir = "build/thumbnail_cache";
 
 /// The string under @p key in a request's params, or empty when it is absent. A
 /// present non-string throws from get<std::string>(), as a malformed request should.
+/// With HELIX_MOCK_CONFIG_DIR set, a copy between two config paths copies the files there, so
+/// a config edit's backup and restore act on the files the mock serves.
+static void copy_in_mock_config_dir(const std::string& source, const std::string& dest) {
+    const char* dir = std::getenv("HELIX_MOCK_CONFIG_DIR");
+    constexpr std::string_view kRoot = "config/";
+    if (dir == nullptr || source.rfind(kRoot, 0) != 0 || dest.rfind(kRoot, 0) != 0) {
+        return;
+    }
+    const std::filesystem::path root(dir);
+    const auto to = root / dest.substr(kRoot.size());
+    std::error_code ec;
+    std::filesystem::create_directories(to.parent_path(), ec);
+    std::filesystem::copy_file(root / source.substr(kRoot.size()), to,
+                               std::filesystem::copy_options::overwrite_existing, ec);
+    if (ec) {
+        spdlog::warn("[MoonrakerClientMock] Mock copy_file in {}: {}", dir, ec.message());
+    }
+}
+
 static std::string string_param(const json& params, const char* key) {
     const json* value = helix::json_util::find_member(params, key);
     return value ? value->get<std::string>() : std::string();
@@ -676,6 +696,7 @@ void register_file_handlers(std::unordered_map<std::string, MethodHandler>& regi
         std::string dest = string_param(params, "dest");
         if (!source.empty() && !dest.empty()) {
             spdlog::info("[MoonrakerClientMock] Mock copy_file: {} -> {}", source, dest);
+            copy_in_mock_config_dir(source, dest);
             if (success_cb) {
                 json response = {{"result", {{"item", {{"path", dest}, {"root", "gcodes"}}}}}};
                 success_cb(response);

@@ -519,6 +519,7 @@ translations:
   Anonymous data to help improve HelixScreen: HelixScreen 개선을 돕기 위한 익명 데이터
   Anonymous usage statistics: 익명 사용 통계
   Another client has been running a command for {} — try again when it finishes: 다른 클라이언트가 {} 동안 명령을 실행 중입니다 — 완료된 후 다시 시도하세요
+  Another config change is still being applied.: "다른 설정 변경이 아직 적용 중입니다."
   Another extruder found. Is it a tool?: 다른 익스트루더가 감지되었습니다. 툴헤드인가요?
   Another filament is already in the toolhead, so the Box will not feed {}.: 다른 필라멘트가 이미 툴헤드에 있어 Box가 {}을(를) 공급하지 않습니다.
   Another filament operation is heating the nozzle.: 다른 필라멘트 작업에서 노즐을 가열하고 있습니다.
@@ -928,6 +929,7 @@ translations:
   Calibration may still be running — response timed out: 응답 시간이 초과되었지만 보정이 계속 실행 중일 수 있습니다
   Calibration move may still be running — printer connection was interrupted: 프린터 연결이 끊겼지만 보정 이동이 계속 실행 중일 수 있습니다
   Calibration request not valid: 유효하지 않은 보정 요청입니다
+  Calibration results are waiting to be saved; saving this restarts Klipper.: "보정 결과가 저장을 기다리고 있습니다. 저장하면 Klipper가 다시 시작됩니다."
   Calibration runs at {}, about {} min: '{}에서 보정 실행, 약 {}분 소요'
   Calibration saved: 보정이 저장되었습니다
   Calibration saved but cannot apply on SDL display: 보정이 저장되었으나 SDL 디스플레이에는 적용할 수 없습니다
@@ -940,6 +942,7 @@ translations:
   Camera: 카메라
   Camera checks the bed is empty before each print: 출력 전마다 카메라로 베드가 비어 있는지 확인합니다
   Can't restart Klipper while a print is running.: 출력이 진행 중일 때는 Klipper를 재시작할 수 없습니다.
+  Can't change this while a print is running.: "출력 중에는 변경할 수 없습니다."
   Can't connect — try forgetting and re-pairing the printer: 연결할 수 없습니다 — 프린터를 등록 해제한 후 다시 페어링해 보세요
   Can't move filament while the print is paused: 출력이 일시정지된 상태에서는 필라멘트를 이동할 수 없습니다
   Can't read filament RFID tag: 필라멘트 RFID 태그를 읽을 수 없습니다
@@ -1471,10 +1474,12 @@ translations:
   Use {}: '{} 사용'
   Used when a material has no entry: '재질 항목이 없을 때 사용됨'
   "User Guide": '사용 설명서'
+  'Your config could not be put back: {}': "설정을 되돌리지 못했습니다: {}"
   "Your filament system": '필라멘트 시스템'
   '{} could not be checked from Home - review it and tap Print': '홈에서 {}을(를) 확인할 수 없습니다 - 내용을 확인한 후 출력을 누르세요'
   Could not apply the new IPv4 settings.: '새 IPv4 설정을 적용할 수 없습니다.'
   Could not change printer.cfg: 'printer.cfg를 변경할 수 없습니다'
+  Could not check for unsaved calibration results. Try again.: "저장되지 않은 보정 결과를 확인하지 못했습니다. 다시 시도하세요."
   ? "Could not check webcam status.\nCheck printer connection."
   : "웹캠 상태를 확인할 수 없습니다.\n프린터 연결을 확인하세요."
   Could not confirm cancel: '취소를 확인할 수 없음'
@@ -2074,6 +2079,7 @@ translations:
   Failed to restart Klipper: 'Klipper 재시작 실패'
   Failed to restart Moonraker.: 'Moonraker를 재시작하지 못했습니다.'
   'Failed to restart: {}': '재시작 실패: {}'
+  Failed to restore {}; its backup is kept in {}: "{}을(를) 복원하지 못했습니다. 백업은 {}에 남아 있습니다"
   'Failed to resume: {}': '재개 실패: {}'
   'Failed to rewrite G-code for Filament Mapping: {}': '필라멘트 매핑용 G-code 다시 쓰기 실패: {}'
   Failed to save LED configuration: 'LED 구성 저장 실패'
@@ -2940,14 +2946,17 @@ translations:
   Klipper has no [virtual_sdcard] section.: 'Klipper에 [virtual_sdcard] 섹션이 없습니다.'
   'Klipper has not loaded the timelapse macros, so no frames are captured. Add this line to printer.cfg and restart Klipper:': 'Klipper에 타임랩스 매크로가 로드되지 않아 프레임이 캡처되지 않습니다. printer.cfg에 다음 줄을 추가하고 Klipper를 재시작하세요:'
   Klipper is halted — restart firmware to continue: 'Klipper가 중지되었습니다 — 계속하려면 펌웨어를 재시작하세요'
+  Klipper is not ready.: "Klipper가 준비되지 않았습니다."
   Klipper is restarting. Timelapse frames are captured from the next print.: 'Klipper가 재시작 중입니다. 다음 출력부터 타임랩스 프레임이 캡처됩니다.'
   Klipper may restart: 'Klipper가 재시작될 수 있습니다'
   ? Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper's message below lists the boards.
   : '호스트의 Klipper가 업데이트되었으나 하나 이상의 컨트롤러 보드 펌웨어가 이전 버전입니다. 아래 Klipper 메시지에 해당 보드 목록이 표시됩니다.'
   Klipper or Moonraker may restart while it updates.: '업데이트하는 동안 Klipper 또는 Moonraker가 재시작될 수 있습니다.'
   Klipper ready: 'Klipper 준비됨'
+  'Klipper reported an error: {}': "Klipper가 오류를 보고했습니다: {}"
   Klipper reserves 'default' for new calibrations. Choose another name.: 'Klipper에서는 새 보정용으로 ''default'' 이름을 예약해 두고 있습니다. 다른 이름을 선택하세요.'
   Klipper restarting - macros activating: 'Klipper 재시작 중 - 매크로 활성화 중'
+  Klipper restarting...: "Klipper 재시작 중..."
   Klipper restarts before calibrating.: '보정 전에 Klipper가 재시작됩니다.'
   Klipper restarts, about 20 s: 'Klipper 재시작 중, 약 20초 소요'
   Klipper shut down: 'Klipper 셧다운됨'
@@ -2956,6 +2965,7 @@ translations:
   : 'Klipper 진행률 보고가 중단되었습니다. 사양이 낮은 프린터에서는 분석 중 메모리가 부족해 Klipper가 응답하지 않을 수 있으며 이 경우 펌웨어 재시작이 작동하지 않습니다. 프린터 전원을 껐다 켜거나 SSH로 Klipper를 재시작한 후 다시 시도하세요.'
   Klipper stopped reporting progress. Its analysis can run out of memory on small printers; restart Klipper, then try again.: 'Klipper 진행률 보고가 중단되었습니다. 사양이 낮은 프린터에서는 분석 중 메모리가 부족할 수 있습니다. Klipper를 재시작한 후 다시 시도하세요.'
   Klipper stopped while the printer was finishing a step, so the remaining steps did not run.: '단계를 마무리하는 동안 Klipper가 중지되어 나머지 단계가 실행되지 않았습니다.'
+  Klipper was not ready {}s after the restart: "재시작 {}초 후에도 Klipper가 준비되지 않았습니다"
   Klipper will restart to apply changes.: '변경 사항을 적용하기 위해 Klipper가 재시작됩니다.'
   Klipper will restart to apply new settings.: '새 설정을 적용하기 위해 Klipper가 재시작됩니다.'
   'Klipper: ': 'Klipper: '
@@ -4620,6 +4630,7 @@ translations:
   Restart Firmware?: '펌웨어를 재시작할까요?'
   Restart HelixScreen: 'HelixScreen 재시작'
   Restart Klipper: 'Klipper 재시작'
+  Restart Klipper to save?: "저장하려면 Klipper를 재시작할까요?"
   Restart Klipper without rebooting: '시스템 재부팅 없이 Klipper만 재시작'
   Restart Klipper?: 'Klipper를 재시작할까요?'
   Restart Moonraker: 'Moonraker 재시작'
@@ -4822,6 +4833,7 @@ translations:
   Save Z-Offset?: 'Z 오프셋을 저장할까요?'
   Save a support bundle: '지원 번들 저장'
   Save all: '모두 저장'
+  Save and Restart: "저장 후 재시작"
   Save and restart Klipper: '저장 후 Klipper 재시작'
   Save as {} mesh?: '{} 메시로 저장할까요?'
   Save calibration: '보정 저장'
@@ -4861,10 +4873,12 @@ translations:
   Saved to the printer config. It survives a restart.: '프린터 구성에 저장되었습니다. 재시작 후에도 유지됩니다.'
   Saved to {}. It applies whenever this filament becomes active.: '{}에 저장되었습니다. 이 필라멘트가 활성화될 때마다 적용됩니다.'
   Saved values, and whether to ask before running: '저장된 값 및 실행 전 확인 창 표시 여부'
+  Saved. It takes effect at the next Klipper restart.: "저장되었습니다. 다음 Klipper 재시작 후 적용됩니다."
   Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved.: '저장되었습니다. Spoolman이 오프라인 상태이므로 가격, 위치, 로트 번호 및 메모는 저장되지 않고 여기에만 남습니다.'
   Saved. The Calibration screen shows the new results.: '저장되었습니다. 보정 화면에서 새 결과를 확인할 수 있습니다.'
   Saves a camera photo after layer 2 and when each print ends, shown in print history.: '2번 레이어 완료 후와 각 출력 종료 시 카메라 사진을 저장하여 출력 기록에 표시합니다.'
   Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear.: '정전 후 출력을 재개할 수 있도록 약 1초마다 출력 위치를 저장합니다. SD 카드 사용 시 수명이 단축될 수 있습니다.'
+  Saves to Klipper config and restarts Klipper.: "Klipper 설정에 저장하고 Klipper를 재시작합니다."
   Saves to Klipper config and restarts firmware.: 'Klipper 구성에 저장하고 펌웨어를 재시작합니다.'
   'Saves to Spoolman spool #{}': 'Spoolman 스풀 #{}에 저장'
   Saves when the filament operation finishes.: '필라멘트 작업이 완료되면 저장됩니다.'
@@ -5162,7 +5176,6 @@ translations:
   Sliced for a standard nozzle on T{}; the printer has High Flow.: 'T{}의 표준 노즐용으로 슬라이싱되었으나 프린터에는 고유량(High Flow) 노즐이 장착되어 있습니다.'
   Sliced for a High Flow nozzle; the printer has a standard one.: '고유량(High Flow) 노즐용으로 슬라이싱되었으나 프린터에는 표준 노즐이 장착되어 있습니다.'
   Sliced for a standard nozzle; the printer has High Flow.: '표준 노즐용으로 슬라이싱되었으나 프린터에는 고유량(High Flow) 노즐이 장착되어 있습니다.'
-  Klipper restarting...: 'Klipper 재시작 중...'
   The print changed while you were deciding, so nothing was canceled.: '결정하는 사이 출력이 달라져 아무것도 취소하지 않았습니다.'
   Klipper isn't ready, so the nozzle size can't be changed: 'Klipper가 준비되지 않아 노즐 크기를 변경할 수 없습니다'
   Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.: Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.
@@ -5191,6 +5204,7 @@ translations:
   Soft filament is never unloaded: '연질 필라멘트는 자동으로 언로드하지 않음'
   Software Updates: '소프트웨어 업데이트'
   Solid: '단색'
+  Some backup files could not be restored.: "일부 백업 파일을 복원하지 못했습니다."
   Some filaments don't match the slicer's intent.: '일부 필라멘트가 슬라이서 설정과 일치하지 않습니다.'
   'Some mapped slots are short on filament:': '매핑된 일부 슬롯의 필라멘트 잔량이 부족합니다:'
   Some settings will take effect after restart.: '일부 설정은 재시작 후에 적용됩니다.'
@@ -5640,6 +5654,7 @@ translations:
   The buffer saw no movement for 16 seconds. Check for a blockage between the CFS and the extruder, or a stuck buffer: '16초 동안 버퍼에서 움직임이 감지되지 않았습니다. CFS와 익스트루더 사이의 막힘 또는 버퍼 걸림을 확인하세요'
   The build plate should be on the bed but reads as removed.: '빌드 플레이트가 베드 위에 있어야 하지만 분리된 상태로 감지됩니다.'
   The calibration was asked for with invalid settings.: '잘못된 설정으로 보정이 요청되었습니다.'
+  The calibration's results are still waiting to be saved. Saving your pick now restarts Klipper and drops them.: "캘리브레이션 결과가 아직 저장 대기 중입니다. 지금 선택을 저장하면 Klipper가 재시작되고 결과는 버려집니다."
   The camera did not confirm that timelapse recording started.: '카메라에서 타임랩스 녹화 시작이 확인되지 않았습니다.'
   The camera saw filament stuck to the nozzle.: '카메라에서 노즐에 필라멘트가 달라붙은 것이 감지되었습니다.'
   The camera saw material where it should not be.: '카메라에서 의도하지 않은 위치에 필라멘트 잔여물이 감지되었습니다.'
@@ -5653,9 +5668,15 @@ translations:
   'The chamber temperature reading is out of range: its sensor is loose or damaged.': '챔버 온도 측정값이 허용 범위를 벗어났습니다: 센서가 헐거워졌거나 손상되었습니다.'
   The chamber wait already ended; nothing was stopped.: '챔버 대기 시간이 이미 종료되어 중지된 항목이 없습니다.'
   The chamber's circulation fan is on but reads no speed.: '챔버 순환 팬이 켜져 있지만 회전 속도가 감지되지 않습니다.'
+  "The change could not be checked: the printer's settings could not be read": "변경을 확인하지 못했습니다: 프린터 설정을 읽지 못했습니다"
   ? The change takes effect after Klipper restarts. This will restart Klipper firmware. Any active operations will be interrupted.
   : '변경 사항은 Klipper 재시작 후 적용됩니다. Klipper 펌웨어가 재시작되며 진행 중인 모든 작업이 중단됩니다.'
+  The change takes effect after Klipper restarts. This will restart Klipper. Any active operations will be interrupted.: "변경 사항은 Klipper 재시작 후 적용됩니다. Klipper가 재시작되며 진행 중인 모든 작업이 중단됩니다."
   'The change was not applied: the current settings could not be saved for a revert.': '변경 사항이 적용되지 않았습니다: 복원을 위해 현재 설정을 저장할 수 없었습니다.'
+  'The change was not applied: the printer still uses the old value': "변경이 적용되지 않았습니다: 프린터가 여전히 이전 값을 사용합니다"
+  The change was not saved, and {} could not be put back. Its backup is kept in {}.: "변경이 저장되지 않았고 {}을(를) 되돌리지 못했습니다. 백업은 {}에 보관되어 있습니다."
+  The change was not saved. Your config was not changed.: "변경이 저장되지 않았습니다. 설정은 변경되지 않았습니다."
+  The change was not saved. Your config was put back.: "변경이 저장되지 않았습니다. 설정을 되돌렸습니다."
   ? "The coach listens for a message the printer sends as each strip starts, and this printer's configuration does not load the module that sends it. Add this line to printer.cfg, restart Klipper, and try again: [respond]"
   : '첫 레이어 코치는 각 스트립이 시작될 때 프린터가 보내는 메시지를 수신해야 하지만, 현재 프린터 구성에 해당 모듈이 로드되어 있지 않습니다. printer.cfg에 다음 줄을 추가하고 Klipper를 재시작한 후 다시 시도하세요: [respond]'
   The colors this head was printed in: '이 헤드 부품이 출력된 색상'
@@ -5870,6 +5891,7 @@ translations:
   The printer can measure pressure advance on its own. Run it on the PA calibration screen.: '프린터가 프레셔 어드밴스를 자동으로 측정할 수 있습니다. PA 보정 화면에서 실행하세요.'
   The printer can pause at a chosen layer, for a filament swap or an insert. Set the layer from the print preview.: '필라멘트 교체나 부품 삽입을 위해 지정한 레이어에서 일시정지할 수 있습니다. 출력 미리보기에서 레이어를 설정하세요.'
   The printer changed while you were deciding. Try again.: '선택하는 동안 프린터 상태가 변경되었습니다. 다시 시도하세요.'
+  The printer changed.: "프린터가 변경되었습니다."
   The printer config has no section for this toolhead: '프린터 구성에 이 툴헤드에 대한 섹션이 없습니다'
   The printer could not connect to one of its boards at startup.: '시작 시 프린터가 보드 중 하나에 연결하지 못했습니다.'
   'The printer could not get the head ready: homing, picking up the head or heating the nozzle failed.': '프린터가 헤드를 준비하지 못했습니다: 원점 복귀, 헤드 픽업 또는 노즐 가열에 실패했습니다.'
@@ -5878,6 +5900,7 @@ translations:
   The printer did not change its bed check: '프린터의 베드 점검 설정이 변경되지 않았습니다'
   'The printer did not change its bed check: {}': '프린터의 베드 점검 설정이 변경되지 않았습니다: {}'
   The printer did not confirm the calibration.: '프린터에서 보정 완료가 확인되지 않았습니다.'
+  The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again.: "프린터가 변경을 확인하지 않아 저장되었을 수도 있습니다. 다시 저장하기 전에 설정을 확인하세요."
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': '프린터에서 출력 시작이 확인되지 않았습니다 ({}). 아직 시작 중일 수 있으니 다시 실행하기 전에 프린터 상태를 확인하세요.'
   The printer did not finish the calibration.: '프린터가 보정을 완료하지 못했습니다.'
   The printer did not report its toolhead limits.: '프린터에서 툴헤드 한계 범위가 보고되지 않았습니다.'
@@ -5963,6 +5986,7 @@ translations:
   The printer swaps between several toolheads. Manage the tools on the filament system screen.: '프린터가 여러 툴헤드를 전환하며 사용합니다. 필라멘트 시스템 화면에서 툴을 관리하세요.'
   The printer was stopped: '프린터가 정지되었습니다'
   The printer's computer fell behind: '프린터 컴퓨터 처리가 지연되었습니다'
+  The printer's config could not be read, so nothing was changed.: "프린터 설정을 읽지 못해 아무것도 변경되지 않았습니다."
   The printer's firmware chooses where to switch on runout: '소진 시 전환할 슬롯은 프린터 펌웨어에서 자동으로 결정합니다'
   ? The remaining steps will not run. The printer finishes the command it is running first, and its heaters stay on until then.
   : '나머지 단계는 실행되지 않습니다. 프린터가 현재 실행 중인 명령을 먼저 완료하며 그때까지 히터 전원이 유지됩니다.'
@@ -7380,6 +7404,11 @@ translations:
   '{} → {}: no filament loaded.': '{} → {}: 로드된 필라멘트가 없습니다.'
   "{}'s nozzle is still heating": '{}의 노즐이 아직 가열 중입니다'
   '{}, {}': '{}, {}'
+  '{}. Your config could not be put back: {}': "{}. 설정을 되돌리지 못했습니다: {}"
+  '{}. Your config was put back, but Klipper did not come back ready. Restart it from the printer.': "{}. 설정을 되돌렸지만 Klipper가 준비 상태로 돌아오지 않았습니다. 프린터에서 다시 시작하세요."
+  '{}. Your config was put back, but Klipper was not restarted: {}': "{}. 설정을 되돌렸지만 Klipper가 다시 시작되지 않았습니다: {}"
+  '{}. Your config was put back, but the restart did not go through. Restart Klipper from the printer.': "{}. 설정을 되돌렸지만 재시작이 완료되지 않았습니다. 프린터에서 Klipper를 다시 시작하세요."
+  '{}. Your config was put back.': "{}. 설정을 되돌렸습니다."
   '{}/{} · needs you': '{}/{} · 사용자 확인 필요'
   "{}: the tag names Spoolman spool #{}, which doesn't exist": '{0}: 태그에 지정된 Spoolman 스풀 #{1}이(가) 존재하지 않습니다'
   '{}: {} at {}°C': '{}: {} ({}°C)'

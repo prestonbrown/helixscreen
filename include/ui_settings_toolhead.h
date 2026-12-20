@@ -24,9 +24,9 @@
 
 #include "core/static_panel_registry.h"
 #include "core/subject.h"
-#include "klipper_config_editor.h"
 #include "nozzle_size.h"
 #include "overlay_base.h"
+#include "setting_apply.h"
 #include "subject_managed_panel.h"
 #include "unit_colors.h"
 
@@ -99,14 +99,12 @@ class ToolheadSettingsOverlay : public OverlayBase {
     void confirmed(const Request& request);
     void run(const nozzle_size::ChangePlan& plan);
     void finish(const std::string& error);
-    /// Sends the size command once the config is saved, and says so if the printer refuses it.
-    void send_saved_size(IMoonrakerAPI* saved_through, const std::string& gcode);
 
     SubjectManager subjects_; // declared ahead: tears down after the subjects it owns
     char summary_buf_[160] = {};
     helix::Subject summary_{};
     helix::Subject head_count_{};
-    helix::system::KlipperConfigEditor config_editor_;
+    helix::settings_apply::SettingApplier applier_;
 
     void on_ui_destroyed() override {
         colors_focus_ = -1;

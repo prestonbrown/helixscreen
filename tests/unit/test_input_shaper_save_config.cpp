@@ -31,17 +31,21 @@
  * half a second.
  */
 
+#include "ui_modal.h"
 #include "ui_panel_input_shaper.h"
 
-#include "../lvgl_test_fixture.h"
+#include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/input_shaper_panel_test_access.h"
+#include "../test_helpers/moonraker_client_mock_test_access.h"
 #include "../test_helpers/moonraker_client_test_access.h"
 #include "../ui_test_utils.h"
+#include "app_globals.h"
 #include "core/http_executor.h"
 #include "core/update_queue.h"
 #include "moonraker_api.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
+#include "printer_calibration_state.h"
 #include "printer_state.h"
 
 #include <string>
@@ -147,14 +151,16 @@ class ToastRecorder {
     std::vector<std::string> messages_;
 };
 
-class SaveConfigFixture : public LVGLTestFixture {
+class SaveConfigFixture : public LVGLUITestFixture {
   public:
     SaveConfigFixture() : api_(client_, state_), panel_(get_global_input_shaper_panel()) {
         MoonrakerClientTestAccess::force_connection_state(client_, ConnectionState::CONNECTED);
         client_.set_simulation_speedup(1000.0);
+        get_printer_state().set_klippy_state_sync(helix::KlippyState::READY);
 
         seed_config({{kRootPath, kRootCfg}, {kOptionsPath, kOptionsCfg}});
 
+        helix::ui::modal_init_subjects();
         panel_.init_subjects();
         panel_.set_api(&client_, &api_);
         ::InputShaperPanelTestAccess::set_save_restart_timeout_ms(panel_, kRestartTimeoutMs);
@@ -164,6 +170,10 @@ class SaveConfigFixture : public LVGLTestFixture {
     }
 
     ~SaveConfigFixture() override {
+        while (lv_obj_t* top = Modal::get_top()) {
+            Modal::hide(top);
+            UpdateQueue::instance().drain();
+        }
         // Never leave a worker holding &api_ / &panel_.config_editor_ - the
         // fixture members below are about to be destroyed. A case that already
         // called settle() finds this a no-op.
@@ -391,6 +401,11 @@ TEST_CASE_METHOD(SaveConfigFixture, "the success toast survives the panel closin
                  "[input_shaper][save_config][pa_mutation]") {
     ::InputShaperPanelTestAccess::seed_axis(panel_, 'X', make_x_result(), make_curves(), kMzvChip);
     ::InputShaperPanelTestAccess::seed_axis(panel_, 'Y', make_y_result(), make_curves(), kMzvChip);
+    // The restart loads what was written, and the save is judged on it.
+    client_.set_config_settings_section("input_shaper", {{"shaper_type_x", "mzv"},
+                                                         {"shaper_freq_x", 41.6},
+                                                         {"shaper_type_y", "mzv"},
+                                                         {"shaper_freq_y", 32.6}});
 
     ToastRecorder toasts;
 
@@ -400,11 +415,173 @@ TEST_CASE_METHOD(SaveConfigFixture, "the success toast survives the panel closin
     REQUIRE(settle());
 
     CHECK(toasts.saw("Input shaper settings applied!"));
-    // The restart is announced in the save's own words, not as a bare firmware
-    // restart.
+    // A section the config did not have yet loads by restarting Klipper, and says so.
     CHECK(toasts.messages().size() >= 2);
+    CHECK(toasts.saw("Klipper restarting"));
     CHECK_FALSE(toasts.saw("Firmware restarting"));
 
     // The write itself still happened - the toast is not standing in for it.
     CHECK(has_substr(uploaded(kOptionsPath), "shaper_type_x: mzv"));
+}
+
+// A config that already has [input_shaper] takes the values live
+
+TEST_CASE_METHOD(SaveConfigFixture,
+                 "a one-axis live save keeps the other axis and the damping ratios in the note",
+                 "[input_shaper][save_config][live]") {
+    InputShaperConfig before;
+    before.is_configured = true;
+    before.shaper_type_x = "mzv";
+    before.shaper_freq_x = 47.4f;
+    before.shaper_type_y = "ei";
+    before.shaper_freq_y = 35.0f;
+    before.damping_ratio_x = 0.12f;
+    before.damping_ratio_y = 0.08f;
+    ::InputShaperPanelTestAccess::seed_config_before(panel_, before);
+    ::InputShaperPanelTestAccess::seed_axis(panel_, 'X', make_x_result(), make_curves(), kMzvChip);
+
+    ::InputShaperPanelTestAccess::save(panel_);
+    REQUIRE(settle());
+
+    const auto applied = get_printer_state().calibration_state().applied_input_shaper();
+    REQUIRE(applied.has_value());
+    CHECK(applied->shaper_freq_x == Catch::Approx(41.6f));
+    CHECK(applied->shaper_type_y == "ei");
+    CHECK(applied->shaper_freq_y == Catch::Approx(35.0f));
+    CHECK(applied->damping_ratio_x == Catch::Approx(0.12f));
+    CHECK(applied->damping_ratio_y == Catch::Approx(0.08f));
+    get_printer_state().calibration_state().reset_klippy_volatile();
+}
+
+TEST_CASE_METHOD(SaveConfigFixture,
+                 "a live save over the calibration's staged shaper writes nothing until asked",
+                 "[input_shaper][save_config][live][staged]") {
+    InputShaperConfig before;
+    before.is_configured = true;
+    before.shaper_type_x = "mzv";
+    before.shaper_freq_x = 47.4f;
+    ::InputShaperPanelTestAccess::seed_config_before(panel_, before);
+    ::InputShaperPanelTestAccess::seed_axis(panel_, 'X', make_x_result(), make_curves(), kMzvChip);
+    ::InputShaperPanelTestAccess::seed_axis(panel_, 'Y', make_y_result(), make_curves(), kMzvChip);
+    // SHAPER_CALIBRATE staged its own pick for SAVE_CONFIG.
+    helix::MoonrakerClientMockTestAccess::stage_config_change(client_, "input_shaper",
+                                                              "shaper_type_x", "2hump_ei");
+    client_.clear_gcode_script_history();
+
+    ToastRecorder toasts;
+    ::InputShaperPanelTestAccess::save(panel_);
+    REQUIRE(settle());
+
+    CHECK_FALSE(toasts.saw("Input shaper settings applied!"));
+    CHECK_FALSE(has_substr(uploaded(kOptionsPath), "shaper_freq_x: 41.6"));
+    for (const auto& script : client_.gcode_script_history()) {
+        CHECK_FALSE(has_substr(script, "SET_INPUT_SHAPER"));
+    }
+    // Waiting on the user's yes: no restart went out either.
+    CHECK_FALSE(toasts.saw("restarting"));
+}
+
+namespace {
+
+/// A shaper save over values the calibration staged for SAVE_CONFIG: the panel asks first.
+void seed_staged_save(SaveConfigFixture& f, MoonrakerClientMock& client, InputShaperPanel& panel) {
+    InputShaperConfig before;
+    before.is_configured = true;
+    before.shaper_type_x = "mzv";
+    before.shaper_freq_x = 47.4f;
+    ::InputShaperPanelTestAccess::seed_config_before(panel, before);
+    ::InputShaperPanelTestAccess::seed_axis(panel, 'X', make_x_result(), make_curves(), kMzvChip);
+    ::InputShaperPanelTestAccess::seed_axis(panel, 'Y', make_y_result(), make_curves(), kMzvChip);
+    helix::MoonrakerClientMockTestAccess::stage_config_change(client, "input_shaper",
+                                                              "shaper_type_x", "2hump_ei");
+    client.clear_gcode_script_history();
+    (void)f;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(SaveConfigFixture, "the staged-values question: Save and Restart saves the pick",
+                 "[input_shaper][save_config][staged][modal]") {
+    seed_staged_save(*this, client_, panel_);
+    ::InputShaperPanelTestAccess::save(panel_);
+    UpdateQueue::instance().drain_until_empty();
+    process_lvgl(50);
+
+    lv_obj_t* dialog = Modal::get_top();
+    REQUIRE(dialog != nullptr);
+    CHECK_FALSE(has_substr(uploaded(kOptionsPath), "shaper_freq_x: 41.6"));
+
+    lv_obj_t* yes = lv_obj_find_by_name(dialog, "btn_primary");
+    REQUIRE(yes != nullptr);
+    lv_obj_send_event(yes, LV_EVENT_CLICKED, nullptr);
+    UpdateQueue::instance().drain();
+    panel_.on_deactivate(DeactivateReason::NavigateAway);
+    REQUIRE(settle());
+
+    CHECK(has_substr(uploaded(kOptionsPath), "shaper_freq_x: 41.6"));
+    CHECK(has_substr(uploaded(kOptionsPath), "shaper_type_x: mzv"));
+}
+
+TEST_CASE_METHOD(SaveConfigFixture,
+                 "the staged-values question: Cancel leaves everything as it was",
+                 "[input_shaper][save_config][staged][modal]") {
+    seed_staged_save(*this, client_, panel_);
+    ::InputShaperPanelTestAccess::save(panel_);
+    UpdateQueue::instance().drain_until_empty();
+    process_lvgl(50);
+
+    lv_obj_t* dialog = Modal::get_top();
+    REQUIRE(dialog != nullptr);
+    lv_obj_t* no = lv_obj_find_by_name(dialog, "btn_secondary");
+    REQUIRE(no != nullptr);
+    lv_obj_send_event(no, LV_EVENT_CLICKED, nullptr);
+    UpdateQueue::instance().drain();
+    REQUIRE(settle());
+
+    CHECK(Modal::get_top() == nullptr);
+    CHECK(uploaded(kOptionsPath) == kOptionsCfg);
+    for (const auto& script : client_.gcode_script_history()) {
+        CHECK_FALSE(has_substr(script, "SET_INPUT_SHAPER"));
+        CHECK_FALSE(has_substr(script, "RESTART"));
+    }
+}
+
+TEST_CASE_METHOD(SaveConfigFixture,
+                 "save_configuration applies the shaper live when the config already has one",
+                 "[input_shaper][save_config][live]") {
+    InputShaperConfig before;
+    before.is_configured = true;
+    before.shaper_type_x = "mzv";
+    before.shaper_freq_x = 47.4f;
+    before.shaper_type_y = "mzv";
+    before.shaper_freq_y = 35.0f;
+    ::InputShaperPanelTestAccess::seed_config_before(panel_, before);
+    ::InputShaperPanelTestAccess::seed_axis(panel_, 'X', make_x_result(), make_curves(), kMzvChip);
+    ::InputShaperPanelTestAccess::seed_axis(panel_, 'Y', make_y_result(), make_curves(), kMzvChip);
+    client_.clear_gcode_script_history();
+
+    ToastRecorder toasts;
+    ::InputShaperPanelTestAccess::save(panel_);
+    // handle_save_clicked() closes the panel the moment save returns.
+    panel_.on_deactivate(DeactivateReason::NavigateAway);
+    REQUIRE(settle());
+
+    CHECK(has_substr(uploaded(kOptionsPath), "shaper_freq_x: 41.6"));
+    CHECK(toasts.saw("Input shaper settings applied!"));
+    // Nothing restarts: no announcement, and the values go to the running Klipper.
+    CHECK_FALSE(toasts.saw("restarting"));
+    bool sent = false;
+    for (const auto& script : client_.gcode_script_history()) {
+        sent = sent || script == "SET_INPUT_SHAPER SHAPER_TYPE_X=mzv SHAPER_FREQ_X=41.6 "
+                                 "SHAPER_TYPE_Y=mzv SHAPER_FREQ_Y=32.6";
+    }
+    CHECK(sent);
+
+    // The config file still holds the old shaper until Klipper restarts, so the
+    // printer's current shaper is the one just applied.
+    const auto applied = get_printer_state().calibration_state().applied_input_shaper();
+    REQUIRE(applied.has_value());
+    CHECK(applied->shaper_type_x == "mzv");
+    CHECK(applied->shaper_freq_x == Catch::Approx(41.6f));
+    get_printer_state().calibration_state().reset_klippy_volatile();
 }

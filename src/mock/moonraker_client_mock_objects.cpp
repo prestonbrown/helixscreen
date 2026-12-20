@@ -481,7 +481,7 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                     {"min_temp", self->impl().get_extruder_min_temp()},
                     {"max_temp", self->impl().get_extruder_max_temp()},
                     {"min_extrude_temp", self->impl().get_extruder_min_extrude_temp()},
-                    {"nozzle_diameter", 0.4}};
+                    {"nozzle_diameter", self->impl().extruder_nozzle_diameter()}};
                 if (is_mock_kalico() && self->impl().kalico_extruder_control() == "mpc") {
                     extruder_settings["control"] = "mpc";
                     extruder_settings["heater_power"] = 50.0;

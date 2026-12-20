@@ -490,6 +490,11 @@ class MoonrakerClientMock::Impl {
 
     /// stepper_z position_endstop as configfile.settings reports it.
     [[nodiscard]] nlohmann::json stepper_z_position_endstop() const;
+    /// The nozzle diameter configfile.settings reports: what a restart read from a written
+    /// config file, else the stock 0.4 mm.
+    [[nodiscard]] double extruder_nozzle_diameter() const {
+        return extruder_nozzle_diameter_.value_or(0.4);
+    }
     void set_extruder_cooling_fan(std::string fan) {
         extruder_cooling_fan_ = std::move(fan);
     }
@@ -2244,6 +2249,8 @@ class MoonrakerClientMock::Impl {
     bool shaper_csv_writable_{true};   ///< When false, SHAPER_CALIBRATE skips writing the CSV
     std::string extruder_cooling_fan_; ///< Kalico-mode [extruder] cooling_fan; "" for none
     std::string extruder_control_;     ///< Kalico-mode [extruder] control; "" for the default
+    /// [extruder] nozzle_diameter as the last restart read it from a written config file.
+    std::optional<double> extruder_nozzle_diameter_;
     /// Config files the mock file API wrote since the last restart, by path.
     std::map<std::string, std::string> written_config_;
     std::mutex written_config_mutex_;

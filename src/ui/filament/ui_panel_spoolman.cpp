@@ -222,12 +222,15 @@ void SpoolmanPanel::on_activate() {
     refresh_spools();
 
     // A reconnect starts the registry's session again with a source of its own.
-    helix::set_registry_session_listener([this] {
-        const std::shared_ptr<helix::ISpoolSource> now = helix::current_spool_source();
-        if (now != source_ && now == helix::registry_spool_source()) {
-            preserve_scroll_ = true;
-            load_spools(/*quiet=*/true);
-        }
+    helix::set_registry_session_listener([this, tok = lifetime_.token()] {
+        // Deferred through the token: a panel destroyed while open never took this back.
+        tok.defer("SpoolmanPanel::registry_session", [this]() {
+            const std::shared_ptr<helix::ISpoolSource> now = helix::current_spool_source();
+            if (now != source_ && now == helix::registry_spool_source()) {
+                preserve_scroll_ = true;
+                load_spools(/*quiet=*/true);
+            }
+        });
     });
 
     // Start Spoolman polling for weight updates

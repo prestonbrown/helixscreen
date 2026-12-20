@@ -70,13 +70,13 @@ void query_plr_mesh_include() {
 
 /// The restart a mesh-include change ends in. The restart is machine-moving,
 /// so it keeps its own confirmation, separate from the change's.
-void offer_firmware_restart() {
+void offer_klipper_restart() {
     helix::ui::modal_confirm(
-        lv_tr("Restart Firmware?"),
-        lv_tr("The change takes effect after Klipper restarts. This will restart Klipper "
-              "firmware. Any active operations will be interrupted."),
+        lv_tr("Restart Klipper?"),
+        lv_tr("The change takes effect after Klipper restarts. This will restart Klipper. "
+              "Any active operations will be interrupted."),
         ModalSeverity::Warning, lv_tr("Restart"),
-        [] { EmergencyStopOverlay::instance().firmware_restart(); });
+        [] { EmergencyStopOverlay::instance().restart_klipper(); });
 }
 
 /// Send the mesh-include action the user confirmed. The reply republishes
@@ -96,7 +96,7 @@ void apply_plr_mesh_include(bool add) {
                     // A no-op action (the include appeared between the ask and
                     // the confirm) changed nothing, so no restart is owed.
                     if (changed) {
-                        offer_firmware_restart();
+                        offer_klipper_restart();
                     }
                 });
         },

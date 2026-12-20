@@ -11,9 +11,9 @@
 #include "core/subject.h"
 #include "display_awake_hold.h"
 #include "i_moonraker_api.h"
-#include "klipper_config_editor.h"
 #include "overlay_base.h"
 #include "pa_tuning.h"
+#include "setting_apply.h"
 #include "spoolman_types.h"
 #include "subject_managed_panel.h"
 #include "tool_state.h"
@@ -137,13 +137,6 @@ class PaTuningOverlay : public OverlayBase {
     };
     /// The pre-print routing for the tower: its tool on its own head.
     static std::map<int, int> tower_routing(int tuned_tool);
-    /// What Save to Config hands the config editor for @p extruder: the K as its
-    /// pressure_advance option, and the setting Klipper must report after the restart.
-    struct ConfigWrite {
-        std::vector<helix::system::ConfigEdit> edits;
-        std::vector<helix::system::ExpectedSetting> expected;
-    };
-    static ConfigWrite config_write_for(const std::string& extruder, float k);
     /// Why the tower cannot start on @p params' head, or empty when it can. A
     /// tower aimed at a tool needs the command that mounts that tool's head;
     /// without it the tower would heat one head and print through whichever
@@ -486,7 +479,7 @@ class PaTuningOverlay : public OverlayBase {
     helix::Subject save_material_{};
     char save_material_buf_[48] = {};
 
-    helix::system::KlipperConfigEditor config_editor_;
+    helix::settings_apply::SettingApplier applier_;
 
     /// Held while the pick or the result waits on the user, so the screensaver
     /// never covers the decision.

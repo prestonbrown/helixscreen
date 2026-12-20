@@ -13,11 +13,11 @@
 #include "core/operation_timeout_guard.h"
 #include "core/static_panel_registry.h"
 #include "core/subject.h"
-#include "klipper_config_editor.h"
 #include "moonraker_advanced_api.h"
 #include "overlay_base.h"
 #include "pid_progress_tracker.h"
 #include "save_config_restart.h"
+#include "setting_apply.h"
 #include "subject_managed_panel.h"
 
 #include <array>
@@ -399,7 +399,7 @@ class PIDCalibrationPanel : public OverlayBase {
     MoonrakerAdvancedAPI::MPCResult mpc_result_;
 
     // KlipperConfigEditor for migration
-    helix::system::KlipperConfigEditor config_editor_;
+    helix::settings_apply::SettingApplier applier_;
     /// How long a control migration's FIRMWARE_RESTART has to come back READY
     /// with the new control before the edit is reverted.
     int migration_restart_timeout_ms_ = 30000;
