@@ -176,6 +176,8 @@ void FirstLayerCoachOverlay::register_callbacks() {
         {"on_flc_end", [](lv_event_t*) { get_global_first_layer_coach_overlay().end_test(); }},
         {"on_flc_judge",
          [](lv_event_t* e) { get_global_first_layer_coach_overlay().judge_step(user_int(e)); }},
+        {"on_flc_judge_strip",
+         [](lv_event_t* e) { get_global_first_layer_coach_overlay().judge_strip(user_int(e)); }},
         {"on_flc_pick", [](lv_event_t*) { get_global_first_layer_coach_overlay().pick(); }},
         {"on_flc_refine", [](lv_event_t*) { get_global_first_layer_coach_overlay().refine(); }},
         {"on_flc_save", [](lv_event_t*) { get_global_first_layer_coach_overlay().save(); }},
@@ -822,8 +824,15 @@ void FirstLayerCoachOverlay::judge_step(int direction) {
     if (stage_ != JUDGE || direction == 0) {
         return;
     }
+    judge_strip(judged_ + (direction > 0 ? 1 : -1));
+}
+
+void FirstLayerCoachOverlay::judge_strip(int strip) {
+    if (stage_ != JUDGE) {
+        return;
+    }
     const int n = static_cast<int>(run_pass_.relative_microns.size());
-    judged_ = std::clamp(judged_ + (direction > 0 ? 1 : -1), 0, std::max(0, n - 1));
+    judged_ = std::clamp(strip, 0, std::max(0, n - 1));
     refresh_judging();
     refresh_map();
 }
