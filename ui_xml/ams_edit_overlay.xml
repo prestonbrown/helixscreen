@@ -572,6 +572,12 @@
                 clickable="false">
           <bind_flag_if_eq subject="edit_picker_state" flag="hidden" ref_value="2"/>
         </lv_obj>
+        <!-- A picked spool on its way into the lane. Below the list, so no row moves. -->
+        <text_small name="picker_saving"
+                    width="100%" long_mode="dots" bind_text="ams_edit_save_wait_text" style_text_color="#text_muted"
+                    hidden="true">
+          <bind_flag_if cond="ams_edit_save_state ne 1" flag="hidden"/>
+        </text_small>
         <lv_obj name="btn_add_new"
                 width="100%" height="#button_height" style_bg_opa="0" style_border_width="1"
                 style_border_color="#text_muted" style_border_opa="120" style_radius="#border_radius"
