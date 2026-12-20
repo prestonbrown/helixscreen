@@ -200,6 +200,59 @@ TEST_CASE_METHOD(IdleRunoutEdgeFixture,
     CHECK_FALSE(PrintStatusWidgetTestAccess::runout_modal_shown(widget));
 }
 
+TEST_CASE_METHOD(IdleRunoutEdgeFixture,
+                 "Filament pulled out of a card built before the first reading stays quiet (1497)",
+                 "[print_status_widget][runout][1497]") {
+    // Boot builds the home card before Moonraker's first status frame. The
+    // sensor then reports filament, which leaves any_runout at the 0 it already
+    // held, so the widget hears nothing until the filament comes out.
+    PrintStatusWidget widget;
+    widget.attach(create_mock_tree(), test_screen());
+    settle();
+
+    set_filament(true);
+    set_filament(false);
+
+    CHECK_FALSE(PrintStatusWidgetTestAccess::runout_modal_shown(widget));
+}
+
+TEST_CASE_METHOD(
+    IdleRunoutEdgeFixture,
+    "Filament pulled out after a Klipper restart that found it loaded stays quiet (1497)",
+    "[print_status_widget][runout][1497]") {
+    // The report: Klipper restarts with filament in the toolhead, discovery
+    // runs again, the sensor reports it loaded, and minutes later an unload
+    // macro run outside this UI ends with the operator pulling it out.
+    set_filament(true);
+    rediscover();
+
+    PrintStatusWidget widget;
+    widget.attach(create_mock_tree(), test_screen());
+    settle();
+
+    set_filament(true);
+    set_filament(false);
+
+    CHECK_FALSE(PrintStatusWidgetTestAccess::runout_modal_shown(widget));
+}
+
+TEST_CASE_METHOD(IdleRunoutEdgeFixture,
+                 "A sensor loaded before a Klipper restart but empty after it offers Load",
+                 "[print_status_widget][runout][1497]") {
+    // The filament left while Klipper was down: nobody at this UI saw it go,
+    // so the empty sensor is news the operator may not have.
+    set_filament(true);
+
+    PrintStatusWidget widget;
+    widget.attach(create_mock_tree(), test_screen());
+    settle();
+
+    rediscover();
+    set_filament(false);
+
+    CHECK(PrintStatusWidgetTestAccess::runout_modal_shown(widget));
+}
+
 TEST_CASE_METHOD(IdleRunoutEdgeFixture, "An empty sensor found on arrival still offers Load",
                  "[print_status_widget][runout][1497]") {
     // Non-vacuity: the case above asserts an absence, and would pass just as well

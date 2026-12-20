@@ -322,12 +322,6 @@ void PrintStatusWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
                 self->check_and_show_idle_runout_modal();
             } else {
                 self->runout_modal_shown_ = false;
-                // Zero also means no reading yet (a printer still being
-                // discovered, the startup grace); only a sensor that reported
-                // filament makes a later empty one an edge this widget watched.
-                if (helix::FilamentSensorManager::instance().runout_sensor_reports_filament()) {
-                    self->saw_filament_present_ = true;
-                }
             }
         },
         fsm.subjects_lifetime());
@@ -1278,9 +1272,11 @@ void PrintStatusWidget::check_and_show_idle_runout_modal() {
     // sensor in this state was pulled out by whoever is standing at the machine.
     // Announcing it back to them under a warning icon reports a fault that cannot
     // have happened. An empty sensor found on arrival is the case worth raising:
-    // that operator may not know, and Load is what they need.
+    // that operator may not know, and Load is what they need. The sensor
+    // manager remembers the readings, so a card built after the filament was
+    // reported (a boot, a reconnect, a rebuilt home panel) tells them apart too.
     // (prestonbrown/helixscreen#1497)
-    if (saw_filament_present_) {
+    if (fsm.empty_runout_sensors_were_loaded()) {
         spdlog::debug("[PrintStatusWidget] Filament left the sensor while idle - no dialog");
         return;
     }
