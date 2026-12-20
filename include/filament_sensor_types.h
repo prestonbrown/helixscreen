@@ -83,10 +83,11 @@ struct FilamentSensorState {
     int detection_count;    ///< Motion sensors: cumulative detection events
     bool available;         ///< Whether the sensor exists in current Klipper config
     bool reported;          ///< A status frame for it has arrived since discovery
+    bool reported_loaded;   ///< A status frame since discovery has reported filament
 
     FilamentSensorState()
         : filament_detected(true), enabled(true), detection_count(0), available(false),
-          reported(false) {}
+          reported(false), reported_loaded(false) {}
     // filament_detected defaults to true ("present until proven empty"): the runout
     // queries ignore the startup grace period and can run before Moonraker's first
     // status frame, which must never read as a runout.
