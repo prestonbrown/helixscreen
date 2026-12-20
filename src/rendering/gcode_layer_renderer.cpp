@@ -86,11 +86,12 @@ inline bool is_ghost_solid_surface(FeatureType t) {
 /// Default extrusion width when metadata is unavailable (mm)
 constexpr float kDefaultExtrusionWidthMm = 0.4f;
 
-/// Extrusion pixel width clamp range. An antialiased stroke draws at its exact
-/// fractional width; the floor keeps a sparse part, a lone wall or a vase,
-/// from fading out on a very small preview.
+/// Floor on the extrusion pixel width. A stroke draws at its exact fractional
+/// width at every scale; the floor keeps a sparse part, a lone wall or a vase,
+/// from fading out on a very small preview. There is no ceiling: a zoomed-in
+/// line is as wide as the plastic, and the rasterizer walks only on-canvas
+/// pixels, so width does not buy cost the screen cannot show.
 constexpr float kMinExtrusionPixelWidth = 0.25f;
-constexpr float kMaxExtrusionPixelWidth = 8.0f;
 
 } // namespace
 
@@ -2347,7 +2348,7 @@ float GCodeLayerRenderer::get_extrusion_pixel_width() const {
     // Streaming mode: no metadata available, use default 0.4mm
 
     const float pixel_width = width_mm * scale_;
-    const float clamped = std::clamp(pixel_width, kMinExtrusionPixelWidth, kMaxExtrusionPixelWidth);
+    const float clamped = std::max(pixel_width, kMinExtrusionPixelWidth);
     spdlog::trace("[GCodeLayerRenderer] extrusion width: {}mm * scale {} = {}px (clamped {})",
                   width_mm, scale_, pixel_width, clamped);
     return clamped;

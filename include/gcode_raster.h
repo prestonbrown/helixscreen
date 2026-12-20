@@ -45,9 +45,8 @@ enum class Aa { Off, On };
 /// such distinction.
 enum class ChannelOrder { Bgra, Rgba };
 
-/// Upper bound on the offsets a single thick line can produce. Extrusion pixel
-/// width is clamped to kMaxExtrusionPixelWidth (8) upstream, so this is
-/// generous headroom rather than a real limit.
+/// Upper bound on the offsets a single aliased thick line can produce: its
+/// fixed offset array. Antialiased strokes have no such limit.
 inline constexpr int kMaxThickLineOffsets = 32;
 
 /// Minimum segment length for which a perpendicular direction is meaningful.

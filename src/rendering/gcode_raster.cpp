@@ -163,8 +163,13 @@ void line_coverage(const RasterTarget& t, float x0, float y0, float x1, float y1
     const float half = 0.5f * width * std::sqrt(1.0f + gradient * gradient);
     const uint32_t rgb = argb & 0x00FFFFFF;
 
-    const int first = floor_to_int(x0);
-    const int last = floor_to_int(x1);
+    // Only the columns and rows on the surface are walked. Coordinates reach
+    // here unclipped, and a zoomed-in model runs far off the canvas, so the
+    // cost tracks what is visible however wide or long the stroke is.
+    const float major_size = static_cast<float>(steep ? t.h : t.w);
+    const float minor_size = static_cast<float>(steep ? t.w : t.h);
+    const int first = floor_to_int(std::max(x0, -1.0f));
+    const int last = floor_to_int(std::min(x1, major_size));
     for (int col = first; col <= last; ++col) {
         const float from = std::max(x0, static_cast<float>(col));
         const float to = std::min(x1, static_cast<float>(col + 1));
@@ -175,7 +180,9 @@ void line_coverage(const RasterTarget& t, float x0, float y0, float x1, float y1
         const float center = y0 + gradient * (0.5f * (from + to) - x0);
         const float lo = center - half;
         const float hi = center + half;
-        for (int row = floor_to_int(lo); static_cast<float>(row) < hi; ++row) {
+        const float row_end = std::min(hi, minor_size + 1.0f);
+        for (int row = floor_to_int(std::max(lo, -1.0f)); static_cast<float>(row) < row_end;
+             ++row) {
             const float overlap =
                 std::min(hi, static_cast<float>(row + 1)) - std::max(lo, static_cast<float>(row));
             plot_fractional(t, steep, col, row, rgb, overlap * run);
@@ -203,7 +210,7 @@ void thick_line(const RasterTarget& t, float x0, float y0, float x1, float y1, u
 
 int thick_line_offsets(int width, float* out) {
     // Clamped rather than trusted: the caller's array is kMaxThickLineOffsets
-    // long. Extrusion widths are clamped to 8 upstream so this never bites.
+    // long. Only an aliased stroke comes here, and past 32 px it stays 32.
     const int count = std::clamp(width, 1, kMaxThickLineOffsets);
 
     // Symmetric about 0, `count` of them: offsets run -(count-1)/2 .. +(count-1)/2

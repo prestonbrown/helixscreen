@@ -853,3 +853,40 @@ TEST_CASE("coverage on a partly covered pixel mixes by what each write adds", "[
     REQUIRE(s.channel(4, 4, 2) == Catch::Approx(127).margin(1)); // R
     REQUIRE(s.channel(4, 4, 0) == Catch::Approx(127).margin(1)); // B
 }
+
+TEST_CASE("a 1.5 px line is a solid core with quarter-covered edges", "[gcode_raster]") {
+    // Not rounded to 1 or 2: centered in row 10 it covers that row fully and a
+    // quarter of each neighbor.
+    Surface s(24, 24);
+    thick_line(s.target(), 2.0f, 10.5f, 22.0f, 10.5f, 0x336699u, 1.5f, Aa::On);
+    for (int x = 3; x < 21; ++x) {
+        CAPTURE(x);
+        REQUIRE(s.channel(x, 8, 3) == 0);
+        REQUIRE(s.channel(x, 9, 3) == Catch::Approx(64).margin(1));
+        REQUIRE(s.channel(x, 10, 3) == 255);
+        REQUIRE(s.channel(x, 11, 3) == Catch::Approx(64).margin(1));
+        REQUIRE(s.channel(x, 12, 3) == 0);
+    }
+}
+
+TEST_CASE("a stroke far wider than the surface covers all of it and nothing else",
+          "[gcode_raster]") {
+    // Antialiased strokes have no width cap; the walk is clipped to the surface
+    // instead, and the clip must not lose the edge rows or columns.
+    for (const bool steep : {false, true}) {
+        Surface s(16, 12);
+        if (steep) {
+            thick_line(s.target(), 8.0f, -500.0f, 8.3f, 500.0f, kOpaqueWhite, 300.0f, Aa::On);
+        } else {
+            thick_line(s.target(), -500.0f, 6.0f, 500.0f, 6.3f, kOpaqueWhite, 300.0f, Aa::On);
+        }
+        CAPTURE(steep);
+        for (int y = 0; y < 12; ++y) {
+            for (int x = 0; x < 16; ++x) {
+                CAPTURE(x, y);
+                REQUIRE(s.channel(x, y, 3) == 255);
+            }
+        }
+        REQUIRE(s.guard_band_clean());
+    }
+}
