@@ -372,8 +372,9 @@ class IdleRunoutGraceFixture : public LVGLTestFixture {
         fsm.set_master_enabled(true);
         discover_filament_sensors(fsm, {SENSOR});
         fsm.set_role(SENSOR, static_cast<uint8_t>(FilamentSensorRole::RUNOUT));
-        // Baseline present, then empty — the state a runout leaves behind.
-        fsm.update_from_status(sensor_status(true));
+        // Empty with no earlier filament reading: an empty sensor that was
+        // reported loaded first is a hand-pull, which the idle check settles
+        // before it reaches the grace.
         fsm.update_from_status(sensor_status(false));
         PostUnloadGraceTestAccess::clear_startup_grace(fsm);
         helix::ui::UpdateQueue::instance().drain();
