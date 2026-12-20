@@ -388,11 +388,13 @@ RUNEOF
     # its 20 s deadline, the hung one reaches its 2 s deadline and stops.
     export MOCK_PROBE_RC=0 HELIX_EGL_PROBE_SECS=20
     read -r rc ms < <(run_deadline_fn "busybox sh")
+    echo "probe deadline: rc=$rc ms=$ms, clock $(date +%T.%3N)"
     [ "$rc" = 0 ]
     [ "$ms" -lt 10000 ]
 
     export MOCK_PROBE_HANG=1 HELIX_EGL_PROBE_SECS=2
     read -r rc ms < <(run_deadline_fn "busybox sh")
+    echo "probe deadline: rc=$rc ms=$ms, clock $(date +%T.%3N)"
     [ "$rc" = 137 ]
     [ "$ms" -ge 2000 ]
     [ "$ms" -lt 10000 ]
