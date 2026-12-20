@@ -93,8 +93,9 @@ void stroke_path(lv_layer_t* layer, const pg::FilamentPath& path, const TubePass
 /// Paint a multi-color @p ink over a solid bore of the ink's first color already stroked along
 /// @p path (bore passes of width @p bore_w, tube gauge @p gauge). @p s0 is the path distance of
 /// the path's start along its whole route, so the pattern runs on unbroken across strokes.
-/// Coaxial strips and gradient steps are cut into short pieces along the path: this costs a few
-/// dozen lines per tube, so it belongs in the cached tube layer, never in a per-frame draw.
+/// Coaxial strips and gradient steps are cut into short pieces along the path: this costs about 30
+/// lines per 200 px of gradient tube and about 150 of coaxial tube at gauge 6, so it belongs in the
+/// cached tube layer, never in a per-frame draw.
 void paint_filament_ink(lv_layer_t* layer, const pg::FilamentPath& path, float s0, int32_t bore_w,
                         int32_t gauge, const FilamentInk& ink);
 

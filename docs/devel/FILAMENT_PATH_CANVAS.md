@@ -275,7 +275,8 @@ Coaxial colors sit side by side across the strand and turn once every 60 px of r
 (`ink_coaxial_rgb()`); a pixel that straddles two bands blends them by how much of each it covers,
 so the twist is antialiased. A gradient fades to the next color every 60 px. The period scales with
 the tube gauge (60 px at gauge 6). Walls, halo, bands and the empty and error states are untouched; a
-solid lane paints as before. The ink is cut into short pieces, tens of line draws per tube, so it
+solid lane paints as before. The ink is cut into short pieces: about 30 line draws per 200 px of gradient tube and about
+150 per 200 px of coaxial tube at gauge 6 (a bend roughly doubles the coaxial count), so it
 lives in the cached tube layer and never in a per-frame draw. The detail canvas only: the
 overview canvas (`ui_system_path_canvas.cpp`) keeps one color per unit. `HELIX_MOCK_AMS_STATE=multicolor`
 shows it; `tests/unit/test_filament_ink.cpp` (`[filament-ink]`).

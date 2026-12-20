@@ -217,7 +217,8 @@ void paint_filament_ink(lv_layer_t* layer, const pg::FilamentPath& path, float s
         // repaints what that cap reached, so every row keeps its own step's color.
         dsc.round_start = 0;
         dsc.round_end = 1;
-        for_each_ink_piece(path, s0, std::max(2.0f, period / 20.0f), 3.0f, [&](const InkPiece& p) {
+        // A piece moves the color by an eighth of the way to the next ink at most.
+        for_each_ink_piece(path, s0, std::max(2.0f, period / 8.0f), 3.0f, [&](const InkPiece& p) {
             dsc.color = lv_color_hex(ink_gradient_rgb(ink, p.s_mid, period));
             dsc.p1.x = p.x0;
             dsc.p1.y = p.y0;
