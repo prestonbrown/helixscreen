@@ -697,14 +697,12 @@ TEST_CASE_METHOD(PagesFixture, "tapping anywhere on a spool row picks it, as Use
     close_editor_overlay();
 }
 
-TEST_CASE_METHOD(PagesFixture, "a row whose Use is disabled does not pick on a tap",
+TEST_CASE_METHOD(PagesFixture, "tapping the row of the spool the lane holds picks nothing",
                  "[ams_edit_overlay][pages][picker]") {
-    REQUIRE(backend->slot_is_actively_loaded(0));
     SlotInfo lane0 = describe_lane(*backend, 0, "PETG");
     lane0.spoolman_id = 22;
     REQUIRE(helix::test::apply_edit(*backend, 0, lane0).success());
-    ScopedPrinting printing;
-    open(1, backend->get_slot_info(1), /*open_on_picker=*/true);
+    open(0, backend->get_slot_info(0), /*open_on_picker=*/true);
     SpoolInfo b;
     b.id = 22;
     b.vendor = "eSUN";
@@ -714,12 +712,10 @@ TEST_CASE_METHOD(PagesFixture, "a row whose Use is disabled does not pick on a t
     settle();
     lv_obj_t* row = lv_obj_get_child(access.widget("picker_spool_list"), 0);
     REQUIRE(row != nullptr);
-    REQUIRE(lv_obj_has_state(lv_obj_find_by_name(row, "row_use"), LV_STATE_DISABLED));
+    REQUIRE(lv_obj_is_hidden(lv_obj_find_by_name(row, "row_use")));
     lv_obj_send_event(row, LV_EVENT_CLICKED, nullptr);
     settle();
     CHECK_FALSE(result.has_value());
-    CHECK(backend->get_slot_info(0).spoolman_id == 22);
-    CHECK(backend->get_slot_info(1).spoolman_id != 22);
     close_editor_overlay();
 }
 
@@ -1666,6 +1662,57 @@ TEST_CASE_METHOD(PagesFixture, "the editor follows its lane as a spool goes in a
     CHECK(access.page() == AmsEditOverlay::kPageEmpty);
     CHECK(access.subject_text("ams_edit_empty_title") ==
           "Gate 1 is empty"); // Happy Hare counts from 0
+    close_editor_overlay();
+}
+
+TEST_CASE_METHOD(PagesFixture,
+                 "a cleared lane that still reads filament offers Edit Filament, not 'is empty'",
+                 "[ams_edit_overlay][pages][clear_spool]") {
+    const SlotInfo lane = describe_lane(*backend, 1, "PLA");
+    open(1, lane);
+    access.click("btn_clear_spool");
+    settle();
+    helix::test::answer_top_modal("btn_primary");
+    settle();
+    REQUIRE(access.page() == AmsEditOverlay::kPageEmpty);
+    REQUIRE(backend->get_slot_info(1).material.empty());
+    REQUIRE(slot_status_reports_filament(backend->get_slot_info(1).status).value_or(false));
+    const std::string title = access.subject_text("ams_edit_empty_title");
+    CHECK(title.find("has no filament type set") != std::string::npos);
+    CHECK(title.find("is empty") == std::string::npos);
+
+    REQUIRE(access.shown("btn_edit_filament"));
+    access.click("btn_edit_filament");
+    settle();
+    REQUIRE(access.page() == AmsEditOverlay::kPageSummary);
+    CHECK(access.mode() == AmsEditOverlay::kModeEdit);
+
+    access.open_page(AmsEditOverlay::kPageFilament);
+    REQUIRE(access.pick_dropdown("dropdown_material", "PETG"));
+    back();
+    settle();
+    CHECK(backend->get_slot_info(1).material == "PETG");
+    close_editor_overlay();
+}
+
+TEST_CASE_METHOD(PagesFixture,
+                 "the empty page follows a lane that reads filament when it is described",
+                 "[ams_edit_overlay][pages][clear_spool]") {
+    const SlotInfo lane = describe_lane(*backend, 1, "PLA");
+    open(1, lane);
+    access.click("btn_clear_spool");
+    settle();
+    helix::test::answer_top_modal("btn_primary");
+    settle();
+    REQUIRE(access.page() == AmsEditOverlay::kPageEmpty);
+
+    // The color is set from another screen.
+    SlotInfo colored = backend->get_slot_info(1);
+    colored.color_rgb = 0xC02020;
+    REQUIRE(helix::test::apply_edit(*backend, 1, colored).success());
+    AmsState::instance().sync_from_backend();
+    settle();
+    CHECK(access.page() == AmsEditOverlay::kPageSummary);
     close_editor_overlay();
 }
 

@@ -1916,6 +1916,11 @@ when the editor opened or the spool a clear on this page just took out
   `last_held_` with its Spoolman link and spool name dropped, saved through Spoolman's
   find-or-create (`LinkIntent::CreateAndRebind`) where Spoolman is set up and assigned to
   the lane alone where it is not.
+- **Edit Filament** (`handle_edit_filament()`) opens the summary in Edit mode for a lane
+  that holds no tracked spool, to set its material and color directly. The title reads
+  "{} has no filament type set" instead of "is empty" while the lane's sensor reports
+  filament. A lane described or given a spool from elsewhere moves the page to the summary
+  (`described_under_empty_page()`).
 - **Choose a Different Spool** opens the New Spool list.
 - **Clear Lane** is here too, for a lane that ran out and still carries its record or
   Spoolman link.
@@ -1935,7 +1940,8 @@ rows (`render_spool_list()`; search reaches the rest). Each row
 `#12 · 850 g · 85% · 3 days ago` ("Full" for an unused spool), plus "in Lane 2" for a
 spool another lane holds, or "in Lane 2, feeding the print".
 
-**Use** (`handle_row_use()`) writes the lane's staged settings first, then:
+**Use** (`handle_row_use()`) writes the lane's staged settings first. Tapping anywhere on a
+row does the same; a row with no Use button (the lane's own spool) ignores the tap. Then:
 
 - A spool another lane links moves here, and that lane is cleared once this one holds it
   (§ "Saving"). A lane a print draws from, or whose clear is refused, stops the move before
