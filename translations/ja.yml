@@ -1447,6 +1447,7 @@ translations:
   Load a new spool into {}, or turn on auto refill with a matching spool, then resume.: '{} に新しいスプールを装填するか、一致するスプールで自動補充をオンにしてから、再開してください。'
   Load all stopped: 'すべてのロードを停止しました'
   Load and Measure: '装填して測定'
+  "Load and purge": "ロードとパージ"
   "Load and unload": "装填と排出"
   ? Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion.
   : 装填や排出を短く分けて行うか、エクストルーダーセクションの max_extrude_only_distance を上げてください。スライサーと開始 G-code で相対／絶対押し出しの設定が一致しているか確認してください。

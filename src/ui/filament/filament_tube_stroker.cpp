@@ -8,6 +8,7 @@
 #include "theme_manager.h"
 #include "ui/ams_drawing_utils.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace helix {
@@ -151,6 +152,113 @@ void stroke_path(lv_layer_t* layer, const pg::FilamentPath& path, const TubePass
             }
         }
     }
+}
+
+namespace {
+
+struct InkPiece {
+    float x0, y0, x1, y1, s_mid;
+};
+
+// Walks @p path in pieces whose ends fall on multiples of the step in route distance (arcs on
+// the finer @p arc_step), so a pattern keyed to the distance repeats exactly.
+template <typename Fn>
+void for_each_ink_piece(const pg::FilamentPath& path, float s0, float step, float arc_step,
+                        Fn&& fn) {
+    float s = s0;
+    for (int i = 0; i < path.count; ++i) {
+        const pg::PathSeg& seg = path.segs[i];
+        const float len = pg::seg_length(seg);
+        if (len <= 0.0f)
+            continue;
+        const float grid = seg.type == pg::PathSeg::ARC ? arc_step : step;
+        const auto point = [&](float d, float& x, float& y) {
+            const float t = d / len;
+            if (seg.type == pg::PathSeg::LINE) {
+                x = seg.p0.x + (seg.p1.x - seg.p0.x) * t;
+                y = seg.p0.y + (seg.p1.y - seg.p0.y) * t;
+            } else {
+                const float a = seg.start_angle + seg.sweep * t;
+                x = seg.center.x + seg.radius * std::cos(a);
+                y = seg.center.y + seg.radius * std::sin(a);
+            }
+        };
+        float d = 0.0f;
+        float px, py;
+        point(0.0f, px, py);
+        while (d < len - 1e-4f) {
+            const float next =
+                std::min(len, (std::floor((s + d) / grid + 1e-4f) + 1.0f) * grid - s);
+            float cx, cy;
+            point(next, cx, cy);
+            fn(InkPiece{px, py, cx, cy, s + (d + next) / 2.0f});
+            px = cx;
+            py = cy;
+            d = next;
+        }
+        s += len;
+    }
+}
+
+} // namespace
+
+void paint_filament_ink(lv_layer_t* layer, const pg::FilamentPath& path, float s0, int32_t bore_w,
+                        int32_t gauge, const FilamentInk& ink) {
+    if (!ink.multi() || path.count <= 0 || bore_w <= 0)
+        return;
+    const float period = ink_period(gauge);
+    lv_draw_line_dsc_t dsc;
+    lv_draw_line_dsc_init(&dsc);
+    dsc.opa = LV_OPA_COVER;
+
+    if (ink.mode == InkMode::Gradient) {
+        dsc.width = bore_w;
+        // Each step's round end fills the wedge at a bend; the next step's square start
+        // repaints what that cap reached, so every row keeps its own step's color.
+        dsc.round_start = 0;
+        dsc.round_end = 1;
+        // A piece moves the color by an eighth of the way to the next ink at most.
+        for_each_ink_piece(path, s0, std::max(2.0f, period / 8.0f), 3.0f, [&](const InkPiece& p) {
+            dsc.color = lv_color_hex(ink_gradient_rgb(ink, p.s_mid, period));
+            dsc.p1.x = p.x0;
+            dsc.p1.y = p.y0;
+            dsc.p2.x = p.x1;
+            dsc.p2.y = p.y1;
+            lv_draw_line(layer, &dsc);
+        });
+        return;
+    }
+
+    // Coaxial: a piece is short enough that the turn moves the strips a third of a pixel at most.
+    dsc.round_start = 0;
+    dsc.round_end = 0;
+    const float step = std::max(2.0f, period / (3.0f * (float)bore_w));
+    for_each_ink_piece(path, s0, step, 3.0f, [&](const InkPiece& p) {
+        const float dx = p.x1 - p.x0, dy = p.y1 - p.y0;
+        const float len = std::sqrt(dx * dx + dy * dy);
+        if (len <= 0.0f)
+            return;
+        const float nx = -dy / len, ny = dx / len;
+        // One column at a time, its color blended from the bands it covers; neighbors of one
+        // color share a line, and the first color is already the bore's fill.
+        for (int32_t x = 0; x < bore_w;) {
+            const uint32_t rgb = ink_coaxial_rgb(ink, x, bore_w, p.s_mid, period);
+            int32_t e = x;
+            while (e + 1 < bore_w && ink_coaxial_rgb(ink, e + 1, bore_w, p.s_mid, period) == rgb)
+                ++e;
+            if (rgb != ink.rgb[0]) {
+                const float u = (float)x + (float)(e - x + 1) / 2.0f - (float)bore_w / 2.0f;
+                dsc.color = lv_color_hex(rgb);
+                dsc.width = e - x + 1;
+                dsc.p1.x = p.x0 + nx * u;
+                dsc.p1.y = p.y0 + ny * u;
+                dsc.p2.x = p.x1 + nx * u;
+                dsc.p2.y = p.y1 + ny * u;
+                lv_draw_line(layer, &dsc);
+            }
+            x = e + 1;
+        }
+    });
 }
 
 // One layer's passes. The halo bands are opaque, pre-blended against the

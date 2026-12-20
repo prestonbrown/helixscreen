@@ -5,7 +5,7 @@
      ams_edit_page int subject (AmsEditOverlay::kPage*):
        0 = the lane summary (the lane strip, the filament, color and remaining fields,
            Slot Settings, Clear and My Spools),
-       1 = the empty lane (what it last held, Same Filament, Choose),
+       1 = the empty lane (what it last held, Same Filament, Edit Filament, Choose),
        2 = the New Spool list (the user's spools, Use, Add New),
        3 = the Filament screen (material, brand, product, color),
        4 = the Lane Settings screen (tool, runout backup),
@@ -517,6 +517,10 @@
           <bind_state_if cond="ams_edit_save_state eq 1 or ams_lane_records_ready eq 0" state="disabled"/>
           <event_cb trigger="clicked" callback="ams_edit_same_filament_cb"/>
         </ui_button>
+        <ui_button name="btn_edit_filament" width="100%" height="#button_height" text="Edit Filament" variant="outline">
+          <bind_state_if cond="ams_edit_save_state eq 1" state="disabled"/>
+          <event_cb trigger="clicked" callback="ams_edit_edit_filament_cb"/>
+        </ui_button>
         <ui_button name="btn_choose_spool"
                    width="100%" height="#button_height" text="Choose a Different Spool" variant="outline">
           <event_cb trigger="clicked" callback="ams_edit_choose_spool_cb"/>
@@ -572,6 +576,12 @@
                 clickable="false">
           <bind_flag_if_eq subject="edit_picker_state" flag="hidden" ref_value="2"/>
         </lv_obj>
+        <!-- A picked spool on its way into the lane. Below the list, so no row moves. -->
+        <text_small name="picker_saving"
+                    width="100%" long_mode="dots" bind_text="ams_edit_save_wait_text" style_text_color="#text_muted"
+                    hidden="true">
+          <bind_flag_if cond="ams_edit_save_state ne 1" flag="hidden"/>
+        </text_small>
         <lv_obj name="btn_add_new"
                 width="100%" height="#button_height" style_bg_opa="0" style_border_width="1"
                 style_border_color="#text_muted" style_border_opa="120" style_radius="#border_radius"

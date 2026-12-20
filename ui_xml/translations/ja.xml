@@ -3012,6 +3012,7 @@
   <translation tag="Load a new spool into {}, or turn on auto refill with a matching spool, then resume." ja="{} に新しいスプールを装填するか、一致するスプールで自動補充をオンにしてから、再開してください。"/>
   <translation tag="Load all stopped" ja="すべてのロードを停止しました"/>
   <translation tag="Load and Measure" ja="装填して測定"/>
+  <translation tag="Load and purge" ja="ロードとパージ"/>
   <translation tag="Load and unload" ja="装填と排出"/>
   <translation tag="Load and unload filament at the tool by hand" ja="フィラメントはツールで手動でロード・アンロードしてください"/>
   <translation tag="Load canceled: nozzle target dropped" ja="装填をキャンセル: ノズルの目標温度が下がりました"/>

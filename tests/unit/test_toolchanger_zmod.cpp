@@ -30,28 +30,11 @@ using json = nlohmann::json;
 using namespace helix;
 using helix::test::ToolChangerHelper;
 using helix::test::wire_zmod;
+using helix::test::wire_zmod_with;
+using helix::test::zmod_c5_afclite_discovery;
 using helix::test::zmod_c5_discovery;
 
 namespace {
-
-/// The C5 with Z-Mod 1.7.4's afclite shim: the AFC objects it registers, with a
-/// lane per head. `lanes` names the AFC_lane objects it publishes.
-PrinterDiscovery zmod_c5_afclite_discovery(const std::vector<std::string>& lanes = {"E0", "E1",
-                                                                                    "E2", "E3"}) {
-    json objects = json::array({"zmod", "zmod_color", "save_variables", "zmod_afclite", "AFC",
-                                "AFC_unit C5", "extruder", "extruder1", "extruder2", "extruder3",
-                                "heater_bed", "toolhead", "gcode_move", "configfile"});
-    for (const auto& lane : lanes) {
-        objects.push_back("AFC_lane " + lane);
-    }
-    for (int i = 1; i <= 4; ++i) {
-        objects.push_back("gcode_button extruder_pos" + std::to_string(i));
-        objects.push_back("gcode_button extruder_grab" + std::to_string(i));
-    }
-    PrinterDiscovery hw;
-    hw.parse_objects(objects);
-    return hw;
-}
 
 /// The C5 with Z-Mod's built-in AFC emulation (AFC=1): `AFC`, one `AFC_IFS`
 /// unit and `AFC_lane lane1..4`, lane N on head N-1, and no zmod_afclite.
@@ -75,13 +58,6 @@ PrinterDiscovery zmod_ad5x_discovery() {
     hw.parse_objects(json::array({"zmod", "zmod_color", "zmod_ifs", "save_variables", "extruder",
                                   "heater_bed", "toolhead", "gcode_move", "configfile"}));
     return hw;
-}
-
-/// wire_zmod() plus the feed this discovery offers.
-void wire_zmod_with(ToolChangerHelper& tc, const PrinterDiscovery& hw) {
-    tc.set_tool_commands(toolchanger_addon::resolve_tool_commands(hw));
-    tc.set_tool_sensor(toolchanger_addon::resolve_tool_sensor(hw));
-    tc.set_tool_feed(toolchanger_addon::resolve_tool_feed(hw));
 }
 
 } // namespace
@@ -379,6 +355,31 @@ TEST_CASE("A failed firmware write still declares the rest of the edit",
     auto user = helix::ams::lane_sources(tc.lane_id(0)).pending;
     REQUIRE(user.has_value());
     CHECK(user->brand == std::optional<std::string>("Polymaker"));
+}
+
+TEST_CASE("A Z-Mod edit that states no tool number saves whole", "[toolchanger][zmod][write]") {
+    helix::ams::reset_lane_sources();
+    helix::test::RegisteredBackend<ToolChangerHelper> tc_reg(4);
+    ToolChangerHelper& tc = *tc_reg;
+    wire_zmod(tc);
+    wire_material_source(tc);
+    tc.feed(full_zmod_color_frame());
+
+    const SlotInfo before = tc.get_system_info().units[0].slots[3];
+    REQUIRE(before.mapped_tool == 3);
+
+    // A spool picked from the list describes the spool alone.
+    SlotInfo info = edited(tc, 3, 0xF72224, "ABS");
+    info.mapped_tool = -1;
+    CHECK(tc.commit_user_edit(3, before, info).success());
+    CHECK(zcolor_sends(tc) == 1);
+    CHECK(tc.get_system_info().units[0].slots[3].mapped_tool == 3);
+
+    // A number this firmware cannot give the tool is still refused.
+    info.mapped_tool = 1;
+    const AmsError refused = tc.commit_user_edit(3, before, info);
+    CHECK(refused.result == AmsResult::NOT_SUPPORTED);
+    CHECK(refused.partially_applied);
 }
 
 TEST_CASE("A slots-only frame keeps the latched palette and types",

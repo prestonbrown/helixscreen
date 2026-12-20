@@ -1447,6 +1447,7 @@ translations:
   Load a new spool into {}, or turn on auto refill with a matching spool, then resume.: Carga una bobina nueva en {}, o activa el rellenado automático con una bobina compatible, y reanuda.
   Load all stopped: Carga de todo detenida
   Load and Measure: 'Cargar y medir'
+  "Load and purge": "Cargar y purgar"
   "Load and unload": "Cargar y descargar"
   ? Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion.
   : Carga o descarga en pasos más cortos, o sube max_extrude_only_distance en la sección del extrusor. Comprueba que el laminador y el G-code de inicio coincidan en extrusión relativa o absoluta.

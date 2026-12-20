@@ -1453,6 +1453,7 @@ translations:
   Load a new spool into {}, or turn on auto refill with a matching spool, then resume.: ''
   Load all stopped: ''
   Load and Measure: ''
+  "Load and purge": ""
   "Load and unload": ""
   ? Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion.
   : ''

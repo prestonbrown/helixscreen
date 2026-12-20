@@ -3072,6 +3072,7 @@
   <translation tag="Load a new spool into {}, or turn on auto refill with a matching spool, then resume." ru="Загрузите новую катушку в {} или включите автопополнение с подходящей катушкой, затем продолжите."/>
   <translation tag="Load all stopped" ru="Загрузка всех остановлена"/>
   <translation tag="Load and Measure" ru="Загрузить и измерить"/>
+  <translation tag="Load and purge" ru="Загрузка и прочистка"/>
   <translation tag="Load and unload" ru="Загрузка и выгрузка"/>
   <translation tag="Load and unload filament at the tool by hand" ru="Загружайте и выгружайте филамент вручную на инструменте"/>
   <translation tag="Load canceled: nozzle target dropped" ru="Загрузка отменена: цель сопла снижена"/>

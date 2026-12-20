@@ -594,6 +594,10 @@ class AmsEditOverlay : public OverlayBase {
     };
     [[nodiscard]] ShownWeight shown_spool_weight() const;
     void handle_same_filament();
+    /// Edit Filament on the empty page: the summary, to set the lane's material and color.
+    void handle_edit_filament();
+    /// The empty page is showing a lane that has since been described or given a spool.
+    [[nodiscard]] bool described_under_empty_page() const;
     void show_clear_confirm();
     void handle_clear_confirm();
     void handle_clear_cancel();

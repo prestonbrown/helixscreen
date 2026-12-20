@@ -1781,7 +1781,20 @@ Route& new_route(PathPlan& plan) {
     r.path.clear();
     r.dropped = 0;
     r.cut_count = 0;
+    r.ink = nullptr;
     return r;
+}
+
+const FilamentInk* lane_ink(const FilamentPathData& data, int slot) {
+    if (slot < 0 || slot >= FilamentPathData::kMaxSlots || !data.slot_ink[slot].multi())
+        return nullptr;
+    return &data.slot_ink[slot];
+}
+
+void attach_lane_inks(PathPlan& plan, const FilamentPathData& data) {
+    const int lanes = std::min({plan.route_count, data.slot_count, FilamentPathData::kMaxSlots});
+    for (int i = 0; i < lanes; i++)
+        plan.routes[i].ink = lane_ink(data, i);
 }
 
 void cut_tube_end(Route& r, bool at_start, pg::PathPoint at, float slope, bool keep_below) {
@@ -2168,6 +2181,7 @@ void plan_parallel(const FilamentPathData& data, const BaseGeometry& g, PathPlan
             out.active_route = i;
     }
     total_dropped(out);
+    attach_lane_inks(out, data);
 }
 
 void plan_mixed(const MixedFrame& f, const FilamentPathData& data, const BaseGeometry& g,
@@ -2250,16 +2264,19 @@ void plan_mixed(const MixedFrame& f, const FilamentPathData& data, const BaseGeo
         // lane is the mounted one.
         const bool direct_mounted = data.active_slot >= 0 && data.active_slot < n &&
                                     !data.slot_is_hub_routed[data.active_slot];
+        int trunk_lane = -1;
         Lane trunk{PathSegment::NONE, !direct_mounted, direct_mounted ? PathSegment::NONE : error,
                    f.states[f.first_hub_lane].color, bg};
         for (int j = 0; j < n; j++) {
             if (data.slot_is_hub_routed[j] && f.states[j].segment >= PathSegment::NOZZLE) {
                 trunk = lane_of(f.states[j], error, bg);
+                trunk_lane = j;
                 break;
             }
         }
         out.trunk_route = out.route_count;
         Route& r = new_route(out);
+        r.ink = lane_ink(data, trunk_lane);
         const float hx = (float)f.hub_cx, tx = (float)f.shared_head_x;
         if (std::fabs(tx - hx) < 0.5f) {
             append_line(r, hx, (float)f.hub_bottom, hx, nozzle_top,
@@ -2277,6 +2294,7 @@ void plan_mixed(const MixedFrame& f, const FilamentPathData& data, const BaseGeo
         }
     }
     total_dropped(out);
+    attach_lane_inks(out, data);
 }
 
 float bypass_side_tube_end(const FilamentPathData& data, const BaseGeometry& g, float card_x) {
@@ -2606,6 +2624,7 @@ void plan_linear_hub(const LinearHubFrame& f, const FilamentPathData& data, cons
     if (c.bypass)
         plan_bypass_route(c);
     total_dropped(out);
+    attach_lane_inks(out, data);
 }
 
 // Paint
@@ -2654,11 +2673,24 @@ int cut_keep_rects(const TubeCut& cut, float x, int32_t half, const lv_area_t& c
     return count;
 }
 
+/// A filled bore's multi-color ink, painted over its solid first color.
+struct InkPaint {
+    const FilamentInk* ink = nullptr;
+    float s0 = 0.0f; // route distance of the stroke's start
+    int32_t bore_w = 0;
+    int32_t gauge = 0;
+    void paint(lv_layer_t* layer, const pg::FilamentPath& sub) const {
+        if (ink)
+            paint_filament_ink(layer, sub, s0, bore_w, gauge, *ink);
+    }
+};
+
 /// Strokes @p sub with its open ends at @p cuts cut along their edges: each cut end runs on past
 /// its edge, and the stroke is drawn once in each clip of what every cut keeps, so no pixel is
 /// painted twice. A cut only takes a straight end; an arc's end stays as it is.
 void stroke_cut(lv_layer_t* layer, pg::FilamentPath sub, const TubePass* passes, int n,
-                bool open_start, bool open_end, const TubeCut* const* cuts, int cut_count) {
+                bool open_start, bool open_end, const TubeCut* const* cuts, int cut_count,
+                const InkPaint& ink) {
     int32_t width = 0;
     for (int i = 0; i < n; ++i)
         width = std::max(width, passes[i].width);
@@ -2689,9 +2721,11 @@ void stroke_cut(lv_layer_t* layer, pg::FilamentPath sub, const TubePass* passes,
     const auto draw_in = [&](const lv_area_t& a) {
         layer->_clip_area = a;
         stroke_path(layer, sub, passes, n, open_start, open_end);
+        ink.paint(layer, sub);
     };
     if (used == 0) {
         stroke_path(layer, sub, passes, n, open_start, open_end);
+        ink.paint(layer, sub);
         return;
     }
     for (int i = 0; i < keep_n[0]; ++i) {
@@ -2714,6 +2748,16 @@ void stroke_layer(lv_layer_t* layer, const Route& r, const Stroke& st, const Tub
     const int n = build_passes(lane_style_for(st.style, pal), which, passes, simple);
     if (n == 0)
         return;
+    // A multi-color filament's bore is its first color under the ink.
+    InkPaint ink;
+    if (which == TubeLayer::Bore && st.style.filled && r.ink && r.ink->multi()) {
+        passes[0].color = lv_color_hex(r.ink->rgb[0]);
+        ink.ink = r.ink;
+        ink.bore_w = passes[0].width;
+        ink.gauge = pal.gauge;
+        for (int i = 0; i < st.first; i++)
+            ink.s0 += pg::seg_length(r.path.segs[i]);
+    }
     pg::FilamentPath sub;
     for (int i = st.first; i < st.end; i++)
         sub.segs[sub.count++] = r.path.segs[i];
@@ -2731,9 +2775,11 @@ void stroke_layer(lv_layer_t* layer, const Route& r, const Stroke& st, const Tub
             cuts[cut_count++] = &cut;
     }
     if (cut_count > 0)
-        stroke_cut(layer, sub, passes, n, open_start, open_end, cuts, cut_count);
-    else
+        stroke_cut(layer, sub, passes, n, open_start, open_end, cuts, cut_count, ink);
+    else {
         stroke_path(layer, sub, passes, n, open_start, open_end);
+        ink.paint(layer, sub);
+    }
 }
 
 void paint_bands(lv_layer_t* layer, const PathPlan& plan, const TubePalette& pal,

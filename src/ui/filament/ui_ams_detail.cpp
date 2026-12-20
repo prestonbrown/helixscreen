@@ -1627,10 +1627,14 @@ bool ams_detail_setup_path_canvas(lv_obj_t* canvas, lv_obj_t* slot_grid, int uni
         int global_idx = i + slot_offset;
         helix::PathSegment slot_seg = backend->get_slot_filament_segment(global_idx);
         uint32_t color = 0x808080;
+        helix::SlotInfo slot_info;
         if (slot_seg != helix::PathSegment::NONE) {
-            color = backend->get_slot_info(global_idx).color_rgb;
+            slot_info = backend->get_slot_info(global_idx);
+            color = slot_info.color_rgb;
         }
         ui_filament_path_canvas_set_slot_filament(canvas, i, static_cast<int>(slot_seg), color);
+        ui_filament_path_canvas_set_slot_ink(canvas, i, slot_info.multi_color_hexes.c_str(),
+                                             slot_info.color_mode.c_str());
         const std::string caption = helix::ui::upstream_lane_caption(info, *backend, global_idx);
         ui_filament_path_canvas_set_slot_upstream(canvas, i,
                                                   caption.empty() ? nullptr : caption.c_str());

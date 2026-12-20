@@ -1447,6 +1447,7 @@ translations:
   Load a new spool into {}, or turn on auto refill with a matching spool, then resume.: Carregue um novo carretel em {}, ou ative o reabastecimento automático com um carretel correspondente, e retome.
   Load all stopped: Carregamento de todos interrompido
   Load and Measure: 'Carregar e medir'
+  "Load and purge": "Carregar e purgar"
   "Load and unload": "Carregar e descarregar"
   ? Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion.
   : Carregue ou descarregue em etapas menores, ou aumente max_extrude_only_distance na seção do extrusor. Verifique se o fatiador e o G-code inicial concordam sobre extrusão relativa ou absoluta.

@@ -3012,6 +3012,7 @@
   <translation tag="Load a new spool into {}, or turn on auto refill with a matching spool, then resume." nl="Laad een nieuwe spoel in {} of zet automatisch bijvullen aan met een passende spoel, hervat dan."/>
   <translation tag="Load all stopped" nl="Alles laden gestopt"/>
   <translation tag="Load and Measure" nl="Laden en meten"/>
+  <translation tag="Load and purge" nl="Laden en purgen"/>
   <translation tag="Load and unload" nl="Laden en ontladen"/>
   <translation tag="Load and unload filament at the tool by hand" nl="Filament met de hand laden en ontladen bij de tool"/>
   <translation tag="Load canceled: nozzle target dropped" nl="Laden geannuleerd: nozzledoel verlaagd"/>

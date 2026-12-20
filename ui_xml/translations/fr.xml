@@ -3020,6 +3020,7 @@
   <translation tag="Load a new spool into {}, or turn on auto refill with a matching spool, then resume." fr="Chargez une nouvelle bobine dans {}, ou activez le réapprovisionnement automatique avec une bobine correspondante, puis reprenez."/>
   <translation tag="Load all stopped" fr="Chargement global arrêté"/>
   <translation tag="Load and Measure" fr="Charger et mesurer"/>
+  <translation tag="Load and purge" fr="Charger et purger"/>
   <translation tag="Load and unload" fr="Charger et décharger"/>
   <translation tag="Load and unload filament at the tool by hand" fr="Chargez et déchargez le filament à la main sur l&apos;outil"/>
   <translation tag="Load canceled: nozzle target dropped" fr="Chargement annulé : la cible de la buse a baissé"/>

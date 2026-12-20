@@ -94,30 +94,6 @@ std::string record_lane_name(int slot_index, LaneKeyStyle style) {
                                        : "lane" + std::to_string(slot_index + 1);
 }
 
-/// The #RRGGBB entries of a comma-separated multi-color list, blanks dropped.
-std::vector<std::string> split_colors(const std::string& csv) {
-    std::vector<std::string> out;
-    size_t start = 0;
-    while (start <= csv.size()) {
-        const size_t comma = csv.find(',', start);
-        const std::string item(text_io::trim(
-            csv.substr(start, comma == std::string::npos ? std::string::npos : comma - start)));
-        if (!item.empty()) {
-            uint32_t rgb = 0;
-            if (helix::parse_hex_color(item.c_str(), rgb)) {
-                char buf[16];
-                std::snprintf(buf, sizeof(buf), "#%06X", rgb & 0x00FFFFFFu);
-                out.emplace_back(buf);
-            }
-        }
-        if (comma == std::string::npos) {
-            break;
-        }
-        start = comma + 1;
-    }
-    return out;
-}
-
 bool is_bypass_record(const nlohmann::json& record) {
     if (!record.is_object()) {
         return false;
@@ -234,6 +210,14 @@ nlohmann::json to_lane_data_record(int slot_index, const FilamentSlotOverride& o
         j.add("helix_fingerprint", o.fingerprint);
     if (o.spool_link_adopted && o.spoolman_id > 0)
         j.add("helix_spool_link", kSpoolLinkAdopted);
+    if (o.cleared_over) {
+        char buf[16];
+        std::snprintf(buf, sizeof(buf), "#%06X", o.cleared_over->rgb & 0x00FFFFFFu);
+        j.add("helix_cleared_over", helix::json_util::ObjectBuilder()
+                                        .add("filament_type", o.cleared_over->material)
+                                        .add("color", buf)
+                                        .build());
+    }
     return j.build();
 }
 
@@ -345,6 +329,13 @@ std::optional<std::pair<int, FilamentSlotOverride>> from_lane_data_record(const 
                                                     j, "helix_spool_link") == kSpoolLinkAdopted;
     if (const auto loaded = helix::json_util::read_field<bool>(j, "loaded"))
         o.loaded = *loaded;
+    if (const auto* cleared = helix::json_util::find_object(j, "helix_cleared_over")) {
+        const std::string material = helix::json_util::safe_string(*cleared, "filament_type");
+        const ColorReading color =
+            read_lane_color(helix::json_util::safe_string(*cleared, "color"));
+        if (!material.empty() && color.kind == ColorReadingKind::Observed)
+            o.cleared_over = FilamentSlotOverride::FirmwarePair{material, color.rgb};
+    }
     return std::make_pair(slot_index, o);
 }
 
@@ -458,10 +449,9 @@ FilamentSlotOverride user_override_from_slot_info(const SlotInfo& edited,
         // Written beside the color as `color_mode`, so the edit states its count.
         ovr.colors_stated = true;
         ovr.translucent = edited.translucent;
-        if (split_colors(edited.multi_color_hexes).size() >= 2) {
-            ovr.multi_color_hexes = edited.multi_color_hexes;
-            ovr.color_mode = color_mode::normalize(edited.color_mode);
-        }
+        StoredColors colors = stored_colors(edited);
+        ovr.multi_color_hexes = std::move(colors.multi_color_hexes);
+        ovr.color_mode = std::move(colors.color_mode);
     }
     ovr.loaded = slot_status_reports_filament(edited.status);
     populate_temps_from_slot_info(ovr, edited);
@@ -1168,6 +1158,10 @@ FilamentSlotOverride external_lane_record(const SlotInfo& spool) {
     ovr.color_set = is_declarable_color(spool.color_rgb);
     if (ovr.color_set) {
         ovr.translucent = spool.translucent;
+        StoredColors colors = stored_colors(spool);
+        ovr.colors_stated = !colors.multi_color_hexes.empty();
+        ovr.multi_color_hexes = std::move(colors.multi_color_hexes);
+        ovr.color_mode = std::move(colors.color_mode);
     }
     populate_temps_from_slot_info(ovr, spool);
     return ovr;
@@ -1193,6 +1187,8 @@ SlotInfo external_spool_from_record(const FilamentSlotOverride& record) {
     if (record.color_set) {
         info.color_rgb = record.color_rgb;
         info.translucent = record.translucent.value_or(false);
+        info.multi_color_hexes = record.multi_color_hexes;
+        info.color_mode = record.color_mode;
     }
     info.nozzle_temp_min = record.nozzle_temp;
     info.nozzle_temp_max = record.nozzle_temp;

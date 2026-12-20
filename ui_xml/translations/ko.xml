@@ -3012,6 +3012,7 @@
   <translation tag="Load a new spool into {}, or turn on auto refill with a matching spool, then resume." ko="{}에 새 스풀을 로드하거나 일치하는 스풀로 자동 리필을 켠 후 재개하세요."/>
   <translation tag="Load all stopped" ko="전체 로드 중지됨"/>
   <translation tag="Load and Measure" ko="로드 후 측정"/>
+  <translation tag="Load and purge" ko="로드 및 퍼지"/>
   <translation tag="Load and unload" ko="로드 및 언로드"/>
   <translation tag="Load and unload filament at the tool by hand" ko="툴에서 손으로 직접 필라멘트 로드 및 언로드"/>
   <translation tag="Load canceled: nozzle target dropped" ko="로드 취소됨: 노즐 목표 온도가 낮아짐"/>

@@ -47,6 +47,7 @@
 
 #include "ams_types.h"
 #include "core/coalesced_timer.h"
+#include "filament_ink.h"
 #include "filament_motion.h"
 #include "filament_path_geometry.h"
 #include "filament_tube_stroker.h"
@@ -423,6 +424,8 @@ struct FilamentPathData {
 
     // Per-slot filament state (for showing all installed filaments, not just active)
     SlotFilamentState slot_filament_states[kMaxSlots] = {};
+    // Per-slot multi-color ink (Solid for one color): painted inside the lane's tube.
+    FilamentInk slot_ink[kMaxSlots] = {};
 
     // Per-slot prep sensor capability (true = slot has prep/pre-gate sensor)
     bool slot_has_prep_sensor[kMaxSlots] = {};

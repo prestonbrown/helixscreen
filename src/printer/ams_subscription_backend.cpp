@@ -198,6 +198,12 @@ void AmsSubscriptionBackend::note_local_link_dropped_locked(int slot_index) {
 void AmsSubscriptionBackend::clear_override_locked(int slot_index, SlotInfo* slot) {
     note_local_link_dropped_locked(slot_index);
     edit_awaiting_echo_.erase(slot_index);
+    // A record saying the lane is unset over the firmware's stand-in stays:
+    // deleted, it would bring the stand-in back as the lane's filament.
+    std::optional<helix::ams::FilamentSlotOverride::FirmwarePair> unset_over;
+    if (const auto held = overrides_.find(slot_index); held != overrides_.end()) {
+        unset_over = held->second.cleared_over;
+    }
     overrides_.erase(slot_index);
     // The next read counts as a change, so a clear that did not land repaints
     // the record it left.
@@ -210,7 +216,14 @@ void AmsSubscriptionBackend::clear_override_locked(int slot_index, SlotInfo* slo
         clear_override_fields(*slot);
     }
 
-    if (override_store_) {
+    if (unset_over) {
+        helix::ams::FilamentSlotOverride& kept = overrides_[slot_index];
+        kept.cleared_over = unset_over;
+        if (override_store_) {
+            helix::ams::save_override_async(override_store_.get(), slot_index, kept,
+                                            backend_log_tag(), "Clear", lane_id(slot_index));
+        }
+    } else if (override_store_) {
         // Capture by value: clear_async's Moonraker callback can fire after
         // the backend itself is gone.
         const std::string tag = backend_log_tag();
@@ -635,6 +648,9 @@ void AmsSubscriptionBackend::lane_emptied(int slot_index, bool keep_identity) {
         note_local_link_dropped_locked(slot_index);
         helix::ams::FilamentSlotOverride emptied;
         emptied.fingerprint = it->second.fingerprint;
+        // The stand-in pair a Clear hid stays hidden: dropped, the next
+        // statement of it would read as the lane's filament again.
+        emptied.cleared_over = it->second.cleared_over;
         it->second = emptied;
         helix::ams::reset_lane_to_machine_readings(lane_id(slot_index));
         if (SlotInfo* slot = cached_slot_locked(slot_index)) {

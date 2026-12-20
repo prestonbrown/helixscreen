@@ -3012,6 +3012,7 @@
   <translation tag="Load a new spool into {}, or turn on auto refill with a matching spool, then resume." zh="请在 {} 中装入新料盘，或开启自动续料并使用匹配的料盘，然后恢复。"/>
   <translation tag="Load all stopped" zh="全部装载已停止"/>
   <translation tag="Load and Measure" zh="加载并测量"/>
+  <translation tag="Load and purge" zh="加载并排料"/>
   <translation tag="Load and unload" zh="加载和卸载"/>
   <translation tag="Load and unload filament at the tool by hand" zh="请在工具上手动装入和卸载耗材"/>
   <translation tag="Load canceled: nozzle target dropped" zh="加载已取消：喷嘴目标温度已降低"/>
