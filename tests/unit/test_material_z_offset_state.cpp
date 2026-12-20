@@ -22,6 +22,7 @@
 #include "../test_helpers/scoped_env.h"
 #include "../test_helpers/tile_boxes.h"
 #include "app_globals.h"
+#include "core/static_subject_registry.h"
 #include "material_z_offset_state.h"
 #include "moonraker_client_mock.h"
 #include "panel_widget_manager.h"
@@ -503,6 +504,20 @@ TEST_CASE_METHOD(MaterialStateFixture,
         tap_save();
         confirm_fold();
         CHECK(api.sent.front() == fold);
+    }
+    SECTION("vendor macro, Z steps on one printer: a switch leaves nothing to fold into the next") {
+        discover({"START_PRINT", "_START_PRINT_VARS"}, true);
+        status(kVendorTable);
+        adjusted_mm(0.02, 0.02);
+        REQUIRE(helix::zoffset::save_available());
+        // The switch's teardown, then its rebuild.
+        REQUIRE(StaticSubjectRegistry::instance().deinit_one(
+            "PrinterState", StaticSubjectRegistry::Scope::PrinterSwitch));
+        get_printer_state().init_subjects(true);
+        discover({"START_PRINT", "_START_PRINT_VARS"}, true);
+        status(kVendorTable);
+        CHECK(get_printer_state().motion_state().get_pending_z_offset_delta() == 0);
+        CHECK_FALSE(helix::zoffset::save_available());
     }
     SECTION("HelixScreen's macro on at the printer, off here: one tap, no reconcile") {
         discover_helix_macro();
