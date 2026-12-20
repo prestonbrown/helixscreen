@@ -381,7 +381,7 @@ TEST_CASE_METHOD(ShownCoachFixture, "a tap on a strip in the judging map judges 
     lv_obj_t* running =
         lv_obj_find_by_name(lv_obj_find_by_name(root, "flc_run_map"), "flc_strip_3");
     REQUIRE(running != nullptr);
-    CHECK_FALSE(lv_obj_has_flag(running, LV_OBJ_FLAG_CLICKABLE));
+    CHECK_FALSE(lv_obj_is_clickable(running));
 
     for (int n = 1; n <= 6; ++n) {
         const std::string of = std::to_string(n) + "/6";
@@ -395,7 +395,7 @@ TEST_CASE_METHOD(ShownCoachFixture, "a tap on a strip in the judging map judges 
     REQUIRE(overlay.judged_for_test() == 0);
     lv_obj_t* row = lv_obj_find_by_name(lv_obj_find_by_name(root, "flc_judge_map"), "flc_strip_3");
     REQUIRE(row != nullptr);
-    CHECK(lv_obj_has_flag(row, LV_OBJ_FLAG_CLICKABLE));
+    CHECK(lv_obj_is_clickable(row));
 
     overlay.judge_strip_for_test(3);
     CHECK(overlay.judged_for_test() == 3);
@@ -407,7 +407,7 @@ TEST_CASE_METHOD(ShownCoachFixture, "a tap on a strip in the judging map judges 
     // Once a strip is picked the map only shows the result.
     overlay.pick_for_test();
     REQUIRE(overlay.stage() == FirstLayerCoachOverlay::RESULT);
-    CHECK_FALSE(lv_obj_has_flag(row, LV_OBJ_FLAG_CLICKABLE));
+    CHECK_FALSE(lv_obj_is_clickable(row));
     overlay.judge_strip_for_test(0);
     CHECK(overlay.judged_for_test() == 3);
 }
