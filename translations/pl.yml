@@ -4366,6 +4366,7 @@ translations:
   This print does not report layers, so no layer pause can be scheduled.: Ten wydruk nie raportuje warstw, więc nie można zaplanować pauzy na warstwie.
   This print needs about %.0fg but the spool has about %.0fg remaining. Start anyway?: Ten wydruk wymaga około %.0fg, a na szpuli zostało około %.0fg. Rozpocząć mimo to?
   This print never reports layer {}.: Ten wydruk nigdy nie zgłasza warstwy {}.
+  This printer can record timelapses. Turn recording on or off in the timelapse settings.: 'Ta drukarka może nagrywać timelapse. Włącz lub wyłącz nagrywanie w ustawieniach timelapse.'
   This printer cannot calibrate tool offsets automatically: Ta drukarka nie może automatycznie kalibrować offsetów narzędzi
   This printer fills its gates from Spoolman. HelixScreen cleared its own copy; remove the spool in Spoolman.: Ta drukarka wypełnia gate'y ze Spoolman. HelixScreen usunął swoją kopię; usuń szpulę w Spoolman.
   This printer fills its gates from Spoolman. Make color, material and spool changes in Spoolman.: Ta drukarka wypełnia gate'y ze Spoolman. Zmiany koloru, materiału i szpuli rób w Spoolman.
@@ -4373,6 +4374,7 @@ translations:
   This printer has no INDX LOAD_FILAMENT macro: Ta drukarka nie ma makra INDX LOAD_FILAMENT
   This printer has no automatic unload. Cut the filament at the head and pull it out by hand.: Ta drukarka nie ma automatycznego rozładowania. Utnij filament przy głowicy i wyciągnij go ręcznie.
   This printer has no video player. Scan the code with your phone to watch the timelapse.: Ta drukarka nie ma odtwarzacza wideo. Zeskanuj kod telefonem, aby obejrzeć timelapse.
+  This printer has no timelapse recording: 'Ta drukarka nie nagrywa timelapse'
   This printer has no {} command, so the Z-offset cannot be saved.: Ta drukarka nie ma polecenia {}, więc nie można zapisać offsetu Z.
   ? This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets.
   : Ta drukarka wygląda na {} (pewność {}%), ale jest skonfigurowana jako {}. Zły typ stosuje nieprawidłowe opcje przed drukiem i ustawienia.

@@ -1035,7 +1035,7 @@ void MoonrakerDiscoverySequence::continue_discovery_objects(uint64_t seq) {
                                     }
                                     spdlog::info("[Moonraker Client] Timelapse global enabled={}",
                                                  enabled);
-                                    get_printer_state().set_timelapse_default_enabled(enabled);
+                                    get_printer_state().set_timelapse_plugin_enabled(enabled);
                                 },
                                 [](const MoonrakerError& err) {
                                     spdlog::debug(

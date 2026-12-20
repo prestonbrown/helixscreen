@@ -175,6 +175,7 @@ void PrinterState::deinit_subjects() {
     calibration_state_.deinit_subjects();
     hardware_validation_state_.deinit_subjects();
     composite_visibility_state_.deinit_subjects();
+    timelapse_state_.deinit_subjects();
     chamber_air_state_.deinit_subjects();
     network_state_.deinit_subjects();
     versions_state_.deinit_subjects();
@@ -201,6 +202,7 @@ void PrinterState::clear_printer_data() {
     calibration_state_.clear_data();
     hardware_validation_state_.clear_data();
     composite_visibility_state_.clear_data();
+    timelapse_state_.clear_data();
     network_state_.clear_data();
     print_domain_.clear_data();
     versions_state_.clear_data();
@@ -277,6 +279,7 @@ void PrinterState::init_subjects(bool register_xml) {
 
     // has_any_preprint_options aggregate (per-op can_show_* subjects retired)
     composite_visibility_state_.init_subjects(register_xml);
+    timelapse_state_.init_subjects(register_xml);
     chamber_air_state_.init_subjects(register_xml);
 
     // Version subjects (for About section) - delegated to versions_state_ component
@@ -690,27 +693,27 @@ void PrinterState::set_timelapse_available(bool available) {
     // Resynthesize the option set (timelapse is appended dynamically when
     // available) and recompute aggregate visibility — both must run on the
     // main thread.
-    async_lifetime_.defer("PrinterState::set_timelapse_available", [this, available]() {
-        // A plugin that went away takes its setting with it; the next printer's
-        // discovery seeds its own.
-        if (!available) {
-            profile_state_.set_timelapse_default_enabled(false);
-            composite_visibility_state_.set_timelapse_enabled(false);
-        }
+    async_lifetime_.defer("PrinterState::set_timelapse_available", [this]() {
         apply_dynamic_options();
         update_gcode_modification_visibility();
     });
 }
 
-void PrinterState::set_timelapse_default_enabled(bool enabled) {
-    // Seed the timelapse pre-print option's default from the global
-    // moonraker-timelapse `enabled` setting. Both the member write and the
-    // resynthesis must run on the main thread (#1094).
-    async_lifetime_.defer("PrinterState::set_timelapse_default_enabled", [this, enabled]() {
-        profile_state_.set_timelapse_default_enabled(enabled);
-        composite_visibility_state_.set_timelapse_enabled(enabled);
-        apply_dynamic_options();
-        update_gcode_modification_visibility();
+void PrinterState::set_timelapse_plugin_enabled(bool enabled) {
+    async_lifetime_.defer("PrinterState::set_timelapse_plugin_enabled", [this, enabled]() {
+        if (timelapse_state_.set_plugin_enabled(enabled)) {
+            apply_dynamic_options();
+            update_gcode_modification_visibility();
+        }
+    });
+}
+
+void PrinterState::set_timelapse_choice(std::optional<bool> choice) {
+    async_lifetime_.defer("PrinterState::set_timelapse_choice", [this, choice]() {
+        if (timelapse_state_.set_choice(choice)) {
+            apply_dynamic_options();
+            update_gcode_modification_visibility();
+        }
     });
 }
 
@@ -779,8 +782,7 @@ void PrinterState::update_gcode_modification_visibility() {
     composite_visibility_state_.update_visibility(
         plugin, capabilities_state_, profile_state_.pre_print_option_set().options.size(),
         macro_option_count_);
-    composite_visibility_state_.set_timelapse_owner(
-        timelapse_owner(profile_state_.firmware_owns_timelapse(), timelapse_available()));
+    timelapse_state_.publish();
 }
 
 bool PrinterState::is_blocking_operation_active() {
@@ -983,9 +985,10 @@ void PrinterState::set_z_position_endstop_known_internal(bool numeric) {
 
 void PrinterState::set_printer_type_internal(const std::string& type) {
     if (!profile_state_.set_printer_type(type, capabilities_state_.has_probe(),
-                                         discovery_.has_exclude_object(), timelapse_available())) {
+                                         discovery_.has_exclude_object())) {
         return;
     }
+    apply_dynamic_options();
     refresh_bed_drying_capability();
 
     // Probe type override from the database (e.g., prtouch_v2 for K1 series). A type
@@ -1019,13 +1022,20 @@ void PrinterState::set_printer_type_internal(const std::string& type) {
 }
 
 void PrinterState::apply_dynamic_options() {
+    // What records timelapses, from the database's option and what the
+    // firmware last reported for it; the timelapse toggle starts at its answer.
+    auto& timelapse = timelapse_state_;
+    timelapse.set_plugin_available(
+        lv_subject_get_int(capabilities_state_.subject(Capability::HasTimelapse)) == 1);
+    const std::string& firmware_option = profile_state_.db_timelapse_option_id();
+    timelapse.set_firmware_option(firmware_option);
+    timelapse.set_firmware_setting(firmware_option.empty()
+                                       ? std::nullopt
+                                       : profile_state_.firmware_option_value(firmware_option));
     profile_state_.apply_dynamic_options(
-        discovery_.has_exclude_object(), timelapse_available(),
+        discovery_.has_exclude_object(), timelapse.kind() == helix::timelapse::RecorderKind::Plugin,
+        timelapse.records_next_print(),
         helix::skip_wrappers::offerable(discovery_.skip_active(), skip_gates_));
-}
-
-bool PrinterState::timelapse_available() {
-    return lv_subject_get_int(capabilities_state_.subject(Capability::HasTimelapse)) == 1;
 }
 
 // ============================================================================

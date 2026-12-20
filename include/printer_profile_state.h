@@ -8,6 +8,7 @@
 
 #include <lvgl.h>
 #include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -139,7 +140,7 @@ class PrinterProfileState {
         kinematics_.clear();
         db_enclosed_ = false;
         db_hides_dot_dirs_ = false;
-        timelapse_default_enabled_ = false;
+        db_timelapse_option_id_.clear();
         firmware_option_defaults_.clear();
     }
 
@@ -149,8 +150,7 @@ class PrinterProfileState {
      * @param has_probe decides the strategy when the database names none
      * @return false when the type and strategy are what they already were
      */
-    bool set_printer_type(const std::string& type, bool has_probe, bool exclude_object_known,
-                          bool timelapse_available);
+    bool set_printer_type(const std::string& type, bool has_probe, bool exclude_object_known);
 
     /**
      * @brief Synthesize runtime-dependent options into the cached option set
@@ -165,7 +165,8 @@ class PrinterProfileState {
      *        (skip_wrappers::offerable()); a database option for the same
      *        step wins over the toggle.
      */
-    void apply_dynamic_options(bool exclude_object_known, bool timelapse_available,
+    void apply_dynamic_options(bool exclude_object_known, bool plugin_records_timelapse,
+                               bool timelapse_default,
                                const std::vector<skip_wrappers::Op>& skip_ops = {});
 
     /**
@@ -232,18 +233,6 @@ class PrinterProfileState {
                z_offset_calibration_strategy_ == ZOffsetCalibrationStrategy::FIRMWARE_MANAGED;
     }
 
-    /// Default for the synthesized timelapse option: the global
-    /// moonraker-timelapse `enabled` setting (#1094).
-    void set_timelapse_default_enabled(bool enabled) {
-        timelapse_default_enabled_ = enabled;
-    }
-
-    /// The database declares this printer's own timelapse option, so its firmware
-    /// records timelapses and the plugin's controls do not apply.
-    [[nodiscard]] bool firmware_owns_timelapse() const {
-        return firmware_owns_timelapse_;
-    }
-
     /// Merge the settings a self-storing firmware holds, keyed by option id.
     /// Merges rather than replaces: Moonraker sends deltas, so a frame mentioning
     /// one setting is silent about the rest. @return true when any changed
@@ -253,6 +242,16 @@ class PrinterProfileState {
     /// they overrode get their database defaults back;
     /// the caller re-runs apply_dynamic_options(). @return true when any were held
     bool clear_firmware_option_defaults();
+
+    /// The setting a self-storing firmware last reported for option @p id;
+    /// empty before its first report.
+    [[nodiscard]] std::optional<bool> firmware_option_value(const std::string& id) const;
+
+    /// The database's option for a timelapse the firmware records itself;
+    /// empty when the printer has none.
+    [[nodiscard]] const std::string& db_timelapse_option_id() const {
+        return db_timelapse_option_id_;
+    }
 
     const std::string& printer_type() const {
         return printer_type_;
@@ -344,8 +343,7 @@ class PrinterProfileState {
     bool db_enclosed_ = false;
     bool db_hides_dot_dirs_ = false;
     bool db_firmware_owns_error_heaters_ = false;
-    bool timelapse_default_enabled_ = false;
-    bool firmware_owns_timelapse_ = false;
+    std::string db_timelapse_option_id_;
     /// What the firmware reports for each pre-print option it stores itself.
     /// Empty on printers whose firmware stores none.
     std::map<std::string, bool> firmware_option_defaults_;

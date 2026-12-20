@@ -732,6 +732,8 @@ TEST_CASE_METHOD(MacroCardFixture,
 TEST_CASE_METHOD(MacroCardFixture,
                  "opening timelapse settings on an installed plugin shows the macro card",
                  "[timelapse][macro_card]") {
+    get_printer_state().set_timelapse_available(true);
+    helix::ui::UpdateQueue::instance().drain();
     get_printer_state().set_hardware(klipper_with(true, false));
     get_printer_state().set_moonraker_is_remote(false);
     TimelapseSettingsOverlay overlay(&api_);
@@ -835,6 +837,8 @@ TEST_CASE_METHOD(MacroCardFixture,
 TEST_CASE_METHOD(MacroCardFixture,
                  "a checkout repair started by timelapse settings finishes after it closes",
                  "[timelapse][macro_card][checkout_repair]") {
+    get_printer_state().set_timelapse_available(true);
+    helix::ui::UpdateQueue::instance().drain();
     get_printer_state().set_hardware(klipper_with(true, true));
     get_printer_state().set_moonraker_is_remote(false);
     git_.head_exit = 1;

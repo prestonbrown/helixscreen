@@ -21,7 +21,7 @@ TEST_CASE("PrinterProfileState resolves a type once and honours external persist
     profile.init_subjects(false);
 
     // No database entry: the strategy follows the probe.
-    REQUIRE(profile.set_printer_type("Unknown Printer", true, false, false));
+    REQUIRE(profile.set_printer_type("Unknown Printer", true, false));
     CHECK(profile.printer_type() == "Unknown Printer");
     CHECK(profile.z_offset_calibration_strategy() == ZOffsetCalibrationStrategy::PROBE_CALIBRATE);
     CHECK(std::string(lv_subject_get_string(profile.get_printer_type_subject())) ==
@@ -29,18 +29,18 @@ TEST_CASE("PrinterProfileState resolves a type once and honours external persist
     CHECK(lv_subject_get_int(profile.get_z_offset_can_save_subject()) == 1);
 
     // Same type, same strategy: nothing to do.
-    CHECK_FALSE(profile.set_printer_type("Unknown Printer", true, false, false));
+    CHECK_FALSE(profile.set_printer_type("Unknown Printer", true, false));
 
     // A module that persists the offset forces FIRMWARE_MANAGED on re-resolution.
     REQUIRE(profile.set_external_persistence(true));
     CHECK_FALSE(profile.set_external_persistence(true));
-    REQUIRE(profile.set_printer_type("Unknown Printer", true, false, false));
+    REQUIRE(profile.set_printer_type("Unknown Printer", true, false));
     CHECK(profile.z_offset_calibration_strategy() == ZOffsetCalibrationStrategy::FIRMWARE_MANAGED);
     CHECK(lv_subject_get_int(profile.get_z_offset_can_save_subject()) == 0);
 
     // Refuted: the type-derived strategy comes back.
     REQUIRE(profile.set_external_persistence(false));
-    REQUIRE(profile.set_printer_type("Unknown Printer", false, false, false));
+    REQUIRE(profile.set_printer_type("Unknown Printer", false, false));
     CHECK(profile.z_offset_calibration_strategy() == ZOffsetCalibrationStrategy::ENDSTOP);
     CHECK(lv_subject_get_int(profile.get_z_offset_can_save_subject()) == 1);
 
@@ -59,17 +59,17 @@ TEST_CASE("PrinterProfileState merges firmware option defaults as deltas",
 TEST_CASE("PrinterProfileState synthesizes the timelapse option only while available",
           "[printer_state][profile]") {
     PrinterProfileState profile;
-    profile.set_timelapse_default_enabled(true);
 
-    profile.apply_dynamic_options(false, true);
+    profile.apply_dynamic_options(false, true, true);
     const auto* tl = profile.pre_print_option_set().find("timelapse");
     REQUIRE(tl != nullptr);
     CHECK(tl->default_enabled);
 
-    profile.apply_dynamic_options(false, true);
+    profile.apply_dynamic_options(false, true, false);
     CHECK(profile.pre_print_option_set().options.size() == 1);
+    CHECK_FALSE(profile.pre_print_option_set().find("timelapse")->default_enabled);
 
-    profile.apply_dynamic_options(false, false);
+    profile.apply_dynamic_options(false, false, false);
     CHECK(profile.pre_print_option_set().find("timelapse") == nullptr);
 }
 
@@ -79,16 +79,16 @@ TEST_CASE("PrinterProfileState knows which printers cannot print from a dot-dire
     PrinterProfileState profile;
     profile.init_subjects(false);
 
-    REQUIRE(profile.set_printer_type("FlashForge Adventurer 5M (ForgeX)", true, false, false));
+    REQUIRE(profile.set_printer_type("FlashForge Adventurer 5M (ForgeX)", true, false));
     CHECK(profile.klipper_hides_dot_dirs());
-    REQUIRE(profile.set_printer_type("FlashForge Adventurer 5M Pro (ForgeX)", true, false, false));
+    REQUIRE(profile.set_printer_type("FlashForge Adventurer 5M Pro (ForgeX)", true, false));
     CHECK(profile.klipper_hides_dot_dirs());
-    REQUIRE(profile.set_printer_type("FlashForge Adventurer 5X", true, false, false));
+    REQUIRE(profile.set_printer_type("FlashForge Adventurer 5X", true, false));
     CHECK(profile.klipper_hides_dot_dirs());
     // Stock firmware and everything else print from .helix_temp as before.
-    REQUIRE(profile.set_printer_type("FlashForge Adventurer 5M", true, false, false));
+    REQUIRE(profile.set_printer_type("FlashForge Adventurer 5M", true, false));
     CHECK_FALSE(profile.klipper_hides_dot_dirs());
-    REQUIRE(profile.set_printer_type("Unknown Printer", true, false, false));
+    REQUIRE(profile.set_printer_type("Unknown Printer", true, false));
     CHECK_FALSE(profile.klipper_hides_dot_dirs());
 }
 
@@ -98,12 +98,12 @@ TEST_CASE("PrinterProfileState knows which firmware turns the heaters off on a p
     PrinterProfileState profile;
     profile.init_subjects(false);
 
-    REQUIRE(profile.set_printer_type("Creality K2 Plus (Jacobean firmware)", true, false, false));
+    REQUIRE(profile.set_printer_type("Creality K2 Plus (Jacobean firmware)", true, false));
     CHECK(profile.firmware_owns_error_heaters());
     // Creality's firmware and everything else get the app's shutdown.
-    REQUIRE(profile.set_printer_type("Creality K2 Plus", true, false, false));
+    REQUIRE(profile.set_printer_type("Creality K2 Plus", true, false));
     CHECK_FALSE(profile.firmware_owns_error_heaters());
-    REQUIRE(profile.set_printer_type("Unknown Printer", true, false, false));
+    REQUIRE(profile.set_printer_type("Unknown Printer", true, false));
     CHECK_FALSE(profile.firmware_owns_error_heaters());
 }
 
@@ -160,7 +160,7 @@ TEST_CASE("The Snapmaker U1 calibrates firmware-managed and saves to its probe",
     PrinterProfileState profile;
     profile.init_subjects(false);
 
-    REQUIRE(profile.set_printer_type("Snapmaker U1", true, false, false));
+    REQUIRE(profile.set_printer_type("Snapmaker U1", true, false));
     CHECK(profile.z_offset_calibration_strategy() == ZOffsetCalibrationStrategy::FIRMWARE_MANAGED);
     CHECK(profile.z_offset_save_strategy() == ZOffsetCalibrationStrategy::PROBE_CALIBRATE);
     CHECK(lv_subject_get_int(profile.get_z_offset_can_save_subject()) == 1);
@@ -174,7 +174,7 @@ TEST_CASE("The Snapmaker U1 calibrates firmware-managed and saves to its probe",
           static_cast<int>(ZOffsetTuneHint::SAVE_ALL_HEADS));
 
     // A firmware-managed printer the database gives no target still saves nothing.
-    REQUIRE(profile.set_printer_type("FlashForge Creator 5 Pro", true, false, false));
+    REQUIRE(profile.set_printer_type("FlashForge Creator 5 Pro", true, false));
     CHECK(profile.z_offset_save_strategy() == ZOffsetCalibrationStrategy::FIRMWARE_MANAGED);
     CHECK(lv_subject_get_int(profile.get_z_offset_can_save_subject()) == 0);
 
@@ -223,16 +223,16 @@ TEST_CASE("PrinterProfileState republishes the tune hint when per-head storage i
             lv_subject_get_int(profile.get_z_offset_tune_hint_subject()));
     };
 
-    REQUIRE(profile.set_printer_type("FlashForge Creator 5 Pro", true, false, false));
+    REQUIRE(profile.set_printer_type("FlashForge Creator 5 Pro", true, false));
     REQUIRE(hint() == ZOffsetTuneHint::AUTO_SAVED);
 
     CHECK(profile.set_z_offset_per_head(true));
     CHECK_FALSE(profile.set_z_offset_per_head(true));
-    REQUIRE(profile.set_printer_type("FlashForge Creator 5 Pro", true, false, false));
+    REQUIRE(profile.set_printer_type("FlashForge Creator 5 Pro", true, false));
     CHECK(hint() == ZOffsetTuneHint::AUTO_SAVED_PER_HEAD);
 
     CHECK(profile.set_z_offset_per_head(false));
-    REQUIRE(profile.set_printer_type("FlashForge Creator 5 Pro", true, false, false));
+    REQUIRE(profile.set_printer_type("FlashForge Creator 5 Pro", true, false));
     CHECK(hint() == ZOffsetTuneHint::AUTO_SAVED);
 
     profile.deinit_subjects();
@@ -250,7 +250,7 @@ TEST_CASE("PrinterProfileState publishes whether each head's own offset is re-ap
     // The U1 re-applies the mounted head's stored offset at every tool change, so
     // an adjustment lasts until the next pickup unless a Save folds it into the
     // offset every head shares.
-    REQUIRE(profile.set_printer_type("Snapmaker U1", true, false, false));
+    REQUIRE(profile.set_printer_type("Snapmaker U1", true, false));
     CHECK(profile.z_offset_reapplied_per_head());
     CHECK(reapplied() == 1);
     CHECK(lv_subject_get_int(profile.get_z_offset_tune_hint_subject()) ==
@@ -260,7 +260,7 @@ TEST_CASE("PrinterProfileState publishes whether each head's own offset is re-ap
     CHECK(lv_subject_get_int(profile.get_z_offset_cal_refused_subject()) ==
           (profile.z_offset_cal_refused() ? 1 : 0));
 
-    REQUIRE(profile.set_printer_type("Unknown Printer", true, false, false));
+    REQUIRE(profile.set_printer_type("Unknown Printer", true, false));
     CHECK_FALSE(profile.z_offset_reapplied_per_head());
     CHECK(reapplied() == 0);
 
@@ -284,7 +284,7 @@ TEST_CASE("PrinterProfileState republishes the tune hint when Z-offset saving ch
             lv_subject_get_int(profile.get_z_offset_tune_hint_subject()));
     };
 
-    REQUIRE(profile.set_printer_type("Unknown Printer", true, false, false));
+    REQUIRE(profile.set_printer_type("Unknown Printer", true, false));
     REQUIRE(hint() == ZOffsetTuneHint::SAVE_ON_CONTROLS);
 
     CHECK(profile.set_z_offset_save_enabled(false));
@@ -292,9 +292,9 @@ TEST_CASE("PrinterProfileState republishes the tune hint when Z-offset saving ch
     CHECK_FALSE(profile.set_z_offset_save_enabled(false));
 
     // A type change keeps honouring the setting.
-    REQUIRE(profile.set_printer_type("Snapmaker U1", true, false, false));
+    REQUIRE(profile.set_printer_type("Snapmaker U1", true, false));
     CHECK(hint() == ZOffsetTuneHint::TEMPORARY_TOOL_CHANGE);
-    REQUIRE(profile.set_printer_type("Unknown Printer", true, false, false));
+    REQUIRE(profile.set_printer_type("Unknown Printer", true, false));
     CHECK(hint() == ZOffsetTuneHint::TEMPORARY);
 
     CHECK(profile.set_z_offset_save_enabled(true));
@@ -314,7 +314,7 @@ TEST_CASE("PrinterProfileState publishes the z-offset tune hint from the databas
     };
 
     SECTION("Snapmaker U1: a Save carries the mounted head's adjustment to every head") {
-        REQUIRE(profile.set_printer_type("Snapmaker U1", true, false, false));
+        REQUIRE(profile.set_printer_type("Snapmaker U1", true, false));
         CHECK(profile.z_offset_calibration_strategy() ==
               ZOffsetCalibrationStrategy::FIRMWARE_MANAGED);
         CHECK(lv_subject_get_int(profile.get_z_offset_can_save_subject()) == 1);
@@ -323,11 +323,11 @@ TEST_CASE("PrinterProfileState publishes the z-offset tune hint from the databas
         // A provider latching later is a change even though the strategy is not,
         // and it already saves: no Save step of ours on top.
         REQUIRE(profile.set_external_persistence(true));
-        REQUIRE(profile.set_printer_type("Snapmaker U1", true, false, false));
+        REQUIRE(profile.set_printer_type("Snapmaker U1", true, false));
         CHECK(hint() == ZOffsetTuneHint::AUTO_SAVED);
         CHECK(lv_subject_get_int(profile.get_z_offset_can_save_subject()) == 0);
         REQUIRE(profile.set_external_persistence(false));
-        REQUIRE(profile.set_printer_type("Snapmaker U1", true, false, false));
+        REQUIRE(profile.set_printer_type("Snapmaker U1", true, false));
         CHECK(hint() == ZOffsetTuneHint::SAVE_ALL_HEADS);
     }
 
@@ -337,7 +337,7 @@ TEST_CASE("PrinterProfileState publishes the z-offset tune hint from the databas
               "FlashForge Adventurer 5X", "FlashForge Creator 5", "FlashForge Creator 5 Pro",
               "Artillery M1 Pro"}) {
             INFO(type);
-            REQUIRE(profile.set_printer_type(type, true, false, false));
+            REQUIRE(profile.set_printer_type(type, true, false));
             CHECK(profile.z_offset_calibration_strategy() ==
                   ZOffsetCalibrationStrategy::FIRMWARE_MANAGED);
             CHECK(hint() == ZOffsetTuneHint::AUTO_SAVED);
@@ -345,7 +345,7 @@ TEST_CASE("PrinterProfileState publishes the z-offset tune hint from the databas
     }
 
     SECTION("a printer with a Save step points at it") {
-        REQUIRE(profile.set_printer_type("Unknown Printer", true, false, false));
+        REQUIRE(profile.set_printer_type("Unknown Printer", true, false));
         CHECK(lv_subject_get_int(profile.get_z_offset_can_save_subject()) == 1);
         CHECK(hint() == ZOffsetTuneHint::SAVE_ON_CONTROLS);
     }
@@ -392,7 +392,7 @@ TEST_CASE("Print Tune shows exactly the label for the resolved z-offset tune hin
     LVGLTestFixture fixture;
     PrinterProfileState profile;
     profile.init_subjects(false);
-    REQUIRE(profile.set_printer_type("Snapmaker U1", true, false, false));
+    REQUIRE(profile.set_printer_type("Snapmaker U1", true, false));
     const int u1_hint = lv_subject_get_int(profile.get_z_offset_tune_hint_subject());
     profile.deinit_subjects();
 
@@ -485,12 +485,12 @@ TEST_CASE("PrinterProfileState re-resolves the strategy when the Z endstop readi
     PrinterProfileState profile;
     profile.init_subjects(false);
 
-    REQUIRE(profile.set_printer_type("Unknown Printer", true, false, false));
+    REQUIRE(profile.set_printer_type("Unknown Printer", true, false));
     REQUIRE(profile.z_offset_calibration_strategy() == ZOffsetCalibrationStrategy::PROBE_CALIBRATE);
 
     REQUIRE(profile.set_z_homing(true, "corexy"));
     CHECK_FALSE(profile.set_z_homing(true, "corexy"));
-    REQUIRE(profile.set_printer_type("Unknown Printer", true, false, false));
+    REQUIRE(profile.set_printer_type("Unknown Printer", true, false));
     CHECK(profile.z_offset_calibration_strategy() == ZOffsetCalibrationStrategy::ENDSTOP);
     CHECK(lv_subject_get_int(profile.get_z_offset_can_save_subject()) == 1);
     CHECK(lv_subject_get_int(profile.get_z_offset_tune_hint_subject()) ==
@@ -509,7 +509,7 @@ TEST_CASE("PrinterProfileState: the database names what holds Z0 on switch-homed
         profile.init_subjects(false);
         profile.set_z_homing(z_endstop, "corexy");
         profile.set_external_persistence(persisted);
-        profile.set_printer_type(type, true, false, false);
+        profile.set_printer_type(type, true, false);
         const S strategy = profile.z_offset_calibration_strategy();
         profile.deinit_subjects();
         return strategy;
@@ -538,7 +538,7 @@ TEST_CASE("PrinterProfileState: a probe-less delta's offset is temporary, not au
     profile.init_subjects(false);
 
     profile.set_z_homing(false, "delta");
-    REQUIRE(profile.set_printer_type("Unknown Printer", false, false, false));
+    REQUIRE(profile.set_printer_type("Unknown Printer", false, false));
     CHECK(profile.z_offset_calibration_strategy() == ZOffsetCalibrationStrategy::FIRMWARE_MANAGED);
     CHECK(lv_subject_get_int(profile.get_z_offset_tune_hint_subject()) ==
           static_cast<int>(ZOffsetTuneHint::TEMPORARY));

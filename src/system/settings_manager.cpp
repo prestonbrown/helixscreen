@@ -165,6 +165,8 @@ static constexpr settings::PersistedSetting SETTINGS[] = {
     // Bit N = tool N unloads when a print ends.
     {"end_of_print_unload_tools", "ams/end_of_print_unload_tools", Scope::PerPrinter, false, 0, 0,
      255, "end_of_print_unload_tools"},
+    // 0 = not chosen, 1 = off, 2 = on (SettingsManager::kTimelapse*)
+    {"timelapse_choice", "timelapse/choice", Scope::PerPrinter, false, 0, 0, 2, nullptr},
     // #1229
     {"ams_always_show_bypass_spool", "ams/always_show_bypass_spool", Scope::PerPrinter, true, 0, 0,
      1, "ams_always_show_bypass_spool"},

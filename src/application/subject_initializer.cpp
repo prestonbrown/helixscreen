@@ -72,6 +72,7 @@
 #include "spoolman_manager.h"
 #include "standard_macros.h"
 #include "standing_print_options_controller.h"
+#include "timelapse_choice_keeper.h"
 #if HELIX_HAS_CAMERA
 #include "camera_frame.h"
 #endif
@@ -466,6 +467,10 @@ void SubjectInitializer::init_observers() {
     // Standing print options: kept in Moonraker for the plugin's print hooks,
     // and sent by this screen at a foreign job start when the plugin cannot.
     m_standing_print_options = std::make_unique<helix::StandingPrintOptionsController>();
+
+    // A firmware that clears its timelapse setting after each print gets the
+    // user's choice back, through the API init_panels() registered.
+    m_timelapse_choice_keeper = std::make_unique<helix::TimelapseChoiceKeeper>(m_registered_api);
 
     // Filament accounting: the spool map the plugin switches the active spool
     // from, and this screen's switch at a tool change when the plugin cannot.

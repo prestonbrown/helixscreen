@@ -347,8 +347,7 @@ TEST_CASE_METHOD(ArchiveStart, "staged copies go where the printer's Klipper can
     const bool forgex = GENERATE(true, false);
     CAPTURE(forgex);
     REQUIRE(printer.state.profile_state().set_printer_type(
-        forgex ? "FlashForge Adventurer 5M (ForgeX)" : "FlashForge Adventurer 5M", true, false,
-        false));
+        forgex ? "FlashForge Adventurer 5M (ForgeX)" : "FlashForge Adventurer 5M", true, false));
     const std::string root = forgex ? "helix_staging/modified_" : ".helix_temp/modified_";
     manager.set_archive_plate(kArchive, 9);
     start();
@@ -365,8 +364,8 @@ TEST_CASE_METHOD(ArchiveStart,
     plant("single_plate.gcode.3mf");
     // A stock entry in the database, but the plugin reports a visible link
     // directory: it found the dot-directory filter on this printer itself.
-    REQUIRE(printer.state.profile_state().set_printer_type("FlashForge Adventurer 5M", true, false,
-                                                           false));
+    REQUIRE(
+        printer.state.profile_state().set_printer_type("FlashForge Adventurer 5M", true, false));
     printer.state.set_helix_plugin_installed(true);
     printer.state.set_helix_plugin_link_dir("helix_print");
     drain_until_quiet();

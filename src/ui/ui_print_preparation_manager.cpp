@@ -33,6 +33,7 @@
 #include "system/telemetry_manager.h"
 #include "text_io.h"
 #include "three_mf_reader.h"
+#include "timelapse_recorder.h"
 
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
@@ -1168,46 +1169,21 @@ void PrintPreparationManager::start_print(const std::string& filename,
     // Mark this as an in-app print for telemetry source tracking
     TelemetryManager::instance().notify_print_started_in_app();
 
-    // Dispatch RuntimeCommand-strategy options. Currently used for the
-    // dynamically-synthesized `timelapse` option; the sentinel commands
-    // "timelapse:on" / "timelapse:off" are recognized here and routed to the
-    // moonraker-timelapse API. Other RuntimeCommand options will need their
-    // own dispatch arms.
-    const auto& db_options_for_runtime = get_cached_options();
-    for (const auto& opt : db_options_for_runtime.options) {
-        if (opt.strategy_kind != PrePrintStrategyKind::RuntimeCommand) {
-            continue;
-        }
-        const auto* cmd = std::get_if<PrePrintStrategyRuntimeCommand>(&opt.strategy);
-        if (!cmd) {
-            continue;
-        }
+    // The timelapse toggle goes to whatever records this printer's timelapses
+    // (timelapse::Recorder); any other RuntimeCommand option has no dispatch arm.
+    for (const auto& opt : get_cached_options().options) {
         const PrePrintOptionState state = get_option_state(opt.id);
         if (state == PrePrintOptionState::NOT_APPLICABLE) {
             continue;
         }
-        const bool enabled = (state == PrePrintOptionState::ENABLED);
-        const std::string& sentinel = enabled ? cmd->command_enabled : cmd->command_disabled;
-        if (sentinel == "timelapse:on" || sentinel == "timelapse:off") {
-            const bool tl_enable = (sentinel == "timelapse:on");
-            api_->timelapse().set_timelapse_enabled(
-                tl_enable,
-                [state = printer_state_, tl_enable]() {
-                    spdlog::info("[PrintPreparationManager] Timelapse {} for this print",
-                                 tl_enable ? "enabled" : "disabled");
-                    // The plugin has no per-print setting: this write is the global one.
-                    if (state) {
-                        state->set_timelapse_default_enabled(tl_enable);
-                    }
-                },
-                [](const MoonrakerError& err) {
-                    spdlog::error("[PrintPreparationManager] Failed to update timelapse state: {}",
-                                  err.message);
-                });
-        } else if (!sentinel.empty()) {
-            spdlog::warn("[PrintPreparationManager] Unhandled RuntimeCommand sentinel '{}' for "
-                         "option '{}' — ignoring",
-                         sentinel, opt.id);
+        if (opt.capability_key() == "timelapse") {
+            if (printer_state_) {
+                helix::timelapse::note_start_choice(*api_, *printer_state_,
+                                                    state == PrePrintOptionState::ENABLED);
+            }
+        } else if (opt.strategy_kind == PrePrintStrategyKind::RuntimeCommand) {
+            spdlog::warn("[PrintPreparationManager] No dispatch for RuntimeCommand option '{}'",
+                         opt.id);
         }
     }
 

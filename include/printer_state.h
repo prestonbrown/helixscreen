@@ -29,6 +29,7 @@
 #include "printer_print_state.h"
 #include "printer_profile_state.h"
 #include "printer_temperature_state.h"
+#include "printer_timelapse_state.h"
 #include "printer_versions_state.h"
 #include "spdlog/spdlog.h"
 #include "state/subject_macros.h"
@@ -373,6 +374,13 @@ class PrinterState {
     const helix::PrinterCompositeVisibilityState& composite_visibility_state() const {
         return composite_visibility_state_;
     }
+    /// Timelapse recording: what records, and whether the next print does.
+    helix::PrinterTimelapseState& timelapse_state() {
+        return timelapse_state_;
+    }
+    const helix::PrinterTimelapseState& timelapse_state() const {
+        return timelapse_state_;
+    }
     helix::PrinterNetworkState& network_state() {
         return network_state_;
     }
@@ -651,21 +659,13 @@ class PrinterState {
      */
     void set_timelapse_available(bool available);
 
-    /**
-     * @brief Seed the default state of the synthesized timelapse pre-print option
-     *
-     * The moonraker-timelapse plugin has no per-print concept — the pre-print
-     * toggle writes the GLOBAL `enabled` setting at print start. This seeds the
-     * toggle's default from that global setting so a user who enabled timelapse
-     * globally isn't silently disabled by starting a print without touching the
-     * toggle (#1094). Fetched at discovery via machine.timelapse.get_settings.
-     *
-     * Thread-safe: Can be called from any thread, defers to the main thread and
-     * re-synthesizes the option set there.
-     *
-     * @param enabled Global moonraker-timelapse `enabled` value
-     */
-    void set_timelapse_default_enabled(bool enabled);
+    /// The moonraker-timelapse plugin's global `enabled` setting, as discovery
+    /// read it or a write set it. Safe from any thread.
+    void set_timelapse_plugin_enabled(bool enabled);
+
+    /// The user's timelapse choice for a firmware that owns timelapse and
+    /// clears its setting after each print (empty: not chosen). Safe from any thread.
+    void set_timelapse_choice(std::optional<bool> choice);
 
     /**
      * @brief Set HelixPrint plugin installation status
@@ -952,6 +952,7 @@ class PrinterState {
 
     /// Composite visibility state component (has_any_preprint_options aggregate)
     helix::PrinterCompositeVisibilityState composite_visibility_state_;
+    helix::PrinterTimelapseState timelapse_state_;
     helix::ChamberAirState chamber_air_state_;
 
     /// Network state component (connection, klippy, nav buttons)
@@ -1048,9 +1049,6 @@ class PrinterState {
      * the ones that should currently be present.
      */
     void apply_dynamic_options();
-
-    /// The moonraker-timelapse plugin is available (main thread only).
-    bool timelapse_available();
 
     /// What offers the leveling skip toggles, folded from status frames.
     helix::skip_wrappers::Gates skip_gates_;

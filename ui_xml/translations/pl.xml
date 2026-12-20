@@ -4159,12 +4159,14 @@
   <translation tag="This print does not report layers, so no layer pause can be scheduled." pl="Ten wydruk nie raportuje warstw, więc nie można zaplanować pauzy na warstwie."/>
   <translation tag="This print needs about %.0fg but the spool has about %.0fg remaining. Start anyway?" pl="Ten wydruk wymaga około %.0fg, a na szpuli zostało około %.0fg. Rozpocząć mimo to?"/>
   <translation tag="This print never reports layer {}." pl="Ten wydruk nigdy nie zgłasza warstwy {}."/>
+  <translation tag="This printer can record timelapses. Turn recording on or off in the timelapse settings." pl="Ta drukarka może nagrywać timelapse. Włącz lub wyłącz nagrywanie w ustawieniach timelapse."/>
   <translation tag="This printer cannot calibrate tool offsets automatically" pl="Ta drukarka nie może automatycznie kalibrować offsetów narzędzi"/>
   <translation tag="This printer fills its gates from Spoolman. HelixScreen cleared its own copy; remove the spool in Spoolman." pl="Ta drukarka wypełnia gate&apos;y ze Spoolman. HelixScreen usunął swoją kopię; usuń szpulę w Spoolman."/>
   <translation tag="This printer fills its gates from Spoolman. Make color, material and spool changes in Spoolman." pl="Ta drukarka wypełnia gate&apos;y ze Spoolman. Zmiany koloru, materiału i szpuli rób w Spoolman."/>
   <translation tag="This printer has no IFS." pl="Ta drukarka nie ma IFS."/>
   <translation tag="This printer has no INDX LOAD_FILAMENT macro" pl="Ta drukarka nie ma makra INDX LOAD_FILAMENT"/>
   <translation tag="This printer has no automatic unload. Cut the filament at the head and pull it out by hand." pl="Ta drukarka nie ma automatycznego rozładowania. Utnij filament przy głowicy i wyciągnij go ręcznie."/>
+  <translation tag="This printer has no timelapse recording" pl="Ta drukarka nie nagrywa timelapse"/>
   <translation tag="This printer has no video player. Scan the code with your phone to watch the timelapse." pl="Ta drukarka nie ma odtwarzacza wideo. Zeskanuj kod telefonem, aby obejrzeć timelapse."/>
   <translation tag="This printer has no {} command, so the Z-offset cannot be saved." pl="Ta drukarka nie ma polecenia {}, więc nie można zapisać offsetu Z."/>
   <translation tag="This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets." pl="Ta drukarka wygląda na {} (pewność {}%), ale jest skonfigurowana jako {}. Zły typ stosuje nieprawidłowe opcje przed drukiem i ustawienia."/>

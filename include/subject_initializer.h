@@ -25,6 +25,7 @@ namespace helix {
 class TemperatureController;
 class BedDryingController;
 class StandingPrintOptionsController;
+class TimelapseChoiceKeeper;
 class FilamentAccountingController;
 class PrintPhotosController;
 class PluginStatusRefresh;
@@ -154,6 +155,7 @@ class SubjectInitializer {
     std::unique_ptr<helix::ui::PlrOfferController> m_plr_offer_controller;
     std::unique_ptr<helix::ui::ChamberStallPrompt> m_chamber_stall_prompt;
     std::unique_ptr<helix::StandingPrintOptionsController> m_standing_print_options;
+    std::unique_ptr<helix::TimelapseChoiceKeeper> m_timelapse_choice_keeper;
     std::unique_ptr<helix::FilamentAccountingController> m_filament_accounting;
     std::unique_ptr<helix::PrintPhotosController> m_print_photos;
     std::unique_ptr<helix::PluginStatusRefresh> m_plugin_status_refresh;

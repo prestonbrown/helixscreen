@@ -94,7 +94,7 @@
            semantics produce an OR-show race. -->
         <lv_obj width="100%" height="content" style_pad_all="0" style_pad_gap="0">
           <!-- Firmware that supervises HelixScreen installs components itself (#2154). -->
-          <bind_flag_if cond="timelapse_owner ne 0 or firmware_supervised eq 1" flag="hidden"/>
+          <bind_flag_if cond="timelapse_recorder ne 0 or firmware_supervised eq 1" flag="hidden"/>
           <setting_action_row name="row_timelapse_setup"
                               label="Setup Timelapse" icon="camera_timer" description="Install timelapse plugin">
             <bind_flag_if_eq subject="printer_has_webcam" flag="hidden" ref_value="0"/>
