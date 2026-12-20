@@ -1439,6 +1439,7 @@ translations:
   "Learn the basics: the setup wizard, moving around the screens, and touch gestures.": "Kurulum sihirbazı, ekranlar arasında gezinme ve dokunma hareketleri gibi temel özellikleri öğrenin."
   "Load a new spool into {}, or turn on auto refill with a matching spool, then resume.": "{} bölümüne yeni bir makara takın veya uyumlu makaradan otomatik takviyeyi açıp baskıyı sürdürün."
   "Load all stopped": "Tüm yükleme işlemleri durdu"
+  Load and Measure: 'Yükle ve Ölç'
   "Load and unload": "Yükle ve Boşalt"
   ? "Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion."
   : "Filamenti daha kısa adımlarla yükleyip boşaltın veya ekstrüder bölümündeki max_extrude_only_distance değerini yükseltin. Dilimleyiciyle başlangıç G-code komutlarının bağıl/mutlak ekstrüzyon ayarlarının uyumlu olduğunu kontrol edin."
@@ -7158,6 +7159,7 @@ translations:
   "{} Settings": "{} Ayarları"
   "{} Tools": "{} Kafa"
   "{} accelerometers": "{} ivmeölçer"
+  '{} already has filament recorded. Load it on its own.': '{} için zaten filament kayıtlı. Ayrı olarak yükleyin.'
   "{} and {}": "{} ve {}"
   "{} and {} are both mapped here": "{} ve {} burada aynı yere eşleştirilmiş"
   ? '{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping.'

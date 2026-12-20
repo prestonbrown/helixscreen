@@ -931,6 +931,7 @@ AmsError AmsSubscriptionBackend::set_tool_mapping_impl(int tool_number, int slot
 bool AmsSubscriptionBackend::op_moves_toolhead(FilamentOp op) const {
     switch (op) {
     case FilamentOp::Load:
+    case FilamentOp::LoadMeasured:
     case FilamentOp::Unload:
     case FilamentOp::ChangeTool:
     case FilamentOp::ParkTool:
@@ -949,6 +950,7 @@ AmsError AmsSubscriptionBackend::claim_filament_op(FilamentOp op, bool check_sta
     AmsAction pending = AmsAction::LOADING;
     switch (op) {
     case FilamentOp::Load:
+    case FilamentOp::LoadMeasured:
         pending = AmsAction::LOADING;
         break;
     case FilamentOp::Unload:
@@ -1013,7 +1015,7 @@ AmsError AmsSubscriptionBackend::run_filament_op(FilamentOp op, int arg,
     if (op_moves_toolhead(op)) {
         // Parking leaves no tool for a paused job to resume with, so a paused
         // job refuses it on every backend, whatever the others allow.
-        const AmsError e = op == FilamentOp::Load
+        const AmsError e = op == FilamentOp::Load || op == FilamentOp::LoadMeasured
                                ? refuse_load_if_printing()
                                : refuse_if_printing(/*paused_blocks=*/op == FilamentOp::ParkTool);
         if (!e.success()) {
@@ -1033,6 +1035,8 @@ AmsError AmsSubscriptionBackend::run_filament_op(FilamentOp op, int arg,
     switch (op) {
     case FilamentOp::Load:
         return do_load_filament(arg);
+    case FilamentOp::LoadMeasured:
+        return do_load_filament_measured(arg);
     case FilamentOp::Unload:
         // The three sentinels name a target each backend resolves itself; any
         // other index must name a slot, or a backend that unloads whatever is
@@ -1056,6 +1060,10 @@ AmsError AmsSubscriptionBackend::run_filament_op(FilamentOp op, int arg,
 
 AmsError AmsSubscriptionBackend::load_filament(int slot_index) {
     return run_filament_op(FilamentOp::Load, slot_index);
+}
+
+AmsError AmsSubscriptionBackend::load_filament_measured(int slot_index) {
+    return run_filament_op(FilamentOp::LoadMeasured, slot_index);
 }
 
 AmsError AmsSubscriptionBackend::unload_filament(int slot_index) {

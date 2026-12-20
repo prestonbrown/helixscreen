@@ -3011,6 +3011,7 @@
   <translation tag="Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one" nl="Laad een nieuwe spoel in dit slot, of zet Auto-Refill aan om naar een passende te wisselen"/>
   <translation tag="Load a new spool into {}, or turn on auto refill with a matching spool, then resume." nl="Laad een nieuwe spoel in {} of zet automatisch bijvullen aan met een passende spoel, hervat dan."/>
   <translation tag="Load all stopped" nl="Alles laden gestopt"/>
+  <translation tag="Load and Measure" nl="Laden en meten"/>
   <translation tag="Load and unload" nl="Laden en ontladen"/>
   <translation tag="Load and unload filament at the tool by hand" nl="Filament met de hand laden en ontladen bij de tool"/>
   <translation tag="Load canceled: nozzle target dropped" nl="Laden geannuleerd: nozzledoel verlaagd"/>
@@ -7033,6 +7034,7 @@
   <translation tag="{} Settings" nl="{}-instellingen"/>
   <translation tag="{} Tools" nl="{} tools"/>
   <translation tag="{} accelerometers" nl="{} accelerometers"/>
+  <translation tag="{} already has filament recorded. Load it on its own." nl="Voor {} is al filament geregistreerd. Laad het apart."/>
   <translation tag="{} and {}" nl="{} en {}"/>
   <translation tag="{} and {} are both mapped here" nl="{} en {} zijn hier allebei toegewezen"/>
   <translation tag="{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping." nl="{} en {} zouden allebei vanaf dezelfde printkop printen. Deze printer geeft elke printkop één toolnummer, dus een van beide zou vanaf een andere printkop printen dan getoond. Kies in Filamenttoewijzing voor een van beide een andere printkop."/>

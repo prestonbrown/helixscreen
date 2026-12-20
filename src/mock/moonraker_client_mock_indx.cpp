@@ -129,6 +129,7 @@ void MoonrakerClientMock::Impl::IndxRig::append_indx_objects(nlohmann::json& obj
         objects.push_back("gcode_macro MODE_RACE");
         objects.push_back("gcode_macro INDX_SET_SPOOL");
         objects.push_back("gcode_macro INDX_SET_MATERIAL");
+        objects.push_back("gcode_macro _INDX_FIL_LOAD");
     }
     for (int i = 0; i < indx_.tool_count; ++i) {
         objects.push_back("gcode_macro T" + std::to_string(i));
@@ -149,9 +150,15 @@ nlohmann::json MoonrakerClientMock::Impl::IndxRig::indx_config_sections() const 
         }
         config["gcode_macro T" + std::to_string(i)] = {{"gcode", gcode}};
     }
-    config["gcode_macro LOAD_FILAMENT"] = {
+    // Spelled as the generic mock macro is, so the merge replaces it.
+    config["gcode_macro load_filament"] = {
         {"gcode", "{% set t = params.TOOL|int %}\n{% set type = params.TYPE|default('') %}\n"
                   "{% set temp = params.TEMP|default(0) %}\nCHANGE_TOOL TOOL={t}"}};
+    if (indx_.screen_api) {
+        config["gcode_macro _INDX_FIL_LOAD"] = {
+            {"gcode", "{% set t = params.TOOL|int %}\n"
+                      "{% set measure = params.MEASURE|default(0)|int %}\nCHANGE_TOOL TOOL={t}"}};
+    }
     return config;
 }
 
@@ -439,6 +446,31 @@ MoonrakerClientMock::Impl::IndxRig::gcode_indx(const std::string& gcode) {
         publish_indx_if_changed();
         return 0;
     }
+    if (cmd == "INDX_LOAD") {
+        // INDX's question before a load into a tool with a material recorded.
+        const int t = helix::text_io::parse_leading<int>(param(gcode, "TOOL")).value_or(-1);
+        const std::string name = "T" + std::to_string(t); // DISPLAY_NUMBERING_OK: INDX's text
+        std::string type;
+        {
+            std::lock_guard<std::mutex> lock(indx_mutex_);
+            if (t < 0 || t >= static_cast<int>(indx_.tool_records.size())) {
+                return refuse("INDX_LOAD: no such tool");
+            }
+            type = indx_.tool_records[static_cast<size_t>(t)].first;
+        }
+        const std::string again = "LOAD_FILAMENT TOOL=" + std::to_string(t) +
+                                  " TYPE=" + param(gcode, "TYPE") + " RELOAD=1";
+        for (const std::string& line :
+             {"prompt_begin " + name + " Holds " + type,
+              "prompt_text " + name + " has " + type +
+                  " recorded, and a load is for an empty tool. Nothing moved.",
+              "prompt_button Unload " + name + " first|INDX_UNLOAD TOOL=" + std::to_string(t) +
+                  " CONFIRM=1|primary",
+              "prompt_button Load anyway|" + again + "|warning", std::string("prompt_show")}) {
+            owner_.dispatch_gcode_response("// action:" + line);
+        }
+        return 0;
+    }
     if (cmd == "INDX_UNLOAD") {
         const auto t = helix::text_io::parse_leading<int>(param(gcode, "TOOL"));
         if (!t) {
@@ -608,6 +640,15 @@ MoonrakerClientMock::Impl::IndxRig::gcode_indx(const std::string& gcode) {
             indx_published_ = nlohmann::json();
             stop_published = true;
             stop_reason = reason;
+        }
+        if (cmd == "LOAD_FILAMENT" && indx_.screen_api &&
+            static_cast<size_t>(tool) < indx_.tool_records.size() &&
+            !indx_.tool_records[static_cast<size_t>(tool)].first.empty() &&
+            param(gcode, "RELOAD") != "1" && param(gcode, "MEASURE") != "1") {
+            return refuse("LOAD_FILAMENT: T" +
+                          std::to_string(tool) + // DISPLAY_NUMBERING_OK: INDX's text
+                          " has " + indx_.tool_records[static_cast<size_t>(tool)].first +
+                          " recorded, and a load is for an empty tool. Nothing moved.");
         }
         if (tool >= indx_.tool_count) {
             return refuse("T" +

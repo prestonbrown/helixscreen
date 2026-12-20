@@ -3011,6 +3011,7 @@
   <translation tag="Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one" zh="请在此槽位装入新料盘，或开启自动续料以切换到匹配的料盘"/>
   <translation tag="Load a new spool into {}, or turn on auto refill with a matching spool, then resume." zh="请在 {} 中装入新料盘，或开启自动续料并使用匹配的料盘，然后恢复。"/>
   <translation tag="Load all stopped" zh="全部装载已停止"/>
+  <translation tag="Load and Measure" zh="加载并测量"/>
   <translation tag="Load and unload" zh="加载和卸载"/>
   <translation tag="Load and unload filament at the tool by hand" zh="请在工具上手动装入和卸载耗材"/>
   <translation tag="Load canceled: nozzle target dropped" zh="加载已取消：喷嘴目标温度已降低"/>
@@ -7033,6 +7034,7 @@
   <translation tag="{} Settings" zh="{}设置"/>
   <translation tag="{} Tools" zh="{} 个工具"/>
   <translation tag="{} accelerometers" zh="{} 个加速度传感器"/>
+  <translation tag="{} already has filament recorded. Load it on its own." zh="{} 已登记耗材。请单独加载。"/>
   <translation tag="{} and {}" zh="{} 和 {}"/>
   <translation tag="{} and {} are both mapped here" zh="{} 和 {} 都映射到这里"/>
   <translation tag="{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping." zh="{}和{}将使用同一个工具头打印。此打印机为每个工具头只分配一个工具编号，因此其中一个会使用与显示不同的工具头打印。请在耗材映射中为其中一个选择其他工具头。"/>

@@ -1446,6 +1446,7 @@ translations:
   "Learn the basics: the setup wizard, moving around the screens, and touch gestures.": "基本：セットアップウィザード、画面の移動、タッチ操作。"
   Load a new spool into {}, or turn on auto refill with a matching spool, then resume.: '{} に新しいスプールを装填するか、一致するスプールで自動補充をオンにしてから、再開してください。'
   Load all stopped: 'すべてのロードを停止しました'
+  Load and Measure: '装填して測定'
   "Load and unload": "装填と排出"
   ? Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion.
   : 装填や排出を短く分けて行うか、エクストルーダーセクションの max_extrude_only_distance を上げてください。スライサーと開始 G-code で相対／絶対押し出しの設定が一致しているか確認してください。
@@ -7281,6 +7282,7 @@ translations:
   '{} Settings': '{}の設定'
   '{} Tools': '{} ツール'
   '{} accelerometers': 加速度センサー {} 個
+  '{} already has filament recorded. Load it on its own.': '{}には既にフィラメントが登録されています。単独で装填してください。'
   '{} and {}': '{}と{}'
   '{} and {} are both mapped here': '{} と {} の両方がここに割り当てられています'
   ? '{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping.'

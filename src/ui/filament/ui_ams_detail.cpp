@@ -1901,6 +1901,7 @@ bool ams_dispatch_backend_action(AmsContextMenu::MenuAction action, int slot, lv
     case MenuAction::RECOVER_POSITION:
     case MenuAction::CHECK_GATE:
     case MenuAction::PRELOAD:
+    case MenuAction::LOAD_MEASURED:
     case MenuAction::CLEAR_SPOOL:
     case MenuAction::MOUNT:
     case MenuAction::PARK:
@@ -2004,6 +2005,14 @@ bool ams_dispatch_backend_action(AmsContextMenu::MenuAction action, int slot, lv
                                : AmsErrorHelper::not_supported("Lane preload not supported");
         if (error.result != AmsResult::SUCCESS) {
             notify_ams_error(error, lv_tr("Preload failed"));
+        }
+        break;
+    }
+
+    case MenuAction::LOAD_MEASURED: {
+        AmsError error = backend->load_filament_measured(slot);
+        if (error.result != AmsResult::SUCCESS) {
+            notify_ams_error(error, lv_tr("Load failed"));
         }
         break;
     }

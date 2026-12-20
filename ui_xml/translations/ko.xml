@@ -3011,6 +3011,7 @@
   <translation tag="Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one" ko="이 슬롯에 새 스풀을 로드하거나 일치하는 스풀로 전환되도록 자동 리필(Auto-Refill)을 켜세요"/>
   <translation tag="Load a new spool into {}, or turn on auto refill with a matching spool, then resume." ko="{}에 새 스풀을 로드하거나 일치하는 스풀로 자동 리필을 켠 후 재개하세요."/>
   <translation tag="Load all stopped" ko="전체 로드 중지됨"/>
+  <translation tag="Load and Measure" ko="로드 후 측정"/>
   <translation tag="Load and unload" ko="로드 및 언로드"/>
   <translation tag="Load and unload filament at the tool by hand" ko="툴에서 손으로 직접 필라멘트 로드 및 언로드"/>
   <translation tag="Load canceled: nozzle target dropped" ko="로드 취소됨: 노즐 목표 온도가 낮아짐"/>
@@ -7033,6 +7034,7 @@
   <translation tag="{} Settings" ko="{} 설정"/>
   <translation tag="{} Tools" ko="툴 {}개"/>
   <translation tag="{} accelerometers" ko="가속도계 {}개"/>
+  <translation tag="{} already has filament recorded. Load it on its own." ko="{}에 이미 필라멘트가 등록되어 있습니다. 따로 로드하세요."/>
   <translation tag="{} and {}" ko="{} 및 {}"/>
   <translation tag="{} and {} are both mapped here" ko="{} 및 {} 모두 여기에 매핑되어 있습니다"/>
   <translation tag="{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping." ko="{0}와(과) {1} 모두 동일한 툴헤드에서 출력됩니다. 이 프린터는 각 툴헤드에 하나의 툴 번호만 할당하므로 둘 중 하나는 표시된 것과 다른 툴헤드에서 출력됩니다. 필라멘트 매핑에서 둘 중 하나의 툴헤드를 다르게 선택하세요."/>
