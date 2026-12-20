@@ -11,10 +11,10 @@ namespace helix::toolchanger_addon {
 
 /// The stages of a load the firmware runs itself (Z-Mod's CHANGE_TOOL LANE=...),
 /// in the order it runs them.
-enum class FwLoadStage { Pick, Heat, Load, Dock };
+enum class FwLoadStage { Home, Pick, Heat, Load, Dock };
 
 /// What one console line says about the firmware's load.
-enum class FwLoadEvent { None, Pick, Heating, Heated, Dock };
+enum class FwLoadEvent { None, Pick, Heating, Heated, Loading, Dock, Homed };
 
 /// Reads one console line. The temperature wait lines carry the swap macro's
 /// `_T_IN_ZCOLOR` token, so they are told apart before the swap markers.
@@ -28,8 +28,11 @@ enum class FwLoadEvent { None, Pick, Heating, Heated, Dock };
 /// stage already lit.
 class FwLoadSteps {
   public:
-    /// Starts a load. A tool already on the carriage has no pick stage.
-    void begin(bool tool_mounted);
+    /// Starts a load. A homing stage leads when the machine is not homed. A tool
+    /// already on the carriage may be docked and picked again, so its pick stage
+    /// is optional. The dock stage lights only after the filament stage: a dock
+    /// before the pickup is the firmware putting the old tool away.
+    void begin(bool tool_mounted, bool needs_home);
     void end();
     [[nodiscard]] bool active() const {
         return active_;
@@ -41,6 +44,10 @@ class FwLoadSteps {
     [[nodiscard]] const std::vector<FwLoadStage>& stages() const {
         return stages_;
     }
+    /// Whether the stage at @p index may go unlit.
+    [[nodiscard]] bool optional(size_t index) const {
+        return index < stages_.size() && stages_[index] == FwLoadStage::Pick && pick_optional_;
+    }
     /// Index into stages() of the lit stage, -1 before any evidence.
     [[nodiscard]] int index() const {
         return index_;
@@ -49,6 +56,7 @@ class FwLoadSteps {
 
   private:
     bool active_ = false;
+    bool pick_optional_ = false;
     std::vector<FwLoadStage> stages_;
     int index_ = -1;
 };

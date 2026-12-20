@@ -264,7 +264,8 @@ TEST_CASE("A firmware load's step bar walks pick, heat, load, dock from the cons
     CHECK(tc.get_system_info().operation_phase < 0);
 }
 
-TEST_CASE("A firmware load of the mounted tool shows no pick step", "[toolchanger][zmod][steps]") {
+TEST_CASE("A firmware load of the mounted tool may skip its pick step",
+          "[toolchanger][zmod][steps]") {
     ToolChangerHelper tc(4);
     ready_c5_loader(tc, /*mounted=*/3);
     RestoreStepOperation restore_step_operation;
@@ -272,9 +273,60 @@ TEST_CASE("A firmware load of the mounted tool shows no pick step", "[toolchange
     REQUIRE(tc.load_filament(3).success());
 
     const auto model = tc.get_operation_step_model(StepOperationType::LOAD_FRESH);
-    REQUIRE(model.steps.size() == 3);
-    CHECK(model.steps.front().coarse == AmsAction::HEATING);
+    REQUIRE(model.steps.size() == 4);
+    CHECK(model.steps.front().optional);
+    CHECK(model.steps[1].coarse == AmsAction::HEATING);
 
     ToolChangerTestAccess::feed_zmod_marker(tc, kObservedLoadToFeed[3]);
+    CHECK(tc.get_system_info().operation_phase == 1);
+}
+
+TEST_CASE("A firmware load from unhomed motors shows homing, and an early dock lights nothing",
+          "[toolchanger][zmod][steps]") {
+    // Observed on a Creator 5 Pro with tool 4 mounted and the motors off: the
+    // firmware homes, docks the mounted tool, homes Z, picks the tool again,
+    // then heats and loads.
+    ToolChangerHelper tc(4);
+    ready_c5_loader(tc, /*mounted=*/3);
+    tc.set_homed(false);
+    RestoreStepOperation restore_step_operation;
+    AmsState::instance().set_active_step_operation(StepOperationType::LOAD_FRESH);
+    REQUIRE(tc.load_filament(3).success());
+
+    const auto model = tc.get_operation_step_model(StepOperationType::LOAD_FRESH);
+    REQUIRE(model.steps.size() == 5);
+    CHECK(model.steps.back().coarse == AmsAction::UNLOADING);
+    // Homing is under way from the dispatch, and its heading agrees.
     CHECK(tc.get_system_info().operation_phase == 0);
+    const AmsAction homing_action = tc.get_system_info().action;
+    CHECK(homing_action == model.steps[0].coarse);
+
+    replay(tc,
+           {"// Slot 4 Config (PLA): ...", "// Head: T3", "BED_MESH_CLEAR // _T_OUT",
+            "// Unload attempt for T3: 1 of 5...", "// X-Offset: 0.0000 _T_OUT", "// Head: -1"});
+    // The mounted tool going back to its dock is not the load's final dock.
+    CHECK(tc.get_system_info().operation_phase == 0);
+
+    tc.feed(json{{"toolhead", {{"homed_axes", "xyz"}}}});
+    CHECK(tc.get_system_info().operation_phase == 1);
+    ToolChangerTestAccess::feed_zmod_marker(tc, "// Grab attempt for T3: 1 of 5...");
+    CHECK(tc.get_system_info().operation_phase == 1);
+    ToolChangerTestAccess::feed_zmod_marker(tc, "// X-Offset: 0.0000 _T_IN");
+    ToolChangerTestAccess::feed_zmod_marker(tc, "// Head: T3");
+    CHECK(tc.get_system_info().operation_phase == 1);
+    ToolChangerTestAccess::feed_zmod_marker(
+        tc, "info Loading filament at 240.0 for 125.0mm at 3.33 mm/s");
+    CHECK(tc.get_system_info().operation_phase == 3);
+    replay(tc, kObservedLoadDock);
+    CHECK(tc.get_system_info().operation_phase == 4);
+}
+
+TEST_CASE("A firmware load from a homed machine has no homing step", "[toolchanger][zmod][steps]") {
+    ToolChangerHelper tc(4);
+    ready_c5_loader(tc);
+    RestoreStepOperation restore_step_operation;
+    AmsState::instance().set_active_step_operation(StepOperationType::LOAD_FRESH);
+    REQUIRE(tc.load_filament(3).success());
+    CHECK(tc.get_operation_step_model(StepOperationType::LOAD_FRESH).steps.size() == 4);
+    CHECK(tc.get_system_info().operation_phase < 0);
 }

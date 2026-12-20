@@ -304,6 +304,7 @@ void AmsBackendToolChanger::register_zmod_marker_listener() {
                 line.find("_T_IN") == std::string::npos &&
                 line.find("_T_OUT") == std::string::npos &&
                 line.find("emperature normalization") == std::string::npos &&
+                line.find("Loading filament at") == std::string::npos &&
                 line.find(": home") == std::string::npos &&
                 line.find(": HEAD") == std::string::npos &&
                 line.find("ERROR (both)") == std::string::npos &&
@@ -354,6 +355,21 @@ void AmsBackendToolChanger::on_zmod_marker_line(const std::string& line) {
                 marker_swap_open_ = true;
                 marker_swap_saw_printing_ = klipper_printing_.value_or(true);
                 marker_swap_opened_at_ = feed_clock_();
+            }
+        }
+        emit_event(EVENT_STATE_CHANGED);
+        return;
+    }
+
+    // A line that is no swap marker can still say the load moved on ("Loading
+    // filament at ...").
+    if (const auto fw_event = helix::toolchanger_addon::parse_fw_load_line(line);
+        fw_event != helix::toolchanger_addon::FwLoadEvent::None) {
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            if (fw_load_.active()) {
+                fw_load_.apply(fw_event);
+                publish_fw_load_locked();
             }
         }
         emit_event(EVENT_STATE_CHANGED);
@@ -653,9 +669,11 @@ OperationStepModel AmsBackendToolChanger::get_operation_step_model(StepOperation
         int fw_index = 0;
         for (const auto stage : fw_load_.stages()) {
             fw_model.steps.push_back(
-                {lv_tr(helix::toolchanger_addon::fw_load_stage_label(stage)), fw_index++, false,
+                {lv_tr(helix::toolchanger_addon::fw_load_stage_label(stage)), fw_index,
+                 fw_load_.optional(static_cast<size_t>(fw_index)),
                  /*live_temp=*/stage == helix::toolchanger_addon::FwLoadStage::Heat,
                  helix::toolchanger_addon::fw_load_stage_action(stage)});
+            ++fw_index;
         }
         return fw_model;
     }
@@ -1026,6 +1044,20 @@ void AmsBackendToolChanger::handle_status(const nlohmann::json& params) {
 
     {
         std::lock_guard<std::mutex> lock(mutex_);
+
+        // A load the firmware runs ends its homing stage when every axis reads
+        // homed.
+        if (fw_load_.active()) {
+            if (const auto* head = json_util::find_object(params, "toolhead")) {
+                const auto axes = json_util::read_field<std::string>(*head, "homed_axes");
+                if (axes && axes->find('x') != std::string::npos &&
+                    axes->find('y') != std::string::npos && axes->find('z') != std::string::npos &&
+                    fw_load_.apply(helix::toolchanger_addon::FwLoadEvent::Homed)) {
+                    publish_fw_load_locked();
+                    state_changed = true;
+                }
+            }
+        }
 
         if (const auto* tc_data = json_util::find_object(params, "toolchanger")) {
             spdlog::trace("[AMS ToolChanger] Received toolchanger status update");
@@ -2084,11 +2116,14 @@ AmsError AmsBackendToolChanger::dispatch_operation(std::string gcode, AmsAction 
                                                    uint32_t timeout_ms,
                                                    std::optional<int> fw_load_head) {
     uint64_t generation;
+    // The G28 ensure_homed_then() sends, or the firmware's own homing.
+    const bool needs_home = fw_load_head.has_value() && !toolhead_homed();
     {
         std::lock_guard<std::mutex> lock(mutex_);
         generation = begin_dispatch_locked(action);
         if (fw_load_head) {
-            fw_load_.begin(system_info_.current_tool == *fw_load_head);
+            fw_load_.begin(system_info_.current_tool == *fw_load_head, needs_home);
+            publish_fw_load_locked();
         }
     }
     // Publish the optimistic action immediately, and OUTSIDE mutex_: the

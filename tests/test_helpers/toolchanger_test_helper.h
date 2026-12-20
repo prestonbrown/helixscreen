@@ -117,6 +117,9 @@ template <typename Base> class GcodeCaptureBackend : public Base {
 };
 
 class ToolChangerHelper : public GcodeCaptureBackend<AmsBackendToolChanger> {
+  private:
+    bool homed_ = true;
+
   public:
     explicit ToolChangerHelper(int tool_count) {
         std::vector<std::string> names;
@@ -124,6 +127,15 @@ class ToolChangerHelper : public GcodeCaptureBackend<AmsBackendToolChanger> {
             names.push_back("T" + std::to_string(i));
         }
         set_discovered_tools(std::move(names));
+    }
+
+    /// What toolhead_homed() answers; a load dispatched while false starts with
+    /// a homing step.
+    void set_homed(bool homed) {
+        homed_ = homed;
+    }
+    [[nodiscard]] bool toolhead_homed() const override {
+        return homed_;
     }
 
     void feed_status(const char* status, int tool_number) {
