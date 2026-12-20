@@ -237,3 +237,16 @@ TEST_CASE("Snapmaker tool state keeps a nozzle field a later frame omits",
     REQUIRE(s.nozzle_volume_type);
     CHECK(*s.nozzle_volume_type == "standard");
 }
+
+TEST_CASE("read_integer refuses an integer an int cannot hold rather than wrapping it",
+          "[ams][json_read]") {
+    using helix::ams::read_integer;
+    CHECK(read_integer(json(2147483647)) == std::optional<int>(2147483647));
+    CHECK(read_integer(json(-2147483647 - 1)) == std::optional<int>(-2147483647 - 1));
+    CHECK_FALSE(read_integer(json(2147483648LL)).has_value());
+    CHECK_FALSE(read_integer(json(-2147483649LL)).has_value());
+    // 2^32 + 1: wraps to 1 when narrowed.
+    CHECK_FALSE(read_integer(json::parse("4294967297")).has_value());
+    CHECK_FALSE(read_integer(json::parse("18446744073709551615")).has_value());
+    CHECK_FALSE(read_integer(json(1.0)).has_value());
+}

@@ -176,6 +176,28 @@ TEST_CASE_METHOD(LVGLTestFixture, "a bypass edit writes an RFC record and shows 
     CHECK(AmsState::instance().get_external_spool_info()->spoolman_id == 7);
 }
 
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "a bypass record keeps a multi-color spool's colors and echoes them",
+                 "[bypass][lane][refresh][pending]") {
+    MockPrinter printer;
+    OwnBypassStore store(printer);
+
+    SlotInfo spool = petg_spool();
+    spool.multi_color_hexes = "1E5AA8,c83d30";
+    spool.color_mode = "coaxial";
+    AmsState::instance().set_external_spool_info(spool);
+    settle();
+
+    const json written = printer.client.mock_db_get("lane_data", "lane1");
+    CHECK(written["colors"] == json::array({"#1E5AA8", "#C83D30"}));
+    CHECK(written["color_mode"] == "coaxial");
+    CHECK_FALSE(helix::ams::lane_sources(helix::ams::kBypassLaneId).pending.has_value());
+    const auto shown = AmsState::instance().get_external_spool_info();
+    REQUIRE(shown.has_value());
+    CHECK(shown->multi_color_hexes == "#1E5AA8,#C83D30");
+    CHECK(shown->color_mode == "coaxial");
+}
+
 TEST_CASE_METHOD(LVGLTestFixture, "a bypass edit whose write fails is withdrawn",
                  "[bypass][lane][refresh][pending]") {
     MockPrinter printer;

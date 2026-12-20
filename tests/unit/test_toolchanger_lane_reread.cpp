@@ -20,10 +20,14 @@
 #include "printer_discovery.h"
 #include "printer_state.h"
 #include "settings_manager.h"
+#include "spoolman_types.h"
 #include "test_helpers/registered_backend.h"
 #include "toolchanger_addon.h"
 
 #include <algorithm>
+#include <chrono>
+#include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -207,6 +211,90 @@ TEST_CASE("Z-Mod lane truth: the record copies colour and material from the firm
     CHECK(rec["vendor_name"] == "Polymaker");
     CHECK_FALSE(ams::lane_sources(rig.reg.lane(1)).pending.has_value());
     CHECK(rig.reg->get_slot_info(1).color_rgb == 0xD584DEu);
+}
+
+namespace {
+
+/// Z-Mod's fixed palette holds one green, and head 3 already states it.
+json zmod_green_head3_frame() {
+    json frame = zmod_color_frame("8C8C89");
+    frame["zmod_color"]["palette"] = json::array({"48358C", "8C8C89", "167A4B", "FFF245"});
+    frame["zmod_color"]["slots"][3]["HEX"] = "167A4B";
+    return frame;
+}
+
+/// A three-color spool as Spoolman states it: bare hex, no '#'.
+SpoolInfo silk_coaxial_spool() {
+    SpoolInfo spool;
+    spool.id = 30;
+    spool.filament_id = 29;
+    spool.vendor = "Sovol";
+    spool.vendor_id = 15;
+    spool.filament_name = "Green / Purple / Copper Silk PLA";
+    spool.material = "Silk PLA";
+    spool.multi_color_hexes = "129153,6c2da2,C83D30";
+    spool.multi_color_direction = "coaxial";
+    spool.remaining_weight_g = 900.0;
+    spool.initial_weight_g = 1000.0;
+    return spool;
+}
+
+/// Link silk_coaxial_spool() to head 3 and hand back how the save ended, unset while it waits.
+std::shared_ptr<std::optional<ams::PendingOutcome>> link_silk_spool(Rig& rig) {
+    const SlotInfo before = rig.reg->get_slot_info(3);
+    SlotInfo edit = before;
+    apply_spool_to_slot(edit, silk_coaxial_spool());
+    const auto filed = ams::pending_filings(rig.reg.lane(3));
+    auto ended = std::make_shared<std::optional<ams::PendingOutcome>>();
+    REQUIRE(rig.reg->commit_user_edit(3, before, edit).success());
+    ams::await_pending(
+        rig.reg.lane(3), filed,
+        [ended](ams::PendingOutcome outcome, const std::string&) { *ended = outcome; });
+    return ended;
+}
+
+} // namespace
+
+TEST_CASE("Z-Mod lane truth: a multi-color spool saves though its snapped color moves nothing",
+          "[toolchanger][zmod][lane_truth][pending]") {
+    Rig rig(/*creator5=*/true);
+    rig.feed(zmod_green_head3_frame());
+    rig.reg->refresh_lane_records();
+    Rig::settle();
+    REQUIRE(rig.printer.client.mock_db_get("lane_data", "T3")["color"] == "#167A4B");
+
+    const auto ended = link_silk_spool(rig);
+    // The firmware already holds the snapped color and material, so it publishes no frame.
+    Rig::settle();
+
+    const json rec = rig.printer.client.mock_db_get("lane_data", "T3");
+    CHECK(rec["spool_id"] == 30);
+    CHECK(rec["color"] == "#167A4B");
+    CHECK(rec["colors"] == json::array({"#129153", "#6C2DA2", "#C83D30"}));
+    CHECK(rec["color_mode"] == "coaxial");
+    CHECK(*ended == ams::PendingOutcome::Echoed);
+    CHECK(rig.reg->get_slot_info(3).multi_color_hexes == "#129153,#6C2DA2,#C83D30");
+}
+
+TEST_CASE("Z-Mod lane truth: a multi-color save another list replaced is not taken for saved",
+          "[toolchanger][zmod][lane_truth][pending]") {
+    Rig rig(/*creator5=*/true);
+    rig.feed(zmod_green_head3_frame());
+    rig.reg->refresh_lane_records();
+    Rig::settle();
+
+    const auto ended = link_silk_spool(rig);
+    json other = rig.printer.client.mock_db_get("lane_data", "T3");
+    other["colors"] = json::array({"#129153", "#6C2DA2"});
+    rig.printer.client.mock_db_set("lane_data", "T3", other);
+    rig.reg->refresh_lane_records();
+    Rig::settle();
+    CHECK_FALSE(ended->has_value());
+
+    const auto late =
+        std::chrono::steady_clock::now() + ams::kPendingWriteTimeout + std::chrono::seconds(1);
+    CHECK(ams::expire_pending(late, {rig.reg.lane(3)}).size() == 1);
+    CHECK(*ended == ams::PendingOutcome::TimedOut);
 }
 
 namespace {

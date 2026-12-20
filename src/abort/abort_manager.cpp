@@ -313,6 +313,10 @@ void AbortManager::start_probe() {
                         [this](const MoonrakerError& /* err */) { on_probe_timeout(); }));
 }
 
+bool AbortManager::in_print_start() const {
+    return printer_state_ && printer_state_->print_state().is_in_print_start();
+}
+
 void AbortManager::send_cancel_print() {
     // Register observer on print_state_enum to detect when Klipper reports print ended
     // This allows early completion before the timeout when the cancel finishes
@@ -358,23 +362,26 @@ void AbortManager::send_cancel_print() {
     cancel_timer_.reset(ct);
 
     // Use Moonraker RPC (printer.print.cancel) instead of raw CANCEL_PRINT gcode.
-    // The RPC calls Klipper's pause_resume/cancel endpoint which bypasses the gcode
-    // queue — works even if the queue blocks between our M115 probe and now.
+    // Klipper's pause_resume/cancel endpoint runs CANCEL_PRINT under the G-code lock,
+    // so the reply waits for a macro that is still running, e.g. the print start.
     api_->job().cancel_print(
         lifetime_.bg_cb("AbortManager::cancel_ok", [this]() { on_cancel_success(); }),
-        lifetime_.bg_cb("AbortManager::cancel_err", [this](const MoonrakerError& err) {
-            spdlog::warn("[AbortManager] printer.print.cancel error: {}", err.message);
-            if (abort_state_ != State::SENT_CANCEL) {
-                return;
-            }
-            bool esc = SafetySettingsManager::instance().get_cancel_escalation_enabled();
-            if (esc) {
-                on_cancel_timeout();
-            } else {
-                spdlog::warn("[AbortManager] printer.print.cancel failed, escalation disabled");
-                complete_abort("Cancel command failed. Use E-Stop if print continues.");
-            }
-        }));
+        lifetime_.bg_cb(
+            "AbortManager::cancel_err",
+            [this](const MoonrakerError& err) {
+                spdlog::warn("[AbortManager] printer.print.cancel error: {}", err.message);
+                if (abort_state_ != State::SENT_CANCEL) {
+                    return;
+                }
+                bool esc = SafetySettingsManager::instance().get_cancel_escalation_enabled();
+                if (esc) {
+                    on_cancel_timeout();
+                } else {
+                    spdlog::warn("[AbortManager] printer.print.cancel failed, escalation disabled");
+                    complete_abort("Cancel command failed. Use E-Stop if print continues.");
+                }
+            }),
+        in_print_start() ? kCancelInPrintStartTimeoutMs : kCancelTimeoutMs);
 }
 
 void AbortManager::escalate_to_estop() {
@@ -636,7 +643,10 @@ void AbortManager::on_cancel_timeout() {
         escalate_to_estop();
     } else {
         spdlog::info("[AbortManager] Cancel taking a while, escalation disabled — showing nudge");
-        set_progress_message("Canceling is taking a while.\nUse E-Stop to stop immediately.");
+        set_progress_message(in_print_start() ? "Cancels when the print start macro ends.\n"
+                                                "Use E-Stop to stop immediately."
+                                              : "Canceling is taking a while.\n"
+                                                "Use E-Stop to stop immediately.");
     }
 }
 

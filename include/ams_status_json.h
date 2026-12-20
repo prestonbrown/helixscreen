@@ -4,6 +4,8 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
+#include <limits>
 #include <optional>
 #include <string>
 #include <type_traits>
@@ -32,10 +34,22 @@ template <typename T> [[nodiscard]] std::optional<T> read_scalar(const nlohmann:
     return std::nullopt;
 }
 
-/// A JSON integer (not a float) as an int; nullopt for anything else.
+/// A JSON integer (not a float) that fits an int, as an int; nullopt for anything else,
+/// a larger integer included rather than wrapped.
 [[nodiscard]] inline std::optional<int> read_integer(const nlohmann::json& v) {
+    if (v.is_number_unsigned()) {
+        const auto u = v.get<std::uint64_t>();
+        if (u > static_cast<std::uint64_t>(std::numeric_limits<int>::max())) {
+            return std::nullopt;
+        }
+        return static_cast<int>(u);
+    }
     if (v.is_number_integer()) {
-        return v.get<int>();
+        const auto i = v.get<std::int64_t>();
+        if (i < std::numeric_limits<int>::min() || i > std::numeric_limits<int>::max()) {
+            return std::nullopt;
+        }
+        return static_cast<int>(i);
     }
     return std::nullopt;
 }

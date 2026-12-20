@@ -57,6 +57,14 @@ void try_assign_active_spool_to_tool(const SpoolInfo& spool) {
     if (!lane || lane->backend_index != 0 || lane->info.spoolman_id > 0)
         return;
 
+    // Moonraker keeps one active spool, so it can still name the spool of a lane whose
+    // tool is docked. A spool is in one lane at a time.
+    if (const int holder = ams.lane_holding_spool(spool.id, lane->slot); holder >= 0) {
+        spdlog::debug("[Application] Active spool {} not linked to lane {}: lane {} holds it",
+                      spool.id, lane->slot, holder);
+        return;
+    }
+
     SlotInfo linked = lane->info;
     linked.spoolman_id = spool.id;
     const AmsError err = ams.commit_slot_edit(lane->slot, lane->info, linked);

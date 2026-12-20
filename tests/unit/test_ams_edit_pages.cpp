@@ -612,6 +612,63 @@ TEST_CASE_METHOD(PagesFixture, "Use never moves a spool off the lane the print d
     close_editor_overlay();
 }
 
+TEST_CASE_METHOD(PagesFixture, "tapping anywhere on a spool row picks it, as Use does",
+                 "[ams_edit_overlay][pages][picker]") {
+    SpoolInfo a;
+    a.id = 11;
+    a.vendor = "Polymaker";
+    a.material = "PLA";
+    a.color_hex = "1A1A2E";
+    SpoolInfo b;
+    b.id = 22;
+    b.vendor = "eSUN";
+    b.material = "PETG";
+    b.color_hex = "00FF00";
+
+    open(0, backend->get_slot_info(0), /*open_on_picker=*/true);
+    access.set_cached_spools({a, b});
+    access.call_render_spool_list("");
+    settle();
+    lv_obj_t* list = access.widget("picker_spool_list");
+    REQUIRE(lv_obj_get_child_count(list) == 2);
+    lv_obj_t* row = lv_obj_get_child(list, 1);
+    REQUIRE(lv_obj_has_flag(row, LV_OBJ_FLAG_CLICKABLE));
+
+    // The row itself, not the button.
+    lv_obj_send_event(row, LV_EVENT_CLICKED, nullptr);
+    settle();
+    REQUIRE(result.has_value());
+    CHECK(result->saved);
+    CHECK(backend->get_slot_info(0).spoolman_id == 22);
+    close_editor_overlay();
+}
+
+TEST_CASE_METHOD(PagesFixture, "a row whose Use is disabled does not pick on a tap",
+                 "[ams_edit_overlay][pages][picker]") {
+    REQUIRE(backend->slot_is_actively_loaded(0));
+    SlotInfo lane0 = describe_lane(*backend, 0, "PETG");
+    lane0.spoolman_id = 22;
+    REQUIRE(helix::test::apply_edit(*backend, 0, lane0).success());
+    ScopedPrinting printing;
+    open(1, backend->get_slot_info(1), /*open_on_picker=*/true);
+    SpoolInfo b;
+    b.id = 22;
+    b.vendor = "eSUN";
+    b.material = "PETG";
+    access.set_cached_spools({b});
+    access.call_render_spool_list("");
+    settle();
+    lv_obj_t* row = lv_obj_get_child(access.widget("picker_spool_list"), 0);
+    REQUIRE(row != nullptr);
+    REQUIRE(lv_obj_has_state(lv_obj_find_by_name(row, "row_use"), LV_STATE_DISABLED));
+    lv_obj_send_event(row, LV_EVENT_CLICKED, nullptr);
+    settle();
+    CHECK_FALSE(result.has_value());
+    CHECK(backend->get_slot_info(0).spoolman_id == 22);
+    CHECK(backend->get_slot_info(1).spoolman_id != 22);
+    close_editor_overlay();
+}
+
 TEST_CASE_METHOD(PagesFixture, "the weight steps, drags and types from the value the summary shows",
                  "[ams_edit_overlay][pages][weight][review]") {
     SlotInfo lane = describe_lane(*backend, 1, "PLA");

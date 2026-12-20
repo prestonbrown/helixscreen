@@ -66,7 +66,7 @@ class BufferStatusModal : public Modal {
     std::unique_ptr<helix::ui::UiBufferSlider> slider_;
     /// The clog reading above the columns. Owned here so it is torn down
     /// before Modal::~Modal() frees the dialog tree it points into.
-    helix::ui::UiClogBar* clog_bar_ = nullptr;
+    std::unique_ptr<helix::ui::UiClogBar> clog_bar_;
 
     // Static subjects + backing buffers (persist across modal instances)
     static lv_subject_t type_subject_;

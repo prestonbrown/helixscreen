@@ -1125,6 +1125,7 @@ translations:
   Could not open a browser for the update: Не удалось открыть браузер для обновления
   Could not parse tips database: Не удалось разобрать базу данных советов
   Could not reach Spoolman at: Не удалось связаться со Spoolman по адресу
+  Could not read the AFC config: 'Не удалось прочитать конфигурацию AFC'
   Could not read the printer's storage: 'Не удалось прочитать хранилище принтера'
   Could not read the screw adjustments from the printer: Не удалось получить данные регулировки винтов от принтера
   Could not remove the job from the queue: Не удалось удалить задание из очереди
@@ -3880,6 +3881,7 @@ translations:
   Set temperature between {}°C and {}°C: 'Установите температуру от {}°C до {}°C'
   ? Set the filament type and color by hand for this slot. If the tag should be readable, re-seat the spool with its label facing the reader once the box is idle
   : Задайте тип и цвет филамента для этого слота вручную. Если метка должна читаться, переустановите катушку этикеткой к считывателю, когда блок простаивает
+  Set to {} in the config, outside this control's range: 'В конфигурации задано {}, вне диапазона этого регулятора'
   Set up: Настроить
   Set up your label printer in Settings: Настройте принтер этикеток в Настройках
   Set what is really selected and loaded. Nothing moves.: 'Укажите, что на самом деле выбрано и загружено. Ничего не двигается.'

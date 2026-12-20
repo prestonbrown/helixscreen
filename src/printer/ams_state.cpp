@@ -578,6 +578,21 @@ AmsBackend* AmsState::get_backend() const {
     return get_backend(0);
 }
 
+int AmsState::lane_holding_spool(int spool_id, int except) const {
+    const AmsBackend* backend = get_backend();
+    if (backend == nullptr || spool_id <= 0) {
+        return -1;
+    }
+    const AmsSystemInfo info = backend->get_system_info();
+    for (int i = 0; i < info.total_slots; ++i) {
+        const SlotInfo* lane = info.get_slot_global(i);
+        if (i != except && lane != nullptr && lane->spoolman_id == spool_id) {
+            return i;
+        }
+    }
+    return -1;
+}
+
 bool AmsState::is_available() const {
     assert_main_thread();
     const auto primary = system_info(0);
@@ -731,7 +746,7 @@ void AmsState::sync_system_subjects(const AmsSystemInfo& info) {
     int new_tool_changer = is_tool_changer(presented) ? 1 : 0;
     // Lanes count in the system's own numbering until the user picks one.
     SettingsManager::instance().set_lane_numbering_default(
-        ams_type_traits(presented).lanes_count_from_zero);
+        info.lanes_count_from_zero.value_or(ams_type_traits(presented).lanes_count_from_zero));
     lv_subject_set_int(&ams_is_tool_changer_, new_tool_changer);
     int new_filament_system = is_filament_system(presented) ? 1 : 0;
     lv_subject_set_int(&ams_is_filament_system_, new_filament_system);

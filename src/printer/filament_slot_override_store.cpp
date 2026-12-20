@@ -85,30 +85,6 @@ nlohmann::json weight_or_null(float grams) {
 
 } // namespace
 
-/// The #RRGGBB entries of a comma-separated multi-color list, blanks dropped.
-std::vector<std::string> split_colors(const std::string& csv) {
-    std::vector<std::string> out;
-    size_t start = 0;
-    while (start <= csv.size()) {
-        const size_t comma = csv.find(',', start);
-        const std::string item(text_io::trim(
-            csv.substr(start, comma == std::string::npos ? std::string::npos : comma - start)));
-        if (!item.empty()) {
-            uint32_t rgb = 0;
-            if (helix::parse_hex_color(item.c_str(), rgb)) {
-                char buf[16];
-                std::snprintf(buf, sizeof(buf), "#%06X", rgb & 0x00FFFFFFu);
-                out.emplace_back(buf);
-            }
-        }
-        if (comma == std::string::npos) {
-            break;
-        }
-        start = comma + 1;
-    }
-    return out;
-}
-
 nlohmann::json to_lane_data_record(int slot_index, const FilamentSlotOverride& o,
                                    LaneKeyStyle style) {
     nlohmann::json j;
@@ -395,10 +371,9 @@ FilamentSlotOverride user_override_from_slot_info(const SlotInfo& edited,
         ovr.color_set = true;
         // Written beside the color as `color_mode`, so the edit states its count.
         ovr.colors_stated = true;
-        if (split_colors(edited.multi_color_hexes).size() >= 2) {
-            ovr.multi_color_hexes = edited.multi_color_hexes;
-            ovr.color_mode = color_mode::normalize(edited.color_mode);
-        }
+        StoredColors colors = stored_colors(edited);
+        ovr.multi_color_hexes = std::move(colors.multi_color_hexes);
+        ovr.color_mode = std::move(colors.color_mode);
     }
     ovr.loaded = slot_status_reports_filament(edited.status);
     populate_temps_from_slot_info(ovr, edited);
@@ -1074,6 +1049,12 @@ FilamentSlotOverride external_lane_record(const SlotInfo& spool) {
     // black = picked.
     ovr.color_rgb = spool.color_rgb;
     ovr.color_set = is_declarable_color(spool.color_rgb);
+    if (ovr.color_set) {
+        StoredColors colors = stored_colors(spool);
+        ovr.colors_stated = !colors.multi_color_hexes.empty();
+        ovr.multi_color_hexes = std::move(colors.multi_color_hexes);
+        ovr.color_mode = std::move(colors.color_mode);
+    }
     populate_temps_from_slot_info(ovr, spool);
     return ovr;
 }
@@ -1095,8 +1076,11 @@ SlotInfo external_spool_from_record(const FilamentSlotOverride& record) {
     info.color_name = record.color_name;
     info.catalog_id = record.catalog_id;
     info.product_name = record.product_name;
-    if (record.color_set)
+    if (record.color_set) {
         info.color_rgb = record.color_rgb;
+        info.multi_color_hexes = record.multi_color_hexes;
+        info.color_mode = record.color_mode;
+    }
     info.nozzle_temp_min = record.nozzle_temp;
     info.nozzle_temp_max = record.nozzle_temp;
     info.bed_temp = record.bed_temp;

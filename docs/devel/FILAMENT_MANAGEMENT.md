@@ -1720,7 +1720,11 @@ its colors, and a pick replaces them.
 
 Save writes `SlotInfo::multi_color_hexes` and `SlotInfo::color_mode` (`"gradient"` or
 `"coaxial"`, empty for one color; `include/filament_color_mode.h`), which the lane record carries
-as `colors` and `color_mode` (`FILAMENT_SLOT_METADATA.md`, `docs/specs/filament_slots.md` §3). On
+as `colors` and `color_mode` (`FILAMENT_SLOT_METADATA.md`, `docs/specs/filament_slots.md` §3).
+The pending edit and the record spell the list one way, `#RRGGBB,#RRGGBB`
+(`src/printer/lane_translation.cpp#stored_colors`), whatever the source used: Spoolman lists bare
+hex, and a list spelled differently never reads as the edit's echo. The bypass record keeps the
+list too. On
 a linked spool `SpoolmanSlotSaver` (`src/spoolman/spoolman_slot_saver.cpp`) finds or creates the
 Spoolman filament with the same list and direction, and a PATCH of a multi-color filament sends
 `multi_color_hexes` (normalized, comma-separated), `multi_color_direction` (`longitudinal` for

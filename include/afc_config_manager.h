@@ -29,12 +29,21 @@ class AfcConfigManager {
   public:
     using Callback = std::function<void(bool success, const std::string& error)>;
 
+    /// Where the last load() stands.
+    enum class LoadState {
+        Pending, ///< not loaded yet, or still loading
+        Loaded,
+        Missing, ///< the printer has no such file
+        Failed,  ///< the fetch failed twice for another reason (network, server)
+    };
+
     explicit AfcConfigManager(helix::IMoonrakerAPI* api);
     AfcConfigManager(helix::IMoonrakerAPI* api, helix::LifetimeToken token);
     ~AfcConfigManager() = default;
 
     /// Load a config file from the printer via Moonraker.
-    /// filename is relative to config root, e.g., "AFC/AFC.cfg"
+    /// filename is relative to config root, e.g., "AFC/AFC.cfg". A failure other than a
+    /// missing file is retried once.
     void load(const std::string& filename, Callback on_done);
 
     /// Set @p key in @p section, and write it into the file the copy was loaded from: the
@@ -66,6 +75,10 @@ class AfcConfigManager {
     /// Returns true if a config file has been loaded (via load() or load_from_string()).
     bool is_loaded() const;
 
+    [[nodiscard]] LoadState load_state() const {
+        return state_;
+    }
+
     /// Returns the filename of the currently loaded config.
     const std::string& loaded_filename() const;
 
@@ -77,6 +90,7 @@ class AfcConfigManager {
     std::string loaded_filename_;
     bool dirty_{false};
     bool loaded_{false};
+    LoadState state_{LoadState::Pending};
 
     struct PendingWrite {
         std::string section;
@@ -94,4 +108,5 @@ class AfcConfigManager {
     void write_into(const std::string& fresh);
     /// End the front write; @p written is the file as uploaded, when the write landed.
     void finish_write(bool ok, const std::string& err, const std::string* written);
+    void load_attempt(const std::string& filename, Callback on_done, int retries_left);
 };

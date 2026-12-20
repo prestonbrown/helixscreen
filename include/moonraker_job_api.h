@@ -64,6 +64,10 @@ class MoonrakerJobAPI : public helix::IJobAPI {
 
     static constexpr uint32_t kCancelTimeoutMs = 300000; // 5 min — CANCEL_PRINT macros can be slow
 
+    // Klipper runs CANCEL_PRINT only after the running macro ends, so a cancel
+    // during the print start answers once homing, leveling and heating are done.
+    static constexpr uint32_t kCancelInPrintStartTimeoutMs = 900000; // 15 min
+
     /**
      * @brief Constructor
      *
@@ -169,8 +173,10 @@ class MoonrakerJobAPI : public helix::IJobAPI {
      *
      * @param on_success Success callback
      * @param on_error Error callback
+     * @param timeout_ms How long to wait for the reply; 0 uses kCancelTimeoutMs
      */
-    void cancel_print(SuccessCallback on_success, ErrorCallback on_error) override;
+    void cancel_print(SuccessCallback on_success, ErrorCallback on_error,
+                      uint32_t timeout_ms = 0) override;
 
   protected:
     /// True, with @p on_error called, while spools lie on the bed.
