@@ -4,6 +4,7 @@
 
 #include "ams_types.h"
 #include "color_utils.h"
+#include "filament_color_mode.h"
 #include "json_utils.h"
 #include "text_io.h"
 
@@ -152,13 +153,23 @@ template <typename Fn> void for_each_field(Fn&& fn) {
     std::apply([&fn](const auto&... rows) { (fn(rows), ...); }, kFieldRoster);
 }
 
+/// @p slot with its color list spelled as a record holds it.
+SlotInfo with_stored_colors(SlotInfo slot) {
+    StoredColors stored = stored_colors(slot);
+    slot.multi_color_hexes = std::move(stored.multi_color_hexes);
+    slot.color_mode = std::move(stored.color_mode);
+    return slot;
+}
+
 /// True when this row's translation does not carry the field.
 template <typename Member> constexpr bool skipped = std::is_null_pointer_v<Member>;
 
 } // namespace
 
-Observation user_edit_observation(const SlotInfo& original, const SlotInfo& edited,
+Observation user_edit_observation(const SlotInfo& opened, const SlotInfo& committed,
                                   bool spool_owns_linked_fields) {
+    const SlotInfo original = with_stored_colors(opened);
+    const SlotInfo edited = with_stored_colors(committed);
     Observation obs(ObservationSource::Pending);
     const bool binding_changed = edited.spoolman_id != original.spoolman_id;
     if (binding_changed) {
@@ -284,6 +295,37 @@ Observation record_observation(const FilamentSlotOverride& record) {
 
 bool is_declarable_color(uint32_t rgb) {
     return rgb != kAmsDefaultSlotColor;
+}
+
+std::vector<std::string> split_colors(const std::string& csv) {
+    std::vector<std::string> out;
+    size_t start = 0;
+    while (start <= csv.size()) {
+        const size_t comma = csv.find(',', start);
+        const std::string item(text_io::trim(
+            csv.substr(start, comma == std::string::npos ? std::string::npos : comma - start)));
+        if (const auto rgb = parse_hex_color(item)) {
+            out.push_back(color_to_hex_string(*rgb));
+        }
+        if (comma == std::string::npos) {
+            break;
+        }
+        start = comma + 1;
+    }
+    return out;
+}
+
+StoredColors stored_colors(const SlotInfo& slot) {
+    StoredColors stored;
+    const std::vector<std::string> colors = split_colors(slot.multi_color_hexes);
+    if (!is_declarable_color(slot.color_rgb) || colors.size() < 2) {
+        return stored;
+    }
+    for (const std::string& color : colors) {
+        stored.multi_color_hexes += (stored.multi_color_hexes.empty() ? "" : ",") + color;
+    }
+    stored.color_mode = color_mode::normalize(slot.color_mode);
+    return stored;
 }
 
 uint32_t picked_color(uint32_t rgb) {

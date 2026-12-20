@@ -118,6 +118,23 @@ struct ColorReading {
 /// the colour is a decoded uint32_t asks this.
 [[nodiscard]] bool is_declarable_color(uint32_t rgb);
 
+/// The #RRGGBB entries of a comma-separated multi-color list, blanks and
+/// entries that are no color dropped. Reads every spelling a source uses:
+/// Spoolman's bare hex, RRGGBBAA, either case.
+[[nodiscard]] std::vector<std::string> split_colors(const std::string& csv);
+
+/// A filament's color list and mode as a lane record holds them.
+struct StoredColors {
+    std::string multi_color_hexes; ///< "#RRGGBB,#RRGGBB"; empty for one color
+    std::string color_mode;        ///< color_mode::normalize()d; empty for one color
+};
+
+/// What a record saved from @p slot states of its color list. A record holds a
+/// list only beside a color, and only of two or more colors. The edit and the
+/// record both spell the list this way, or the record never reads as the
+/// edit's echo.
+[[nodiscard]] StoredColors stored_colors(const SlotInfo& slot);
+
 /// The nearest colour to @p rgb that is_declarable_color accepts. A colour a
 /// user picks is a statement of intent, so a pick that lands exactly on the
 /// "no colour" marker becomes the visually identical 0x7F7F7F instead of being
