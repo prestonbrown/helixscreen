@@ -32,6 +32,7 @@
 #include "moonraker_client_mock.h"
 #include "moonraker_timelapse_api.h"
 #include "pre_print_option.h"
+#include "print_lifecycle_state.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
 #include "printer_timelapse_state.h"
@@ -550,6 +551,20 @@ TEST_CASE("a timelapse switch writes to whatever records timelapses",
         set_job(state, PrintJobState::STANDBY);
     }
 
+    SECTION("a firmware recorder during HelixScreen's own print start keeps it for the print") {
+        PrinterState& state = firmware_recorder_state();
+        AcceptingAPI api(client, state);
+        set_job(state, PrintJobState::STANDBY);
+        lv_subject_t* lifecycle = state.print_state().get_print_lifecycle_subject();
+        const int before = lv_subject_get_int(lifecycle);
+        lv_subject_set_int(lifecycle, static_cast<int>(PrintState::Preparing));
+
+        timelapse::set_recording(api, state, true, nullptr, count_failure);
+        CHECK(api.gcodes.empty());
+        CHECK(SettingsManager::instance().get_timelapse_choice() == std::optional<bool>(true));
+        lv_subject_set_int(lifecycle, before);
+    }
+
     SECTION("the plugin's global setting") {
         PrinterState& state = fresh_state();
         AcceptingAPI api(client, state);
@@ -642,6 +657,40 @@ TEST_CASE("the keeper hands a forgetful firmware the user's choice once a print 
         settle();
         REQUIRE(api.gcodes.size() == 1);
         CHECK(api.gcodes[0] == "SET_PRINT_PREFERENCES TIME_LAPSE_CAMERA=1");
+    }
+
+    SECTION("a change made elsewhere while idle becomes the choice") {
+        SettingsManager::instance().set_timelapse_choice(true);
+        set_job(state, PrintJobState::COMPLETE);
+        settle();
+        UITest::advance_ms(20000);
+        // The printer's own screen, another client or another HelixScreen.
+        PrinterStateTestAccess::merge_firmware_option_defaults(state, {{"u1_timelapse", false}});
+        settle();
+        CHECK(api.gcodes.empty());
+        CHECK(SettingsManager::instance().get_timelapse_choice() == std::optional<bool>(false));
+
+        // A second screen holding the other choice answers; nobody sends back.
+        PrinterStateTestAccess::merge_firmware_option_defaults(state, {{"u1_timelapse", true}});
+        settle();
+        PrinterStateTestAccess::merge_firmware_option_defaults(state, {{"u1_timelapse", false}});
+        settle();
+        CHECK(api.gcodes.empty());
+        CHECK(SettingsManager::instance().get_timelapse_choice() == std::optional<bool>(false));
+    }
+
+    SECTION("only one report after a job's end counts as the firmware's reset") {
+        SettingsManager::instance().set_timelapse_choice(true);
+        set_job(state, PrintJobState::COMPLETE);
+        PrinterStateTestAccess::merge_firmware_option_defaults(state, {{"u1_timelapse", false}});
+        settle();
+        REQUIRE(api.gcodes.size() == 1);
+        PrinterStateTestAccess::merge_firmware_option_defaults(state, {{"u1_timelapse", true}});
+        settle();
+        PrinterStateTestAccess::merge_firmware_option_defaults(state, {{"u1_timelapse", false}});
+        settle();
+        CHECK(api.gcodes.size() == 1);
+        CHECK(SettingsManager::instance().get_timelapse_choice() == std::optional<bool>(false));
     }
 
     SECTION("a firmware that already holds the choice is left alone") {
