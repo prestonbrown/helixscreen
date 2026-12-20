@@ -241,7 +241,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "PrinterState drops queued setters once subjec
 
     state.set_helix_plugin_installed(true);
     state.set_timelapse_available(true);
-    state.set_timelapse_default_enabled(true);
+    state.set_timelapse_plugin_enabled(true);
 
     REQUIRE(UpdateQueue::instance().pending_count() > 0);
     REQUIRE_FALSE(state.plugin_status_state().service_has_helix_plugin());

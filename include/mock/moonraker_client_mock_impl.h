@@ -2666,6 +2666,8 @@ class MoonrakerClientMock::Impl {
     bool is_mock_u1_snapswap() const;
     /// filament_detect, print_task_config, each head's pins and both feeder sides.
     [[nodiscard]] nlohmann::json u1_snapswap_status_json() const;
+    /// The firmware's reset_print_info() at a print's end: the timelapse setting clears.
+    void u1_reset_print_info();
     /// Every object the AMS mock hardware of this mode publishes (AFC, SnapSwap), else {}.
     [[nodiscard]] nlohmann::json mock_ams_hardware_status() const;
     /// mock_ams_hardware_status() into a status frame, field by field where the frame

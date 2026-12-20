@@ -424,7 +424,7 @@ TEST_CASE("A discovery step acts on its reply only while its pass is current",
     }
 
     get_printer_state().capabilities_state().set_spoolman_available(true);
-    get_printer_state().set_timelapse_default_enabled(false);
+    get_printer_state().set_timelapse_plugin_enabled(false);
     helix::ui::UpdateQueue::instance().drain_until_empty();
     const auto observe = [&]() {
         helix::ui::UpdateQueue::instance().drain_until_empty();
@@ -549,7 +549,7 @@ TEST_CASE("A Spoolman or timelapse status reply the screen cannot read leaves th
     // Both flags as an earlier discovery that could read its replies left them.
     get_printer_state().capabilities_state().set_spoolman_available(true);
     get_printer_state().set_timelapse_mode("layermacro");
-    get_printer_state().set_timelapse_default_enabled(true);
+    get_printer_state().set_timelapse_plugin_enabled(true);
     helix::ui::UpdateQueue::instance().drain_until_empty();
     REQUIRE(get_printer_state().is_spoolman_available());
     REQUIRE(helix::TimelapseState::instance().layer_mode());
@@ -571,7 +571,7 @@ TEST_CASE("A Spoolman or timelapse status reply the screen cannot read leaves th
     }
 
     get_printer_state().capabilities_state().set_spoolman_available(false);
-    get_printer_state().set_timelapse_default_enabled(false);
+    get_printer_state().set_timelapse_plugin_enabled(false);
     helix::TimelapseState::instance().set_mode("");
 }
 

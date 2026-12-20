@@ -14,9 +14,9 @@
 #include "light_button_config.h"
 #include "lvgl.h"
 #include "observe_language.h"
-#include "printer_composite_visibility_state.h"
 #include "printer_state.h"
-#include "timelapse_switch.h"
+#include "printer_timelapse_state.h"
+#include "timelapse_recorder.h"
 
 #include <spdlog/spdlog.h>
 
@@ -102,7 +102,7 @@ void PrintLightTimelapseControls::deinit_subjects() {
 void PrintLightTimelapseControls::set_printer_state(helix::PrinterState& printer_state) {
     printer_state_ = &printer_state;
     timelapse_enabled_observer_ = helix::ui::observe<int>(
-        printer_state.composite_visibility_state().get_timelapse_enabled_subject(), this,
+        printer_state.timelapse_state().enabled_subject(), this,
         [](PrintLightTimelapseControls* self, int enabled) {
             self->timelapse_enabled_ = enabled != 0;
             self->refresh_timelapse_display();

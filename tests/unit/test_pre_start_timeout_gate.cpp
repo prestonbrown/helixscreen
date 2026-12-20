@@ -167,7 +167,7 @@ TEST_CASE_METHOD(PreStartGateFixture, "a start that turns timelapse off updates 
                  "[print_preparation][timelapse]") {
     state.set_printer_type_sync("Voron 2.4");
     state.set_timelapse_available(true);
-    state.set_timelapse_default_enabled(true);
+    state.set_timelapse_plugin_enabled(true);
     drain();
     const auto default_enabled = [this] {
         return state.profile_state().pre_print_option_set().find("timelapse")->default_enabled;

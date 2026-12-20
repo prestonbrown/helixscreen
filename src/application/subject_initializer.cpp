@@ -101,6 +101,7 @@
 #include "standard_macros.h"
 #include "standing_print_options_controller.h"
 #include "theme_palette_publisher.h"
+#include "timelapse_choice_keeper.h"
 #if HELIX_HAS_CAMERA
 #include "camera_frame.h"
 #endif
@@ -577,6 +578,10 @@ void SubjectInitializer::init_observers(helix::IMoonrakerAPI* api) {
     // Standing print options: kept in Moonraker for the plugin's print hooks,
     // and sent by this screen at a foreign job start when the plugin cannot.
     m_standing_print_options = std::make_unique<helix::StandingPrintOptionsController>(api);
+
+    // A firmware that clears its timelapse setting after each print gets the
+    // user's choice back.
+    m_timelapse_choice_keeper = std::make_unique<helix::TimelapseChoiceKeeper>(api);
 
     // A print another client started skips the start checks; its nozzle size is
     // asked about here.

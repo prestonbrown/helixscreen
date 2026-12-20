@@ -12,14 +12,14 @@
 #include "core/observer_factory.h"
 #include "core/static_panel_registry.h"
 #include "lvgl.h"
-#include "printer_composite_visibility_state.h"
 #include "printer_discovery.h"
 #include "printer_network_state.h"
 #include "printer_state.h"
+#include "printer_timelapse_state.h"
 #include "runtime_config.h"
 #include "theme_manager.h"
+#include "timelapse_recorder.h"
 #include "timelapse_state.h"
-#include "timelapse_switch.h"
 #include "ui/ui_widget_helpers.h"
 
 #include <spdlog/spdlog.h>
@@ -81,7 +81,7 @@ lv_obj_t* TimelapseSettingsOverlay::create(lv_obj_t* parent) {
 
     auto& state = get_printer_state();
     recording_observer_ = helix::ui::observe<int>(
-        state.composite_visibility_state().get_timelapse_enabled_subject(), this,
+        state.timelapse_state().enabled_subject(), this,
         [](TimelapseSettingsOverlay* self, int on) { self->show_recording(on != 0); },
         state.get_subjects_lifetime());
 
@@ -159,6 +159,9 @@ void TimelapseSettingsOverlay::on_activate() {
 }
 
 void TimelapseSettingsOverlay::refresh_macro_card() {
+    if (!get_printer_state().timelapse_state().recorder().has_capture_settings()) {
+        return;
+    }
     // An install made before the wizard checked the macros is fixed here.
     helix::ui::timelapse_macro_card().refresh(api_, get_printer_state().get_discovery(),
                                               get_printer_state().moonraker_locality() ==
@@ -166,10 +169,7 @@ void TimelapseSettingsOverlay::refresh_macro_card() {
 }
 
 void TimelapseSettingsOverlay::fetch_settings() {
-    // Only the plugin has settings past on and off.
-    if (lv_subject_get_int(
-            get_printer_state().composite_visibility_state().get_timelapse_owner_subject()) !=
-        static_cast<int>(helix::TimelapseOwner::Plugin)) {
+    if (!get_printer_state().timelapse_state().recorder().has_capture_settings()) {
         return;
     }
     if (!api_) {
@@ -203,7 +203,7 @@ void TimelapseSettingsOverlay::fetch_settings() {
                 settings_loaded_ = true;
                 helix::TimelapseState::instance().set_mode(settings.mode);
 
-                get_printer_state().set_timelapse_default_enabled(settings.enabled);
+                get_printer_state().set_timelapse_plugin_enabled(settings.enabled);
 
                 if (mode_dropdown_) {
                     int mode_index = (settings.mode == "hyperlapse") ? 1 : 0;
@@ -252,7 +252,7 @@ void TimelapseSettingsOverlay::save_settings() {
                 spdlog::info("[{}] Timelapse settings saved successfully", get_name());
                 helix::TimelapseState::instance().set_mode(mode);
                 // The pre-print toggle writes this setting back at print start.
-                get_printer_state().set_timelapse_default_enabled(enabled);
+                get_printer_state().set_timelapse_plugin_enabled(enabled);
             }),
         lifetime_.bg_cb("TimelapseSettingsOverlay::save_settings_error",
                         [this](const MoonrakerError& error) {
@@ -263,12 +263,14 @@ void TimelapseSettingsOverlay::save_settings() {
 
 void TimelapseSettingsOverlay::request_recording(bool on) {
     auto& state = get_printer_state();
-    lv_subject_t* reported = state.composite_visibility_state().get_timelapse_enabled_subject();
+    lv_subject_t* reported = state.timelapse_state().enabled_subject();
     if (!api_) {
         spdlog::debug("[{}] No API available, not changing recording", get_name());
         show_recording(lv_subject_get_int(reported) != 0);
         return;
     }
+    // The plugin's other settings go out whole, so they carry the new value.
+    current_settings_.enabled = on;
     helix::timelapse::set_recording(
         *api_, state, on, nullptr,
         lifetime_.bg_cb("TimelapseSettingsOverlay::request_recording_error",

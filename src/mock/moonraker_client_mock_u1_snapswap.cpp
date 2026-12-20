@@ -51,6 +51,17 @@ bool MoonrakerClientMock::Impl::is_mock_u1_snapswap() const {
     return mode == "snapmaker" || mode == "snapswap" || mode == "u1";
 }
 
+void MoonrakerClientMock::Impl::u1_reset_print_info() {
+    if (!is_mock_u1_snapswap()) {
+        return;
+    }
+    {
+        std::lock_guard<std::mutex> lock(u1_snapswap_mutex_);
+        u1_time_lapse_camera_ = false;
+    }
+    dispatch_status_update({{"print_task_config", u1_snapswap_status_json()["print_task_config"]}});
+}
+
 nlohmann::json MoonrakerClientMock::Impl::u1_snapswap_status_json() const {
     std::array<U1Spool, kU1Channels> spools;
     int head = 0;

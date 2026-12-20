@@ -2229,6 +2229,7 @@ bool MoonrakerClientMock::Impl::cancel_print_internal() {
                   print_progress_.load() * 100.0);
 
     dispatch_print_state_notification("cancelled");
+    u1_reset_print_info();
     return true;
 }
 
@@ -2374,6 +2375,7 @@ void MoonrakerClientMock::Impl::complete_print_internal() {
     end_pa_tower();
     spdlog::info("[MoonrakerClientMock] Print complete!");
     dispatch_print_state_notification("complete");
+    u1_reset_print_info();
 }
 
 void MoonrakerClientMock::Impl::dispatch_print_state_notification(const std::string& state) {

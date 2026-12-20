@@ -30,22 +30,34 @@ This flows through:
 
 The advanced panel uses dual visibility binding for the setup row:
 ```xml
-<bind_flag_if_not_eq subject="timelapse_owner" flag="hidden" ref_value="0"/>
+<bind_flag_if cond="timelapse_recorder ne 0 or firmware_supervised eq 1" flag="hidden"/>
 <bind_flag_if_eq subject="printer_has_webcam" flag="hidden" ref_value="0"/>
 ```
 This means "show when nothing records timelapses AND webcam IS available."
 
-### Firmware-owned timelapse
+### Recorders
 
-A printer whose database entry declares a pre-print option with `"capability": "timelapse"` records timelapses in its firmware (Snapmaker U1: `u1_timelapse`, which writes `time_lapse_camera`). That firmware can also register a stub `timelapse` Moonraker component that answers `/machine/timelapse/settings` with `{"enabled": false}` and ignores writes, so `printer_has_timelapse` alone does not mean the plugin works.
+What records a printer's timelapses is a **recorder** (`include/timelapse_recorder.h`), and every screen asks it questions instead of naming a system:
 
-The `timelapse_owner` subject (`TimelapseOwner`: 0 none, 1 plugin, 2 firmware) carries the decision. Firmware outranks the plugin. The install row needs owner 0. The Timelapse Videos row and `has_any_preprint_options` still read `printer_has_timelapse`.
+| Recorder | When | Next print records | Change mid-print | Capture settings |
+|---|---|---|---|---|
+| `PluginRecorder` | Moonraker lists the `timelapse` component | the plugin's global `enabled` | yes (it reads the setting at each frame) | mode, framerate, auto-render |
+| `FirmwareRecorder` | the printer database declares a pre-print option with `"capability": "timelapse"` (Snapmaker U1: `u1_timelapse`, `time_lapse_camera`) | the user's choice, else what the firmware reports | no (the U1 refuses `SET_PRINT_PREFERENCES` during a print) | none |
 
-### One recording switch
+The firmware recorder outranks the plugin: that firmware can serve a stub `timelapse` component that answers `/machine/timelapse/settings` with `{"enabled": false}` and ignores every write.
 
-`timelapse_enabled` says whether the prints that follow record a timelapse, whoever records them: `PrinterProfileState::timelapse_recording()` reads the firmware's stored setting (the default of the database option for the timelapse capability, which the firmware's status keeps current) on owner 2, and the plugin's global `enabled` on owner 1. `PrinterState::update_gcode_modification_visibility()` publishes it.
+`PrinterTimelapseState` (`include/printer_timelapse_state.h`) holds the inputs (`timelapse::Inputs`: plugin present and its setting, the database option, the firmware's reported setting, the user's choice) and publishes what screens bind:
 
-Every switch writes through `helix::timelapse::set_recording()` (`include/timelapse_switch.h`): owner 2 sends that option's pre-start line with the new value, owner 1 posts the plugin's `enabled`. The Enable Timelapse row in the timelapse settings, the printer manager chip that opens them, and the Settings row show for any owner; the plugin's own rows (mode, framerate, auto-render, the macro card) need owner 1. The Print Status button needs owner 1 too, because a firmware that stores the setting may refuse a change during a print (the Snapmaker U1 does).
+- `timelapse_recorder`: 0 none, 1 plugin, 2 firmware. The Settings row and the printer manager chip need a recorder; the install row needs none.
+- `timelapse_enabled`: whether the next print records. The settings switch, the Print Status button and the pre-print toggle's default all show it.
+- `timelapse_capture_settings`: the settings overlay's mode, framerate and auto-render rows and the macro card.
+- `timelapse_mid_print`: the Print Status button.
+
+The Timelapse Videos row and `has_any_preprint_options` still read `printer_has_timelapse`.
+
+**Writing.** Every switch calls `timelapse::set_recording()`, and a print start hands its toggle to `timelapse::note_start_choice()`. The plugin recorder posts the plugin's `enabled`. The firmware recorder keeps the choice per printer (`SettingsManager` `timelapse/choice`) and sends the database option's pre-start line when no print holds the machine; mid-print the choice waits for the next start, whose pre-start line carries it.
+
+**A firmware that forgets.** The U1 clears `time_lapse_camera` when each print ends (`reset_print_info()`), so on its own a print another client starts would record nothing. `TimelapseChoiceKeeper` (`include/timelapse_choice_keeper.h`) sends `Recorder::restore_line()` a few seconds after a print ends and after the printer connects, when the firmware reports other than the choice. It also feeds the choice from `SettingsManager` into `PrinterState`, so a printer switch brings that printer's own.
 
 ---
 
@@ -118,9 +130,9 @@ Every plugin read and write from `TimelapseState` goes through one queue (`queue
 ## Print Status Toggle
 
 `PrintLightTimelapseControls` manages the timelapse toggle button on the print status panel. It:
-- Shows a video/video-off icon via the `timelapse_button_icon` string subject, from the `timelapse_enabled` subject: the plugin's global setting, seeded at discovery and refreshed by every successful write from this button, the settings overlay and the pre-print toggle
-- Calls `api->set_timelapse_enabled(bool)` on click
-- Is hidden unless `timelapse_owner` is 1 (plugin), because firmware-owned timelapse is set per print and a plugin write does nothing there
+- Shows a video/video-off icon via the `timelapse_button_icon` string subject, from `timelapse_enabled`
+- Calls `timelapse::set_recording()` on click
+- Is hidden unless `timelapse_mid_print` is 1, since a recorder that takes a change only at the next start cannot honor it during this print
 - Uses `helix::ui::queue_update()` to marshal UI updates from API callback thread to LVGL thread
 
 This class also manages the light button (LED toggle) -- they share the same helper since both appear as action buttons on the print status panel.
@@ -378,6 +390,9 @@ not by a hostname check in the thumbnailer.
 | `ui_xml/timelapse_settings_overlay.xml` | Settings layout (toggles, dropdowns) |
 | `include/ui_print_light_timelapse.h` | Print status light + timelapse button helper |
 | `src/ui/print/ui_print_light_timelapse.cpp` | Toggle handlers, subject management |
+| `include/timelapse_recorder.h` | Recorder interface, plugin and firmware recorders, `set_recording()`, `note_start_choice()` |
+| `include/printer_timelapse_state.h` | Recorder inputs and the `timelapse_*` subjects |
+| `include/timelapse_choice_keeper.h` | Restores the choice on a firmware that clears it after each print |
 | `include/printer_capabilities_state.h` | `printer_has_timelapse` subject |
 | `src/printer/printer_capabilities_state.cpp` | Capability-gated setter (`printer_has_timelapse`) |
 | `include/printer_discovery.h` | `has_timelapse()` detection from Moonraker objects |
@@ -392,7 +407,7 @@ not by a hostname check in the thumbnailer.
 | `include/printer_pending_restore.h` | Per-printer store for a setting the app owes back (Hyperlapse switch-back, U1 runout switch) |
 | `tests/unit/test_timelapse_mode_restore.cpp` | Owed settings: restart mid-print, user's own changes, in-session switch and switch-back, failed start, ordering |
 | `tests/unit/test_timelapse_gate_choice.cpp` | The choice dialog's close semantics and the controller's handling of its buttons |
-| `ui_xml/advanced_panel.xml` | Timelapse/Setup rows (capability-gated on `printer_has_timelapse`) |
+| `ui_xml/advanced_panel.xml` | Setup row (shown when nothing records) |
 | `include/timelapse_state.h` | TimelapseState singleton class |
 | `src/printer/timelapse_state.cpp` | Event dispatch, subject management, render notifications |
 | `tests/unit/test_timelapse_state.cpp` | Unit tests for TimelapseState event handling and notifications |

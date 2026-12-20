@@ -625,6 +625,37 @@ class SettingsManager {
         return settings_.subject(Key::EndOfPrintUnloadTools);
     }
 
+    // TIMELAPSE CHOICE (per-printer; for firmware that forgets it)
+
+    /**
+     * @brief Whether prints record a timelapse, as the user last chose, on a
+     *        printer whose firmware records them and clears its setting when
+     *        each print ends. Empty until the user chooses.
+     */
+    std::optional<bool> get_timelapse_choice() const {
+        const int v = settings_.get(Key::TimelapseChoice);
+        return v == kTimelapseNotChosen ? std::nullopt : std::optional<bool>(v == kTimelapseOn);
+    }
+
+    /** @brief Remember the user's timelapse choice for this printer */
+    void set_timelapse_choice(bool on) {
+        settings_.set(Key::TimelapseChoice, on ? kTimelapseOn : kTimelapseOff);
+    }
+
+    /** @brief Forget the timelapse choice; the firmware's own setting shows again */
+    void clear_timelapse_choice() {
+        settings_.set(Key::TimelapseChoice, kTimelapseNotChosen);
+    }
+
+    /** @brief Timelapse choice subject (0 not chosen, 1 off, 2 on) */
+    lv_subject_t* subject_timelapse_choice() {
+        return settings_.subject(Key::TimelapseChoice);
+    }
+
+    static constexpr int kTimelapseNotChosen = 0;
+    static constexpr int kTimelapseOff = 1;
+    static constexpr int kTimelapseOn = 2;
+
     /// Tools the end-of-print unload mask can name (its row's maximum is 255).
     static constexpr int kEndOfPrintUnloadMaxTools = 8;
 
@@ -1229,6 +1260,7 @@ class SettingsManager {
         AutoColorMap,
         UnloadAfterPrint,
         EndOfPrintUnloadTools,
+        TimelapseChoice,
         NozzleHighFlowHeads,
         NozzleFlowSetHeads,
         AmsAlwaysShowBypassSpool,
