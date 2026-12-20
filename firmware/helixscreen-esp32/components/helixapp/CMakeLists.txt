@@ -94,7 +94,7 @@ idf_component_register(
     # esp_http_server: Task 14's provisioning captive portal (provisioning_esp.cpp).
     # mbedtls: the lock PIN's PBKDF2 (lock_manager.cpp), on the SHA-512 TLS already links.
     PRIV_REQUIRES pthread esp_timer esp_wifi esp_netif esp_event nvs_flash esp_http_server
-                  mbedtls)
+                  lwip mbedtls)
 
 # The PCH -include is C++-only: font/image .c sources compile as plain C.
 target_compile_options(${COMPONENT_LIB} PRIVATE

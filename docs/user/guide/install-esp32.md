@@ -66,7 +66,7 @@ If the write fails part way, run the same command again with `-b 115200`. Newer 
 The K-Touch has no setup wizard. When it has no WiFi network saved, it creates its own WiFi hotspot and shows a **Set Up WiFi** message with the hotspot's name (`HelixScreen-` plus four characters, such as `HelixScreen-8CFC`) and a web address.
 
 1. On your phone or computer, join the `HelixScreen-XXXX` network. It has no password.
-2. Open the address shown on the panel (normally `http://192.168.4.1`). Many phones open the setup page on their own as soon as they join.
+2. Open the address shown on the panel (normally `http://4.3.2.1`). Many phones open the setup page on their own as soon as they join.
 3. Fill in the form:
    - **WiFi network:** pick your network from the list or type its name
    - **WiFi password**

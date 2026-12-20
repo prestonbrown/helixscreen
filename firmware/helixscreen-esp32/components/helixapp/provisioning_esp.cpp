@@ -55,6 +55,7 @@ bool provisioning_run_portal() {
 #include "ui_update_queue.h"
 
 #include "config.h"
+#include "dhcpserver/dhcpserver.h"
 #include "display_settings_manager.h"
 #include "esp_http_server.h"
 #include "esp_log.h"
@@ -93,6 +94,11 @@ const char* TAG = "provisioning";
 
 constexpr char kWifiNvsNamespace[] = "wifi"; // Task 13's namespace — read-only here
 constexpr char kWifiNvsKeySsid[] = "ssid";
+
+// The setup access point's address, 4.3.2.1. Current Android skips its captive-portal
+// check when the probe host resolves to a private address, so a phone on the default
+// 192.168.4.1 never opens the page by itself.
+constexpr uint32_t kSetupIpHostOrder = 0x04030201;
 
 constexpr int kApChannel = 1;
 constexpr uint8_t kApMaxConnections = 4;
@@ -172,6 +178,71 @@ bool read_stored_ssid_present() {
     esp_err_t ssid_rc = nvs_get_str(h, kWifiNvsKeySsid, nullptr, &len);
     nvs_close(h);
     return ssid_rc == ESP_OK;
+}
+
+// Where put_ap_at() left the access point.
+enum class ApAddress {
+    Moved,   // At the new address, handing out leases there.
+    KeptOld, // Its DHCP server would not start at the new address; back at the old one.
+    NoDhcp,  // Its DHCP server would not start at either; joining phones get no lease.
+};
+
+const char* ap_address_name(ApAddress where) {
+    switch (where) {
+    case ApAddress::Moved:
+        return "moved to the setup address";
+    case ApAddress::KeptOld:
+        return "kept its old address";
+    case ApAddress::NoDhcp:
+        return "has no DHCP server: phones get no address";
+    }
+    return "unknown";
+}
+
+// Puts @p ap_netif at @p ip (network order) with the DNS server offered there, and
+// starts its DHCP server, trying once more if it will not start.
+bool serve_dhcp_at(esp_netif_t* ap_netif, const esp_netif_ip_info_t& ip) {
+    esp_netif_dhcps_stop(ap_netif);
+    esp_err_t rc = esp_netif_set_ip_info(ap_netif, &ip);
+    if (rc != ESP_OK) {
+        ESP_LOGW(TAG, "ap: set_ip_info failed: %s", esp_err_to_name(rc));
+    }
+    esp_netif_dns_info_t dns = {};
+    dns.ip.type = ESP_IPADDR_TYPE_V4;
+    dns.ip.u_addr.ip4.addr = ip.ip.addr;
+    esp_netif_set_dns_info(ap_netif, ESP_NETIF_DNS_MAIN, &dns);
+    dhcps_offer_t offer = OFFER_DNS;
+    esp_netif_dhcps_option(ap_netif, ESP_NETIF_OP_SET, ESP_NETIF_DOMAIN_NAME_SERVER, &offer,
+                           sizeof offer);
+    for (int attempt = 0; attempt < 2; ++attempt) {
+        rc = esp_netif_dhcps_start(ap_netif);
+        if (rc == ESP_OK || rc == ESP_ERR_ESP_NETIF_DHCP_ALREADY_STARTED) {
+            return true;
+        }
+        ESP_LOGW(TAG, "ap: DHCP server start failed: %s", esp_err_to_name(rc));
+    }
+    return false;
+}
+
+// Moves the SoftAP to @p ip_host_order (a /24 with itself as gateway) and has its DHCP server
+// name that address as the DNS server, so a joining phone's lookups reach the portal's DNS. A
+// DHCP server that will not restart is tried once more, then the old address goes back so a
+// phone still gets a lease. Call it before the access point starts, so no phone holds a lease
+// from the old range.
+ApAddress put_ap_at(esp_netif_t* ap_netif, uint32_t ip_host_order) {
+    if (!ap_netif) {
+        return ApAddress::NoDhcp;
+    }
+    esp_netif_ip_info_t old_ip = {};
+    esp_netif_get_ip_info(ap_netif, &old_ip);
+    esp_netif_ip_info_t ip = {};
+    ip.ip.addr = htonl(ip_host_order);
+    ip.gw.addr = htonl(ip_host_order);
+    ip.netmask.addr = htonl(0xFFFFFF00u);
+    if (serve_dhcp_at(ap_netif, ip)) {
+        return ApAddress::Moved;
+    }
+    return serve_dhcp_at(ap_netif, old_ip) ? ApAddress::KeptOld : ApAddress::NoDhcp;
 }
 
 std::string make_ap_ssid() {
@@ -785,6 +856,13 @@ bool provisioning_run_portal() {
 
     if (!s_ap_netif) {
         s_ap_netif = esp_netif_create_default_wifi_ap();
+    }
+    // Before the access point starts, so no phone gets a lease from the old range.
+    const ApAddress where = put_ap_at(s_ap_netif, kSetupIpHostOrder);
+    if (where == ApAddress::Moved) {
+        ESP_LOGI(TAG, "portal: access point %s", ap_address_name(where));
+    } else {
+        ESP_LOGW(TAG, "portal: access point %s", ap_address_name(where));
     }
     esp_err_t mode_rc = esp_wifi_set_mode(WIFI_MODE_APSTA);
     if (mode_rc != ESP_OK) {
