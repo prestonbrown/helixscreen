@@ -87,6 +87,7 @@ types every supported Orca release carries.
 | `remaining_weight_g`, `total_weight_g` | numbers or `null` |
 | `scan_time` | `null` |
 | `helix_color_name`, `helix_catalog_id`, `helix_product_name`, `helix_spoolman_vendor_id`, `helix_fingerprint`, `helix_filament_id_source` | HelixScreen's own keys, omitted when empty |
+| `helix_cleared_over` | `{"filament_type", "color": "#RRGGBB"}`: the lane was cleared while firmware with no "nothing set" value stated this pair, and reads unset while it still does (`FilamentSlotOverride::cleared_over`); omitted otherwise |
 
 `from_lane_data_record()` reads the RFC spellings first and the legacy ones
 (`vendor`, `spool_name`, `helix_material`, `helix_spoolman_filament_id`, a numeric `lane`) after, so a record

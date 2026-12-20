@@ -234,6 +234,14 @@ nlohmann::json to_lane_data_record(int slot_index, const FilamentSlotOverride& o
         j.add("helix_fingerprint", o.fingerprint);
     if (o.spool_link_adopted && o.spoolman_id > 0)
         j.add("helix_spool_link", kSpoolLinkAdopted);
+    if (o.cleared_over) {
+        char buf[16];
+        std::snprintf(buf, sizeof(buf), "#%06X", o.cleared_over->rgb & 0x00FFFFFFu);
+        j.add("helix_cleared_over", helix::json_util::ObjectBuilder()
+                                        .add("filament_type", o.cleared_over->material)
+                                        .add("color", buf)
+                                        .build());
+    }
     return j.build();
 }
 
@@ -345,6 +353,13 @@ std::optional<std::pair<int, FilamentSlotOverride>> from_lane_data_record(const 
                                                     j, "helix_spool_link") == kSpoolLinkAdopted;
     if (const auto loaded = helix::json_util::read_field<bool>(j, "loaded"))
         o.loaded = *loaded;
+    if (const auto* cleared = helix::json_util::find_object(j, "helix_cleared_over")) {
+        const std::string material = helix::json_util::safe_string(*cleared, "filament_type");
+        const ColorReading color =
+            read_lane_color(helix::json_util::safe_string(*cleared, "color"));
+        if (!material.empty() && color.kind == ColorReadingKind::Observed)
+            o.cleared_over = FilamentSlotOverride::FirmwarePair{material, color.rgb};
+    }
     return std::make_pair(slot_index, o);
 }
 
