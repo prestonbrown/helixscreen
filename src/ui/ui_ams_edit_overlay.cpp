@@ -4454,8 +4454,19 @@ void AmsEditOverlay::register_callbacks() {
          }},
         {"ams_edit_row_use_cb",
          [](lv_event_t* e) {
-             // The Use button sits in its row; the row carries its position.
-             lv_obj_t* row = lv_obj_get_parent(lv_event_get_current_target_obj(e));
+             // Use and the row around it both land here; the row carries its position.
+             lv_obj_t* target = lv_event_get_current_target_obj(e);
+             lv_obj_t* use = lv_obj_find_by_name(target, "row_use");
+             lv_obj_t* row = use ? target : lv_obj_get_parent(target);
+             if (!use) {
+                 use = target;
+             }
+             // The row follows Use: a disabled or absent Use (a pinned spool, the current one)
+             // leaves the row inert too.
+             if (lv_obj_has_state(use, LV_STATE_DISABLED) ||
+                 lv_obj_has_flag(use, LV_OBJ_FLAG_HIDDEN)) {
+                 return;
+             }
              const auto index =
                  static_cast<size_t>(reinterpret_cast<intptr_t>(lv_obj_get_user_data(row)));
              get_ams_edit_overlay().handle_row_use(index);
