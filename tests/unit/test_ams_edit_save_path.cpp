@@ -777,6 +777,32 @@ TEST_CASE_METHOD(LinkedLaneEditor, "a spool refused from the spool list says so 
     leave();
 }
 
+TEST_CASE_METHOD(LinkedLaneEditor, "the spool list says a pick is being saved until it lands",
+                 "[ams_edit_overlay][live_save]") {
+    open(0);
+    lv_obj_t* to_list = lv_obj_find_by_name(overlay.get_root(), "btn_my_spools");
+    REQUIRE(to_list);
+    lv_obj_send_event(to_list, LV_EVENT_CLICKED, nullptr);
+    settle();
+    REQUIRE(access.page() == AmsEditOverlay::kPageList);
+    lv_obj_t* saving = lv_obj_find_by_name(overlay.get_root(), "picker_saving");
+    REQUIRE(saving);
+    CHECK(lv_obj_is_hidden(saving));
+
+    lanes->held_lane = 0;
+    access.call_row_use(0);
+    settle();
+    CHECK_FALSE(lv_obj_is_hidden(saving));
+    CHECK(NavigationManager::instance().is_panel_in_stack(overlay.get_root()));
+
+    lanes->answer_held();
+    settle();
+    process_lvgl(400);
+    settle();
+    CHECK_FALSE(NavigationManager::instance().is_panel_in_stack(overlay.get_root()));
+    CHECK(lv_obj_is_hidden(saving));
+}
+
 TEST_CASE_METHOD(LinkedLaneEditor, "a save that settles under the color page keeps the page's pick",
                  "[ams_edit_overlay][live_save][color_picker]") {
     open(0);
