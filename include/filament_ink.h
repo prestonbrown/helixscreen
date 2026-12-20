@@ -52,10 +52,12 @@ FilamentInk make_ink(const std::string& colors_csv, const std::string& mode);
 /// The period for a tube of @p gauge: kInkPeriodPx scaled by gauge / kInkRefGauge.
 float ink_period(int32_t gauge);
 
-/// Coaxial: the color index at column @p x (0..@p width-1) of the strand, at path
-/// distance @p s, for @p n colors and a turn every @p period:
-/// floor(x*n/width + (s mod period)/period*n) mod n.
-int ink_coaxial_index(int32_t x, int32_t width, int n, float s, float period);
+/// Coaxial: the color of column @p x (0..@p width-1) of the strand at path distance
+/// @p s, for a turn every @p period. Color i fills the stretch [i, i+1) of
+/// v = x*n/width + (s mod period)/period*n, taken mod n; a column spans one pixel of v
+/// and shows the colors it covers in proportion, so band edges are antialiased.
+/// Returns 0xRRGGBB.
+uint32_t ink_coaxial_rgb(const FilamentInk& ink, int32_t x, int32_t width, float s, float period);
 
 /// Gradient: the color at path distance @p s, fading from each color to the next
 /// (and the last to the first) over one @p period. Returns 0xRRGGBB.

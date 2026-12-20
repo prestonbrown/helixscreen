@@ -238,15 +238,16 @@ void paint_filament_ink(lv_layer_t* layer, const pg::FilamentPath& path, float s
         if (len <= 0.0f)
             return;
         const float nx = -dy / len, ny = dx / len;
+        // One column at a time, its color blended from the bands it covers; neighbors of one
+        // color share a line, and the first color is already the bore's fill.
         for (int32_t x = 0; x < bore_w;) {
-            const int idx = ink_coaxial_index(x, bore_w, ink.count, p.s_mid, period);
+            const uint32_t rgb = ink_coaxial_rgb(ink, x, bore_w, p.s_mid, period);
             int32_t e = x;
-            while (e + 1 < bore_w &&
-                   ink_coaxial_index(e + 1, bore_w, ink.count, p.s_mid, period) == idx)
+            while (e + 1 < bore_w && ink_coaxial_rgb(ink, e + 1, bore_w, p.s_mid, period) == rgb)
                 ++e;
-            if (idx != 0) {
+            if (rgb != ink.rgb[0]) {
                 const float u = (float)x + (float)(e - x + 1) / 2.0f - (float)bore_w / 2.0f;
-                dsc.color = lv_color_hex(ink.rgb[idx]);
+                dsc.color = lv_color_hex(rgb);
                 dsc.width = e - x + 1;
                 dsc.p1.x = p.x0 + nx * u;
                 dsc.p1.y = p.y0 + ny * u;
