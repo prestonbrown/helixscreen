@@ -1040,6 +1040,19 @@ void ui_filament_path_canvas_set_slot_filament(lv_obj_t* obj, int slot_index, in
     }
 }
 
+void ui_filament_path_canvas_set_slot_ink(lv_obj_t* obj, int slot_index, const char* colors_csv,
+                                          const char* mode) {
+    auto* data = get_data(obj);
+    if (!data || slot_index < 0 || slot_index >= FilamentPathData::kMaxSlots)
+        return;
+    const helix::ui::FilamentInk ink =
+        helix::ui::make_ink(colors_csv ? colors_csv : "", mode ? mode : "");
+    if (data->slot_ink[slot_index] != ink) {
+        data->slot_ink[slot_index] = ink;
+        layered_mark_dirty(obj);
+    }
+}
+
 int ui_filament_path_canvas_get_slot_filament(lv_obj_t* obj, int slot_index) {
     auto* data = get_data(obj);
     if (!data || slot_index < 0 || slot_index >= FilamentPathData::kMaxSlots)
