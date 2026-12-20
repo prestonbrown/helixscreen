@@ -3068,6 +3068,7 @@ translations:
   Power Devices: Dispositivi di alimentazione
   Power devices Moonraker can switch. Turn them on and off on the Power screen.: 'Dispositivi di alimentazione che Moonraker può commutare. Accendili e spegnili nella schermata Alimentazione.'
   Power off the printer or screen: Spegni la stampante o lo schermo
+  Power supply too weak for full brightness: Alimentatore troppo debole per la luminosità massima
   Power was lost about {} hours ago.: La corrente è mancata circa {} ore fa.
   Power was lost about {} minutes ago.: La corrente è mancata circa {} minuti fa.
   'Power was lost during the print; the printer stopped and saved its progress': 'È mancata la corrente durante la stampa; la stampante si è fermata e ha salvato l''avanzamento'

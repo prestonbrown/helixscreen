@@ -2858,6 +2858,7 @@
   <translation tag="Power Devices" ru="Устройства питания"/>
   <translation tag="Power devices Moonraker can switch. Turn them on and off on the Power screen." ru="Устройства питания, которые может переключать Moonraker. Включаются и выключаются на экране «Питание»."/>
   <translation tag="Power off the printer or screen" ru="Выключить принтер или экран"/>
+  <translation tag="Power supply too weak for full brightness" ru="Блок питания слишком слаб для полной яркости"/>
   <translation tag="Power was lost about {} hours ago." ru="Питание пропало примерно {} ч назад."/>
   <translation tag="Power was lost about {} minutes ago." ru="Питание пропало примерно {} мин назад."/>
   <translation tag="Power was lost during the print; the printer stopped and saved its progress" ru="Во время печати пропало питание; принтер остановился и сохранил прогресс"/>

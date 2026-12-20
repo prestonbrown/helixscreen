@@ -101,6 +101,7 @@
 #include "src/xml/lv_xml.h"
 #include "status_dispatch.h"
 #include "subject_initializer.h"
+#include "supply_reset_guard.h"
 #include "system/update_checker.h"
 #include "text_io.h"
 #include "theme_manager.h"
@@ -269,19 +270,55 @@ void restart_into_active_printer() {
     esp_restart();
 }
 
-// A panic, or an interrupt or task watchdog: firmware that stopped making progress. The switch
-// fallback's esp_restart(), a power-on, a brownout and ESP_RST_WDT are not crashes. ESP_RST_WDT
-// covers the RTC watchdog reset, which is how the K-Touch reports a supply sag at the WiFi RF
-// spike, so counting it would hold the connection on a panel that is only underpowered.
-bool reset_was_crash() {
+// What the last reset says about the board. A panic, or an interrupt or task watchdog, is
+// firmware that stopped making progress. ESP_RST_WDT covers the RTC watchdog reset, which is how
+// the K-Touch reports a supply sag (the WiFi RF spike, the backlight at full), so it counts with
+// the brownouts: counted as a crash it would hold the connection on a panel that is only
+// underpowered. The switch fallback's esp_restart() and the rest are deliberate.
+helix::esp::ResetKind boot_reset_kind() {
     switch (esp_reset_reason()) {
+    case ESP_RST_POWERON:
+        return helix::esp::ResetKind::PowerOn;
+    case ESP_RST_BROWNOUT:
+    case ESP_RST_WDT:
+        return helix::esp::ResetKind::SupplySag;
     case ESP_RST_PANIC:
     case ESP_RST_INT_WDT:
     case ESP_RST_TASK_WDT:
-        return true;
+        return helix::esp::ResetKind::Crash;
     default:
-        return false;
+        return helix::esp::ResetKind::Other;
     }
+}
+
+bool reset_was_crash() {
+    return boot_reset_kind() == helix::esp::ResetKind::Crash;
+}
+
+// This session's supply guard, for the healthy-minute check in app_boot_tick().
+helix::esp::SupplyGuardChoice g_supply_session;
+
+// Holds the board's backlight to a ceiling (main/board_display.c), handed down by main/.
+void (*g_set_backlight_ceiling)(uint8_t percent) = nullptr;
+
+// The backlight ceiling and warning for this session, from the run of supply resets before it
+// (prestonbrown/helixscreen#2356). Runs before the first frame lights the panel, which stays
+// dark until then.
+helix::esp::SupplyGuardChoice apply_supply_reset_guard(helix::Config* config) {
+    const int streak = config->get<int>(helix::esp::kSupplyResetStreakKey, 0);
+    const auto choice = helix::esp::choose_supply_guard(boot_reset_kind(), streak);
+    if (choice.streak != streak) {
+        config->set<int>(helix::esp::kSupplyResetStreakKey, choice.streak);
+        config->save();
+    }
+    if (choice.warn) {
+        ESP_LOGW(TAG, "app_boot: %d supply resets in a row; backlight capped at %d%%",
+                 choice.streak, choice.max_brightness_pct);
+    }
+    if (g_set_backlight_ceiling) {
+        g_set_backlight_ceiling(static_cast<uint8_t>(choice.max_brightness_pct));
+    }
+    return choice;
 }
 
 // The printer a run of crash resets moved this boot away from, when it fell back.
@@ -836,6 +873,10 @@ extern "C" void app_boot_set_touch_available(bool available) {
     s_touch_available = available;
 }
 
+extern "C" void app_boot_set_backlight_ceiling_setter(void (*set_ceiling)(uint8_t percent)) {
+    g_set_backlight_ceiling = set_ceiling;
+}
+
 extern "C" void app_boot_set_retained_frame(uint8_t* buf, size_t stride, uint8_t* scratch,
                                             size_t scratch_bytes,
                                             bool (*claim_rows)(int32_t, int32_t)) {
@@ -887,6 +928,7 @@ extern "C" void app_boot_ui(void) {
     // message each printer has already shown.
     helix::AmsBackend::init_persistent_state("/config");
     apply_boot_crash_guard(config);
+    g_supply_session = apply_supply_reset_guard(config);
 
     // Task 12 R2: first-boot-only Moonraker host/port seed. If settings.json
     // already has a value (any boot after the user has edited Host in Settings,
@@ -1032,6 +1074,12 @@ extern "C" void app_boot_ui(void) {
             "Touchscreen not detected - display only");
     }
 
+    if (g_supply_session.warn) {
+        helix::PendingStartupWarnings::instance().enqueue(
+            helix::PendingStartupWarnings::Severity::WARNING,
+            lv_tr("Power supply too weak for full brightness"), 15000);
+    }
+
     if (!g_boot_auto_connect || !g_boot_crashed_printer_name.empty()) {
         const std::string text =
             g_boot_auto_connect
@@ -1127,6 +1175,19 @@ extern "C" void app_boot_tick(void) {
         restart_streak_cleared = true;
         helix::Config* cfg = helix::Config::get_instance();
         if (helix::end_boot_crash_run(*cfg)) {
+            cfg->save();
+        }
+    }
+
+    // A minute up uncapped ends the run of supply resets; a capped session keeps it, so a
+    // restart after it stays capped until a power-on.
+    static bool supply_streak_settled = false;
+    if (!supply_streak_settled && esp_timer_get_time() > helix::esp::kSupplyHealthyUptimeUs) {
+        supply_streak_settled = true;
+        const int keep = helix::esp::supply_streak_after_healthy_minute(g_supply_session);
+        helix::Config* cfg = helix::Config::get_instance();
+        if (cfg->get<int>(helix::esp::kSupplyResetStreakKey, 0) != keep) {
+            cfg->set<int>(helix::esp::kSupplyResetStreakKey, keep);
             cfg->save();
         }
     }

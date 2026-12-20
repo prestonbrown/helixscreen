@@ -2927,6 +2927,7 @@ translations:
   Power Devices: 電源デバイス
   Power devices Moonraker can switch. Turn them on and off on the Power screen.: 'Moonrakerが切り替えられる電源デバイス。電源画面でオン/オフできます。'
   Power off the printer or screen: プリンターまたは画面の電源をオフにします
+  Power supply too weak for full brightness: 電源が弱すぎるため、最大の明るさにできません
   Power was lost about {} hours ago.: 約{}時間前に停電しました。
   Power was lost about {} minutes ago.: 約{}分前に停電しました。
   'Power was lost during the print; the printer stopped and saved its progress': '印刷中に電源が失われました。プリンターは停止し、進行状況を保存しました'
