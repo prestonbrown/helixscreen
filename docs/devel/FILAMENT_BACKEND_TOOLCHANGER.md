@@ -300,6 +300,11 @@ ghzserg/z_c5pro#1) the edit goes to the record alone, as on any tool changer.
   picked colour to the nearest palette entry (squared RGB distance,
   `include/color_utils.h#nearest_palette_key`, the same rule QIDI Box uses) before
   sending.
+- **Clear:** the firmware has no "nothing" value known to accept a colour (`?` is only what
+  it reports for an unset head, with an empty `HEX`), so a Clear still writes the first
+  listed type and the palette colour nearest gray. `AmsBackendToolChanger::cleared_writes_`
+  remembers that pair per head, and a head stating exactly it reads as unset until the
+  firmware states anything else or the user edits the head.
 - **SILENT=1:** `CHANGE_ZCOLOR` with `HEX` and `TYPE` runs `GET_ZCOLOR` on the same
   command, which opens a Mainsail/Fluidd prompt unless `SILENT=1` is set. The command
   needs both `HEX` and `TYPE` to write without a prompt, so a colour-only edit sends the
