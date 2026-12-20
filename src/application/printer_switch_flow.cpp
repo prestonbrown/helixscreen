@@ -24,6 +24,7 @@
 #include "printer_print_state.h"
 #include "printer_retarget.h"
 #include "printer_state.h"
+#include "spool_save_queue.h"
 #include "system/usage_actions.h"
 
 #include <spdlog/spdlog.h>
@@ -244,7 +245,15 @@ void PrinterSwitchFlow::tear_down() {
         assert(false && "PrinterSwitchFlow teardown inside an UpdateQueue drain");
 #endif
     }
+    // A spool change still on its way belongs to the printer being left.
+    ui::SpoolSaveQueue::instance().abandon_all();
     m_restart.teardown();
+}
+
+bool PrinterSwitchFlow::rebuild() {
+    const bool connecting = m_restart.rebuild();
+    ui::SpoolSaveQueue::instance().show_abandoned(); // a screen is up to say it on
+    return connecting;
 }
 
 bool PrinterSwitchFlow::request_switch(const std::string& printer_id) {
@@ -337,7 +346,7 @@ bool PrinterSwitchFlow::switch_printer(const std::string& printer_id) {
         fmt::format(fmt::runtime(lv_tr("Switching to {}")), m_config->get_active_printer_name());
     paint_loading_card(title);
     tear_down();
-    const bool connecting = m_restart.rebuild();
+    const bool connecting = rebuild();
 
     m_restart.land_home();
     m_connected_printer_id = printer_id;
@@ -396,7 +405,7 @@ void PrinterSwitchFlow::add_printer_via_wizard() {
     // wizard).
     set_wizard_cancel_callback([this]() { cancel_add_printer_wizard(); });
 
-    const bool connecting = m_restart.rebuild();
+    const bool connecting = rebuild();
     m_connected_printer_id = new_id;
     await_connection(title, connecting);
 }
@@ -457,7 +466,7 @@ void PrinterSwitchFlow::restart_onto_restored_printer() {
         fmt::format(fmt::runtime(lv_tr("Switching to {}")), m_config->get_active_printer_name());
     paint_loading_card(title);
     tear_down();
-    const bool connecting = m_restart.rebuild();
+    const bool connecting = rebuild();
     m_restart.land_home();
     m_connected_printer_id = m_config->get_active_printer_id();
     await_connection(title, connecting);

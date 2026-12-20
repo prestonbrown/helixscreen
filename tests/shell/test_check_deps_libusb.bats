@@ -92,3 +92,65 @@ pretend_os() {
     contains "ALSA found: 1.2.11" "$output"
     lacks "ALSA development headers not found" "$output"
 }
+
+# --- cross-compiler OpenSSL probe ------------------------------------------
+
+# Loads find_cross_openssl alone: the script runs its checks when sourced.
+load_openssl_probe() {
+    eval "$(sed -n '/^find_cross_openssl()/,/^}/p' "$CHECK_DEPS")"
+}
+
+# A compiler stub whose sysroot is $1, with ssl.h installed under $2 (if given).
+stub_cross_compiler() {
+    local sysroot="$1" header_dir="${2:-}"
+    mkdir -p "$sysroot"
+    if [ -n "$header_dir" ]; then
+        mkdir -p "$header_dir/include/openssl"
+        : > "$header_dir/include/openssl/ssl.h"
+    fi
+    mock_command_script fake-cross-gcc 'echo "'"$sysroot"'"'
+}
+
+@test "cross OpenSSL probe: headers under <sysroot>/usr/include" {
+    load_openssl_probe
+    local root="$BATS_TEST_TMPDIR/tc/triple/libc"
+    stub_cross_compiler "$root" "$root/usr"
+    run find_cross_openssl "ccache fake-cross-gcc"
+    [ "$status" -eq 0 ]
+    [ "$output" = "cross-compiler sysroot/usr" ]
+}
+
+@test "cross OpenSSL probe: headers directly under the sysroot" {
+    load_openssl_probe
+    local root="$BATS_TEST_TMPDIR/tc/triple/libc"
+    stub_cross_compiler "$root" "$root"
+    run find_cross_openssl "fake-cross-gcc"
+    [ "$status" -eq 0 ]
+    [ "$output" = "cross-compiler sysroot" ]
+}
+
+@test "cross OpenSSL probe: standalone ARM toolchain keeps headers one level above libc" {
+    load_openssl_probe
+    local prefix="$BATS_TEST_TMPDIR/tc/triple"
+    stub_cross_compiler "$prefix/libc" "$prefix"
+    run find_cross_openssl "fake-cross-gcc"
+    [ "$status" -eq 0 ]
+    contains "toolchain: $prefix" "$output"
+}
+
+@test "cross OpenSSL probe: headers in a sibling sysroot/usr" {
+    load_openssl_probe
+    local prefix="$BATS_TEST_TMPDIR/tc/triple"
+    stub_cross_compiler "$prefix/libc" "$prefix/sysroot/usr"
+    run find_cross_openssl "fake-cross-gcc"
+    [ "$status" -eq 0 ]
+    contains "toolchain sysroot/usr: $prefix" "$output"
+}
+
+@test "cross OpenSSL probe: no headers anywhere fails" {
+    load_openssl_probe
+    stub_cross_compiler "$BATS_TEST_TMPDIR/tc/triple/libc"
+    run find_cross_openssl "fake-cross-gcc"
+    [ "$status" -eq 1 ]
+    [ -z "$output" ]
+}

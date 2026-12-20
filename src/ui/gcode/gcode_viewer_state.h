@@ -169,9 +169,7 @@ class GCodeViewerState {
     GCodeViewerState(GCodeViewerState&&) = delete;
     GCodeViewerState& operator=(GCodeViewerState&&) = delete;
 
-    // ========================================================================
     // Async Build Management
-    // ========================================================================
 
     /**
      * @brief Check if a build operation can be cancelled
@@ -235,9 +233,7 @@ class GCodeViewerState {
         }
     }
 
-    // ========================================================================
     // Public State (accessed by static callbacks)
-    // ========================================================================
 
     // G-code data. Shared: the 3D renderer's draw thread holds its own
     // reference for as long as it draws from the file.
@@ -322,9 +318,7 @@ class GCodeViewerState {
     // Ghost build progress label (streaming mode only)
     lv_obj_t* ghost_progress_label_{nullptr};
 
-    // ========================================================================
     // Render Mode (Phase 5: 2D Layer View)
-    // ========================================================================
 
     /// 2D orthographic layer renderer (default for all platforms)
     std::unique_ptr<helix::gcode::GCodeLayerRenderer> layer_renderer_2d_;
@@ -357,7 +351,6 @@ class GCodeViewerState {
     int hidden_3d_post_layer_{helix::ui::kNoHidden3dPost};
 #endif
 
-    // ========================================================================
     // Renderer-stall watchdog
     //
     // Self-heals the failure mode where a continuation lv_obj_invalidate from
@@ -374,7 +367,6 @@ class GCodeViewerState {
     // not advanced since the previous tick, force one lv_obj_invalidate(obj).
     // The kick is idempotent: when the renderer is healthy each tick simply
     // observes a moving cached_up_to_layer_ and does nothing.
-    // ========================================================================
     static constexpr uint32_t kWatchdogIntervalMs = 2000;
     // Consecutive confirmed-stall ticks tolerated before the watchdog gives up
     // and surfaces an error. At kWatchdogIntervalMs this is ~60s — generous vs.

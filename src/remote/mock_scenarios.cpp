@@ -315,7 +315,7 @@ static std::vector<MockScenario> clog_scenarios() {
 static std::vector<MockScenario> build_scenarios() {
     std::vector<MockScenario> scenarios;
 
-    // --- idle ---
+    // idle
     scenarios.push_back({"idle", "Default idle state — connected, no print", []() {
                              set_int("printer_connection_state", 2); // connected
                              set_int("klippy_state", 0);             // ready
@@ -331,7 +331,7 @@ static std::vector<MockScenario> build_scenarios() {
                              set_int("print_start_phase", static_cast<int>(PrintStartPhase::IDLE));
                          }});
 
-    // --- printing ---
+    // printing
     scenarios.push_back({"printing", "Mid-print with temps, progress, filename", []() {
                              set_int("printer_connection_state", 2);
                              set_int("klippy_state", 0);
@@ -356,7 +356,7 @@ static std::vector<MockScenario> build_scenarios() {
                              set_int("print_show_progress", 1);
                          }});
 
-    // --- paused ---
+    // paused
     scenarios.push_back({"paused", "Paused mid-print", []() {
                              set_int("printer_connection_state", 2);
                              set_int("klippy_state", 0);
@@ -377,7 +377,7 @@ static std::vector<MockScenario> build_scenarios() {
                                      static_cast<int>(PrintStartPhase::COMPLETE));
                          }});
 
-    // --- monitor_pause ---
+    // monitor_pause
     // What Print Handy sends to pause a print it judged failed: the M117
     // announcement, then Moonraker's /printer/print/pause, which runs PAUSE.
     // Through the mock's G-code path, so the screen sees the real frames.
@@ -414,7 +414,7 @@ static std::vector<MockScenario> build_scenarios() {
                              }});
     }
 
-    // --- error ---
+    // error
     scenarios.push_back({"error", "Klippy error state", []() {
                              set_int("printer_connection_state", 2);
                              set_int("klippy_state", 3);     // error
@@ -428,7 +428,7 @@ static std::vector<MockScenario> build_scenarios() {
                              set_int("bed_target", 0);
                          }});
 
-    // --- disconnected ---
+    // disconnected
     scenarios.push_back({"disconnected", "No printer connection", []() {
                              set_int("printer_connection_state", 0); // disconnected
                              set_int("klippy_state", 0);
@@ -438,7 +438,7 @@ static std::vector<MockScenario> build_scenarios() {
                              set_int("nav_buttons_enabled", 0);
                          }});
 
-    // --- heating ---
+    // heating
     scenarios.push_back({"heating", "Print start — heating nozzle phase", []() {
                              set_int("printer_connection_state", 2);
                              set_int("klippy_state", 0);
@@ -460,7 +460,7 @@ static std::vector<MockScenario> build_scenarios() {
                              set_string("print_display_filename", "benchy.gcode");
                          }});
 
-    // --- ams_hh_4gate ---
+    // ams_hh_4gate
     scenarios.push_back({"ams_hh_4gate", "Happy Hare 4-gate setup with filament loaded", []() {
                              set_int("printer_connection_state", 2);
                              set_int("klippy_state", 0);
@@ -475,7 +475,7 @@ static std::vector<MockScenario> build_scenarios() {
                              set_int("ams_bypass_active", 0);
                          }});
 
-    // --- ams_afc_8lane ---
+    // ams_afc_8lane
     scenarios.push_back({"ams_afc_8lane", "AFC 8-lane with mixed sensor states", []() {
                              set_int("printer_connection_state", 2);
                              set_int("klippy_state", 0);
@@ -489,7 +489,7 @@ static std::vector<MockScenario> build_scenarios() {
                              set_int("ams_supports_bypass", 0);
                          }});
 
-    // --- ams_loading ---
+    // ams_loading
     scenarios.push_back({"ams_loading", "AMS mid-load operation", []() {
                              set_int("printer_connection_state", 2);
                              set_int("klippy_state", 0);
@@ -501,7 +501,7 @@ static std::vector<MockScenario> build_scenarios() {
                              set_string("ams_current_slot_text", "Lane 3");
                          }});
 
-    // --- ams_error ---
+    // ams_error
     scenarios.push_back({"ams_error", "AMS filament jam error", []() {
                              set_int("printer_connection_state", 2);
                              set_int("klippy_state", 0);
@@ -511,7 +511,7 @@ static std::vector<MockScenario> build_scenarios() {
                              set_int("ams_filament_loaded", 0);
                          }});
 
-    // --- http_busy ---
+    // http_busy
     // Not a printer state — a synthetic HTTP-lane busy condition for testing
     // wait_idle()'s "which counter was busy" reporting deterministically.
     // A burst of subject changes makes UpdateQueue's `pending_` nonzero for
@@ -533,7 +533,7 @@ static std::vector<MockScenario> build_scenarios() {
                              });
                          }});
 
-    // --- thumbnail_busy ---
+    // thumbnail_busy
     // Same purpose as http_busy above, for ThumbnailProcessor's worker pool
     // instead of HttpExecutor's. submit_test_task() bypasses PNG decoding
     // entirely, so the 2s window is exact rather than however long a real
@@ -545,7 +545,7 @@ static std::vector<MockScenario> build_scenarios() {
                  []() { std::this_thread::sleep_for(std::chrono::milliseconds(2000)); });
          }});
 
-    // --- clog / flow detection -------------------------------------------
+    // clog / flow detection
     //
     // These drive the MOCK BACKEND, not the clog_meter_* subjects. Those
     // subjects are re-derived from the backend on every AMS refresh

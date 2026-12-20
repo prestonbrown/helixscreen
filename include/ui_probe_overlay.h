@@ -9,8 +9,8 @@
 #include "core/operation_timeout_guard.h"
 #include "core/static_panel_registry.h"
 #include "core/subject.h"
-#include "klipper_config_editor.h"
 #include "overlay_base.h"
+#include "setting_apply.h"
 #include "subject_managed_panel.h"
 
 #include <lvgl.h>
@@ -49,7 +49,7 @@ class ProbeOverlay : public OverlayBase {
     ~ProbeOverlay() override;
 
     //
-    // === OverlayBase Interface ===
+    // OverlayBase Interface
     //
 
     void init_subjects() override;
@@ -68,13 +68,13 @@ class ProbeOverlay : public OverlayBase {
     void on_activate() override;
 
     //
-    // === Public API ===
+    // Public API
     //
 
     void set_api(helix::IMoonrakerAPI* api);
 
     //
-    // === Event Handlers (public for XML event_cb callbacks) ===
+    // Event Handlers (public for XML event_cb callbacks)
     //
 
     void handle_probe_accuracy();
@@ -212,7 +212,7 @@ class ProbeOverlay : public OverlayBase {
     // Ceiling on an absorbed transport loss during PROBE_ACCURACY
     OperationTimeoutGuard probe_acc_backstop_;
 
-    helix::system::KlipperConfigEditor config_editor_;
+    helix::settings_apply::SettingApplier applier_;
     std::string editing_field_key_; // Current field being edited
     std::string probe_section_;     // Config section name (e.g., "probe", "bltouch")
     // printer.cfg value per config row key; a key absent here is not set in printer.cfg

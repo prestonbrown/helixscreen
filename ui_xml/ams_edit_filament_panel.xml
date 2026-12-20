@@ -1,0 +1,56 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The lane editor's Filament panel, its own overlay over the editor: brands on
+     the left, the chosen brand's products on the right, Confirm in the header.
+     The data and callbacks belong to AmsEditOverlay (ams_edit_brand_*,
+     ams_edit_product_*); Back drops the pick. -->
+<component>
+  <styles>
+    <!-- The scrollbar at the column's very edge, in the right padding, clear of the rows. -->
+    <style name="pick_scrollbar_edge" pad_right="0"/>
+  </styles>
+  <view name="ams_edit_filament_panel"
+        extends="overlay_panel" z_offset_save_subject="" title="Filament" title_transform="none">
+    <overlay_panel-actions>
+      <header_action name="btn_hdr_confirm"
+                     icon="check" text="Confirm" role="primary" callback="ams_edit_panel_confirm_cb">
+        <bind_state_if_eq subject="ams_edit_panel_ready" state="disabled" ref_value="0"/>
+      </header_action>
+    </overlay_panel-actions>
+    <overlay_panel-overlay_content style_pad_left="#space_md"
+                                   style_pad_right="#space_md" style_pad_top="#space_xs" style_pad_bottom="#space_sm"
+                                   flex_flow="column" style_pad_gap="#space_xs" scrollable="false">
+      <!-- A refused Confirm keeps the panel open and says why. -->
+      <text_small name="brand_error"
+                  width="100%" height="content" long_mode="wrap" bind_text="ams_edit_save_error"
+                  style_text_color="#danger" hidden="true">
+        <bind_flag_if cond="ams_edit_save_state ne 2" flag="hidden"/>
+      </text_small>
+      <lv_obj name="brand_columns"
+              width="100%" flex_grow="1" flex_flow="row" style_pad_all="0" style_pad_gap="#space_sm" scrollable="false">
+        <lv_obj name="brand_column"
+                width="1" height="100%" flex_grow="2" flex_flow="column" style_pad_all="0" style_pad_right="#space_md"
+                style_pad_gap="#space_xs" scroll_dir="ver" scrollbar_mode="auto">
+          <style name="pick_scrollbar_edge" selector="scrollbar"/>
+          <repeat count="ams_edit_brand_count">
+            <ams_edit_pick_row index="${i}"
+                               label_subject="ams_edit_brand_label_${i}" selected_subject="ams_edit_brand_selected"
+                               selected_value="${i}" callback="ams_edit_brand_chip_cb"/>
+          </repeat>
+        </lv_obj>
+        <lv_obj name="product_column"
+                width="1" height="100%" flex_grow="3" flex_flow="column" style_pad_all="0" style_pad_right="#space_md"
+                style_pad_gap="#space_xs" scroll_dir="ver" scrollbar_mode="auto">
+          <style name="pick_scrollbar_edge" selector="scrollbar"/>
+          <repeat count="ams_edit_product_count">
+            <ams_edit_pick_row index="${i}"
+                               label_subject="ams_edit_product_label_${i}" detail_subject="ams_edit_product_detail_${i}"
+                               selected_subject="ams_edit_product_selected" selected_value="${i}"
+                               callback="ams_edit_product_chip_cb"/>
+          </repeat>
+        </lv_obj>
+      </lv_obj>
+    </overlay_panel-overlay_content>
+  </view>
+</component>

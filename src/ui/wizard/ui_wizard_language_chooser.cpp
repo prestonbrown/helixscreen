@@ -28,9 +28,7 @@ using namespace helix;
 // External subject for enabling/disabling Next button
 extern helix::Subject connection_test_passed;
 
-// ============================================================================
 // Welcome Translations
-// ============================================================================
 
 // Welcome text in each supported language (cycles during animation)
 static const char* kWelcomeTranslations[] = {
@@ -101,9 +99,7 @@ static void welcome_header_font_observer_cb(lv_observer_t* observer, lv_subject_
         LV_PART_MAIN);
 }
 
-// ============================================================================
 // Global Instance
-// ============================================================================
 
 // Flag to force language step to show (for visual testing)
 static bool g_force_language_step = false;
@@ -119,9 +115,7 @@ WizardLanguageChooserStep* get_wizard_language_chooser_step() {
     return &helix::lazy_global<WizardLanguageChooserStep>("WizardLanguageChooserStep");
 }
 
-// ============================================================================
 // Constructor / Destructor
-// ============================================================================
 
 WizardLanguageChooserStep::WizardLanguageChooserStep() {
     spdlog::debug("[{}] Instance created", get_name());
@@ -133,10 +127,7 @@ WizardLanguageChooserStep::~WizardLanguageChooserStep() {
     screen_root_ = nullptr;
 }
 
-// ============================================================================
-// ============================================================================
 // Subject Initialization
-// ============================================================================
 
 void WizardLanguageChooserStep::init_subjects() {
     if (subjects_initialized_) {
@@ -157,9 +148,7 @@ void WizardLanguageChooserStep::init_subjects() {
     spdlog::debug("[{}] Subjects initialized", get_name());
 }
 
-// ============================================================================
 // Callback Registration
-// ============================================================================
 
 static void on_language_selected(lv_event_t* e) {
     // Get the language index from user_data (set in XML via event_cb user_data attribute)
@@ -205,9 +194,7 @@ void WizardLanguageChooserStep::register_callbacks() {
     lv_xml_register_event_cb(nullptr, "on_language_selected", on_language_selected);
 }
 
-// ============================================================================
 // Welcome Text Cycling
-// ============================================================================
 
 void WizardLanguageChooserStep::cycle_timer_cb(lv_timer_t* timer) {
     WizardLanguageChooserStep* step =
@@ -291,9 +278,7 @@ void WizardLanguageChooserStep::animate_crossfade(const char* new_text) {
     lv_anim_start(&fade_out);
 }
 
-// ============================================================================
 // Screen Creation
-// ============================================================================
 
 lv_obj_t* WizardLanguageChooserStep::create(lv_obj_t* parent) {
     spdlog::debug("[{}] Creating language chooser screen", get_name());
@@ -338,9 +323,7 @@ lv_obj_t* WizardLanguageChooserStep::create(lv_obj_t* parent) {
     return screen_root_;
 }
 
-// ============================================================================
 // Cleanup
-// ============================================================================
 
 void WizardLanguageChooserStep::cleanup() {
     spdlog::debug("[{}] Cleaning up resources", get_name());
@@ -367,17 +350,13 @@ void WizardLanguageChooserStep::cleanup() {
     spdlog::debug("[{}] Cleanup complete", get_name());
 }
 
-// ============================================================================
 // Validation
-// ============================================================================
 
 bool WizardLanguageChooserStep::is_validated() const {
     return language_selected_;
 }
 
-// ============================================================================
 // Skip Logic
-// ============================================================================
 
 bool WizardLanguageChooserStep::should_skip() const {
     // Force show if explicitly requested (for visual testing with --wizard-step 1)

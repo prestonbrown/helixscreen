@@ -51,7 +51,7 @@ std::optional<int> calibration_axis_microns(std::string_view body, std::string_v
 }
 
 /// The summary's "// T<n>: X=.. Y=.. Z=.." line, or nullopt.
-std::optional<ZmodCalibrationStep> parse_calibration_summary_line(std::string_view line) {
+std::optional<ChangerCalibrationStep> parse_calibration_summary_line(std::string_view line) {
     constexpr std::string_view kFraming = "// ";
     if (line.substr(0, kFraming.size()) == kFraming) {
         line.remove_prefix(kFraming.size());
@@ -70,8 +70,8 @@ std::optional<ZmodCalibrationStep> parse_calibration_summary_line(std::string_vi
         return std::nullopt;
     }
     const std::string_view body = line.substr(colon + 1);
-    ZmodCalibrationStep step;
-    step.kind = ZmodCalibrationStep::Kind::Stored;
+    ChangerCalibrationStep step;
+    step.kind = ChangerCalibrationStep::Kind::Stored;
     step.tool = *index;
     if (body.find(" X=") == std::string_view::npos) {
         return std::nullopt;
@@ -146,7 +146,7 @@ struct Provider {
     bool feed_mounts_head;
 };
 
-// --- MedusaHC ---------------------------------------------------------------
+// MedusaHC
 //
 // A budget hotend changer (Irbis3D/MedusaHC). Its pin_watch extra reads the
 // dock sensors, and the swap is always the machine's own: `T<n>` macros
@@ -215,7 +215,7 @@ std::string medusa_close_gcode(const PrinterDiscovery& /*hw*/) {
     return "CLOSE";
 }
 
-// --- Z-Mod on the FlashForge Creator 5 Pro -----------------------------------
+// Z-Mod on the FlashForge Creator 5 Pro
 //
 // Z-Mod runs FlashForge's own Klipper, which has no klipper-toolchanger. Its
 // zmod_color extra mounts a head with `_T_IN T=<n>`, parks it with `_T_OUT`, and
@@ -292,7 +292,7 @@ std::string zmod_c5_feed_gcode(const PrinterDiscovery& hw, int head) {
     return "CHANGE_TOOL LANE=" + lane;
 }
 
-// --- Reforge on the FlashForge Creator 5 Pro --------------------------------
+// Reforge on the FlashForge Creator 5 Pro
 //
 // Reforge (Klipper4FlashForge) swaps heads with its own [ff_toolchange] extra,
 // which publishes `toolchanger` and `tool T<n>` as read-only views shaped like
@@ -310,7 +310,7 @@ std::string reforge_unselect_gcode(const PrinterDiscovery& /*hw*/) {
     return "UNSELECT_TOOL";
 }
 
-// --- WonderMaker ZR Ultra / ZR Ultra-S ----------------------------------------
+// WonderMaker ZR Ultra / ZR Ultra-S
 //
 // A four-head changer on Makerbase's Klipper, no klipper-toolchanger. Its own
 // macros swap heads: T<n> (slot n, through the spare-tool remap
@@ -651,11 +651,11 @@ std::optional<ToolReading> parse_zmod_marker(const std::string& line) {
     return std::nullopt;
 }
 
-std::optional<std::vector<ZmodHeadOffset>>
-zmod_calibration_offsets(const std::vector<ZmodCalibrationStep>& stored) {
-    std::vector<const ZmodCalibrationStep*> by_head(kCalibrationSummaryHeads, nullptr);
-    for (const ZmodCalibrationStep& step : stored) {
-        if (step.kind != ZmodCalibrationStep::Kind::Stored || step.tool < 0 ||
+std::optional<std::vector<ChangerHeadOffset>>
+changer_calibration_offsets(const std::vector<ChangerCalibrationStep>& stored) {
+    std::vector<const ChangerCalibrationStep*> by_head(kCalibrationSummaryHeads, nullptr);
+    for (const ChangerCalibrationStep& step : stored) {
+        if (step.kind != ChangerCalibrationStep::Kind::Stored || step.tool < 0 ||
             step.tool >= kCalibrationSummaryHeads || !step.x_um || !step.y_um || !step.z_um ||
             by_head[static_cast<size_t>(step.tool)] != nullptr) {
             return std::nullopt;
@@ -665,18 +665,18 @@ zmod_calibration_offsets(const std::vector<ZmodCalibrationStep>& stored) {
     if (std::find(by_head.begin(), by_head.end(), nullptr) != by_head.end()) {
         return std::nullopt;
     }
-    const ZmodCalibrationStep& base = *by_head.front();
-    std::vector<ZmodHeadOffset> offsets;
+    const ChangerCalibrationStep& base = *by_head.front();
+    std::vector<ChangerHeadOffset> offsets;
     offsets.reserve(by_head.size());
-    for (const ZmodCalibrationStep* head : by_head) {
+    for (const ChangerCalibrationStep* head : by_head) {
         offsets.push_back({head->tool, *head->x_um - *base.x_um, *head->y_um - *base.y_um,
                            *head->z_um - *base.z_um, head == &base});
     }
     return offsets;
 }
 
-std::optional<ZmodCalibrationStep> parse_zmod_calibration_line(const std::string& line) {
-    using Kind = ZmodCalibrationStep::Kind;
+std::optional<ChangerCalibrationStep> parse_changer_calibration_line(const std::string& line) {
+    using Kind = ChangerCalibrationStep::Kind;
     constexpr std::string_view kTag = "[CALIB] ";
     // "Калибровка завершена." as UTF-8.
     constexpr std::string_view kCompleteRu =
@@ -687,7 +687,7 @@ std::optional<ZmodCalibrationStep> parse_zmod_calibration_line(const std::string
     if (tag == std::string_view::npos) {
         if (view.find("Calibration complete.") != std::string_view::npos ||
             view.find(kCompleteRu) != std::string_view::npos) {
-            ZmodCalibrationStep step;
+            ChangerCalibrationStep step;
             step.kind = Kind::Complete;
             return step;
         }
@@ -699,7 +699,7 @@ std::optional<ZmodCalibrationStep> parse_zmod_calibration_line(const std::string
     if (colon == std::string_view::npos || colon < 2 || rest.front() != 'T') {
         return std::nullopt;
     }
-    ZmodCalibrationStep step;
+    ChangerCalibrationStep step;
     const std::string_view target = rest.substr(1, colon - 1);
     if (target == "S") {
         step.station = true;
@@ -956,7 +956,7 @@ ToolCommands resolve_tool_commands(const PrinterDiscovery& hw) {
     return c;
 }
 
-// --- Macro packages over klipper-toolchanger ---------------------------------
+// Macro packages over klipper-toolchanger
 //
 // VRTX (Slimohan/VRTX) defines T0..T9 over `_VRTX_T`, which wraps SELECT_TOOL in
 // the tool's offsets, standby handling and a guard that refuses the next change

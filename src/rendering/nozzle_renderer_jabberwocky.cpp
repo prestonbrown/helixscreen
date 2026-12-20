@@ -21,7 +21,7 @@
 static constexpr int kDesignCenterX = 590;
 static constexpr int kDesignCenterY = 687;
 
-// --- body_dark: dark grays forming base/silhouette (6 polygons) ---
+// body_dark: dark grays forming base/silhouette (6 polygons)
 
 static const lv_point_t pts_body_dark_0[] = {
     {360, 231}, {364, 310}, {331, 350}, {311, 363}, {306, 347}, {292, 344},
@@ -54,7 +54,7 @@ static const lv_point_t pts_body_dark_5[] = {
     {640, 1202}, {663, 1190}, {655, 1173}, {652, 1176}, {642, 1163}, {641, 1155},
 };
 
-// --- body_mid: main body panels (6 polygons) ---
+// body_mid: main body panels (6 polygons)
 
 static const lv_point_t pts_body_mid_0[] = {
     {437, 176}, {435, 197}, {425, 212}, {398, 221}, {384, 215}, {383, 206}, {406, 202}, {432, 176},
@@ -91,7 +91,7 @@ static const lv_point_t pts_body_mid_5[] = {
     {711, 960}, {705, 960}, {665, 928}, {618, 915}, {608, 903}, {633, 907}, {666, 920}, {686, 933},
 };
 
-// --- body_light: surface detail (14 polygons) ---
+// body_light: surface detail (14 polygons)
 
 static const lv_point_t pts_body_light_0[] = {
     {553, 60}, {556, 69}, {658, 69}, {660, 85}, {521, 85}, {521, 66}, {538, 66},
@@ -178,7 +178,7 @@ static const lv_point_t pts_body_light_13[] = {
     {321, 805}, {340, 808}, {308, 810}, {305, 811}, {318, 818}, {302, 818}, {302, 805},
 };
 
-// --- body_highlight: bright detail panels (11 polygons) ---
+// body_highlight: bright detail panels (11 polygons)
 
 static const lv_point_t pts_body_highlight_0[] = {
     {534, 47},
@@ -257,7 +257,7 @@ static const lv_point_t pts_body_highlight_10[] = {
     {544, 1505}, {634, 1505}, {613, 1514}, {598, 1536}, {589, 1540}, {581, 1537}, {563, 1510},
 };
 
-// --- dark_features: holes, cutouts (12 polygons) ---
+// dark_features: holes, cutouts (12 polygons)
 
 static const lv_point_t pts_dark_0[] = {
     {550, 905}, {577, 950}, {579, 961}, {574, 969}, {566, 968}, {518, 919},
@@ -328,7 +328,7 @@ static const lv_point_t pts_dark_11[] = {
     {608, 1213}, {583, 1214}, {561, 1205}, {535, 1174}, {527, 1155},
 };
 
-// --- copper_dark (7 polygons) ---
+// copper_dark (7 polygons)
 
 static const lv_point_t pts_copper_dark_0[] = {
     {360, 318},
@@ -365,7 +365,7 @@ static const lv_point_t pts_copper_dark_6[] = {
     {423, 1511}, {429, 1511}, {437, 1504}, {427, 1497},
 };
 
-// --- copper_mid (14 polygons) ---
+// copper_mid (14 polygons)
 
 static const lv_point_t pts_copper_mid_0[] = {
     {521, 85}, {660, 85}, {424, 90}, {389, 99}, {415, 87},
@@ -439,7 +439,7 @@ static const lv_point_t pts_copper_mid_13[] = {
     {553, 1468}, {587, 1467}, {637, 1473}, {640, 1479}, {637, 1485}, {656, 1500},
 };
 
-// --- copper_bright: bright orange nozzle highlights (19 polygons) ---
+// copper_bright: bright orange nozzle highlights (19 polygons)
 
 static const lv_point_t pts_copper_bright_0[] = {
     {244, 392},
@@ -553,7 +553,7 @@ static const lv_point_t pts_copper_bright_18[] = {
     {840, 1413}, {824, 1402}, {811, 1383}, {789, 1379}, {776, 1344}, {918, 1341},
 };
 
-// --- blue_dark (3 polygons) ---
+// blue_dark (3 polygons)
 
 static const lv_point_t pts_blue_dark_0[] = {
     {647, 47}, {647, 56}, {624, 56}, {624, 69}, {556, 69},
@@ -571,7 +571,7 @@ static const lv_point_t pts_blue_dark_2[] = {
     {988, 911}, {971, 918}, {953, 918}, {946, 732},
 };
 
-// --- blue_bright: JabberWocky signature color (21 polygons) ---
+// blue_bright: JabberWocky signature color (21 polygons)
 
 static const lv_point_t pts_blue_0[] = {
     {747, 34}, {740, 60}, {676, 56}, {702, 15}, {715, 5}, {747, 8},
@@ -678,7 +678,7 @@ static const lv_point_t pts_blue_20[] = {
     {279, 1308}, {321, 1310}, {326, 1323}, {324, 1327}, {318, 1319}, {279, 1318},
 };
 
-// --- green accents (8 polygons) ---
+// green accents (8 polygons)
 
 static const lv_point_t pts_green_0[] = {
     {711, 95},
@@ -725,7 +725,7 @@ static const lv_point_t pts_green_7[] = {
     {563, 540}, {585, 542}, {602, 556}, {583, 571}, {561, 570}, {547, 556},
 };
 
-// --- highlights (2 polygons) ---
+// highlights (2 polygons)
 
 static const lv_point_t pts_highlight_0[] = {
     {747, 66}, {747, 8}, {716, 5}, {705, 11}, {705, 2}, {740, 3}, {751, 10},
@@ -777,7 +777,7 @@ void draw_nozzle_jabberwocky(lv_layer_t* layer, int32_t cx, int32_t cy,
     };
 
     static const helix::NrPolygon polys[] = {
-        // === BASE STRUCTURE ===
+        // BASE STRUCTURE
         // Body dark (base silhouette)
         helix::nr_poly(pts_body_dark_0, BODY_DARK),
         helix::nr_poly(pts_body_dark_1, BODY_DARK),
@@ -821,7 +821,7 @@ void draw_nozzle_jabberwocky(lv_layer_t* layer, int32_t cx, int32_t cy,
         helix::nr_poly(pts_body_highlight_9, BODY_HIGHLIGHT),
         helix::nr_poly(pts_body_highlight_10, BODY_HIGHLIGHT),
 
-        // === ACCENTS + COPPER BODY ===
+        // ACCENTS + COPPER BODY
         // Green accents
         helix::nr_poly(pts_green_0, GREEN),
         helix::nr_poly(pts_green_1, GREEN),
@@ -872,7 +872,7 @@ void draw_nozzle_jabberwocky(lv_layer_t* layer, int32_t cx, int32_t cy,
         // Copper bright 3 (large body — background for screw features)
         helix::nr_poly(pts_copper_bright_3, COPPER_BRIGHT),
 
-        // === SCREW FEATURES (on top of copper body) ===
+        // SCREW FEATURES (on top of copper body)
         helix::nr_poly(pts_body_light_11, BODY_LIGHT), // Left screw highlight
         helix::nr_poly(pts_body_light_12, BODY_LIGHT), // Right screw highlight
         helix::nr_poly(pts_copper_mid_4, COPPER_MID),  // Left screw copper
@@ -882,13 +882,13 @@ void draw_nozzle_jabberwocky(lv_layer_t* layer, int32_t cx, int32_t cy,
         helix::nr_poly(pts_blue_9, BLUE_BRIGHT),       // Blue screw
         helix::nr_poly(pts_blue_10, BLUE_BRIGHT),      // Blue screw bottom
 
-        // === LARGE COPPER RING + LEGS (background for circle area) ===
+        // LARGE COPPER RING + LEGS (background for circle area)
         helix::nr_poly(pts_copper_bright_2, COPPER_BRIGHT), // Left leg column
         helix::nr_poly(pts_copper_bright_5, COPPER_BRIGHT), // Right leg column
         helix::nr_poly(pts_copper_bright_6, COPPER_BRIGHT), // Right screw ring surround
         helix::nr_poly(pts_copper_bright_8, COPPER_BRIGHT), // Main ring + legs frame
 
-        // === CIRCLE + DRAGON DETAIL ===
+        // CIRCLE + DRAGON DETAIL
         // Blue circle (background for dragon)
         helix::nr_poly(pts_blue_11, BLUE_BRIGHT),
 
@@ -906,7 +906,7 @@ void draw_nozzle_jabberwocky(lv_layer_t* layer, int32_t cx, int32_t cy,
         helix::nr_poly(pts_dark_10, DARK),
         helix::nr_poly(pts_dark_11, DARK),
 
-        // === TOP DETAILS ===
+        // TOP DETAILS
         // Blue 12 (small feature near circle)
         helix::nr_poly(pts_blue_12, BLUE_BRIGHT),
 

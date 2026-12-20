@@ -9,7 +9,7 @@ A unit is defined once in `scripts/unit_art/units/<id>.py`. `make unit-art` turn
 
 ## Before drawing
 
-1. Get real photos: a three-quarter view and a front view. Keep them out of git: they are usually vendor marketing images. The local gitignored docs/superpowers folder is the place.
+1. Get real photos: a three-quarter view and a front view. Keep them out of git: they are usually vendor marketing images. The gitignored `.claude/scratchpad/` is the place.
 2. Read proportions off the photos: width to depth to height, and spool diameter against width. Spools must stay inside the body unless the photo shows otherwise.
 3. Note what changes between builds. DIY units get one default colour scheme, chosen with Preston.
 

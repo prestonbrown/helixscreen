@@ -1245,3 +1245,81 @@ TEST_CASE("AD5X IFS with AFC off takes the print's map but sends no SET_MAP",
     REQUIRE(backend.set_tool_mapping(0, 2).success());
     CHECK(backend.captured_gcodes.empty());
 }
+
+TEST_CASE("AD5X IFS lane truth: an edit to a new color keeps its color list through the echo",
+          "[ams][ad5x_ifs][filament_slot_override][multi_color]") {
+    // Whether the lane's record already holds a color when the edit is made.
+    const bool color_recorded = GENERATE(false, true);
+    CAPTURE(color_recorded);
+    IfsLaneTruth h("color_list_echo");
+    if (color_recorded) {
+        h.firmware("#F98D33", "PLA");
+        IfsLaneTruth::drain();
+        REQUIRE(h.record()["color"] == "#F98D33");
+    }
+    SlotInfo edit = h.backend.get_slot_info(0);
+    edit.material = "SILK";
+    edit.color_rgb = 0xF2C200;
+    edit.multi_color_hexes = "#F2C200,#1E88E5";
+    edit.color_mode = "coaxial";
+    helix::test::edit_slot_as_user(h.backend, 0, edit);
+    IfsLaneTruth::drain();
+    REQUIRE(h.pending());
+
+    h.firmware("#F2C200", "SILK");
+    IfsLaneTruth::drain();
+    CHECK_FALSE(h.pending());
+    CHECK(h.record()["colors"] == nlohmann::json({"#F2C200", "#1E88E5"}));
+
+    // A color set on the printer's screen is another filament, with no list.
+    h.firmware("#0055FF", "SILK");
+    IfsLaneTruth::drain();
+    CHECK(h.record()["colors"].is_null());
+}
+
+TEST_CASE("AD5X IFS lane truth: a reading with no color leaves an edit waiting for its echo",
+          "[ams][ad5x_ifs][filament_slot_override][translucent]") {
+    IfsLaneTruth h("blank_before_echo");
+    SlotInfo edit = h.backend.get_slot_info(0);
+    edit.material = "PETG";
+    edit.color_rgb = 0xE8E8FF;
+    edit.translucent = true;
+    helix::test::edit_slot_as_user(h.backend, 0, edit);
+
+    h.firmware("", "?");
+    h.firmware("#E8E8FF", "PETG");
+    IfsLaneTruth::drain();
+    CHECK_FALSE(h.pending());
+    const auto record = Ad5xIfsTestAccess::get_override(h.backend, 0);
+    REQUIRE(record.has_value());
+    CHECK(record->translucent == std::optional<bool>(true));
+}
+
+TEST_CASE(
+    "AD5X IFS lane truth: an edit the printer never echoed leaves nothing on the next filament",
+    "[ams][ad5x_ifs][filament_slot_override][multi_color]") {
+    enum class Then { OtherColor, Cleared, TimedOut };
+    const Then then = GENERATE(Then::OtherColor, Then::Cleared, Then::TimedOut);
+    CAPTURE(static_cast<int>(then));
+    IfsLaneTruth h("unechoed_edit");
+    SlotInfo edit = h.backend.get_slot_info(0);
+    edit.color_rgb = 0xF2C200;
+    edit.multi_color_hexes = "#F2C200,#1E88E5";
+    edit.color_mode = "coaxial";
+    helix::test::edit_slot_as_user(h.backend, 0, edit);
+    IfsLaneTruth::drain();
+
+    // Even a filament of the edit's own color is another one after a clear, or
+    // once the save has timed out.
+    if (then == Then::Cleared) {
+        h.backend.clear_slot_override(0);
+        IfsLaneTruth::drain();
+    } else if (then == Then::TimedOut) {
+        Ad5xIfsTestAccess::time_out_edit(h.backend, 0);
+    }
+    h.firmware(then == Then::OtherColor ? "#0055FF" : "#F2C200", "PLA");
+    IfsLaneTruth::drain();
+    const auto record = Ad5xIfsTestAccess::get_override(h.backend, 0);
+    REQUIRE(record.has_value());
+    CHECK(record->multi_color_hexes.empty());
+}

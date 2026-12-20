@@ -1,7 +1,8 @@
 diff --git a/evpp/EventLoop.h b/evpp/EventLoop.h
+index 483fd34..e89f379 100644
 --- a/evpp/EventLoop.h
 +++ b/evpp/EventLoop.h
-@@ -29,7 +29,11 @@
+@@ -39,7 +39,11 @@ public:
              loop_ = loop;
              is_loop_owner = false;
          } else {
@@ -14,7 +15,7 @@ diff --git a/evpp/EventLoop.h b/evpp/EventLoop.h
              is_loop_owner = true;
          }
          connectionNum = 0;
-@@ -41,49 +45,96 @@
+@@ -52,62 +56,99 @@ public:
          stop();
      }
  
@@ -65,6 +66,19 @@ diff --git a/evpp/EventLoop.h b/evpp/EventLoop.h
 +        mutex_.unlock();
 +        if (is_loop_owner) hloop_free(&loop);
          setStatus(kStopped);
+         if (ThreadLocalStorage::get(ThreadLocalStorage::EVENT_LOOP) == this) {
+             ThreadLocalStorage::set(ThreadLocalStorage::EVENT_LOOP, NULL);
+         }
+-        // An owned loop is created with HLOOP_FLAG_AUTO_FREE, so hloop_run() has
+-        // already freed the hloop_t by the time it returns. Drop the now-dangling
+-        // pointer so a later stop()/~EventLoop doesn't touch freed memory. This
+-        // matters when the loop was stopped via the raw C hloop_stop() (e.g. the
+-        // Lua binding's hv.stop()) rather than EventLoop::stop(), which would
+-        // otherwise have nulled loop_ itself. A non-owned (external) loop is left
+-        // untouched — the caller owns its lifetime.
+-        if (is_loop_owner) {
+-            loop_ = NULL;
+-        }
      }
  
      // stop thread-safe
@@ -128,7 +142,18 @@ diff --git a/evpp/EventLoop.h b/evpp/EventLoop.h
      }
  
      // Timer interfaces: setTimer, killTimer, resetTimer
-@@ -145,14 +196,20 @@
+@@ -128,7 +169,9 @@ public:
+ 
+     // setTimerInLoop thread-safe
+     TimerID setTimerInLoop(int timeout_ms, TimerCallback cb, uint32_t repeat = INFINITE, TimerID timerID = INVALID_TIMER_ID) {
+-        if (loop_ == NULL) return INVALID_TIMER_ID;
++        // PATCH NOTE(helixscreen): any thread calls this, so loop_ is read through
++        // loop(), under mutex_.
++        if (loop() == NULL) return INVALID_TIMER_ID;
+         if (timerID == INVALID_TIMER_ID) {
+             timerID = generateTimerID();
+         }
+@@ -170,9 +213,13 @@ public:
          });
      }
  
@@ -143,6 +168,10 @@ diff --git a/evpp/EventLoop.h b/evpp/EventLoop.h
 +        return tid;
      }
  
+     // DNS interfaces: resolveDns, cancelDns (mirror setTimer/killTimer).
+@@ -204,8 +251,10 @@ public:
+     }
+ 
      bool isInLoopThread() {
 -        if (loop_ == NULL) return false;
 -        return hv_gettid() == hloop_tid(loop_);
@@ -153,7 +182,7 @@ diff --git a/evpp/EventLoop.h b/evpp/EventLoop.h
      }
  
      void assertInLoopThread() {
-@@ -175,20 +232,35 @@
+@@ -228,20 +277,35 @@ public:
      }
  
      void postEvent(EventCallback cb) {
@@ -193,10 +222,10 @@ diff --git a/evpp/EventLoop.h b/evpp/EventLoop.h
      TimerID generateTimerID() {
          return (((TimerID)tid() & 0xFFFFFFFF) << 32) | ++nextTimerID;
      }
-@@ -234,6 +306,9 @@
-     std::queue<EventPtr>        customEvents;   // GUAREDE_BY(mutex_)
-     std::map<TimerID, TimerPtr> timers;
+@@ -310,6 +374,9 @@ private:
      std::atomic<TimerID>        nextTimerID;
+     std::map<DnsID, DnsQueryPtr> dns_queries;
+     std::atomic<DnsID>          nextDnsID;
 +    // PATCH NOTE(helixscreen): set by the first stop() of a running loop. Never
 +    // cleared: the loop cannot run again once it has stopped.
 +    std::atomic<bool>           stop_requested_{false};

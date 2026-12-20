@@ -31,9 +31,7 @@
 
 using namespace moonraker_internal;
 
-// ============================================================================
 // MoonrakerFileTransferAPI — Constructor / Destructor
-// ============================================================================
 
 MoonrakerFileTransferAPI::MoonrakerFileTransferAPI(helix::IMoonrakerClient& client,
                                                    const std::string& http_base_url,
@@ -43,9 +41,7 @@ MoonrakerFileTransferAPI::MoonrakerFileTransferAPI(helix::IMoonrakerClient& clie
 
 MoonrakerFileTransferAPI::~MoonrakerFileTransferAPI() = default;
 
-// ============================================================================
 // HTTP File Transfer Operations
-// ============================================================================
 
 void MoonrakerFileTransferAPI::download_file(const std::string& root, const std::string& path,
                                              StringCallback on_success, ErrorCallback on_error) {

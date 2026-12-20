@@ -44,6 +44,7 @@
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "printer_temperature_state.h"
+#include "setting_rules.h"
 #include "spoolman_types.h"
 #include "tool_state.h"
 #include "tune_controller.h"
@@ -1531,13 +1532,7 @@ void PaTuningOverlay::save_to_config() {
     if (stage_ != RESULT || !k || !api_ || lv_subject_get_int(&can_save_config_) != 1) {
         return;
     }
-    const std::string value = helix::pa::format_k(*k);
-    confirm_config_rewrite(
-        lv_tr("Save to the printer config?"),
-        fmt::format(fmt::runtime(lv_tr("Pressure advance {} is written to the {} section.")), value,
-                    extruder_)
-            .c_str(),
-        lv_tr("Save"), []() { get_global_pa_tuning_overlay().write_config(); }, owned_confirm());
+    write_config();
 }
 
 void PaTuningOverlay::save_for_material() {
@@ -1554,37 +1549,36 @@ void PaTuningOverlay::save_for_material() {
         });
 }
 
-PaTuningOverlay::ConfigWrite PaTuningOverlay::config_write_for(const std::string& extruder,
-                                                               float k) {
-    const std::string value = helix::pa::format_k(k);
-    return {{{helix::system::ConfigEdit::Type::ADD_KEY, "pressure_advance", value}},
-            {{extruder, "pressure_advance", value}}};
-}
-
 void PaTuningOverlay::write_config() {
     const auto k = session_.result();
     if (stage_ != RESULT || !k || !api_) {
         return;
     }
-    const ConfigWrite write = config_write_for(extruder_, *k);
     lv_subject_set_int(&can_save_config_, 0);
-    lv_subject_set_string(&spoolman_text_, lv_tr("Writing printer.cfg and restarting Klipper"));
-    auto token = object_lifetime_.token();
-    config_editor_.safe_multi_edit(
-        *api_, extruder_, write.edits,
-        [token, this]() {
-            token.defer("PaTuningOverlay::config_saved", [this]() {
+    lv_subject_set_string(&spoolman_text_, lv_tr("Saving Configuration..."));
+    const bool started = applier_.apply(
+        *api_, helix::settings_apply::rules::pressure_advance(extruder_, *k),
+        [this](const helix::settings_apply::Result& result) {
+            using helix::settings_apply::Outcome;
+            switch (result.outcome) {
+            case Outcome::Applied:
                 lv_subject_set_string(&spoolman_text_,
                                       lv_tr("Saved to the printer config. It survives a restart."));
-            });
-        },
-        [token, this](const std::string& err) {
-            token.defer("PaTuningOverlay::config_save_failed", [this, err]() {
+                break;
+            case Outcome::SavedForNextRestart:
+                lv_subject_set_string(
+                    &spoolman_text_,
+                    lv_tr(helix::settings_apply::saved_for_next_restart_message()));
+                break;
+            case Outcome::Failed:
                 lv_subject_set_int(&can_save_config_, 1);
-                lv_subject_set_string(&spoolman_text_, err.c_str());
-            });
-        },
-        15000, write.expected);
+                lv_subject_set_string(&spoolman_text_, result.error.c_str());
+                break;
+            }
+        });
+    if (!started) {
+        lv_subject_set_int(&can_save_config_, 1);
+    }
 }
 
 void PaTuningOverlay::publish_to_moonraker(float k) {

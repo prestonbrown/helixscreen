@@ -114,9 +114,7 @@ class SettingsManager {
         return subjects_initialized_;
     }
 
-    // =========================================================================
     // Z MOVEMENT STYLE (owned by SettingsManager — PrinterState dependency)
-    // =========================================================================
 
     /** @brief Get Z movement style override (Auto/Bed Moves/Nozzle Moves) */
     ZMovementStyle get_z_movement_style() const {
@@ -126,9 +124,7 @@ class SettingsManager {
     /** @brief Set Z movement style override and apply to printer state */
     void set_z_movement_style(ZMovementStyle style);
 
-    // =========================================================================
     // BED DRYING (prestonbrown/helixscreen#1730)
-    // =========================================================================
 
     /// Enclosure override: Auto (printer database, else a chamber heater),
     /// Enclosed (marks a DIY enclosure) or Open.
@@ -148,9 +144,7 @@ class SettingsManager {
     [[nodiscard]] bool set_bed_drying_record(const helix::bed_drying::RunRecord& record);
     bool clear_bed_drying_record();
 
-    // =========================================================================
     // MAINTENANCE METERS
-    // =========================================================================
 
     /// The maintenance meters saved in the printer section @p printer_prefix (a
     /// Config::df() value); nullopt when none was ever saved there.
@@ -160,9 +154,7 @@ class SettingsManager {
     bool set_maintenance_record(const std::string& printer_prefix,
                                 const helix::maintenance::State& state);
 
-    // =========================================================================
     // PRINT COST (prestonbrown/helixscreen#2132)
-    // =========================================================================
 
     /// The materials Settings > Print Cost lists a price per kg for. Any other
     /// material uses the default price.
@@ -184,9 +176,7 @@ class SettingsManager {
     double get_cost_price_per_kwh() const;
     void set_cost_price_per_kwh(double price);
 
-    // =========================================================================
     // CHAMBER ASSIGNMENT (owned by SettingsManager — sensor/heater override)
-    // =========================================================================
 
     /** @brief Get chamber heater assignment ("auto", "none", or klipper name) */
     std::string get_chamber_heater_assignment() const;
@@ -235,9 +225,7 @@ class SettingsManager {
         return settings_.subject(Key::ZMovementStyle);
     }
 
-    // =========================================================================
     // TOOLHEAD STYLE (owned by SettingsManager — appearance setting)
-    // =========================================================================
 
     /** @brief Get toolhead rendering style */
     ToolheadStyle get_toolhead_style() const {
@@ -275,9 +263,7 @@ class SettingsManager {
         return settings_.subject(Key::ToolheadStyle);
     }
 
-    // =========================================================================
     // TOOL NUMBER STYLE (per printer: "1, 2, 3" or "T0, T1, T2")
-    // =========================================================================
 
     /** @brief The per-printer tool number override; Auto follows the backend */
     helix::ui::ToolNumberStyleSetting get_tool_number_style_setting() const {
@@ -307,9 +293,7 @@ class SettingsManager {
         return settings_.subject(Key::ToolNumberStyle);
     }
 
-    // =========================================================================
     // EXTRUDE/RETRACT SPEED (owned by SettingsManager — persisted)
-    // =========================================================================
 
     /// Quick choices the Filament panel offers for extrude_speed, in mm/s. Each
     /// lies inside the setting's 1-50 range; Machine Limits sets any value in it.
@@ -343,9 +327,7 @@ class SettingsManager {
         return settings_.subject(Key::ExtrudeSpeed);
     }
 
-    // =========================================================================
     // EXTRUDE/RETRACT LENGTH PRESETS (persisted per-printer)
-    // =========================================================================
 
     /// The Filament panel's three length buttons, each a persisted length in mm
     /// (defaults 5, 10, 25). XML binds their labels to settings_extrude_length_<i>.
@@ -371,9 +353,7 @@ class SettingsManager {
         }
     }
 
-    // =========================================================================
     // JOG FEEDRATES (owned by SettingsManager — persisted per-printer)
-    // =========================================================================
 
     /** @brief Get XY jog feedrate in mm/min (default 6000, range 60-60000) */
     int get_jog_speed_xy() const {
@@ -447,9 +427,7 @@ class SettingsManager {
         return settings_.subject(Key::MotionLayout);
     }
 
-    // =========================================================================
     // JOG STEP DISTANCES (owned by SettingsManager — persisted per-printer)
-    // =========================================================================
 
     /** @brief Get the jog step distance in mm for a mode and ring
      *  (defaults 0.1/1, 1/10, 10/50; clamped 0.01-200 on read and write) */
@@ -473,9 +451,7 @@ class SettingsManager {
     /** @brief Restore all six jog distances to the shipped defaults (persisted) */
     void reset_jog_distances();
 
-    // =========================================================================
     // LANE EJECT (owned by SettingsManager — persisted per-printer)
-    // =========================================================================
 
     /** @brief Lane eject distance magnitude in mm; 0 (the default) = the backend's own */
     int get_ams_eject_distance() const {
@@ -507,13 +483,9 @@ class SettingsManager {
         return settings_.subject(Key::AmsEjectVelocity);
     }
 
-    // =========================================================================
     // SUBJECT ACCESSORS (for XML binding) — owned subjects only
-    // =========================================================================
 
-    // =========================================================================
     // PRINTER SWITCHER VISIBILITY (owned by SettingsManager — appearance)
-    // =========================================================================
 
     /** @brief Get whether the navbar printer switcher icon is shown */
     bool get_show_printer_switcher() const {
@@ -556,9 +528,7 @@ class SettingsManager {
         return subjects_.get_subjects_lifetime();
     }
 
-    // =========================================================================
     // WIDGET LABELS (owned by SettingsManager — appearance)
-    // =========================================================================
 
     /** @brief Get whether icon-only widget labels are shown on the home screen */
     bool get_show_widget_labels() const {
@@ -575,9 +545,7 @@ class SettingsManager {
         return settings_.subject(Key::ShowWidgetLabels);
     }
 
-    // =========================================================================
     // AUTO COLOR MAP (owned by SettingsManager — filament mapping)
-    // =========================================================================
 
     /** @brief Get whether filament mapping should auto-match by color */
     bool get_auto_color_map() const {
@@ -594,9 +562,7 @@ class SettingsManager {
         return settings_.subject(Key::AutoColorMap);
     }
 
-    // =========================================================================
     // AFC UNLOAD AFTER PRINT (owned by SettingsManager — per-printer AMS behavior)
-    // =========================================================================
 
     /**
      * @brief Whether the filament system unloads the toolhead when a print ends,
@@ -621,9 +587,7 @@ class SettingsManager {
         return settings_.subject(Key::UnloadAfterPrint);
     }
 
-    // =========================================================================
     // END-OF-PRINT UNLOAD PER TOOL (per-printer; for firmware that forgets it)
-    // =========================================================================
 
     /**
      * @brief Which tools unload their filament when a print ends, bit N = tool N.
@@ -832,9 +796,7 @@ class SettingsManager {
     /// colors.
     void set_toolhead_colors(const std::string& extruder, const helix::UnitColors& colors);
 
-    // =========================================================================
     // POST-OP COOLDOWN (owned by SettingsManager — per-printer filament behavior)
-    // =========================================================================
 
     /**
      * @brief Get whether the nozzle cools down after a filament load/unload.
@@ -922,9 +884,7 @@ class SettingsManager {
         return settings_.subject(Key::NumberLanesFromZero);
     }
 
-    // =========================================================================
     // CONSOLE FILTERS (owned by SettingsManager — gcode console noise toggles)
-    // =========================================================================
 
     /** @brief Get whether the temperature-report filter is enabled (default true) */
     bool get_console_filter_temps() const {
@@ -986,9 +946,7 @@ class SettingsManager {
     void set_console_filter_user_remove(const std::vector<std::string>& patterns,
                                         ConsoleFilterScope scope = ConsoleFilterScope::Global);
 
-    // =========================================================================
     // MACRO PANEL (owned by SettingsManager — per-printer hidden macro set)
-    // =========================================================================
 
     /**
      * @brief Get the set of macro names the user has hidden from the macro panel
@@ -1006,9 +964,7 @@ class SettingsManager {
      */
     bool hidden_macros_key_exists() const;
 
-    // =========================================================================
     // COLOR PICKER RECENTS (global, not per printer; see color_recents.h)
-    // =========================================================================
 
     /**
      * @brief The stored "#RRGGBB" list for one recents kind ("filament", "led"),
@@ -1020,9 +976,7 @@ class SettingsManager {
     /** @brief Replace one recents list. Persists immediately. */
     void set_color_recents(const std::string& kind, const std::vector<std::string>& hexes);
 
-    // =========================================================================
     // SPAGHETTI DETECTION (owned by SettingsManager — master toggle + per-source policy)
-    // =========================================================================
 
     /** @brief Get whether spaghetti detection is globally enabled (master toggle) */
     bool get_detection_enabled() const {
@@ -1092,9 +1046,7 @@ class SettingsManager {
         return settings_.subject(Key::DetectionPolicyU1);
     }
 
-    // =========================================================================
     // Z-OFFSET SAVE (per-printer; the decision lives in helix::zoffset)
-    // =========================================================================
 
     /// Whether the app offers to persist the Z offset on this printer, as a
     /// helix::zoffset::SaveMode: 0=Auto, 1=Show, 2=Hide. Read it through
@@ -1109,9 +1061,7 @@ class SettingsManager {
         return settings_.subject(Key::ZOffsetSaveMode);
     }
 
-    // =========================================================================
     // BELT NAMES (per-printer; the names live in helix::ui::belt_path_name)
-    // =========================================================================
 
     /// Which physical belt each Belt Tension path is, as a
     /// helix::calibration::BeltLayout (0 = not set).
@@ -1148,9 +1098,7 @@ class SettingsManager {
         return settings_.subject(Key::BeltFrontClearance);
     }
 
-    // =========================================================================
     // TEMPERATURE GRAPH
-    // =========================================================================
 
     /** @brief Whether the temperature graph shows MCU temperatures (default false) */
     bool get_temp_graph_show_mcu() const {
@@ -1182,9 +1130,20 @@ class SettingsManager {
         settings_.set(Key::TempGraphShowDrivers, show);
     }
 
-    // =========================================================================
+    // SPOOL TAGS
+
+    /// Whether this screen asks the spool tag reader for its lane picker (default true).
+    bool get_spool_tag_pick_here() const {
+        return settings_.get_bool(Key::SpoolTagPickHere);
+    }
+    void set_spool_tag_pick_here(bool pick_here) {
+        settings_.set(Key::SpoolTagPickHere, pick_here);
+    }
+    lv_subject_t* subject_spool_tag_pick_here() {
+        return settings_.subject(Key::SpoolTagPickHere);
+    }
+
     // HOST TERMINAL
-    // =========================================================================
 
     /// Whether Advanced offers the Host Terminal row (default false, #1573).
     bool get_host_terminal_enabled() const {
@@ -1205,9 +1164,7 @@ class SettingsManager {
         settings_.set(Key::HostTerminalWarningSeen, seen);
     }
 
-    // =========================================================================
     // BARCODE SCANNER (owned by SettingsManager — manual device selection)
-    // =========================================================================
 
     /** @brief Get configured scanner vendor:product ID (empty = auto-detect) */
     std::string get_scanner_device_id() const;
@@ -1296,6 +1253,7 @@ class SettingsManager {
         TempGraphShowDrivers,
         HostTerminalEnabled,
         HostTerminalWarningSeen,
+        SpoolTagPickHere,
         COUNT
     };
     settings::PersistedSettings<Key, static_cast<size_t>(Key::COUNT)> settings_;

@@ -701,6 +701,7 @@ void AmsState::sync_from_backend() {
     sync_tool_routing(backend, info);
 
     sync_lanes_emptied(backend, info);
+    report_dropped_local_links(*backend);
 
     hand_bypass_record_to_holder();
     run_legacy_spool_import();
@@ -830,6 +831,11 @@ void AmsState::sync_system_subjects(const AmsSystemInfo& info) {
         spdlog::debug("[AmsState] sync_from_backend: action changed to {} ({})", new_action,
                       ams_action_to_string(static_cast<AmsAction>(new_action)));
         publish_action(static_cast<AmsAction>(new_action));
+    }
+    // The step list moves before the index into it, so a bar built from the old
+    // list is rebuilt and then told the new index.
+    if (lv_subject_get_int(&ams_operation_steps_revision_) != info.operation_steps_revision) {
+        lv_subject_set_int(&ams_operation_steps_revision_, info.operation_steps_revision);
     }
     // Granular firmware sub-phase (Snapmaker U1: Home/Select/Heat/Move). Most
     // backends leave operation_phase at -1, so this is a no-op for them.
@@ -1144,6 +1150,25 @@ bool klippy_reads_ready(int klippy_state) {
 }
 
 } // namespace
+
+void AmsState::set_lane_edit_listener(LaneEditListener listener) {
+    assert_main_thread();
+    lane_edit_listener_ = std::move(listener);
+}
+
+void AmsState::report_dropped_local_links(AmsBackend& backend) {
+    for (const auto& [slot_index, spool_id] : backend.take_dropped_local_links()) {
+        if (!lane_edit_listener_) {
+            continue;
+        }
+        const SlotInfo after = backend.get_slot_info(slot_index);
+        SlotInfo before = after;
+        set_spool_link(before, LinkedSpool::local(spool_id));
+        if (spool_link_of(before) != spool_link_of(after)) {
+            lane_edit_listener_(slot_index, before, after, SlotEditOrigin::Automatic);
+        }
+    }
+}
 
 void AmsState::sync_lanes_emptied(AmsBackend* backend, const AmsSystemInfo& info) {
     if (!backend->lane_record_is_only_identity()) {
@@ -1890,6 +1915,9 @@ void AmsState::sync_endless_spool_from_backend(AmsBackend* backend) {
     // independently rather than gated on the kind having moved.
     if (strcmp(lv_subject_get_string(&ams_endless_text_), status.text.c_str()) != 0) {
         lv_subject_set_string(&ams_endless_text_, status.text.c_str());
+    }
+    if (strcmp(lv_subject_get_string(&ams_endless_headline_), status.headline.c_str()) != 0) {
+        lv_subject_set_string(&ams_endless_headline_, status.headline.c_str());
     }
 }
 
@@ -2673,9 +2701,7 @@ void AmsState::sync_current_loaded_from_backend(const AmsSystemInfo& primary_inf
                   lv_subject_get_int(&current_has_weight_));
 }
 
-// ============================================================================
 // Slot edit commit (single authority for spool assignment changes)
-// ============================================================================
 
 void AmsState::clear_active_spool_if(int spool_id) {
     if (api_ == nullptr || spool_id <= 0) {
@@ -2719,6 +2745,11 @@ bool AmsState::external_spool_feeds() const {
 AmsError AmsState::commit_slot_edit(int slot_index, const SlotInfo& original, const SlotInfo& info,
                                     SlotEditOrigin origin) {
     AmsError err = commit_slot_edit_unrecorded(slot_index, original, info);
+    // Before the result is kept: the listener may take the spool off another lane, which
+    // commits an edit of its own.
+    if (lane_edit_listener_ && (err.success() || err.partially_applied)) {
+        lane_edit_listener_(slot_index, original, info, origin);
+    }
     last_slot_edit_ = std::make_pair(slot_index, err);
     // A spool the user links while a tag is seated says which spool carries it.
     if (origin == SlotEditOrigin::User && tag_pairings_ && info.spoolman_id > 0 &&
@@ -2812,9 +2843,7 @@ AmsState::SpoolLink AmsState::link_spool_to_slot(int slot_index, const SpoolInfo
     return link;
 }
 
-// ============================================================================
 // Tag-declared Spoolman links
-// ============================================================================
 
 void AmsState::sync_tag_spool_link(AmsBackend& backend, int slot_index, const SlotInfo& slot) {
     // A lane whose occupancy is unknown says nothing about an insert.
@@ -2833,6 +2862,7 @@ void AmsState::sync_tag_spool_link(AmsBackend& backend, int slot_index, const Sl
         sighting.tag_spool_id = paired;
     }
     sighting.lane_spoolman_id = slot.spoolman_id;
+    sighting.lane_holds_local = spool_link_of(slot).local_spool_id > 0;
     const std::optional<int> want = tag_link_tracker_.observe(slot_index, sighting);
     if (!want) {
         return;

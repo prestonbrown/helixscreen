@@ -68,9 +68,7 @@
 #include <unistd.h>
 #include <vector>
 
-// =============================================================================
 // Constants
-// =============================================================================
 
 static constexpr int kDefaultWidth = 800;
 static constexpr int kDefaultHeight = 480;
@@ -130,8 +128,8 @@ static void note_rollback_stop() {
 // Crash-loop detection (separate window from non-zero-exit loops above).
 // When the same crash signal repeats N times within M seconds, blind retry
 // is provably futile — every "Restart App" produces the same crash from the
-// same state (e.g. a JSON-null subscription field the printer keeps sending,
-// f75b961d8 family). Don't give up; instead, expand the recovery dialog to
+// same state (e.g. a JSON-null subscription field the printer keeps sending).
+// Don't give up; instead, expand the recovery dialog to
 // offer a Safe Mode boot that defers Moonraker connection so the user can
 // reach Settings and fix the underlying state without crashing again.
 static constexpr int kCrashLoopMaxCrashes = 3;
@@ -147,9 +145,7 @@ static constexpr uint32_t kTextPrimary = 0xFFFFFF;
 static constexpr uint32_t kTextSecondary = 0xAAAAAA;
 static constexpr uint32_t kTextMuted = 0x888888;
 
-// =============================================================================
 // Global State
-// =============================================================================
 
 // Signal handling
 static volatile sig_atomic_t g_quit = 0;
@@ -174,9 +170,7 @@ struct CrashInfo {
     helix::crash_record::KillEvidence kill_evidence;   ///< filled for a SIGKILL death only
 };
 
-// =============================================================================
 // Signal Handling
-// =============================================================================
 
 static void signal_handler(int sig) {
     (void)sig;
@@ -205,9 +199,7 @@ static void setup_signal_handlers() {
     signal(SIGCHLD, SIG_DFL);
 }
 
-// =============================================================================
 // Configuration Reading
-// =============================================================================
 
 /**
  * @brief Read auto_restart_sec from settings.json
@@ -231,15 +223,13 @@ static int read_config_brightness(int default_value = 100) {
     return brightness ? std::clamp(*brightness, 10, 100) : default_value;
 }
 
-// =============================================================================
 // Command Line Parsing
-// =============================================================================
 
 struct WatchdogArgs {
     int width = 0; // 0 = auto-detect from display hardware
     int height = 0;
-    int rotation = 0;          // Display rotation for the current launch (0, 90, 180, 270)
-    int cli_rotation = 0;      // -r value; 0 = read the saved setting before each launch
+    int rotation = 0;          // Rotation for the current launch in degrees (0, 90, 180, 270)
+    int cli_rotation = 0;      // -r value; 0 when not given
     std::string splash_binary; // Optional: --splash-bin=<path>
     pid_t splash_pid = 0;      // Optional: --splash-pid=N (externally started splash)
     std::string child_binary;
@@ -297,9 +287,7 @@ static bool parse_args(int argc, char** argv, WatchdogArgs& args) {
     return true;
 }
 
-// =============================================================================
 // Splash Process Management
-// =============================================================================
 
 // Global splash PID for cleanup
 static volatile pid_t g_splash_pid = 0;
@@ -446,9 +434,7 @@ static void cleanup_splash(pid_t splash_pid) {
     clear_global();
 }
 
-// =============================================================================
 // Process Management
-// =============================================================================
 
 /**
  * @brief What classify_death() needs to know about @p crash
@@ -785,9 +771,7 @@ static CrashInfo run_child_process(const WatchdogArgs& args, pid_t splash_pid) {
     return crash;
 }
 
-// =============================================================================
 // System Restart
-// =============================================================================
 
 /**
  * @brief Try a reboot method via fork+exec, return true if exec succeeded
@@ -884,9 +868,7 @@ static bool try_reboot_exec(const char* desc, const char* path,
     _exit(1);
 }
 
-// =============================================================================
 // Crash Dialog UI
-// =============================================================================
 
 // Portable timing (same as ui_fatal_error.cpp)
 static uint32_t get_ticks_ms() {
@@ -1275,9 +1257,7 @@ static DialogChoice show_crash_dialog(int width, int height, int rotation, const
     return DialogChoice::RESTART_APP;
 }
 
-// =============================================================================
 // Main Watchdog Loop
-// =============================================================================
 
 /**
  * @brief Sleep for @p seconds, yielding promptly if a shutdown was requested.
@@ -1290,6 +1270,23 @@ static void backoff_sleep(int seconds) {
     for (int i = 0; i < seconds && !g_quit; ++i) {
         sleep(1);
     }
+}
+
+/// Resolve the rotation for the next launch (explicit -r, else the saved setting) and
+/// log it when it changed. The saved path is relative, so the working directory must
+/// already be the install root.
+static void refresh_launch_rotation(WatchdogArgs& args) {
+    const int rotation = helix::watchdog::rotation_for_launch(
+        args.cli_rotation, [] { return read_config_rotation(0); });
+    if (rotation == args.rotation) {
+        return;
+    }
+    if (args.rotation == 0) {
+        spdlog::info("[Watchdog] Display rotation: {}°", rotation);
+    } else {
+        spdlog::info("[Watchdog] Display rotation: {}° (was {}°)", rotation, args.rotation);
+    }
+    args.rotation = rotation;
 }
 
 static int run_watchdog(WatchdogArgs args) {
@@ -1321,14 +1318,7 @@ static int run_watchdog(WatchdogArgs args) {
         // An in-app update moves and deletes the tree the watchdog started in; re-resolve from
         // the launcher's binary path (not /proc/self/exe) before the config read and the spawn.
         helix::board::chdir_to_install_root(args.child_binary);
-        const int launch_rotation = helix::watchdog::rotation_for_launch(
-            args.cli_rotation, [] { return read_config_rotation(0); });
-        if (launch_rotation != args.rotation) {
-            spdlog::info("[Watchdog] Display rotation: {}° (was {}°)", launch_rotation,
-                         args.rotation);
-            args.rotation = launch_rotation;
-        }
-
+        refresh_launch_rotation(args);
         // Start or adopt splash screen before launching helix-screen.
         // On first launch, prefer an externally-started splash (args.splash_pid)
         // over starting a new one. On restarts, always start fresh (the original
@@ -1621,9 +1611,7 @@ static int run_watchdog(WatchdogArgs args) {
     return 0;
 }
 
-// =============================================================================
 // Main Entry Point
-// =============================================================================
 
 int main(int argc, char** argv) {
     // Set up signal handlers
@@ -1667,11 +1655,8 @@ int main(int argc, char** argv) {
         spdlog::info("[Watchdog] Working directory: {}", install_root);
     }
 
-    args.rotation = helix::watchdog::rotation_for_launch(args.cli_rotation,
-                                                         [] { return read_config_rotation(0); });
-    if (args.rotation != 0) {
-        spdlog::info("[Watchdog] Display rotation: {}°", args.rotation);
-    }
+    // An explicit -r wins; otherwise /display/rotate. run_watchdog() re-reads it on every launch.
+    refresh_launch_rotation(args);
 
     // Advertise our PID to an external UI supervisor that stops us by pidfile.
     // On CC1/COSMOS the platform hook sets HELIX_GUI_PIDFILE=/var/run/gui.pid so

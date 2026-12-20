@@ -219,6 +219,46 @@ present on both families and are now emitted on both.
 | `include/cfs_status_parse.h` / `src/printer/cfs_status_parse.cpp` | Pure parse of the small status objects around a `box` frame (frame shape, filament sensor) into `std::optional` structs |
 | `src/printer/printer_discovery_parse.cpp` | `box` object handler: enables CFS on K1 and K2 |
 
+**The step bar follows `box.operation` where the box module publishes it.** The community
+box module reports the command it runs as `printer.box.operation`: `kind` (`load`, `change`,
+`unload`, `runout`, `resume`), `state` (`running`, or a command stopped on the user or failed),
+and an ordered `steps` list of `heat`, `cut`, `unload`, `pull`, `insert`, `load`, `purge`,
+`temperature` and `return`, each `pending`, `active` or `done`. The module inserts a step it
+did not plan and leaves a skipped one out, so the list changes mid-run; `operation` arrives
+whole, `null` between commands, and a frame without the key leaves it as it was
+(`src/printer/ams_backend_cfs.cpp#apply_box_operation`).
+
+- **Capability:** the backend answers `IStepOperation` once a frame has carried the `operation`
+  key (a `null` counts). A box that never does, stock K1/K2 and older forks, keeps the phase
+  synth below, unchanged. A stock unit frame takes the capability back.
+- **Model and index:** the model is the list as reported, minus step names this build does not
+  know (logged once), and `operation_phase` is the active step's position in it. Both are
+  written in one frame. `AmsSystemInfo::operation_steps_revision` moves when the list changes
+  and the sidebar rebuilds its bar then; advancing within a list leaves the bar alone, and a
+  list that empties at the end keeps the bar until the action goes idle.
+- **Action:** while the module reports a running command the active step is the only source.
+  The published action is the step's coarse action (heat and temperature HEATING, cut CUTTING,
+  unload and pull UNLOADING, insert and load LOADING, purge PURGING; return takes the
+  operation's direction). `system_info_.action` is the running command's direction (`kind`
+  `unload` UNLOADING, every other kind LOADING), also for a command the app dispatched;
+  `finish_action` verification reads the intent latched at dispatch instead. The phase synth does
+  not write. A command the app did not dispatch (a print's tool change, a macro, the box's
+  screen) borrows that direction for as long as it runs, so the bar and the busy state show, and
+  hands IDLE back at its end. Any command that stopped or failed, the app's own included, sets
+  `AmsSystemInfo::operation_stopped`, so telemetry does not record its idle as a success: with a
+  print open the module only warns, and the app's script still succeeds. A stopped command
+  (`state` not `running`) names no step and offers no step list.
+- **Current slot:** a frame that reports no loaded bay clears the current slot while the module
+  runs a command, except for a fresh load or resume the app dispatched, whose target slot is the
+  app's until the box names it. Without `operation` the old rule holds (kept while the action is
+  LOADING).
+- **Restarts:** a Klipper restart and a backend start forget the command; the next snapshot
+  restates it.
+- **Labels:** the existing strings Heat nozzle, Cut filament, Retract filament, Pull, Insert
+  filament, Feed filament, Purge and Resume (return); the wait after the purge (`temperature`)
+  reads Heat nozzle with the live temperature.
+- **Not shown yet:** `done_mm` / `total_mm` progress within a step and `message`.
+
 `AmsBackendCfs::macro_variant_` starts in the constructor from the model, `K1` when `PrinterDetector::is_creality_k1()` or `is_creality_hi()` matches and `K2` otherwise, and that model answer is kept in `model_macro_variant_`. The first flat frame carrying `api_version == 1` switches it to `Fork`; a later stock (`T<n>`) frame hands back the model's variant (`src/printer/ams_backend_cfs.cpp#handle_box_frame`). All member operations (`load_filament`, `unload_filament`, `change_tool`) thread `macro_variant_` into the gcode helpers. Static call sites without an explicit variant default to `K2` to preserve existing test behavior.
 
 **A bay's global index is the firmware's slot number on both schemas,** `(box address - 1) * 4

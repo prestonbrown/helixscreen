@@ -126,7 +126,7 @@ class MacroButtonsOverlay : public OverlayBase {
     void on_activate() override;
 
     //
-    // === Event Handlers ===
+    // Event Handlers
     //
 
     /**

@@ -451,6 +451,9 @@ namespace {
 /// A snapshot endpoint that answers 404 until told to serve a real JPEG.
 class SnapshotServer : public test::LoopbackHttpServer {
   public:
+    ~SnapshotServer() {
+        stop();
+    }
     SnapshotServer() {
         std::ifstream in("assets/test_timelapse/benchy_timelapse_20260310.thumb.jpg",
                          std::ios::binary);

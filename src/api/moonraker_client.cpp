@@ -144,6 +144,7 @@ void MoonrakerClient::on_health_tick(std::chrono::steady_clock::time_point now) 
     process_timeouts();
 
     poll_klippy_state();
+    rediscover_after_settle();
 
     discovery_.restart_if_stalled(now, discovery_stall_limit());
 
@@ -184,16 +185,33 @@ std::string MoonrakerClient::api_key_for_connect(std::string_view url) const {
 void MoonrakerClient::start_klippy_state_poll() {
     klippy_state_poll_->generation.fetch_add(1);
     klippy_state_poll_->in_flight.store(false);
+    klippy_state_poll_->for_discovery.store(false);
+    klippy_state_poll_->rediscover.store(false);
     klippy_state_poll_->started_at.store(steady_ticks_now());
     spdlog::debug("[Moonraker Client] Polling printer.info until Klippy's state settles");
 }
 
 void MoonrakerClient::poll_klippy_state_until_settled() {
     start_klippy_state_poll();
+    klippy_state_poll_->for_discovery.store(true);
     poll_klippy_state();
 }
 
+void MoonrakerClient::rediscover_after_settle() {
+    if (!klippy_state_poll_->rediscover.exchange(false)) {
+        return;
+    }
+    helix::SharedCallback<void()> on_connected;
+    {
+        std::lock_guard<std::mutex> lk(reconnect_mutex_);
+        on_connected = last_on_connected_;
+    }
+    spdlog::info("[Moonraker Client] Running the deferred discovery: Klippy has settled");
+    invoke_connected_callback(on_connected, "Klippy settled");
+}
+
 void MoonrakerClient::stop_klippy_state_poll(const char* why) {
+    klippy_state_poll_->rediscover.store(false);
     if (klippy_state_poll_->started_at.exchange(0) == 0) {
         return;
     }
@@ -242,6 +260,9 @@ void MoonrakerClient::poll_klippy_state() {
                 return;
             }
             poll->started_at.store(0);
+            poll->rediscover.store(
+                poll->for_discovery.load() &&
+                (*parsed == KlippyState::READY || *parsed == KlippyState::SHUTDOWN));
 
             spdlog::info("[Moonraker Client] Klippy state settled: '{}' ({})", state, message);
             json webhooks = {{"state", state}, {"state_message", message}};

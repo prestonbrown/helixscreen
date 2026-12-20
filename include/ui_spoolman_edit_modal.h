@@ -7,10 +7,12 @@
 #include "ui_modal.h"
 
 #include "core/subject.h"
+#include "spool_source.h"
 #include "spoolman_types.h"
 #include "subject_managed_panel.h"
 
 #include <functional>
+#include <memory>
 #include <string>
 
 namespace helix {
@@ -58,6 +60,13 @@ class SpoolEditModal : public Modal {
     bool show_for_spool(lv_obj_t* parent, const SpoolInfo& spool, IMoonrakerAPI* api);
 
     /**
+     * @brief Show modal for editing a spool of any spool source
+     * @param source Where the spool lives; its capabilities decide which fields show
+     */
+    bool show_for_source(lv_obj_t* parent, const SpoolInfo& spool,
+                         std::shared_ptr<helix::ISpoolSource> source);
+
+    /**
      * @brief Set callback for when editing completes
      */
     void set_completion_callback(CompletionCallback callback);
@@ -76,10 +85,10 @@ class SpoolEditModal : public Modal {
     void on_hide() override;
 
   private:
-    // === State ===
+    // State
     SpoolInfo original_spool_;
     SpoolInfo working_spool_;
-    IMoonrakerAPI* api_ = nullptr;
+    std::shared_ptr<helix::ISpoolSource> source_;
     CompletionCallback completion_callback_;
     ColorPickerModal color_picker_;
 
@@ -89,8 +98,12 @@ class SpoolEditModal : public Modal {
     void init_subjects();
     void deinit_subjects();
 
-    // === Subjects ===
+    // Subjects
     helix::Subject save_button_text_subject_{};
+    /// 1 = the source prices spools, else the Price field is hidden.
+    helix::Subject price_shown_subject_{};
+    /// 1 = a label can be printed for the spool.
+    helix::Subject labels_shown_subject_{};
     char save_button_text_buf_[16]{};
     char save_button_text_prev_buf_[16]{};
     // The title and the read-only info lines (data, so bound, never props)
@@ -103,7 +116,7 @@ class SpoolEditModal : public Modal {
     helix::Subject vendor_subject_{};
     char vendor_buf_[96]{};
 
-    // === Internal Methods ===
+    // Internal Methods
     void populate_fields();
     void read_fields_into(SpoolInfo& spool);
     void register_textareas();
@@ -112,7 +125,7 @@ class SpoolEditModal : public Modal {
     bool validate_fields();
     void update_save_button_text();
 
-    // === Event Handlers ===
+    // Event Handlers
     void handle_close();
     void handle_field_changed();
     void handle_reset();
@@ -122,7 +135,7 @@ class SpoolEditModal : public Modal {
     void handle_print_label();
 #endif
 
-    // === Static Callback Registration ===
+    // Static Callback Registration
     static void register_callbacks();
     static bool callbacks_registered_;
 };

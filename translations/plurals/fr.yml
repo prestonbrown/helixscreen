@@ -14,3 +14,7 @@ translations:
     one: '%d outil'
   '%lu sensors':
     one: '%lu capteur'
+  '{} local spools are not in Spoolman yet':
+    one: '{} bobine locale n''est pas encore dans Spoolman'
+  'Copied {} spools to Spoolman':
+    one: '{} bobine copiée dans Spoolman'

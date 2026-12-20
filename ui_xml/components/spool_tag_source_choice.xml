@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<component>
+  <!-- One slot the tag reader offers on a printer with no filament system here:
+       a spool drawn in the slot's color, its label over its material, stacked
+       like the lane choice beside it. The modal sets the texts and the color
+       and puts the slot on the choice's user_data. -->
+  <api>
+    <prop name="spool_size" type="string" default="48"/>
+  </api>
+  <view extends="lv_obj"
+        width="content" height="content" style_pad_all="#space_xs" style_radius="#border_radius" style_bg_opa="0"
+        style_border_width="0" clickable="true" scrollable="false" flex_flow="column" style_flex_cross_place="center"
+        style_pad_row="#space_xxs">
+    <style name="styles.press_wash" selector="pressed"/>
+    <event_cb trigger="clicked" callback="spool_tag_lane_picked_cb"/>
+    <spool_canvas name="source_spool" size="$spool_size" fill_level="1.0" clickable="false" event_bubble="true"/>
+    <text_small name="source_label" text="" event_bubble="true"/>
+    <text_xs name="source_material" text="" style_text_color="#text_muted" event_bubble="true"/>
+  </view>
+</component>

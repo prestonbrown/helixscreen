@@ -511,19 +511,6 @@ TEST_CASE_METHOD(TunerFixture, "the display stays awake on the pick stage only",
     CHECK_FALSE(overlay.awake_held_for_test());
 }
 
-TEST_CASE("Save to Config writes the K as the extruder's pressure_advance",
-          "[pa_tune][pa_tuner][config]") {
-    const auto write = PaTuningOverlay::config_write_for("extruder1", 0.0375f);
-    REQUIRE(write.edits.size() == 1);
-    CHECK(write.edits[0].type == helix::system::ConfigEdit::Type::ADD_KEY);
-    CHECK(write.edits[0].key == "pressure_advance");
-    CHECK(write.edits[0].value == "0.0375");
-    REQUIRE(write.expected.size() == 1);
-    CHECK(write.expected[0].section == "extruder1");
-    CHECK(write.expected[0].option == "pressure_advance");
-    CHECK(write.expected[0].value == "0.0375");
-}
-
 TEST_CASE_METHOD(TunerFixture, "the tower's Print Status page leaves the stack when its print ends",
                  "[pa_tune][pa_tuner][nav]") {
     theme_manager_register_responsive_spacing(lv_display_get_default());
@@ -818,4 +805,82 @@ TEST_CASE_METHOD(TunerFixture, "the tower's line width follows the nozzle on the
         CHECK(overlay.build_params_for_test().nozzle_diameter_mm == Catch::Approx(0.8f));
         get_printer_state().set_hardware(helix::PrinterDiscovery{});
     }
+}
+
+namespace {
+
+/// A tuner on a result screen, saving through a mock API with a printer.cfg to edit.
+struct SaveWiringFixture : TunerFixture {
+    MoonrakerAPIMock mock_api{client, get_printer_state()};
+
+    SaveWiringFixture() {
+        mock_api.set_config_files(
+            {{"printer.cfg",
+              "[printer]\nkinematics: corexy\n[extruder]\npressure_advance: 0.04\n"}});
+        client.set_simulation_speedup(1000.0);
+        overlay.set_api(&mock_api);
+        start_session();
+        printing(1);
+        report_k(0.0);
+        printing(22);
+        report_k(0.01);
+        status({{"print_stats", {{"state", "complete"}}}});
+        overlay.select_band_for_test(1);
+        overlay.apply_pick_for_test();
+        helix::ui::UpdateQueue::instance().drain();
+        helix::ui::UpdateQueue::instance().drain();
+    }
+    ~SaveWiringFixture() override {
+        overlay.set_api(&api);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+    }
+
+    static std::string shown(const char* name) {
+        return lv_subject_get_string(lv_xml_get_subject(nullptr, name));
+    }
+    static int flag(const char* name) {
+        return lv_subject_get_int(lv_xml_get_subject(nullptr, name));
+    }
+    /// The save answers on the main thread once the printer has.
+    bool saved_text_is(const std::string& needle) {
+        return wait_until(
+            [&]() {
+                helix::ui::UpdateQueue::instance().drain();
+                return shown("pa_tune_spoolman_text").find(needle) != std::string::npos;
+            },
+            15000);
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(SaveWiringFixture, "Save to Config says so when the printer applied the value",
+                 "[pa_tune][settings_apply][wiring]") {
+    REQUIRE(overlay.stage() == PaTuningOverlay::RESULT);
+    // Klipper reports the value it now runs; the mock's query answers only what a test sets.
+    client.set_object_status("extruder", {{"pressure_advance", 0.01}});
+    overlay.save_to_config_for_test();
+    CHECK(flag("pa_tune_can_save_config") == 0);
+    REQUIRE(saved_text_is("Saved to the printer config"));
+    CHECK(flag("pa_tune_can_save_config") == 0);
+}
+
+TEST_CASE_METHOD(SaveWiringFixture,
+                 "Save to Config tells a refused command apart: saved, takes effect at the restart",
+                 "[pa_tune][settings_apply][wiring]") {
+    REQUIRE(overlay.stage() == PaTuningOverlay::RESULT);
+    client.fail_next("printer.gcode.script");
+    overlay.save_to_config_for_test();
+    REQUIRE(saved_text_is("next Klipper restart"));
+    CHECK(shown("pa_tune_spoolman_text").find("Saved to the printer config") == std::string::npos);
+}
+
+TEST_CASE_METHOD(SaveWiringFixture, "a Save to Config that fails gives the button back",
+                 "[pa_tune][settings_apply][wiring]") {
+    REQUIRE(overlay.stage() == PaTuningOverlay::RESULT);
+    mock_api.transfers_mock().set_config_upload_error("printer.cfg",
+                                                      MoonrakerError::unknown("disk full"));
+    overlay.save_to_config_for_test();
+    REQUIRE(saved_text_is("The change was not saved. Your config was put back."));
+    CHECK(flag("pa_tune_can_save_config") == 1);
 }

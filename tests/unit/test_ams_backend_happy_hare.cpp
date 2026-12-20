@@ -872,6 +872,19 @@ TEST_CASE_METHOD(HhFourGatesWithClient,
 }
 
 TEST_CASE_METHOD(HhFourGatesWithClient,
+                 "Happy Hare Clear Spool empties a gate that held only a registry spool",
+                 "[ams][happy_hare][gate_weights][local_spools]") {
+    connect_with_fixture(helper, client, happy_hare_fixture_at("4.2.0"));
+    helper.get_mutable_slot(3)->material.clear();
+    helper.get_mutable_slot(3)->local_spool_id = 7;
+    REQUIRE(helper.get_slot_info(3).local_spool_id == 7);
+    helper.clear_captured_gcodes();
+
+    helix::test::apply_edit(helper, 3, funnel_cleared_copy(helper.get_slot_info(3)));
+    CHECK(helper.has_gcode_containing("MMU_GATE_MAP GATE=3 MATERIAL= COLOR= NAME= VENDOR="));
+}
+
+TEST_CASE_METHOD(HhFourGatesWithClient,
                  "Happy Hare 4.2 in Spoolman pull mode refuses a weight edit",
                  "[ams][happy_hare][gate_weights]") {
     connect_with_fixture(helper, client, happy_hare_fixture_at("4.2.0"));

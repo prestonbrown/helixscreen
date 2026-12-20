@@ -128,6 +128,30 @@ def make_program() -> str | None:
     return None
 
 
+_JOBSERVER_FDS_RE = re.compile(r"^--jobserver-(?:auth|fds)=-?\d+,-?\d+$")
+
+
+def nested_make_env(environ: dict[str, str] | None = None) -> dict[str, str]:
+    """The environment for a make this script starts.
+
+    A make that runs this script from a recipe leaves its jobserver in MAKEFLAGS,
+    and subprocess closes the descriptors it names. A child make given them stops
+    with "read jobs pipe: Bad file descriptor", so a descriptor jobserver is
+    dropped and the child runs serially. A fifo jobserver is kept.
+    """
+    env = dict(os.environ if environ is None else environ)
+    for key in ("MAKEFLAGS", "MFLAGS"):
+        if key not in env:
+            continue
+        kept = []
+        for tok in env[key].split(" "):
+            if _JOBSERVER_FDS_RE.match(tok):
+                continue
+            kept.append(tok)
+        env[key] = " ".join(kept)
+    return env
+
+
 def make_commands(paths: list[str], make_root: str, make: str | None = None,
                   make_vars: tuple[str, ...] = ()) -> dict[str, dict]:
     """realpath -> entry, for each of paths that a rule in make_root compiles.
@@ -152,7 +176,7 @@ def make_commands(paths: list[str], make_root: str, make: str | None = None,
         proc = subprocess.run(
             [make, "-s", "-k", "--no-print-directory", "-C", make_root,
              "print-compile-command", "F=" + " ".join(sorted(rel_of)), *make_vars],
-            capture_output=True, text=True, timeout=600,
+            capture_output=True, text=True, timeout=600, env=nested_make_env(),
         )
     except (OSError, subprocess.SubprocessError):
         return {}
@@ -210,7 +234,7 @@ def run_prereqs(make_root: str, make: str | None = None) -> tuple[bool, str]:
     try:
         proc = subprocess.run(
             [make, "-s", "--no-print-directory", "-C", make_root, "compile-prereqs"],
-            capture_output=True, text=True, timeout=1800,
+            capture_output=True, text=True, timeout=1800, env=nested_make_env(),
         )
     except (OSError, subprocess.SubprocessError) as exc:
         return False, str(exc)

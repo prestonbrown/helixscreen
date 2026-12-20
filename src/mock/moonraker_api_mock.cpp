@@ -67,6 +67,30 @@ MoonrakerFileTransferAPIMock::MoonrakerFileTransferAPIMock(MoonrakerClient& clie
 MoonrakerAdvancedAPIMock::MoonrakerAdvancedAPIMock(MoonrakerClient& client, MoonrakerAPI& api)
     : MoonrakerAdvancedAPI(client, api) {}
 
+namespace {
+
+/// HELIX_MOCK_CONFIG_DIR: a directory the mock serves as its config root and writes back to.
+std::filesystem::path mock_config_dir() {
+    const char* dir = std::getenv("HELIX_MOCK_CONFIG_DIR");
+    return dir != nullptr ? std::filesystem::path(dir) : std::filesystem::path();
+}
+
+std::map<std::string, std::string> read_mock_config_dir(const std::filesystem::path& root) {
+    std::map<std::string, std::string> files;
+    std::error_code ec;
+    for (std::filesystem::recursive_directory_iterator it(root, ec), end; !ec && it != end;
+         it.increment(ec)) {
+        if (!it->is_regular_file(ec))
+            continue;
+        std::ifstream in(it->path(), std::ios::binary);
+        files[std::filesystem::relative(it->path(), root).generic_string()] =
+            std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    }
+    return files;
+}
+
+} // namespace
+
 MoonrakerAPIMock::MoonrakerAPIMock(MoonrakerClient& client, PrinterState& state)
     : MoonrakerAPI(client, state) {
     spdlog::debug("[MoonrakerAPIMock] Created - using mock sub-APIs");
@@ -80,7 +104,14 @@ MoonrakerAPIMock::MoonrakerAPIMock(MoonrakerClient& client, PrinterState& state)
     rest_api_ = std::make_unique<MoonrakerRestAPIMock>(client, get_http_base_url());
     timelapse_api_ = std::make_unique<MoonrakerTimelapseAPIMock>(client, get_http_base_url());
 
-    if (auto files = MoonrakerClientMock::Impl::material_zoffset_config_files(); !files.empty()) {
+    if (const auto dir = mock_config_dir(); !dir.empty()) {
+        auto files = read_mock_config_dir(dir);
+        spdlog::info("[MoonrakerAPIMock] Serving {} config file(s) from {}", files.size(),
+                     dir.string());
+        files_mock().set_config_files(files);
+        transfers_mock().set_config_files(std::move(files));
+    } else if (auto files = MoonrakerClientMock::Impl::material_zoffset_config_files();
+               !files.empty()) {
         files_mock().set_config_files(files);
         transfers_mock().set_config_files(files);
     } else if (auto heater = MoonrakerClientMock::Impl::kalico_heater_config_files();
@@ -1039,6 +1070,12 @@ void MoonrakerFileTransferAPIMock::upload_file(const std::string& root, const st
     }
     if (root == "config") {
         client_.simulate_config_file_written(path, content);
+        if (const auto dir = mock_config_dir(); !dir.empty()) {
+            std::error_code ec;
+            std::filesystem::create_directories((dir / path).parent_path(), ec);
+            std::ofstream out(dir / path, std::ios::binary);
+            out << content;
+        }
     }
     // A gcode upload is kept on disk, so starting a print of it reads the
     // file's own metadata (layer count, estimate) as Moonraker would.

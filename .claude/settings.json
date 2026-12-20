@@ -104,6 +104,5 @@
       }
     ]
   },
-  "enabledPlugins": {},
-  "outputStyle": "~/.claude/output-styles/real.md"
+  "enabledPlugins": {}
 }

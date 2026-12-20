@@ -70,13 +70,13 @@ class PerformanceState {
     PerformanceState(const PerformanceState&) = delete;
     PerformanceState& operator=(const PerformanceState&) = delete;
 
-    // ---- Main-thread sample application ----
+    // Main-thread sample application
     void apply_sample(const PerfSample& sample);
     void update_about_summary(const PerfSample& s);
     void update_mcu_subjects(const std::vector<McuStat>& mcus);
     void push_history(const std::string& key, float value);
 
-    // ---- Subjects (static set) ----
+    // Subjects (static set)
     SubjectManager subjects_;
     helix::Subject s_host_cpu_pct_{};
     helix::Subject s_host_cpu_pct_present_{};
@@ -104,7 +104,7 @@ class PerformanceState {
     char buf_mem_text_[48]{};
     char buf_disk_text_[48]{};
 
-    // ---- Dynamic per-MCU subjects ----
+    // Dynamic per-MCU subjects
     struct McuSubjects {
         helix::Subject load_pct{};
         helix::Subject retrans{};
@@ -121,7 +121,7 @@ class PerformanceState {
     };
     std::unordered_map<std::string, std::unique_ptr<McuSubjects>> mcu_subjects_;
 
-    // ---- Ring buffers ----
+    // Ring buffers
     struct Ring {
         std::array<float, kHistorySamples> data{};
         std::size_t head = 0; ///< index of NEXT write (rolls)

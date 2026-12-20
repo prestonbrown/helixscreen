@@ -247,6 +247,33 @@ TEST_CASE_METHOD(LVGLTestFixture, "clearing the bypass spool deletes its record"
     CHECK_FALSE(AmsState::instance().get_external_spool_info().has_value());
 }
 
+TEST_CASE_METHOD(LVGLTestFixture, "an external spool with no material outlives its link",
+                 "[bypass][lane][external_spool][live_save]") {
+    MockPrinter printer;
+    OwnBypassStore store(printer);
+    SlotInfo spool;
+    spool.spoolman_id = 42;
+    spool.color_rgb = 0x2060C0;
+    spool.brand = "eSUN";
+    AmsState::instance().commit_external_spool_edit(spool);
+    settle();
+    REQUIRE(AmsState::instance().get_external_spool_info().value_or(SlotInfo{}).spoolman_id == 42);
+
+    spool.clear_spoolman_link();
+    AmsState::instance().commit_external_spool_edit(spool);
+    settle();
+    const auto left = AmsState::instance().get_external_spool_info();
+    REQUIRE(left.has_value());
+    CHECK(left->spoolman_id == 0);
+    CHECK(left->color_rgb == 0x2060C0u);
+    CHECK(left->brand == "eSUN");
+
+    // Nothing at all to say about it is the clear.
+    AmsState::instance().commit_external_spool_edit(SlotInfo{});
+    settle();
+    CHECK_FALSE(AmsState::instance().get_external_spool_info().has_value());
+}
+
 // --- A backend holds it: one past its lanes, read by its own poll ----------
 
 TEST_CASE_METHOD(LVGLTestFixture,

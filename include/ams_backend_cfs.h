@@ -23,6 +23,7 @@ namespace helix::printer {
 #include "ams_print_routing.h"
 #include "ams_slot_material_codes.h"
 #include "ams_spoolman_tag_links.h"
+#include "ams_step_model.h"
 #include "ams_subscription_backend.h"
 #include "async_lifetime_guard.h"
 #include "cfs_daemon_sync.h"
@@ -137,7 +138,8 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
                       public IPrintRouting,
                       public IPrintAreaIntrusion,
                       public ISpoolmanTagLinks,
-                      public helix::ISlotMaterialCodes {
+                      public helix::ISlotMaterialCodes,
+                      public helix::IStepOperation {
   public:
     AmsBackendCfs(IMoonrakerAPI* api, helix::IMoonrakerClient* client);
 
@@ -157,8 +159,25 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
         if (tag == helix::type_tag<helix::ISlotMaterialCodes>()) {
             return static_cast<helix::ISlotMaterialCodes*>(this);
         }
+        // Only a box that publishes `operation` has a step list to show; every
+        // other box keeps the coarse bar.
+        if (tag == helix::type_tag<helix::IStepOperation>() &&
+            box_operation_reported_.load(std::memory_order_relaxed)) {
+            return static_cast<helix::IStepOperation*>(this);
+        }
         return AmsSubscriptionBackend::capability(tag);
     }
+
+    /// The step list of the command the box module reports, in the order it
+    /// reports it; empty while none runs. @p op is not consulted: the module
+    /// names its own steps, and the sidebar's guess of the operation says less.
+    [[nodiscard]] helix::OperationStepModel
+    get_operation_step_model(StepOperationType op) const override;
+    /// AmsState's operation-phase subject, which carries the active step's index.
+    [[nodiscard]] lv_subject_t* get_operation_step_index_subject(StepOperationType op) override;
+    /// The operation the module's `kind` names while that command runs, so a panel
+    /// opened mid-run, a print's change and a macro's are all followed.
+    [[nodiscard]] std::optional<StepOperationType> running_step_operation() const override;
 
     /// The status objects the CFS backend pushes (`box`, `motor_control`).
     /// Empty unless @p hw detected CFS.
@@ -476,7 +495,7 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     [[nodiscard]] std::vector<helix::printer::DeviceAction> get_device_actions() const override;
     AmsError do_execute_device_action(const std::string& action_id, const std::any& value) override;
 
-    // --- Cutter / purge-chute calibration and K2 belt tensioning ---
+    // Cutter / purge-chute calibration and K2 belt tensioning
     //
     // K1 choreography verified against a K1 Max klippy.log, fw 2.3.5.33
     // (prestonbrown/helixscreen#1282); the chute flow is K1-only. A K2 has
@@ -521,15 +540,14 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
                             ChuteStepFailed on_failed = nullptr,
                             std::shared_ptr<std::atomic<bool>> cancel_requested = nullptr) override;
 
+    /// Jog X by @p delta_mm with the same script form as jog_chute_y.
+    AmsError jog_chute_x(float delta_mm) override;
+
     /// Jog Y by @p delta_mm using the stock screen's exact script form
     /// (SAVE_GCODE_STATE/G91/G0/M400/RESTORE_GCODE_STATE). The caller clamps
     /// the delta (ChuteJogGuard); the stepper's own position_min/max is the
     /// hard limit either way. Refused while a print owns the machine.
     AmsError jog_chute_y(float delta_mm) override;
-
-    /// Jog X the same way. The stock screen never moves X in this flow, so the
-    /// caller's ChuteJogGuard keeps it near the park and out of the rear zone.
-    AmsError jog_chute_x(float delta_mm) override;
 
     /// Chute save: COORDINATES_ADJUST_SAVE_POS (the firmware reads the LIVE
     /// toolhead position and rewrites extrude_pos_x/y in box.cfg; HelixScreen
@@ -924,14 +942,12 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     [[nodiscard]] bool
     record_material_stands_locked(const std::optional<helix::ams::Observation>& record) const;
 
-    /// Tell Creality's local daemon (cfs_daemon_sync.h) that a bay changed, so
-    /// Creality Print and the Creality Cloud app show the edit. Called on the
-    /// main thread once Klipper has acknowledged the BOX_MODIFY_TN_DATA write;
-    /// queues the send on an HttpExecutor worker and returns. Virtual so a test
-    /// can capture the record instead of sending it.
+    /// Tells Creality's local daemon what an acknowledged slot-identity write set
+    /// (cfs_daemon_sync.h). Best effort and non-blocking: it queues the notice and
+    /// returns. Virtual so a test can capture the record instead of sending it.
     virtual void notify_slot_daemon(const helix::cfs::DaemonMaterial& material);
 
-    /// Where notify_slot_daemon sends. A test points it at its own port.
+    /// Where notify_slot_daemon() sends; a test points it at its own port.
     helix::cfs::DaemonEndpoint daemon_endpoint_;
 
   private:
@@ -1130,6 +1146,9 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// The bay @p slot_index names, or nullptr when it names none. Caller
     /// holds mutex_.
     SlotInfo* bay_locked(int slot_index);
+
+    /// Whether @p edited is the bay as it stands, less the link to its spool. Takes mutex_.
+    [[nodiscard]] bool only_unlinks_bay(int slot_index, const SlotInfo& edited) const;
 
     /// Dispatch a load/unload/swap CR_BOX_* script with proper completion
     /// semantics: ensures the toolhead is homed, sends the gcode, and flips
@@ -1543,6 +1562,35 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
         int baseline_target_deci = 0;      // extruder target when heating first completed
     };
     PhaseTracker phase_tracker_;
+
+    /// The module publishes `box.operation` (the key is present, null or not).
+    /// Written by handle_status on the main thread; read by capability() from any.
+    std::atomic<bool> box_operation_reported_{false};
+    /// The command the module reports now; nullopt between commands. Under mutex_.
+    std::optional<cfs::BoxOperation> box_operation_;
+    /// Moves whenever the step list the sidebar draws changes. Under mutex_.
+    int box_operation_revision_ = 0;
+    /// system_info_.action was raised for a command this app did not dispatch,
+    /// to the direction stored here. Under mutex_.
+    std::optional<AmsAction> box_operation_borrowed_action_;
+    /// Step names already logged as unknown, so each is logged once. Under mutex_.
+    std::set<std::string> box_unknown_steps_logged_;
+
+    /// Takes the `operation` value of a box frame: parses it, publishes the step
+    /// list and index, and borrows the busy action for a command the app did not
+    /// start. Main thread; takes mutex_.
+    void apply_box_operation(const nlohmann::json& operation);
+    /// Forgets the module's operation, as when the box speaks the stock schema.
+    /// Caller holds mutex_.
+    void drop_box_operation_locked();
+    /// A frame that reports no loaded slot leaves the current slot alone.
+    /// Caller holds mutex_.
+    [[nodiscard]] bool keeps_optimistic_slot_locked() const;
+    /// The module is running a command whose steps drive the action. Caller holds mutex_.
+    [[nodiscard]] bool box_operation_running_locked() const {
+        return box_operation_ && box_operation_->running;
+    }
+    [[nodiscard]] std::optional<AmsAction> step_action_locked() const override;
     // The verdict behind a phase-verification ERROR, so a later sensor edge can
     // tell whether it resolves that fault. Ok when no such fault is raised.
     PhaseVerdict phase_fault_ = PhaseVerdict::Ok;

@@ -22,6 +22,7 @@
 #include "core/update_queue.h"
 #include "device_display_name.h"
 #include "enclosure_top.h"
+#include "firmware_activity.h"
 #include "hardware_validator.h"
 #include "heater_type.h"
 #include "i_moonraker_client.h" // for helix::kCachedSnapshotMarker
@@ -54,6 +55,7 @@
 #include "runtime_config.h"
 #include "settings_manager.h"
 #include "state/subject_macros.h"
+#include "stepper_resonance_calibration.h"
 #include "system/crash_handler.h"
 #include "timelapse_state.h"
 #include "unit_conversions.h"
@@ -63,9 +65,7 @@
 #include <cctype>
 #include <cstring>
 
-// ============================================================================
 // PrintJobState Free Functions
-// ============================================================================
 
 namespace helix {
 
@@ -120,9 +120,7 @@ const char* print_job_state_to_string(PrintJobState state) {
 
 using namespace helix;
 
-// ============================================================================
 // PrinterState Implementation
-// ============================================================================
 
 PrinterState::PrinterState()
     : temperature_state_(std::make_unique<helix::PrinterTemperatureState>()),
@@ -469,6 +467,11 @@ void PrinterState::update_from_status(const json& state, double eventtime,
     if (auto fitted = helix::enclosure_top::fitted_from_status(discovery(), state)) {
         capabilities_state().set_enclosure_top_fitted(*fitted);
     }
+    const auto motor_comp = helix::stepper_resonance_cal::report_from_status(discovery(), state);
+    if (auto activity = helix::firmware_activity::from_status(discovery(), state)) {
+        print_state().set_firmware_activity(activity->label, activity->holds_motion);
+    }
+    capabilities_state().set_motor_compensation(motor_comp.saved_on, motor_comp.calibrated);
     chamber_air_state_.apply(helix::chamber_air::read_status(discovery(), state));
 
     // Delegate print updates to print state component, stamping the frame that
@@ -691,6 +694,8 @@ void PrinterState::set_hardware(helix::PrinterDiscovery hardware) {
         set_printer_type_internal(profile_state().printer_type());
     }
     chamber_air_state_.set_hardware(discovery());
+    // A new printer's state arrives in its first status frame.
+    print_state().set_firmware_activity(nullptr, false);
     versions_state().set_firmware_name_internal(discovery().firmware_name());
     print_state().set_layer_pause_state_object(helix::layer_pause::state_object(discovery()));
     {
@@ -1039,9 +1044,7 @@ void PrinterState::apply_effective_bed_moves() {
                   static_cast<int>(style), auto_detected_bed_moves_, effective);
 }
 
-// ============================================================================
 // PRINTER TYPE
-// ============================================================================
 
 void PrinterState::set_printer_type_sync(const std::string& type) {
     // Direct call for main-thread use (testing, or when already on main thread)
@@ -1150,9 +1153,7 @@ bool PrinterState::timelapse_available() {
     return lv_subject_get_int(capabilities_state().subject(Capability::HasTimelapse)) == 1;
 }
 
-// ============================================================================
 // MULTI-PRINTER STATE
-// ============================================================================
 
 void PrinterState::set_active_printer_name(const std::string& name) {
     lv_subject_set_string(&active_printer_name_, name.c_str());

@@ -18,6 +18,7 @@
 #include "pa_nonlinear_tuning.h"
 #include "pa_tower_plan.h"
 #include "pa_tuning.h"
+#include "setting_apply.h"
 #include "subject_managed_panel.h"
 
 #include <lvgl.h>
@@ -143,7 +144,7 @@ class PaNonlinearOverlay : public OverlayBase {
     }
 
     //
-    // === Test seams ===
+    // Test seams
     //
     /// begin() without showing the screen.
     void start_for_test(const helix::pa::TestPrintParams& params, helix::pa::ExtruderKind kind) {
@@ -226,7 +227,7 @@ class PaNonlinearOverlay : public OverlayBase {
     void set_stage(Stage s);
     void fail(const std::string& message);
     /// PREPARING while printer.cfg is written and Klipper restarts.
-    void show_config_write();
+    void show_config_write(bool restarts);
     ConfirmOptions owned_confirm();
 
     bool tower_available() const;
@@ -328,7 +329,7 @@ class PaNonlinearOverlay : public OverlayBase {
     int pass_seq_ = 0;
     bool tower_added_ = false;
     bool raise_on_start_ = true;
-    helix::system::KlipperConfigEditor config_editor_;
+    helix::settings_apply::SettingApplier applier_;
 
     SubjectManager subjects_;
     helix::Subject stage_subject_{};

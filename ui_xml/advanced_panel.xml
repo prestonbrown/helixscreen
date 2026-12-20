@@ -74,18 +74,20 @@
       <!-- ================================================================== -->
       <setting_group name="group_filament">
         <setting_group_header title="FILAMENT" icon="filament" hide_icon="false"/>
-        <!-- Spoolman (hidden if not connected) -->
+        <!-- Filament tracking (hidden while the printer has neither Spoolman nor a local spool registry) -->
         <lv_obj name="container_spoolman" width="100%" style_pad_all="0" scrollable="false">
-          <bind_flag_if_eq subject="printer_has_spoolman" flag="hidden" ref_value="0"/>
+          <bind_flag_if_eq subject="spool_source_available" flag="hidden" ref_value="0"/>
           <setting_action_row name="row_spoolman"
-                              label="Spoolman" icon="spoolman" description="Filament tracking and inventory">
+                              label="Filament Management" icon="spoolman" description="Filament tracking and inventory">
             <event_cb trigger="clicked" callback="on_advanced_spoolman"/>
           </setting_action_row>
         </lv_obj>
-        <!-- Fallback message when Spoolman not available -->
+        <!-- Fallback message when there is no spool source -->
         <lv_obj name="container_no_spoolman" width="100%" style_pad_all="0" scrollable="false">
-          <bind_flag_if_eq subject="printer_has_spoolman" flag="hidden" ref_value="1"/>
-          <setting_info_row name="row_no_spoolman" label="Spoolman" icon="spoolman" value="Not configured"/>
+          <bind_flag_if_eq subject="spool_source_available" flag="hidden" ref_value="1"/>
+          <setting_action_row name="row_no_spoolman" label="Spoolman" icon="spoolman" description="Not configured">
+            <event_cb trigger="clicked" callback="on_advanced_spoolman_setup"/>
+          </setting_action_row>
         </lv_obj>
       </setting_group>
       <!-- ================================================================== -->

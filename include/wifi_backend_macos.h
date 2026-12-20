@@ -38,9 +38,7 @@ class WifiBackendMacOS : public WifiBackend {
     WifiBackendMacOS();
     ~WifiBackendMacOS();
 
-    // ========================================================================
     // WifiBackend Interface Implementation
-    // ========================================================================
 
     WiFiError start() override;
     void stop() override;
@@ -60,9 +58,7 @@ class WifiBackendMacOS : public WifiBackend {
     bool supports_5ghz() const override;
 
   private:
-    // ========================================================================
     // Internal State
-    // ========================================================================
 
     bool running_;
     void* wifi_client_; ///< CoreWLAN client (CWWiFiClient*, cast in .mm file)
@@ -91,9 +87,7 @@ class WifiBackendMacOS : public WifiBackend {
      */
     void resolve_5ghz_support();
 
-    // ========================================================================
     // System Validation
-    // ========================================================================
 
     /**
      * @brief Check system prerequisites before starting backend
@@ -124,9 +118,7 @@ class WifiBackendMacOS : public WifiBackend {
      */
     WiFiError check_location_permission();
 
-    // ========================================================================
     // Internal Helpers
-    // ========================================================================
 
     /**
      * @brief Extract security type from CoreWLAN network
@@ -145,9 +137,7 @@ class WifiBackendMacOS : public WifiBackend {
      */
     std::string extract_security_type(void* network, bool& is_secured);
 
-    // ========================================================================
     // LVGL Timer Callbacks (instance methods, called via lambda)
-    // ========================================================================
 
     void scan_timer_callback(lv_timer_t* timer);
     void connect_timer_callback(lv_timer_t* timer);

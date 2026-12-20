@@ -43,10 +43,11 @@ TEXT_TYPES = {"label", "dropdown"}
 
 # Widgets that show data: file, spool and AMS slot (spool) names, material and macro names, paths, the
 # licenses text, the LED, temperature sensor and hardware object names and the fan's config object name,
-# the loaded spool's name on the AMS sidebar, and the title, text and buttons a macro's action prompt
-# supplies.
+# the loaded spool's name on the AMS sidebar, the rotating tip's title (tips are English only), and the
+# title, text and buttons a macro's action prompt supplies.
 DATA_PATH = re.compile(
-    r"licenses_text|row_install_root|loaded_material|loaded_position(?![\w\[])|macro_label|macro_desc|"
+    r"licenses_text|row_install_root|tip_container/status_text_label|"
+    r"loaded_material|loaded_position(?![\w\[])|macro_label|macro_desc|"
     r"filename_label|spool_name|ams_slot_view\[\d+\]/name_label|led_tab_\d+/0/tab_label|"
     r"temp_sensors_list/sensor_row(\[\d+\])?/0/0/name_label|"
     r"temp_sensor_chip_\d+/chip_label|hardware_name(?![\w\[])|"

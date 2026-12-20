@@ -199,6 +199,9 @@ namespace {
 /// parking on; writes are accepted and change nothing.
 class TimelapsePluginServer : public helix::test::LoopbackHttpServer {
   public:
+    ~TimelapsePluginServer() {
+        stop();
+    }
     TimelapsePluginServer() {
         service().GET("/machine/timelapse/settings", [](HttpRequest*, HttpResponse* resp) {
             resp->content_type = APPLICATION_JSON;

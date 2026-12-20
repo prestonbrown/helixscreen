@@ -27,6 +27,7 @@ from helix_gcode_reader import (
     ScanCancelled,
     lower_thread_priority,
     scan_to_offset,
+    host_memory_kb,
     whole_file_analysis_allowed,
 )
 
@@ -485,12 +486,25 @@ def test_rate_limiter_sleeps_off_the_lead():
 
 
 @pytest.mark.parametrize(
-    "printing, cpus, allowed",
-    [(False, 1, True), (True, 1, False), (True, None, False), (True, 2, True),
-     (False, None, True)],
+    "printing, cpus, memory_kb, allowed",
+    [(False, 1, 64 * 1024, True), (True, 1, 1 << 20, False), (True, None, 1 << 20, False),
+     (True, 2, 1 << 20, True), (False, None, None, True), (True, 2, None, True),
+     (True, 2, 117464, False), (True, 2, 256 * 1024 - 1, False), (True, 2, 256 * 1024, True)],
 )
-def test_whole_file_analysis_policy(printing, cpus, allowed):
-    assert whole_file_analysis_allowed(printing, cpus) is allowed
+def test_whole_file_analysis_policy(printing, cpus, memory_kb, allowed):
+    assert whole_file_analysis_allowed(printing, cpus, memory_kb) is allowed
+
+
+@pytest.mark.parametrize(
+    "text, kb",
+    [("MemFree: 5 kB\nMemTotal:         117464 kB\n", 117464), ("MemTotal:\n", None),
+     ("", None)],
+)
+def test_host_memory(tmp_path, text, kb):
+    path = tmp_path / "meminfo"
+    path.write_text(text)
+    assert host_memory_kb(str(path)) == kb
+    assert host_memory_kb(str(tmp_path / "missing")) is None
 
 
 @pytest.mark.skipif(not sys.platform.startswith("linux"),

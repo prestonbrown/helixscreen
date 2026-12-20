@@ -1,0 +1,28 @@
+{
+  "contract": "1.0",
+  "case": "A lease of 0 ends only the caller's own lease, never another client's",
+  "status": {
+    "lanetag_klipper": {"contract": "1.0", "pending": false, "screen": ""}
+  },
+  "calls": [
+    {
+      "method": "printer.lanetag_klipper.screen",
+      "params": {"client": "helixscreen-native", "lease": 90},
+      "result": {"screen": "helixscreen-native"}
+    },
+    {
+      "method": "printer.lanetag_klipper.screen",
+      "params": {"client": "helixscreen", "lease": 0},
+      "result": {"screen": "helixscreen-native"}
+    },
+    {
+      "method": "printer.lanetag_klipper.screen",
+      "params": {"client": "helixscreen-native", "lease": 0},
+      "result": {"screen": ""}
+    }
+  ],
+  "after": {
+    "lanetag_klipper": {"screen": ""}
+  },
+  "lane_data_written": false
+}

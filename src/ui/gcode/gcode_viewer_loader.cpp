@@ -605,11 +605,9 @@ static void ui_gcode_viewer_load_file_async(lv_obj_t* obj, const char* file_path
     spdlog::info("[GCode Viewer] Loading file async: {}", file_path);
     const uint64_t gen = reset_viewer_data_for_load(st);
 
-    // =========================================================================
     // PHASE 0: Streaming Mode Detection
     // Determine whether to use streaming (layer-by-layer) or full-load mode
     // based on file size and available memory.
-    // =========================================================================
     auto file_size_or = helix::text_io::file_size(file_path);
     if (!file_size_or) {
         spdlog::warn("[GCode Viewer] Cannot get file size for {}: {}", file_path,
@@ -624,11 +622,9 @@ static void ui_gcode_viewer_load_file_async(lv_obj_t* obj, const char* file_path
     spdlog::info("[GCode Viewer] File size: {}KB, streaming mode: {}", file_size / 1024,
                  use_streaming ? "ON" : "OFF");
 
-    // =========================================================================
     // STREAMING MODE PATH
     // Uses GCodeStreamingController for on-demand layer loading.
     // Ideal for large files on memory-constrained devices.
-    // =========================================================================
     if (use_streaming) {
         create_loading_ui(st, obj, lv_tr("Indexing G-code..."));
 
@@ -726,10 +722,8 @@ static void ui_gcode_viewer_load_file_async(lv_obj_t* obj, const char* file_path
         return; // Streaming path handles everything asynchronously
     }
 
-    // =========================================================================
     // FULL-LOAD MODE PATH (existing implementation)
     // Parses entire file into memory. Used for smaller files.
-    // =========================================================================
 
     // Create loading UI only when the widget is visible. When the parent hides
     // the viewer (e.g., detail panel uses XML-based loading overlay), creating an
@@ -927,9 +921,7 @@ void helix::ui::gcode_viewer_set_layer_index_sidecar(lv_obj_t* obj, std::string 
     }
 }
 
-// ============================================================================
 // One-shot parsed data handoff (DetailView -> PrintStatus)
-// ============================================================================
 
 namespace {
 

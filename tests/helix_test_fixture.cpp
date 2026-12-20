@@ -61,6 +61,7 @@
 #include "sensor_manager.h"
 #include "settings_manager.h"
 #include "sound_manager.h"
+#include "spool_tag_service.h"
 #include "standard_macros.h"
 #include "standing_print_options.h"
 #include "system/crash_error_log_sink.h"
@@ -658,6 +659,7 @@ void HelixTestFixture::reset_all(bool case_start) {
     // the config, so they wait for the reset above.
     helix::reset_app_globals_subject_values_for_test();
     helix::SettingsManager::instance().init_subjects();
+    helix::spool_tags::init_subjects();
     helix::PrinterImageManager::instance().init_subjects();
     StandardMacros::instance().init_subjects();
     helix::BedMeshState::instance().init_subjects();
@@ -922,7 +924,7 @@ void HelixTestFixture::reset_all(bool case_start) {
     // names over and withdraws them when it dies. The singleton still counts
     // them as registered, so it is dropped to re-register on next use.
     if (helix::lazy_global_if_exists<helix::ui::AmsEditOverlay>() &&
-        !lv_xml_get_subject(nullptr, "ams_edit_save_disabled")) {
+        !lv_xml_get_subject(nullptr, "ams_edit_save_state")) {
         helix::detail::lazy_global_slot<helix::ui::AmsEditOverlay>().reset();
     }
 

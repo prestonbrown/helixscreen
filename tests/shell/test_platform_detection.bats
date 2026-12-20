@@ -1034,6 +1034,36 @@ _mock_m1_gate() {
     grep -qE '_is_qidi_class_sbc\(\)' "$WORKTREE_ROOT/scripts/lib/installer/platform.sh"
 }
 
+# Run _is_qidi_class_sbc against a fake root holding one hostname and a Klipper home.
+qidi_class_for() {
+    local hostname="$1" home_user="${2:-}"
+    local root="$BATS_TEST_TMPDIR/qidi_root" patched="$BATS_TEST_TMPDIR/platform_qidi.sh"
+    rm -rf "$root"
+    mkdir -p "$root/etc" "$root/home"
+    [ -z "$hostname" ] || echo "$hostname" > "$root/etc/hostname"
+    [ -z "$home_user" ] || mkdir -p "$root/home/$home_user"
+    sed -e "s|/etc/hostname|$root/etc/hostname|g" -e "s|/home/|$root/home/|g" \
+        "$WORKTREE_ROOT/scripts/lib/installer/platform.sh" > "$patched"
+    run sh -c 'unset _HELIX_PLATFORM_SOURCED; . "$1"; _is_qidi_class_sbc' sh "$patched"
+}
+
+@test "_is_qidi_class_sbc recognizes the Plus 5 hostname qidi-plus5 with the qidi home" {
+    qidi_class_for "qidi-plus5" "qidi"
+    [ "$status" -eq 0 ]
+}
+
+@test "_is_qidi_class_sbc still recognizes linaro-alip, and rejects a hostname that is no QIDI board" {
+    qidi_class_for "linaro-alip" "mks"
+    [ "$status" -eq 0 ]
+    qidi_class_for "artillery-m1" "mks"
+    [ "$status" -ne 0 ]
+}
+
+@test "_is_qidi_class_sbc needs a Klipper home as well as the hostname" {
+    qidi_class_for "qidi-plus5" ""
+    [ "$status" -ne 0 ]
+}
+
 # QIDI firmware 01.01.02.01 (June 2026) renamed the Klipper user mks → qidi.
 # _is_qidi_class_sbc must accept either home dir or the Q2 is misdetected as an
 # Artillery M1 on the new firmware (#1047).

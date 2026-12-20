@@ -382,7 +382,7 @@ class ToolState {
         return &extruder_count_;
     }
 
-    // ---- Per-tool offsets (helix::tool_offsets) -----------------------------
+    // Per-tool offsets (helix::tool_offsets)
     //
     // Registered for XML as the per_tool_{x,y,z}_supported trio plus the
     // any_tool_offset_dirty aggregate. The per-tool values themselves live in

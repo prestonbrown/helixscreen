@@ -342,7 +342,8 @@
       <!-- ================================================================== -->
       <lv_obj name="state_saving"
               width="100%" flex_grow="1" style_pad_all="#space_lg" flex_flow="column" style_flex_main_place="center"
-              style_flex_cross_place="center" style_pad_gap="#space_lg" scrollable="false">
+              style_flex_cross_place="center" style_flex_track_place="center" style_pad_gap="#space_lg"
+              scrollable="false">
         <bind_flag_if_not_eq subject="zoffset_cal_state" flag="hidden" ref_value="3"/>
         <spinner size="lg"/>
         <text_heading text="Saving Configuration..." style_text_align="center">

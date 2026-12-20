@@ -27,17 +27,13 @@
 
 using namespace helix;
 
-// ============================================================================
 // Global Instance
-// ============================================================================
 
 WizardHeaterSelectStep* get_wizard_heater_select_step() {
     return &helix::lazy_global<WizardHeaterSelectStep>("WizardHeaterSelectStep");
 }
 
-// ============================================================================
 // Constructor / Destructor
-// ============================================================================
 
 WizardHeaterSelectStep::WizardHeaterSelectStep() {
     spdlog::debug("[{}] Instance created", get_name());
@@ -50,10 +46,7 @@ WizardHeaterSelectStep::~WizardHeaterSelectStep() {
     screen_root_ = nullptr;
 }
 
-// ============================================================================
-// ============================================================================
 // Subject Initialization
-// ============================================================================
 
 void WizardHeaterSelectStep::init_subjects() {
     spdlog::debug("[{}] Initializing subjects", get_name());
@@ -70,9 +63,7 @@ void WizardHeaterSelectStep::init_subjects() {
     spdlog::debug("[{}] Subjects initialized", get_name());
 }
 
-// ============================================================================
 // Static Callbacks (XML event_cb pattern)
-// ============================================================================
 
 static void on_bed_heater_dropdown_changed(lv_event_t* e) {
     auto* dropdown = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
@@ -95,9 +86,7 @@ static void on_hotend_heater_dropdown_changed(lv_event_t* e) {
     }
 }
 
-// ============================================================================
 // Callback Registration
-// ============================================================================
 
 void WizardHeaterSelectStep::register_callbacks() {
     lv_xml_register_event_cb(nullptr, "on_bed_heater_dropdown_changed",
@@ -107,9 +96,7 @@ void WizardHeaterSelectStep::register_callbacks() {
     spdlog::debug("[{}] Registered dropdown callbacks", get_name());
 }
 
-// ============================================================================
 // Screen Creation
-// ============================================================================
 
 lv_obj_t* WizardHeaterSelectStep::create(lv_obj_t* parent) {
     spdlog::debug("[{}] Creating heater select screen", get_name());
@@ -153,9 +140,7 @@ lv_obj_t* WizardHeaterSelectStep::create(lv_obj_t* parent) {
     return screen_root_;
 }
 
-// ============================================================================
 // Cleanup
-// ============================================================================
 
 void WizardHeaterSelectStep::cleanup() {
     spdlog::debug("[{}] Cleaning up resources", get_name());
@@ -196,9 +181,7 @@ void WizardHeaterSelectStep::cleanup() {
     spdlog::debug("[{}] Cleanup complete", get_name());
 }
 
-// ============================================================================
 // Validation
-// ============================================================================
 
 bool WizardHeaterSelectStep::is_validated() const {
     return true;

@@ -86,7 +86,8 @@ teardown() {
 
 @test "resources prints memory, load and cpu figures on this box" {
     unset HELIX_CLAIM_PROC
-    run "$CLAIM" resources --no-test-host
+    # stderr apart: the loader or a tool may warn there ahead of the figures.
+    run bash -c '"$0" resources --no-test-host 2>/dev/null' "$CLAIM"
     [ "$status" -eq 0 ]
     [[ "${lines[0]}" =~ [0-9.]+GB\ available,\ load\ [0-9.]+\ [0-9.]+\ [0-9.]+\ on\ [0-9]+\ cpus ]]
 }

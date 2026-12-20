@@ -301,13 +301,13 @@ glm::vec3 GCodeCamera::compute_camera_position() const {
 }
 
 void GCodeCamera::update_matrices() {
-    // === View Matrix ===
+    // View Matrix
     glm::vec3 camera_pos = compute_camera_position();
     glm::vec3 up(0, 0, 1); // Z-up world
 
     view_matrix_ = glm::lookAt(camera_pos, target_, up);
 
-    // === Projection Matrix ===
+    // Projection Matrix
     float aspect_ratio = static_cast<float>(viewport_width_) / static_cast<float>(viewport_height_);
 
     if (projection_type_ == ProjectionType::ORTHOGRAPHIC) {

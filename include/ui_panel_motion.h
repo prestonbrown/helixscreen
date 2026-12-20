@@ -193,7 +193,7 @@ class MotionPanel : public OverlayBase {
     MotionPanel();
     ~MotionPanel() override;
 
-    // === OverlayBase interface ===
+    // OverlayBase interface
     void init_subjects() override;
     void deinit_subjects();
     void register_callbacks() override;
@@ -209,7 +209,7 @@ class MotionPanel : public OverlayBase {
         return "Motion Panel";
     }
 
-    // === Lifecycle hooks ===
+    // Lifecycle hooks
     void on_activate() override;
     void on_deactivating(DeactivateReason reason) override;
     /// Deactivating stops a hold-repeat and forgets the move ack; a sent move
@@ -219,7 +219,7 @@ class MotionPanel : public OverlayBase {
     }
     void on_ui_destroyed() override;
 
-    // === Public API ===
+    // Public API
     lv_obj_t* get_panel() const {
         return overlay_root_;
     }

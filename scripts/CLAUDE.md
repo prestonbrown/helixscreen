@@ -36,7 +36,8 @@ are in `docs/devel/SCRIPTS_REFERENCE.md`, and the script's own header carries th
 | `ci/homeserver_image.sh` | CI: build the home-server image (the released desktop package), start the container once with no network, and list its tags; `release.yml`'s `homeserver-image` job |
 | `ci/ci_watch.py` | `ci-watch.yml`: rerun main's infrastructure failures once, track real ones in the one `ci-red` issue |
 | `esp32_check_asset_hash.sh` | Fails when the K-Touch app image was not built with the asset image beside it |
-| `esp32_package_release.sh` | Bundles a built K-Touch firmware into the release zip, and its over-the-air app and storage images |
+| `esp32_package_release.sh` | Bundles a built K-Touch firmware (the app and its recovery app) into the release zip, and its over-the-air main and storage images |
+| `esp32_recovery_font.py` | Writes the K-Touch recovery app's text font (`firmware/helixscreen-recovery/main/recovery_font.h`) from LVGL's unscii-8; `--check` fails on a stale header |
 | `distribution_partners.py` | Partner installers and the release assets each fetches; a release step fails on a missing one |
 | `version-compare.sh` | Semver precedence for shell consumers (`A B` prints -1/0/1) |
 | `channel-upload-guard.sh` | Which channel manifests a release may overwrite: never one backward; a following channel already ahead is skipped |
@@ -68,6 +69,7 @@ are in `docs/devel/SCRIPTS_REFERENCE.md`, and the script's own header carries th
 | `printer_filament_mask.py` | A printer picture's live-filament mask from its spec in `printer_filament_specs/` (the spec is also its sidecar) (venv python); the output still needs a check against a photo. Format: `assets/images/printer_filament/README.md`; tests `tests/python/test_printer_filament_mask.py` |
 | `gen_layout_templates.py` | Writes the Glance and Pro home layout templates (`assets/config/layout_templates/`) from per-grid layouts; checks each covers its grid. Freshness: `tests/python/test_gen_layout_templates.py` |
 | `gen_splash_3d.py` | Composite 3D logo onto full-screen splash canvases |
+| `esp32_splash_image.py` | The K-Touch boot splash PNG embedded in the app image; `--check` fails when it no longer matches the logo. Tests: `tests/python/test_esp32_splash_image.py` |
 | `LVGLImage.py` | Python library for LVGL binary image format conversion |
 
 ### Icon Pipeline

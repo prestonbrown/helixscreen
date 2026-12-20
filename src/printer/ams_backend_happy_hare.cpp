@@ -3826,11 +3826,11 @@ AmsError AmsBackendHappyHare::do_cancel() {
 
 namespace {
 /// The Clear Spool funnel hands the backend a slot with nothing on it: no
-/// material, no declarable colour, no identity text, no spool link. Only that
+/// material, no declarable colour, no identity text, no spool link of either kind. Only that
 /// shape takes the full-wipe path below - an editor commit always carries the
 /// whole slot, so a kept value arrives non-empty and stays incremental.
 bool is_full_clear(const SlotInfo& info) {
-    return info.spoolman_id == 0 && !info.has_filament_info() && info.brand.empty() &&
+    return !has_tracked_spool(info) && !info.has_filament_info() && info.brand.empty() &&
            info.spool_name.empty();
 }
 
@@ -3895,7 +3895,7 @@ AmsError AmsBackendHappyHare::apply_user_edit(int slot_index, const SlotInfo& in
         // Capture old values BEFORE updating (needed to detect clears / remaps)
         old_spoolman_id = entry->info.spoolman_id;
         old_mapped_tool = entry->info.mapped_tool;
-        old_had_identity = old_spoolman_id > 0 || entry->info.has_filament_info() ||
+        old_had_identity = has_tracked_spool(entry->info) || entry->info.has_filament_info() ||
                            !entry->info.brand.empty() || !entry->info.spool_name.empty();
         old_material = entry->info.material;
         old_brand = entry->info.brand;

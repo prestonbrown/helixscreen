@@ -231,9 +231,7 @@ static FilamentInfo parse_filament_info(const nlohmann::json& filament_json) {
     return info;
 }
 
-// ============================================================================
 // MoonrakerSpoolmanAPI Implementation
-// ============================================================================
 
 MoonrakerSpoolmanAPI::MoonrakerSpoolmanAPI(IMoonrakerClient& client) : client_(client) {}
 
@@ -536,9 +534,7 @@ void MoonrakerSpoolmanAPI::update_spoolman_filament_color(int filament_id,
         on_error);
 }
 
-// ============================================================================
 // Spoolman CRUD Operations
-// ============================================================================
 
 std::string helix::spoolman_detail::parse_spoolman_currency(const nlohmann::json& setting) {
     if (!setting.is_object()) {
@@ -848,9 +844,7 @@ void MoonrakerSpoolmanAPI::search_spoolman_external_filaments(
         on_error, 0, /*silent=*/true);
 }
 
-// ============================================================================
 // Version and tag links (Spoolman 0.27.0+)
-// ============================================================================
 
 void MoonrakerSpoolmanAPI::get_spoolman_version(
     std::function<void(const std::string& version)> on_success, ErrorCallback on_error) {

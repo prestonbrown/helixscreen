@@ -1089,7 +1089,7 @@ AmsError AmsBackendOpenAms::apply_edit_through_component(int slot_index, const S
         // The component keeps a bay's spool in Spoolman and takes only what
         // its edit endpoint names; anything else would have nowhere to live.
         if (info.spool_name != slot->spool_name || info.color_name != slot->color_name ||
-            info.catalog_id != slot->catalog_id || info.spoolman_id != slot->spoolman_id) {
+            info.catalog_id != slot->catalog_id || spool_link_of(info) != spool_link_of(*slot)) {
             return AmsError(AmsResult::NOT_SUPPORTED,
                             "openams_spoolman takes material, colour, vendor and weights only",
                             lv_tr("OpenAMS keeps this spool in Spoolman, which takes only "

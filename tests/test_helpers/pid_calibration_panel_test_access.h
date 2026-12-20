@@ -75,7 +75,7 @@ struct PIDCalibrationPanelTestAccess {
         p.start_migration(PIDCalibrationPanel::CalibMethod::MPC, /*adding_fan=*/false);
     }
     static helix::system::KlipperConfigEditor& config_editor(PIDCalibrationPanel& p) {
-        return p.config_editor_;
+        return p.applier_.editor();
     }
     static void set_migration_restart_timeout_ms(PIDCalibrationPanel& p, int ms) {
         p.migration_restart_timeout_ms_ = ms;

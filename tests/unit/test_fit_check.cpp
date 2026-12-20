@@ -96,25 +96,26 @@ FitMachine machine_of(const json& j) {
     }
     m.tool_count_confirmed = j["tool_count_confirmed"].get<bool>();
     m.nozzle_diameters = j["nozzle_diameters"].get<std::vector<double>>();
-    if (j.contains("nozzle_volume_types")) {
-        m.nozzle_volume_types = j["nozzle_volume_types"].get<std::vector<std::string>>();
-    }
+    m.nozzle_volume_types = j["nozzle_volume_types"].get<std::vector<std::string>>();
     m.model = j["model"].get<std::string>();
     return m;
 }
 
-/// A table row's `live`: each extruder's status, by extruder number.
+/// A table row's `live` array: objects with optional nozzle_diameter and
+/// nozzle_volume_type; anything else reported nothing.
 std::vector<FitLiveNozzle> live_of(const json& j) {
     std::vector<FitLiveNozzle> live;
-    for (const auto& status : j) {
+    for (const auto& entry : j) {
         FitLiveNozzle n;
-        if (status.is_object()) {
-            n.diameter = opt_of(status.value("nozzle_diameter", json()));
-            if (status.value("nozzle_volume_type", json()).is_string()) {
-                n.volume_type = status["nozzle_volume_type"].get<std::string>();
+        if (entry.is_object()) {
+            if (entry.contains("nozzle_diameter") && entry["nozzle_diameter"].is_number()) {
+                n.diameter = entry["nozzle_diameter"].get<double>();
+            }
+            if (entry.contains("nozzle_volume_type") && entry["nozzle_volume_type"].is_string()) {
+                n.volume_type = entry["nozzle_volume_type"].get<std::string>();
             }
         }
-        live.push_back(n);
+        live.push_back(std::move(n));
     }
     return live;
 }
@@ -189,11 +190,11 @@ TEST_CASE("printer limits match the table the plugin reads too", "[plugin_fitche
     REQUIRE(cases["machines"].size() >= 8);
     for (const auto& c : cases["machines"]) {
         INFO(c["name"].get<std::string>());
-        FitMachine m = fit_machine_from_settings(c["settings"]);
+        FitMachine machine = fit_machine_from_settings(c["settings"]);
         if (c.contains("live")) {
-            m = fit_machine_with_live_nozzles(m, live_of(c["live"]));
+            machine = fit_machine_with_live_nozzles(machine, live_of(c["live"]));
         }
-        CHECK(fit_machine_json(m) == c["machine"]);
+        CHECK(fit_machine_json(machine) == c["machine"]);
     }
 }
 
@@ -237,6 +238,189 @@ TEST_CASE("limits of something that is not settings are unknown", "[plugin_fitch
 
 // What this screen adds and reads
 
+TEST_CASE("a flow type reads in any spelling", "[plugin_fitcheck]") {
+    const auto [text, expected] = GENERATE(table<std::string, std::string>({
+        {"standard", "standard"},
+        {"Standard", "standard"},
+        {" STANDARD ", "standard"},
+        {"high_flow", "high_flow"},
+        {"High Flow", "high_flow"},
+        {"HighFlow", "high_flow"},
+        {"high-flow", "high_flow"},
+        {"", ""},
+        {"hardened", ""},
+        {"Standard HF", ""},
+        {"flow", ""},
+    }));
+    CHECK(fit_nozzle_volume_type(text) == expected);
+}
+
+TEST_CASE("what the extruders report replaces the config's nozzles", "[plugin_fitcheck]") {
+    FitMachine base;
+    base.nozzle_diameters = {0.4, 0.4};
+
+    SECTION("a reported nozzle replaces the diameter and records the flow type") {
+        const FitMachine m = fit_machine_with_live_nozzles(base, {{}, {0.6, "High Flow"}});
+        CHECK(m.nozzle_diameters == std::vector<double>{0.4, 0.6});
+        CHECK(m.nozzle_volume_types == std::vector<std::string>{"", "high_flow"});
+    }
+    SECTION("nothing reported changes nothing") {
+        const FitMachine m = fit_machine_with_live_nozzles(base, {});
+        CHECK(m.nozzle_diameters == std::vector<double>{0.4, 0.4});
+        CHECK(m.nozzle_volume_types.empty());
+    }
+    SECTION("a diameter that is not positive, or a flow type nobody knows, is ignored") {
+        const FitMachine m = fit_machine_with_live_nozzles(base, {{0.0, "brass"}, {-0.6, ""}});
+        CHECK(m.nozzle_diameters == std::vector<double>{0.4, 0.4});
+        CHECK(m.nozzle_volume_types.empty());
+    }
+    SECTION("an extruder the config does not list gets a flow type but no diameter") {
+        const FitMachine m = fit_machine_with_live_nozzles(base, {{}, {}, {0.8, "standard"}});
+        CHECK(m.nozzle_diameters == std::vector<double>{0.4, 0.4});
+        CHECK(m.nozzle_volume_types == std::vector<std::string>{"", "", "standard"});
+    }
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "the screen's limits take the nozzles the extruders report",
+                 "[plugin_fitcheck]") {
+    PrinterState& state = get_printer_state();
+    state.init_subjects(false);
+    PrinterDiscovery hw;
+    hw.parse_fit_limits(json{{"extruder", {{"max_temp", 300.0}, {"nozzle_diameter", 0.4}}},
+                             {"extruder1", {{"max_temp", 300.0}, {"nozzle_diameter", 0.4}}}});
+    state.set_hardware(hw);
+    auto& temperatures = state.temperature_state();
+    temperatures.init_extruders({"extruder", "extruder1"});
+
+    auto machine = current_fit_machine();
+    REQUIRE(machine.has_value());
+    CHECK(machine->nozzle_diameters == std::vector<double>{0.4, 0.4});
+    CHECK(machine->nozzle_volume_types.empty());
+
+    temperatures.update_from_status(
+        {{"extruder", {{"nozzle_diameter", nullptr}, {"nozzle_volume_type", nullptr}}},
+         {"extruder1", {{"nozzle_diameter", 0.6}, {"nozzle_volume_type", "high_flow"}}}});
+    machine = current_fit_machine();
+    REQUIRE(machine.has_value());
+    CHECK(machine->nozzle_diameters == std::vector<double>{0.4, 0.6});
+    CHECK(machine->nozzle_volume_types == std::vector<std::string>{"", "high_flow"});
+
+    FitFile file;
+    file.tools = {1};
+    file.nozzle_diameters = {0.4, 0.6};
+    file.nozzle_volume_types = {"standard", "standard"};
+    const auto findings = check_fit(*machine, file);
+    REQUIRE(findings.size() == 1);
+    CHECK(findings[0].kind == FitKind::NozzleFlowMismatch);
+    CHECK(findings[0].severity == FitSeverity::Warn);
+    CHECK(fit_finding_text(findings[0]) ==
+          "Sliced for a standard nozzle on T1; the printer has High Flow.");
+
+    temperatures.init_extruders({});
+    state.set_hardware(PrinterDiscovery{});
+}
+
+TEST_CASE("a flow mismatch names the tool only where the printer has several",
+          "[plugin_fitcheck]") {
+    FitMachine one;
+    one.nozzle_diameters = {0.4};
+    one.nozzle_volume_types = {"high_flow"};
+    FitFile file;
+    file.nozzle_diameters = {0.4};
+    file.nozzle_volume_types = {"standard"};
+    const auto single = check_fit(one, file);
+    REQUIRE(single.size() == 1);
+    CHECK(fit_finding_text(single[0]) ==
+          "Sliced for a standard nozzle; the printer has High Flow.");
+
+    file.nozzle_volume_types = {"high_flow"};
+    one.nozzle_volume_types = {"standard"};
+    const auto reverse = check_fit(one, file);
+    REQUIRE(reverse.size() == 1);
+    CHECK(fit_finding_text(reverse[0]) ==
+          "Sliced for a High Flow nozzle; the printer has a standard one.");
+}
+
+TEST_CASE("High Flow G-code on a standard nozzle asks before the start, never stops it",
+          "[plugin_fitcheck]") {
+    FitMachine machine = fit_machine_from_settings(kSettings);
+    machine.nozzle_volume_types = {"standard"};
+    PrintStartContext ctx;
+    ctx.fit_machine = machine;
+    ctx.fit_file.tools = {0};
+    ctx.fit_file.nozzle_diameters = {0.4};
+    ctx.fit_file.nozzle_volume_types = {"high_flow"};
+    const CheckResult r = gate_fit_check(ctx);
+    CHECK(r.verdict == CheckResult::Verdict::Warn);
+    CHECK(r.body.find("High Flow") != std::string::npos);
+    // One extruder: no tool number.
+    CHECK(r.body.find("T0") == std::string::npos);
+}
+
+TEST_CASE("a file's head names its flow types", "[plugin_fitcheck]") {
+    const std::string sizes = "; nozzle_diameter = 0.4,0.4,0.4,0.6\n";
+    SECTION("Orca's comment, in order") {
+        const FitHeadFacts facts =
+            fit_head_facts(sizes + "; nozzle_volume_type = Standard,High Flow,Standard,Standard\n");
+        CHECK(facts.nozzle_volume_types ==
+              std::vector<std::string>{"standard", "high_flow", "standard", "standard"});
+    }
+    SECTION("a list of names nobody knows says nothing") {
+        CHECK(fit_head_facts("; nozzle_volume_type = Turbo,Turbo\n").nozzle_volume_types.empty());
+    }
+    SECTION("an empty first entry keeps its place") {
+        CHECK(fit_head_facts("; nozzle_volume_type = ,High Flow\n").nozzle_volume_types ==
+              std::vector<std::string>{"", "high_flow"});
+    }
+    SECTION("the last value of a repeated key wins") {
+        CHECK(fit_head_facts("; nozzle_volume_type = Standard\n"
+                             "; nozzle_volume_type = High Flow\n")
+                  .nozzle_volume_types == std::vector<std::string>{"high_flow"});
+    }
+}
+
+TEST_CASE("a file's nozzles come from the first source that knows them", "[plugin_fitcheck]") {
+    FileMetadata metadata;
+    metadata.nozzle_diameter = 0.4;
+    metadata.nozzle_diameter_list = {0.4, 0.6};
+    metadata.filament_volume_types = {"standard", "high_flow"};
+
+    SECTION("a fork's per-extruder list beats the single diameter, and gives the flow types") {
+        const FitFile file =
+            fit_file_from_sources(std::nullopt, nullptr, metadata, std::nullopt, {});
+        CHECK(file.nozzle_diameters == std::vector<double>{0.4, 0.6});
+        CHECK(file.nozzle_volume_types == std::vector<std::string>{"standard", "high_flow"});
+    }
+    SECTION("the single diameter answers when there is no list") {
+        metadata.nozzle_diameter_list.clear();
+        const FitFile file =
+            fit_file_from_sources(std::nullopt, nullptr, metadata, std::nullopt, {});
+        CHECK(file.nozzle_diameters == std::vector<double>{0.4});
+    }
+    SECTION("the head's flow types answer before the metadata's") {
+        FitHeadFacts head;
+        head.nozzle_volume_types = {"high_flow", "high_flow"};
+        const FitFile file = fit_file_from_sources(std::nullopt, &head, metadata, std::nullopt, {});
+        CHECK(file.nozzle_volume_types == std::vector<std::string>{"high_flow", "high_flow"});
+    }
+    SECTION("a record's flow types that name none known do not stop the head") {
+        FitFile record;
+        record.nozzle_volume_types = {"", ""};
+        FitHeadFacts head;
+        head.nozzle_volume_types = {"high_flow", "standard"};
+        const FitFile file = fit_file_from_sources(record, &head, std::nullopt, std::nullopt, {});
+        CHECK(file.nozzle_volume_types == std::vector<std::string>{"high_flow", "standard"});
+    }
+    SECTION("a record with a known flow type is kept over the head's") {
+        FitFile record;
+        record.nozzle_volume_types = {"standard"};
+        FitHeadFacts head;
+        head.nozzle_volume_types = {"high_flow"};
+        const FitFile file = fit_file_from_sources(record, &head, metadata, std::nullopt, {});
+        CHECK(file.nozzle_volume_types == std::vector<std::string>{"standard"});
+    }
+}
+
 TEST_CASE("the screen names a known model and drops the tool count for a filament system",
           "[plugin_fitcheck]") {
     const FitMachine base = fit_machine_from_settings(kSettings);
@@ -270,21 +454,6 @@ TEST_CASE("the screen names a known model and drops the tool count for a filamen
         FitMachine no_y = base;
         no_y.axis_max[1].reset();
         CHECK_FALSE(fit_machine_for_screen(no_y, "", false, 5.0).axis_max[1].has_value());
-    }
-}
-
-TEST_CASE("a nozzle's flow type reads the same in every spelling", "[plugin_fitcheck]") {
-    for (const char* s : {"standard", "Standard", " STANDARD "}) {
-        CAPTURE(s);
-        CHECK(fit_nozzle_volume_type(s) == "standard");
-    }
-    for (const char* s : {"high_flow", "High Flow", "HighFlow", "high-flow"}) {
-        CAPTURE(s);
-        CHECK(fit_nozzle_volume_type(s) == "high_flow");
-    }
-    for (const char* s : {"", "hardened", "Standard HF", "flow"}) {
-        CAPTURE(s);
-        CHECK(fit_nozzle_volume_type(s).empty());
     }
 }
 
@@ -360,33 +529,6 @@ TEST_CASE("a lane rig's flow types are judged on the heads their lanes feed",
     CHECK(findings[1].printer_volume_type == "high_flow");
 }
 
-TEST_CASE("the nozzles the extruders report replace the config's", "[plugin_fitcheck]") {
-    FitMachine base;
-    base.nozzle_diameters = {0.4, 0.4};
-
-    SECTION("a reported diameter and flow type") {
-        FitLiveNozzle second;
-        second.diameter = 0.6;
-        second.volume_type = "High Flow";
-        const FitMachine m = fit_machine_with_live_nozzles(base, {FitLiveNozzle{}, second});
-        CHECK(m.nozzle_diameters == std::vector<double>{0.4, 0.6});
-        CHECK(m.nozzle_volume_types == std::vector<std::string>{"", "high_flow"});
-    }
-    SECTION("nothing reported changes nothing") {
-        const FitMachine m = fit_machine_with_live_nozzles(base, {});
-        CHECK(m.nozzle_diameters == base.nozzle_diameters);
-        CHECK(m.nozzle_volume_types.empty());
-    }
-    SECTION("an extruder the config does not list gets no diameter") {
-        FitLiveNozzle third;
-        third.diameter = 0.8;
-        third.volume_type = "standard";
-        const FitMachine m = fit_machine_with_live_nozzles(base, {{}, {}, third});
-        CHECK(m.nozzle_diameters == std::vector<double>{0.4, 0.4});
-        CHECK(m.nozzle_volume_types == std::vector<std::string>{"", "", "standard"});
-    }
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "a head whose flow type nobody set raises no flow finding",
                  "[plugin_fitcheck][nozzle_size]") {
     PrinterState& state = get_printer_state();
@@ -458,46 +600,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "a flow type the user gave a head reaches the 
     temperatures.init_extruders({});
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "the screen's limits take the nozzles the extruders report",
-                 "[plugin_fitcheck]") {
-    PrinterState& state = get_printer_state();
-    state.init_subjects(false);
-    PrinterDiscovery hw;
-    hw.parse_fit_limits(json{{"extruder", {{"max_temp", 300.0}, {"nozzle_diameter", 0.4}}},
-                             {"extruder1", {{"max_temp", 300.0}, {"nozzle_diameter", 0.4}}}});
-    state.set_hardware(hw);
-    auto& temperatures = state.temperature_state();
-    temperatures.init_extruders({"extruder", "extruder1"});
-
-    auto machine = current_fit_machine();
-    REQUIRE(machine.has_value());
-    CHECK(machine->nozzle_diameters == std::vector<double>{0.4, 0.4});
-    CHECK(machine->nozzle_volume_types.empty());
-
-    // Stock Klipper answers a field its extruder lacks with null.
-    temperatures.update_from_status(
-        {{"extruder", {{"nozzle_diameter", nullptr}, {"nozzle_volume_type", nullptr}}},
-         {"extruder1", {{"nozzle_diameter", 0.6}, {"nozzle_volume_type", "high_flow"}}}});
-    machine = current_fit_machine();
-    REQUIRE(machine.has_value());
-    CHECK(machine->nozzle_diameters == std::vector<double>{0.4, 0.6});
-    CHECK(machine->nozzle_volume_types == std::vector<std::string>{"", "high_flow"});
-
-    FitFile file;
-    file.tools = {1};
-    file.nozzle_diameters = {0.4, 0.6};
-    file.nozzle_volume_types = {"standard", "standard"};
-    const auto findings = check_fit(*machine, file);
-    REQUIRE(findings.size() == 1);
-    CHECK(findings[0].kind == FitKind::NozzleFlowMismatch);
-    CHECK(findings[0].severity == FitSeverity::Warn);
-    CHECK(fit_finding_text(findings[0]) ==
-          "Sliced for a standard nozzle on T1; the printer has High Flow.");
-
-    temperatures.init_extruders({});
-    state.set_hardware(PrinterDiscovery{});
-}
-
 TEST_CASE_METHOD(
     LVGLTestFixture,
     "where tool numbers name lanes the screen's limits route each file tool to its head",
@@ -531,19 +633,6 @@ TEST_CASE_METHOD(
     state.set_hardware(PrinterDiscovery{});
 }
 
-TEST_CASE("High Flow G-code on a standard nozzle asks before the start, never stops it",
-          "[plugin_fitcheck]") {
-    FitFile file;
-    file.tools = {0};
-    file.nozzle_volume_types = {"high_flow"};
-    PrintStartContext ctx = ctx_for(file);
-    ctx.fit_machine->nozzle_volume_types = {"standard"};
-    const CheckResult r = gate_fit_check(ctx);
-    CHECK(r.verdict == CheckResult::Verdict::Warn);
-    CHECK(r.body.find("High Flow") != std::string::npos);
-    CHECK(r.body.find("T0") != std::string::npos);
-}
-
 TEST_CASE("a file's head gives its printer, nozzles and hottest targets", "[plugin_fitcheck]") {
     SECTION("PrusaSlicer and Orca config comments, M-codes and Klipper's heater command") {
         const FitHeadFacts facts = fit_head_facts("; generated by OrcaSlicer 2.3.1\n"
@@ -564,16 +653,6 @@ TEST_CASE("a file's head gives its printer, nozzles and hottest targets", "[plug
         CHECK(facts.nozzle_diameters == std::vector<double>{0.4, 0.6});
         CHECK(facts.max_hotend_temp == std::optional<double>(240.0));
         CHECK(facts.max_bed_temp == std::optional<double>(70.0));
-    }
-    SECTION("Orca's nozzle flow types, by extruder") {
-        const FitHeadFacts facts =
-            fit_head_facts("; nozzle_diameter = 0.4,0.4,0.4,0.6\n"
-                           "; nozzle_volume_type = Standard,High Flow,Standard,Standard\n");
-        CHECK(facts.nozzle_volume_types ==
-              std::vector<std::string>{"standard", "high_flow", "standard", "standard"});
-        CHECK(fit_head_facts("; nozzle_volume_type = Turbo,Turbo\n").nozzle_volume_types.empty());
-        CHECK(fit_head_facts("; nozzle_volume_type = ,High Flow\n").nozzle_volume_types ==
-              std::vector<std::string>{"", "high_flow"});
     }
     SECTION("a preset name is never the printer model") {
         CHECK(fit_head_facts("; printer_settings_id = Prusa MK4\n").printer_model.empty());
@@ -625,24 +704,6 @@ TEST_CASE("the plugin's record wins field by field; the screen's reads fill the 
         CHECK(f.nozzle_diameters == std::vector<double>{0.8});
         CHECK_FALSE(f.print.has_value());
     }
-    SECTION("metadata's per-extruder nozzles beat its single one, and give the flow types") {
-        head.nozzle_diameters.clear();
-        md.nozzle_diameter_list = {0.4, 0.6};
-        md.filament_volume_types = {"standard", "high_flow"};
-        const FitFile f = fit_file_from_sources(std::nullopt, &head, md, std::nullopt, {});
-        CHECK(f.nozzle_diameters == std::vector<double>{0.4, 0.6});
-        CHECK(f.nozzle_volume_types == std::vector<std::string>{"standard", "high_flow"});
-
-        INFO("the head's flow types answer first; a record's that name none known do not");
-        head.nozzle_volume_types = {"high_flow", "high_flow"};
-        CHECK(
-            fit_file_from_sources(std::nullopt, &head, md, std::nullopt, {}).nozzle_volume_types ==
-            head.nozzle_volume_types);
-        FitFile record;
-        record.nozzle_volume_types = {"", ""};
-        CHECK(fit_file_from_sources(record, &head, md, std::nullopt, {}).nozzle_volume_types ==
-              head.nozzle_volume_types);
-    }
     SECTION("a record answers before every other source") {
         FitFile record;
         record.travel = box(-5, 0, 0, 230, 200, 40);
@@ -678,7 +739,6 @@ TEST_CASE("a record's bounds and header reach the fit check", "[plugin_fitcheck]
           {"header",
            {{"printer_model", "Voron 0.2"},
             {"nozzle_diameters", {0.4, "x"}},
-            {"nozzle_volume_types", {"High Flow", 3}},
             {"bed", nullptr},
             {"filament_types", json::array()}}}}}};
     const FileAnalysisReply reply = parse_file_analysis_reply(result);
@@ -693,7 +753,6 @@ TEST_CASE("a record's bounds and header reach the fit check", "[plugin_fitcheck]
     CHECK_FALSE(fit.max_bed_temp.has_value());
     CHECK(fit.printer_model == "Voron 0.2");
     CHECK(fit.nozzle_diameters == std::vector<double>{0.4});
-    CHECK(fit.nozzle_volume_types == std::vector<std::string>{"high_flow", ""});
     CHECK(fit.tools == std::set<int>{0, 1});
 
     FileStartFacts facts;

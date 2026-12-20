@@ -38,7 +38,7 @@ class GlyphsPanel : public PanelBase {
     ~GlyphsPanel() override = default;
 
     //
-    // === PanelBase Implementation ===
+    // PanelBase Implementation
     //
 
     /**

@@ -67,7 +67,7 @@ class MachineLimitsOverlay : public OverlayBase {
     ~MachineLimitsOverlay() override;
 
     //
-    // === Configuration ===
+    // Configuration
     //
 
     /**
@@ -78,7 +78,7 @@ class MachineLimitsOverlay : public OverlayBase {
     void set_api(IMoonrakerAPI* api);
 
     //
-    // === Initialization ===
+    // Initialization
     //
 
     /**
@@ -109,7 +109,7 @@ class MachineLimitsOverlay : public OverlayBase {
     void register_callbacks() override;
 
     //
-    // === OverlayBase Interface ===
+    // OverlayBase Interface
     //
 
     /// show() builds the overlay; on_activate() then queries the printer's current limits.
@@ -140,11 +140,11 @@ class MachineLimitsOverlay : public OverlayBase {
     void on_ui_destroyed() override;
 
     //
-    // === Accessors ===
+    // Accessors
     //
 
     //
-    // === Event Handlers (public for static callbacks) ===
+    // Event Handlers (public for static callbacks)
     //
 
     /**
@@ -216,7 +216,7 @@ class MachineLimitsOverlay : public OverlayBase {
 
   private:
     //
-    // === Internal Methods ===
+    // Internal Methods
     //
 
     /**
@@ -264,13 +264,13 @@ class MachineLimitsOverlay : public OverlayBase {
     void deinit_subjects();
 
     //
-    // === Dependencies ===
+    // Dependencies
     //
 
     IMoonrakerAPI* api_{nullptr};
 
     //
-    // === State Tracking ===
+    // State Tracking
     //
 
     /// Set while our own numeric keypad is open. Returning from it re-activates
@@ -287,7 +287,7 @@ class MachineLimitsOverlay : public OverlayBase {
     lv_timer_t* apply_timer_{nullptr}; ///< Debounce timer for apply_limits (250ms)
 
     //
-    // === Subject Management ===
+    // Subject Management
     //
 
     SubjectManager subjects_;
@@ -311,7 +311,7 @@ class MachineLimitsOverlay : public OverlayBase {
     char z_accel_buf_[32]{};
 
     //
-    // === Static Callbacks ===
+    // Static Callbacks
     //
 
     /// ui_keypad_callback_t; user_data carries the Field index.

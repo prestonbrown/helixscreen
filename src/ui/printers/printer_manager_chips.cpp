@@ -202,9 +202,9 @@ constexpr std::array<CapChipSpec, kCapChipCount> kSpecs = {{
      TR_NOOP("Measures vibration for input shaping. Run resonance tests on the Input Shaper "
              "screen."),
      PM_DESKTOP_SCREEN(open_input_shaper)},
-    {C::BeltTension, "pm_chip_belt_tension", "pm_chip_text_belt_tension", TR_NOOP("Belt Tension"),
+    {C::BeltTension, "pm_chip_belt_tension", "pm_chip_text_belt_tension", TR_NOOP("Belt Balance"),
      TR_NOOP("Compares the two belt paths of a CoreXY printer with the accelerometer, so you can "
-             "even out their tension. Run it on the Belt Tension screen."),
+             "even out their tension. Run it on the Belt Balance screen."),
      PM_DESKTOP_SCREEN(open_belt_tension)},
     {C::ShakeTune, "pm_chip_shake_tune", "pm_chip_text_shake_tune", TR_NOOP("Shake&Tune"),
      TR_NOOP("Klippain Shake&Tune macros are installed on the printer. HelixScreen detects them "
@@ -324,7 +324,7 @@ constexpr std::array<CapChipSpec, kCapChipCount> kSpecs = {{
      nullptr},
     {C::Spoolman, "pm_chip_spoolman", "pm_chip_text_spoolman", TR_NOOP("Spoolman"),
      TR_NOOP("Moonraker is connected to Spoolman, which tracks your spools and how much "
-             "filament is left. Browse them on the Spoolman screen."),
+             "filament is left. Browse them on the Filament Management screen."),
      PM_DESKTOP_SCREEN(open_spoolman)},
     {C::Timelapse, "pm_chip_timelapse", "pm_chip_text_timelapse", TR_NOOP("Timelapse"),
      TR_NOOP("The Moonraker timelapse plugin is installed. Set how it records in the timelapse "

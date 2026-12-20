@@ -27,6 +27,11 @@ TEST_CASE("the percent left rounds and stays within the spool", "[spool_remainin
     CHECK(spool_remaining_percent(335, 1000) == 34);
     CHECK(spool_remaining_percent(0, 1000) == 0);
     CHECK(spool_remaining_percent(1200, 1000) == 100);
+    CHECK(spool_remaining_percent(388, 1000) == 39);
+    // Filament left is never 0%, and a spool some was taken from is never 100%.
+    CHECK(spool_remaining_percent(3, 1000) == 1);
+    CHECK(spool_remaining_percent(997, 1000) == 99);
+    CHECK(spool_remaining_percent(1000, 1000) == 100);
     CHECK(spool_remaining_percent(500, 0) == -1);
     CHECK(spool_remaining_percent(-1, 1000) == -1);
 }

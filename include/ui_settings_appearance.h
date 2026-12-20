@@ -47,7 +47,7 @@ class AppearanceSettingsOverlay : public OverlayBase {
     void register_callbacks() override;
 
     //
-    // === Theme explorer (called from the callback table) ===
+    // Theme explorer (called from the callback table)
     //
 
     void handle_theme_settings_clicked();

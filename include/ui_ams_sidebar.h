@@ -231,6 +231,8 @@ class AmsOperationSidebar {
 
     // Observers
     ObserverGuard action_observer_;
+    // Moves when the backend's step list changes mid-operation.
+    ObserverGuard steps_revision_observer_;
     ObserverGuard current_slot_observer_;
     ObserverGuard active_tool_observer_;
     ObserverGuard extruder_temp_observer_;
@@ -353,6 +355,10 @@ class AmsOperationSidebar {
     // LOADING optimistically at gcode dispatch (CFS, ACE, AD5x), and even firmware-driven
     // backends can fire the next phase before the printer leaves heating.
     void refresh_heat_step_display();
+    /// Rebuilds the step bar when the backend's step list no longer matches the
+    /// bar on screen. A list that went empty (the operation ended) keeps the bar:
+    /// the action observer hides it.
+    void rebuild_steps_if_list_changed();
     bool is_extruder_below_target() const;
 
     /// The temperature @p op on @p slot_index heats for (helix::ui::preheat_material_for_op());
@@ -372,7 +378,7 @@ class AmsOperationSidebar {
                                       int slot_index,
                                       helix::SharedCallback<void(helix::ui::FilamentOpTicket)> run);
 
-    // ---- Shared dispatch plan (filament_op_dispatch.h) ----------------------
+    // Shared dispatch plan (filament_op_dispatch.h)
     // Read the live backend's capabilities into the planner's plain-value form.
     // `info_out` receives the system info the caps were derived from so callers
     // that need current_slot / slot mapping don't re-fetch it.
@@ -384,7 +390,7 @@ class AmsOperationSidebar {
     [[nodiscard]] helix::ui::BackendCaps read_backend_caps(AmsSystemInfo& info_out,
                                                            int target_slot) const;
 
-    // ---- Tiers 2 and 3 (configured macro, then raw gcode) ------------------
+    // Tiers 2 and 3 (configured macro, then raw gcode)
     // Reached when there is no AMS backend, or when bypass hands the op to the
     // user's macro. Neither tier has an AMS operation to narrate, so they run
     // through the shared executor without the stepper bookkeeping.
@@ -397,7 +403,7 @@ class AmsOperationSidebar {
     /// macro_temp_prefill() offers the macro.
     [[nodiscard]] helix::ui::FilamentOpSurface op_surface(const char* tag, int slot_index);
 
-    // ---- Action button gating (filament_op_slot_resolver.h) -----------------
+    // Action button gating (filament_op_slot_resolver.h)
     // Recompute every gated sidebar button and publish the results on
     // ams_sidebar_unload_disabled, ams_sidebar_load_disabled,
     // ams_sidebar_reset_disabled and ams_sidebar_check_gates_disabled. Load

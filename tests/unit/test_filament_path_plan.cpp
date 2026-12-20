@@ -7,7 +7,7 @@
 // the click handler reads, so the renderer records exactly the boxes it draws.
 // The rest run the pure frame → plan step on a fixed 400x400 frame: slots at
 // x = 50, 150, 250, 350, center 200; entry -48, prep 40, hub 120 (h 40, top
-// 100), output 140, merge 232, toolhead 272, nozzle 358, glyph top 327, inlet 338.
+// 100), output 140, merge 232, toolhead 272, nozzle 348, head top 311, inlet 316.
 
 #include "ui_ams_detail.h"
 #include "ui_ams_lane_spool.h"
@@ -21,6 +21,7 @@
 #include "../test_helpers/ams_state_test_access.h"
 #include "../test_helpers/sample_checks.h"
 #include "../test_helpers/scoped_geometry.h"
+#include "../test_helpers/scoped_toolhead_style.h"
 #include "../ui_test_utils.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
@@ -278,14 +279,14 @@ namespace pg = helix::ui::pathgeo;
 constexpr uint32_t kSlotColors[4] = {0xE53935, 0x1E88E5, 0x43A047, 0xFDD835};
 constexpr uint32_t kBypassColor = 0x8E24AA;
 const lv_color_t kBg = lv_color_hex(0x101010);
-// The default toolhead glyph's top for nozzle 358 at extruder scale 10.
-constexpr int32_t kGlyphTop = 327;
+// The default head's art top for nozzle 348 at extruder scale 10: 74 px tall, centered.
+constexpr int32_t kGlyphTop = 311;
 // Searched down from: a HUB canvas too short for the room under a hub on its lanes' bus.
 constexpr int32_t kShortBusCanvas = 120;
 // A canvas short enough that the hub's ratio place stands over its lanes' bus.
 constexpr int32_t kShortRatioCanvas = 90;
-// Its filament inlet, where the tube ends: a drawn head takes filament at its top edge.
-constexpr int32_t kInletY = kGlyphTop;
+// Its filament inlet, where the tube ends: the art's entry, 5 px under its top.
+constexpr int32_t kInletY = 316;
 
 std::unique_ptr<FilamentPathData> make_data(helix::PathTopology topo) {
     auto d = std::make_unique<FilamentPathData>();
@@ -416,7 +417,7 @@ TEST_CASE("FilamentPath plan: the frame fixture lays out as the plan states",
     CHECK(f.output_y == 140);
     CHECK(f.bypass_merge_y == 232);
     CHECK(f.toolhead_y == 272);
-    CHECK(f.nozzle_y == 358);
+    CHECK(f.nozzle_y == 348);
     CHECK(f.inlet_y == kInletY);
 }
 
@@ -886,29 +887,41 @@ bool routes_descend(const PathPlan& plan, int lanes) {
 
 } // namespace
 
+// Every head shape: the hub's room under the bus ends at the head's top, which each shape puts
+// at its own height.
 TEST_CASE("FilamentPath plan: a short HUB canvas lowers its hub under the lanes' bus",
           "[filament-path][plan][bus]") {
-    auto d = make_data(helix::PathTopology::HUB);
-    load_active(*d, 0, PathSegment::NOZZLE);
-    BaseGeometry g = geometry();
-    g.height = kShortRatioCanvas;
-    const int32_t glyph_top = toolhead_top_y(linear_hub_nozzle_y(*d, g), canvas_head_scale(*d, g));
-    const LinearHubFrame f = compute_linear_hub_frame(*d, g, glyph_top);
-    // Its ratio place (a quarter down) stands over the bus; the hub moves down onto it.
-    pg::MergeLaneIn starts[4];
-    for (int i = 0; i < 4; ++i)
-        starts[i] = {f.hub_bus[i].pts[0].x, f.hub_bus[i].pts[0].y};
-    const int32_t bus_top = (int32_t)std::ceil(hub_bus_top(*d, f, starts, 4));
-    REQUIRE(bus_top > g.y_off + (int32_t)(g.height * 0.25f));
-    CHECK(f.hub_y - f.hub_h / 2 == bus_top);
-    CHECK(hub_bus_fits(*d, f));
-    for (int i = 0; i < 4; ++i) {
-        CAPTURE(i);
-        CHECK(f.hub_bus[i].pts[1].y - f.hub_bus[i].pts[0].y >= hub_bus_min_drop(*d) - 0.5f);
+    helix::test::SampleChecks samples;
+    int styles = 0;
+    for (int style = 0; style <= helix::kLastToolheadStyle; ++style) {
+        const helix::test::ScopedToolheadStyle scoped(static_cast<helix::ToolheadStyle>(style));
+        auto d = make_data(helix::PathTopology::HUB);
+        load_active(*d, 0, PathSegment::NOZZLE);
+        BaseGeometry g = geometry();
+        g.height = kShortRatioCanvas;
+        const int32_t glyph_top =
+            toolhead_top_y(linear_hub_nozzle_y(*d, g), canvas_head_scale(*d, g));
+        const LinearHubFrame f = compute_linear_hub_frame(*d, g, glyph_top);
+        // Its ratio place (a quarter down) stands over the bus; the hub moves down onto it.
+        pg::MergeLaneIn starts[4];
+        for (int i = 0; i < 4; ++i)
+            starts[i] = {f.hub_bus[i].pts[0].x, f.hub_bus[i].pts[0].y};
+        const int32_t bus_top = (int32_t)std::ceil(hub_bus_top(*d, f, starts, 4));
+        SAMPLE_REQUIRE(samples, bus_top > g.y_off + (int32_t)(g.height * 0.25f), style);
+        SAMPLE_CHECK(samples, f.hub_y - f.hub_h / 2 == bus_top, style);
+        SAMPLE_CHECK(samples, hub_bus_fits(*d, f), style);
+        for (int i = 0; i < 4; ++i)
+            SAMPLE_CHECK(samples,
+                         f.hub_bus[i].pts[1].y - f.hub_bus[i].pts[0].y >=
+                             hub_bus_min_drop(*d) - 0.5f,
+                         style);
+        static PathPlan plan;
+        plan_linear_hub(f, *d, g, plan);
+        SAMPLE_CHECK(samples, routes_descend(plan, 4), style);
+        ++styles;
     }
-    static PathPlan plan;
-    plan_linear_hub(f, *d, g, plan);
-    CHECK(routes_descend(plan, 4));
+    REQUIRE(styles == helix::kLastToolheadStyle + 1);
+    samples.done(8 * (size_t)styles);
 }
 
 TEST_CASE("FilamentPath plan: a HUB canvas too short for its bus asks for the height it needs",
@@ -1278,21 +1291,21 @@ TEST_CASE("FilamentPath plan: the toolhead band follows the unit's sensor, bypas
     d->show_bypass = false;
     load_active(*d, 1, PathSegment::NOZZLE);
 
-    // Stacked over the glyph: hub bottom 271, toolhead band midway to the glyph top.
+    // Stacked over the head: the toolhead band in the clear room over the art top (311).
     SECTION("a unit with a toolhead sensor gets a band on the trunk") {
         const PathPlan& plan = plan_for(*d);
-        const SensorBand* b = band_at(plan, 200, 299);
+        const SensorBand* b = band_at(plan, 200, 283);
         REQUIRE(b != nullptr);
         CHECK(b->state == BandState::Active);
         const Route& r = plan.routes[plan.active_route];
         CHECK(contiguous(r.path));
-        CHECK(has_boundary(r.path, 200, 299));
+        CHECK(has_boundary(r.path, 200, 283));
         CHECK(near(seg_end(r.path.segs[r.path.count - 1]), 200, kInletY));
     }
     SECTION("a unit without one gets none") {
         d->has_toolhead_sensor = false;
         const PathPlan& plan = plan_for(*d);
-        CHECK(band_at(plan, 200, 299) == nullptr);
+        CHECK(band_at(plan, 200, 283) == nullptr);
     }
 }
 
@@ -1886,7 +1899,8 @@ TEST_CASE("FilamentPath plan: idle PARALLEL tools are one stroke each through th
 
     REQUIRE(plan.route_count == 4);
     CHECK(plan.active_route == -1);
-    const float sensor_y = 198;
+    // Three quarters of the way from the lanes' entry (-48) to the heads' row (275).
+    const float sensor_y = 194;
     const ParallelRows rows = parallel_rows(*d, geometry());
     const float inlet = (float)path_toolhead_inlet(rows.toolhead_y, rows.tool_scale).y;
     for (int i = 0; i < 4; i++) {
@@ -1947,7 +1961,7 @@ TEST_CASE("FilamentPath plan: PARALLEL tubes hang from below their spools",
     const int32_t entry_y = -20 + (d->theme.tube_gauge + 1) / 2;
     const ParallelRows rows = parallel_rows(*d, g);
     CHECK(rows.entry_y == entry_y);
-    CHECK(rows.sensor_y == entry_y + (int32_t)((280 - entry_y) * kParallelSensorFraction));
+    CHECK(rows.sensor_y == entry_y + (int32_t)((275 - entry_y) * kParallelSensorFraction));
     REQUIRE(plan.route_count == 4);
     for (int i = 0; i < 4; i++) {
         CAPTURE(i);
@@ -2447,11 +2461,11 @@ TEST_CASE("FilamentPath plan: MIXED direct lanes and the hub trunk reach a nozzl
     CHECK(at_nozzle == 3);
     for (int i : {2, 3}) {
         const Route& r = plan.routes[i];
-        CHECK(seg_end(r.path.segs[r.path.count - 1]).y == Catch::Approx(140));
+        CHECK(seg_end(r.path.segs[r.path.count - 1]).y == Catch::Approx(137));
     }
     REQUIRE(plan.trunk_route >= 0);
     const Route& t = plan.routes[plan.trunk_route];
-    CHECK(near(seg_start(t.path.segs[0]), 300, 178));
+    CHECK(near(seg_start(t.path.segs[0]), 300, 175));
     CHECK(near(seg_end(t.path.segs[t.path.count - 1]), 300, inlet));
     CHECK(plan.band_count == 4);
 }

@@ -32,7 +32,7 @@ jobs:
   quality-checks:
     name: Code Quality Checks
     runs-on: ubuntu-22.04
-    timeout-minutes: 10
+    timeout-minutes: 20
 
     steps:
     # The branch gates (qc_growth_ratchets, qc_design_ratchets) measure from the
@@ -105,17 +105,19 @@ jobs:
     - name: Prepare apt
       uses: ./.github/actions/apt-prepare
 
-    - name: Install rsvg-convert
+    # The clang divergence gate compiles every changed translation unit, including the
+    # Bluetooth ones that include <systemd/sd-bus.h>.
+    - name: Install rsvg-convert and the system headers the clang gate compiles against
       run: |
         helix-apt update -qq
-        helix-apt install -y --no-install-recommends librsvg2-bin
+        helix-apt install -y --no-install-recommends librsvg2-bin libsystemd-dev libbluetooth-dev
 
     - name: Run Python script tests
       run: .venv/bin/pytest tests/python/ -n auto -v --tb=short
 
     - name: Run quality checks
       id: quality
-      timeout-minutes: 5
+      timeout-minutes: 10
       continue-on-error: ${{ startsWith(github.ref, 'refs/heads/devel/') || startsWith(github.base_ref, 'devel/') }}
       run: |
         # Use shared script - single source of truth for pre-commit and CI

@@ -854,7 +854,7 @@ void MediaCodecFrameSource::close(bool interrupted) {
 
 } // namespace
 
-// --- The backend ---
+// The backend
 
 bool player_backend_available() {
     // A decoder found stays found; one that would not start is asked about

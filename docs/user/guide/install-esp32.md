@@ -65,10 +65,10 @@ If the write fails part way, run the same command again with `-b 115200`. Newer 
 
 ## First boot: WiFi and printer setup
 
-The K-Touch has no setup wizard. When it has no WiFi network saved, it creates its own WiFi hotspot and shows a **Set Up WiFi** message with the hotspot's name (`HelixScreen-` plus four characters, such as `HelixScreen-8CFC`) and a web address.
+The K-Touch has no setup wizard. When it has no WiFi network saved, it creates its own WiFi hotspot and shows a **Set Up WiFi** message with a QR code, the hotspot's name (`HelixScreen-` plus four characters, such as `HelixScreen-8CFC`) and a web address.
 
-1. On your phone or computer, join the `HelixScreen-XXXX` network. It has no password.
-2. Open the address shown on the panel (normally `http://192.168.4.1`). Many phones open the setup page on their own as soon as they join.
+1. Scan the QR code with your phone's camera to join the `HelixScreen-XXXX` network, or join it by hand from your phone or computer. It has no password.
+2. Most phones open the setup page on their own as soon as they join. If yours does not, scan the code again (it now opens the setup page) or open the address shown on the panel (normally `http://4.3.2.1`).
 3. Fill in the form:
    - **WiFi network:** pick your network from the list or type its name
    - **WiFi password**
@@ -92,9 +92,19 @@ This writes the new firmware and keeps your WiFi network and settings. Run it fr
 
 The factory-image command from [From a terminal](#from-a-terminal-esptool) also works for an update, but the panel forgets its WiFi network, so you go through the hotspot setup again. Your other settings are kept either way.
 
+### Moving from 1.1 to 1.2
+
+HelixScreen 1.2 lays out the K-Touch's memory differently: it adds a small recovery program that installs updates and puts the panel back together when an update goes wrong. The new layout can only be written over USB, so the first 1.2 install has to be one of the USB methods above. The `@flash_args` command keeps your WiFi network and settings; the factory image and the browser flasher with **Erase device** ticked forget the WiFi network, and the panel opens the WiFi setup screen on its next start.
+
 ## Recovery
 
-If the panel will not start, or keeps restarting, erase it completely and install fresh:
+From 1.2, when HelixScreen fails to start after an update, the panel starts its recovery program on its own. It shows **Recovery** at the top, downloads the last version that worked (or the newest release) over WiFi, installs it and restarts. Leave the panel on while it shows **Do not power off**; if the power goes off anyway, it starts over on the next power-on.
+
+When the recovery program has no WiFi network to download from, it shows a plain **WiFi setup** screen: join the `HelixScreen-XXXX` network from your phone; the setup page usually opens by itself, or open `http://4.3.2.1`. Pick your network, enter the password and tap **Join**. It also keeps trying your saved network every few minutes, so a router that was simply slow to start needs nothing from you.
+
+If an update cannot be downloaded after three tries, for example because the download server is unreachable, the panel goes back to the version it was running.
+
+If the panel will not start at all, or keeps restarting, erase it completely and install fresh:
 
 ```bash
 python3 -m esptool --chip esp32s3 -p PORT erase_flash

@@ -701,6 +701,22 @@ theme init) registers empty -- theme-aware styles must live in `styles.xml`.
 
 ---
 
+## When a change saves
+
+A single choice saves at once, everywhere in the app: picking a brand, a color or a weight
+writes it when the user confirms that choice, with no Save button and no unsaved-changes
+prompt. An explicit button stays only where:
+
+- values only make sense together (a form of fields that is one record),
+- a mistake can disconnect the user or restart Klipper (network, host, firmware),
+- or the user is accepting a result (a calibration to keep).
+
+A panel that makes one choice has a Confirm; Back on it drops that panel's pick and nothing
+else. A refused save keeps the panel open and says why; one that is only waiting says so on
+the screen behind. The lane editor (`FILAMENT_MANAGEMENT.md` § "Saving") is the reference.
+
+---
+
 ## 6. XML Layout Essentials
 
 This section covers the patterns you'll use most in layout work. For a complete reference, see [LVGL9_XML_GUIDE.md](LVGL9_XML_GUIDE.md) and [LVGL9_XML_ATTRIBUTES_REFERENCE.md](LVGL9_XML_ATTRIBUTES_REFERENCE.md).

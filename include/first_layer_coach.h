@@ -133,9 +133,7 @@ struct Refinement {
 Refinement refine(const Pass& previous, int chosen_strip, float layer_height_mm,
                   std::optional<int> floor_relative_microns = std::nullopt);
 
-// ============================================================================
 // The test print
-// ============================================================================
 
 /// The print's wall-clock budget, heat-up excluded: a pass in 12 to 15 minutes.
 inline constexpr int kBudgetSeconds = 13 * 60;
@@ -214,9 +212,7 @@ std::string generate_gcode(const PrintParams& p, const StripLayout& layout);
 /// The strips generate_gcode() prints, as boxes for its thumbnail: both layers.
 std::vector<shape::Box> strips_shape(const PrintParams& p, const StripLayout& layout);
 
-// ============================================================================
 // Strip markers
-// ============================================================================
 
 inline constexpr const char* kMarkerTag = "helix_coach";
 
@@ -236,9 +232,7 @@ std::string done_marker_gcode();
 /// The marker a G-code response line carries, or nullopt for any other line.
 std::optional<Marker> parse_marker(std::string_view response_line);
 
-// ============================================================================
 // The run
-// ============================================================================
 
 /// Why a run may not start, or None.
 enum class Refusal {

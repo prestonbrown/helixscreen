@@ -44,10 +44,11 @@ enum class CommandProbe {
 
 /// How a head's size is changed.
 enum class Mechanism {
-    None,           ///< read-only
-    ConfigEdit,     ///< edit [extruderN] nozzle_diameter, then restart Klipper
-    KlipperCommand, ///< a registered SET_NOZZLE_DIAMETER, effective at once
-    VendorRpc,      ///< the firmware's own per-head record and call
+    None,             ///< read-only
+    ConfigEdit,       ///< edit [extruderN] nozzle_diameter, then restart Klipper
+    ConfigAndCommand, ///< save nozzle_diameter to the config, then SET_NOZZLE_DIAMETER: no restart
+    KlipperCommand,   ///< a registered SET_NOZZLE_DIAMETER, effective at once
+    VendorRpc,        ///< the firmware's own per-head record and call
 };
 
 /// Everything the mechanisms decide from. Vectors are indexed by tool number
@@ -65,11 +66,15 @@ struct PrinterInputs {
     std::vector<std::string> stored_volume_types;
     /// A print is running or paused.
     bool printing = false;
+    /// Klippy is ready. A config edit's RESTART does not clear a shutdown or an error
+    /// (an MCU still in shutdown stays so), so the edit would time out and be reverted.
+    bool klippy_ready = true;
     /// Whether the printer registers SET_NOZZLE_DIAMETER, as discovery's query found.
     /// Unknown holds every head read-only: the config is not edited on a guess.
     CommandProbe size_command = CommandProbe::Unknown;
     /// The command changes the value only until the next restart (Kalico's does:
-    /// `DIAMETER=`, nothing saved), so it is not a way to set the nozzle: the config is.
+    /// `DIAMETER=`, nothing saved), so on its own it does not set the nozzle. The
+    /// config is saved as well and the command makes it effective now.
     bool size_command_runtime_only = false;
     /// The printer is of a kind that keeps a nozzle record per head, but none has
     /// reported yet: the heads stay read-only until one does.
@@ -136,14 +141,16 @@ head_nozzle_for_tool(const PrinterInputs& inputs, const std::vector<std::string>
 /// What to do to change a head's nozzle. The caller executes it.
 struct ChangePlan {
     enum class Kind {
-        KlipperCommand, ///< send @c gcode
-        VendorRpc,      ///< call @c method with @c params through the filament backend
-        ConfigEdit,     ///< edit @c section / @c key to @c value, then restart Klipper
-        StoredFlow,     ///< keep @c value (a volume type) for @c extruder_index in settings
-        Refused,        ///< do nothing; @c reason says why, untranslated (wrap in lv_tr)
+        KlipperCommand,    ///< send @c gcode
+        VendorRpc,         ///< call @c method with @c params through the filament backend
+        ConfigEdit,        ///< edit @c section / @c key to @c value, then restart Klipper
+        ConfigThenCommand, ///< edit @c section / @c key to @c value with no restart, then send @c
+                           ///< gcode
+        StoredFlow,        ///< keep @c value (a volume type) for @c extruder_index in settings
+        Refused,           ///< do nothing; @c reason says why, untranslated (wrap in lv_tr)
     };
     Kind kind = Kind::Refused;
-    std::string gcode;
+    std::string gcode; ///< KlipperCommand, ConfigThenCommand: the command to send
     std::string method;
     nlohmann::json params;
     std::string section;

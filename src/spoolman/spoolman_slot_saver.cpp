@@ -242,7 +242,7 @@ void SpoolmanSlotSaver::save(const SlotInfo& original, const SlotInfo& edited, L
     // previously linked spool completely alone.
     if (intent == LinkIntent::CreateAndRebind) {
         SlotInfo fresh = edited;
-        fresh.spoolman_id = 0;
+        set_spool_link(fresh, LinkedSpool{});
         fresh.spoolman_filament_id = 0;
         fresh.spoolman_orca_filament_id.clear();
         save_impl(original, fresh, std::move(on_complete));
@@ -305,12 +305,13 @@ void SpoolmanSlotSaver::save_impl(const SlotInfo& original, const SlotInfo& edit
                                 if (on_complete)
                                     on_complete(out);
                             },
-                            [on_complete](const MoonrakerError& err) {
+                            [filament_id, on_complete](const MoonrakerError& err) {
                                 spdlog::error(
                                     "[SpoolmanSlotSaver] create_spoolman_spool failed: {}",
                                     err.message);
                                 if (on_complete)
-                                    on_complete(SaveResult{.success = false});
+                                    on_complete(SaveResult{.success = false,
+                                                           .new_filament_id = filament_id});
                             });
                     },
                     [on_complete](const MoonrakerError& err) {

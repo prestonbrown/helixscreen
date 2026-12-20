@@ -14,10 +14,14 @@
 #include "lap_log.h"
 #include "moonraker_manager.h"
 #include "print_history_manager.h"
+#include "printer_capabilities_state.h"
 #include "printer_discovery.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "printer_temperature_state.h"
 #include "sound_manager.h"
+#include "spool_save_queue.h"
+#include "spool_tag_service.h"
 #include "utils/network_validation.h"
 #if !defined(HELIX_PLATFORM_ESP32)
 #include "system/moonraker_local_probe.h"
@@ -99,6 +103,9 @@ void forget_previous_printer() {
     ps.update_from_status(neutral);
     // Chamber air controls follow a provider the new printer may not have.
     ps.chamber_air().set_hardware(PrinterDiscovery{});
+    // A routine the previous printer was running is not the next one's.
+    ps.print_state().set_firmware_activity(nullptr, false);
+    ps.capabilities_state().set_motor_compensation(false, false);
 
     if (PrintHistoryManager* history = get_print_history_manager()) {
         history->forget_printer();
@@ -241,6 +248,12 @@ void forget_loopback_refusals() {
 }
 
 bool retarget_printer_connection() {
+    // A spool change still on its way belongs to the printer being left. The screen stays up
+    // through this, so each one is said here.
+    ui::SpoolSaveQueue::instance().abandon_all();
+    ui::SpoolSaveQueue::instance().show_abandoned();
+    // Before the disconnect: the tag source's lease goes back over this connection.
+    spool_tags::detach_printer();
     IMoonrakerClient* client = disconnect_for_retarget();
     if (!client) {
         return false;

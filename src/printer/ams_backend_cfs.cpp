@@ -6,6 +6,7 @@
 #include "ams_bypass_policy.h"
 #include "ams_device_sections.h"
 #include "ams_fault_event.h"
+#include "ams_state.h"
 #include "ams_tool_map_sync.h"
 #include "cfs_status_parse.h"
 #include "core/error_reporting.h"
@@ -260,6 +261,7 @@ void AmsBackendCfs::on_started() {
     {
         std::lock_guard<std::mutex> lock(mutex_);
         endless_spool_enable_reported_ = false;
+        drop_box_operation_locked();
         bus_reported_empty_ = false;
         tag_readings_.clear();
         // A Klipper restart keeps the last answer until the new one lands; a
@@ -1126,6 +1128,12 @@ void AmsBackendCfs::handle_box_frame(const nlohmann::json& box, bool print_holds
                                      std::map<int, int>& insert_probes) {
     spdlog::trace("[AMS CFS] Received box data with {} keys", box.size());
 
+    // The module sends `operation` whole whenever it changes, null between
+    // commands; a frame without the key leaves it as it was.
+    if (const auto* operation = helix::json_util::find_member(box, "operation")) {
+        apply_box_operation(*operation);
+    }
+
     // Log box.filament_useup transitions with box-local context. Decoded
     // from a live K2 runout->reload (2026-06-18): runout / path-empty signal —
     // 1 when no filament at the box gate (pre-load, runout), 0 when loaded
@@ -1193,6 +1201,10 @@ void AmsBackendCfs::handle_box_frame(const nlohmann::json& box, bool print_holds
         }
         fork_select_slot_ = false;
         fork_print_map_ = false;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            drop_box_operation_locked();
+        }
         spdlog::info("[AMS CFS] Stock box schema reported, flat state dropped");
     }
     const bool is_flat =
@@ -1988,7 +2000,7 @@ void AmsBackendCfs::apply_box_active_slot_locked(BoxFrame& f) {
     if (new_info.current_slot >= 0 || new_info.current_slot == -2) {
         system_info_.current_slot = new_info.current_slot;
         system_info_.current_tool = new_info.current_tool;
-    } else if ((has_unit_data || is_flat) && system_info_.action != AmsAction::LOADING) {
+    } else if ((has_unit_data || is_flat) && !keeps_optimistic_slot_locked()) {
         system_info_.current_slot = -1;
         system_info_.current_tool = -1;
     }
@@ -2155,7 +2167,10 @@ double AmsBackendCfs::printable_y_shrink_mm() const {
 
 AmsSystemInfo AmsBackendCfs::get_system_info() const {
     std::lock_guard<std::mutex> lock(mutex_);
-    return system_info_;
+    AmsSystemInfo info = system_info_;
+    info.action = published_action_locked();
+    info.operation_steps_revision = box_operation_revision_;
+    return info;
 }
 
 int AmsBackendCfs::slot_index_bound_locked() const {
@@ -2196,7 +2211,12 @@ PathSegment AmsBackendCfs::get_slot_filament_segment(int slot_index) const {
         }
         return PathSegment::HUB;
     case SlotStatus::LOADED:
-        return PathSegment::NOZZLE;
+        // The box says this bay feeds the toolhead; a toolhead switch that has
+        // read empty says the strand has not reached it (after the cut, before
+        // the retract ends, or while the box feeds it). A switch that has not
+        // reported leaves the box's word.
+        return filament_sensor_seen_ && !last_filament_detected_ ? PathSegment::OUTPUT
+                                                                 : PathSegment::NOZZLE;
     default:
         return PathSegment::NONE;
     }
@@ -2433,7 +2453,10 @@ void AmsBackendCfs::on_klipper_restarted() {
     {
         std::lock_guard<std::mutex> lock(mutex_);
         end_phase_tracking();
+        drop_box_operation_locked();
     }
+    // The cleared step list and phase reach the UI on this event.
+    emit_event(EVENT_STATE_CHANGED);
     // Discovery runs again on every Klipper start, and the address table may
     // have changed with the SAVE_CONFIG that restarted it.
     begin_unit_settle();
@@ -2469,6 +2492,18 @@ SlotInfo* AmsBackendCfs::bay_locked(int slot_index) {
     return nullptr;
 }
 
+bool AmsBackendCfs::only_unlinks_bay(int slot_index, const SlotInfo& edited) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const SlotInfo* bay = system_info_.get_slot_global(slot_index);
+    if (bay == nullptr || !spool_link_of(*bay).any() || spool_link_of(edited).any()) {
+        return false;
+    }
+    SlotInfo unlinked = *bay;
+    unlinked.clear_spoolman_link();
+    return !helix::ams::any_observed(
+        helix::ams::user_edit_observation(unlinked, edited, /*spool_owns_linked_fields=*/false));
+}
+
 AmsError AmsBackendCfs::apply_user_edit(int slot_index, const SlotInfo& info) {
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -2491,6 +2526,7 @@ AmsError AmsBackendCfs::apply_user_edit(int slot_index, const SlotInfo& info) {
     if (macro_variant_ == CfsMacroVariant::Fork) {
         written.material = helix::text_io::to_upper(info.material);
     }
+    const bool only_unlinks = only_unlinks_bay(slot_index, written);
 
     // The box holds the colour and material, so the edit goes to the box; the
     // lane shows it as pending until the box restates it. What the box holds
@@ -2508,9 +2544,14 @@ AmsError AmsBackendCfs::apply_user_edit(int slot_index, const SlotInfo& info) {
         }
         record();
     };
-    if (auto err = push_slot_identity_to_firmware(slot_index, written, on_written,
-                                                  withdraw_edit_if_rejected(slot_index));
-        !err.success()) {
+    // The link of a bay with no material is the record's alone: the Fork module takes a
+    // spool only beside a material, the K1 and K2 box none. A box write would empty the
+    // bay's profile, or state its color with no material.
+    if (only_unlinks && (written.material.empty() || macro_variant_ != CfsMacroVariant::Fork)) {
+        on_written();
+    } else if (auto err = push_slot_identity_to_firmware(slot_index, written, on_written,
+                                                         withdraw_edit_if_rejected(slot_index));
+               !err.success()) {
         return err;
     }
     if (written.material != info.material) {
@@ -2593,11 +2634,6 @@ std::string AmsBackendCfs::material_code_locked(const std::string& material,
 void AmsBackendCfs::expect_box_to_restate_locked(int slot_index, std::string uid) {
     unconfirmed_writes_[slot_index] = UnconfirmedWrite{
         std::move(uid), std::chrono::steady_clock::now() + helix::ams::kPendingWriteTimeout};
-}
-
-void AmsBackendCfs::notify_slot_daemon(const helix::cfs::DaemonMaterial& material) {
-    helix::cfs::post_daemon_frame(daemon_endpoint_, {material.box_id, material.slot_id},
-                                  helix::cfs::encode_modify_material(material));
 }
 
 AmsError AmsBackendCfs::push_slot_identity_to_firmware(
@@ -2698,20 +2734,25 @@ AmsError AmsBackendCfs::push_slot_identity_to_firmware(
         // untagged remain_len fallback.
         const auto base = rfid_tracker_.baseline(global_index);
         base_material = base ? base->substr(0, base->find('|')) : std::string{};
+        // Creality's daemon hears of a write that sets both a material and a
+        // color; one that empties either is not an edit it has a notice for.
+        if (material_data != "-1" && helix::ams::is_declarable_color(info.color_rgb)) {
+            helix::cfs::SlotWrite write;
+            write.global_index = global_index;
+            write.slot = system_info_.get_slot_global(global_index);
+            write.material = info.material;
+            write.brand = info.brand;
+            write.catalog_id = info.catalog_id;
+            write.written_code = material_data;
+            write.held_code = base_material;
+            write.color_rgb = info.color_rgb;
+            daemon_record = helix::cfs::daemon_material_for(write);
+        }
         if (material_data.empty() || material_data == "-1") {
             pushed_material_codes_.erase(global_index);
         } else if (is_material_code_sentinel(base_material) ||
                    pushed_material_codes_.count(global_index) != 0) {
             pushed_material_codes_[global_index] = material_data;
-        }
-
-        // On a color-only write base_material is still the code the box
-        // reported before it, which the write leaves in place. Every notice
-        // carries a material and a colour, so a write emptying either sends none.
-        if (material_data != "-1" && helix::ams::is_declarable_color(info.color_rgb)) {
-            daemon_record = helix::cfs::daemon_material_for(
-                global_index, system_info_.get_slot_global(global_index), info.material, info.brand,
-                info.catalog_id, material_data, base_material, info.color_rgb);
         }
     }
 
@@ -2739,17 +2780,17 @@ AmsError AmsBackendCfs::push_slot_identity_to_firmware(
                   global_index, material_data.empty() ? "(record only)" : material_data,
                   color_data);
 
-    // The daemon hears about the edit only once Klipper has acknowledged the
-    // write that is the source of truth; a rejected or failed write sends
-    // nothing.
+    // The daemon is told only once Klipper has acknowledged the write: a rejected
+    // or undispatched one changes nothing for it to report.
     if (daemon_record) {
-        on_written = [this, record = *daemon_record, on_written]() {
-            if (on_written) {
-                on_written();
+        on_written = [this, caller = std::move(on_written), record = *daemon_record]() {
+            if (caller) {
+                caller();
             }
             notify_slot_daemon(record);
         };
     }
+
     if (auto err = execute_gcode(gcode, on_written, on_rejected, /*silent=*/false);
         !err.success()) {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -2777,6 +2818,11 @@ AmsError AmsBackendCfs::push_slot_identity_to_firmware(
     // Fire-and-forget like the vendor's own call.
     execute_gcode("BOX_UPDATE_SAME_MATERIAL_LIST");
     return AmsErrorHelper::success();
+}
+
+void AmsBackendCfs::notify_slot_daemon(const helix::cfs::DaemonMaterial& material) {
+    helix::cfs::post_daemon_frame(daemon_endpoint_, {material.box_id, material.slot_id},
+                                  helix::cfs::encode_modify_material(material));
 }
 
 AmsError AmsBackendCfs::can_set_tool_mapping(int tool_number, int slot_index) const {
@@ -3803,12 +3849,16 @@ AmsError AmsBackendCfs::dispatch_action_script(std::string gcode) {
 //
 // Heat anchoring lives in the UI (AmsOperationSidebar) and overrides any
 // action we publish here while current_temp < target - 5°C.
+//
+// A box that publishes `operation` (the flat box module) names its own steps,
+// so none of this runs for it: see apply_box_operation().
 
 void AmsBackendCfs::begin_phase_tracking() {
     phase_tracker_ = PhaseTracker{};
     phase_fault_ = PhaseVerdict::Ok;
     phase_fault_spool_used_up_ = false;
     phase_tracker_.active = true;
+    system_info_.operation_stopped = false;
     // Latch the intent NOW. Every caller sets system_info_.action immediately
     // before calling us, and apply_synthesized_action_locked() will overwrite
     // that field with CUTTING/PURGING/... as the operation progresses, so this
@@ -3817,6 +3867,189 @@ void AmsBackendCfs::begin_phase_tracking() {
     phase_tracker_.started_with_filament = system_info_.filament_loaded;
     // Don't latch baseline_target until heating completes — the macro raises
     // target as its first act, and that rise is not a purge signal.
+}
+
+namespace {
+
+/// Label, projected action and live-temperature flag of a step the module names.
+struct BoxStepLook {
+    const char* label;
+    std::optional<AmsAction> action; ///< nullopt: the operation's direction
+    bool live_temp;
+};
+
+BoxStepLook box_step_look(cfs::BoxStepName name) {
+    using cfs::BoxStepName;
+    switch (name) {
+    case BoxStepName::Heat:
+        return {lv_tr("Heat nozzle"), AmsAction::HEATING, true};
+    case BoxStepName::Cut:
+        return {lv_tr("Cut filament"), AmsAction::CUTTING, false};
+    case BoxStepName::Unload:
+        return {lv_tr("Retract filament"), AmsAction::UNLOADING, false};
+    case BoxStepName::Pull:
+        return {lv_tr("Pull"), AmsAction::UNLOADING, false};
+    case BoxStepName::Insert:
+        return {lv_tr("Insert filament"), AmsAction::LOADING, false};
+    case BoxStepName::Load:
+        return {lv_tr("Feed filament"), AmsAction::LOADING, false};
+    case BoxStepName::Purge:
+        return {lv_tr("Purge"), AmsAction::PURGING, false};
+    // The wait for the print's own nozzle temperature after the purge.
+    case BoxStepName::Temperature:
+        return {lv_tr("Heat nozzle"), AmsAction::HEATING, true};
+    // The toolhead going back to the print: it only positions the machine.
+    case BoxStepName::Return:
+        return {lv_tr("Resume"), std::nullopt, false};
+    }
+    return {"", std::nullopt, false};
+}
+
+AmsAction box_direction(cfs::BoxOperationKind kind) {
+    return kind == cfs::BoxOperationKind::Unload ? AmsAction::UNLOADING : AmsAction::LOADING;
+}
+
+} // namespace
+
+std::optional<AmsAction> AmsBackendCfs::step_action_locked() const {
+    if (!box_operation_running_locked() || box_operation_->active_index < 0) {
+        return std::nullopt;
+    }
+    const auto& op = *box_operation_;
+    return box_step_look(op.steps[static_cast<size_t>(op.active_index)])
+        .action.value_or(box_direction(op.kind));
+}
+
+helix::OperationStepModel AmsBackendCfs::get_operation_step_model(StepOperationType /*op*/) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    helix::OperationStepModel model;
+    if (!box_operation_running_locked()) {
+        return model;
+    }
+    int index = 0;
+    for (const cfs::BoxStepName step : box_operation_->steps) {
+        const BoxStepLook look = box_step_look(step);
+        model.steps.push_back({look.label, index++, false, look.live_temp,
+                               look.action.value_or(box_direction(box_operation_->kind))});
+    }
+    return model;
+}
+
+lv_subject_t* AmsBackendCfs::get_operation_step_index_subject(StepOperationType /*op*/) {
+    return AmsState::instance().get_ams_operation_phase_subject();
+}
+
+std::optional<StepOperationType> AmsBackendCfs::running_step_operation() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (!box_operation_running_locked()) {
+        return std::nullopt;
+    }
+    switch (box_operation_->kind) {
+    case cfs::BoxOperationKind::Load:
+    case cfs::BoxOperationKind::Resume:
+        return StepOperationType::LOAD_FRESH;
+    case cfs::BoxOperationKind::Change:
+    case cfs::BoxOperationKind::Runout:
+        return StepOperationType::LOAD_SWAP;
+    case cfs::BoxOperationKind::Unload:
+        return StepOperationType::UNLOAD;
+    case cfs::BoxOperationKind::Unknown:
+        break;
+    }
+    return std::nullopt;
+}
+
+void AmsBackendCfs::apply_box_operation(const nlohmann::json& operation) {
+    box_operation_reported_.store(true, std::memory_order_relaxed);
+    const std::optional<cfs::BoxOperation> parsed = cfs::parse_box_operation(operation);
+
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (parsed) {
+        for (const std::string& name : parsed->unknown_steps) {
+            if (box_unknown_steps_logged_.insert(name).second) {
+                spdlog::warn("{} box.operation names a step this build does not know: '{}'; the "
+                             "step bar leaves it out",
+                             backend_log_tag(), name);
+            }
+        }
+    }
+
+    // The list on offer is the running command's; a stopped one offers none.
+    const auto shown = [](const std::optional<cfs::BoxOperation>& op) {
+        return op && op->running ? std::make_optional(std::make_pair(op->kind, op->steps))
+                                 : std::nullopt;
+    };
+    if (shown(box_operation_) != shown(parsed)) {
+        ++box_operation_revision_;
+    }
+    box_operation_ = parsed;
+    const bool running = box_operation_running_locked();
+    system_info_.operation_phase = running ? box_operation_->active_index : -1;
+    spdlog::debug("{} box.operation {} steps={} active={} revision={}", backend_log_tag(),
+                  parsed ? (running ? "running" : "stopped") : "none",
+                  parsed ? parsed->steps.size() : size_t{0}, parsed ? parsed->active_index : -1,
+                  box_operation_revision_);
+
+    // While the module runs a command the raw action is the command's direction,
+    // whoever started it: the synth's sub-phases are off, and the published action
+    // is the active step's (step_action_locked()). A command this app did not
+    // dispatch (a print's tool change, a macro, the box's own screen) would leave
+    // IDLE, which hides the bar and reads as an idle machine, so it borrows the
+    // direction and hands IDLE back when the command ends.
+    if (running) {
+        system_info_.operation_stopped = false;
+        if (system_info_.action != AmsAction::ERROR &&
+            (phase_tracker_.active || system_info_.action == AmsAction::IDLE ||
+             box_operation_borrowed_action_)) {
+            const AmsAction direction = box_direction(box_operation_->kind);
+            system_info_.action = direction;
+            if (!phase_tracker_.active) {
+                box_operation_borrowed_action_ = direction;
+            }
+        }
+    } else if (phase_tracker_.active) {
+        // With a print open the module only warns when the app's own command stops,
+        // so its script still succeeds; finish_action() settles the action.
+        if (parsed) {
+            system_info_.operation_stopped = true;
+        }
+        box_operation_borrowed_action_.reset();
+    } else if (box_operation_borrowed_action_) {
+        if (system_info_.action == *box_operation_borrowed_action_) {
+            system_info_.action = AmsAction::IDLE;
+            // A command that stopped on the user or failed ends without finishing:
+            // its IDLE is not a success to report.
+            system_info_.operation_stopped = parsed.has_value();
+        }
+        box_operation_borrowed_action_.reset();
+    }
+}
+
+bool AmsBackendCfs::keeps_optimistic_slot_locked() const {
+    // A box that reports its command says itself when nothing is loaded, so only
+    // a fresh load this app dispatched (the slot it names is not the box's yet)
+    // keeps the slot through a frame that reports none.
+    if (box_operation_running_locked()) {
+        return phase_tracker_.active && (box_operation_->kind == cfs::BoxOperationKind::Load ||
+                                         box_operation_->kind == cfs::BoxOperationKind::Resume);
+    }
+    return system_info_.action == AmsAction::LOADING;
+}
+
+void AmsBackendCfs::drop_box_operation_locked() {
+    box_operation_reported_.store(false, std::memory_order_relaxed);
+    if (box_operation_) {
+        ++box_operation_revision_;
+    }
+    box_operation_.reset();
+    system_info_.operation_phase = -1;
+    system_info_.operation_stopped = false;
+    if (box_operation_borrowed_action_) {
+        if (system_info_.action == *box_operation_borrowed_action_ && !phase_tracker_.active) {
+            system_info_.action = AmsAction::IDLE;
+        }
+        box_operation_borrowed_action_.reset();
+    }
 }
 
 void AmsBackendCfs::end_phase_tracking() {
@@ -3899,6 +4132,11 @@ void AmsBackendCfs::apply_synthesized_action_locked() {
     // this; stating it explicitly keeps a future reordering from silently
     // erasing the fault on the next status frame.
     if (system_info_.action == AmsAction::ERROR)
+        return;
+    // A box that reports its own steps is the one source of the phase: the
+    // published action follows the active step (step_action_locked()), and
+    // system_info_.action is the running command's direction.
+    if (box_operation_running_locked())
         return;
 
     AmsAction synth;
@@ -4489,6 +4727,8 @@ helix::printer::EndlessSpoolCapabilities AmsBackendCfs::get_endless_spool_capabi
     // instead of restating it.
     EndlessSpoolEnabled enabled =
         system_info_.endless_spool_enabled ? EndlessSpoolEnabled::On : EndlessSpoolEnabled::Off;
+    // A flat module's swap plan covers the loaded spool alone.
+    const bool loaded_only = flat_backup_edges_.has_value();
     // The fork's swap plan answers the same question for the loaded spool: an
     // empty chain means a runout now has nothing to swap to.
     const auto& edges = flat_backup_edges_;
@@ -4506,7 +4746,8 @@ helix::printer::EndlessSpoolCapabilities AmsBackendCfs::get_endless_spool_capabi
             .enabled = enabled,
             .editability = EndlessSpoolEditability::ReadOnly,
             .restriction = EndlessSpoolRestriction::FirmwareManaged,
-            .switchable = switchable};
+            .switchable = switchable,
+            .backup_loaded_only = loaded_only};
 }
 
 AmsError AmsBackendCfs::apply_endless_spool_enabled(bool enabled) {
@@ -4761,9 +5002,7 @@ AmsError AmsBackendCfs::do_execute_device_action(const std::string& action_id,
     return AmsErrorHelper::not_supported("Unknown action: " + action_id);
 }
 
-// ============================================================================
 // Cutter / purge-chute calibration and K2 belt tensioning
-// ============================================================================
 //
 // The K1 flows are the stock screen's verified choreography for a K1 Max
 // + CFS on fw 2.3.5.33 (prestonbrown/helixscreen#1282); the chute flow gates on
@@ -4931,12 +5170,12 @@ AmsError AmsBackendCfs::jog_chute_axis(char axis, float delta_mm) {
     return execute_gcode(script);
 }
 
-AmsError AmsBackendCfs::jog_chute_y(float delta_mm) {
-    return jog_chute_axis('Y', delta_mm);
-}
-
 AmsError AmsBackendCfs::jog_chute_x(float delta_mm) {
     return jog_chute_axis('X', delta_mm);
+}
+
+AmsError AmsBackendCfs::jog_chute_y(float delta_mm) {
+    return jog_chute_axis('Y', delta_mm);
 }
 
 AmsError AmsBackendCfs::save_chute_position(std::function<void()> on_saved,
@@ -5272,7 +5511,7 @@ bool AmsBackendCfs::clear_stale_override_on_removal_locked(SlotInfo& slot, int s
     // leaves brand/spool_name/ids all empty and would fall through to the
     // auto-mirror-residue verdict below. Nothing but a user pick can ever write
     // it — the mirror has no notion of a catalog product.
-    if (!o.brand.empty() || !o.spool_name.empty() || o.spoolman_id != 0 ||
+    if (!o.brand.empty() || !o.spool_name.empty() || has_tracked_spool(o) ||
         o.spoolman_vendor_id != 0 || !o.catalog_id.empty() || !o.product_name.empty()) {
         return false;
     }
@@ -5480,18 +5719,19 @@ void AmsBackendCfs::strip_spoolman_link_on_runout_locked(SlotInfo& slot, int slo
         return;
     }
     auto& o = it->second;
-    if (o.spoolman_id == 0 && o.spoolman_vendor_id == 0) {
+    if (!has_tracked_spool(o) && o.spoolman_vendor_id == 0) {
         // No remembered link on this lane; the episode stays armed in case a
         // link appears before the latch clears.
         return;
     }
 
-    const int old_id = o.spoolman_id;
-    // Drop ONLY the Spoolman handle. Brand, material, color, catalog pick,
+    const LinkedSpool old_link = spool_link_of(o);
+    note_local_link_dropped_locked(slot_index);
+    // Drop ONLY the spool's handle. Brand, material, color, catalog pick,
     // declarations and temperatures describe the lane's contents and survive -
     // the fresh spool the user loads keeps inheriting a correctly-labeled
     // lane while the exhausted spool's id stops being re-asserted onto it.
-    o.spoolman_id = 0;
+    set_spool_link(o, LinkedSpool{});
     o.spoolman_filament_id = 0;
     o.spoolman_vendor_id = 0;
     o.spoolman_orca_filament_id.clear();
@@ -5501,7 +5741,7 @@ void AmsBackendCfs::strip_spoolman_link_on_runout_locked(SlotInfo& slot, int slo
     // which is what the retraction below is for. The three handles die together:
     // a filament definition id whose spool id is gone names nothing, and the
     // paint would put it back on the very next poll.
-    slot.spoolman_id = 0;
+    set_spool_link(slot, LinkedSpool{});
     slot.spoolman_filament_id = 0;
     slot.spoolman_vendor_id = 0;
     slot.spoolman_orca_filament_id.clear();
@@ -5513,14 +5753,15 @@ void AmsBackendCfs::strip_spoolman_link_on_runout_locked(SlotInfo& slot, int slo
     // record the binding they chose, the server's the spool it named.
     helix::ams::retract_lane_declarations(lane_id(slot_index), [](helix::ams::Observation& kept) {
         kept.spoolman_id.reset();
+        kept.local_spool_id.reset();
         kept.spoolman_filament_id.reset();
         kept.spoolman_vendor_id.reset();
         kept.spoolman_orca_filament_id.reset();
     });
 
     spdlog::info("{} slot {} reads empty after a confirmed runout - dropping the remembered "
-                 "Spoolman link (spool {}), keeping identity",
-                 backend_log_tag(), slot_index, old_id);
+                 "spool link (Spoolman {}, registry {}), keeping identity",
+                 backend_log_tag(), slot_index, old_link.spoolman_id, old_link.local_spool_id);
 
     if (override_store_) {
         // POST the whole stripped record - clear_async would DELETE the

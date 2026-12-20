@@ -3,7 +3,7 @@
 Developer guide for the pluck-based belt-tension libraries: a belt plucked by hand is
 heard on Klipper's live accelerometer stream, and the belt's tone is read from its ringing.
 
-**Panel**: Belt Tension's Pluck mode. Its Start screen offers two cards, Sweep
+**Panel**: Belt Balance's Pluck mode. Its Start screen offers two cards, Sweep
 (`BELT_TENSION.md`) and Pluck; the pluck mode is `BeltPluckController`
 (`ui_belt_pluck.h`) drawing `ui_xml/components/belt_pluck_view.xml`, hosted by
 `BeltTensionPanel` as view state PLUCK. Both modes share `BeltStreamClient` and
@@ -60,7 +60,7 @@ a Show me buzz that is cancelled still runs on the printer:
 answers, and the E-stop (`stage_needs`) and the Start gate follow it, not the panel.
 Two pieces have users outside it:
 
-- `evaluate_belt_gate()` (`belt_gating.h`) is the Belt Tension panel's Start gate: one
+- `evaluate_belt_gate()` (`belt_gating.h`) is the Belt Balance panel's Start gate: one
   ordered predicate chain to one user-facing reason string.
 - `BeltStreamClient` (`belt_stream_client.h`) reads Klipper's UDS webhooks endpoint
   (`dump_adxl345`), `\x03`-framed JSON, on its own libhv event loop. Klipper serves a second
@@ -227,5 +227,5 @@ Measured on the reference machine, so these do not need re-testing first:
 
 ## Where it is tracked
 
-#2212 (milestone 1.2), and the plan above. `CHANGELOG_1_1_DRAFT.md` § Internal lists the
+#2212 (milestone 1.2), and the plan above. `CHANGELOG_1_2_DRAFT.md` § Internal lists the
 libraries with no user entry.

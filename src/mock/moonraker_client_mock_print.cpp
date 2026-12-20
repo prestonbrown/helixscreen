@@ -187,10 +187,9 @@ void register_print_handlers(std::unordered_map<std::string, MethodHandler>& reg
         return true;
     };
 
-    // printer.control.nozzle_properties - the U1 firmware's webhook for a
-    // head's fitted nozzle, proxied by Moonraker. It answers inside a
-    // successful reply, refusals included. Other printers have no such
-    // endpoint. VENDOR_OK: the mock simulates that firmware.
+    // printer.control.nozzle_properties - the U1 firmware's per-head nozzle webhook,
+    // proxied by Moonraker. A refusal rides inside a successful reply. VENDOR_OK:
+    // the mock simulates that firmware; any other printer has no such method.
     registry["printer.control.nozzle_properties"] =
         [](MoonrakerClientMock* self, const json& params,
            helix::SharedCallback<void(const json&)> success_cb,
@@ -202,9 +201,8 @@ void register_print_handlers(std::unordered_map<std::string, MethodHandler>& reg
             }
             return true;
         }
-        const json reply = self->impl().set_nozzle_properties(params);
         if (success_cb) {
-            success_cb(json{{"result", reply}});
+            success_cb(json{{"result", self->impl().set_nozzle_properties(params)}});
         }
         return true;
     };

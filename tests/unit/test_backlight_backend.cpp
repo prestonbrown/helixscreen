@@ -356,6 +356,28 @@ TEST_CASE("Sysfs backend restores bl_power on when brightness > 0", "[api][backl
     REQUIRE(fake.read_file("bl_power") == "0");
 }
 
+TEST_CASE("Sysfs backend writes bl_power only when its state changes", "[api][backlight][sysfs]") {
+    FakeSysfsBacklight fake;
+    auto backend = BacklightBackend::create_sysfs(fake.base_dir.string());
+    REQUIRE(backend->is_available());
+
+    REQUIRE(backend->set_brightness(60));
+    // A marker the backend would overwrite with "0" if it wrote bl_power again.
+    fake.write_file("bl_power", "7");
+    REQUIRE(backend->set_brightness(40));
+    REQUIRE(backend->set_brightness(20));
+    CHECK(fake.read_file("bl_power") == "7");
+
+    REQUIRE(backend->set_brightness(0));
+    CHECK(fake.read_file("bl_power") == "1");
+    fake.write_file("bl_power", "7");
+    REQUIRE(backend->set_brightness(0));
+    CHECK(fake.read_file("bl_power") == "7");
+
+    REQUIRE(backend->set_brightness(50));
+    CHECK(fake.read_file("bl_power") == "0");
+}
+
 TEST_CASE("Sysfs backend works without bl_power file", "[api][backlight][sysfs]") {
     FakeSysfsBacklight fake;
     // Remove bl_power to simulate a driver that doesn't expose it

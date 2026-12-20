@@ -46,6 +46,7 @@ from compile_command import (  # noqa: E402
     PrereqsRefused,
     make_commands,
     make_program,
+    nested_make_env,
     run_prereqs,
 )
 from diff_base import resolve_base  # noqa: E402
@@ -87,7 +88,7 @@ def packaged_units(root: str, obj_dir: str) -> set[str]:
     proc = subprocess.run(
         [make, "-s", "--no-print-directory", "-C", root, "print-var-APP_SRCS",
          *packaged_vars(obj_dir)],
-        capture_output=True, text=True, timeout=600,
+        capture_output=True, text=True, timeout=600, env=nested_make_env(),
     )
     if proc.returncode != 0:
         return set()

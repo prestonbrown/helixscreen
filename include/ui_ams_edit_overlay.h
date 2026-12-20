@@ -15,24 +15,22 @@
 #include "filament_catalog.h"
 #include "helix/xml/indexed_subject_pool.h"
 #include "label_outcome_hold.h"
-#include "lane_source_store.h"
 #include "lane_spool_history.h"
 #include "overlay_base.h"
 #include "spool_assign.h"
+#include "spool_change.h"
+#include "spool_source.h"
 #include "spoolman_slot_saver.h"
 #include "spoolman_types.h"
 #include "subject_managed_panel.h"
 
 #include <algorithm>
 #include <functional>
-#include <map>
 #include <memory>
 #include <optional>
 #include <set>
 #include <string>
 #include <vector>
-
-#include "hv/json.hpp" // JSON_HPP_OK: chained_spool_patch held by value
 
 namespace helix {
 class AmsBackend;
@@ -59,16 +57,17 @@ namespace helix::ui {
  * catalog product (with its favorite star), or one Material list of precise
  * types under Generic or "Other…" (each list ends in a browse-the-catalog
  * entry; Brand leads with the favorites). Then the color dots, the swatches
- * and the color page, and for a new spool the spool tiles. Its edits, and the Details
- * screen's, are held until the summary's Save. Lane Settings shows Feeds
+ * and the color page, and for a new spool the spool tiles. Each confirmed change saves at
+ * once through SpoolSaveQueue and the editor stays open; a confirm made while a
+ * save runs waits behind it. Lane Settings shows Feeds
  * Tool and Runout Backup, each only where the backend supports it.
- * Selection state lives in SpoolEditSelection; Save stages it into the
+ * Selection state lives in SpoolEditSelection; a save stages it into the
  * working SlotInfo. Tag-sourced fields show a badge and reset through
  * helix::ams::reset_to_tag.
  *
  * Lifecycle: on_deactivate() fires both when the overlay is POPPED and when it
  * is merely COVERED (e.g. QR scanner pushed on top). Completion therefore
- * fires only from Save / back-on-editor (guarded by completion_fired_), with
+ * fires only from back-on-editor or an assignment (guarded by completion_fired_), with
  * a NavigationManager close callback as the backdrop-tap safety net.
  *
  * ## Usage:
@@ -93,16 +92,21 @@ class AmsEditOverlay : public OverlayBase {
 
     using CompletionCallback = std::function<void(const EditResult& result)>;
 
+    /// The consumer every lane editor opened on a lane uses: writes the result to the lane
+    /// it names, which is not the lane the editor opened on once the strip moved it.
+    static void commit_result_to_lane(const EditResult& result);
+
     /// The slot index of a spool no lane holds, such as a dryer place (show_for_target()).
     static constexpr int kSpoolTargetSlot = -3;
 
     /// A spool the editor edits that no lane holds: the name the editor gives it, what it
     /// holds now, where a save goes, and what Undo puts back. The editor offers no Clear
-    /// for it, and choosing a spool another lane holds leaves that lane as it is.
+    /// for it, and choosing a spool another lane holds leaves that lane as it is. A target with
+    /// no commit holds nothing: a spool made in the editor goes to its source alone.
     struct SpoolTarget {
         std::string label;
         std::function<SlotInfo()> read;
-        std::function<void(const SlotInfo&)> commit;
+        std::function<bool(const SlotInfo&)> commit; ///< false: the place is gone
         /// Puts the target back as it was before the last commit, which may have held
         /// something a SlotInfo cannot say (a link to a lane).
         std::function<void()> undo;
@@ -117,6 +121,11 @@ class AmsEditOverlay : public OverlayBase {
     static constexpr int kPageFilament = 3;
     static constexpr int kPageLane = 4;
     static constexpr int kPageDetails = 5;
+    /// The Filament panel went away (Confirm, Back, hot reload): a pick not confirmed is dropped.
+    void handle_brand_panel_closed();
+    [[nodiscard]] bool brand_panel_open() const {
+        return brand_panel_open_;
+    }
     // The color page's dropdown, the ams_edit_color_mode subject: one color,
     // or several that blend along the filament or run side by side.
     static constexpr int kColorModeSingle = 0;
@@ -153,7 +162,7 @@ class AmsEditOverlay : public OverlayBase {
     AmsEditOverlay(const AmsEditOverlay&) = delete;
     AmsEditOverlay& operator=(const AmsEditOverlay&) = delete;
 
-    // === OverlayBase interface ===
+    // OverlayBase interface
     void init_subjects() override;
     lv_obj_t* create(lv_obj_t* parent) override;
     const char* xml_component() const override {
@@ -169,9 +178,13 @@ class AmsEditOverlay : public OverlayBase {
         return true;
     }
     void on_activate() override;
+    /// A long-dwell screen: full width, never a layer over the page behind.
+    [[nodiscard]] bool is_destination() const override {
+        return true;
+    }
     void on_deactivating(DeactivateReason reason) override;
     void on_ui_destroyed() override;
-    /// A close that bypassed Save and Back completes the session as "not saved".
+    /// A close that bypassed Back completes the session as "not saved".
     void on_dismissed() override;
     /// The dropdown options, the colour selection ring and the logistics field
     /// text are populated on view entry, not by the XML — re-apply them for
@@ -193,15 +206,16 @@ class AmsEditOverlay : public OverlayBase {
                        bool open_on_picker = false);
 
     /// Open the editor on @p target (see SpoolTarget); a save commits through it.
+    /// @p open_on_add_form opens the Not Listed? Add New Spool form instead of the spool page.
     bool show_for_target(lv_obj_t* parent, SpoolTarget target, IMoonrakerAPI* api,
-                         bool open_on_picker = false);
+                         bool open_on_picker = false, bool open_on_add_form = false);
 
     /// The open target's name, or empty when the editor edits a lane.
     [[nodiscard]] const std::string& target_label() const {
         return target_.label;
     }
 
-    // === Pure selection decisions (exposed for tests) ===
+    // Pure selection decisions (exposed for tests)
 
     /// Split a slot's material/brand/product into the selection. Unknown
     /// values pass through verbatim (they show as their own selected option).
@@ -249,7 +263,7 @@ class AmsEditOverlay : public OverlayBase {
     static std::string temps_line(int nozzle_min, int nozzle_max, int bed_temp);
 
   private:
-    // === State ===
+    // State
     int slot_index_ = -1;
     /// The spool show_for_target() opened; empty while the editor edits a lane.
     SpoolTarget target_;
@@ -283,11 +297,6 @@ class AmsEditOverlay : public OverlayBase {
     int size_chip_ = 0;
     float size_remaining_g_ = spool_assign::kDefaultSpoolGrams;
     float size_total_g_ = spool_assign::kDefaultSpoolGrams;
-    /// The Spoolman spool this session's save created, for the closing toast.
-    int created_spool_id_ = 0;
-    /// This session's save rewrote a linked Spoolman record, so the closing
-    /// toast offers no Undo (the lane alone cannot be put back).
-    bool edited_spoolman_record_ = false;
     /// Assign Spool's list load is in flight; a cover that drops it re-arms it.
     bool picker_pending_ = false;
     /// The lane history behind cached_spools_ (without Spoolman), index for index.
@@ -298,7 +307,7 @@ class AmsEditOverlay : public OverlayBase {
         spool_assign::SpoolQuery query;
         std::string filter;
         size_t spool_count = 0;
-        std::set<int> in_use; ///< spools other lanes link: their rows offer no Use
+        std::set<int> in_use; ///< spool_assign::spool_key()s other lanes link: no Use on their rows
         bool operator==(const ListedQuery& o) const;
     };
     /// The spools other lanes link, which this lane cannot take.
@@ -307,17 +316,8 @@ class AmsEditOverlay : public OverlayBase {
     IMoonrakerAPI* api_ = nullptr;
     CompletionCallback completion_callback_;
     bool completion_fired_ = false; ///< Guards single-fire completion
-    // A Spoolman save is in flight. The editor stays open while it runs, so a
-    // second tap on Save is reachable and would start a second save. Back,
-    // the weight keypad and the scanner stay shut too: the save's completion
-    // closes the editor, and must not pop something pushed on top of it.
-    bool save_in_flight_ = false;
-    /// Bumped by every show_for_slot(). Save completions run on
-    /// object_lifetime_ (they are owed to Spoolman and the slot, not to the
-    /// screen) and finish from a SaveCapture: a save commits the slot it
-    /// captured through the callback it began with, editor open or not. Only
-    /// the editor-side follow-ups (closing it, keeping it open on a failure,
-    /// the identity prompt) check the session is still the one showing.
+    /// Bumped whenever the editor starts on a lane: a save that settles later shows its
+    /// outcome here only while the session that confirmed it is still showing.
     uint32_t session_ = 0;
     /// True once the editor view has been populated this session. A picker-entry
     /// session reaches the editor first through enter_editor(); later returns
@@ -355,12 +355,7 @@ class AmsEditOverlay : public OverlayBase {
     void load_swapped_spool();
     /// A scanned spool's record staged onto the lane, for review on Edit Spool.
     void apply_scanned_spool(const SpoolInfo& spool);
-    /// The logistics PATCH rides an Update-in-Spoolman save when the identity
-    /// prompt owns this save: set by handle_save, consumed by
-    /// do_spoolman_save's success path.
-    bool logistics_pending_ = false;
-
-    // === Color row and color page ===
+    // Color row and color page
     /// The color the editor shows: the pending pick, else the slot's.
     uint32_t pending_color() const;
     /// Push the color page (ColorPickerPage) editing the draft color live.
@@ -390,7 +385,7 @@ class AmsEditOverlay : public OverlayBase {
     /// Recent chips the row has room for beside what the draft shows.
     size_t recent_room() const;
 
-    // === Multi-color draft ===
+    // Multi-color draft
     // The draft's colors: the pending pick alone, or two or more. A
     // multi-color edit lives in draft_multi_/draft_mode_ while multi_set_, and
     // reaches working_info_ only on Save, like a single pick.
@@ -442,7 +437,7 @@ class AmsEditOverlay : public OverlayBase {
     std::string draft_mode_;
     int selected_seg_ = 0;
 
-    // === Identity dropdowns ===
+    // Identity dropdowns
     /// One option's label and the value picking it stages.
     struct Option {
         std::string label;
@@ -464,7 +459,7 @@ class AmsEditOverlay : public OverlayBase {
     [[nodiscard]] static std::optional<std::vector<std::string>> firmware_materials();
     void handle_option_selected(int row, int index);
 
-    // === Lane settings: Assigned Tool and Endless Spool backup ===
+    // Lane settings: Assigned Tool and Endless Spool backup
     /// The lane's standing settings. Not part of the slot's identity: they are
     /// written to the backend through helix::ui::lane_settings, on Save.
     struct LaneSettings {
@@ -494,7 +489,7 @@ class AmsEditOverlay : public OverlayBase {
     /// lane holds, and the save line says so and that the spool was not saved.
     [[nodiscard]] bool commit_lane_settings_for_save();
 
-    // === Subjects for XML binding ===
+    // Subjects for XML binding
     SubjectManager subjects_;
     helix::Subject title_subject_{};     ///< "Assign Spool" / "Edit Spool"
     helix::Subject mode_subject_{};      ///< kMode* ("ams_edit_mode")
@@ -502,7 +497,6 @@ class AmsEditOverlay : public OverlayBase {
     /// The spools list: 0=loading, 1=fetch error (retry), 2=content, 3=nothing
     /// matches, 4=no spools at all ("edit_picker_state").
     helix::Subject picker_state_subject_{};
-    helix::Subject save_disabled_subject_{};  ///< 1=Save disabled ("ams_edit_save_disabled")
     helix::Subject is_managed_subject_{};     ///< 1=linked Spoolman spool ("ams_edit_is_managed")
     helix::Subject scan_enabled_subject_{};   ///< 1=QR button may show ("ams_edit_scan_enabled")
     helix::Subject product_hidden_subject_{}; ///< 1 while Generic selected
@@ -538,7 +532,7 @@ class AmsEditOverlay : public OverlayBase {
     int shown_nozzle_max_ = 0;
     int shown_bed_temp_ = 0;
     helix::Subject temp_text_subject_{};
-    helix::Subject weight_text_subject_{};
+    helix::Subject remaining_text_subject_{}; ///< "600 g" ("ams_edit_remaining_text")
     helix::Subject reset_tag_visible_subject_{};
     helix::Subject clear_visible_subject_{}; ///< 1 = the slot holds a spool to clear
     helix::Subject spoolman_id_subject_{};   ///< "#19" for the header badge
@@ -555,8 +549,7 @@ class AmsEditOverlay : public OverlayBase {
     helix::Subject page_subject_{};          ///< kPage* ("ams_edit_page")
     helix::Subject product_line_subject_{};  ///< "Polymaker PolyTerra" ("ams_edit_product_line")
     helix::Subject material_line_subject_{}; ///< "PLA · Charcoal Black" ("ams_edit_material_line")
-    helix::Subject lane_line_subject_{};  ///< "Tool T0 · Runout → Lane 3" ("ams_edit_lane_line")
-    helix::Subject weight_pct_subject_{}; ///< the drag bar, 0..100 of the spool's size
+    helix::Subject lane_line_subject_{}; ///< "Tool T0 · Runout → Lane 3" ("ams_edit_lane_line")
     helix::Subject empty_title_subject_{};       ///< "Lane 3 is empty" ("ams_edit_empty_title")
     helix::Subject has_last_subject_{};          ///< 1 = the empty lane records what it last held
     helix::Subject last_product_subject_{};      ///< what it last held, product line
@@ -568,10 +561,11 @@ class AmsEditOverlay : public OverlayBase {
     helix::Subject clear_blocked_subject_{};     ///< 1 = the print draws from this lane
     helix::Subject clear_hint_subject_{};        ///< why Clear is greyed
     char clear_hint_buf_[160] = {0};
-    /// The session a Clear confirmation was opened for, while one is open.
-    std::optional<uint32_t> clear_session_;
-    /// The lane holds a Spoolman spool and Spoolman is there to archive it in.
-    [[nodiscard]] bool can_archive_lane_spool() const;
+    /// The clear the open confirmation asks about, as the lane read when it opened.
+    std::optional<SpoolChange> pending_clear_;
+    /// Where the spool the lane holds can be archived: 1 in Spoolman (the lane holds a
+    /// Spoolman spool and Spoolman is there), 2 in the registry, 0 nowhere.
+    [[nodiscard]] int lane_spool_archive_home() const;
     helix::Subject clear_title_subject_{}; ///< "Clear Lane 3?" ("ams_edit_clear_title")
     char product_line_buf_[128] = {0};
     char material_line_buf_[128] = {0};
@@ -593,7 +587,6 @@ class AmsEditOverlay : public OverlayBase {
     void handle_lane_row();
     void update_empty_page();
     void update_tag_reset();
-    void handle_weight_slider(int pct);
     /// What the summary shows as left on the spool, and of what size.
     struct ShownWeight {
         float remaining_g = 0;
@@ -620,6 +613,13 @@ class AmsEditOverlay : public OverlayBase {
     /// Move between the summary and the empty page when the lane fills or
     /// runs out under them (spool_assign::page_after_lane_change()).
     void follow_lane();
+    /// Take what the lane holds now onto a form nobody is editing: a new weight alone changes
+    /// only the weights.
+    void show_lane_if_clean();
+    /// The form, whole, on @p lane.
+    void show_lane(const SlotInfo& lane);
+    /// Redraw the form from working_info_, refetching the details when its spool is another one.
+    void reload_form();
     /// Unsaved edits, a save in flight, or the color page open over the form.
     [[nodiscard]] bool editing_lane() const;
     /// The lane screen the editor last followed the lane to.
@@ -628,7 +628,6 @@ class AmsEditOverlay : public OverlayBase {
     [[nodiscard]] bool spoolman_set_up() const;
     /// File the staged spool going in: in Spoolman and the lane, or the lane alone.
     void save_new_spool(bool add_to_spoolman);
-    void archive_spool(int spool_id);
     /// Show a lane-setting pick as staged; Save writes it.
     void stage_lane_settings();
     void handle_add_new_spool();
@@ -637,7 +636,6 @@ class AmsEditOverlay : public OverlayBase {
     /// kSaveFailed with save_error_subject_ saying why.
     helix::Subject save_state_subject_{};
     helix::Subject save_error_subject_{}; ///< "ams_edit_save_error"
-    helix::Subject save_op_subject_{};    ///< "ams_edit_save_op": Save's op-state, 1 while waiting
     /// The line a waiting save shows ("ams_edit_save_wait_text"): what the
     /// filament system is doing ahead of it, else "Saving...".
     helix::Subject save_wait_text_subject_{};
@@ -667,23 +665,22 @@ class AmsEditOverlay : public OverlayBase {
         float size_remaining_g = 0;
         float size_total_g = 0;
     };
-    std::optional<FormSnapshot> note_action_form_;
     /// The summary as it stood when New Spool opened the list.
     std::optional<FormSnapshot> held_form_;
     [[nodiscard]] FormSnapshot capture_form() const;
     void restore_form(const FormSnapshot& form);
-    char save_error_buf_[192] = {0};
+    char save_error_buf_[384] = {0};
     char temp_buf_[96] = {0};
-    char weight_buf_[48] = {0};
+    char remaining_buf_[24] = {0};
     char spoolman_id_buf_[16] = {0};
     char tool_refusal_buf_[160] = {0};
 
-    // === The spools list (Assign Spool's right column) ===
-    /// The user's spools, recency first: Spoolman's, or without it the lane
-    /// history's (spools with no id).
+    // The spools list (Assign Spool's right column)
+    /// The user's spools, recency first: the printer's tracker's (Spoolman or the
+    /// local registry), or without one the lane history's (spools with no id).
     std::vector<SpoolInfo> cached_spools_;
-    /// What cached_spools_ were read from: false = the lane history.
-    bool spools_from_spoolman_ = false;
+    /// What cached_spools_ were read from: true = a spool tracker, false = the lane history.
+    bool spools_from_tracker_ = false;
     /// The rows the list shows, into cached_spools_; a row's user_data is
     /// its position here.
     std::vector<spool_assign::RankedSpool> listed_;
@@ -695,23 +692,100 @@ class AmsEditOverlay : public OverlayBase {
     /// The "Browse catalog..." sheet (created lazily, reused).
     std::unique_ptr<FilamentCatalogPickerModal> catalog_sheet_;
 
-    // === Internal Methods ===
+    // Internal Methods
     void deinit_subjects();
     void update_ui();
     void update_summary();
     /// Title, subtitle and the Edit panel's lines for the current mode.
     void update_header_and_panel();
-    /// The lane other than this one linked to @p spool_id, or -1.
-    [[nodiscard]] int lane_holding_spool(int spool_id) const;
+    /// The lane strip: a chip per lane of the backend, the edited one lit.
+    void refresh_lane_strip();
+    /// A chip tapped: the editor moves to that lane. A save running for the lane left
+    /// behind finishes in SpoolSaveQueue.
+    void switch_lane(int index);
+    /// The Filament panel: brands on the left (those on the printer first), the
+    /// chosen brand's products on the right, "Other" last.
+    void open_brand_panel();
+    void handle_brand_chip(int index);
+    void handle_product_chip(int index);
+    /// Confirm writes the pick to the printer at once.
+    void confirm_brand_panel();
+    void drop_brand_panel_pick();
+    void scroll_brand_panel_to_pick();
+    /// The color draft as it was when the color page opened: Back puts it back.
+    struct ColorDraftSnapshot {
+        uint32_t details_color = 0;
+        bool details_color_set = false;
+        bool multi_set = false;
+        std::string multi;
+        std::string mode;
+        int selected_seg = 0;
+        bool translucent_set = false;
+        bool draft_translucent = false;
+        int translucent = 0;
+        int color_mode = 0;
+    };
+    std::optional<ColorDraftSnapshot> color_snapshot_;
+    bool color_page_confirmed_ = false;
+    void restore_color_draft();
+    /// Drop every staged edit and show the lane as it was read.
+    void restore_original_values();
+    bool brand_panel_open_ = false;
+    bool brand_panel_confirmed_ = false;
+    helix::Subject pick_no_detail_subject_{}; ///< always empty: a pick row with no detail
+    char pick_no_detail_buf_[4] = {0};
+    std::vector<std::string> panel_brands_;
+    std::vector<const printer::EffectiveFilament*> panel_products_;
+    /// What the lane showed before a Confirm the printer refused: Back puts it back.
+    struct PanelUndo {
+        SlotInfo working;
+        SpoolEditSelection sel;
+        bool selection_moved = false;
+    };
+    std::optional<PanelUndo> panel_undo_;
+    /// Set while a confirmed change to a lane with no material waits for one: the page to
+    /// return to once it is picked.
+    std::optional<int> material_wait_page_;
+    /// 1 while it waits; the Filament page says so ("ams_edit_material_wait").
+    helix::Subject material_wait_subject_{};
+    /// Ends the wait. @return the page it came from, or nullopt when nothing waited.
+    std::optional<int> end_material_wait();
+    /// The lane's filament has no material and none has been picked.
+    [[nodiscard]] bool lacks_material() const;
+    /// Say that a material is needed and open the list of them; what was confirmed stays on
+    /// the form, unsaved.
+    void ask_for_material();
+    void open_material_list();
+    /// The list was left without a pick: the form goes back to the lane, and says so.
+    void drop_for_no_material();
+    /// A brand, product or material was picked: show it, and save what waited for it.
+    void selection_changed();
+    /// Set the dropdowns to what the working copy says.
+    void rest_selection();
+    int panel_brand_ = -1;   ///< index into panel_brands_
+    int panel_product_ = -1; ///< index into panel_products_; panel_products_.size() = "Other"
+    helix::Subject brand_count_subject_{};
+    helix::Subject brand_selected_subject_{};
+    helix::Subject product_count_subject_{};
+    helix::Subject product_selected_subject_{};
+    helix::Subject panel_ready_subject_{}; ///< 1 = a product is picked, Confirm is enabled
+    static constexpr size_t kMaxLaneChips = 64;
+    helix::Subject lane_count_subject_{};    ///< chips in the strip ("ams_edit_lane_count")
+    helix::Subject lane_selected_subject_{}; ///< the lit chip ("ams_edit_lane_selected")
+#if !defined(HELIX_PLATFORM_ESP32)
+    /// The registry's source while it is the printer's spool tracker, else nullptr.
+    [[nodiscard]] static std::shared_ptr<helix::ISpoolSource> registry_picker_source();
+    /// List @p source's spools in the picker.
+    void populate_picker_from(const std::shared_ptr<helix::ISpoolSource>& source);
+#endif
     /// A running job draws from @p lane, so it keeps its spool.
     [[nodiscard]] bool lane_feeds_print(int lane) const;
-    void update_sync_button_state();
     void update_temp_display();
     bool is_dirty() const;
     bool selection_dirty() const;
     lv_obj_t* find_widget(const char* name) const;
 
-    // === View switching ===
+    // View switching
     void set_view(int view);
     void set_mode(int mode);
     /// Edit Spool's header Different Spool: the same lane, on Assign Spool.
@@ -748,17 +822,12 @@ class AmsEditOverlay : public OverlayBase {
     void apply_catalog_pick(const helix::printer::EffectiveFilament& ef);
     std::vector<spool_assign::SpoolTile> spool_tiles_;
     void apply_size_chip(int chip, float remaining_g, float total_g);
-    void handle_remaining_step(float delta_g);
     /// Assign without Spoolman, or without adding the spool to it.
     void handle_assign_local();
     /// Stage the size chips' grams onto the lane (Assign Spool only).
     void stage_size_into_working();
     /// Stage everything Assign Spool's form says onto the lane.
     void stage_assign_form();
-    /// The toast an assign or edit closes with: "Lane 2: Polymaker PLA" and
-    /// Undo, with the Spoolman id when the save created one.
-    void show_assigned_toast(const SlotInfo& before, const SlotInfo& after, bool created,
-                             bool undoable);
     /// Write the lane's staged settings before an Assign Spool action; false
     /// (editor kept open, the refused field rolled back) when the backend
     /// refused one.
@@ -783,76 +852,90 @@ class AmsEditOverlay : public OverlayBase {
     /// Set each "from tag" badge from the tag's provenance over shown_slot().
     void update_tag_badges();
 
-    // === Completion / close orchestration ===
+    // Completion / close orchestration
     void fire_completion(bool saved); ///< Idempotent; does NOT pop the overlay
     void close_editor(bool saved);    ///< fire_completion + NavigationManager go_back
-    void commit_and_close();
 
-    /// Everything a save needs to finish after the editor is gone.
-    struct SaveCapture {
+    /// The lane as the backend read it when this session began or last settled: what a later
+    /// change is measured against.
+    SlotInfo lane_baseline_;
+
+    // Confirming a change (SpoolSaveQueue carries it out)
+    /// What the editor does with a change's outcome.
+    struct AfterSave {
         uint32_t session = 0;
-        int slot_index = -1;
-        SlotInfo original;        ///< the diff base
-        SlotInfo saving;          ///< the slot this save commits
-        SlotInfo spoolman_target; ///< what Spoolman is asked to hold
-        CompletionCallback owed;
-        nlohmann::json chained_spool_patch; ///< More fields riding the Update arm
-        int chained_spool_id = 0;
-        bool more_saved = false;  ///< a More PATCH ran ahead of this commit and landed
-        bool stay_open = false;   ///< commit the slot but keep the editor (unsaved More edits)
-        bool keep_editor = false; ///< once the lane holds the save, show it here rather than close
-        std::vector<uint32_t> picked_colors; ///< the colors this save commits, if any were picked
+        bool closes = false;            ///< an assignment: the editor closes once the lane holds it
+        bool revert_on_failure = false; ///< a failure shows the lane again, not the user's values
+        bool failure_as_toast = false;  ///< the form was never the user's to fix
+        std::optional<SpoolInfo> details_before; ///< the record's fields before this change's own
+
+        static AfterSave closing(bool closes) {
+            AfterSave after;
+            after.closes = closes;
+            return after;
+        }
+        static AfterSave reverting() {
+            AfterSave after;
+            after.revert_on_failure = true;
+            return after;
+        }
     };
-    SaveCapture capture_save() const;
-    /// Saves still running per slot, editor open or not. show_for_slot()
-    /// refuses a slot with one pending: its editor would show, and could save,
-    /// the slot as it was before that save commits.
-    std::map<int, int> pending_saves_;
-    bool save_pending_for(int slot_index) const;
-    void begin_slot_save(int slot_index);
-    void end_slot_save(int slot_index);
-    /// The editor that began @p cap is still showing it.
-    bool save_is_live(const SaveCapture& cap) const;
-    /// A committed save's picked colors join the filament recents, first leading.
-    static void remember_saved_colors(const SaveCapture& cap);
-    /// Close that editor with @p committed, or hand it to @p cap's callback.
-    void deliver_commit(const SaveCapture& cap, const SlotInfo& committed);
-    /// Hand @p committed to the live editor's callback, then wait for the lane
-    /// to hold it: the editor closes on the echo and stays open with an inline
-    /// error, keeping the user's values, when the commit is refused or its
-    /// write fails or times out.
-    void commit_then_await(const SaveCapture& cap, const SlotInfo& committed);
-    void finish_awaited_save(const SaveCapture& cap, helix::ams::PendingOutcome outcome,
-                             const std::string& reason);
+    /// Spoolman spool @p spoolman_id as the spool list read it, or null.
+    [[nodiscard]] const SpoolInfo* listed_spool(int spoolman_id) const;
+    /// The form as one change doing @p op to the lane.
+    [[nodiscard]] SpoolChange change_from_form(SpoolOp op) const;
+    /// Ask about a different filament when the change needs it, then send() it.
+    void confirm(SpoolChange change, AfterSave after);
+    void send(SpoolChange change, AfterSave after);
+    /// The session that confirmed the change is still on screen.
+    [[nodiscard]] bool is_showing(const AfterSave& after) const;
+    /// Show how a change ended. False when nothing here tells the user.
+    bool show_outcome(const AfterSave& after, const SpoolSaveReport& report);
+    /// A change for the lane shown is running or waiting.
+    [[nodiscard]] bool save_running() const;
+    /// The record's own fields (price, location, lot, notes) hold an edit.
+    [[nodiscard]] bool details_changed() const;
+    /// Read the details fields; false, saying why, when they cannot be saved as they are.
+    bool details_can_save();
+    /// A spool an earlier try added to its tracker without getting it into the lane.
+    LinkedSpool added_spool_;
+    /// Link the form to added_spool_, so a retry does not add a second one.
+    bool link_added_spool();
+    void add_spool(SpoolOp create);
     void set_save_state(int state, const std::string& error = {});
     void update_save_wait_text();
-    /// The commit decision (offline lock, relink, Spoolman save, local) over a
-    /// capture; commit_and_close() runs it over the current state.
-    void commit_capture(const SaveCapture& cap);
-    void run_spoolman_save(const SaveCapture& cap, helix::SpoolmanSlotSaver::LinkIntent intent);
+#if !defined(HELIX_PLATFORM_ESP32)
+    /// Add & Assign into the registry: check the form, then make the spool.
+    void handle_add_to_registry();
+#endif
 
     friend class ::AmsEditOverlayTestAccess;
     friend class ::AmsEditOverlayViewTestAccess;
 
-    // === Event Handlers ===
+    // Event Handlers
     void handle_back(); ///< Header back: per-view routing
-    void handle_save();
-    void prompt_unsaved_changes();  ///< Back with unsaved edits: Save/Discard
-    void handle_weight_tap();       ///< Weight pill → numeric keypad
-    void apply_weight(float grams); ///< Keypad result → remaining weight
-    void handle_add_to_spoolman();  ///< Add to Spoolman & Assign
+    /// Save what the form holds. A change confirmed while another runs waits its turn.
+    void handle_save(SpoolOp op = SpoolOp::Edit);
+    /// Commit the held edits when there are any (a page left, a weight set).
+    void commit_live_if_dirty();
+    /// Whether a save leaves the editor open (it edits a spool; it is not assigning one).
+    [[nodiscard]] bool keeps_editor_open() const;
+    void handle_weight_tap(); ///< Weight pill → numeric keypad
+    /// Keypad result → remaining weight, saved at once.
+    void apply_weight(float grams);
+    /// Show @p grams as the spool's remaining weight without saving it.
+    void stage_weight(float grams);
+    void handle_add_to_spoolman(); ///< Add to Spoolman & Assign
     /// The summary's Add to Spoolman: files the lane's untracked spool in
     /// Spoolman as it stands and links the lane to it, keeping the editor.
     void handle_link_to_spoolman();
-    void handle_reset_to_tag();             ///< Reset every tag-stated field to the tag
-    bool handle_clear_spool();              ///< Take the spool off the slot and close
+    void handle_reset_to_tag(); ///< Reset every tag-stated field to the tag
+    /// Take the spool the form shows off its lane.
+    [[nodiscard]] SpoolChange clear_from_form() const;
+    void send_clear(SpoolChange change);
+    void show_cleared(const SpoolSaveReport& report);
     void handle_reapply_linked_spool();     ///< Write the linked spool's identity to the lane
     void handle_unlink_disagreeing_spool(); ///< Keep the lane's identity, drop the link
-
-    // Pure decision for whether handle_save() should create a NEW Spoolman
-    // spool from the working slot: only via the explicit "Add to Spoolman"
-    // link (the switch is gone), and only when the metadata is complete.
-    static bool should_create_new_spool(const SlotInfo& working_info, bool add_requested);
 
     static constexpr int kSaveIdle = 0;
     static constexpr int kSaveWaiting = 1;
@@ -862,20 +945,6 @@ class AmsEditOverlay : public OverlayBase {
     /// on. Empty while the filament system is idle.
     [[nodiscard]] static std::string save_wait_reason(const AmsBackend& backend,
                                                       const AmsSystemInfo& info);
-    /// The inline line a save that did not stick shows under Save.
-    [[nodiscard]] static std::string not_saved_message(helix::ams::PendingOutcome outcome,
-                                                       const std::string& reason);
-
-    // Whether Save is unavailable, from the three things that decide it.
-    [[nodiscard]] static bool save_is_disabled(int view, bool save_in_flight, bool dirty);
-
-    /// Whether the slot's brand and material are the linked spool's and cannot
-    /// be written right now (Spoolman offline).
-    [[nodiscard]] static bool identity_locked(const SlotInfo& original, const SlotInfo& working,
-                                              bool spoolman_available);
-
-    static bool is_material_identity_change(const SlotInfo& original, const SlotInfo& edited);
-
     struct SpoolContradiction {
         bool material = false;
         bool color = false;
@@ -893,74 +962,15 @@ class AmsEditOverlay : public OverlayBase {
     // loaded record contradicts what the lane held when the editor opened.
     [[nodiscard]] bool lane_contradicts_linked_spool() const;
 
-    // The two sides of a save as Spoolman sees them. On a lane contradicting
-    // its spool, base holds the spool's identity and target holds that identity
-    // with only the fields the user moved, so the lane's own values never reach
-    // the spool. Elsewhere they are the original and the working slot.
-    struct SpoolmanView {
-        SlotInfo base;
-        SlotInfo target;
-    };
-    [[nodiscard]] SpoolmanView spoolman_view() const;
-
-    // A note action stages onto the form before saving. A save that does not
-    // happen puts the form back on what it showed, so it matches the lane.
-    void remember_form_for_note_action();
-    void restore_form_after_note_action();
-
     void update_spool_disagreement();
     /// Whether the firmware got this slot's material, from the backend.
     void update_firmware_material_note();
     void apply_material_defaults(const std::string& material);
 
-    // Pure: true when saving would push a changed filament identity onto a
-    // LINKED Spoolman spool — material change or color beyond match
-    // tolerance on a slot that stays linked.
-    static bool needs_identity_confirmation(const SlotInfo& original, const SlotInfo& edited);
-
-    // Pure. False when this save is going to raise the identity prompt, and
-    // therefore must not write to Spoolman yet.
-    static bool may_write_spoolman_now(const SlotInfo& original, const SlotInfo& edited);
-
-    /// @param intent What the user chose in the identity prompt.
-    void do_spoolman_save(helix::SpoolmanSlotSaver::LinkIntent intent =
-                              helix::SpoolmanSlotSaver::LinkIntent::UpdateLinked);
-    void prompt_identity_change_then_save();
-
-    /// Ask whether the save for @p slot_index should use @p filament_name, an
-    /// existing Spoolman filament close to the one it would create; @p answer
-    /// gets the reply exactly once (a dismissal is a Cancel).
-    void
-    offer_similar_filament(const std::string& filament_name, int slot_index,
-                           std::function<void(helix::SpoolmanSlotSaver::SimilarChoice)> answer);
-
-    // A save that wrote nothing leaves the editor where it was.
-    void stay_open_after_failed_save();
-
-    /// The first field a Spoolman filament needs and this slot does not
-    /// carry, as one sentence, or nullptr.
-    static const char* missing_filament_message(const helix::MissingFilamentFields& missing);
-    /// A save that did not go through: the inline line under Save while the
-    /// editor that began it is showing (@p live), a toast once it has closed.
-    void report_save_problem(bool live, const char* message);
+    /// Why the form did not save: under the summary, and as a toast while a panel covers it.
+    void show_save_problem(const std::string& message);
 #if HELIX_HAS_LABEL_PRINTER
     void handle_print_label();
-    /// The spool record a label for the lane's spool prints.
-    [[nodiscard]] SpoolInfo label_spool() const;
-    static void print_label_for(const SpoolInfo& spool_info);
-    /// The standalone toasts a label print the user asked for reports with.
-    static void label_outcome_toasts(bool success, const std::string& error);
-    /// The line a new spool's closing toast adds for its label print.
-    [[nodiscard]] static std::string
-    new_spool_label_note(const helix::LabelOutcomeHold::Outcome& outcome);
-    /// Print a just-created spool's label; the closing toast reports it.
-    void print_new_spool_label();
-    /// Hand a held label outcome back to its own toasts (no closing toast
-    /// will report it).
-    void release_new_spool_label();
-    std::shared_ptr<helix::LabelOutcomeHold> new_spool_label_;
-    /// How long a new spool's closing toast waits for its label print.
-    static constexpr uint32_t kNewSpoolLabelGraceMs = 1500;
 #endif
     void handle_scan_qr();
 };

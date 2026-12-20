@@ -242,6 +242,23 @@ TEST_CASE_METHOD(TagLinkFixture, "a tag naming a Spoolman spool links its lane l
     CHECK(warnings.empty());
 }
 
+TEST_CASE_METHOD(TagLinkFixture, "a tag seen on a lane holding a registry spool leaves it",
+                 "[ams][tag_link][local_spools]") {
+    SlotInfo slot = backend->get_slot_info(0);
+    helix::set_spool_link(slot, helix::LinkedSpool::local(7));
+    REQUIRE(helix::test::apply_edit(*backend, 0, slot).success());
+    REQUIRE(backend->get_slot_info(0).local_spool_id == 7);
+
+    backend->tag_ids[0] = kTaggedSpool;
+    frame();
+    frame();
+
+    CHECK(backend->get_slot_info(0).local_spool_id == 7);
+    CHECK(linked() == 0);
+    CHECK(infos.empty());
+    CHECK(warnings.empty());
+}
+
 TEST_CASE_METHOD(TagLinkFixture, "a new insert's tag replaces the lane's link", "[ams][tag_link]") {
     insert(kTaggedSpool);
     REQUIRE(linked() == kTaggedSpool);

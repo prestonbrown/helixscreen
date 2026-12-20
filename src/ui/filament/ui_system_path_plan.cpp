@@ -289,7 +289,7 @@ void place_nozzle_boxes(const SystemPathData& data, const SysLayout& L, const No
     }
 }
 
-// ---- Junction row
+// Junction row
 // Every junction box wants to sit on its toolhead, but toolheads can sit closer
 // together than a box is wide. The row is solved as one problem: boxes keep
 // their order, stay inside the canvas, keep a gap from each other and stay
@@ -1399,22 +1399,17 @@ TrunkBuffer trunk_buffer(const SystemPathData& data, const SysLayout& L) {
     return b;
 }
 
-SysLayout compute_sys_layout(const SystemPathData& data, const lv_area_t& obj_coords) {
-    SysLayout L{};
-    L.width = lv_area_get_width(&obj_coords);
-    L.height = lv_area_get_height(&obj_coords);
-    L.x_off = obj_coords.x1;
-    L.y_off = obj_coords.y1;
-    L.multi_tool = data.total_tools > 1;
-    L.entry_y = L.y_off + (int32_t)(L.height * kEntryYRatio);
+namespace {
 
+/// The smallest scale the overview shrinks its one head to, so its boxes keep their labels.
+constexpr int32_t kMinOverviewHeadScale = 5;
+
+/// The rows from the head's scale down: where the head stands, the run over it, the merge and
+/// the combiner.
+void place_sys_rows(const SystemPathData& data, SysLayout& L) {
     // The toolheads stand on their glyph-bottom line; the stems converge, and
     // the combiner sits, fixed fractions of the run down to them.
     const float bottom_ratio = L.multi_tool ? kMultiGlyphBottomRatio : kSingleGlyphBottomRatio;
-    L.head_scale = fpath::head_scale_within_height(
-        data.toolhead_style, data.extruder_scale, (float)L.height * kSingleGlyphBottomRatio - 1.0f);
-    L.tool_scale = fpath::head_scale_within_height(data.toolhead_style, small_tool_scale(data),
-                                                   (float)L.height * kMultiGlyphBottomRatio - 1.0f);
     const int32_t scale = L.multi_tool ? L.tool_scale : L.head_scale;
     const int32_t toolhead_y = L.y_off + (int32_t)(L.height * bottom_ratio) -
                                helix::ui::toolhead_bounds(data.toolhead_style, 0, 0, scale).bottom;
@@ -1444,6 +1439,39 @@ SysLayout compute_sys_layout(const SystemPathData& data, const lv_area_t& obj_co
     }
     L.tools_y = toolhead_y;
     L.nozzle_y = toolhead_y;
+}
+
+/// Whether the one head's boxes hold their labels: the combiner where units meet, and the
+/// trunk's own buffer box where no combiner carries the buffer (plan_overview()'s boxes).
+bool single_head_boxes_labeled(const SystemPathData& data, const SysLayout& L) {
+    const NozzleFeed feed = nozzle_feed(data, 0);
+    const bool trunk_box = data.has_buffer && !(feed.junction && feed.buffer);
+    return (!feed.junction || L.hub_labeled) && (!trunk_box || trunk_buffer(data, L).labeled);
+}
+
+} // namespace
+
+SysLayout compute_sys_layout(const SystemPathData& data, const lv_area_t& obj_coords) {
+    SysLayout L{};
+    L.width = lv_area_get_width(&obj_coords);
+    L.height = lv_area_get_height(&obj_coords);
+    L.x_off = obj_coords.x1;
+    L.y_off = obj_coords.y1;
+    L.multi_tool = data.total_tools > 1;
+    L.entry_y = L.y_off + (int32_t)(L.height * kEntryYRatio);
+
+    L.head_scale = fpath::head_scale_within_height(
+        data.toolhead_style, data.extruder_scale, (float)L.height * kSingleGlyphBottomRatio - 1.0f);
+    L.tool_scale = fpath::head_scale_within_height(data.toolhead_style, small_tool_scale(data),
+                                                   (float)L.height * kMultiGlyphBottomRatio - 1.0f);
+    place_sys_rows(data, L);
+    // A tall head leaves the boxes over it less room: on a short canvas the head gives way,
+    // since an unlabeled combiner or buffer reads as nothing at all.
+    while (!L.multi_tool && L.head_scale > kMinOverviewHeadScale &&
+           !single_head_boxes_labeled(data, L)) {
+        --L.head_scale;
+        place_sys_rows(data, L);
+    }
     L.center_x = L.x_off + L.width / 2;
     // The hub and toolhead shift ~10% left to make room for the bypass path.
     if (data.has_bypass && !L.multi_tool)

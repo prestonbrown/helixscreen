@@ -394,10 +394,22 @@ template <typename T> [[nodiscard]] std::optional<T> read_scalar(const nlohmann:
     return std::nullopt;
 }
 
-/// A JSON integer (not a float) as an int; nullopt for anything else.
+/// A JSON integer (not a float) that fits an int, as an int; nullopt for anything else,
+/// a larger integer included rather than wrapped.
 [[nodiscard]] inline std::optional<int> read_integer(const nlohmann::json& v) {
+    if (v.is_number_unsigned()) {
+        const auto u = v.get<std::uint64_t>();
+        if (u > static_cast<std::uint64_t>(std::numeric_limits<int>::max())) {
+            return std::nullopt;
+        }
+        return static_cast<int>(u);
+    }
     if (v.is_number_integer()) {
-        return v.get<int>();
+        const auto i = v.get<std::int64_t>();
+        if (i < std::numeric_limits<int>::min() || i > std::numeric_limits<int>::max()) {
+            return std::nullopt;
+        }
+        return static_cast<int>(i);
     }
     return std::nullopt;
 }
@@ -518,6 +530,25 @@ void for_each_member(const nlohmann::json& j,
 /// Calls @p fn(element) for each element of @p j when it is an array; does
 /// nothing otherwise. The out-of-line counterpart of a range-for over an array.
 void for_each_element(const nlohmann::json& j, detail::FunctionRef<void(const nlohmann::json&)> fn);
+
+/// Calls @p pred(element) for each element of @p j in order until it returns
+/// true. True when it did; false when none did or @p j is not an array. The
+/// out-of-line counterpart of a range-for that returns or breaks at a match.
+bool any_element(const nlohmann::json& j, detail::FunctionRef<bool(const nlohmann::json&)> pred);
+
+/// any_element over the members of an object: @p pred(key, value) in key order
+/// until it returns true. False when none did or @p j is not an object.
+bool any_member(const nlohmann::json& j,
+                detail::FunctionRef<bool(const std::string&, const nlohmann::json&)> pred);
+
+/// for_each_member over a mutable object: @p fn may change each value in place.
+/// Adding or erasing members of @p j inside @p fn is not allowed.
+void for_each_member(nlohmann::json& j,
+                     detail::FunctionRef<void(const std::string&, nlohmann::json&)> fn);
+
+/// for_each_element over a mutable array: @p fn may change each element in place.
+/// Adding or erasing elements of @p j inside @p fn is not allowed.
+void for_each_element(nlohmann::json& j, detail::FunctionRef<void(nlohmann::json&)> fn);
 
 /**
  * A JSON array of the given strings, in order.

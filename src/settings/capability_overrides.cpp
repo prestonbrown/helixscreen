@@ -60,7 +60,12 @@ void CapabilityOverrides::set_override(const std::string& name, OverrideState st
     overrides_[name] = state;
 }
 
-bool CapabilityOverrides::is_kalico() const {
+// Kalico is the one firmware that registers HEATER_INTERRUPT and offers MPC heater control.
+bool CapabilityOverrides::supports_heater_interrupt() const {
+    return hardware_ != nullptr && hardware_->is_kalico();
+}
+
+bool CapabilityOverrides::supports_mpc_calibration() const {
     return hardware_ != nullptr && hardware_->is_kalico();
 }
 

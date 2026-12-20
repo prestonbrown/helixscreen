@@ -59,12 +59,42 @@ static helix::PlatformTier current_tier_for_migration() {
 }
 #endif
 
+namespace ju = helix::json_util;
+
+/// Calls @p fn(id, printer) for each printer object under /printers. The map also
+/// holds plain values (show_printer_switcher), which are skipped.
+static void for_each_printer(json& config,
+                             ju::detail::FunctionRef<void(const std::string&, json&)> fn) {
+    json* printers = ju::find_object(config, "printers");
+    if (printers == nullptr) {
+        return;
+    }
+    ju::for_each_member(*printers, [&](const std::string& id, json& printer) {
+        if (printer.is_object()) {
+            fn(id, printer);
+        }
+    });
+}
+
+/// Calls @p fn(widget) for each widget entry on each page of @p panel's pages array.
+static void for_each_page_widget(json& panel, ju::detail::FunctionRef<void(json&)> fn) {
+    json* pages = ju::find_array(panel, "pages");
+    if (pages == nullptr) {
+        return;
+    }
+    ju::for_each_element(*pages, [&](json& page) {
+        if (json* widgets = ju::find_array(page, "widgets")) {
+            ju::for_each_element(*widgets, fn);
+        }
+    });
+}
+
 /// Move a single root /printer object under "printers/{slug}/", set
 /// active_printer_id, and move root-level "filament" and "panel_widgets" under
 /// that printer.
 static void move_single_printer_under_printers(json& config) {
     // Skip if already has /printers (idempotent)
-    if (config.contains("printers")) {
+    if (ju::has_member(config, "printers")) {
         return;
     }
 
@@ -78,7 +108,7 @@ static void move_single_printer_under_printers(json& config) {
     // A printer with no LEDs gets an explicit empty selection. Config::init()
     // fills an absent leds block with a placeholder strip and selects it, which
     // would pre-select an LED the printer does not have.
-    if (!printer_data.contains("leds")) {
+    if (!ju::has_member(printer_data, "leds")) {
         printer_data["leds"] = {{"selected", json::array()}};
     }
 
@@ -101,8 +131,8 @@ static void move_single_printer_under_printers(json& config) {
         config.erase("panel_widgets");
     }
 
-    if (config.contains("wizard_completed")) {
-        printer_data["wizard_completed"] = config["wizard_completed"];
+    if (const json* wizard = ju::find_member(config, "wizard_completed")) {
+        printer_data["wizard_completed"] = *wizard;
         // Keep root-level for backward compatibility
     }
 
@@ -131,17 +161,11 @@ static void normalize_versionless_document(json& config) {
     move_single_printer_under_printers(config);
 
     // A single-printer install starts with the printer switcher hidden.
-    if (config.contains("/printers/show_printer_switcher"_json_pointer)) {
+    if (ju::find_path(config, "printers", "show_printer_switcher") != nullptr) {
         return;
     }
     int printer_count = 0;
-    if (const json* printers = helix::json_util::find_object(config, "printers")) {
-        for (const auto& [key, val] : printers->items()) {
-            if (val.is_object()) {
-                printer_count++;
-            }
-        }
-    }
+    for_each_printer(config, [&](const std::string&, json&) { printer_count++; });
     const char* why = nullptr;
     json* flag = printer_count <= 1
                      ? node_for_write(config, "/printers/show_printer_switcher", &why)
@@ -155,52 +179,39 @@ static void normalize_versionless_document(json& config) {
 /// Scans all printers/panels/pages for widget entries with id=="power" and replaces
 /// them with "power_device:N" (using the next available instance number).
 static void migrate_v9_to_v10(json& config, const std::string& /*config_path*/) {
-    if (!config.contains("printers"))
-        return;
+    for_each_printer(config, [](const std::string& printer_id, json& printer) {
+        json* panels = ju::find_member(printer, "panel_widgets");
+        if (panels == nullptr)
+            return;
 
-    for (auto& [printer_id, printer] : config["printers"].items()) {
-        if (!printer.is_object() || !printer.contains("panel_widgets"))
-            continue;
-
-        for (auto& [panel_id, panel] : printer["panel_widgets"].items()) {
-            json* pages = helix::json_util::find_array(panel, "pages");
-            if (pages == nullptr)
-                continue;
-
+        ju::for_each_member(*panels, [&](const std::string&, json& panel) {
             // Find max power_device instance number across all pages
             int max_instance = 0;
-            for (auto& page : *pages) {
-                json* widgets = helix::json_util::find_array(page, "widgets");
-                if (widgets == nullptr)
-                    continue;
-                for (auto& widget : *widgets) {
-                    std::string id = helix::json_util::safe_string(widget, "id");
-                    if (id.substr(0, 13) == "power_device:") {
-                        const auto n = tio::parse_leading<int>(id.substr(13));
-                        if (n && *n > max_instance)
-                            max_instance = *n;
-                    }
+            for_each_page_widget(panel, [&](json& widget) {
+                std::string id = ju::safe_string(widget, "id");
+                if (id.substr(0, 13) == "power_device:") {
+                    const auto n = tio::parse_leading<int>(id.substr(13));
+                    if (n && *n > max_instance)
+                        max_instance = *n;
                 }
-            }
+            });
 
             // Migrate "power" → "power_device:N+1"
-            for (auto& page : *pages) {
-                json* widgets = helix::json_util::find_array(page, "widgets");
-                if (widgets == nullptr)
-                    continue;
-                for (auto& widget : *widgets) {
-                    if (helix::json_util::safe_string(widget, "id") == "power") {
-                        max_instance++;
-                        widget["id"] = "power_device:" + std::to_string(max_instance);
-                        widget["config"] = {{"device", "__all__"}, {"icon", "power_cycle"}};
-                        spdlog::info("[Config] Migrated power widget to power_device:{} for "
-                                     "printer '{}'",
-                                     max_instance, printer_id);
-                    }
+            for_each_page_widget(panel, [&](json& widget) {
+                if (ju::safe_string(widget, "id") == "power") {
+                    max_instance++;
+                    widget["id"] = "power_device:" + std::to_string(max_instance);
+                    widget["config"] = ju::ObjectBuilder()
+                                           .add("device", "__all__")
+                                           .add("icon", "power_cycle")
+                                           .build();
+                    spdlog::info("[Config] Migrated power widget to power_device:{} for "
+                                 "printer '{}'",
+                                 max_instance, printer_id);
                 }
-            }
-        }
-    }
+            });
+        });
+    });
 }
 
 /// Migrate PID heat rates to shared thermal path; strip heating phases from predictor entries.
@@ -238,13 +249,13 @@ static void migrate_v10_to_v11(json& config, const std::string& /*config_path*/)
     json* history = helix::json_util::find_member(config, "print_start_history");
     if (json* entries = history ? helix::json_util::find_array(*history, "entries") : nullptr) {
         int count = 0;
-        for (auto& entry : *entries) {
-            if (json* phases = helix::json_util::find_object(entry, "phases")) {
+        ju::for_each_element(*entries, [&](json& entry) {
+            if (json* phases = ju::find_object(entry, "phases")) {
                 phases->erase("3"); // HEATING_BED
                 phases->erase("4"); // HEATING_NOZZLE
                 count++;
             }
-        }
+        });
         if (count > 0) {
             spdlog::info(
                 "[Config] Migration v11: stripped heating phases from {} predictor entries", count);
@@ -256,14 +267,7 @@ static void migrate_v10_to_v11(json& config, const std::string& /*config_path*/)
 /// and `printer/chamber_heater` → `heaters/chamber` under each printer, matching the flat
 /// per-hardware-type convention used everywhere else (heaters/bed, fans/chamber, etc.).
 static void migrate_v11_to_v12(json& config, const std::string& /*config_path*/) {
-    json* printers = helix::json_util::find_object(config, "printers");
-    if (printers == nullptr) {
-        return;
-    }
-
-    for (auto& [printer_id, printer] : printers->items()) {
-        if (!printer.is_object())
-            continue;
+    for_each_printer(config, [](const std::string& printer_id, json& printer) {
         const std::vector<std::pair<std::string, std::string>> migrations = {
             {"/printer/chamber_sensor", "/temp_sensors/chamber"},
             {"/printer/chamber_heater", "/heaters/chamber"},
@@ -277,7 +281,7 @@ static void migrate_v11_to_v12(json& config, const std::string& /*config_path*/)
         if (leftover != nullptr && leftover->empty()) {
             printer.erase("printer");
         }
-    }
+    });
 }
 
 /// True when the config's preset is `preset`, or any saved printer has type `printer_type`.
@@ -286,14 +290,14 @@ static void migrate_v11_to_v12(json& config, const std::string& /*config_path*/)
 static bool config_names_printer(const json& config, const char* preset, const char* printer_type) {
     if (helix::json_util::safe_string(config, "preset") == preset)
         return true;
-    const json* printers = helix::json_util::find_object(config, "printers");
+    const json* printers = ju::find_object(config, "printers");
     if (!printers)
         return false;
-    for (const auto& [printer_id, printer] : printers->items()) {
-        if (helix::json_util::safe_string(printer, "type") == printer_type)
-            return true;
-    }
-    return false;
+    bool found = false;
+    ju::for_each_member(*printers, [&](const std::string&, const json& printer) {
+        found = found || ju::safe_string(printer, "type") == printer_type;
+    });
+    return found;
 }
 
 /// Turn the backlight off at sleep when the display block still carries the stale pair
@@ -333,7 +337,7 @@ static void migrate_v12_to_v13(json& config, const std::string& /*config_path*/)
 static void migrate_v13_to_v14(json& config, const std::string& config_path) {
     // If /telemetry_enabled is already in settings.json, no migration needed —
     // but still delete the legacy file below if it exists.
-    bool has_key = config.contains("telemetry_enabled");
+    bool has_key = ju::has_member(config, "telemetry_enabled");
 
     if (config_path.empty()) {
         // Called from a test path without a filesystem; nothing to migrate.
@@ -431,17 +435,10 @@ static void migrate_v16_to_v17(json& config, const std::string& /*config_path*/)
         {"shipped:voron-0-2", "shipped:voron-v0"},
     };
 
-    json* printers = helix::json_util::find_object(config, "printers");
-    if (printers == nullptr) {
-        return;
-    }
-
-    for (auto& [printer_id, printer] : printers->items()) {
-        if (!printer.is_object())
-            continue;
-        const auto current = helix::json_util::read_field<std::string>(printer, "printer_image");
+    for_each_printer(config, [](const std::string& printer_id, json& printer) {
+        const auto current = ju::read_field<std::string>(printer, "printer_image");
         if (!current)
-            continue;
+            return;
         for (const auto& [from, to] : renames) {
             if (*current == from) {
                 printer["printer_image"] = to;
@@ -451,7 +448,7 @@ static void migrate_v16_to_v17(json& config, const std::string& /*config_path*/)
                 break;
             }
         }
-    }
+    });
 }
 
 /// Whether the active printer records a finished setup wizard. Runs after
@@ -521,14 +518,12 @@ static void migrate_v18_to_v19(json& config, const std::string& /*config_path*/)
         return;
     }
     int converted = 0;
-    for (auto& el : *arr) {
+    ju::for_each_element(*arr, [&](json& el) {
         if (el.is_string()) {
-            json obj = json::object();
-            obj["type"] = el.get<std::string>();
-            el = obj;
+            el = ju::ObjectBuilder().add("type", el.get_ref<const std::string&>()).build();
             ++converted;
         }
-    }
+    });
     spdlog::info("[Config] Migration v19: preset_materials strings -> objects ({} converted)",
                  converted);
 }
@@ -553,10 +548,8 @@ static int strip_null_leaves(json& node) {
                 ++it;
             }
         }
-    } else if (node.is_array()) {
-        for (auto& element : node) {
-            removed += strip_null_leaves(element);
-        }
+    } else {
+        ju::for_each_element(node, [&](json& element) { removed += strip_null_leaves(element); });
     }
     return removed;
 }
@@ -570,12 +563,11 @@ static bool has_any_value(const json& node) {
         return false;
     }
     if (node.is_object() || node.is_array()) {
-        for (const auto& child : node) {
-            if (has_any_value(child)) {
-                return true;
-            }
-        }
-        return false;
+        bool any = false;
+        const auto visit = [&](const json& child) { any = any || has_any_value(child); };
+        ju::for_each_element(node, visit);
+        ju::for_each_member(node, [&](const std::string&, const json& child) { visit(child); });
+        return any;
     }
     return true;
 }
@@ -634,8 +626,8 @@ static void migrate_v19_to_v20(json& config, const std::string& /*config_path*/)
     // printers map at all, for instance), the user's settings deleted with
     // nothing put in their place. If there is still something of value in there,
     // leave it: a later boot that can resolve a printer gets another chance.
-    if (config.contains("led")) {
-        if (folded || !has_any_value(config["led"])) {
+    if (const json* led = ju::find_member(config, "led")) {
+        if (folded || !has_any_value(*led)) {
             config.erase("led");
             spdlog::info("[Config] Migration v20: erased orphan top-level /led node");
         } else {
@@ -646,8 +638,8 @@ static void migrate_v19_to_v20(json& config, const std::string& /*config_path*/)
     // /printer at this point is probe pollution: a real legacy /printer block was
     // already split out by normalize_versionless_document(). Erase it only when it truly holds
     // nothing, so an unexpected real one is never silently destroyed.
-    if (config.contains("printer")) {
-        if (!has_any_value(config["printer"])) {
+    if (const json* printer = ju::find_member(config, "printer")) {
+        if (!has_any_value(*printer)) {
             config.erase("printer");
             spdlog::info("[Config] Migration v20: erased orphan top-level /printer node");
         } else {
@@ -754,36 +746,24 @@ static int fan_out_to_printers(json& config, const std::string& root_path,
     if (source == nullptr || source->is_null()) {
         return 0;
     }
-    json* printers = helix::json_util::find_object(config, "printers");
-    if (printers == nullptr) {
-        // No printers map: leave the root key alone rather than deleting the
-        // value with nowhere to put it (cf. migrate_v19_to_v20's /led).
-        return 0;
-    }
-
     const json value = *source;
     int copied = 0;
     int printers_seen = 0;
-    for (auto& [key, printer] : printers->items()) {
-        // The printers map is MIXED — `show_printer_switcher` is a plain bool
-        // sibling of the printer objects, so only objects count as printers.
-        if (!printer.is_object()) {
-            continue;
-        }
+    for_each_printer(config, [&](const std::string&, json& printer) {
         ++printers_seen;
         json* existing = find_relative(printer, printer_path);
         if (existing != nullptr && !existing->is_null()) {
-            continue;
+            return;
         }
         ensure_relative(printer, printer_path) = value;
         ++copied;
-    }
+    });
 
-    // Only retire the root key once it has somewhere to live. A versionless
-    // document with no printer object reaches the chain with /printers holding
-    // only show_printer_switcher (normalize_versionless_document() writes it), so
-    // there really can be no printer to fan out into; erasing then would destroy
-    // the setting outright.
+    // Only retire the root key once it has somewhere to live; erasing it with no
+    // printer to fan out into would destroy the setting outright (cf.
+    // migrate_v19_to_v20's /led). That covers a document with no printers map,
+    // and a versionless one whose /printers holds only show_printer_switcher
+    // (normalize_versionless_document() writes it).
     if (printers_seen == 0) {
         return 0;
     }
@@ -826,16 +806,11 @@ static void collapse_scanner_to_root(json& config) {
     }
 
     int dropped = 0;
-    if (json* printers = helix::json_util::find_object(config, "printers")) {
-        for (auto& [key, printer] : printers->items()) {
-            if (!printer.is_object()) {
-                continue;
-            }
-            if (printer.erase("scanner") > 0) {
-                ++dropped;
-            }
+    for_each_printer(config, [&](const std::string&, json& printer) {
+        if (printer.erase("scanner") > 0) {
+            ++dropped;
         }
-    }
+    });
 
     if (!taken.empty()) {
         std::string list;
@@ -938,44 +913,31 @@ static void migrate_v21_to_v22(json& config, const std::string& /*config_path*/)
 /// imported widget config). This pass exists so the legacy key does not linger
 /// on disk for users who never reopen the widget's config modal.
 static void migrate_v22_to_v23(json& config, const std::string& /*config_path*/) {
-    json* printers = helix::json_util::find_object(config, "printers");
-    if (printers == nullptr) {
-        return;
-    }
-
     int rewritten = 0;
-    for (auto& [printer_id, printer] : printers->items()) {
-        json* panels = helix::json_util::find_object(printer, "panel_widgets");
+    for_each_printer(config, [&](const std::string&, json& printer) {
+        json* panels = ju::find_object(printer, "panel_widgets");
         if (panels == nullptr)
-            continue;
-        for (auto& [panel_id, panel] : panels->items()) {
-            json* pages = helix::json_util::find_array(panel, "pages");
-            if (pages == nullptr)
-                continue;
-            for (auto& page : *pages) {
-                json* widgets = helix::json_util::find_array(page, "widgets");
-                if (widgets == nullptr)
-                    continue;
-                for (auto& widget : *widgets) {
-                    json* wc_obj = helix::json_util::find_object(widget, "config");
-                    if (wc_obj == nullptr)
-                        continue;
-                    json& wc = *wc_obj;
-                    const json* skip = helix::json_util::find_member(wc, "skip_param_prompt");
-                    if (skip == nullptr)
-                        continue;
-                    // A non-boolean legacy value was never honoured by the
-                    // reader either; drop it rather than inventing a meaning.
-                    const auto skip_flag = helix::json_util::read_scalar<bool>(*skip);
-                    if (skip_flag && !wc.contains("require_confirmation")) {
-                        wc["require_confirmation"] = !*skip_flag;
-                    }
-                    wc.erase("skip_param_prompt");
-                    ++rewritten;
+            return;
+        ju::for_each_member(*panels, [&](const std::string&, json& panel) {
+            for_each_page_widget(panel, [&](json& widget) {
+                json* wc_obj = ju::find_object(widget, "config");
+                if (wc_obj == nullptr)
+                    return;
+                json& wc = *wc_obj;
+                const json* skip = ju::find_member(wc, "skip_param_prompt");
+                if (skip == nullptr)
+                    return;
+                // A non-boolean legacy value was never honoured by the
+                // reader either; drop it rather than inventing a meaning.
+                const auto skip_flag = ju::read_scalar<bool>(*skip);
+                if (skip_flag && !ju::has_member(wc, "require_confirmation")) {
+                    wc["require_confirmation"] = !*skip_flag;
                 }
-            }
-        }
-    }
+                wc.erase("skip_param_prompt");
+                ++rewritten;
+            });
+        });
+    });
 
     if (rewritten > 0) {
         spdlog::info("[Config] Migration v23: rewrote skip_param_prompt -> require_confirmation "
@@ -1022,17 +984,17 @@ static void migrate_v23_to_v24(json& config, const std::string& /*config_path*/)
     // reads /ui/cached_grid, and the port wants it keyed to the panel.
     std::map<std::string, int> cached_rows;
     if (json* ui = helix::json_util::find_object(config, "ui")) {
-        if (const json* grid = helix::json_util::find_object(*ui, "cached_grid")) {
-            for (const auto& [panel_id, node] : grid->items()) {
-                if (auto rows = helix::json_util::read_integer_field(node, "rows")) {
+        if (const json* grid = ju::find_object(*ui, "cached_grid")) {
+            ju::for_each_member(*grid, [&](const std::string& panel_id, const json& node) {
+                if (auto rows = ju::read_integer_field(node, "rows")) {
                     cached_rows[panel_id] = *rows;
                 }
-            }
+            });
             ui->erase("cached_grid");
         }
     }
 
-    json* printers = helix::json_util::find_object(config, "printers");
+    json* printers = ju::find_object(config, "printers");
     if (printers == nullptr) {
         return;
     }
@@ -1044,20 +1006,16 @@ static void migrate_v23_to_v24(json& config, const std::string& /*config_path*/)
     // worth preserving; drop the key so the registry default decides. Entries
     // WITH coordinates are left exactly as they are for the port to read.
     auto clean_array = [](json& widgets) {
-        if (!widgets.is_array()) {
-            return;
-        }
-        for (auto& entry : widgets) {
+        ju::for_each_element(widgets, [](json& entry) {
             if (!entry.is_object()) {
-                continue;
+                return;
             }
-            const bool enabled =
-                helix::json_util::read_field<bool>(entry, "enabled").value_or(false);
-            const int col = helix::json_util::read_integer_field(entry, "col").value_or(-1);
+            const bool enabled = ju::read_field<bool>(entry, "enabled").value_or(false);
+            const int col = ju::read_integer_field(entry, "col").value_or(-1);
             if (!enabled && col < 0) {
                 entry.erase("enabled");
             }
-        }
+        });
     };
 
     // Replaying this migration must not change a document it has already run
@@ -1092,22 +1050,18 @@ static void migrate_v23_to_v24(json& config, const std::string& /*config_path*/)
     // numbers are cells. A layout whose entries carry no coordinates has no
     // such numbers, so the tag would be cleared again having converted nothing.
     auto has_coordinates = [](const json& panel) {
-        auto* p = helix::json_util::find_array(panel, "pages");
-        if (p == nullptr) {
-            return false;
-        }
-        for (const auto& page : *p) {
-            auto w = page.is_object() ? page.find("widgets") : page.end();
-            if (w == page.end() || !w->is_array()) {
-                continue;
-            }
-            for (const auto& entry : *w) {
-                if (helix::json_util::read_integer_field(entry, "col")) {
-                    return true;
+        const json* pages = ju::find_array(panel, "pages");
+        bool found = false;
+        if (pages != nullptr) {
+            ju::for_each_element(*pages, [&](const json& page) {
+                if (const json* widgets = ju::find_array(page, "widgets")) {
+                    ju::for_each_element(*widgets, [&](const json& entry) {
+                        found = found || ju::read_integer_field(entry, "col").has_value();
+                    });
                 }
-            }
+            });
         }
-        return false;
+        return found;
     };
 
     auto tag_panel = [&](const std::string& panel_id, json& panel) {
@@ -1120,13 +1074,13 @@ static void migrate_v23_to_v24(json& config, const std::string& /*config_path*/)
         ++tagged;
     };
 
-    for (auto& printer : *printers) {
-        json* panels = helix::json_util::find_object(printer, "panel_widgets");
+    ju::for_each_member(*printers, [&](const std::string&, json& printer) {
+        json* panels = ju::find_object(printer, "panel_widgets");
         if (panels == nullptr) {
-            continue;
+            return;
         }
         ++profiles;
-        for (auto&& [panel_id, panel] : panels->items()) {
+        ju::for_each_member(*panels, [&](const std::string& panel_id, json& panel) {
             // Legacy flat array: lift it into the page shape as well. Left as an
             // array, PanelWidgetConfig::load() would find no entry with a grid
             // position, read the config as pre-grid and replace it wholesale
@@ -1134,24 +1088,31 @@ static void migrate_v23_to_v24(json& config, const std::string& /*config_path*/)
             if (panel.is_array()) {
                 json widgets = panel;
                 clean_array(widgets);
-                panel = json{{"main_page_index", 0},
-                             {"next_page_id", 1},
-                             {"pages", json::array({json{{"id", "main"}, {"widgets", widgets}}})}};
+                json pages = json::array();
+                pages.push_back(ju::ObjectBuilder()
+                                    .add("id", "main")
+                                    .add("widgets", std::move(widgets))
+                                    .build());
+                panel = ju::ObjectBuilder()
+                            .add("main_page_index", 0)
+                            .add("next_page_id", 1)
+                            .add("pages", std::move(pages))
+                            .build();
                 tag_panel(panel_id, panel);
-                continue;
+                return;
             }
-            json* pages = helix::json_util::find_array(panel, "pages");
+            json* pages = ju::find_array(panel, "pages");
             if (pages == nullptr) {
-                continue;
+                return;
             }
-            for (auto& page : *pages) {
-                if (json* widgets = helix::json_util::find_member(page, "widgets")) {
+            ju::for_each_element(*pages, [&](json& page) {
+                if (json* widgets = ju::find_member(page, "widgets")) {
                     clean_array(*widgets);
                 }
-            }
+            });
             tag_panel(panel_id, panel);
-        }
-    }
+        });
+    });
 
     if (tagged > 0) {
         spdlog::info("[Config] Migration v24: tagged {} panel layout(s) across {} printer "
@@ -1185,38 +1146,38 @@ static void migrate_v24_to_v25(json& config, const std::string& /*config_path*/)
 
     int converted = 0;
     int dropped = 0;
-    for (auto& entry : *entries) {
-        if (!helix::json_util::find_object(entry, "phases")) {
-            continue;
+    ju::for_each_element(*entries, [&](json& entry) {
+        json* phases = ju::find_object(entry, "phases");
+        if (phases == nullptr) {
+            return;
         }
 
         json renamed = json::object();
         bool changed = false;
-        for (auto it = entry["phases"].begin(); it != entry["phases"].end(); ++it) {
-            const std::string& key = it.key();
+        ju::for_each_member(*phases, [&](const std::string& key, const json& value) {
             // A key that is already a name stays put, so replaying the ladder
             // over a converted document is a no-op. A stamp rollback to an
             // older build and back does exactly that.
             if (key.empty() || key.size() > 3 ||
                 key.find_first_not_of("0123456789") != std::string::npos) {
-                renamed[key] = it.value();
-                continue;
+                renamed[key] = value;
+                return;
             }
             // At most three digits, so it always parses.
             const int ordinal = tio::parse_int<int>(key).value_or(-1);
             changed = true;
             if (ordinal < 0 || ordinal >= kLegacyPhaseCount) {
                 ++dropped;
-                continue;
+                return;
             }
-            renamed[kLegacyPhaseNames[ordinal]] = it.value();
-        }
+            renamed[kLegacyPhaseNames[ordinal]] = value;
+        });
 
         if (changed) {
-            entry["phases"] = std::move(renamed);
+            *phases = std::move(renamed);
             ++converted;
         }
-    }
+    });
 
     if (converted > 0 || dropped > 0) {
         spdlog::info("[Config] Migration v25: named the phase keys in {} predictor entries "
@@ -1240,10 +1201,10 @@ static void migrate_v25_to_v26(json& config, const std::string& /*config_path*/)
         return;
     }
     const bool was_true = *was_true_flag;
-    config["completion_alert"] = was_true ? static_cast<int>(helix::CompletionAlertMode::ALERT)
-                                          : static_cast<int>(helix::CompletionAlertMode::OFF);
-    spdlog::info("[Config] Migration v26: completion_alert bool({}) -> int({})", was_true,
-                 config["completion_alert"].get<int>());
+    const int mode = was_true ? static_cast<int>(helix::CompletionAlertMode::ALERT)
+                              : static_cast<int>(helix::CompletionAlertMode::OFF);
+    config["completion_alert"] = mode;
+    spdlog::info("[Config] Migration v26: completion_alert bool({}) -> int({})", was_true, mode);
 }
 
 /// Move a stored scroll_throw that is still the old shipped default onto the
@@ -1295,41 +1256,27 @@ static void migrate_v27_to_v28(json& config, const std::string& /*config_path*/)
 /// Move each printer's ams/afc_unload_after_print to the backend-neutral
 /// ams/unload_after_print. A printer that already holds the new key keeps it.
 static void migrate_v28_to_v29(json& config, const std::string& /*config_path*/) {
-    json* printers = helix::json_util::find_object(config, "printers");
-    if (printers == nullptr) {
-        return;
-    }
-    for (auto& [printer_id, printer] : printers->items()) {
-        if (!printer.is_object()) {
-            continue;
-        }
+    for_each_printer(config, [](const std::string& printer_id, json& printer) {
         if (migrate_config_keys(printer,
                                 {{"/ams/afc_unload_after_print", "/ams/unload_after_print"}})) {
             spdlog::info("[Config] Migration v29: ams/afc_unload_after_print -> "
                          "ams/unload_after_print for printer '{}'",
                          printer_id);
         }
-    }
+    });
 }
 
 /// Move each printer's lane eject distance and speed off the QIDI-named keys to
 /// the backend-neutral ams/eject_distance and ams/eject_velocity. A printer that
 /// already holds a new key keeps it.
 static void migrate_v29_to_v30(json& config, const std::string& /*config_path*/) {
-    json* printers = helix::json_util::find_object(config, "printers");
-    if (printers == nullptr) {
-        return;
-    }
-    for (auto& [printer_id, printer] : printers->items()) {
-        if (!printer.is_object()) {
-            continue;
-        }
+    for_each_printer(config, [](const std::string& printer_id, json& printer) {
         if (migrate_config_keys(printer, {{"/ams/qidi_eject_distance", "/ams/eject_distance"},
                                           {"/ams/qidi_eject_velocity", "/ams/eject_velocity"}})) {
             spdlog::info("[Config] Migration v30: ams/qidi_eject_* -> ams/eject_* for printer '{}'",
                          printer_id);
         }
-    }
+    });
 }
 
 /// Move the install-wide /remote_screen/enabled and /remote_screen/control into the active
@@ -1373,24 +1320,22 @@ static bool printer_is_ad5x(const json& config, const std::string& printer_id,
 static void migrate_v31_to_v32(json& config, const std::string& /*config_path*/) {
     static constexpr const char* kStale = "filament_switch_sensor runout_sensor";
     static constexpr const char* kHead = "filament_switch_sensor head_switch_sensor";
-    json* printers = helix::json_util::find_object(config, "printers");
-    if (printers == nullptr) {
-        return;
-    }
-    for (auto& [printer_id, printer] : printers->items()) {
+    for_each_printer(config, [&config](const std::string& printer_id, json& printer) {
         // VENDOR_OK: a migration freezes the printers it repairs
-        if (!printer.is_object() || !printer_is_ad5x(config, printer_id, printer)) {
-            continue;
+        if (!printer_is_ad5x(config, printer_id, printer)) {
+            return;
         }
-        const json::json_pointer sensors_ptr("/filament_sensors/sensors");
-        if (!printer.contains(sensors_ptr) || !printer.at(sensors_ptr).is_array()) {
-            continue;
+        json* sensors_section = ju::find_object(printer, "filament_sensors");
+        json* sensors_arr =
+            sensors_section != nullptr ? ju::find_array(*sensors_section, "sensors") : nullptr;
+        if (sensors_arr == nullptr) {
+            return;
         }
-        json& sensors = printer.at(sensors_ptr);
+        json& sensors = *sensors_arr;
         bool has_head = false;
-        for (const auto& s : sensors) {
-            has_head = has_head || helix::json_util::safe_string(s, "klipper_name") == kHead;
-        }
+        ju::for_each_element(sensors, [&](const json& s) {
+            has_head = has_head || ju::safe_string(s, "klipper_name") == kHead;
+        });
         for (auto it = sensors.begin(); it != sensors.end();) {
             if (helix::json_util::safe_string(*it, "klipper_name") != kStale) {
                 ++it;
@@ -1407,7 +1352,7 @@ static void migrate_v31_to_v32(json& config, const std::string& /*config_path*/)
                              printer_id);
             }
         }
-    }
+    });
 }
 
 /// Which AD5M Pro firmware a saved printer was set up for, by its own preset or type.
@@ -1440,28 +1385,22 @@ static void migrate_v32_to_v33(json& config, const std::string& /*config_path*/)
     static constexpr const char* kSideFan = "fan_generic chamber_fan";
     static constexpr const char* kCirculation = "fan_generic internal_fan";
     static constexpr const char* kExhaust = "fan_generic external_fan";
-    json* printers = helix::json_util::find_object(config, "printers");
-    if (printers == nullptr) {
-        return;
-    }
-    for (auto& [printer_id, printer] : printers->items()) {
+    for_each_printer(config, [&config](const std::string& printer_id, json& printer) {
         // VENDOR_OK: a migration freezes the printers it repairs
-        const std::string firmware =
-            printer.is_object() ? ad5m_pro_firmware(config, printer_id, printer) : "";
-        json* fans_obj =
-            firmware.empty() ? nullptr : helix::json_util::find_object(printer, "fans");
+        const std::string firmware = ad5m_pro_firmware(config, printer_id, printer);
+        json* fans_obj = firmware.empty() ? nullptr : ju::find_object(printer, "fans");
         if (fans_obj == nullptr) {
-            continue;
+            return;
         }
         json& fans = *fans_obj;
-        if (helix::json_util::safe_string(fans, "aux") != kCirculation) {
-            continue;
+        if (ju::safe_string(fans, "aux") != kCirculation) {
+            return;
         }
         const bool chamber_is_old_default =
             helix::json_util::safe_string(fans, "chamber") == kSideFan;
         if (firmware == "forgex") {
             if (!chamber_is_old_default) {
-                continue;
+                return;
             }
             fans["aux"] = kSideFan;
             fans["chamber"] = kCirculation;
@@ -1476,7 +1415,7 @@ static void migrate_v32_to_v33(json& config, const std::string& /*config_path*/)
         }
         spdlog::info("[Config] Migration v33: corrected AD5M Pro ({}) fan roles for printer '{}'",
                      firmware, printer_id);
-    }
+    });
 }
 
 /// Retire the bypass spool settings: the bypass spool is a lane record in
@@ -1490,24 +1429,22 @@ static void migrate_v33_to_v34(json& config, const std::string& /*config_path*/)
         filament != nullptr && filament->is_object()) {
         filament->erase("external_spool");
     }
-    if (json* printers = helix::json_util::find_object(config, "printers")) {
-        for (auto& [printer_id, printer] : printers->items()) {
-            json* filament_obj = helix::json_util::find_object(printer, "filament");
-            if (filament_obj == nullptr) {
-                continue;
-            }
-            json& filament = *filament_obj;
-            const auto old = filament.find("external_spool");
-            if (old == filament.end()) {
-                continue;
-            }
-            if (old->is_object() && !old->empty()) {
-                filament["legacy_external_spool"] = *old;
-                ++parked;
-            }
-            filament.erase("external_spool");
+    for_each_printer(config, [&](const std::string&, json& printer) {
+        json* filament_obj = ju::find_object(printer, "filament");
+        if (filament_obj == nullptr) {
+            return;
         }
-    }
+        json& filament = *filament_obj;
+        const json* old = ju::find_member(filament, "external_spool");
+        if (old == nullptr) {
+            return;
+        }
+        if (old->is_object() && !old->empty()) {
+            filament["legacy_external_spool"] = *old;
+            ++parked;
+        }
+        filament.erase("external_spool");
+    });
     if (parked > 0) {
         spdlog::info("[Config] Migration v34: parked {} bypass spool(s) for the lane record import",
                      parked);
@@ -1538,26 +1475,21 @@ static void migrate_v34_to_v35(json& config, const std::string& /*config_path*/)
 /// the saved-type connect path merged the preset the type resolves to, which needs the
 /// printer database, so the mark records the type instead (kPresetAppliedForType).
 static void migrate_v35_to_v36(json& config, const std::string& /*config_path*/) {
-    json* printers = helix::json_util::find_object(config, "printers");
-    if (printers == nullptr) {
-        return;
-    }
     int marked = 0;
-    for (auto& [printer_id, printer] : printers->items()) {
-        if (!printer.is_object() || printer.contains(helix::wizard::kPresetApplied) ||
-            helix::json_util::read_field<bool>(printer, "wizard_completed").value_or(false)) {
-            continue;
+    for_each_printer(config, [&](const std::string&, json& printer) {
+        if (ju::has_member(printer, helix::wizard::kPresetApplied) ||
+            ju::read_field<bool>(printer, "wizard_completed").value_or(false)) {
+            return;
         }
-        const std::string type =
-            helix::json_util::safe_string(printer, helix::wizard::PRINTER_TYPE);
+        const std::string type = ju::safe_string(printer, helix::wizard::PRINTER_TYPE);
         if (type.empty()) {
-            continue;
+            return;
         }
         const std::string preset = helix::json_util::safe_string(printer, "preset");
         printer[helix::wizard::kPresetApplied] =
             preset.empty() ? std::string(helix::wizard::kPresetAppliedForType) + type : preset;
         ++marked;
-    }
+    });
     if (marked > 0) {
         spdlog::info("[Config] Migration v36: marked {} printer(s) as provisioned", marked);
     }
@@ -1579,16 +1511,10 @@ static void migrate_v36_to_v37(json& config, const std::string& /*config_path*/)
         return std::any_of(std::begin(kSystemNames), std::end(kSystemNames),
                            [&name](const char* s) { return name == s; });
     };
-    json* printers = helix::json_util::find_object(config, "printers");
-    if (printers == nullptr) {
-        return;
-    }
-    for (auto it = printers->begin(); it != printers->end(); ++it) {
-        json& printer = it.value();
-        json* hardware =
-            printer.is_object() ? helix::json_util::find_object(printer, "hardware") : nullptr;
+    for_each_printer(config, [&](const std::string& printer_id, json& printer) {
+        json* hardware = ju::find_object(printer, "hardware");
         if (hardware == nullptr) {
-            continue;
+            return;
         }
         json inventory = json::object();
         if (const json* existing = helix::json_util::find_object(*hardware, "inventory")) {
@@ -1596,25 +1522,27 @@ static void migrate_v36_to_v37(json& config, const std::string& /*config_path*/)
         }
         size_t added = 0;
         auto put = [&inventory, &added](const json& name, const char* state) {
-            if (name.is_string() && !name.get<std::string>().empty() &&
-                !inventory.contains(name.get<std::string>())) {
-                inventory[name.get<std::string>()] = state;
+            if (!name.is_string()) {
+                return;
+            }
+            const std::string& key = name.get_ref<const std::string&>();
+            if (!key.empty() && !ju::has_member(inventory, key)) {
+                inventory[key] = state;
                 ++added;
             }
         };
         auto put_all = [&put](const json* list, const char* state) {
             if (list != nullptr) {
-                for (const auto& name : *list) {
-                    put(name, state);
-                }
+                ju::for_each_element(*list, [&](const json& name) { put(name, state); });
             }
         };
         put_all(helix::json_util::find_array(*hardware, "optional"), "ignored");
         if (const json* expected = helix::json_util::find_array(*hardware, "expected")) {
-            for (const auto& name : *expected) {
-                const bool system = name.is_string() && is_system(name.get<std::string>());
+            ju::for_each_element(*expected, [&](const json& name) {
+                const bool system =
+                    name.is_string() && is_system(name.get_ref<const std::string&>());
                 put(name, system ? "acknowledged" : "seen");
-            }
+            });
         }
         if (const json* snapshot = helix::json_util::find_object(*hardware, "last_snapshot")) {
             for (const char* list : {"heaters", "sensors", "fans", "leds", "filament_sensors"}) {
@@ -1629,8 +1557,8 @@ static void migrate_v36_to_v37(json& config, const std::string& /*config_path*/)
         }
         (*hardware)["inventory"] = std::move(inventory);
         spdlog::info("[Config] Migration v37: printer '{}' hardware inventory ({} entries added)",
-                     it.key(), added);
-    }
+                     printer_id, added);
+    });
 }
 
 using MigrationFn = void (*)(json& config, const std::string& config_path);
@@ -1663,8 +1591,8 @@ namespace helix::config::detail {
 /// Run all versioned migrations in sequence from current version to kCurrentConfigVersion
 void run_versioned_migrations(json& config, const std::string& config_path) {
     int version = 0;
-    if (config.contains("config_version")) {
-        const json& stamp = config["config_version"];
+    if (const json* stamp_ptr = ju::find_member(config, "config_version")) {
+        const json& stamp = *stamp_ptr;
         // Running the chain from 0 would replay steps written for older shapes
         // over a current document, so an unreadable stamp
         // leaves the document unmigrated and unstamped for the user to fix.

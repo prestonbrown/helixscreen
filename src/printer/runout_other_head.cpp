@@ -105,7 +105,7 @@ HeadVerdict head_verdict(const HeadFacts& h, const HeadFacts* runout,
     return v;
 }
 
-// --- Provider rows ---------------------------------------------------------
+// Provider rows
 
 /// Snapmaker U1. The firmware takes no tool map while paused and has no
 /// "resume on head N". Its Auto-Replenish (INNER_AUTO_REPLENISH_FILAMENT, the

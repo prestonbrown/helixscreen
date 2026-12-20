@@ -90,7 +90,7 @@
           <!-- Empty search result message -->
           <lv_obj width="100%"
                   flex_grow="1" scrollable="false" hidden="true" flex_flow="column" style_flex_main_place="center"
-                  style_flex_cross_place="center">
+                  style_flex_cross_place="center" style_flex_track_place="center">
             <bind_flag_if cond="wizard_printer_view eq 2 and wizard_printer_match_count eq 0"
                           flag="hidden" invert="true"/>
             <text_body text="No printers found" style_text_color="#text_muted" style_text_align="center"/>

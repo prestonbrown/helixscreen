@@ -27,9 +27,7 @@
 
 using namespace helix;
 
-// ============================================================================
 // CONSTRUCTOR
-// ============================================================================
 
 NotificationHistoryPanel::NotificationHistoryPanel(PrinterState& printer_state, IMoonrakerAPI* api,
                                                    NotificationHistory& history)
@@ -41,9 +39,7 @@ NotificationHistoryPanel::~NotificationHistoryPanel() {
     deinit_subjects();
 }
 
-// ============================================================================
 // PANELBASE IMPLEMENTATION
-// ============================================================================
 
 void NotificationHistoryPanel::init_subjects() {
     if (subjects_initialized_) {
@@ -106,9 +102,7 @@ void NotificationHistoryPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
     spdlog::info("[{}] Setup complete", get_name());
 }
 
-// ============================================================================
 // PUBLIC API
-// ============================================================================
 
 void NotificationHistoryPanel::refresh() {
     if (!panel_) {
@@ -155,9 +149,7 @@ void NotificationHistoryPanel::refresh() {
     spdlog::debug("[{}] Refreshed: {} entries displayed", get_name(), entries.size());
 }
 
-// ============================================================================
 // PRIVATE HELPERS
-// ============================================================================
 
 int NotificationHistoryPanel::severity_index(ToastSeverity severity) {
     switch (severity) {
@@ -182,9 +174,7 @@ std::string NotificationHistoryPanel::format_timestamp(uint64_t timestamp_ms) {
     return helix::display_format::format_relative_time(diff_ms);
 }
 
-// ============================================================================
 // BUTTON HANDLERS
-// ============================================================================
 
 void NotificationHistoryPanel::handle_history_version_change(int32_t version) {
     if (version == last_applied_history_version_) {
@@ -214,9 +204,7 @@ void NotificationHistoryPanel::handle_clear_clicked() {
     spdlog::info("[{}] History cleared by user", get_name());
 }
 
-// ============================================================================
 // ACTION DISPATCH
-// ============================================================================
 
 void NotificationHistoryPanel::handle_item_clicked(size_t index) {
     if (index < row_actions_.size() && !row_actions_[index].empty()) {
@@ -276,9 +264,7 @@ std::function<void()> notification_action_handler(const std::string& action) {
 
 } // namespace helix::ui
 
-// ============================================================================
 // GLOBAL INSTANCE (needed by main.cpp)
-// ============================================================================
 
 NotificationHistoryPanel& get_global_notification_history_panel() {
     return helix::lazy_global<NotificationHistoryPanel>("NotificationHistoryPanel",

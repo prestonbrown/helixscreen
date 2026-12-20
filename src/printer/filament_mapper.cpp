@@ -18,9 +18,9 @@ std::string FilamentMapper::external_spool_name() {
 }
 
 std::string FilamentMapper::slot_name(const AvailableSlot& slot) {
-    return slot.is_external_spool()
-               ? external_spool_name()
-               : helix::ui::lane_label(slot.noun, slot.unit_display_name, slot.local_slot_index);
+    return slot.is_external_spool() ? external_spool_name()
+                                    : helix::ui::active_tool_lane_label(
+                                          slot.noun, slot.unit_display_name, slot.local_slot_index);
 }
 
 std::string FilamentMapper::format_slot_label(const AvailableSlot& slot) {

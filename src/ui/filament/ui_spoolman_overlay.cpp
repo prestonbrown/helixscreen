@@ -13,6 +13,7 @@
 #include "ui_modal.h"
 
 #include "json_utils.h"
+#include "local_spool_export.h"
 #include "rest_response.h"
 #include "ui/ui_widget_helpers.h"
 #if HELIX_HAS_LABEL_PRINTER
@@ -90,8 +91,35 @@ void SpoolmanOverlay::init_subjects() {
     });
 }
 
+void SpoolmanOverlay::handle_export_clicked() {
+    const LocalSpoolExportView view = current_local_spool_export();
+    // Only an offer, or a copy that stopped, can start; a running or finished one shows its
+    // progress or result.
+    if (view.phase != LocalSpoolExportView::Phase::Offer &&
+        view.phase != LocalSpoolExportView::Phase::Failed) {
+        return;
+    }
+    modal_confirm(
+        lv_tr("Copy local spools?"),
+        lv_tr("Every local spool is added to Spoolman, and lanes that hold one switch to its "
+              "Spoolman spool. Each local spool is archived once it is copied."),
+        ModalSeverity::Info, lv_tr("Copy"), [] {
+            start_local_spool_export([](const std::string& message) {
+                spdlog::warn("[SpoolmanOverlay] The copy was refused: {}", message);
+                ToastManager::instance().show(ToastSeverity::WARNING,
+                                              lv_tr("Couldn't start the copy to Spoolman"), 4000);
+            });
+        });
+}
+
 void SpoolmanOverlay::register_callbacks() {
     register_xml_callbacks({
+        {"on_spool_export_clicked",
+         [](lv_event_t*) { get_spoolman_overlay().handle_export_clicked(); }},
+        {"on_spool_tag_pick_here_changed",
+         [](lv_event_t* e) {
+             SettingsManager::instance().set_spool_tag_pick_here(event_checked(e));
+         }},
         {"on_ams_spoolman_sync_toggled",
          [](lv_event_t* e) {
              const bool is_checked = event_checked(e);
@@ -590,7 +618,7 @@ void SpoolmanOverlay::with_config_root(std::function<void(const std::string&)> n
     auto token = lifetime_.token();
     api_->files().get_file_roots(
         [this, token, next](const std::vector<FileRoot>& roots) {
-            // === BG THREAD: pure lookup into a local ===
+            // BG THREAD: pure lookup into a local
             const std::string root = helix::writable_root_path(roots, "config");
             token.defer("SpoolmanOverlay::config_root", [this, root, next]() {
                 config_root_abs_ = root;
@@ -619,7 +647,7 @@ void SpoolmanOverlay::resolve_spoolman_target_with_root(const std::string& confi
 
     api_->rest().get_server_config(
         [this, token, config_root_abs, on_done](const RestResponse& resp) {
-            // === BG THREAD: parse into locals only, never touch `this` ===
+            // BG THREAD: parse into locals only, never touch `this`
             std::string config_file; // absolute path, when this build exposes it
             std::string data_path;   // ditto
             std::vector<helix::LoadedConfigFile> files;
@@ -755,7 +783,7 @@ void SpoolmanOverlay::resolve_spoolman_target_with_root(const std::string& confi
                 helix::MoonrakerConfigManager::candidates_are_speculative(verify_path,
                                                                           config_root_abs);
 
-            // === MAIN THREAD: apply the resolution, then verify by content ===
+            // MAIN THREAD: apply the resolution, then verify by content
             token.defer(
                 "SpoolmanOverlay::resolve_target",
                 [this, info, target_path, target_candidates, verify_path, verify_candidates,
@@ -870,7 +898,7 @@ void SpoolmanOverlay::verify_config_reachable(
         "config", candidate,
         [this, token, required_sections, reported_name, candidates, index, candidate, in_place,
          speculative, on_done](const std::string& content) {
-            // === BG THREAD: pure string comparison, no `this` ===
+            // BG THREAD: pure string comparison, no `this`
             // Moonraker reports the sections it parsed when it last started, so a file
             // edited since then legitimately disagrees with the list. Only a wholesale
             // disagreement means we are looking at a different file.
@@ -995,7 +1023,7 @@ void SpoolmanOverlay::check_stale_helix_conf(const std::string& target_path,
     api_->transfers().download_file(
         "config", helix_path,
         [this, token, ready, helix_path, target_path, on_done](const std::string& helix) {
-            // === BG THREAD: pure check ===
+            // BG THREAD: pure check
             bool stale = helix::MoonrakerConfigManager::has_section(helix, "spoolman");
             token.defer("SpoolmanOverlay::stale_helix_check", [stale, ready, helix_path,
                                                                target_path, on_done]() {
@@ -1086,7 +1114,7 @@ void SpoolmanOverlay::try_local_config_fallback(const std::string& detail, const
     auto token = lifetime_.token();
     const std::string root = config_root_abs_;
     helix::http::HttpExecutor::slow().submit([this, token, root, detail, host, port]() {
-        // === BG THREAD: /proc walk (blocking IO) + pure planning, never touch `this` ===
+        // BG THREAD: /proc walk (blocking IO) + pure planning, never touch `this`
         auto plan = helix::diag::plan_local_include(helix::diag::find_moonraker_processes(), root);
         // The write lands by temp-file-plus-rename in the config's own directory, so
         // the DIRECTORY has to be writable and searchable too — a mode-666 file inside
@@ -1137,7 +1165,7 @@ void SpoolmanOverlay::append_include_locally() {
     const auto plan = local_plan_;
 
     helix::http::HttpExecutor::slow().submit([this, token, plan]() {
-        // === BG THREAD: blocking file IO, never touch `this` ===
+        // BG THREAD: blocking file IO, never touch `this`
         std::string err;
         const bool ok = helix::diag::append_include_to_local_config(plan.vendor_config_abs,
                                                                     plan.helix_conf_abs, err);

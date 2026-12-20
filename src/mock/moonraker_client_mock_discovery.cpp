@@ -164,10 +164,23 @@ void MoonrakerClientMock::Impl::apply_written_config() {
         std::lock_guard<std::mutex> lock(written_config_mutex_);
         written.swap(written_config_);
     }
+    // A mock switch for the failure a real restart can show: Klipper comes back ready on a
+    // config whose values differ from what the edit wrote.
+    const bool keeps_old_values = helix::env_flag("HELIX_MOCK_RESTART_KEEPS_OLD_VALUES");
     for (const auto& [path, content] : written) {
+        if (keeps_old_values) {
+            spdlog::info("[MoonrakerClientMock] Restart keeps the old values of {}", path);
+            continue;
+        }
         const auto extruder = extruder_options(content);
         if (!extruder) {
             continue;
+        }
+        if (const auto nozzle = extruder->find("nozzle_diameter"); nozzle != extruder->end()) {
+            if (const auto mm = helix::text_io::parse_leading<double>(nozzle->second);
+                mm && *mm > 0.0) {
+                extruder_nozzle_diameter_ = *mm;
+            }
         }
         const auto control = extruder->find("control");
         const auto fan = extruder->find("cooling_fan");
@@ -580,7 +593,10 @@ void MoonrakerClientMock::Impl::populate_capabilities() {
               "defect_detection", "gcode_macro FILAMENT_DT_UPDATE", "gcode_macro FILAMENT_DT_QUERY",
               "gcode_macro EXTRUDER_OFFSET_ACTION_PROBE_CALIBRATE_ALL",
               "gcode_macro _EXTRUDER_OFFSET_ACTION_PRESTART",
-              "gcode_macro _EXTRUDER_OFFSET_ACTION_EXIT"}) {
+              "gcode_macro _EXTRUDER_OFFSET_ACTION_EXIT",
+              // Firmware 2.2.0's motor phase stepping.
+              "phase_stepping", "phase_stepping stepper_x", "phase_stepping stepper_y",
+              "phase_stepping_calibrate", "stepper_resonance_calibrate"}) {
             mock_objects.push_back(obj);
         }
         // The per-head hooks the offset calibration steps run.
@@ -980,6 +996,10 @@ void MoonrakerClientMock::Impl::populate_capabilities() {
     if (ff_vds_enabled()) {
         mock_objects.push_back("ff_vds");
     }
+    // HELIX_MOCK_LANETAG: lanetag-klipper's status object.
+    if (lanetag_enabled()) {
+        mock_objects.push_back("lanetag_klipper");
+    }
 
     append_skip_wrapper_objects(mock_objects);
     const std::vector<std::string> all_objects = first_listed(mock_objects);
@@ -1139,6 +1159,9 @@ void MoonrakerClientMock::Impl::rebuild_hardware_from_lists() {
     // The ff-vds module is not part of any discovery list, so a rebuild keeps it here.
     if (ff_vds_enabled()) {
         objects.push_back("ff_vds");
+    }
+    if (lanetag_enabled()) {
+        objects.push_back("lanetag_klipper");
     }
 
     // Chamber-backend surfaces (bare diagnostics object, filter-fan pin) are

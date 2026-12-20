@@ -337,9 +337,7 @@ class WifiBackend : public helix::net::Ipv4Configurable {
         bool unresponsive{false};
     };
 
-    // ========================================================================
     // Lifecycle Management
-    // ========================================================================
 
     /**
      * @brief Set silent mode (suppress error modals on startup)
@@ -433,9 +431,7 @@ class WifiBackend : public helix::net::Ipv4Configurable {
      */
     virtual bool is_running() const = 0;
 
-    // ========================================================================
     // Event System
-    // ========================================================================
 
     /**
      * @brief Register callback for WiFi events
@@ -459,9 +455,7 @@ class WifiBackend : public helix::net::Ipv4Configurable {
     void register_event_callback(const std::string& name,
                                  std::function<void(const std::string&)> callback);
 
-    // ========================================================================
     // Network Scanning
-    // ========================================================================
 
     /**
      * @brief Trigger network scan (async)
@@ -493,9 +487,7 @@ class WifiBackend : public helix::net::Ipv4Configurable {
      */
     virtual WiFiError get_scan_results(std::vector<WiFiNetwork>& networks) = 0;
 
-    // ========================================================================
     // Connection Management
-    // ========================================================================
 
     /**
      * @brief Connect to network (async)
@@ -682,9 +674,7 @@ class WifiBackend : public helix::net::Ipv4Configurable {
                          "Cannot forget this network on this platform");
     }
 
-    // ========================================================================
     // Status Queries
-    // ========================================================================
 
     /**
      * @brief Get current connection status
@@ -721,9 +711,7 @@ class WifiBackend : public helix::net::Ipv4Configurable {
         return false;
     }
 
-    // ========================================================================
     // Regulatory Country
-    // ========================================================================
 
     /// Whether get_country()/set_country() can read and set the radio's
     /// regulatory country. False where something else owns the radio (the
@@ -762,9 +750,7 @@ class WifiBackend : public helix::net::Ipv4Configurable {
         return WiFiError(WiFiResult::NOT_SUPPORTED, "set_country not supported by this backend");
     }
 
-    // ========================================================================
     // Factory Methods
-    // ========================================================================
 
     /**
      * @brief Create appropriate backend for current platform

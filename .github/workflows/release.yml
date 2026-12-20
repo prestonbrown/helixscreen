@@ -1114,8 +1114,8 @@ jobs:
   # build number App Store Connect has seen can never be reused, so a version
   # whose GitHub release failed to materialize must not reach it. Stable and beta
   # releases upload; TestFlight is where a beta reaches testers, and a beta's
-  # build number sorts below the stable release it leads to. Dev (the trunk's
-  # alphas) never uploads.
+  # build number sorts below the stable release it leads to. Dev (alphas) never
+  # uploads.
   publish-ios:
     name: Publish to TestFlight
     needs: [build-ios, ios-config, release, publish-release, plan]
@@ -2308,7 +2308,7 @@ jobs:
               echo "::error::${CHANNEL} manifest lists ${esp_url}, which is not downloadable"
               ESP_FAILED="${ESP_FAILED:-} ${esp_url}"
             fi
-          done < <(jq -r '.assets | to_entries[] | select(.key | startswith("esp32-")) | .value | .url, (.app.url // empty), (.storage.url // empty)' <<<"$body")
+          done < <(jq -r '.assets | to_entries[] | select(.key | startswith("esp32-")) | .value | .url, (.app.url // empty), (.main.url // empty), (.storage.url // empty)' <<<"$body")
 
           echo "=== ${CHANNEL} manifest uploaded and verified (v${served}) ==="
         done
@@ -2699,8 +2699,8 @@ jobs:
   # release. The website ignores the dispatched tag: it resolves each docs
   # version (stable at the root, the other lines under /<version>/) from its own
   # release-tag prefix, so any release rebuilds every version correctly. That
-  # includes a dev-channel alpha (v1.2.0-alpha.N), which refreshes the /1.2/
-  # docs: do not gate this job on the channel.
+  # includes a prerelease (v1.2.0-beta.N), which refreshes the /1.2/ docs: do
+  # not gate this job on the channel.
   # Requires WEBSITE_DISPATCH_TOKEN: PAT with contents:write on helixscreen-website.
   # ============================================================================
   notify-website:

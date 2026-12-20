@@ -2290,7 +2290,6 @@ void FilamentPanel::show_external_spool_edit_modal() {
         [](const helix::ui::AmsEditOverlay::EditResult& result) {
             if (result.saved) {
                 AmsState::instance().commit_external_spool_edit(result.slot_info);
-                NOTIFY_INFO(lv_tr("External spool updated"));
             }
         });
 }
@@ -2764,7 +2763,7 @@ FilamentPanelOutcome panel_load_outcome(const FilamentOpPlan& plan) {
         case FilamentRefusal::BypassLoaded:
             // The bypass spool is still across the toolhead switch. That switch
             // sits above the cutter and reads the upstream piece, so no unload
-            // gcode can clear it -- only the user's hand (36205eb27). Feeding a
+            // gcode can clear it -- only the user's hand. Feeding a
             // lane into it would jam the hotend, so say what to do instead.
             out.toast = lv_tr("Remove the bypass spool from the toolhead first");
             break;

@@ -170,7 +170,7 @@
              keeps the healthy sentence off this panel - a runout WILL switch, and
              there is nothing to act on - while Off/Unknown/NeedsPlugin still
              surface. Self-hiding when the backend has no such mechanism. -->
-        <ams_endless_status name="endless_status" hide_when_healthy="1"/>
+        <ams_endless_status name="endless_status" hide_when_healthy="1" text_subject="ams_endless_headline"/>
       </lv_obj>
       <!-- Portrait takes the diagram's height; landscape grows into the column. -->
       <lv_obj name="units_waiting"

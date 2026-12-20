@@ -164,7 +164,7 @@ class PrintTuneOverlay : public OverlayBase {
     }
 
     //
-    // === OverlayBase Interface ===
+    // OverlayBase Interface
     //
 
     /**
@@ -216,7 +216,7 @@ class PrintTuneOverlay : public OverlayBase {
     void sync_to_state();
 
     //
-    // === Dependencies ===
+    // Dependencies
     //
 
     helix::IMoonrakerAPI* api_ = nullptr;
@@ -229,7 +229,7 @@ class PrintTuneOverlay : public OverlayBase {
     bool overlay_active_ = false;
 
     //
-    // === Subject Management ===
+    // Subject Management
     //
 
     SubjectManager subjects_;
@@ -286,7 +286,7 @@ class PrintTuneOverlay : public OverlayBase {
     char tune_z_tool_label_buf_[64] = "Tool 1";
 
     //
-    // === State ===
+    // State
     //
 
     // Z-offset step table and travel guard live in helix::zoffset
@@ -301,7 +301,7 @@ class PrintTuneOverlay : public OverlayBase {
     int flow_percent_ = 100;
 
     //
-    // === Observers ===
+    // Observers
     //
 
     ObserverGuard speed_observer_;

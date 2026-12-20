@@ -84,9 +84,7 @@ void close_list_then(const char* tag, std::function<void()> next) {
 
 } // namespace
 
-// =============================================================================
 // Callback Registration
-// =============================================================================
 
 void PrinterListOverlay::register_callbacks() {
     register_xml_callbacks({
@@ -124,9 +122,7 @@ void PrinterListOverlay::register_callbacks() {
     });
 }
 
-// =============================================================================
 // Lifecycle
-// =============================================================================
 
 void PrinterListOverlay::on_activate() {
     OverlayBase::on_activate();
@@ -134,9 +130,7 @@ void PrinterListOverlay::on_activate() {
     populate_printer_list();
 }
 
-// =============================================================================
 // Printer List Population
-// =============================================================================
 
 void PrinterListOverlay::populate_printer_list() {
     auto* cfg = Config::get_instance();
@@ -201,9 +195,7 @@ void PrinterListOverlay::populate_printer_list() {
                   active_id);
 }
 
-// =============================================================================
 // Action Handlers
-// =============================================================================
 
 void PrinterListOverlay::handle_switch_printer(const std::string& printer_id) {
     auto* cfg = Config::get_instance();

@@ -24,6 +24,7 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <vector>
 
 /**
  * @brief Callback for keypad value confirmation
@@ -71,9 +72,15 @@ struct ui_keypad_config_t {
     /// `on_confirm` receive the whole Celsius target the typed value commands.
     /// `unit_label` is replaced by the display unit's symbol.
     bool temperature = false;
+    /// Quick values shown as buttons above the keys (at most helix::ui::kMaxKeypadPresets). A tap
+    /// types the value and confirms it as Set does: a single choice saves at once.
+    std::vector<float> presets;
 };
 
 namespace helix::ui {
+
+/// How many preset buttons the keypad can show.
+inline constexpr size_t kMaxKeypadPresets = 4;
 
 /// Per-row facts a slider cannot answer about itself when its value is typed.
 /// Bounds are read from the lv_slider at tap time, so the XML stays the single

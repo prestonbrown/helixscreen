@@ -935,9 +935,7 @@ class GCodeParser {
         0}; ///< Count of segments with calculated width outside 0.1-2.0mm
 };
 
-// ============================================================================
 // Thumbnail Extraction (Standalone Functions)
-// ============================================================================
 
 /**
  * @brief Thumbnail extracted from G-code file header

@@ -45,7 +45,7 @@ Run it right on your printer, or on a separate device — a spare Pi, a mini PC,
 
 - **Customizable dashboard** — Multi-page grid with drag-to-reposition, edge resize, and 40+ widgets including temperature graphs, fan arcs, and power toggles
 - **Every feature at your fingertips** — 30+ panels, 20+ overlays, 20+ modals, 300+ XML layouts
-- **~15MB RAM on embedded targets, ~75MB disk** — sips memory on a Creality K1 or Flashforge AD5M; a few times more on 64-bit Pi, still well under what other touchscreen UIs need. Your printer's onboard SoC or an older Pi is plenty — no need to buy new hardware.
+- **About 15MB of RAM once running, ~75MB disk:** measured on printers like the Elegoo Centauri Carbon, Flashforge AD5M and Creality K1. It uses up to about 21MB in the first minutes after it starts, and about 5MB of the total is its own data; the rest is program code the system can reclaim when it needs room. A 64-bit Pi uses several times more. Your printer's onboard SoC or an older Pi is plenty, so there is no need to buy new hardware.
 - **Over 100 printers in the database** — Auto-detects your hardware and configures itself
 - **Multi-material ready** — 11 filament systems: AFC, Happy Hare, ACE, AD5X IFS, CFS, Snapmaker U1, QIDI Box, OpenAMS, Bondtech INDX (early support), any system publishing the Lane Status Surface (Lane Status), and tool changers including MedusaHC hotend changers, all with Spoolman
 - **Exclude objects** — Tap-to-exclude overhead map view with object outlines during prints
@@ -60,7 +60,7 @@ Run it right on your printer, or on a separate device — a spare Pi, a mini PC,
 |---------|-------------|-------------|---------------|
 | UI Framework | LVGL 9 XML | LVGL 8 C | GTK 3 (Python) |
 | Declarative UI | Full XML with reactive bindings | C only | Python only |
-| RAM Usage | ~15MB (32-bit) | ~15-20MB | ~50MB |
+| RAM Usage | ~15MB once running, up to ~21MB at start (32-bit printers) | ~7-8MB (as GrumpyScreen) | ~50MB with X server |
 | Disk Size | ~75-115MB | ~60-80MB | ~50MB |
 | Multi-Material | 11 filament systems | Limited | Basic |
 | Printer Database | 100+ models | — | Manual config |
@@ -68,6 +68,8 @@ Run it right on your printer, or on a separate device — a spare Pi, a mini PC,
 | Internationalization | 9 languages | — | 40+ languages |
 | Status | Pre-1.0, actively developed | Inactive | Mature (maintenance) |
 | Language | C++17 | C | Python 3 |
+
+RAM is resident memory measured on an Elegoo Centauri Carbon in December 2026, plus the median our telemetry reports across the AD5M, CC1 and K1. KlipperScreen's figure includes its X server and was measured on a FlashForge Adventurer 5M Pro in February 2026. GuppyScreen's was measured on GrumpyScreen, the actively developed fork of the same code. The method and raw numbers are in [docs/devel/PERFORMANCE.md](docs/devel/PERFORMANCE.md#memory-measured-on-the-cc1-2026-12-17).
 
 </details>
 
@@ -129,7 +131,7 @@ See [docs/devel/GALLERY.md](docs/devel/GALLERY.md) for the full gallery.
 
 **Visualization** — 3D G-code layer preview with memory-aware geometry budgets, 3D bed mesh with async rendering, print thumbnails, frequency response charts, unified temperature graph.
 
-**Calibration** — Input shaper with frequency response charts, belt tension comparison, PID tuning with live graph, MPC calibration (Kalico), bed mesh, screws tilt adjust, Z-offset, firmware retraction, probe management.
+**Calibration** — Input shaper with frequency response charts, belt balance comparison, PID tuning with live graph, MPC calibration (Kalico), bed mesh, screws tilt adjust, Z-offset, firmware retraction, probe management.
 
 **Integrations** — HelixPrint plugin, power devices with quick-toggle, print history, timelapse (Moonraker plugin), exclude objects with tap-to-exclude map view, LED control (5 backends), sound alerts (SDL/PWM/M300), Bluetooth label printing (Brother QL/PT, Niimbot, MakeID).
 
@@ -149,9 +151,9 @@ See [docs/devel/GALLERY.md](docs/devel/GALLERY.md) for the full gallery.
 | Creality Sonic Pad | armhf | Tested |
 | Flashforge AD5M / AD5M Pro | armv7-a | Tested |
 | Flashforge AD5X | MIPS32 | Tested |
+| QIDI Q2, Max 4, Plus 5 | aarch64 | Supported¹ |
 | Snapmaker U1 (SnapSwap toolchanger) | aarch64 | Tested³ |
 | WonderMaker ZR Ultra-S (four-head tool changer, [guide](docs/user/guide/install-zr-ultra-s.md)) | aarch64 | Community, from 1.2 |
-| QIDI Q2, Max 4, Plus 5 | aarch64 | Supported¹ |
 | Sovol SV06 / SV08 | Pi build | Tested |
 | Elegoo Centauri Carbon | armv7-a | Tested² |
 | x86 Mini PC (Debian) | x86_64 | Tested |
@@ -159,7 +161,8 @@ See [docs/devel/GALLERY.md](docs/devel/GALLERY.md) for the full gallery.
 | macOS / Linux, built from source | x86_64 / ARM64 | Development / CI |
 | Android phone, tablet or TV | arm64 / armv7 / x86_64 | Supported⁴ |
 
-¹ QIDI models with Linux framebuffer displays (Q2, Max 4, Plus 5) only. Stock firmware runs standard Moonraker and works directly; community firmware like [FreeDi](https://github.com/Phil1988/FreeDi), [53Aries/Q2-Firmware](https://github.com/53Aries/Q2-Firmware), or [FreeQIDI](https://github.com/Phil1988/FreeQIDI) is optional. Older models (X-Smart 3, X-Plus 3, X-Max 3, Q1 Pro, Plus 4) ship with QIDI's MKS PI smart-panel (a TJC serial HMI that *is* the UI; TJC is the Chinese OEM that Nextion licenses globally) and are **not compatible for on-device install** without a screen replacement — see [QIDI_SUPPORT.md → Display Compatibility](docs/devel/printers/QIDI_SUPPORT.md#display-compatibility) for why. Remote-control mode works on all six QIDI models regardless.
+
+¹ Only the QIDI models with a Linux framebuffer display (Q2, Max 4, Plus 5) can run HelixScreen on the printer. Their stock firmware runs standard Moonraker and works as is; the community firmwares [FreeDi](https://github.com/Phil1988/FreeDi), [Q2-Firmware](https://github.com/53Aries/Q2-Firmware) and [FreeQIDI](https://github.com/Phil1988/FreeQIDI) are optional. Older models (X-Smart 3, X-Plus 3, X-Max 3, Q1 Pro, Plus 4) use the MKS PI smart panel, a serial HMI that is the screen itself, so an on-printer install needs a screen replacement first ([display compatibility](docs/devel/printers/QIDI_SUPPORT.md#display-compatibility)). Remote-control mode works on all six QIDI models.
 
 ² Elegoo Centauri Carbon requires the community [OpenCentauri COSMOS](https://github.com/OpenCentauri/cosmos) firmware, version 26.07.0 or newer ([docs](https://docs.opencentauri.cc/klipper-conversion/cosmos/cosmos/); stock Elegoo firmware has no SSH, Klipper, or Moonraker). Ships with factory white-balance calibration for the 4.3" panel.
 
@@ -229,7 +232,7 @@ For the daily-workflow reference (run flags, logging, config, IDE setup), see [d
 ## FAQ
 
 **How is this different from GuppyScreen/KlipperScreen?**
-More features, far lower RAM use (~15MB on embedded targets vs ~50MB for KlipperScreen), and actively developed. The lighter footprint means the printer you have or a Pi you've owned for years is plenty — no need to chase new SBC hardware. See the [comparison table](#why-helixscreen).
+More features, about 15MB of RAM once running on 32-bit printers against about 50MB for KlipperScreen and its X server, and actively developed. The lighter footprint means the printer you have or a Pi you've owned for years is plenty — no need to chase new SBC hardware. See the [comparison table](#why-helixscreen).
 
 **Can I run HelixScreen on a separate device instead of on my printer?**
 Yes. Install it on any supported Linux device — a spare Pi, a mini PC, even your desktop — and enter your printer's IP in the wizard's Moonraker step. This is ideal when the printer is on the floor and you want the screen at your desk. Point it at Moonraker (port `7125`), not Mainsail/Fluidd. See [Remote screen setup](docs/user/INSTALL.md#remote-screen-setup-run-on-a-separate-device).

@@ -118,13 +118,13 @@ void AmsState::run_legacy_spool_import() {
                     legacy_import_.owed[tool] = spool_id;
                     continue;
                 }
-                if (lane->info.spoolman_id > 0) {
+                if (has_tracked_spool(lane->info)) {
                     continue;
                 }
                 const helix::ams::LaneId lane_id = backend->lane_id(lane->slot);
                 const std::uint64_t filed_before = helix::ams::pending_filings(lane_id);
                 SlotInfo linked = lane->info;
-                linked.spoolman_id = spool_id;
+                set_spool_link(linked, LinkedSpool::spoolman(spool_id));
                 const AmsError err = commit_slot_edit(lane->slot, lane->info, linked);
                 if (!err.success()) {
                     spdlog::info("{} tool {} spool {} -> lane {}: {}; kept for the next connect",

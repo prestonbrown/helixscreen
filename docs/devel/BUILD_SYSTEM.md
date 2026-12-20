@@ -2529,7 +2529,7 @@ The iOS app's build, bundle layout and signing are in [IOS.md](IOS.md).
 | `HELIX_BACKLIGHT_FLOOR_PERCENT` | 0 | Lowest visible raw backlight level, percent of the raw range. 20 on `k2`, applied only by the sysfs and Sonic Pad CLI backends (the sysfs panel on community K2 firmware renders lower levels as off, #1709); the Allwinner `/dev/disp` backend ignores it. `/display/backlight_floor_percent` in settings.json overrides it on every backend |
 
 The `HELIX_HAS_*` compile-out gates (label printing, the vendor filament systems, the G-code
-viewer, the 3D bed mesh, plugins, timelapse viewing, Belt Tension, the Toolhead widget, the
+viewer, the 3D bed mesh, plugins, timelapse viewing, Belt Balance, the Toolhead widget, the
 image tagger, the hi-DPI font rungs, CJK) take their defaults from `include/helix_features.h`,
 one `#ifndef` block each. `lvgl_pch.h` brings that header into every C++ source in all three
 builds, so a gate a build does not pass keeps its default instead of reading as 0 in `#if`.

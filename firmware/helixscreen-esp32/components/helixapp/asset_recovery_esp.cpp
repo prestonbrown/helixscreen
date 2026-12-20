@@ -10,6 +10,7 @@
 #include "esp_netif.h"
 #include "esp_ota_ops.h"
 #include "esp_partition.h"
+#include "esp_partition_io.h"
 #include "esp_system.h"
 #include "esp_timer.h"
 #include "esp_wifi.h"
@@ -107,31 +108,6 @@ void store_history(const std::string& record) {
     nvs_close(h);
 }
 
-class EspPartitionIo final : public PartitionIo {
-  public:
-    explicit EspPartitionIo(const esp_partition_t* partition) : partition_(partition) {}
-
-    std::uint64_t size() const override {
-        return partition_->size;
-    }
-    bool erase(std::uint64_t offset, std::uint64_t len, std::string& error) override {
-        const esp_err_t err = esp_partition_erase_range(partition_, offset, len);
-        if (err != ESP_OK)
-            error = std::string("esp_partition_erase_range: ") + esp_err_to_name(err);
-        return err == ESP_OK;
-    }
-    bool write(std::uint64_t offset, const std::uint8_t* data, std::size_t len,
-               std::string& error) override {
-        const esp_err_t err = esp_partition_write(partition_, offset, data, len);
-        if (err != ESP_OK)
-            error = std::string("esp_partition_write: ") + esp_err_to_name(err);
-        return err == ESP_OK;
-    }
-
-  private:
-    const esp_partition_t* partition_;
-};
-
 const esp_partition_t* storage_partition() {
     return esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY,
                                     kPartitionLabel);
@@ -208,7 +184,7 @@ ApplyResult fetch_assets(const esp_partition_t* partition, std::uint8_t* buf,
     const ProgressFn progress = [](std::uint64_t done, std::uint64_t total) {
         s_percent.store(static_cast<int>(done * 100 / total));
     };
-    EspPartitionIo io(partition);
+    helix::esp::EspPartitionIo io(partition);
     HeaderLastWriter writer(io, kSectorBytes);
     helix::esp::EspHttpSource source;
     std::string error;
@@ -360,22 +336,39 @@ extern "C" bool asset_storage_matches(const char* sha256, uint32_t size) {
     if (!partition || size == 0 || size > partition->size)
         return false;
     const int64_t start_us = esp_timer_get_time();
-    // Read through an internal buffer: the SHA peripheral's DMA reads internal RAM. mbedtls
+    // Hashed through an internal buffer: the SHA peripheral's DMA reads internal RAM. mbedtls
     // here rather than helix::Sha256Hasher because it runs on that peripheral, and this check
     // is on every boot's path.
     auto* buf = static_cast<unsigned char*>(
         heap_caps_malloc(kChunkBytes, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
     if (!buf)
         return false;
+    // esp_partition_read turns the cache off for every read, and a panel refill that
+    // reads the PSRAM framebuffer then repeats stale lines: the boot splash when it did
+    // not fit in internal RAM (lvgl_glue.c), the update screen when its band did not.
+    // Reading through a mapping keeps the cache on. A mapping the MMU cannot fit falls
+    // back to plain reads.
+    const void* mapped = nullptr;
+    esp_partition_mmap_handle_t map_handle = 0;
+    if (esp_partition_mmap(partition, 0, size, ESP_PARTITION_MMAP_DATA, &mapped, &map_handle) !=
+        ESP_OK) {
+        mapped = nullptr;
+        ESP_LOGW("assets", "storage not mappable; hashing with plain reads");
+    }
     mbedtls_sha256_context ctx;
     mbedtls_sha256_init(&ctx);
     int rc = mbedtls_sha256_starts(&ctx, 0);
     for (uint32_t offset = 0; rc == 0 && offset < size; offset += kChunkBytes) {
         const uint32_t n = std::min<uint32_t>(kChunkBytes, size - offset);
-        rc = esp_partition_read(partition, offset, buf, n) == ESP_OK
-                 ? mbedtls_sha256_update(&ctx, buf, n)
-                 : -1;
+        if (mapped)
+            std::memcpy(buf, static_cast<const unsigned char*>(mapped) + offset, n);
+        else if (esp_partition_read(partition, offset, buf, n) != ESP_OK)
+            rc = -1;
+        if (rc == 0)
+            rc = mbedtls_sha256_update(&ctx, buf, n);
     }
+    if (mapped)
+        esp_partition_munmap(map_handle);
     unsigned char digest[32] = {};
     if (rc == 0)
         rc = mbedtls_sha256_finish(&ctx, digest);

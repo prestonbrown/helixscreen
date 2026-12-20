@@ -138,9 +138,7 @@ struct PrintFileData {
     uint32_t esp_thumbnail_shown = 0;
 #endif
 
-    // ========================================================================
     // FACTORY METHODS
-    // ========================================================================
 
     /**
      * @brief Create PrintFileData from Moonraker FileInfo

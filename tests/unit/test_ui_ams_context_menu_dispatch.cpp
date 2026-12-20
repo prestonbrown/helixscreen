@@ -412,6 +412,36 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         CHECK(backend->get_slot_info(0).material == "ASA");
     }
 
+    SECTION("Clear does nothing once the lane was linked to a registry spool since the notice") {
+        LifecycleGuard hold(PrintState::Idle);
+        helix::ui::offer_clear_after_unverified_insert(0);
+        REQUIRE(toasts.size() == 1);
+
+        helix::SlotInfo relinked = backend->get_slot_info(0);
+        helix::set_spool_link(relinked, helix::LinkedSpool::local(7));
+        REQUIRE(helix::test::apply_edit(*backend, 0, relinked).success());
+        REQUIRE(backend->get_slot_info(0).local_spool_id == 7);
+        const std::string material = backend->get_slot_info(0).material;
+        REQUIRE_FALSE(material.empty());
+
+        REQUIRE(helix::ui::fire_last_toast_action());
+        CHECK(backend->get_slot_info(0).material == material);
+        CHECK(backend->get_slot_info(0).local_spool_id == 7);
+    }
+
+    SECTION("offered on a lane that holds only a registry link") {
+        LifecycleGuard hold(PrintState::Idle);
+        REQUIRE(helix::ui::ams_dispatch_backend_action(MenuAction::CLEAR_SPOOL, 1, nullptr));
+        helix::SlotInfo linked = backend->get_slot_info(1);
+        helix::set_spool_link(linked, helix::LinkedSpool::local(7));
+        REQUIRE(helix::test::apply_edit(*backend, 1, linked).success());
+        REQUIRE_FALSE(backend->get_slot_info(1).has_filament_info());
+        toasts.clear();
+
+        helix::ui::offer_clear_after_unverified_insert(1);
+        CHECK(toasts.size() == 1);
+    }
+
     SECTION("not offered on a lane with nothing to clear") {
         LifecycleGuard hold(PrintState::Idle);
         REQUIRE(helix::ui::ams_dispatch_backend_action(MenuAction::CLEAR_SPOOL, 1, nullptr));

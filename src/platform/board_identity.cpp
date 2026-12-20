@@ -215,6 +215,9 @@ Board current() {
         const std::string key = platform::current_key();
         std::string package;
         if (platform::packages_per_board(key)) {
+            // The real path, not app_get_install_root(), which resolves through
+            // this module: only platforms that ship a package per board reach
+            // here, and a device install has no symlinked build/.
             if (const auto exe = helix::fs::read_symlink("/proc/self/exe"))
                 package = installed_package_asset(resolve_data_root_from_exe(*exe));
         }

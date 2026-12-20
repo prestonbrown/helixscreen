@@ -60,6 +60,10 @@ post-build step on the `main` target.
 (network label printers). Without those two keys, discovery and connections to LAN hosts fail
 silently. A service type missing from `NSBonjourServices` cannot be browsed at all.
 
+SDL is built with `SDL_HIDAPI` off. Its game controller driver links CoreBluetooth, and App Store
+Connect warns (ITMS-90683) about an app that links it without `NSBluetoothAlwaysUsageDescription`.
+CI fails if the app links CoreBluetooth.
+
 `ITSAppUsesNonExemptEncryption` is false: the app uses only the encryption iOS itself provides
 (HTTPS through `NSURLSession`), so TestFlight does not ask about export compliance on each upload.
 
@@ -148,7 +152,7 @@ Once configured:
   the IPA (SDK floor, required Info.plist keys, signature) without uploading anything.
 - **Publish.** `publish-ios` uploads that IPA to TestFlight with `xcrun altool`. It runs only
   after the GitHub release is published, because App Store Connect never accepts a build number
-  twice. Stable and beta releases upload; the trunk's dev alphas do not. A beta's build number
+  twice. Stable and beta releases upload; dev-channel alphas do not. A beta's build number
   sorts below the stable release it leads to, so a beta upload never blocks that release's.
   Which TestFlight build goes to App Store review is chosen in App Store Connect.
 

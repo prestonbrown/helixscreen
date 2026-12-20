@@ -69,9 +69,7 @@ void paint_row_spool(lv_obj_t* row, const std::optional<SlotInfo>& spool) {
 
 } // namespace
 
-// ============================================================================
 // DryerSpoolMenu
-// ============================================================================
 
 void DryerSpoolMenu::init() {
     s_subjects.ensure_init([] {
@@ -180,9 +178,7 @@ void DryerSpoolMenu::pick_action(PlaceAction action) {
     }
 }
 
-// ============================================================================
 // DryerSpoolPlaces
-// ============================================================================
 
 std::string dryer_place_name(int index_in_zone, int places_in_zone) {
     if (places_in_zone == 2) {
@@ -407,15 +403,16 @@ AmsEditOverlay::SpoolTarget DryerSpoolPlaces::editor_target(int place,
     auto replaced = std::make_shared<std::optional<standalone_dryer::SpoolPosition>>();
     target.commit = [this, tok, place, dryer, replaced](const SlotInfo& spool) {
         if (tok.expired() || dryer != dryer_id_ || place >= static_cast<int>(positions_.size())) {
-            return;
+            return false;
         }
         *replaced = positions_[static_cast<size_t>(place)];
         standalone_dryer::SpoolPosition p;
-        if (spool.spoolman_id > 0 || !spool.material.empty()) {
+        if (has_tracked_spool(spool) || !spool.material.empty()) {
             p.kind = standalone_dryer::SpoolPosition::Kind::Spool;
             p.spool = spool;
         }
         set_place(place, p);
+        return true;
     };
     target.undo = [this, tok, place, dryer, replaced]() {
         if (tok.expired() || dryer != dryer_id_ || !replaced->has_value()) {

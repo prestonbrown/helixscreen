@@ -82,6 +82,16 @@ class TestOrca:
         assert r["bounds"]["max_hotend_temp"] == 240.0
         assert r["bounds"]["max_bed_temp"] == 60.0
 
+    def test_flow_types_are_read_as_written(self):
+        assert analysis.parse_config_comment(b"; nozzle_volume_type = Standard,High Flow") \
+            == ("nozzle_volume_type", "Standard,High Flow")
+        header = analysis.header_from_config({"nozzle_volume_type": "Standard,High Flow"})
+        assert header["nozzle_volume_types"] == ["Standard", "High Flow"]
+        semicolons = analysis.header_from_config({"nozzle_volume_type": "Standard;High Flow"})
+        assert semicolons["nozzle_volume_types"] == ["Standard", "High Flow"]
+        assert analysis.header_from_config({})["nozzle_volume_types"] == []
+        assert analysis.header_from_config({"nozzle_volume_type": ""})["nozzle_volume_types"] == []
+
     def test_objects_from_define_lines(self, gc):
         objects = run(gc, "orca_two_tool.gcode").record["objects"]
         assert objects["source"] == "define"
@@ -120,7 +130,7 @@ class TestPrusa:
         # printer_settings_id is in this file too: the model is printer_model's
         assert r["header"]["printer_model"] == "MK4"
         assert r["header"]["nozzle_diameters"] == [0.6]
-        assert r["header"]["nozzle_volume_types"] == []  # PrusaSlicer writes none
+        assert r["header"]["nozzle_volume_types"] == []
         # extruder_colour is empty, so filament_colour answers
         assert r["tools"][0]["color"] == "#00FF00"
 
@@ -350,15 +360,6 @@ def test_parse_object_define():
     assert parse_object_define("EXCLUDE_OBJECT_DEFINE CENTER=1,2") is None
 
 
-def test_orcas_nozzle_flow_types_are_read_as_written():
-    from helix_analysis import header_from_config, parse_config_comment
-    assert parse_config_comment(b"; nozzle_volume_type = Standard,High Flow") \
-        == ("nozzle_volume_type", "Standard,High Flow")
-    header = header_from_config({"nozzle_volume_type": "Standard,High Flow"})
-    assert header["nozzle_volume_types"] == ["Standard", "High Flow"]
-    assert header_from_config({})["nozzle_volume_types"] == []
-
-
 def test_a_preset_name_is_never_the_printer_model():
     from helix_analysis import header_from_config
     assert header_from_config({"printer_settings_id": "My Voron"})["printer_model"] is None
@@ -554,14 +555,14 @@ class FakeRequest:
         return self.params.get(key, default)
 
 
-async def make(gc, cpu_count=4, state="standby", files=None):
+async def make(gc, cpu_count=4, state="standby", files=None, memory_kb=1 << 20):
     if files is not None:
         for f in list(gc.iterdir()):
             if f.is_file() and f.name not in files:
                 f.unlink()
     helix = FakeHelix(gc)
     helix.klippy_apis.state = state
-    comp = HelixAnalysis(helix, cpu_count=cpu_count)
+    comp = HelixAnalysis(helix, cpu_count=cpu_count, memory_kb=memory_kb)
     comp.register()
     await comp.start()
     return helix, comp
@@ -595,7 +596,7 @@ class TestComponent:
         shutil.move(str(gc / "cura_mesh.gcode"), str(gc / "sub" / "cura_mesh.gcode"))
         helix = FakeHelix(gc)
         helix.file_manager.gcode_metadata.entries["sub/cura_mesh.gcode"] = {"size": 1}
-        comp = HelixAnalysis(helix, cpu_count=4)
+        comp = HelixAnalysis(helix, cpu_count=4, memory_kb=1 << 20)
         comp.register()
         await comp.start()
         await settle(comp)
@@ -664,10 +665,66 @@ class TestComponent:
         assert "no_define.gcode" in comp.records
 
     @pytest.mark.asyncio
+    async def test_held_while_printing_on_a_low_memory_host(self, gc):
+        helix, comp = await make(gc, cpu_count=2, memory_kb=117464, state="printing",
+                                 files={"no_define.gcode"})
+        await asyncio.sleep(0.05)
+        assert comp.queue_held()
+        assert comp.records == {}
+        await comp.on_job_state_changed(None, {}, {"state": "complete"})
+        await settle(comp)
+        assert "no_define.gcode" in comp.records
+
+    @pytest.mark.asyncio
+    async def test_a_print_starting_as_another_ends_keeps_the_hold(self, gc):
+        """Both job events can arrive before the waiting queue runs."""
+        helix, comp = await make(gc, cpu_count=2, memory_kb=117464, state="printing",
+                                 files={"no_define.gcode"})
+        await asyncio.sleep(0.05)
+        await comp.on_job_state_changed(None, {}, {"state": "complete"})
+        await comp.on_job_state_changed(None, {}, {"state": "printing"})
+        await asyncio.sleep(0.05)
+        assert not comp._runner.running
+        assert "no_define.gcode" in comp._queue
+        await comp.on_job_state_changed(None, {}, {"state": "complete"})
+        await settle(comp)
+        assert "no_define.gcode" in comp.records
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("memory_kb, held", [(117464, True), (1 << 20, False)])
+    async def test_the_hold_follows_the_hosts_own_memory(self, gc, monkeypatch, memory_kb, held):
+        monkeypatch.setattr(analysis.reader, "host_memory_kb", lambda: memory_kb)
+        helix = FakeHelix(gc)
+        helix.klippy_apis.state = "printing"
+        comp = HelixAnalysis(helix, cpu_count=2)
+        comp.register()
+        await comp.start()
+        assert comp.queue_held() is held
+        await comp.close()
+
+    @pytest.mark.asyncio
+    async def test_klipper_ready_while_a_print_runs_keeps_the_hold(self, gc):
+        helix, comp = await make(gc, cpu_count=2, memory_kb=117464, state="printing",
+                                 files={"no_define.gcode"})
+        await helix.server.handlers["server:klippy_ready"][0]()
+        await asyncio.sleep(0.05)
+        assert comp.queue_held()
+        assert comp.records == {}
+
+    @pytest.mark.asyncio
+    async def test_klipper_restarting_mid_print_releases_the_queue(self, gc):
+        helix, comp = await make(gc, cpu_count=2, memory_kb=117464, state="printing",
+                                 files={"no_define.gcode"})
+        helix.klippy_apis.state = "standby"
+        await helix.server.handlers["server:klippy_ready"][0]()
+        await settle(comp)
+        assert "no_define.gcode" in comp.records
+
+    @pytest.mark.asyncio
     async def test_switched_off_answers_disabled_and_drops_the_queue(self, gc):
         helix = FakeHelix(gc)
         helix.feature_on = False
-        comp = HelixAnalysis(helix, cpu_count=4)
+        comp = HelixAnalysis(helix, cpu_count=4, memory_kb=1 << 20)
         comp.register()
         await comp.start()
         await settle(comp)
@@ -725,7 +782,7 @@ class TestComponent:
     async def test_records_survive_a_restart_without_reanalysis(self, gc):
         helix, comp = await make(gc, files={"no_define.gcode"})
         await settle(comp)
-        again = HelixAnalysis(helix, cpu_count=4)
+        again = HelixAnalysis(helix, cpu_count=4, memory_kb=1 << 20)
         helix.server.events.clear()
         await again.start()
         await settle(again)
@@ -737,7 +794,7 @@ class TestComponent:
         helix, comp = await make(gc, files={"no_define.gcode", "cura_mesh.gcode"})
         await settle(comp)
         (gc / "cura_mesh.gcode").unlink()
-        again = HelixAnalysis(helix, cpu_count=4)
+        again = HelixAnalysis(helix, cpu_count=4, memory_kb=1 << 20)
         await again.start()
         await settle(again)
         assert set(again.records) == {"no_define.gcode"}
@@ -933,6 +990,36 @@ class TestWorker:
         await settle(comp)
         assert "no_define.gcode" in comp.records
 
+    @pytest.mark.asyncio
+    async def test_a_print_starting_while_the_worker_spawns_still_stops_it(
+            self, gc, tmp_path, monkeypatch):
+        """Moonraker announces an upload-and-print's file just before its print."""
+        argv, _log = fake_worker(tmp_path, "time.sleep(60)")
+        monkeypatch.setattr(analysis, "worker_command", lambda root, rel: argv)
+        helix, comp = await make(gc, cpu_count=2, memory_kb=117464,
+                                 files={"no_define.gcode"})
+        spawn = asyncio.create_subprocess_exec
+        procs = []
+
+        async def spawn_as_a_print_starts(*args, **kwargs):
+            proc = await spawn(*args, **kwargs)
+            procs.append(proc)
+            await comp.on_job_state_changed(None, {}, {"state": "printing"})
+            return proc
+
+        monkeypatch.setattr(asyncio, "create_subprocess_exec", spawn_as_a_print_starts)
+        for _ in range(100):
+            if procs:
+                break
+            await asyncio.sleep(0.02)
+        monkeypatch.undo()
+        await asyncio.wait_for(procs[0].wait(), 5)
+        await asyncio.sleep(0.05)
+        assert "no_define.gcode" in comp._queue
+        await comp.on_job_state_changed(None, {}, {"state": "complete"})
+        await settle(comp)
+        assert "no_define.gcode" in comp.records
+
 
 class TestRobustness:
 
@@ -1078,7 +1165,7 @@ async def restart(gc, database, files=None):
     """A second component on the same database, as after a Moonraker restart."""
     helix = FakeHelix(gc)
     helix.database = database
-    comp = HelixAnalysis(helix, cpu_count=4)
+    comp = HelixAnalysis(helix, cpu_count=4, memory_kb=1 << 20)
     comp.register()
     await comp.start()
     return helix, comp
@@ -1151,7 +1238,7 @@ async def test_startup_prunes_stale_indexes_but_not_the_ones_recovery_uses(gc):
         open(path, "w").write('{"format": 1}\n')
     helix = FakeHelix(gc)
     helix.plr = types.SimpleNamespace(protected_index_paths=lambda: [used])
-    comp = HelixAnalysis(helix, cpu_count=4)
+    comp = HelixAnalysis(helix, cpu_count=4, memory_kb=1 << 20)
     comp.register()
     await comp.start()
     await settle(comp)

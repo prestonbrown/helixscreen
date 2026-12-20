@@ -464,9 +464,8 @@ TEST_APP_OBJS := $(sort $(TEST_APP_OBJS) $(OBJ_DIR)/sound/pwm_sound_backend.o)
 # the host. The gate decides what SHIPS, not what is testable - same
 # treatment as the sysfs PWM backend above.
 TEST_APP_OBJS := $(sort $(TEST_APP_OBJS) $(OBJ_DIR)/sound/jz_pwm_sound_backend.o)
-# The PCM pipe backend ships in the MIPS builds only, but
-# tests/unit/test_pcm_pipe_sound_backend.cpp drives it against a fake player
-# on the host - same treatment again.
+# The PCM pipe backend ships on MIPS only, but its unit test drives it on the
+# host against a fake player: the platform gate decides what ships, not what is testable.
 TEST_APP_OBJS := $(sort $(TEST_APP_OBJS) $(OBJ_DIR)/sound/pcm_pipe_sound_backend.o)
 # The timelapse player's YUV converter ships in the Android app only (it needs
 # libyuv); tests/unit/test_timelapse_yuv.cpp converts real images with it.
@@ -1189,11 +1188,13 @@ else
 # so without them nothing here ever evaluates the archive's own rule and a tree
 # whose archive predates the current libhv patches links it silently. Both are
 # filtered out of the command line — the archive is already in LDFLAGS, and
-# repeating it changes link order.
+# repeating it changes link order. $(SDL2_LIB) is the same (empty with a system
+# SDL2): the app's link builds it, and a tree that only runs tests never links
+# the app.
 TEST_LINK_INPUTS = $(TEST_CORE_DEPS) $(TEST_LVGL_DEPS) $(TEST_APP_OBJS) $(TEST_TOOL_OBJS) \
                    $(DNS_RESOLV_OBJ) $(TEST_EVDEV_OBJ) $(MOCK_OBJS) $(LV_MARKDOWN_OBJS) $(QUIRC_OBJS) $(MONOCYPHER_OBJS) $(VTERM_OBJS) \
                    $(LIBYUV_OBJS) $(LUA_OBJS) $(FONT_OBJS) $(OBJCPP_OBJS) \
-                   $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(TEST_PLATFORM_DEPS)
+                   $(SDL2_LIB) $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(TEST_PLATFORM_DEPS)
 
 # The source tree this build compiles, measured once as this make starts and
 # before anything compiles, so an edit saved mid-build is not recorded as

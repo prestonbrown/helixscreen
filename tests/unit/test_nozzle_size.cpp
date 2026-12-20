@@ -342,7 +342,7 @@ TEST_CASE("nozzle size: discovery finds the command on the K2 persona only", "[n
         CHECK(size_command_state() == CommandProbe::Present);
         helix::ui::UpdateQueue::instance().drain();
         k2.gcode_script("SET_NOZZLE_DIAMETER VALUE=0.6");
-        CHECK(k2.impl().nozzle_properties(0).first == Catch::Approx(0.6));
+        CHECK(k2.impl().fitted_nozzle(0).diameter_mm == Catch::Approx(0.6));
     }
     set_size_command_state(CommandProbe::Unknown);
 }
@@ -402,8 +402,9 @@ TEST_CASE("nozzle size plan: the listed size goes out, not the requested number"
     CHECK(plan.value == "0.6");
 }
 
-TEST_CASE("nozzle size: a runtime-only size command leaves every head on the config",
-          "[nozzle_size]") {
+TEST_CASE(
+    "nozzle size: a runtime-only size command leaves every head on the config and the command",
+    "[nozzle_size]") {
     // The command is registered for every extruder and each reports its diameter, but it
     // changes the value only until the next restart.
     PrinterInputs kalico_like = mainline({0.4, 0.4});
@@ -411,8 +412,10 @@ TEST_CASE("nozzle size: a runtime-only size command leaves every head on the con
     kalico_like.size_command_runtime_only = true;
     kalico_like.live_diameters = {0.4, 0.4};
     for (const HeadCapability& head : nozzle_capability(kalico_like).heads) {
-        CHECK(head.mechanism == Mechanism::ConfigEdit);
+        CHECK(head.mechanism == Mechanism::ConfigAndCommand);
         CHECK(head.settable);
+        CHECK_FALSE(head.restart_required);
+        CHECK(head.idle_only);
     }
     // A command that saves what it sets serves its own head; another head with a live
     // diameter falls through to the config.
@@ -421,6 +424,79 @@ TEST_CASE("nozzle size: a runtime-only size command leaves every head on the con
     const Capability cap = nozzle_capability(saving);
     CHECK(cap.heads[0].mechanism == Mechanism::KlipperCommand);
     CHECK(cap.heads[1].mechanism == Mechanism::ConfigEdit);
+}
+
+namespace {
+PrinterInputs kalico_inputs(std::vector<std::optional<double>> config) {
+    PrinterInputs in = mainline(std::move(config));
+    in.size_command = CommandProbe::Present;
+    in.size_command_runtime_only = true;
+    return in;
+}
+} // namespace
+
+TEST_CASE("nozzle size plan: a runtime-only command is saved to the config, then sent",
+          "[nozzle_size]") {
+    const PrinterInputs in = kalico_inputs({0.4, 0.4});
+    const ChangePlan head1 = plan_change(in, 1, 0.6);
+    REQUIRE(head1.kind == ChangePlan::Kind::ConfigThenCommand);
+    CHECK(head1.section == "extruder1");
+    CHECK(head1.key == "nozzle_diameter");
+    CHECK(head1.value == "0.6");
+    // Addressed by name: the command reaches this head whichever one is active.
+    CHECK(head1.gcode == "SET_NOZZLE_DIAMETER EXTRUDER=extruder1 DIAMETER=0.6");
+    CHECK_FALSE(head1.restart_required);
+    CHECK(plan_change(in, 0, 0.25).gcode == "SET_NOZZLE_DIAMETER EXTRUDER=extruder DIAMETER=0.25");
+    // Nothing restarts, so nothing is asked.
+    CHECK_FALSE(confirm_message(head1, 0.6).has_value());
+}
+
+TEST_CASE("nozzle size plan: the other two kinds of printer keep their plans", "[nozzle_size]") {
+    // Mainline Klipper: no command, so the file and a restart.
+    const ChangePlan mainline_plan = plan_change(mainline({0.4}), 0, 0.6);
+    CHECK(mainline_plan.kind == ChangePlan::Kind::ConfigEdit);
+    CHECK(mainline_plan.restart_required);
+    CHECK(confirm_message(mainline_plan, 0.6).has_value());
+    // A command that saves what it sets is sent alone.
+    const ChangePlan saving = plan_change(k2_like_inputs(), 0, 0.6);
+    CHECK(saving.kind == ChangePlan::Kind::KlipperCommand);
+    CHECK(saving.gcode == "SET_NOZZLE_DIAMETER VALUE=0.6");
+}
+
+TEST_CASE("nozzle size plan: a runtime-only command never edits a config it may not or cannot",
+          "[nozzle_size]") {
+    PrinterInputs supervised = kalico_inputs({0.4});
+    supervised.config_supervised = true;
+    CHECK(plan_change(supervised, 0, 0.6).kind == ChangePlan::Kind::Refused);
+    // A head with no [extruderN] section to save into.
+    PrinterInputs no_section = kalico_inputs({0.4, std::nullopt});
+    CHECK(plan_change(no_section, 1, 0.6).kind == ChangePlan::Kind::Refused);
+    // Not while a print runs.
+    PrinterInputs printing = kalico_inputs({0.4});
+    printing.printing = true;
+    CHECK(plan_change(printing, 0, 0.6).kind == ChangePlan::Kind::Refused);
+}
+
+TEST_CASE("nozzle size plan: a config edit waits for Klippy to be ready", "[nozzle_size]") {
+    // A RESTART does not clear a shutdown, so the edit would be reverted at the timeout.
+    PrinterInputs mainline_down = mainline({0.4});
+    mainline_down.klippy_ready = false;
+    CHECK(plan_change(mainline_down, 0, 0.6).kind == ChangePlan::Kind::Refused);
+    PrinterInputs kalico_down = kalico_inputs({0.4});
+    kalico_down.klippy_ready = false;
+    CHECK(plan_change(kalico_down, 0, 0.6).kind == ChangePlan::Kind::Refused);
+    // Ready, the same inputs plan.
+    kalico_down.klippy_ready = true;
+    CHECK(plan_change(kalico_down, 0, 0.6).kind == ChangePlan::Kind::ConfigThenCommand);
+}
+
+TEST_CASE("nozzle size: after a live change the live nozzle wins over the old config",
+          "[nozzle_size]") {
+    // configfile.settings keeps the old value until Klipper restarts.
+    PrinterInputs in = kalico_inputs({0.4});
+    in.live_diameters = {0.6};
+    CHECK(head_nozzle(in, 0) == std::optional<double>(0.6));
+    CHECK(nozzle_capability(in).heads[0].current == std::optional<double>(0.6));
 }
 
 TEST_CASE("nozzle size: a lost probe answer is asked for again", "[nozzle_size]") {

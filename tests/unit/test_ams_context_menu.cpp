@@ -6,6 +6,7 @@
 #include "ui_button.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/ams_state_test_access.h"
 #include "../test_helpers/backend_user_edit.h"
 #include "../test_helpers/happy_hare_test_fixtures.h"
 #include "core/update_queue.h"
@@ -41,6 +42,7 @@
 #include <optional>
 #include <string>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -130,6 +132,13 @@ TEST_CASE("AmsContextMenu::should_show_clear_spool ignores whether filament is p
         slot.status = SlotStatus::AVAILABLE;
         slot.spoolman_id = 86;
         slot.material.clear();
+        CHECK(AmsContextMenuTestAccess::should_show_clear_spool(slot));
+    }
+
+    SECTION("registry-link-only assignment counts, with no material") {
+        SlotInfo slot;
+        slot.status = SlotStatus::AVAILABLE;
+        helix::set_spool_link(slot, helix::LinkedSpool::local(5));
         CHECK(AmsContextMenuTestAccess::should_show_clear_spool(slot));
     }
 
@@ -1187,18 +1196,23 @@ std::unique_ptr<AmsBackendMock> fullest_lane_backend() {
 /// Spoolman availability for one case, put back on scope exit.
 class ScopedSpoolman {
   public:
-    ScopedSpoolman() : subj_(lv_xml_get_subject(nullptr, "printer_has_spoolman")) {
-        REQUIRE(subj_ != nullptr);
-        was_ = lv_subject_get_int(subj_);
-        lv_subject_set_int(subj_, 1);
+    ScopedSpoolman() {
+        // The app raises the second from the first.
+        for (const char* name : {"printer_has_spoolman", "spool_source_available"}) {
+            lv_subject_t* subject = lv_xml_get_subject(nullptr, name);
+            REQUIRE(subject != nullptr);
+            was_.emplace_back(subject, lv_subject_get_int(subject));
+            lv_subject_set_int(subject, 1);
+        }
     }
     ~ScopedSpoolman() {
-        lv_subject_set_int(subj_, was_);
+        for (const auto& [subject, was] : was_) {
+            lv_subject_set_int(subject, was);
+        }
     }
 
   private:
-    lv_subject_t* subj_;
-    int32_t was_ = 0;
+    std::vector<std::pair<lv_subject_t*, int32_t>> was_;
 };
 
 struct MenuFit {
@@ -1273,6 +1287,59 @@ void check_fits(const MenuFit& fit, int32_t w, int32_t h) {
 constexpr std::pair<int32_t, int32_t> kMenuSizes[] = {{800, 480}, {480, 320}, {480, 272}};
 
 } // namespace
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "AmsContextMenu: the external spool offers Clear Spool for a registry link alone",
+                 "[ui][ams][context_menu][local_spools]") {
+    REQUIRE(lv_xml_register_component_from_file("A:ui_xml/ams_context_menu.xml") == LV_RESULT_OK);
+    SlotInfo linked;
+    helix::set_spool_link(linked, helix::LinkedSpool::local(5));
+    helix::AmsStateTestAccess::seed_external_spool(linked);
+    REQUIRE(AmsState::instance().get_external_spool_info().has_value());
+
+    AmsContextMenu menu;
+    REQUIRE(menu.show_for_external_spool(test_screen(), test_screen()));
+    lv_obj_t* btn = lv_obj_find_by_name(test_screen(), "btn_clear_spool");
+    REQUIRE(btn != nullptr);
+    CHECK_FALSE(lv_obj_is_hidden(btn));
+    menu.hide();
+    process_lvgl(20);
+    AmsState::instance().clear_external_spool_info();
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "AmsContextMenu: Select Spool follows the spool source, not Spoolman alone",
+                 "[ui][ams][context_menu][local_spools]") {
+    REQUIRE(lv_xml_register_component_from_file("A:ui_xml/ams_context_menu.xml") == LV_RESULT_OK);
+    lv_subject_t* has_spoolman = lv_xml_get_subject(nullptr, "printer_has_spoolman");
+    lv_subject_t* has_source = lv_xml_get_subject(nullptr, "spool_source_available");
+    REQUIRE(has_spoolman != nullptr);
+    REQUIRE(has_source != nullptr);
+    const int32_t was_spoolman = lv_subject_get_int(has_spoolman);
+    const int32_t was_source = lv_subject_get_int(has_source);
+    lv_subject_set_int(has_spoolman, 0);
+
+    const auto select_spool_shown = [&](int source) {
+        lv_subject_set_int(has_source, source);
+        auto backend = fullest_lane_backend();
+        AmsContextMenu menu;
+        REQUIRE(menu.show_near_widget(test_screen(), /*slot_index=*/2, test_screen(),
+                                      /*is_loaded=*/false, backend.get()));
+        lv_obj_t* btn = lv_obj_find_by_name(test_screen(), "btn_spoolman");
+        REQUIRE(btn != nullptr);
+        const bool shown = !lv_obj_is_hidden(btn);
+        menu.hide();
+        process_lvgl(20);
+        return shown;
+    };
+    const bool with_source = select_spool_shown(1);
+    const bool without_source = select_spool_shown(0);
+    lv_subject_set_int(has_spoolman, was_spoolman);
+    lv_subject_set_int(has_source, was_source);
+
+    CHECK(with_source);
+    CHECK_FALSE(without_source);
+}
 
 TEST_CASE_METHOD(LVGLUITestFixture, "AmsContextMenu: a lane menu is actions only",
                  "[ui][ams][context_menu][slim]") {

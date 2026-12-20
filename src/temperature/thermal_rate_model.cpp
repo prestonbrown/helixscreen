@@ -169,7 +169,7 @@ void ThermalRateModel::reset(float start_temp) {
     target_known_ = false;
 }
 
-// --- ThermalRateManager ---
+// ThermalRateManager
 
 ThermalRateManager& ThermalRateManager::instance() {
     static ThermalRateManager inst;

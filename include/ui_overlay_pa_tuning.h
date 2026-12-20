@@ -11,9 +11,9 @@
 #include "core/subject.h"
 #include "display_awake_hold.h"
 #include "i_moonraker_api.h"
-#include "klipper_config_editor.h"
 #include "overlay_base.h"
 #include "pa_tuning.h"
+#include "setting_apply.h"
 #include "spoolman_types.h"
 #include "subject_managed_panel.h"
 #include "tool_state.h"
@@ -137,13 +137,6 @@ class PaTuningOverlay : public OverlayBase {
     };
     /// The pre-print routing for the tower: its tool on its own head.
     static std::map<int, int> tower_routing(int tuned_tool);
-    /// What Save to Config hands the config editor for @p extruder: the K as its
-    /// pressure_advance option, and the setting Klipper must report after the restart.
-    struct ConfigWrite {
-        std::vector<helix::system::ConfigEdit> edits;
-        std::vector<helix::system::ExpectedSetting> expected;
-    };
-    static ConfigWrite config_write_for(const std::string& extruder, float k);
     /// Why the tower cannot start on @p params' head, or empty when it can. A
     /// tower aimed at a tool needs the command that mounts that tool's head;
     /// without it the tower would heat one head and print through whichever
@@ -155,7 +148,7 @@ class PaTuningOverlay : public OverlayBase {
                                   const std::string& active_extruder);
 
     //
-    // === Test seams ===
+    // Test seams
     //
     helix::pa::TuningSession& session_for_test() {
         return session_;
@@ -256,7 +249,7 @@ class PaTuningOverlay : public OverlayBase {
     /// The pick's band and value rows.
     void refresh_pick_values();
 
-    // --- setup ---
+    // setup
     void refresh_setup();
     void refresh_presets();
     void set_kind(helix::pa::ExtruderKind kind);
@@ -306,7 +299,7 @@ class PaTuningOverlay : public OverlayBase {
     /// Remove the generated file from the printer, so it cannot be reprinted.
     void delete_tower_file();
 
-    // --- run ---
+    // run
     void begin_observing();
     void stop_observing();
     void on_print_state(PrintJobState state);
@@ -321,7 +314,7 @@ class PaTuningOverlay : public OverlayBase {
     void end_test();
     void refresh_running();
 
-    // --- pick / result ---
+    // pick / result
     /// Fill the band rows; the running log reads newest first, the picker lowest first.
     void refresh_bands(bool newest_first = false);
     void select_band(int index);
@@ -486,7 +479,7 @@ class PaTuningOverlay : public OverlayBase {
     helix::Subject save_material_{};
     char save_material_buf_[48] = {};
 
-    helix::system::KlipperConfigEditor config_editor_;
+    helix::settings_apply::SettingApplier applier_;
 
     /// Held while the pick or the result waits on the user, so the screensaver
     /// never covers the decision.

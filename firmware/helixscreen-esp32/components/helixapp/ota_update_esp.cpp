@@ -2,9 +2,10 @@
 
 #include "ota_update_esp.h"
 
+#include "ui_notification.h"
+
 #include "app_globals.h"
-#include "esp_heap_caps.h"
-#include "esp_http_image_source.h"
+#include "esp_app_desc.h"
 #include "esp_http_lane.h"
 #include "esp_ota_ops.h"
 #include "esp_system.h"
@@ -16,8 +17,11 @@
 #include "print_lifecycle_state.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
+#include "recovery_handoff.h"
 #include "sdkconfig.h"
 #include "system/ota_update.h"
+#include "system/request_note.h"
+#include "trusted_release_keys.h"
 
 #include <spdlog/spdlog.h>
 
@@ -30,21 +34,23 @@
 #include <iterator>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 
 namespace {
 
 using namespace helix::ota;
 
-// The release manifests list this board's images under this key.
-constexpr const char* kBoardKey = "esp32-ktouch";
+// The manifest entry is the one recovery installs from (recovery_handoff.h): `main`, the
+// single-slot layout's image (an `app` image is built for the two-slot layout).
+using helix::esp::handoff::kBoardKey;
+using helix::esp::handoff::kImageKey;
 constexpr const char* kChannels[] = {"stable", "beta", "dev"};
 
-// Flash writes disable the cache, so the thread that writes the slot cannot have its stack in
-// PSRAM (psram_thread_stack.h). Internal RAM is scarce, so the stack and the chunk buffer exist
-// only while an update runs.
+// The worker parses the manifest and writes NVS. Flash writes disable the cache, so its stack
+// cannot be in PSRAM (psram_thread_stack.h); internal RAM is scarce, so it exists only while a
+// check runs.
 constexpr size_t kWorkerStackBytes = 10 * 1024;
-constexpr size_t kChunkBytes = 4096;
 
 // The HTTP lane bounds each fetch by its own deadlines; this only stops a lost callback from
 // holding the worker forever.
@@ -56,9 +62,8 @@ std::atomic<bool> s_available{false};
 std::atomic<bool> s_job_holds_machine{false};
 std::atomic<int> s_requested{-1};
 std::atomic<bool> s_running{false};
-// Written by the worker once it starts writing the slot; read by the UI thread's poll.
+// Written by the worker once it hands the update to recovery; read by the UI thread's poll.
 std::atomic<bool> s_installing{false};
-std::atomic<int> s_percent{0};
 char s_installing_version[32];
 
 struct SmallFetch {
@@ -104,97 +109,21 @@ bool fetch_small(const std::string& url, size_t cap, std::string& body, std::str
     return true;
 }
 
-class EspOtaSlot final : public SlotWriter {
-  public:
-    explicit EspOtaSlot(const esp_partition_t* partition) : partition_(partition) {}
-
-    ~EspOtaSlot() override {
-        abort();
-    }
-
-    bool begin(std::uint64_t image_size, std::string& error) override {
-        if (image_size > partition_->size) {
-            error = "the image is larger than " + std::string(partition_->label);
-            return false;
-        }
-        // Sequential writes erase each sector as the image reaches it, rather than the whole
-        // slot up front.
-        const esp_err_t err = esp_ota_begin(partition_, OTA_WITH_SEQUENTIAL_WRITES, &handle_);
-        if (err != ESP_OK) {
-            error = std::string("esp_ota_begin: ") + esp_err_to_name(err);
-            return false;
-        }
-        open_ = true;
-        return true;
-    }
-
-    bool write(const std::uint8_t* data, std::size_t len, std::string& error) override {
-        const esp_err_t err = esp_ota_write(handle_, data, len);
-        if (err != ESP_OK) {
-            error = std::string("esp_ota_write: ") + esp_err_to_name(err);
-            return false;
-        }
-        return true;
-    }
-
-    bool finish(std::string& error) override {
-        open_ = false;
-        const esp_err_t err = esp_ota_end(handle_);
-        if (err != ESP_OK) {
-            error = std::string("esp_ota_end: ") + esp_err_to_name(err);
-            return false;
-        }
-        return true;
-    }
-
-    void abort() override {
-        if (open_) {
-            esp_ota_abort(handle_);
-            open_ = false;
-        }
-    }
-
-    bool activate(std::string& error) override {
-        if (s_job_holds_machine.load()) {
-            error = "a print started during the download";
-            return false;
-        }
-        const esp_err_t err = esp_ota_set_boot_partition(partition_);
-        if (err != ESP_OK) {
-            error = std::string("esp_ota_set_boot_partition: ") + esp_err_to_name(err);
-            return false;
-        }
-        return true;
-    }
-
-  private:
-    const esp_partition_t* partition_;
-    esp_ota_handle_t handle_ = 0;
-    bool open_ = false;
-};
-
-helix::release_signature::ChannelKeys trusted_keys() {
-    static const std::string test_key = CONFIG_HELIX_OTA_TEST_PUBKEY;
-    if (!test_key.empty())
-        return {test_key, test_key};
-    return helix::release_signature::kTrustedKeys;
-}
-
-// Returns only when the update failed or was refused; a good image restarts the board.
+// Returns only when the update failed or was refused; an update handed to recovery restarts the
+// board.
 void run_update(const char* channel) {
+    if (!helix::esp::handoff::single_slot_layout()) {
+        spdlog::error("[OTA] this flash layout has no recovery app; update over USB");
+        return;
+    }
     const esp_partition_t* running = esp_ota_get_running_partition();
     esp_ota_img_states_t state;
     if (esp_ota_get_state_partition(running, &state) == ESP_OK &&
         state == ESP_OTA_IMG_PENDING_VERIFY) {
-        spdlog::warn("[OTA] the running image is not confirmed yet; refusing to overwrite the "
-                     "slot it would roll back to");
+        spdlog::warn("[OTA] the running image is not confirmed yet; refusing to replace it");
         return;
     }
-    const esp_partition_t* next = esp_ota_get_next_update_partition(nullptr);
-    if (!next) {
-        spdlog::error("[OTA] no inactive app slot");
-        return;
-    }
+    const esp_partition_t* slot = helix::esp::handoff::app_partition();
 
     const std::string mirror = CONFIG_HELIX_OTA_MIRROR_URL;
     const std::string manifest_url = channel_manifest_url(mirror, channel);
@@ -206,8 +135,8 @@ void run_update(const char* channel) {
     }
 
     const Selection sel =
-        select_release(manifest, signature, channel, trusted_keys(), HELIX_VERSION, kBoardKey,
-                       next->size, DowngradePolicy::Refuse);
+        select_release(manifest, signature, channel, helix::esp::trusted_release_keys(),
+                       HELIX_VERSION, kBoardKey, slot->size, DowngradePolicy::Refuse, kImageKey);
     if (sel.verdict != Verdict::Available) {
         if (sel.verdict == Verdict::BadSignature) {
             spdlog::error("[OTA] {} refused: {}", manifest_url,
@@ -218,47 +147,28 @@ void run_update(const char* channel) {
         }
         return;
     }
+    if (s_job_holds_machine.load()) {
+        spdlog::warn("[OTA] a print started during the check; not restarting");
+        return;
+    }
 
     const Release& rel = sel.release;
-    const std::string url = mirror_image_url(mirror, rel, rel.app);
-    spdlog::info("[OTA] installing {} from {} into {} ({} bytes)", rel.version, url, next->label,
-                 rel.app.size);
-
-    auto* buf = static_cast<std::uint8_t*>(
-        heap_caps_malloc(kChunkBytes, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
-    if (!buf) {
-        spdlog::error("[OTA] no internal RAM for the {}-byte chunk buffer", kChunkBytes);
+    helix::esp::handoff::Request request;
+    request.channel = channel;
+    request.version = rel.version;
+    request.sha256 = rel.app.sha256;
+    request.size = rel.app.size;
+    request.allow_downgrade = sel.downgrade;
+    if (!helix::esp::handoff::write_request(request) || !helix::esp::handoff::select_recovery()) {
+        spdlog::error("[OTA] could not hand {} to the recovery app", rel.version);
+        helix::esp::handoff::clear_request();
         return;
     }
     std::snprintf(s_installing_version, sizeof(s_installing_version), "%s", rel.version.c_str());
-    s_percent.store(0);
     s_installing.store(true);
-    int last_decile = -1;
-    const ProgressFn progress = [&last_decile](std::uint64_t done, std::uint64_t total) {
-        s_percent.store(static_cast<int>(done * 100 / total));
-        const int decile = static_cast<int>(done * 10 / total);
-        if (decile != last_decile) {
-            last_decile = decile;
-            spdlog::info("[OTA] {}% ({} of {} bytes)", decile * 10, done, total);
-        }
-    };
-    ApplyResult result;
-    {
-        helix::esp::EspHttpSource source;
-        EspOtaSlot slot(next);
-        result = apply_image(rel.app, url, source, slot, buf, kChunkBytes, progress, {}, error);
-    }
-    heap_caps_free(buf);
-    spdlog::info("[OTA] worker stack high-water mark: {} bytes free",
-                 uxTaskGetStackHighWaterMark(nullptr));
-
-    if (result != ApplyResult::Activated) {
-        spdlog::error("[OTA] {} not installed: {}: {}", rel.version, describe(result), error);
-        s_installing.store(false);
-        return;
-    }
-    spdlog::info("[OTA] {} verified and set to boot from {}; restarting", rel.version, next->label);
-    vTaskDelay(pdMS_TO_TICKS(500));
+    spdlog::info("[OTA] {} on {}: restarting into the recovery app to install it", rel.version,
+                 channel);
+    vTaskDelay(pdMS_TO_TICKS(1500));
     esp_restart();
 }
 
@@ -280,8 +190,7 @@ bool start_worker(int index) {
     return true;
 }
 
-// The full-screen notice an install shows from its first written byte until the restart, or
-// until it fails. UI thread only.
+// The full-screen notice shown from the handoff until the restart. UI thread only.
 lv_obj_t* s_notice = nullptr;
 lv_obj_t* s_notice_label = nullptr;
 int s_notice_percent = -1;
@@ -303,13 +212,12 @@ void show_install_notice() {
 }
 
 void update_install_notice() {
-    const int percent = s_percent.load();
-    if (percent == s_notice_percent)
+    if (s_notice_percent == 0)
         return;
-    s_notice_percent = percent;
+    s_notice_percent = 0;
     char text[96];
-    std::snprintf(text, sizeof(text), "Updating to v%s\nDo not power off\n\n%d%%",
-                  s_installing_version, percent);
+    std::snprintf(text, sizeof(text), "Updating to v%s\nRestarting into the updater",
+                  s_installing_version);
     lv_label_set_text(s_notice_label, text);
 }
 
@@ -344,7 +252,43 @@ extern "C" void ota_update_request(int channel_index) {
         s_requested.store(channel_index);
 }
 
+namespace {
+std::mutex s_unserved_mutex;
+std::string s_unserved_version;
+helix::recovery::UnservedText s_unserved_text;
+} // namespace
+
+extern "C" void ota_update_take_unserved(void) {
+    using helix::recovery::UpdateNotice;
+    const auto request = helix::esp::handoff::read_request();
+    const helix::recovery::UnservedRequest unserved = helix::recovery::unserved_request(
+        helix::esp::handoff::read_request_note(),
+        request ? std::optional<std::string>(request->version) : std::nullopt,
+        esp_app_get_description()->version);
+    helix::esp::handoff::clear_request_note();
+    if (unserved.notice == UpdateNotice::None)
+        return;
+    const char* why = unserved.notice == UpdateNotice::NoWifi ? "recovery could not join WiFi"
+                      : unserved.notice == UpdateNotice::RolledBack
+                          ? "recovery rolled it back: its starts kept browning out"
+                          : "recovery stopped";
+    spdlog::warn("[OTA] the update to {} did not stay: {}", unserved.version, why);
+    const helix::recovery::UnservedText text = helix::recovery::unserved_text(unserved.notice);
+    std::lock_guard<std::mutex> lock(s_unserved_mutex);
+    s_unserved_version = unserved.version;
+    s_unserved_text = text;
+}
+
 extern "C" void ota_update_poll(void) {
+    {
+        std::lock_guard<std::mutex> lock(s_unserved_mutex);
+        if (s_unserved_text.message) {
+            const std::string message =
+                fmt::format(fmt::runtime(lv_tr(s_unserved_text.message)), s_unserved_version);
+            ui_notification_warning_sticky(message.c_str(), lv_tr(s_unserved_text.detail));
+            s_unserved_text = {};
+        }
+    }
     if (s_installing.load()) {
         if (!s_notice)
             show_install_notice();

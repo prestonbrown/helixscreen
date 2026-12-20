@@ -101,6 +101,18 @@ TEST_CASE_METHOD(AmsSlotSinkFixture, "AmsSlotSink: skipped when spoolman_id is s
     REQUIRE_FALSE(sink.is_trackable());
 }
 
+TEST_CASE_METHOD(AmsSlotSinkFixture, "AmsSlotSink: skipped when a registry spool is linked",
+                 "[consumption_sink][ams][local_spool]") {
+    helix::SlotInfo info = mock->get_slot_info(0);
+    helix::set_spool_link(info, helix::LinkedSpool::local(7));
+    helix::test::apply_edit(*mock, 0, info);
+    REQUIRE(mock->get_slot_info(0).local_spool_id == 7);
+
+    AmsSlotSink sink(backend_idx, 0);
+    sink.snapshot(0.0f);
+    REQUIRE_FALSE(sink.is_trackable());
+}
+
 TEST_CASE_METHOD(AmsSlotSinkFixture, "AmsSlotSink: skipped when material density unresolvable",
                  "[consumption_sink][ams]") {
     helix::SlotInfo info = mock->get_slot_info(0);
@@ -230,6 +242,24 @@ TEST_CASE_METHOD(AmsSlotSinkFixture,
     helix::SlotInfo info = mock->get_slot_info(0);
     info.spoolman_id = 100;
     helix::test::apply_edit(*mock, 0, info);
+
+    float before = mock->get_slot_info(0).remaining_weight_g;
+    sink.apply_delta(1000.0f);
+    REQUIRE_FALSE(sink.is_trackable());
+    REQUIRE(mock->get_slot_info(0).remaining_weight_g == before);
+}
+
+TEST_CASE_METHOD(AmsSlotSinkFixture,
+                 "AmsSlotSink: apply_delta gates mid-stream when a registry spool is linked",
+                 "[consumption_sink][ams][local_spool]") {
+    AmsSlotSink sink(backend_idx, 0);
+    sink.snapshot(0.0f);
+    REQUIRE(sink.is_trackable());
+
+    helix::SlotInfo info = mock->get_slot_info(0);
+    helix::set_spool_link(info, helix::LinkedSpool::local(7));
+    helix::test::apply_edit(*mock, 0, info);
+    REQUIRE(mock->get_slot_info(0).local_spool_id == 7);
 
     float before = mock->get_slot_info(0).remaining_weight_g;
     sink.apply_delta(1000.0f);

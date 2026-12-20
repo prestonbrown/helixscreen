@@ -341,6 +341,7 @@ void MoonrakerClientMock::Impl::temperature_simulation_loop() {
         }
         service_purifier(effective_dt);
         service_ff_vds(effective_dt);
+        service_lanetag(effective_dt);
         service_update_job(effective_dt);
 
         double ext_temp = extruder_temp_.load();
@@ -477,7 +478,7 @@ void MoonrakerClientMock::Impl::temperature_simulation_loop() {
             host_temp_.store(host);
         }
 
-        // ========== Phase-Based Print Simulation ==========
+        // Phase-Based Print Simulation
         MockPrintPhase phase = print_phase_.load();
 
         switch (phase) {
@@ -561,7 +562,7 @@ void MoonrakerClientMock::Impl::temperature_simulation_loop() {
             break;
         }
 
-        // ========== Position and Motion State ==========
+        // Position and Motion State
         double x, y, z;
         read_position_snapshot(x, y, z);
 
@@ -589,7 +590,7 @@ void MoonrakerClientMock::Impl::temperature_simulation_loop() {
         // (printing, preheating, or cooling down from a recent print).
         double hotend_fan_speed = (ext_temp > 50.0) ? 1.0 : 0.0;
 
-        // ========== Build and Dispatch Status Notification ==========
+        // Build and Dispatch Status Notification
         // Only dispatch notifications every kNotificationIntervalTicks to reduce log spam
         // Physics still runs every tick for smooth temperature changes
         if (tick % kNotificationIntervalTicks != 0) {

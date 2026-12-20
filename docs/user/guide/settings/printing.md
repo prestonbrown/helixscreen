@@ -60,11 +60,12 @@ Tap **Toolhead** to open a page with one card per toolhead. A printer with one n
 
 1. Open **Settings > Printing > Toolhead**.
 2. Tap the **Nozzle size** row on the head you changed and pick the new size.
-3. Read the question that appears and tap **Change**. Tap **Cancel** to keep the old size.
+3. Where the change restarts Klipper or needs a warning, read the question that appears and tap **Change**. Tap **Cancel** to keep the old size. Where nothing restarts, the size is saved at once.
 
 What happens next depends on the printer:
 
-- **Most printers** keep the size in the printer's config file. HelixScreen backs the file up, writes the new value and restarts Klipper, so the printer is unavailable for a short time. Do this when the printer is idle.
+- **Most printers** keep the size in the printer's config file. HelixScreen backs the file up, writes the new value and restarts Klipper (a plain restart, which leaves the controller boards alone), so the printer is unavailable for a short time. Do this when the printer is idle.
+- **Kalico** printers need no restart. HelixScreen saves the size to the printer's config file (with a backup) and then tells Klipper the new size, so it takes effect at once and is kept for the next start. There is no question to answer. If the printer refuses the command after the save, HelixScreen says the size is saved and takes effect at the next Klipper restart; it does not restart or undo anything.
 - **Creality K2 family** printers apply the size at once. Klipper's own limit on how much it extrudes follows at its next restart.
 - **Snapmaker U1** stores the size in the printer. Choosing 0.2 mm asks first, because the printer clears the filament details of a head whose loaded filament cannot go through a 0.2 mm nozzle (PA, PC, TPU, and carbon- or glass-filled types).
 
@@ -153,7 +154,7 @@ See [Filament: When Bypass Doesn't Appear](../filament.md#when-bypass-doesnt-app
 
 Connects HelixScreen to your [Spoolman](https://github.com/Donkie/Spoolman) server for spool tracking, weight updates, label printing and barcode scanning. For the bigger picture, see [Filament Tracking & Spoolman](../filament-tracking.md).
 
-Open it from **Settings > Printing > Spoolman**, in the Filament group, or from the gear in the header of the Spoolman spool list (**Advanced > Spoolman**). Both open the same page.
+Open it from **Settings > Printing > Spoolman**, in the Filament group, or from the gear in the header of the Filament Management list (**Advanced > Filament Management**). Both open the same page.
 
 ### Server Setup
 

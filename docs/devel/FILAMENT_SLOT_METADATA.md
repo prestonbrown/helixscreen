@@ -82,6 +82,7 @@ types every supported Orca release carries.
 | `material`, `filament_type` | the Orca match string and the precise type |
 | `vendor_name`, `name` | brand and product name |
 | `spool_id`, `spoolman_filament_id`, `filament_id` | numbers or `null`; `filament_id` is the linked spool's Orca id, else one the catalog records for the picked product, else the material family's Generic preset (`FilamentCatalog::generic_orca_id_for`: the bundled `Generic <type>` product, else `Generic <orca_match_type>`), else `null`; `helix_filament_id_source` says `"spoolman"` or `"generic"` for the first and third |
+| `spool` | `{"tracker": "local", "id": "<number>"}` when the lane is linked to a spool of the printer's own registry (§7 "Registry spools"), with `spool_id` `null`; omitted otherwise. Read only in that shape, and only when the record states no `spool_id` (`src/printer/local_spool_ref.cpp#parse_local_ref`) |
 | `bed_temp`, `nozzle_temp` | numbers resolved from the material at write time, or `null` |
 | `remaining_weight_g`, `total_weight_g` | numbers or `null` |
 | `scan_time` | `null` |
@@ -166,7 +167,7 @@ values in a private namespace (`kOverrideNamespace`, prestonbrown/helixscreen#11
 A store on any namespace other than `lane_data` holds extras only
 (`holds_extras_only()`): `extras_only()` (`src/printer/filament_slot_override_store.cpp#extras_only`)
 keeps what the firmware cannot hold, which is brand, name, colour name, catalog
-pick and total weight, plus HelixScreen's bookkeeping. A spool id, material or
+pick, total weight and a registry spool's link, plus HelixScreen's bookkeeping. A spool id, material or
 colour in an extras record is ignored on read and never written, because the
 firmware's value is the lane's: AFC and Happy Hare state those through their own
 status, filed as `Firmware`.
@@ -323,7 +324,7 @@ A Pending value is withdrawn by whichever comes first:
 | Event | Where |
 |-------|-------|
 | **Echo.** A `Firmware` or `Record` reading states the same value | `ingest()` strips the echoed fields (`strip_echoed_fields()`, `include/lane_source_store.h#strip_echoed_fields`). Weights compare within 0.1 g, colours on their RGB. A cleared Pending field is echoed by a `Record` that leaves the field unset, since a record states "none" as `null`; firmware silent on a field is no echo, because most firmware never holds it. A `Metered` reading answers nothing, except where its producer knows it is the firmware's own word and hands it to `echo_pending()` (`include/lane_source_store.h#echo_pending`): AFC does that with its lane `weight`, which `SET_WEIGHT` writes |
-| **Write failure.** The record write fails, or the firmware refuses the command | `save_override_async()` withdraws the lane's Pending and logs at warn; AFC withdraws on a refused `SET_COLOR` / `SET_MATERIAL`. No toast: the spool editor, which waits on the lane (`await_pending()`), stays open with "Not saved: <reason>. Try again." under Save and keeps the user's values. The store's `set_on_write_failed()` hook repaints the lane |
+| **Write failure.** The record write fails, or the firmware refuses the command | `save_override_async()` withdraws the lane's Pending and logs at warn; AFC withdraws on a refused `SET_COLOR` / `SET_MATERIAL`. No toast: the spool editor, which waits on the lane (`await_pending()`), stays open with "Not saved: <reason>." under Save and keeps the user's values. The store's `set_on_write_failed()` hook repaints the lane |
 | **Refusal.** `apply_user_edit()` fails outright | `commit_user_edit()` withdraws at once and returns the error; a partially applied edit keeps what reached firmware |
 | **Timeout.** Neither echo nor failure within `kPendingWriteTimeout` (30 s) | `expire_pending()`, run by the poll and lazily on read, withdraws it with a warn log; the lane shows what Moonraker holds. No popup |
 
@@ -453,6 +454,46 @@ AFC. A backend whose lanes have no name answers nullopt. Where several sources
 report one lane, the first by name with a tag present answers, else the first
 that reports it.
 
+### Registry spools
+
+On a printer without Spoolman, lanetag-klipper can keep the spools itself
+(`local_spools`, SPEC.md §6.2), and a lane can be linked to one of them.
+`SlotInfo::local_spool_id` holds that link beside `spoolman_id`; a lane has one or
+the other, and `set_spool_link()` (`include/linked_spool.h`) is the one place that
+writes them. Code that asks "does a tracker hold this lane's spool?" calls
+`has_tracked_spool()`; only code that talks to Spoolman reads `spoolman_id`. A
+local id never goes to Spoolman or to firmware.
+
+- **What the lane shows.** The registry's record files as the same source a Spoolman
+  record does (`ObservationSource::Spoolman`, through
+  `SpoolmanManager::show_spool_on_slot()`), so it ranks and persists the same way.
+  The registry's owner does the deducting; HelixScreen's meter skips a linked lane.
+- **Who keeps them in step.** `LocalSpoolLinks` (`src/spoolman/local_spool_links.cpp`)
+  follows each list read: a changed record repaints its lane, and a full list without
+  the spool drops the link and leaves the description, if that list was asked for after
+  the link was first seen: an older one may predate the spool, so the link stays and the
+  list is read again. An inactive registry, a failed read or a list with no spools in it
+  drops nothing. A `meta.revision` that goes down means a restored registry, read whole.
+- **What the owner hears.** Each link or unlink not made by the registry goes out as
+  `spool_lane`, and a weight typed on a lane as `spool_set`. A refused `spool_lane`
+  goes again on the registry's next change, if the lane still holds that spool. One not
+  yet heard survives a reconnect to the same printer, and never reaches another.
+- **AFC, Happy Hare and AD5X IFS on a firmware that writes `lane_data`.** The
+  firmware's record cannot hold the link, so it lives in the extras record and in the
+  registry's `lanes` map. A change in that map moves the lane's link, which is also how
+  a lane gets it back after a restart. A link change the backend refuses for good is asked
+  of it once; one refused because it is busy or not connected goes again.
+- **After a copy to Spoolman.** `LocalSpoolExport` (`src/spoolman/local_spool_export.cpp`)
+  points each lane still on a copied spool at the Spoolman spool it became, whoever started
+  the copy and however far it got. It reads the registry when its revision moves or a copy
+  ends, and the session's tick repeats only a read that failed or a lane not ready.
+- **Scans.** A pick for a tag with no spool sends `create_spool` first, so every scanned
+  spool is remembered, and a known tag's spool is linked with the weight the registry
+  has, not the tag's. If that fails the tag's own data goes on the lane.
+
+The ESP32 build leaves the registry out (`app_srcs_excluded.txt`): a scan there puts the
+tag's data on the lane, and a `local` link in a lane record is kept.
+
 ### Tag pairings
 
 A tag whose contents name no spool can still be paired with one (#1861). The
@@ -579,7 +620,7 @@ The paths that clear:
 - **Spoolman link moved by firmware.** On AFC and Happy Hare the firmware states
   the spool id, filed as `Firmware`, so the lane's link is whatever firmware says
   now; Spoolman's details count only for that id (`linked_spool_id()`,
-  `src/printer/lane_resolver.cpp#linked_spool_id`), and `SpoolmanManager` drops a
+  `include/lane_resolver.h#linked_spool_id`), and `SpoolmanManager` drops a
   fetched record for any other id.
 
 ### Swap fingerprints across restarts

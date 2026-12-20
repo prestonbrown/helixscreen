@@ -41,9 +41,7 @@
 
 using namespace helix;
 
-// ============================================================================
 // MODAL STYLE CONSTANTS
-// ============================================================================
 // Default backdrop opacity if globals.xml constant not found
 static constexpr uint8_t kDefaultModalBackdropOpacity = 100;
 
@@ -79,9 +77,7 @@ static lv_obj_t* create_modal_backdrop(lv_obj_t* parent) {
     return backdrop;
 }
 
-// ============================================================================
 // ANIMATION CONSTANTS
-// ============================================================================
 // Duration values match globals.xml tokens for consistency
 static constexpr int32_t kModalEntranceDurationMs = 250; // anim_normal
 static constexpr int32_t kModalExitDurationMs = 150;     // anim_fast
@@ -155,9 +151,7 @@ static void disable_clicks_in_tree(lv_obj_t* root) {
     for_each_in_tree(root, [](lv_obj_t* obj) { lv_obj_set_clickable(obj, false); });
 }
 
-// ============================================================================
 // MODALSTACK IMPLEMENTATION
-// ============================================================================
 
 ModalStack& ModalStack::instance() {
     static ModalStack instance;
@@ -948,9 +942,7 @@ void ModalStack::animate_exit(lv_obj_t* backdrop, lv_obj_t* dialog) {
     spdlog::debug("[ModalStack] Started exit animation");
 }
 
-// ============================================================================
 // MODAL CLASS - CONSTRUCTOR / DESTRUCTOR
-// ============================================================================
 
 Modal::Modal() = default;
 
@@ -1049,9 +1041,7 @@ void Modal::disarm_tree(lv_obj_t* backdrop, lv_obj_t* dialog, Modal* owner) {
     }
 }
 
-// ============================================================================
 // MODAL CLASS - STATIC FACTORY API
-// ============================================================================
 
 lv_obj_t* Modal::show(const char* component_name, const char** attrs) {
     if (!component_name) {
@@ -1316,9 +1306,7 @@ bool Modal::rebuild_top() {
     return false;
 }
 
-// ============================================================================
 // MODAL CLASS - INSTANCE API (for subclasses)
-// ============================================================================
 
 bool Modal::show(lv_obj_t* /*parent*/, const char** attrs) {
     if (backdrop_) {
@@ -1443,9 +1431,7 @@ void Modal::answer_alert(lv_obj_t* dialog, helix::alerts::Outcome outcome) {
     }
 }
 
-// ============================================================================
 // MODAL CLASS - HELPERS
-// ============================================================================
 
 lv_obj_t* Modal::find_widget(const char* name) {
     if (!dialog_ || !name) {
@@ -1492,9 +1478,7 @@ void Modal::wire_senary_button(const char* name) {
     wire_button(name, "Senary", senary_button_cb);
 }
 
-// ============================================================================
 // MODAL CLASS - INTERNAL
-// ============================================================================
 
 bool Modal::create_and_show(lv_obj_t* parent, const char* comp_name, const char** attrs) {
     backdrop_ = create_modal_backdrop(parent);
@@ -1550,9 +1534,7 @@ void Modal::destroy() {
     }
 }
 
-// ============================================================================
 // MODAL CLASS - STATIC EVENT HANDLERS
-// ============================================================================
 
 // Helper macro to reduce boilerplate in button callbacks.
 // All button callbacks follow the same pattern: extract Modal* from the
@@ -1644,9 +1626,7 @@ MODAL_BUTTON_CB_IMPL(senary_button_cb, on_senary, "Senary", Button::Senary)
 
 #undef MODAL_BUTTON_CB_IMPL
 
-// ============================================================================
 // MODAL DIALOG SUBJECTS
-// ============================================================================
 
 // Static callback for modals using the static Modal::show() API
 // Closes the topmost modal when clicked
@@ -1707,9 +1687,7 @@ const char** helix::ui::ModalDialogAttrs::get() {
     return attrs_.data();
 }
 
-// ============================================================================
 // KEYBOARD REGISTRATION
-// ============================================================================
 
 void helix::ui::modal_register_keyboard(lv_obj_t* modal, lv_obj_t* textarea) {
     if (!modal || !textarea) {
@@ -1723,9 +1701,7 @@ void helix::ui::modal_register_keyboard(lv_obj_t* modal, lv_obj_t* textarea) {
     KeyboardManager::instance().set_position(LV_ALIGN_BOTTOM_MID, 0, 0);
 }
 
-// ============================================================================
 // CONFIRMATION DIALOG HELPERS
-// ============================================================================
 
 namespace {
 

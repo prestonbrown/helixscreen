@@ -33,9 +33,8 @@ struct ExtruderDelta {
     std::optional<int> switch_count;
     std::optional<int> retry_count;
     std::optional<int> error_count;
-    /// The fitted nozzle, which the firmware keeps outside the config.
-    std::optional<double> nozzle_diameter;         ///< mm
-    std::optional<std::string> nozzle_volume_type; ///< "standard" | "high_flow"
+    std::optional<double> nozzle_diameter;         ///< mm; only a finite, positive reading
+    std::optional<std::string> nozzle_volume_type; ///< "standard" or "high_flow"
 };
 
 /// Per-extruder tool state from Snapmaker custom Klipper fields
@@ -48,9 +47,9 @@ struct ExtruderToolState {
     int switch_count = 0;                             ///< Total tool changes for this extruder
     int retry_count = 0;                              ///< Tool change retries
     int error_count = 0;                              ///< Tool change errors
-    /// The fitted nozzle as the head reports it; unset until it has.
-    std::optional<double> nozzle_diameter;
-    std::optional<std::string> nozzle_volume_type;
+    std::optional<double> nozzle_diameter;            ///< fitted nozzle, mm; unset until reported
+    std::optional<std::string>
+        nozzle_volume_type; ///< "standard" or "high_flow"; unset until reported
 
     /// Overlays the fields @p delta carries; an omitted field keeps its value.
     void apply(const ExtruderDelta& delta);

@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <iterator>
 
 namespace helix::printer {
 
@@ -143,6 +144,59 @@ std::optional<MotorControlDelta> parse_motor_control(const nlohmann::json& param
         d.motor_ready = ams::read_field<bool>(*it, "motor_ready");
     }
     return d;
+}
+
+std::optional<BoxOperation> parse_box_operation(const nlohmann::json& operation) {
+    if (!operation.is_object()) {
+        return std::nullopt;
+    }
+    BoxOperation parsed;
+    const std::string kind = json_util::safe_string(operation, "kind", "");
+    if (kind == "load") {
+        parsed.kind = BoxOperationKind::Load;
+    } else if (kind == "change") {
+        parsed.kind = BoxOperationKind::Change;
+    } else if (kind == "unload") {
+        parsed.kind = BoxOperationKind::Unload;
+    } else if (kind == "runout") {
+        parsed.kind = BoxOperationKind::Runout;
+    } else if (kind == "resume") {
+        parsed.kind = BoxOperationKind::Resume;
+    }
+    parsed.running = json_util::safe_string(operation, "state", "running") == "running";
+
+    const auto* steps = json_util::find_array(operation, "steps");
+    if (steps == nullptr) {
+        return parsed;
+    }
+    static constexpr struct {
+        const char* name;
+        BoxStepName step;
+    } kKnown[] = {
+        {"heat", BoxStepName::Heat},     {"cut", BoxStepName::Cut},
+        {"unload", BoxStepName::Unload}, {"pull", BoxStepName::Pull},
+        {"insert", BoxStepName::Insert}, {"load", BoxStepName::Load},
+        {"purge", BoxStepName::Purge},   {"temperature", BoxStepName::Temperature},
+        {"return", BoxStepName::Return},
+    };
+    for (const auto& entry : *steps) {
+        if (!entry.is_object()) {
+            continue;
+        }
+        const std::string name = json_util::safe_string(entry, "name", "");
+        const bool active = json_util::safe_string(entry, "state", "") == "active";
+        const auto* known = std::find_if(std::begin(kKnown), std::end(kKnown),
+                                         [&](const auto& k) { return name == k.name; });
+        if (known == std::end(kKnown)) {
+            parsed.unknown_steps.push_back(name);
+            continue;
+        }
+        if (active && parsed.active_index < 0) {
+            parsed.active_index = static_cast<int>(parsed.steps.size());
+        }
+        parsed.steps.push_back(known->step);
+    }
+    return parsed;
 }
 
 std::optional<ChuteWiperLine> parse_chute_wiper(const nlohmann::json& configfile_settings) {

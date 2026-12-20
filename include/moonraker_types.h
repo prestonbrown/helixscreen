@@ -24,9 +24,7 @@
  * this header without pulling in the full API interface.
  */
 
-// ============================================================================
 // Safety Configuration
-// ============================================================================
 
 /**
  * @brief Safety limits for G-code generation and validation
@@ -165,9 +163,7 @@ struct SafetyLimits {
     }
 };
 
-// ============================================================================
 // File Management Types
-// ============================================================================
 
 /**
  * @brief File information structure
@@ -368,10 +364,10 @@ struct FileMetadata {
     double first_layer_bed_temp = 0.0;
     double first_layer_extr_temp = 0.0;
     double nozzle_diameter = 0.0; ///< mm, the slicer's; 0 when the file states none
-    /// mm by extruder (`nozzle_diameter_list`, which some Moonraker forks add); empty when absent.
+    /// mm per extruder (a Snapmaker fork's `nozzle_diameter_list`); empty when absent
+    /// or when any entry is not a positive number.
     std::vector<double> nozzle_diameter_list;
-    /// Each filament's nozzle flow type as the file writes it (`filament_volume_type`, which
-    /// some Moonraker forks add); empty when absent.
+    /// Flow type per filament as written (`filament_volume_type`); "" for a non-string.
     std::vector<std::string> filament_volume_types;
     uint64_t gcode_start_byte = 0;
     uint64_t gcode_end_byte = 0;
@@ -384,9 +380,7 @@ struct FileMetadata {
     int plate_index = 0;
 };
 
-// ============================================================================
 // Webcam Types
-// ============================================================================
 
 /// Webcam information from Moonraker
 struct WebcamInfo {
@@ -408,9 +402,7 @@ struct WebcamInfo {
     std::string unavailable_reason;
 };
 
-// ============================================================================
 // Timelapse Types
-// ============================================================================
 
 /**
  * @brief Moonraker-Timelapse plugin settings
@@ -439,9 +431,7 @@ struct LastFrameInfo {
     std::string last_frame_file; ///< Filename of the last captured frame
 };
 
-// ============================================================================
 // Power Device Types
-// ============================================================================
 
 /**
  * @brief Power device information
@@ -453,9 +443,7 @@ struct PowerDevice {
     bool locked_while_printing = false; ///< Cannot be toggled during prints
 };
 
-// ============================================================================
 // Print Control Types
-// ============================================================================
 
 namespace helix {
 /// What the HelixPrint plugin's status says about itself (server.helix.status).
@@ -478,16 +466,12 @@ struct ModifiedPrintResult {
     std::string status;            ///< "printing" on success
 };
 
-// ============================================================================
 // REST API Types (for Moonraker extensions like ACE backend)
-// ============================================================================
 
 /// Defined in rest_response.h, for the code that reads or builds one.
 struct RestResponse; // NAMESPACE_OK: declared at global scope in rest_response.h
 
-// ============================================================================
 // G-code Store Types
-// ============================================================================
 
 /**
  * @brief Entry from Moonraker's gcode_store endpoint
@@ -522,9 +506,7 @@ struct TemperatureStoreSeries {
  */
 using TemperatureStore = std::map<std::string, TemperatureStoreSeries>;
 
-// ============================================================================
 // Bed Mesh Types
-// ============================================================================
 
 /**
  * @brief Bed mesh profile data from Klipper

@@ -21,11 +21,14 @@
 #include "host_identity.h"
 #include "hv/WebSocketClient.h"
 #include "ipp_printer.h"
+#include "local_spool_export.h"
+#include "local_spool_links.h"
 #include "logging_init.h"
 #include "makeid_bt_printer.h"
 #include "mdns_discovery.h"
 #include "platform_info.h"
 #include "snapshot_qr_scanner.h"
+#include "spool_source_registry.h"
 #include "spoolman_manager.h"
 #include "spoolman_slot_saver.h"
 #include "spoolman_types.h"
@@ -209,6 +212,42 @@ lv_obj_t* SpoolmanPanel::create(lv_obj_t*) {
 void SpoolmanPanel::on_activate() {}
 void SpoolmanPanel::on_deactivating(DeactivateReason) {}
 void SpoolmanPanel::on_ui_destroyed() {}
+
+// src/spoolman/spool_source_registry.cpp: the spool panel's registry source, which this image
+// drops with the panel. The tag service still announces the session to it.
+namespace helix {
+void attach_registry_source(RegistrySpoolSource::Send) {}
+void detach_registry_source() {}
+void registry_state_changed(const spool_tags::ScanState&) {}
+
+// src/spoolman/local_spool_links.cpp: lanes linked to the registry's spools. Without it a
+// pick puts the tag's own data on the lane.
+void attach_local_spool_links(RegistrySpoolSource::Send) {}
+void detach_local_spool_links() {}
+void forget_local_spool_links() {}
+void tick_local_spool_links() {}
+bool links_registry_spools() {
+    return false;
+}
+void read_registry_spool(int, std::function<void(std::optional<SpoolInfo>)> done) {
+    done(std::nullopt);
+}
+std::string registry_lane_name(int) {
+    return {};
+}
+
+// src/spoolman/local_spool_export.cpp: the copy of local spools to Spoolman. This image has no
+// registry, so it never offers one.
+void attach_local_spool_export(RegistrySpoolSource::Send) {}
+void detach_local_spool_export() {}
+void tick_local_spool_export() {}
+void local_spool_export_state_changed(const spool_tags::ScanState&) {}
+LocalSpoolExportView current_local_spool_export() {
+    return {};
+}
+void start_local_spool_export(std::function<void(const std::string&)>) {}
+void set_local_spool_export_listener(std::function<void()>) {}
+} // namespace helix
 
 SpoolmanPanel& get_global_spoolman_panel() {
     static HELIX_PSRAM_BSS SpoolmanPanel panel;

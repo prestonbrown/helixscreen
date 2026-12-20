@@ -137,10 +137,11 @@ done
 # so existing keys keep their order. They carry no zip_* fields: nothing
 # self-installs them. An absent zip (a release line with the ESP32 build off)
 # leaves the key out entirely. The board's over-the-air images beside the zip
-# (`helixscreen-esp32-<board>-{app,storage}-v<version>.bin`) are listed inside
-# that key as `app` and `storage`, each {url, sha256, size}: the board installs
-# the app image from the signed manifest, and fetches the storage image its app
-# was built with.
+# (`helixscreen-esp32-<board>-{app,main,storage}-v<version>.bin`) are listed
+# inside that key under those names, each {url, sha256, size}: a board installs
+# the app image its flash layout takes from the signed manifest (`app` for two
+# app slots, `main` for the K-Touch's single slot, which its recovery app
+# installs), and fetches the storage image its app was built with.
 for f in "$DIR"/helixscreen-esp32-*-v*.zip; do
     [[ -f "$f" ]] || continue
     base=$(basename "$f")
@@ -158,7 +159,7 @@ for f in "$DIR"/helixscreen-esp32-*-v*.zip; do
         --arg sha256 "$($SHA256_CMD "$f" | awk '{print $1}')" \
         --argjson size "$(wc -c < "$f" | tr -d ' ')" \
         '.[$key] = {url: $url, sha256: $sha256, size: $size}')
-    for part in app storage; do
+    for part in app main storage; do
         image="$DIR/helixscreen-${key}-${part}-v${ver}.bin"
         [[ -f "$image" ]] || continue
         ASSETS_JSON=$(echo "$ASSETS_JSON" | jq \

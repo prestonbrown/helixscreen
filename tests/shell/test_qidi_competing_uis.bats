@@ -36,11 +36,7 @@ setup() {
     # Source the production module with the absolute paths it hardcodes
     # redirected into MOCK_ROOT, so the real functions run against a fake root.
     local patched="$BATS_TEST_TMPDIR/competing_uis.sh"
-    sed -e "s|/etc/init.d/|$MOCK_ROOT/etc/init.d/|g" \
-        -e "s|/etc/systemd/system|$MOCK_ROOT/etc/systemd/system|g" \
-        -e "s|/lib/systemd/system|$MOCK_ROOT/lib/systemd/system|g" \
-        -e "s|/home/|$MOCK_ROOT/home/|g" \
-        "$WORKTREE_ROOT/scripts/lib/installer/competing_uis.sh" > "$patched"
+    rewrite_into_mock_root "$WORKTREE_ROOT/scripts/lib/installer/competing_uis.sh" "$patched"
     unset _HELIX_COMPETING_UIS_SOURCED
     # shellcheck disable=SC1090
     . "$WORKTREE_ROOT/scripts/lib/installer/common.sh"
@@ -48,6 +44,41 @@ setup() {
 
     kill_process_by_name() { return 1; }
     export -f kill_process_by_name
+}
+
+# Copy a script with the absolute paths it hardcodes redirected into MOCK_ROOT.
+rewrite_into_mock_root() {
+    sed -e "s|/etc/init.d/|$MOCK_ROOT/etc/init.d/|g" \
+        -e "s|/etc/systemd/system|$MOCK_ROOT/etc/systemd/system|g" \
+        -e "s|/lib/systemd/system|$MOCK_ROOT/lib/systemd/system|g" \
+        -e "s|/home/|$MOCK_ROOT/home/|g" \
+        "$1" > "$2"
+}
+
+# Run the shipped boot hook's platform_stop_competing_uis against the fake root.
+run_qidi_boot_hook() {
+    local hook="$BATS_TEST_TMPDIR/hooks-qidi.sh"
+    rewrite_into_mock_root "$WORKTREE_ROOT/assets/config/platform/hooks-qidi.sh" "$hook"
+    run sh -c '. "$1"; platform_stop_competing_uis' sh "$hook"
+}
+
+# The vendor units that sit beside the screen, with the entry points the
+# matcher must tell apart from them. Writes them all and logs every systemctl
+# call to $SYSTEMCTL_LOG (is-enabled answers $TUNING_STATE for makerbase-tuning).
+SCREEN_UNITS="qd-screen.service qd-start.service qd-quoted.service"
+SPARED_UNITS="makerbase-tuning.service client-helper.service start-backup.service"
+
+write_screen_and_spared_units() {
+    write_unit "qd-screen.service" "/home/mks/QD_Q2/bin/client --fullscreen" >/dev/null
+    write_unit "qd-start.service" "bash /home/qidi/QD_Q2/bin/start.sh" >/dev/null
+    write_unit "qd-quoted.service" '/bin/sh -c "/home/mks/QD_Q2/bin/client;sleep 1"' >/dev/null
+    write_unit "makerbase-tuning.service" "bash /home/mks/QD_Q2/bin/tuning.sh" >/dev/null
+    write_unit "client-helper.service" "/home/mks/QD_Q2/bin/client-helper" >/dev/null
+    write_unit "start-backup.service" "bash /home/mks/QD_Q2/bin/start.sh.bak" >/dev/null
+    SYSTEMCTL_LOG="$BATS_TEST_TMPDIR/systemctl.log"
+    mock_command_script "systemctl" "echo \"\$@\" >> \"$SYSTEMCTL_LOG\"
+[ \"\$1\" = is-enabled ] && echo \"\${TUNING_STATE:-enabled}\"
+exit 0"
 }
 
 # Write the stock UI binary for one Klipper user, and echo its path.
@@ -137,6 +168,37 @@ EOF
 
 # --- stop_qidi_competing_uis(): unit discovery by ExecStart ---
 
+@test "qidi handler: disables screen entry points but preserves tuning and similarly named helpers" {
+    write_screen_and_spared_units
+
+    found_any=false
+    run stop_qidi_competing_uis
+    [ "$status" -eq 0 ]
+
+    local unit
+    for unit in $SCREEN_UNITS; do
+        grep -qx "disable $unit" "$SYSTEMCTL_LOG"
+    done
+    for unit in $SPARED_UNITS; do
+        refute_grep "$unit" "$SYSTEMCTL_LOG"
+        [ ! -f "$DISABLED_SERVICES_FILE" ] || refute_grep "$unit" "$DISABLED_SERVICES_FILE"
+    done
+}
+
+@test "qidi handler: finds a Plus 5 unit whose ExecStart runs the QIDI_Client start script" {
+    write_unit "qidi-client.service" "bash /home/qidi/QIDI_Client/bin/start.sh" >/dev/null
+    write_unit "qidi-client-helper.service" "/home/qidi/QIDI_Client/bin/start.sh.bak" >/dev/null
+    write_screen_and_spared_units
+
+    found_any=false
+    run stop_qidi_competing_uis
+    [ "$status" -eq 0 ]
+
+    grep -qx "disable qidi-client.service" "$SYSTEMCTL_LOG"
+    refute_grep "qidi-client-helper" "$SYSTEMCTL_LOG"
+}
+
+
 @test "qidi handler: discovers a renamed unit by the QIDI path in its ExecStart" {
     local systemctl_log="$BATS_TEST_TMPDIR/systemctl.log"
     write_unit "qd-screen.service" "/home/mks/QD_Q2/bin/client --fullscreen" >/dev/null
@@ -221,69 +283,33 @@ EOF
     [ ! -f "$DISABLED_SERVICES_FILE" ] || refute_grep "makerbase-wlan0" "$DISABLED_SERVICES_FILE"
 }
 
-# --- preserve non-display services in the stock bin directory ---
-
-@test "qidi handler: disables screen entry points but preserves tuning and similarly named helpers" {
-    local systemctl_log="$BATS_TEST_TMPDIR/systemctl.log" unit
-    write_unit "qd-screen.service" "/home/mks/QD_Q2/bin/client --fullscreen" >/dev/null
-    write_unit "qd-start.service" "bash /home/qidi/QD_Q2/bin/start.sh" >/dev/null
-    write_unit "qd-quoted.service" "/bin/sh -c \"/home/mks/QD_Q2/bin/client;sleep 1\"" >/dev/null
-    write_unit "makerbase-tuning.service" "bash /home/mks/QD_Q2/bin/tuning.sh" >/dev/null
-    write_unit "client-helper.service" "/home/mks/QD_Q2/bin/client-helper" >/dev/null
-    write_unit "start-backup.service" "bash /home/mks/QD_Q2/bin/start.sh.bak" >/dev/null
-    mock_command_script "systemctl" "echo \"\$@\" >> \"$systemctl_log\"; exit 0"
-
-    found_any=false
-    run stop_qidi_competing_uis
-    [ "$status" -eq 0 ]
-
-    grep -qx "disable qd-screen.service" "$systemctl_log"
-    grep -qx "disable qd-start.service" "$systemctl_log"
-    grep -qx "disable qd-quoted.service" "$systemctl_log"
-    for unit in makerbase-tuning client-helper start-backup; do
-        refute_grep "$unit" "$systemctl_log"
-        refute_grep "$unit" "$DISABLED_SERVICES_FILE"
-    done
-}
+# --- the boot hook ---
 
 @test "qidi boot hook: stops screen entry points but preserves tuning and similarly named helpers" {
-    local systemctl_log="$BATS_TEST_TMPDIR/systemctl.log" unit
-    write_unit "qd-screen.service" "/home/mks/QD_Q2/bin/client --fullscreen" >/dev/null
-    write_unit "qd-start.service" "bash /home/qidi/QD_Q2/bin/start.sh" >/dev/null
-    write_unit "qd-quoted.service" "/bin/sh -c \"/home/mks/QD_Q2/bin/client;sleep 1\"" >/dev/null
-    write_unit "makerbase-tuning.service" "bash /home/mks/QD_Q2/bin/tuning.sh" >/dev/null
-    write_unit "client-helper.service" "/home/mks/QD_Q2/bin/client-helper" >/dev/null
-    write_unit "start-backup.service" "bash /home/mks/QD_Q2/bin/start.sh.bak" >/dev/null
-    mock_command_script "systemctl" "echo \"\$@\" >> \"$systemctl_log\"; exit 0"
+    write_screen_and_spared_units
 
-    # Run the shipped boot hook against the same fake units as the installer.
-    local hook="$BATS_TEST_TMPDIR/hooks-qidi.sh"
-    sed -e "s|/etc/systemd/system|$MOCK_ROOT/etc/systemd/system|g" \
-        -e "s|/lib/systemd/system|$MOCK_ROOT/lib/systemd/system|g" \
-        -e "s|/home/|$MOCK_ROOT/home/|g" \
-        "$WORKTREE_ROOT/assets/config/platform/hooks-qidi.sh" > "$hook"
-    run sh -c '. "$1"; platform_stop_competing_uis' sh "$hook"
+    run_qidi_boot_hook
     [ "$status" -eq 0 ]
 
-    for unit in qd-screen qd-start qd-quoted; do
-        grep -qx "stop $unit.service" "$systemctl_log"
-        grep -qx "disable $unit.service" "$systemctl_log"
+    local unit
+    for unit in $SCREEN_UNITS; do
+        grep -qx "stop $unit" "$SYSTEMCTL_LOG"
+        grep -qx "disable $unit" "$SYSTEMCTL_LOG"
     done
-    for unit in makerbase-tuning client-helper start-backup; do
-        refute_grep "^stop $unit" "$systemctl_log"
-        refute_grep "^disable $unit" "$systemctl_log"
+    for unit in $SPARED_UNITS; do
+        refute_grep "^\(stop\|disable\) $unit" "$SYSTEMCTL_LOG"
     done
 }
 
-# Run the shipped boot hook against the fake units, logging every systemctl
-# call. is-enabled answers $TUNING_STATE for makerbase-tuning.
-run_qidi_boot_hook() {
-    local hook="$BATS_TEST_TMPDIR/hooks-qidi.sh"
-    sed -e "s|/etc/systemd/system|$MOCK_ROOT/etc/systemd/system|g" \
-        -e "s|/lib/systemd/system|$MOCK_ROOT/lib/systemd/system|g" \
-        -e "s|/home/|$MOCK_ROOT/home/|g" \
-        "$WORKTREE_ROOT/assets/config/platform/hooks-qidi.sh" > "$hook"
-    run sh -c '. "$1"; platform_stop_competing_uis' sh "$hook"
+@test "qidi boot hook: stops a Plus 5 screen unit that runs the QIDI_Client start script" {
+    write_unit "qidi-client.service" "bash /home/qidi/QIDI_Client/bin/start.sh" >/dev/null
+    write_screen_and_spared_units
+
+    run_qidi_boot_hook
+    [ "$status" -eq 0 ]
+
+    grep -qx "stop qidi-client.service" "$SYSTEMCTL_LOG"
+    grep -qx "disable qidi-client.service" "$SYSTEMCTL_LOG"
 }
 
 @test "qidi boot hook: re-enables a disabled makerbase-tuning once per install" {

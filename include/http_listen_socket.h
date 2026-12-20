@@ -7,11 +7,11 @@ namespace helix {
 
 /// Bind and listen on @p host:@p port (IPv4), reporting the bound port.
 ///
-/// libhv's http_server_run() skips binding entirely when `port == 0` (it guards
-/// on `port > 0`), so asking it for an ephemeral port yields a server that never
-/// listens. It does honour a pre-bound descriptor via setListenFD(), and handing
-/// it one is also race-free: picking a port, closing, and re-binding would leave a
-/// window for another process to take it.
+/// Hand the descriptor to libhv with setListenFD() and set the server's `port` to
+/// -1: http_server_run() opens a listener of its own for any `port >= 0`, and 0
+/// means an ephemeral port on its `host`, every interface by default. A pre-bound
+/// descriptor is also race-free: picking a port, closing, and re-binding would
+/// leave a window for another process to take it.
 ///
 /// @param port 0 for an ephemeral port.
 /// @return the listening fd, or -1 (bad host, port in use, ...).

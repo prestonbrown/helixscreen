@@ -28,9 +28,7 @@ class IMoonrakerAPI;
 } // namespace helix
 class TemperatureService;
 
-// ─────────────────────────────────────────────────────────────────────────────
 // Per-heater state (replaces duplicated nozzle_*/bed_* fields)
-// ─────────────────────────────────────────────────────────────────────────────
 
 /**
  * @brief Encapsulates all per-heater state for one temperature panel.
@@ -91,9 +89,7 @@ struct HeaterState {
     const char* chamber_mode = "Off";
 };
 
-// ─────────────────────────────────────────────────────────────────────────────
 // TemperatureService
-// ─────────────────────────────────────────────────────────────────────────────
 
 /**
  * @brief Temperature Control Panel - manages nozzle, bed, and chamber temperature UI

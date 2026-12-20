@@ -192,6 +192,24 @@ TEST_CASE("PanelWidgetManager coalesces multiple gate firings into one rebuild",
     }());
     REQUIRE(all_gate_subjs.size() >= 2); // need at least 2 to test coalescing
 
+    // A gate subject a real owner registered (perf_available, ams_slot_count)
+    // outlives this case, so each one written here goes back to the value it
+    // had, after the observers come off, even when an assertion fails.
+    struct GateValuesRestore {
+        std::vector<std::pair<lv_subject_t*, int32_t>> saved;
+        ~GateValuesRestore() {
+            PanelWidgetManager::instance().clear_gate_observers("test_panel");
+            for (const auto& [subj, value] : saved)
+                lv_subject_set_int(subj, value);
+            // The owners' own observers queue on these writes.
+            helix::ui::UpdateQueue::instance().drain_until_empty();
+        }
+    } restore;
+    if (auto* ks = lv_xml_get_subject(nullptr, "klippy_state"))
+        restore.saved.emplace_back(ks, lv_subject_get_int(ks));
+    for (const auto& [name, subj] : all_gate_subjs)
+        restore.saved.emplace_back(subj, lv_subject_get_int(subj));
+
     int rebuild_count = 0;
     mgr.setup_gate_observers("test_panel", [&rebuild_count]() { ++rebuild_count; });
 
@@ -241,12 +259,6 @@ TEST_CASE("PanelWidgetManager coalesces multiple gate firings into one rebuild",
         process_async_timers();
         REQUIRE(rebuild_count == 2);
     }
-
-    // Cleanup observers so the test fixture's reset_all() doesn't see stale
-    // state. setup_gate_observers stores the new vector under panel_id; the
-    // destructor of ObserverGuard will call lv_observer_delete which is safe
-    // because the subjects are still alive at this point.
-    mgr.clear_gate_observers("test_panel");
 }
 
 namespace {

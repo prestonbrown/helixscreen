@@ -1032,6 +1032,9 @@ void PrintSelectPanel::refresh_files(bool force) {
     if (!file_provider_->is_ready()) {
         spdlog::debug("[{}] Cannot refresh files: not connected (API state: {})", get_name(),
                       api_ ? static_cast<int>(api_->get_connection_state()) : -1);
+        // No listing is coming, so the views show what is held now: with
+        // nothing held, the empty state rather than a bare grid.
+        update_empty_state();
         return;
     }
 
@@ -3816,7 +3819,7 @@ void PrintSelectPanel::delete_file() {
             full_path,
             // Success callback - dispatch to main thread for LVGL safety
             [self, token]() {
-                // === MAIN THREAD: log uses self->get_name(); inner queue_update preserved ===
+                // MAIN THREAD: log uses self->get_name(); inner queue_update preserved
                 token.defer("PrintSelectPanel::delete_file_success", [self, token]() {
                     spdlog::info("[{}] File deleted successfully", self->get_name());
                     struct SuccessContext {
@@ -3836,7 +3839,7 @@ void PrintSelectPanel::delete_file() {
             },
             // Error callback - dispatch to main thread for LVGL safety
             [self, token](const MoonrakerError& error) {
-                // === MAIN THREAD: log uses self->get_name(); inner queue_update preserved ===
+                // MAIN THREAD: log uses self->get_name(); inner queue_update preserved
                 token.defer("PrintSelectPanel::delete_file_error", [self, token, error]() {
                     LOG_ERROR_INTERNAL("[{}] File delete error: {} ({})", self->get_name(),
                                        error.message, error.get_type_string());

@@ -5,6 +5,7 @@
 #include "ui_modal.h"
 #include "ui_nav_manager.h"
 #include "ui_panel_motor_ripple.h"
+#include "ui_stepper_resonance_cal_modal.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/modal_answer.h"
@@ -16,14 +17,18 @@
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
 #include "motor_ripple_store.h"
+#include "printer_capabilities_state.h"
+#include "printer_discovery.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <array>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
 
 using namespace helix;
 using helix::ui::MotorRipplePanel;
@@ -241,4 +246,54 @@ TEST_CASE_METHOD(RippleInteractionFixture,
         CHECK_FALSE(shown("ripple_now_speeds"));
     }
     cache.clear();
+}
+
+namespace {
+
+/// A U1 on firmware 2.2.0: phase stepping, with its compensation report.
+struct PhaseSteppingRipple : RippleInteractionFixture {
+    PrinterDiscovery previous_hw = state.get_discovery();
+    PhaseSteppingRipple() {
+        PrinterDiscovery hw;
+        hw.parse_objects(
+            nlohmann::json::array({"gcode_move", "toolhead", "extruder", "phase_stepping stepper_x",
+                                   "phase_stepping stepper_y", "phase_stepping_calibrate",
+                                   "stepper_resonance_calibrate"}));
+        state.set_hardware(hw);
+    }
+    ~PhaseSteppingRipple() override {
+        state.capabilities_state().set_motor_compensation(false, false);
+        state.set_hardware(previous_hw);
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(PhaseSteppingRipple,
+                 "Motor ripple: a calibrated printer's live report turns on the comparison",
+                 "[motor_ripple][ui_interaction][stepper_resonance_cal]") {
+    state.capabilities_state().set_motor_compensation(true, true);
+    open();
+    CHECK(subject_int("ripple_compare") == 1);
+}
+
+TEST_CASE_METHOD(PhaseSteppingRipple, "Motor compensation switch saves the printer's own setting",
+                 "[motor_ripple][ui_interaction][stepper_resonance_cal]") {
+    helix::ui::init_stepper_resonance_cal_row_handler();
+    lv_event_cb_t toggled = lv_xml_get_event_cb(nullptr, "on_motor_compensation_toggled");
+    REQUIRE(toggled != nullptr);
+    lv_obj_t* sw = lv_switch_create(lv_screen_active());
+    lv_obj_add_event_cb(sw, toggled, LV_EVENT_VALUE_CHANGED, nullptr);
+    client.clear_gcode_script_history();
+
+    lv_obj_add_state(sw, LV_STATE_CHECKED);
+    lv_obj_send_event(sw, LV_EVENT_VALUE_CHANGED, nullptr);
+    lv_obj_remove_state(sw, LV_STATE_CHECKED);
+    lv_obj_send_event(sw, LV_EVENT_VALUE_CHANGED, nullptr);
+    pump();
+
+    CHECK(client.gcode_script_history() ==
+          std::vector<std::string>{"PHASE_STEPPING_AUTO_ENABLE ENABLE=1",
+                                   "PHASE_STEPPING_AUTO_ENABLE ENABLE=0"});
+    lv_obj_delete(sw);
 }

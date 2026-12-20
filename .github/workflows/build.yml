@@ -630,6 +630,13 @@ jobs:
       run: |
         ninja -C build/ios-sim
         test -x build/ios-sim/HelixScreen.app/HelixScreen
+        # App Store Connect wants a purpose string for Bluetooth, which the app never uses.
+        otool -L build/ios-sim/HelixScreen.app/HelixScreen > build/ios-sim/linked.txt
+        grep -q UIKit build/ios-sim/linked.txt
+        if grep CoreBluetooth build/ios-sim/linked.txt; then
+          echo "::error::HelixScreen.app links CoreBluetooth"
+          exit 1
+        fi
         ccache -s
 
     - name: Trim ccache

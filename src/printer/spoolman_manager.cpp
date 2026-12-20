@@ -576,13 +576,14 @@ void SpoolmanManager::refresh_spoolman_weights() {
 
 bool SpoolmanManager::apply_fetched_spool(helix::AmsBackend& owner, int slot_index,
                                           const SpoolInfo& spool) {
-    // Spoolman's details are a lookup keyed by the spool the lane links, so
+    // A tracker's details are a lookup keyed by the spool the lane links, so
     // they are filed only for that spool, and a lane that links another (or
     // none) loses the details it held.
     const helix::ams::LaneId lane = owner.lane_id(slot_index);
     const helix::ams::LaneSources sources = helix::ams::lane_sources(lane);
     bool lane_changed = false;
-    if (helix::ams::linked_spool_id(sources) == spool.id) {
+    if (const helix::LinkedSpool link = helix::ams::linked_spool(sources);
+        link.any() && link == spool.link()) {
         lane_changed = file_spool_on_lane(lane, spool);
     } else if (sources.spoolman.has_value()) {
         helix::ams::drop_lane_source(lane, helix::ams::ObservationSource::Spoolman);
@@ -608,9 +609,26 @@ bool SpoolmanManager::apply_fetched_spool(helix::AmsBackend& owner, int slot_ind
     return true;
 }
 
+void SpoolmanManager::show_spool_on_slot(int slot_index, const SpoolInfo& spool) {
+    if (slot_index != helix::ams::kBypassSlotIndex) {
+        if (AmsBackend* owner = AmsState::instance().get_backend()) {
+            apply_fetched_spool(*owner, slot_index, spool);
+        }
+        return;
+    }
+    const std::optional<SlotInfo> held = AmsState::instance().raw_external_spool_info();
+    if (!held || !spool.link().any() || spool_link_of(*held) != spool.link()) {
+        return;
+    }
+    if (file_spool_on_lane(helix::ams::kBypassLaneId, spool)) {
+        AmsState::instance().persist_external_spool_identity();
+        show_lane_filing({helix::ams::kBypassLaneId, nullptr}, slot_index);
+    }
+}
+
 bool SpoolmanManager::file_spool_on_lane(helix::ams::LaneId lane, const SpoolInfo& spool) {
     helix::ams::Observation stated = helix::ams::spool_identity_observation(spool);
-    // Spoolman computes the remaining weight from the initial one and serves
+    // Spoolman, and the registry, compute the remaining weight from the initial one and serves
     // both as null when it has none, which the parser reads as zero. Zero here
     // is therefore no weight at all, and filing it would outrank the meter.
     if (spool.initial_weight_g > 0) {
@@ -628,14 +646,12 @@ bool SpoolmanManager::file_spool_on_lane(helix::ams::LaneId lane, const SpoolInf
     return before.has_value() && before->fields() != after->fields();
 }
 
-// ============================================================================
 // Spoolman identity side channel
 //
 // Every entry point below is static and checks s_shutdown_flag BEFORE touching
 // the singleton: the flag has its own storage and stays readable after the
 // instance is gone, which is what makes these callable from an HTTP-thread
 // completion during teardown. None of them calls into LVGL.
-// ============================================================================
 
 std::optional<helix::SpoolIdentity> SpoolmanManager::find_identity(int spool_id) {
     if (spool_id <= 0 || s_shutdown_flag.load(std::memory_order_acquire)) {

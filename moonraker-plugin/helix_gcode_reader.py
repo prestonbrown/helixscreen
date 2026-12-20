@@ -844,14 +844,37 @@ def _apply_gcode_offset(state: ModalState, kv: Dict[bytes, bytes]) -> None:
 # --------------------------------------------------------------------------
 
 
-def whole_file_analysis_allowed(printing: bool, cpu_count: Optional[int]) -> bool:
-    """Whole-file analysis runs while printing only on a multi-core host.
+# Below this much total memory a worker process beside a print pushes Klipper's
+# own pages into swap, and a page fault in Klipper's reactor can outlast the
+# 100 ms of steps it queues ahead while homing ("Timer too close"). The same
+# line as MemoryInfo::is_constrained_device (include/memory_utils.h).
+LOW_MEMORY_HOST_KB = 256 * 1024
+
+
+def host_memory_kb(meminfo: str = "/proc/meminfo") -> Optional[int]:
+    """The host's total memory in kB, or None where it cannot be read."""
+    try:
+        with open(meminfo, "r", encoding="ascii", errors="replace") as f:
+            for line in f:
+                if line.startswith("MemTotal:"):
+                    return int(line.split()[1])
+    except (OSError, ValueError, IndexError):
+        pass
+    return None
+
+
+def whole_file_analysis_allowed(printing: bool, cpu_count: Optional[int],
+                                memory_kb: Optional[int]) -> bool:
+    """Whole-file analysis runs while printing only on a multi-core host with
+    at least LOW_MEMORY_HOST_KB; memory that cannot be read does not hold it.
 
     The printing file's own layer index is the exception: the follower builds
     it on any host, rate-capped by RateLimiter, never past file_position.
     """
     if not printing:
         return True
+    if memory_kb is not None and memory_kb < LOW_MEMORY_HOST_KB:
+        return False
     return (cpu_count or 1) > 1
 
 
@@ -1059,6 +1082,7 @@ class WorkerProcess:
     def __init__(self) -> None:
         self.proc = None  # type: Optional[Any]
         self._stopped = False
+        self._starting = False
 
     @property
     def running(self) -> bool:
@@ -1066,13 +1090,18 @@ class WorkerProcess:
 
     async def run(self, argv: List[str], stdin: bytes, timeout: float) -> bytes:
         self._stopped = False
+        self._starting = True
         try:
             proc = await asyncio.create_subprocess_exec(
                 *argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE)
         except OSError as e:
             raise WorkerFailed("could not start: %s" % e)
+        finally:
+            self._starting = False
         self.proc = proc
+        if self._stopped:
+            self.kill()
         try:
             try:
                 out, err = await asyncio.wait_for(proc.communicate(stdin), timeout)
@@ -1090,7 +1119,10 @@ class WorkerProcess:
         return out
 
     def kill(self) -> None:
-        if self.running:
+        if self._starting:
+            # No process to signal yet: run() kills it once the spawn returns.
+            self._stopped = True
+        elif self.running:
             self._stopped = True
             try:
                 self.proc.kill()

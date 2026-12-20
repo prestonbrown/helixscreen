@@ -7,6 +7,7 @@
 
 #include "core/static_panel_registry.h"
 #include "core/subject.h"
+#include "material_temp_limits.h"
 #include "overlay_base.h"
 #include "subject_managed_panel.h"
 #include "temperature_controller.h"
@@ -16,19 +17,6 @@
 #include <vector>
 
 namespace helix::settings {
-
-/// The bounds a material's fields accept, in degrees C: properties of the fields
-/// themselves. The printer's live ceiling is a send-time bound (MoonrakerAPI::set_temperature
-/// refuses past it), so a material may hold values the current printer cannot reach.
-inline constexpr int kMaterialNozzleMinC = 100;
-inline constexpr int kMaterialNozzleMaxC = 500;
-inline constexpr int kMaterialBedMaxC = 200;
-inline constexpr int kMaterialChamberMaxC = 120;
-
-/// Whether @p celsius is a chamber temperature a material may hold (0 = no chamber heat).
-[[nodiscard]] constexpr bool chamber_temp_in_range(int celsius) {
-    return celsius >= 0 && celsius <= kMaterialChamberMaxC;
-}
 
 /// One material as its edit view shows it: temperatures in degrees C.
 struct MaterialEdit {
@@ -86,7 +74,7 @@ std::vector<std::string> preheat_macro_choices();
  */
 class MaterialTempsOverlay : public OverlayBase {
   public:
-    // === OverlayBase Interface ===
+    // OverlayBase Interface
 
     void init_subjects() override;
     void register_callbacks() override;
@@ -104,7 +92,7 @@ class MaterialTempsOverlay : public OverlayBase {
 
     void on_activate() override;
 
-    // === Event Handlers ===
+    // Event Handlers
 
     void handle_material_row_clicked(const std::string& material_name);
     void handle_save();
@@ -182,7 +170,7 @@ class MaterialTempsOverlay : public OverlayBase {
     void populate_macro_dropdown();
     void handle_macro_dropdown_changed(int index);
 
-    // === Static Callbacks ===
+    // Static Callbacks
 
     static void on_material_row_clicked(lv_event_t* e);
     static void on_back_clicked(lv_event_t* e);

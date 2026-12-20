@@ -127,7 +127,7 @@ class MaterialZOffsetState {
         return table_loaded_;
     }
 
-    // --- Pressure advance by material (material_pa.h) ----------------------
+    // Pressure advance by material (material_pa.h)
 
     /// The printer's start macro applies pressure advance per material and
     /// can store it: a tuner's "Save for <material>" is offered.

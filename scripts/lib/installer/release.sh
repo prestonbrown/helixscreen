@@ -1441,24 +1441,29 @@ use_local_tarball() {
 
     local dest
     dest=$(_archive_tmp_path)
-    if [ "$src" != "$dest" ]; then
-        # Resolve to absolute path so a symlink created in $TMP_DIR doesn't
-        # become dangling if the user passed a relative path. host_profile.sh
-        # owns the realpath/readlink-f fallback the BusyBox hosts need; the
-        # `|| abs_src="$src"` covers its empty-input refusal under `set -e`.
-        local abs_src
-        abs_src=$(host_canonical_path "$src") || abs_src="$src"
-
-        # Prefer a symlink to avoid copying large files on constrained devices,
-        # but *verify* the staged tarball is readable. Fall back to copying.
-        if ln -sf "$abs_src" "$dest" 2>/dev/null && [ -r "$dest" ]; then
-            : # symlink OK
-        elif cp "$abs_src" "$dest" 2>/dev/null && [ -r "$dest" ]; then
-            : # copy OK
-        else
+    # A symlink resolves relative to its own directory, so one made in TMP_DIR
+    # to a relative $src would dangle. Resolve first; an empty answer keeps
+    # $src as written.
+    local abs_src abs_dest
+    abs_src=$(host_canonical_path "$src" 2>/dev/null) || abs_src=""
+    [ -n "$abs_src" ] || abs_src="$src"
+    abs_dest=$(host_canonical_path "$dest" 2>/dev/null) || abs_dest=""
+    # The archive may already be the staging file under another spelling;
+    # clearing $dest then would delete the user's only copy.
+    if [ "$abs_src" != "$abs_dest" ]; then
+        # `|| true` on each attempt: under set -e a failed ln or cp must reach the
+        # readable check below, which is what decides.
+        rm -f "$dest"
+        ln -sf "$abs_src" "$dest" 2>/dev/null || true
+        if [ ! -r "$dest" ]; then
+            # No symlinks (FAT/exFAT), or the link dangles: copy instead.
+            rm -f "$dest"
+            cp "$abs_src" "$dest" 2>/dev/null || true
+        fi
+        if [ ! -r "$dest" ]; then
             log_error "Failed to stage archive at $dest"
-            log_error "Source: $abs_src"
-            log_error "Check that the source file exists and the temp directory is writable."
+            log_error "  Source: $abs_src"
+            log_error "  Check that the source file exists and the temp directory is writable."
             exit 1
         fi
     fi
@@ -1809,6 +1814,15 @@ _tree_size_mb() {
     fi
 }
 
+# Whether moving SRC into DST_PARENT is a rename, which needs no free space.
+# An unreadable identity answers no, so the caller asks for room to copy.
+_swap_is_rename() {
+    local src_fs dst_fs
+    src_fs=$(_fs_id "$1")
+    dst_fs=$(_fs_id "$2")
+    [ -n "$src_fs" ] && [ "$src_fs" = "$dst_fs" ]
+}
+
 # Decide whether the install swap can actually be performed.
 #
 # Args: SRC (the extracted tree) DST_PARENT (INSTALL_DIR's parent)
@@ -1827,15 +1841,9 @@ _tree_size_mb() {
 # written nothing rather than dying half-way through with ENOSPC.
 _check_swap_space() {
     local src="$1" dst_parent="$2"
-    local src_fs dst_fs need_mb free_mb
+    local need_mb free_mb
 
-    src_fs=$(_fs_id "$src")
-    dst_fs=$(_fs_id "$dst_parent")
-
-    # Same filesystem: the mv is a rename, so it consumes nothing.
-    if [ -n "$src_fs" ] && [ -n "$dst_fs" ] && [ "$src_fs" = "$dst_fs" ]; then
-        return 0
-    fi
+    _swap_is_rename "$src" "$dst_parent" && return 0
 
     need_mb=$(_tree_size_mb "$src")
     free_mb=$(_fs_free_mb "$dst_parent")
@@ -1919,7 +1927,7 @@ detect_rollback_dir() {
 
     # Filesystem device backing the install partition — candidates on the same
     # device free no space when we relocate there.
-    _install_dev=$(_fs_id "$install_parent")
+    _install_dev=$(_fs_device "$install_parent")
 
     for _cand in $_candidates; do
         [ -d "$_cand" ] || continue
@@ -1933,7 +1941,7 @@ detect_rollback_dir() {
             continue
         fi
 
-        _dev=$(_fs_id "$_cand")
+        _dev=$(_fs_device "$_cand")
         # Skip tmpfs — volatile RAM, a reboot mid-update loses the rollback.
         [ "$_dev" = "tmpfs" ] && continue
         # Skip same filesystem as the install — relocating there frees nothing.
@@ -2139,7 +2147,9 @@ extract_release() {
     local new_install="${extract_dir}/helixscreen"
 
     # Pre-flight: check TMP_DIR has enough space for extraction.
-    # Archive expands ~3x, so require 3x archive size + margin.
+    # Releases unpack to at most 1.92x their archive (block rounding included),
+    # so require twice the archive + margin. The app's download check asks for
+    # the same (kInstallerExtractFactor in update_checker.cpp).
     local archive_mb extract_required_mb tmp_available_mb
     if [ "${_ARCHIVE_FORMAT:-}" = tree ]; then
         # Already extracted: the copy needs the tree's own size.
@@ -2156,7 +2166,7 @@ extract_release() {
         # that was just downloaded onto ZFS.
         archive_mb=$(wc -c < "$archive" 2>/dev/null | awk '{print int(($1 + 1048575) / 1048576)}')
         [ -z "$archive_mb" ] && archive_mb=$(ls -l "$archive" | awk '{print int($5/1048576)}')
-        extract_required_mb=$(( (archive_mb * 3) + 20 ))
+        extract_required_mb=$(( (archive_mb * 2) + 20 ))
     fi
 
     local tmp_check_dir
@@ -2167,8 +2177,8 @@ extract_release() {
     tmp_available_mb=$(_fs_free_mb "$tmp_check_dir")
 
     if [ -n "$tmp_available_mb" ] && [ "$tmp_available_mb" -lt "$extract_required_mb" ]; then
-        log_error "Not enough space in temp directory for extraction."
-        log_error "Temp directory: $tmp_check_dir (${tmp_available_mb}MB free, need ${extract_required_mb}MB)"
+        # The app shows only the first error line, so it carries the numbers.
+        log_error "Not enough space to unpack the update: $tmp_check_dir has ${tmp_available_mb}MB free, needs ${extract_required_mb}MB."
         log_error "Try: TMP_DIR=/path/with/space sh install.sh ..."
         exit 1
     fi
@@ -2435,7 +2445,7 @@ extract_release() {
         # the freshly extracted tree exceeds free space and the move-new-in step
         # fails mid-write with ENOSPC. When tight, relocate the old install to a
         # roomy persistent partition first (option B) so the install fs has room.
-        local new_install_mb install_parent install_free_mb swap_margin_mb
+        local new_install_mb install_parent install_free_mb swap_need_mb
         new_install_mb=$(_tree_size_mb "$new_install")
         [ -z "$new_install_mb" ] && new_install_mb=0
 
@@ -2446,9 +2456,13 @@ extract_release() {
         install_free_mb=$(_fs_free_mb "$install_parent")
         [ -z "$install_free_mb" ] && install_free_mb=0
 
-        swap_margin_mb=10
+        # Staged on the install's own filesystem, the new tree is already in
+        # the used space and moves in by rename: only the margin is needed.
+        swap_need_mb=10
+        _swap_is_rename "$new_install" "$install_parent" ||
+            swap_need_mb=$(( new_install_mb + swap_need_mb ))
 
-        if [ "$install_free_mb" -lt $(( new_install_mb + swap_margin_mb )) ]; then
+        if [ "$install_free_mb" -lt "$swap_need_mb" ]; then
             _keep_previous_requested &&
                 _refuse_without_kept_copy "install partition too full to hold both versions" "$extract_dir"
             # Tight: the install partition can't hold old + new simultaneously.

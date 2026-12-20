@@ -53,7 +53,7 @@ class SpoolmanListView : public ContainerDeleteNet {
     SpoolmanListView(const SpoolmanListView&) = delete;
     SpoolmanListView& operator=(const SpoolmanListView&) = delete;
 
-    // === Setup / Cleanup ===
+    // Setup / Cleanup
 
     /**
      * @brief Initialize the list view with a scrollable container
@@ -72,7 +72,7 @@ class SpoolmanListView : public ContainerDeleteNet {
      */
     void reset();
 
-    // === Population ===
+    // Population
 
     /**
      * @brief Populate view with spool list
@@ -103,7 +103,7 @@ class SpoolmanListView : public ContainerDeleteNet {
      */
     void update_active_indicators(const std::vector<SpoolInfo>& spools, int active_spool_id);
 
-    // === State Queries ===
+    // State Queries
 
     [[nodiscard]] bool is_initialized() const {
         return !pool_.empty();
@@ -119,29 +119,29 @@ class SpoolmanListView : public ContainerDeleteNet {
     }
 
   private:
-    // === Widget References ===
+    // Widget References
     lv_obj_t* container_ = nullptr;
     lv_obj_t* leading_spacer_ = nullptr;
     lv_obj_t* trailing_spacer_ = nullptr;
 
-    // === Pool State ===
+    // Pool State
     std::vector<RowWidgets> pool_;
     std::vector<ssize_t> pool_indices_; ///< Maps pool slot -> spool index in data vector
 
-    // === Visible Range ===
+    // Visible Range
     int visible_start_ = -1;
     int visible_end_ = -1;
     int total_items_ = 0; ///< Track data size to detect filter changes
 
-    // === Cached Dimensions ===
+    // Cached Dimensions
     int cached_row_height_ = 0;
     int cached_row_gap_ = 0;
 
-    // === Cached Spacer Heights (avoid redundant lv_obj_set_height → relayout) ===
+    // Cached Spacer Heights (avoid redundant lv_obj_set_height → relayout)
     int last_leading_height_ = -1;
     int last_trailing_height_ = -1;
 
-    // === Internal Methods ===
+    // Internal Methods
     /// Build one hidden pool row; false when the row component fails to create
     bool add_pool_row();
     void configure_row(RowWidgets& rw, const SpoolInfo& spool, int active_spool_id);

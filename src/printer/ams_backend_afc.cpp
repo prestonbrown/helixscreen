@@ -2108,18 +2108,23 @@ void AmsBackendAfc::handle_status(const nlohmann::json& params) {
                     break;
                 }
             }
-            system_info_.filament_loaded = any_loaded;
-            // Only set current_slot as fallback when AFC state didn't provide
-            // an authoritative value (tool changers have ALL lanes loaded, so
-            // scanning for first loaded lane would pick the wrong one)
-            if (!current_slot_set_by_afc_state) {
-                system_info_.current_slot = any_loaded ? loaded_slot : -1;
-                spdlog::debug("[AMS AFC] Reconciliation: current_slot={} (from lane scan)",
-                              system_info_.current_slot);
-            } else {
-                spdlog::debug("[AMS AFC] Reconciliation: preserving current_slot={} (set by AFC "
-                              "state), scan found loaded_slot={}",
-                              system_info_.current_slot, loaded_slot);
+            // A machine with a carriage seats every lane in its own head, so the
+            // first LOADED lane says nothing about which head is mounted:
+            // apply_mount_state() alone decides current_slot and filament_loaded.
+            const bool carriage_machine = num_extruders_ > 1 || carriage_can_be_empty_;
+            if (!carriage_machine) {
+                system_info_.filament_loaded = any_loaded;
+                // Only set current_slot as fallback when AFC state didn't provide
+                // an authoritative value.
+                if (!current_slot_set_by_afc_state) {
+                    const int scanned = any_loaded ? loaded_slot : -1;
+                    if (scanned != system_info_.current_slot) {
+                        spdlog::debug("[AMS AFC] Reconciliation: current_slot={} (from lane scan, "
+                                      "was {})",
+                                      scanned, system_info_.current_slot);
+                    }
+                    system_info_.current_slot = scanned;
+                }
             }
         }
 
@@ -2141,18 +2146,25 @@ void AmsBackendAfc::handle_status(const nlohmann::json& params) {
         // tool's lane_loaded updated current_slot (more authoritative than the
         // default tool_to_slot_map used by reconciliation below).
         int slot_before_extruder = system_info_.current_slot;
+        // The toolchanger block below runs after the extruders, so this frame's
+        // swap state is read from the frame itself. "error" says nothing about a
+        // swap, so the previous reading stands.
+        const bool swap_in_flight = frame.toolchanger && !frame.toolchanger->status.empty() &&
+                                            frame.toolchanger->status != "error"
+                                        ? frame.toolchanger->status == "changing"
+                                        : system_info_.mount_state == MountState::CHANGING;
         bool extruder_set_active_slot = false;
         if (!extruder_names_.empty()) {
             for (const auto& ext_name : extruder_names_) {
                 if (auto it = frame.extruders.find(ext_name); it != frame.extruders.end()) {
-                    apply_extruder_object(ext_name, it->second);
+                    apply_extruder_object(ext_name, swap_in_flight, it->second);
                     state_changed = true;
                 }
             }
         } else {
             // Backward compat: single extruder fallback
             if (auto it = frame.extruders.find("extruder"); it != frame.extruders.end()) {
-                apply_extruder_object("extruder", it->second);
+                apply_extruder_object("extruder", swap_in_flight, it->second);
                 state_changed = true;
             }
         }
@@ -2232,9 +2244,15 @@ void AmsBackendAfc::handle_status(const nlohmann::json& params) {
             if (!tc.status.empty()) {
                 toolchanger_error_ = tc.status == "error";
             }
-            if (!tc.status.empty() && tc.status != "ready") {
+            // Only "changing" is a swap in flight. "uninitialized" and "initializing"
+            // follow every Klipper restart with the carriage in whatever state it
+            // was left, so they read the carriage like "ready" does. "error" says
+            // nothing about what is mounted, so the previous reading stands.
+            if (tc.status == "changing") {
                 system_info_.mount_state = MountState::CHANGING;
                 system_info_.mounted_tool = -1;
+            } else if (tc.status == "error") {
+                // keep mount_state and mounted_tool as they were
             } else if (system_info_.current_tool >= 0) {
                 system_info_.mount_state = MountState::MOUNTED;
                 system_info_.mounted_tool = system_info_.current_tool;
@@ -2259,8 +2277,11 @@ void AmsBackendAfc::handle_status(const nlohmann::json& params) {
         // Skip if AFC_extruder already set the slot for the active tool —
         // lane_loaded is more authoritative than the tool-to-slot map.
         // Uses the registry's live mapping (updated from lane "map" fields).
+        // current_tool is the outgoing tool until the swap lands, so no pass
+        // during one.
         if (!extruder_set_active_slot && !current_slot_set_by_afc_state &&
-            slots_.is_initialized() && system_info_.current_tool >= 0) {
+            system_info_.mount_state != MountState::CHANGING && slots_.is_initialized() &&
+            system_info_.current_tool >= 0) {
             int tool = system_info_.current_tool;
             int slot = slots_.slot_for_tool(tool);
             if (slot >= 0 && slot < slots_.slot_count()) {
@@ -3603,6 +3624,7 @@ void AmsBackendAfc::forget_lane_spool_locked(int slot_index, const std::string& 
     // whoever declared it, goes, and the lane shows what AFC reports.
     spdlog::info("[AMS AFC] Lane {} (slot {}): remember_spool off, forgetting the ejected spool",
                  lane_name, slot_index);
+    note_local_link_dropped_locked(slot_index);
     helix::ams::clear_persisted_override(override_store_.get(), overrides_, slot_index,
                                          backend_log_tag());
     helix::ams::reset_lane_to_machine_readings(lane_id(slot_index));
@@ -3979,7 +4001,7 @@ void AmsBackendAfc::apply_buffer_health_to_units() {
     }
 }
 
-void AmsBackendAfc::apply_extruder_object(const std::string& ext_name,
+void AmsBackendAfc::apply_extruder_object(const std::string& ext_name, bool swap_in_flight,
                                           const afc::ExtruderObjectDelta& data) {
     // Per-extruder copy, keyed so slot_has_filament_at_toolhead() can attribute a
     // trip to the lane this extruder holds. Absent fields leave the previous
@@ -4054,6 +4076,10 @@ void AmsBackendAfc::apply_extruder_object(const std::string& ext_name,
             if (ext_tool < 0) {
                 spdlog::trace("[AMS AFC] Extruder {}: lane_loaded={} ignored (tool number "
                               "unresolved)",
+                              ext_name, lane);
+            } else if (swap_in_flight) {
+                // Mid-swap no head is on the carriage yet, so no lane is current.
+                spdlog::trace("[AMS AFC] Extruder {}: lane_loaded={} ignored (swap in flight)",
                               ext_name, lane);
             } else if (system_info_.current_slot < 0 || is_active_tool) {
                 current_lane_name_ = lane;
@@ -6601,6 +6627,17 @@ std::optional<std::string> spool_temp_command(const std::string& lane_name, cons
 
 } // namespace
 
+std::string AmsBackendAfc::link_spool_refusal_locked() const {
+    return afc_spoolman_configured_ == false
+               ? lv_tr("AFC has no Spoolman. Set it up in Moonraker, then restart Klipper")
+               : "";
+}
+
+std::string AmsBackendAfc::link_spool_refusal() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return link_spool_refusal_locked();
+}
+
 AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
     // Set when the material could not be expressed as a G-code parameter. Reported
     // after every other write has gone out, so a name AFC cannot store costs the user
@@ -6622,11 +6659,11 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
         const int old_mapped_tool = entry->info.mapped_tool;
         // Without Spoolman, AFC drops SET_SPOOL_ID and answers OK, so the link
         // would only time out. Refused before anything is written.
-        if (info.spoolman_id > 0 && info.spoolman_id != old_spoolman_id &&
-            afc_spoolman_configured_ == false) {
+        if (const std::string refusal = link_spool_refusal_locked();
+            !refusal.empty() && info.spoolman_id > 0 && info.spoolman_id != old_spoolman_id) {
             return AmsError(AmsResult::COMMAND_FAILED,
                             "AFC has no Spoolman configured; SET_SPOOL_ID would be ignored",
-                            lv_tr("AFC has no Spoolman configured"), "");
+                            refusal, "");
         }
         if (slots_.write_edit(slot_index, info)) {
             spdlog::info("[AMS AFC] Updated slot {} info: {} {}", slot_index, info.material,
@@ -6917,7 +6954,7 @@ std::optional<helix::ams::TagReading> AmsBackendAfc::tag_reading(int slot_index)
 const char* AmsBackendAfc::next_spool_refusal() const {
     std::lock_guard<std::mutex> lock(mutex_);
     if (system_info_.spoolman_url.empty()) {
-        return TR_NOOP("AFC has no Spoolman configured");
+        return TR_NOOP("AFC has no Spoolman. Set it up in Moonraker, then restart Klipper");
     }
     return nullptr;
 }

@@ -14,7 +14,11 @@
 // the firmware. Adding a firmware means adding one row to the procedure table
 // in stepper_resonance_calibration.cpp - no call site changes.
 
+#include "json_fwd.h"
+
+#include <optional>
 #include <string>
+#include <vector>
 
 namespace helix {
 class PrinterDiscovery;
@@ -52,21 +56,42 @@ Procedure resolve(const PrinterDiscovery& hw);
 /// the homing a Procedure's needs_home asks for.
 std::string calibrate_gcode(const PrinterDiscovery& hw, int tool);
 
+/// What the firmware reports about its compensation, read from a status frame.
+/// A field is nullopt when the frame says nothing about it.
+struct CompensationReport {
+    /// The saved switch: compensation comes on by itself after homing.
+    std::optional<bool> saved_on;
+    /// A completed calibration backs the compensation.
+    std::optional<bool> calibrated;
+};
+
 /// How this printer switches its motor compensation on and off outside the
-/// calibration routine. Prints enable it at start and disable it at the end,
-/// so a measurement taken while idle runs uncompensated unless it enables it.
+/// calibration routine, given what the firmware last reported (@p report).
 struct CompensationToggle {
     std::string enable_gcode; ///< empty: no toggle
     std::string disable_gcode;
+    /// Sent when a measurement ends, to leave the compensation as the printer
+    /// keeps it while idle.
+    std::string restore_gcode;
     /// Enable applies fixed factory numbers rather than a saved calibration.
     bool applies_factory_values = false;
-
     [[nodiscard]] bool present() const {
-        return !enable_gcode.empty() && !disable_gcode.empty();
+        return !enable_gcode.empty() && !disable_gcode.empty() && !restore_gcode.empty();
     }
 };
+[[nodiscard]] CompensationToggle compensation_toggle(const PrinterDiscovery& hw,
+                                                     const CompensationReport& report = {});
 
-[[nodiscard]] CompensationToggle compensation_toggle(const PrinterDiscovery& hw);
+/// Status objects to subscribe for the report, whole. Empty when the firmware
+/// reports nothing about its compensation.
+[[nodiscard]] std::vector<std::string> required_status_objects(const PrinterDiscovery& hw);
+
+/// The report carried by one Moonraker status frame.
+[[nodiscard]] CompensationReport report_from_status(const PrinterDiscovery& hw,
+                                                    const nlohmann::json& status);
+
+/// Gcode that sets the saved switch, or empty when the firmware keeps none.
+[[nodiscard]] std::string saved_switch_gcode(const PrinterDiscovery& hw, bool on);
 
 /// The entry's name and what it does, untranslated (pass them through lv_tr()).
 const char* entry_name();

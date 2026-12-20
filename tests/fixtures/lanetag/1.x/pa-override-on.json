@@ -1,0 +1,12 @@
+{
+  "contract": "1.0",
+  "case": "pa_override is true: lanetag-klipper sets pressure advance for the loaded spool, so a screen that activates a spool sets none itself",
+  "status": {
+    "lanetag_klipper": {"contract": "1.0", "pending": false, "screen": "helixscreen-native", "pa_override": true}
+  },
+  "calls": [],
+  "after": {
+    "lanetag_klipper": {"pa_override": true}
+  },
+  "lane_data_written": false
+}

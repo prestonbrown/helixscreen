@@ -8,6 +8,7 @@
 #include "filament_database.h"
 #include "filament_variants.h"
 #include "klipper_extruder_naming.h"
+#include "linked_spool.h"
 #include "spool_remaining_format.h"
 #include "translation_loader.h"
 
@@ -1204,9 +1205,13 @@ struct SlotInfo {
     int spoolman_id = 0;          ///< Spoolman spool ID (0=not tracked)
     int spoolman_filament_id = 0; ///< Spoolman filament definition ID (0=unknown)
     int spoolman_vendor_id = 0;   ///< Spoolman vendor ID (0=unknown)
-    /// OrcaSlicer preset id the linked spool's filament names (empty=none)
+    /// OrcaSlicer preset id the linked spool's filament names (empty=none), whichever
+    /// tracker holds the spool
     std::string spoolman_orca_filament_id;
-    std::string spool_name;        ///< Spool name from Spoolman
+    /// The spool of the printer's own registry this slot holds (0=none), in place of a
+    /// Spoolman one: set_spool_link() keeps at most one of the two set.
+    int local_spool_id = 0;
+    std::string spool_name;        ///< Spool name from the linked spool's record
     float remaining_weight_g = -1; ///< Remaining filament weight in grams (-1=unknown)
     float total_weight_g = -1;     ///< Total spool weight in grams (-1=unknown)
 
@@ -1337,13 +1342,13 @@ struct SlotInfo {
 
     /**
      * @brief The identity fields: colour, material, brand, catalog pick,
-     * Spoolman link and weights, as a tuple of references into @p s
+     * spool link and weights, as a tuple of references into @p s
      */
     template <class S> static auto identity_fields(S& s) {
         return std::tie(s.color_rgb, s.color_name, s.material, s.brand, s.catalog_id,
-                        s.product_name, s.spool_name, s.spoolman_id, s.spoolman_filament_id,
-                        s.spoolman_vendor_id, s.spoolman_orca_filament_id, s.remaining_weight_g,
-                        s.total_weight_g);
+                        s.product_name, s.spool_name, s.spoolman_id, s.local_spool_id,
+                        s.spoolman_filament_id, s.spoolman_vendor_id, s.spoolman_orca_filament_id,
+                        s.remaining_weight_g, s.total_weight_g);
     }
 
     /**
@@ -1367,7 +1372,8 @@ struct SlotInfo {
     }
 
     /**
-     * @brief Drop every Spoolman handle from this slot
+     * @brief Unlink this slot: drop every handle of the spool it holds, Spoolman's or the
+     * printer registry's
      *
      * Zeroing only spoolman_id would leave spoolman_filament_id and
      * spoolman_vendor_id behind, and those stale handles would feed
@@ -1375,7 +1381,7 @@ struct SlotInfo {
      * spool this lane is no longer linked to.
      *
      * Locally-editable identity (brand / material / colour / weights) is
-     * deliberately KEPT: unlinking means "stop tracking this in Spoolman", not
+     * deliberately KEPT: unlinking means "stop tracking this spool here", not
      * "forget what is in the lane". catalog_id / product_name fall on the KEPT
      * side for the same reason and one stronger: the catalog pick comes from
      * assets/filaments.json, which has no Spoolman record behind it at all —
@@ -1390,7 +1396,7 @@ struct SlotInfo {
     }
 
     void clear_spoolman_link() {
-        spoolman_id = 0;
+        set_spool_link(*this, LinkedSpool{});
         spoolman_filament_id = 0;
         spoolman_vendor_id = 0;
         spoolman_orca_filament_id.clear();
@@ -1834,6 +1840,18 @@ struct AmsSystemInfo {
     ///     1 = Cut (unload) / Feed (load), 2 = Retract (unload) / Purge (load).
     /// Default -1.
     int operation_phase = -1;
+
+    /// Counts the changes to the step list a backend's get_operation_step_model()
+    /// answers, for a backend whose firmware reorders the list while an operation
+    /// runs (the CFS box module inserts and drops steps). AmsState mirrors it onto
+    /// ams_operation_steps_revision so a step bar built from an earlier list is
+    /// rebuilt. Other backends leave it 0.
+    int operation_steps_revision = 0;
+
+    /// The last operation the backend reported ended stopped on the user or
+    /// failed, not finished, so the idle that follows is not a success. Cleared
+    /// when the next operation starts.
+    bool operation_stopped = false;
 
     /// True when an operation is active but no phase-progress signal (temp-value
     /// change, head transition, motion, or phase change) has arrived within the
@@ -2391,6 +2409,10 @@ struct EndlessSpoolCapabilities {
     /// refused then rather than lost (Happy Hare 3's GROUPS=).
     bool edits_need_enabled = false;
 
+    /// The firmware names a backup for the loaded spool only. An empty answer
+    /// then says that spool has none, not that no lanes match one another.
+    bool backup_loaded_only = false;
+
     /// Proper noun of the package implementing the feature ("lessWaste",
     /// "bambufy"); empty when the backend or firmware implements it natively.
     /// A product name is never translated, which is why this is the one
@@ -2537,6 +2559,8 @@ enum class EndlessSpoolStatusKind : int {
 struct EndlessSpoolStatus {
     EndlessSpoolStatusKind kind = EndlessSpoolStatusKind::Hidden;
     std::string text; ///< Empty iff kind == Hidden.
+    /// `text` up to its newline: the sentence without the restriction reason.
+    std::string headline;
 };
 
 /**
@@ -2635,15 +2659,6 @@ struct DeviceAction {
     /// executing the action directly. Empty for an ordinary action.
     std::string guided_flow;
 
-    /// A dropdown option the UI asks about before sending it.
-    struct OptionConfirm {
-        std::string option;        ///< The option, as `options` lists it
-        std::string message;       ///< What picking it does, in English (TR_NOOP it)
-        std::string confirm_label; ///< The confirm button, in English (TR_NOOP it)
-    };
-    /// Dropdown only: options whose pick needs the user's yes first.
-    std::vector<OptionConfirm> option_confirms;
-
     // Factories for the five control types. Argument order is fixed: id, label, section, the
     // type-specific fields, then optional icon and description. scripts/translations/
     // cpp_tables.py reads the label and description positions of each call, so keep them literal.
@@ -2716,27 +2731,6 @@ struct DeviceAction {
     [[nodiscard]] DeviceAction with_step(float resolution) && {
         step = resolution;
         return std::move(*this);
-    }
-
-    /// This dropdown, asking the user to confirm @p message (with a button
-    /// reading @p confirm_label) before a pick of @p option is sent. A pick of
-    /// the value it already shows sends without asking.
-    [[nodiscard]] DeviceAction with_option_confirm(std::string option, std::string message,
-                                                   std::string confirm_label) && {
-        option_confirms.push_back(
-            {std::move(option), std::move(message), std::move(confirm_label)});
-        return std::move(*this);
-    }
-
-    /// The confirmation a pick of @p option asks for, or nullptr when it sends
-    /// without asking.
-    [[nodiscard]] const OptionConfirm* option_confirm_for(const std::string& option) const {
-        for (const auto& c : option_confirms) {
-            if (c.option == option) {
-                return &c;
-            }
-        }
-        return nullptr;
     }
 };
 

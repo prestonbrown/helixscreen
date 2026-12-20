@@ -68,7 +68,9 @@ std::optional<helix::ams::FilamentSlotOverride> AmsState::bypass_record() const 
 std::optional<SlotInfo> AmsState::raw_external_spool_info() const {
     assert_main_thread();
     const helix::ams::LaneSources all = helix::ams::lane_sources(helix::ams::kBypassLaneId);
-    if (!all.record.has_value() && !all.pending.has_value()) {
+    // An edit on its way that states nothing is the deletion of the record.
+    const bool edited = all.pending.has_value() && helix::ams::any_observed(*all.pending);
+    if (!all.record.has_value() && !edited) {
         return std::nullopt;
     }
     // The record's temps have no lane source to ride, so they come from the
@@ -119,7 +121,7 @@ void AmsState::store_external_spool_info(const SlotInfo& info) {
     // that is no longer bound. Every writer passes through here (the edit
     // funnel, the active-spool sync, the meter), so the reconcile lives here.
     const SlotInfo original = raw_external_spool_info().value_or(SlotInfo{});
-    if (original.spoolman_id != info.spoolman_id) {
+    if (spool_link_of(original) != spool_link_of(info)) {
         helix::ams::drop_previous_spool_declarations(helix::ams::kBypassLaneId);
         helix::ams::drop_lane_source(helix::ams::kBypassLaneId,
                                      helix::ams::ObservationSource::Metered);
@@ -159,11 +161,8 @@ void AmsState::write_bypass_record(const helix::ams::FilamentSlotOverride* recor
         return;
     }
     bypass_record_read_.reset();
-    bypass_store_->clear_async(kOwnBypassIndex, [](bool ok, const std::string& err) {
-        if (!ok) {
-            spdlog::warn("{} deleting the record failed: {}", kBypassTag, err);
-        }
-    });
+    helix::ams::clear_override_async(bypass_store_.get(), kOwnBypassIndex, kBypassTag,
+                                     "Bypass spool", helix::ams::kBypassLaneId);
 }
 
 void AmsState::restart_bypass_reads() {
@@ -195,6 +194,13 @@ void AmsState::restart_bypass_reads() {
         bypass_poll_.reset(lv_timer_create(
             [](lv_timer_t*) {
                 AmsState& self = AmsState::instance();
+                // An edit nothing answered ends here, also when no screen reads the spool.
+                if (!helix::ams::expire_pending(std::chrono::steady_clock::now(),
+                                                {helix::ams::kBypassLaneId})
+                         .empty()) {
+                    self.notify_external_spool_changed(
+                        self.get_external_spool_info().value_or(SlotInfo{}));
+                }
                 self.refresh_bypass_record();
                 // A handover waiting on the holder retries off the holder's
                 // own reads, which raise no event when nothing changed.
@@ -548,19 +554,67 @@ void AmsState::notify_external_spool_changed(const SlotInfo& info) {
     }
 }
 
-void AmsState::clear_external_spool_info() {
+void AmsState::clear_external_spool_info(helix::ams::PendingSettled done) {
     assert_main_thread();
+    const std::optional<helix::ams::FilamentSlotOverride> held = bypass_record();
     // The record's absence has to reach the sources that described it, or
     // resolve() keeps returning the identity the clear just removed.
     helix::ams::reset_lane_to_machine_readings(helix::ams::kBypassLaneId);
+    // The deletion is an edit on its way like any other: nothing of it shows, and its end is
+    // the store's to report.
+    const std::uint64_t filed_before = helix::ams::pending_filings(helix::ams::kBypassLaneId);
+    helix::ams::Observation cleared(helix::ams::ObservationSource::Pending);
+    cleared.material = std::string();
+    helix::ams::file_pending(helix::ams::kBypassLaneId, cleared);
     write_bypass_record(nullptr);
+    const auto ended =
+        [held, generation = bypass_write_generation_, connection = bypass_connection_generation_,
+         done = std::move(done)](helix::ams::PendingOutcome outcome, const std::string& reason) {
+            AmsState& self = AmsState::instance();
+            // A later write says what is there now, and another printer has a spool of its own.
+            if (outcome != helix::ams::PendingOutcome::Echoed && held &&
+                self.bypass_write_generation_ == generation &&
+                self.bypass_connection_generation_ == connection) {
+                if (self.bypass_record_holder() == nullptr) {
+                    self.bypass_record_read_ = held;
+                }
+                helix::ams::file_bypass_record(&*held);
+                self.refresh_external_spool();
+            }
+            if (done) {
+                done(outcome, reason);
+            }
+        };
+    helix::ams::await_pending(
+        helix::ams::kBypassLaneId, filed_before,
+        [token = async_lifetime_.token(), ended](helix::ams::PendingOutcome outcome,
+                                                 const std::string& reason) {
+            token.defer("AmsState::external_clear_ended",
+                        [ended, outcome, reason]() { ended(outcome, reason); });
+        });
     refresh_external_spool();
 }
 
-void AmsState::apply_external_spool_store(const SlotInfo& info) {
+void AmsState::clear_external_spool(helix::ams::PendingSettled done) {
+    assert_main_thread();
+    const SlotInfo original = raw_external_spool_info().value_or(SlotInfo{});
+    if (api_ && external_spool_feeds()) {
+        clear_active_spool_if(get_external_spool_info().value_or(SlotInfo{}).spoolman_id);
+    }
+    invalidate_stale_external_identity(SlotInfo{});
+    clear_external_spool_info(std::move(done));
+    if (lane_edit_listener_) {
+        lane_edit_listener_(helix::ams::kBypassSlotIndex, original, SlotInfo{},
+                            SlotEditOrigin::User);
+    }
+}
+
+void AmsState::apply_external_spool_store(const SlotInfo& info, SlotEditOrigin origin) {
     // Same emptiness predicate as the FilamentPanel completion arm.
     const SlotInfo original = raw_external_spool_info().value_or(SlotInfo{});
-    if (info.spoolman_id > 0 || !info.material.empty()) {
+    // A spool that only lost its link is still there, also with no material to its name.
+    const bool unlinked = has_tracked_spool(original) && info.has_filament_info();
+    if (has_tracked_spool(info) || !info.material.empty() || unlinked) {
         store_external_spool_info(info);
         // The record is the edit; a meter count from before it no longer
         // describes the spool.
@@ -572,6 +626,9 @@ void AmsState::apply_external_spool_store(const SlotInfo& info) {
     } else {
         clear_external_spool_info();
     }
+    if (lane_edit_listener_) {
+        lane_edit_listener_(helix::ams::kBypassSlotIndex, original, info, origin);
+    }
 }
 
 void AmsState::invalidate_stale_external_identity(const SlotInfo& info) {
@@ -582,7 +639,7 @@ void AmsState::invalidate_stale_external_identity(const SlotInfo& info) {
     }
 }
 
-void AmsState::commit_external_spool_edit(const SlotInfo& info) {
+void AmsState::commit_external_spool_edit(const SlotInfo& info, SlotEditOrigin origin) {
     assert_main_thread();
 
     // Match the server active spool to what we are committing, only
@@ -606,7 +663,7 @@ void AmsState::commit_external_spool_edit(const SlotInfo& info) {
 
     invalidate_stale_external_identity(info);
 
-    apply_external_spool_store(info);
+    apply_external_spool_store(info, origin);
 }
 
 void AmsState::commit_external_spool_edit(const SlotInfo& info, std::function<void()> on_committed,

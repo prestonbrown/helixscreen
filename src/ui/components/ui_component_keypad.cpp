@@ -25,6 +25,7 @@
 #include "core/subject.h"
 #include "core/temperature_units.h"
 #include "helix-xml/src/xml/lv_xml.h"
+#include "helix/xml/indexed_subject_pool.h"
 #include "keypad_input.h"
 #include "lvgl/lvgl.h"
 #include "ui/ui_widget_helpers.h"
@@ -54,6 +55,10 @@ static helix::Subject keypad_allow_decimal_subject;
 static helix::Subject keypad_allow_negative_subject;
 // Shows the reset key, only on fields that name a default.
 static helix::Subject keypad_has_default_subject;
+// The preset buttons: how many, and each one's label ("keypad_preset_label_<i>").
+static helix::Subject keypad_preset_count_subject;
+static helix::xml::IndexedSubjectPool s_preset_labels{"keypad_preset_label",
+                                                      helix::xml::IndexedSubjectPool::Type::String};
 
 /// Dims what stays live beside the pad. NavigationManager only backdrops the FIRST
 /// overlay on the stack, and the keypad is almost never that - it opens over a temp
@@ -119,6 +124,8 @@ void ui_keypad_init_subjects() {
     UI_MANAGED_SUBJECT_INT(keypad_allow_decimal_subject, 1, "keypad_allow_decimal", subjects_);
     UI_MANAGED_SUBJECT_INT(keypad_allow_negative_subject, 0, "keypad_allow_negative", subjects_);
     UI_MANAGED_SUBJECT_INT(keypad_has_default_subject, 0, "keypad_has_default", subjects_);
+    UI_MANAGED_SUBJECT_INT(keypad_preset_count_subject, 0, "keypad_preset_count", subjects_);
+    s_preset_labels.ensure_size(helix::ui::kMaxKeypadPresets);
 
     subjects_initialized = true;
 
@@ -143,6 +150,7 @@ void ui_keypad_deinit_subjects() {
     if (!subjects_initialized) {
         return;
     }
+    s_preset_labels.reclaim();
     subjects_.deinit_all();
     subjects_initialized = false;
     spdlog::debug("[Keypad] Subjects deinitialized");
@@ -201,6 +209,21 @@ void ui_keypad_init(lv_obj_t* parent) {
                  if (current_config.default_value &&
                      input.retype(keypad_plain_decimal(*current_config.default_value).c_str())) {
                      update_display();
+                 }
+             });
+         }},
+        {"on_keypad_preset",
+         [](lv_event_t* e) {
+             const auto index = helix::ui::event_user_int(e);
+             helix::ui::event_safe_call("keypad_preset", [index]() {
+                 if (!index || *index < 0 ||
+                     static_cast<size_t>(*index) >= current_config.presets.size()) {
+                     return;
+                 }
+                 const float value = current_config.presets[static_cast<size_t>(*index)];
+                 if (input.retype(keypad_plain_decimal(value).c_str())) {
+                     update_display();
+                     handle_confirm();
                  }
              });
          }},
@@ -293,6 +316,12 @@ bool ui_keypad_show(const ui_keypad_config_t* config) {
     lv_subject_set_int(
         &keypad_has_default_subject,
         config->mode == helix::ui::KeypadInput::Mode::Number && default_in_range ? 1 : 0);
+    const size_t presets = std::min(config->presets.size(), helix::ui::kMaxKeypadPresets);
+    for (size_t i = 0; i < presets; ++i) {
+        s_preset_labels.set_string(i, keypad_plain_decimal(config->presets[i]) + " " +
+                                          (config->unit_label ? config->unit_label : ""));
+    }
+    lv_subject_set_int(&keypad_preset_count_subject, static_cast<int>(presets));
     lv_subject_set_string(&keypad_title_subject, config->title_label ? config->title_label : "");
 
     // Update display via subject (reactive binding updates XML automatically)

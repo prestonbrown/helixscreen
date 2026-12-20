@@ -16,6 +16,7 @@
 #include "ams_load_sensor_place.h"
 #include "ams_narration_matcher.h"
 #include "ams_next_spool.h"
+#include "ams_one_lane_per_spool.h"
 #include "ams_path_sensors.h"
 #include "ams_spool_retention.h"
 #include "ams_statistics_source.h"
@@ -193,6 +194,7 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
                       public helix::INarrationMatcher,
                       public helix::IDryer,
                       public helix::ISpoolRetention,
+                      public helix::IOneLanePerSpool,
                       public helix::ILaneFaults,
                       public helix::IToolPark,
                       public helix::ILoadSensorPlace,
@@ -238,6 +240,9 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
         }
         if (tag == helix::type_tag<helix::ISpoolRetention>()) {
             return static_cast<helix::ISpoolRetention*>(this);
+        }
+        if (tag == helix::type_tag<helix::IOneLanePerSpool>()) {
+            return static_cast<helix::IOneLanePerSpool*>(this);
         }
         if (tag == helix::type_tag<helix::ILaneFaults>()) {
             return static_cast<helix::ILaneFaults*>(this);
@@ -684,6 +689,7 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
 
     // Configuration
     AmsError apply_user_edit(int slot_index, const SlotInfo& info) override;
+    [[nodiscard]] std::string link_spool_refusal() const override;
 
     /// The lane's inline colour scan (a TD-1), which SlotInfo keeps apart from
     /// color_rgb: the scanner's colour is the reading.
@@ -908,6 +914,7 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// or false/null without one); unset until a frame states it. AFC's
     /// SET_SPOOL_ID does nothing without one and still answers OK.
     std::optional<bool> afc_spoolman_configured_;
+    [[nodiscard]] std::string link_spool_refusal_locked() const;
 
     // User-attached slot identity (FilamentSlotOverrideStore)
     //
@@ -1341,8 +1348,10 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
      *        the lane it holds when it is the active tool
      *
      * @param ext_name Klipper extruder name (e.g. "extruder", "extruder1")
+     * @param swap_in_flight A toolchange is under way: no lane is elected from the head
      */
-    void apply_extruder_object(const std::string& ext_name, const afc::ExtruderObjectDelta& data);
+    void apply_extruder_object(const std::string& ext_name, bool swap_in_flight,
+                               const afc::ExtruderObjectDelta& data);
 
     /**
      * @brief Apply a unit-level Klipper object (AFC_BoxTurtle, AFC_OpenAMS)

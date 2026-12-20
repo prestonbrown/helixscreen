@@ -25,6 +25,7 @@
 #include "ui_panel_macros.h"
 #include "ui_panel_spoolman.h"
 #include "ui_plugin_overview_overlay.h"
+#include "ui_spoolman_overlay.h"
 #include "ui_toast_manager.h"
 
 #include "app_globals.h"
@@ -87,6 +88,10 @@ void AdvancedPanel::init_subjects() {
     // Register XML event callbacks (must be done BEFORE XML is created)
     register_xml_callbacks({
         {"on_advanced_spoolman", on_spoolman_clicked},
+        {"on_advanced_spoolman_setup",
+         [](lv_event_t*) {
+             helix::ui::open_spoolman_settings(get_global_advanced_panel().parent_screen_);
+         }},
         {"on_advanced_macros", on_macros_clicked},
         {"on_console_row_clicked", on_console_clicked},
         {"on_host_terminal_row_clicked", on_host_terminal_clicked},

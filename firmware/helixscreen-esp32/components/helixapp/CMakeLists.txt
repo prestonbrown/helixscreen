@@ -87,22 +87,27 @@ set(LOCAL_SRCS
     lan_sweep_esp.cpp
     provisioning_esp.cpp
     ota_update_esp.cpp
-    asset_recovery_esp.cpp)
+    asset_recovery_esp.cpp
+    boot_splash_esp.cpp)
 
 idf_component_register(
     SRCS ${APP_SRCS} ${MOCK_SRCS} ${LOCAL_SRCS}
     INCLUDE_DIRS "."
+    # scripts/esp32_splash_image.py writes it; tests/python checks it still matches
+    # the logo.
+    EMBED_FILES boot_splash.png
     LDFRAGMENTS linker.lf
     REQUIRES helixcore helixnet
     # esp_wifi/esp_netif/esp_event/nvs_flash: the non-mock connect path
     # (app_boot.cpp, Task 8) brings up the WiFi station before connecting.
     # esp_http_server: Task 14's provisioning captive portal (provisioning_esp.cpp).
     # esp_littlefs: erase-ahead on the settings partition (cfg_erase_ahead.cpp).
-    # app_update: the over-the-air update's slot writes (ota_update_esp.cpp).
+    # app_update: the over-the-air update's state checks (ota_update_esp.cpp).
     # esp_partition, mbedtls: the asset partition's boot check and rewrite
     # (asset_recovery_esp.cpp).
+    # recovery_handoff: an update is installed by the recovery app (ota_update_esp.cpp).
     PRIV_REQUIRES pthread esp_timer esp_wifi esp_netif esp_event nvs_flash esp_http_server
-                  esp_littlefs app_update esp_partition mbedtls)
+                  esp_littlefs app_update esp_partition mbedtls recovery_handoff)
 
 # The PCH -include is C++-only: font/image .c sources compile as plain C.
 target_compile_options(${COMPONENT_LIB} PRIVATE

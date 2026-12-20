@@ -25,6 +25,7 @@
 #include "ui_runout_other_head_modal.h"
 #include "ui_spaghetti_detection_modal.h"
 #include "ui_volume_hud.h"
+#include "ui_wifi_setup_hint.h"
 
 #include "action_prompt_manager.h"
 #include "action_prompt_modal.h"
@@ -41,12 +42,14 @@
 #include "core/update_queue.h"
 #include "demo_prompt_lines.h"
 #include "display_numbering.h"
+#include "external_print_nozzle_warning.h"
 #include "filament_macro_profiles.h"
 #include "gcode_response_lines.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "i_moonraker_client.h"
 #include "led/ui_led_control_overlay.h"
 #include "preflight_validator.h"
+#include "print_start_inputs.h"
 #include "recovery_fault_modal.h"
 #include "runtime_config.h"
 
@@ -209,6 +212,13 @@ bool show_demo_overlay(const std::string& name, std::string* error) {
         helix::ui::modal_confirm(lv_tr("Color Mismatch"), demo_message, ModalSeverity::Warning,
                                  lv_tr("Start Anyway"), nullptr);
         return true;
+    }
+
+    if (name == "wifi-setup" || name == "wifi-setup-joined") {
+        // The K-Touch's first-run hint while its setup access point is up; the
+        // address is the one the firmware's portal uses.
+        return helix::ui::show_wifi_setup_hint("HelixScreen-8CFD", "4.3.2.1",
+                                               name == "wifi-setup-joined", [] {}) != nullptr;
     }
 
     if (name == "leds") {
@@ -571,6 +581,29 @@ bool show_demo_overlay(const std::string& name, std::string* error) {
         // binds it to the paused job, and a mock with no paused job would
         // close it at once.
         return Modal::show_owned(std::make_unique<helix::detection::BedCheckModal>(), screen);
+    }
+
+    if (name == "external-print-nozzle") {
+        // The question a print another client started raises when its file was
+        // sliced for a 0.6 mm nozzle: the finding comes from the same rule, against
+        // the printer's own nozzle.
+        FileMetadata metadata;
+        metadata.nozzle_diameter = 0.6;
+        const auto mismatches =
+            helix::external_job_nozzle_findings(current_fit_machine(), std::nullopt, metadata);
+        if (mismatches.empty()) {
+            if (error != nullptr) {
+                *error = name + ": the printer's nozzle size is not known, or is already 0.6 mm";
+            }
+            return false;
+        }
+        static helix::ExternalPrintNozzleWarning demo(nullptr, nullptr, [] {
+            helix::RunningJob job;
+            job.in_progress = true;
+            return job;
+        });
+        demo.ask("demo", "demo.gcode", mismatches);
+        return true;
     }
 
     if (name == "guided-load" || name == "guided-load-confirm") {

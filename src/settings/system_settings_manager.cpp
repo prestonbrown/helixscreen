@@ -12,6 +12,7 @@
 #include "logging_init.h"
 #include "lvgl.h"
 #include "printer_capabilities_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "settings_manager.h"
 #include "spdlog/spdlog.h"
@@ -236,6 +237,7 @@ void SystemSettingsManager::set_language(const std::string& lang) {
     // Subject strings translated when they were written re-render here
     UpdateChecker::instance().on_language_changed();
     get_printer_state().capabilities_state().on_language_changed();
+    get_printer_state().print_state().on_language_changed();
 
     // 3. Update locale formatting tables
     helix::locale::locale_set_language(lang);

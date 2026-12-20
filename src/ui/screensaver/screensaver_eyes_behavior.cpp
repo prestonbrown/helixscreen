@@ -10,7 +10,6 @@ using screensaver::random_int;
 using screensaver::smoothstep01;
 using screensaver::unit_random;
 
-// ---------------------------------------------------------------------------------------------
 // Behavior
 
 float EyesSim::style_bias_x() const {

@@ -29,9 +29,7 @@
 
 namespace mock_internal {
 
-// ============================================================================
 // Mock Printer Configuration Constants
-// ============================================================================
 
 // Probe margins - typical probes can't reach bed edges
 constexpr double kMockProbeMargin = 15.0;
@@ -90,8 +88,10 @@ toolhead_axis_maximum(const helix::mock::PersonaDescriptor& persona) {
     if (at == std::string::npos) {
         return std::nullopt;
     }
-    const size_t start = at + needle.size();
-    const size_t end = gcode.find_first_of(" \t", start);
+    // Quotes hold a value with spaces and are not part of it, as Klipper reads them.
+    const bool quoted = gcode.compare(at + needle.size(), 1, "\"") == 0;
+    const size_t start = at + needle.size() + (quoted ? 1 : 0);
+    const size_t end = gcode.find_first_of(quoted ? "\"" : " \t", start);
     return gcode.substr(start, end == std::string::npos ? std::string::npos : end - start);
 }
 
@@ -209,6 +209,9 @@ void register_print_handlers(std::unordered_map<std::string, MethodHandler>& reg
  * @param registry Map to register handlers into
  */
 void register_object_handlers(std::unordered_map<std::string, MethodHandler>& registry);
+
+/// printer.lanetag_klipper.* (HELIX_MOCK_LANETAG); "Method not found" while it is off.
+void register_lanetag_handlers(std::unordered_map<std::string, MethodHandler>& registry);
 
 /**
  * @brief Register history method handlers

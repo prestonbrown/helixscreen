@@ -43,13 +43,16 @@
     },
     "leds": {
       "strip": "led case",
-      "selected_strips": ["led case", "led hotend"]
+      "selected_strips": [
+        "led case",
+        "led hotend"
+      ]
     },
     "filament_sensors": {
-      "_comment": "CC1 has a physical filament switch on the chassis wired to main MCU pin PC0 (active-low), declared by COSMOS firmware as [filament_switch_sensor filament_sensor].",
       "master_enabled": true,
       "sensors": [
         {
+          "_comment": "Physical chassis switch on the main MCU (pin PC0, active-low), declared by COSMOS.",
           "enabled": true,
           "klipper_name": "filament_switch_sensor filament_sensor",
           "role": "runout",
@@ -59,11 +62,26 @@
     },
     "default_macros": {
       "cooldown": "SET_HEATER_TEMPERATURE HEATER=extruder TARGET=0\nSET_HEATER_TEMPERATURE HEATER=heater_bed TARGET=0",
-      "load_filament": { "label": "Load", "gcode": "LOAD_FILAMENT" },
-      "unload_filament": { "label": "Unload", "gcode": "UNLOAD_FILAMENT" },
-      "macro_1": { "label": "Clean Nozzle", "gcode": "CLEAN_NOZZLE" },
-      "macro_2": { "label": "Bed Mesh", "gcode": "BED_MESH_CALIBRATE" },
-      "macro_3": { "label": "Check Calibration", "gcode": "CHECK_CALIBRATION" }
+      "load_filament": {
+        "gcode": "LOAD_FILAMENT",
+        "label": "Load"
+      },
+      "unload_filament": {
+        "gcode": "UNLOAD_FILAMENT",
+        "label": "Unload"
+      },
+      "macro_1": {
+        "gcode": "CLEAN_NOZZLE",
+        "label": "Clean Nozzle"
+      },
+      "macro_2": {
+        "gcode": "BED_MESH_CALIBRATE",
+        "label": "Bed Mesh"
+      },
+      "macro_3": {
+        "gcode": "CHECK_CALIBRATION",
+        "label": "Check Calibration"
+      }
     }
   }
 }

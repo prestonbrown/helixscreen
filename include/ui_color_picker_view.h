@@ -52,10 +52,17 @@ struct ColorPickerConfig {
     std::string strip_caption;
     /// The strip's colors when strip is Custom.
     std::function<std::vector<uint32_t>()> custom_strip;
+    /// Colors that lead a recents strip, in the order given (the printer's lane
+    /// colors, in lane order). The recents follow without repeating one.
+    /// They are not recents: a long press cannot remove them.
+    std::function<std::vector<uint32_t>()> lead_colors;
     /// Show the readout and the switch above the body: a host with no header.
     bool tabs_in_body = false;
     /// A thin strip of small chips, leaving the grid the height (the theme editor).
     bool compact_strip = false;
+    /// ColorPickerPage only: a primary Confirm in the header. A pick is shown at once
+    /// through on_change, but only Confirm commits it; Back leaves it to the host to drop.
+    bool confirm = false;
 };
 
 class ColorPickerView {
@@ -107,7 +114,7 @@ class ColorPickerView {
     /// Re-read the strip's colors (a Custom strip whose source changed).
     void refresh_strip();
 
-    // --- Interactions, called by the XML callbacks; public so tests can drive them.
+    // Interactions, called by the XML callbacks; public so tests can drive them.
     void pick_cell(int index);
     void pick_chip(int index);
     void hold_chip(int index);
@@ -162,6 +169,7 @@ class ColorPickerView {
     bool translucent_ = false;
     std::string label_;
     std::vector<uint32_t> strip_;
+    size_t lead_count_ = 0; ///< strip_ entries from ColorPickerConfig::lead_colors
     std::function<void(uint32_t)> on_change_;
 };
 

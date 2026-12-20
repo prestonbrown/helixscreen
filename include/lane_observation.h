@@ -16,7 +16,8 @@ enum class ObservationSource {
     Sensed,   ///< Real hardware. Presence and docking only, never identity.
     Firmware, ///< What the firmware frame, or a record the firmware wrote, states.
     Record,   ///< The lane record HelixScreen reads from Moonraker's database.
-    Spoolman, ///< The Spoolman server's details for the lane's linked spool. Fills only.
+    Spoolman, ///< The tracker's details for the lane's linked spool, from the Spoolman server
+              ///< or the printer's own registry. Fills only.
     Metered,  ///< The consumption meter's estimate.
     Pending,  ///< A HelixScreen edit whose write has not echoed back yet.
 };
@@ -53,10 +54,12 @@ struct Observation {
     std::optional<std::string> catalog_id;
     std::optional<std::string> product_name;
     std::optional<int> spoolman_id;
+    /// The linked spool of the printer's own registry, as spoolman_id is Spoolman's.
+    std::optional<int> local_spool_id;
     std::optional<int> spoolman_filament_id;
     std::optional<int> spoolman_vendor_id;
     /// The OrcaSlicer preset id the linked spool's filament names
-    /// (kSpoolmanOrcaIdExtraKey). Only the Spoolman source states it.
+    /// (kSpoolmanOrcaIdExtraKey). Only the tracker's details state it.
     std::optional<std::string> spoolman_orca_filament_id;
 
     std::optional<float> remaining_weight_g;
@@ -69,14 +72,14 @@ struct Observation {
     auto fields() {
         return std::tie(present, tool_docked, color_rgb, multi_color_hexes, color_mode, translucent,
                         color_name, material, brand, spool_name, catalog_id, product_name,
-                        spoolman_id, spoolman_filament_id, spoolman_vendor_id,
+                        spoolman_id, local_spool_id, spoolman_filament_id, spoolman_vendor_id,
                         spoolman_orca_filament_id, remaining_weight_g, total_weight_g);
     }
 
     auto fields() const {
         return std::tie(present, tool_docked, color_rgb, multi_color_hexes, color_mode, translucent,
                         color_name, material, brand, spool_name, catalog_id, product_name,
-                        spoolman_id, spoolman_filament_id, spoolman_vendor_id,
+                        spoolman_id, local_spool_id, spoolman_filament_id, spoolman_vendor_id,
                         spoolman_orca_filament_id, remaining_weight_g, total_weight_g);
     }
 };

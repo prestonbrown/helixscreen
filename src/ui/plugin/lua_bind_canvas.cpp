@@ -104,7 +104,7 @@ void queue_delivery(CanvasState* s, CanvasEntry* e, const std::string& full) {
     s->token.defer("plugin_canvas_size", [s, full] { deliver_size(s, full); });
 }
 
-// ---- argument validation --------------------------------------------------
+// argument validation
 
 double checked_coord(lua_State* L, lua_Number v, const char* what) {
     if (!std::isfinite(v) || v > kMaxCanvasCoord || v < -kMaxCanvasCoord)
@@ -236,7 +236,7 @@ double radius_arg(lua_State* L, int idx) {
     return checked_radius(L, v); // unreachable on failure; luaL_error raises
 }
 
-// ---- staging --------------------------------------------------------------
+// staging
 
 // One primitive plus the heap data its ranges point into and the token strings
 // it names. Everything is validated before staging; staging never raises.
@@ -330,7 +330,7 @@ void check_color(lua_State* L, const char* tok) {
         luaL_error(L, "helix.canvas: unknown color token '%s'", tok);
 }
 
-// ---- methods --------------------------------------------------------------
+// methods
 
 int m_line(lua_State* L) {
     forbid_in_check(L, "canvas:line");

@@ -78,7 +78,8 @@
       <!-- ================================================================== -->
       <lv_obj name="loading_state"
               width="100%" flex_grow="1" flex_flow="column" style_flex_main_place="center"
-              style_flex_cross_place="center" style_pad_row="#space_md" style_pad_all="#space_xl">
+              style_flex_cross_place="center" style_flex_track_place="center" style_pad_row="#space_md"
+              style_pad_all="#space_xl">
         <bind_flag_if_not_eq subject="history_list_panel_state" flag="hidden" ref_value="0"/>
         <!-- Loading spinner -->
         <lv_spinner name="loading_spinner" width="#spinner_lg" height="#spinner_lg"/>

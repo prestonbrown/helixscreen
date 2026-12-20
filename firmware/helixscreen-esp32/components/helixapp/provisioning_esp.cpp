@@ -32,7 +32,14 @@
 
 #include "provisioning_esp.h"
 
+#include "ui_wifi_setup_hint.h"
+
+#include "join_confirm_policy.h"
+#include "portal_common.h"
+#include "portal_page.h"
+#include "recovery_handoff.h"
 #include "sdkconfig.h"
+#include "setup_hint_policy.h"
 
 #if CONFIG_HELIX_MOCK_PRINTER
 
@@ -90,12 +97,12 @@ namespace {
 
 const char* TAG = "provisioning";
 
-constexpr char kWifiNvsNamespace[] = "wifi"; // Task 13's namespace — read-only here
-constexpr char kWifiNvsKeySsid[] = "ssid";
+using helix::esp::handoff::kWifiKeySsid;
+using helix::esp::handoff::kWifiNamespace;
+using helix::esp::portal::extract_field;
 
 constexpr int kApChannel = 1;
 constexpr uint8_t kApMaxConnections = 4;
-constexpr int DNS_PORT = 53;
 constexpr int kDnsRecvTimeoutMs = 250; // bounds how often the poll loop re-checks exit flags
 // The /save handler's join poll must outlast the backend's own real assoc
 // envelope (wifi_backend_esp.cpp): kAssocTimeoutUs=15s, then a bounded-backoff
@@ -103,15 +110,14 @@ constexpr int kDnsRecvTimeoutMs = 250; // bounds how often the poll loop re-chec
 // (backoff floor) + 15s (retry attempt) = 32s worst case for the common
 // slow-but-successful case; 40s leaves comfortable margin so in-window
 // resolution is the normal case, not the exception (review MEDIUM-1).
-constexpr int kSaveJoinTimeoutMs = 40000;
-constexpr int kSavePollMs = 200;
-
-// Ceiling on how long the portal keeps the net thread parked. Nothing else
-// ends an unattended session: the dismiss flag needs a touch and s_join_succeeded
-// needs someone to submit the form, so without this the thread waits forever and
-// the bounded startup wait in app_boot.cpp never gets to run. Sized for a human
-// doing the whole flow by hand — find the SSID, switch networks, type a
-// password — not for the happy path.
+// How often an unused portal asks whether to give up (setup_hint_policy.h#on_portal_cap).
+// With a saved network (one Settings > Network stored while the portal was up, but that
+// has not associated yet), the portal closes here so the net thread exits and the
+// bounded startup wait in app_boot.cpp gets to run. With none, the portal is the only
+// setup screen and stays up until it is used, its button is pressed or the station
+// joins: the thread's stack and the SoftAP are then held for as long as the board
+// has nothing to connect to. Sized for a human doing the whole flow by hand (find
+// the SSID, switch networks, type a password), not for the happy path.
 constexpr uint64_t kPortalMaxUs = 10ULL * 60 * 1'000'000; // 10 min
 
 // ---------------------------------------------------------------------------
@@ -121,15 +127,25 @@ constexpr uint64_t kPortalMaxUs = 10ULL * 60 * 1'000'000; // 10 min
 // ---------------------------------------------------------------------------
 
 std::atomic<bool> s_dismiss_requested{false};
+// Set from just before the hint first shows until the portal loop exits: a hint
+// closed by anything but its button comes back while this holds.
+std::atomic<bool> s_portal_running{false};
 std::atomic<bool> s_join_succeeded{false};
 
-enum class JoinState { PENDING, CONNECTED, FAILED };
-std::atomic<JoinState> s_connect_state{JoinState::PENDING};
-// Written once by the WiFiManager::connect() completion callback BEFORE
-// s_connect_state flips off PENDING, read only by the /save handler AFTER it
-// observes that flip — the atomic provides the happens-before edge, so this
-// plain std::string has no concurrent-access race despite crossing threads.
-std::string s_connect_error;
+using helix::esp::portal_page::JoinPhase;
+std::atomic<JoinPhase> s_connect_state{JoinPhase::Idle};
+// When the page was told the join succeeded (esp_timer us; 0 = not yet).
+std::atomic<uint64_t> s_connected_told_us{0};
+// When the current join started (esp_timer us).
+std::atomic<uint64_t> s_join_started_us{0};
+// Bumped by every /save; a join result carries the number it started under, and one from an
+// earlier attempt is ignored.
+std::atomic<uint32_t> s_join_generation{0};
+// What the page adds to "Connected" about the saved printer address. Written before the state
+// becomes Connected and read only after it has, so the state's ordering covers it.
+std::string s_join_warning;
+// Set once the loop has queued the give-up for the current join.
+std::atomic<bool> s_give_up_queued{false};
 
 std::string s_ap_ssid;
 esp_netif_t* s_ap_netif = nullptr;
@@ -139,7 +155,13 @@ httpd_handle_t s_httpd = nullptr;
 // read-only for the rest of the portal session — see scan_networks_bounded().
 // No mutex needed: the write happens-before httpd (and therefore any reader)
 // exists.
-std::vector<std::string> s_scan_results;
+std::vector<helix::esp::portal_page::Network> s_scan_results;
+
+// Whether a phone is on the setup network, polled by the portal loop; the hint
+// shows the step that follows.
+std::atomic<bool> s_phone_joined{false};
+// The access point's address, written before the hint is first queued.
+std::string s_portal_ip;
 
 // Touched only on the LVGL/main thread (set when the modal is shown, cleared
 // when it is hidden or deleted) — every access is inside a
@@ -152,7 +174,7 @@ lv_obj_t* s_alert_dialog = nullptr;
 
 bool read_stored_ssid_present() {
     nvs_handle_t h;
-    esp_err_t rc = nvs_open(kWifiNvsNamespace, NVS_READONLY, &h);
+    esp_err_t rc = nvs_open(kWifiNamespace, NVS_READONLY, &h);
     if (rc == ESP_ERR_NVS_NOT_FOUND) {
         return false; // namespace never created — never seeded, never user-set
     }
@@ -163,62 +185,77 @@ bool read_stored_ssid_present() {
         return false;
     }
     size_t len = 0;
-    esp_err_t ssid_rc = nvs_get_str(h, kWifiNvsKeySsid, nullptr, &len);
+    esp_err_t ssid_rc = nvs_get_str(h, kWifiKeySsid, nullptr, &len);
     nvs_close(h);
     return ssid_rc == ESP_OK;
 }
 
-std::string make_ap_ssid() {
-    uint8_t mac[6] = {};
-    esp_read_mac(mac, ESP_MAC_WIFI_SOFTAP);
-    char buf[24];
-    std::snprintf(buf, sizeof(buf), "HelixScreen-%02X%02X", mac[4], mac[5]);
-    return buf;
+// ---------------------------------------------------------------------------
+// UI (R1): the "Set Up WiFi" hint (helix::ui::show_wifi_setup_hint), whose code
+// joins a phone to the setup network and, once one has joined, opens the setup
+// page. Everything here runs on the LVGL thread, queued from the net thread.
+// ---------------------------------------------------------------------------
+
+void show_hint_now();
+
+// The hint's closes, decided by setup_hint_policy.h.
+void on_hint_closed(helix::esp::SetupHintClose how) {
+    switch (helix::esp::on_setup_hint_closed(how, s_portal_running.load())) {
+    case helix::esp::SetupHintAction::EndPortal:
+        s_dismiss_requested.store(true);
+        break;
+    case helix::esp::SetupHintAction::ShowAgain:
+        helix::ui::queue_update("provisioning::show_modal_again", []() { show_hint_now(); });
+        break;
+    case helix::esp::SetupHintAction::Nothing:
+        break;
+    }
 }
 
-// ---------------------------------------------------------------------------
-// UI (R1) — a plain info modal via the existing Modal system. No new XML,
-// subjects, or panel: the instructions are two lines of interpolated text
-// (SSID + IP), which modal_alert()'s title/message args already cover
-// (same shape as show_low_ram_resonance_warning's fmt::format(lv_tr(...))
-// pattern) — translated static copy, interpolated dynamic values.
-// ---------------------------------------------------------------------------
-
-// Fires on ANY close path (button press, backdrop tap, ESC) - every one of
-// them ends in the stack entry's teardown, so LV_EVENT_DELETE reliably covers
-// all of them for nulling the handle. The requested-flag half of the job runs
-// in the alert's own callback; this hook is idempotent about it.
-void on_modal_deleted(lv_event_t*) {
-    s_dismiss_requested.store(true);
+// Every close of the hint deletes its dialog. The button and provisioning's own
+// hides clear the handle first, so the delete of a dialog the handle still names
+// is a close the hint cannot refuse (it ignores backdrop taps and ESC): a hot
+// reload, or a sweep of the modal stack.
+void on_modal_deleted(lv_event_t* e) {
+    if (s_alert_dialog != static_cast<lv_obj_t*>(lv_event_get_target(e))) {
+        return;
+    }
     s_alert_dialog = nullptr;
+    on_hint_closed(helix::esp::SetupHintClose::Dismissed);
 }
 
-void show_instructions_modal(std::string ssid, std::string ip) {
-    helix::ui::queue_update("provisioning::show_modal", [ssid, ip]() {
-        std::string title = lv_tr("Set Up WiFi");
-        std::string message =
-            fmt::format(lv_tr("On your phone or computer, join the WiFi network \"{}\", then "
-                              "open http://{} in a browser to finish setup."),
-                        ssid, ip);
-        // modal_alert closes itself on the button press; the callback carries
-        // the flag, the DELETE hook below carries the handle.
-        lv_obj_t* dialog = helix::ui::modal_alert(
-            title.c_str(), message.c_str(), ModalSeverity::Info, lv_tr("Use Settings Instead"),
-            []() { s_dismiss_requested.store(true); });
-        if (dialog) {
-            s_alert_dialog = dialog;
-            lv_obj_add_event_cb(dialog, on_modal_deleted, LV_EVENT_DELETE, nullptr);
-        }
-    });
+// Takes the hint down without it counting as the user's close.
+void drop_hint_now() {
+    if (lv_obj_t* dialog = s_alert_dialog) {
+        s_alert_dialog = nullptr;
+        Modal::hide(dialog);
+    }
+}
+
+void show_hint_now() {
+    // A show queued before the portal ended, or before the Settings button asked
+    // it to, runs after that; it must not build a hint over a portal that is gone.
+    if (!helix::esp::hint_may_show(s_portal_running.load(), s_dismiss_requested.load())) {
+        return;
+    }
+    drop_hint_now();
+    lv_obj_t* dialog =
+        helix::ui::show_wifi_setup_hint(s_ap_ssid, s_portal_ip, s_phone_joined.load(), []() {
+            s_alert_dialog = nullptr;
+            on_hint_closed(helix::esp::SetupHintClose::SettingsButton);
+        });
+    if (dialog) {
+        s_alert_dialog = dialog;
+        lv_obj_add_event_cb(dialog, on_modal_deleted, LV_EVENT_DELETE, nullptr);
+    }
+}
+
+void show_instructions_modal() {
+    helix::ui::queue_update("provisioning::show_modal", []() { show_hint_now(); });
 }
 
 void hide_instructions_modal() {
-    helix::ui::queue_update("provisioning::hide_modal", []() {
-        if (s_alert_dialog) {
-            Modal::hide(s_alert_dialog);
-            s_alert_dialog = nullptr;
-        }
-    });
+    helix::ui::queue_update("provisioning::hide_modal", []() { drop_hint_now(); });
 }
 
 // ---------------------------------------------------------------------------
@@ -234,15 +271,18 @@ void hide_instructions_modal() {
 // the user's own browser GET), and a fresh multi-second scan on each would
 // make the form feel like it hangs. Best-effort: an empty result just means
 // the portal's SSID field falls back to typed entry (still works — see
-// render_form_page()'s <datalist>).
+// the network list).
 // ---------------------------------------------------------------------------
 
-std::vector<std::string> scan_networks_bounded(std::shared_ptr<helix::WiFiManager> wifi) {
-    constexpr int kScanWaitMs = 3000;
+std::vector<helix::esp::portal_page::Network>
+scan_networks_bounded(std::shared_ptr<helix::WiFiManager> wifi) {
+    // An all-channel scan with the SoftAP up takes about 3.2 s on the K-Touch;
+    // the wait ends as soon as the results arrive.
+    constexpr int kScanWaitMs = 10000;
     constexpr int kScanPollMs = 200;
     constexpr int kStopScanWaitMs = 3000;
 
-    auto results = std::make_shared<std::vector<std::string>>();
+    auto results = std::make_shared<std::vector<helix::esp::portal_page::Network>>();
     auto done = std::make_shared<std::atomic<bool>>(false);
 
     // start_scan()/stop_scan() create and delete an lv_timer and are therefore
@@ -251,7 +291,7 @@ std::vector<std::string> scan_networks_bounded(std::shared_ptr<helix::WiFiManage
         wifi->start_scan([results, done](const std::vector<WiFiNetwork>& networks) {
             results->clear();
             for (const auto& n : networks) {
-                results->push_back(n.ssid);
+                results->push_back({n.ssid, n.signal_strength, n.is_secured});
             }
             done->store(true);
         });
@@ -259,6 +299,10 @@ std::vector<std::string> scan_networks_bounded(std::shared_ptr<helix::WiFiManage
 
     for (int waited = 0; waited < kScanWaitMs && !done->load(); waited += kScanPollMs) {
         vTaskDelay(pdMS_TO_TICKS(kScanPollMs));
+    }
+    if (!done->load()) {
+        ESP_LOGW(TAG, "scan: no results within %d ms; the page offers typed entry only",
+                 kScanWaitMs);
     }
 
     // The timeout path can expire while a scan-complete dispatch is still queued,
@@ -295,133 +339,6 @@ std::vector<std::string> scan_networks_bounded(std::shared_ptr<helix::WiFiManage
 // source; host/port pre-fill below is the RUNTIME current config value, not
 // a literal in the HTML template).
 // ---------------------------------------------------------------------------
-
-std::string html_escape(const std::string& s) {
-    std::string out;
-    out.reserve(s.size());
-    for (char c : s) {
-        switch (c) {
-        case '&':
-            out += "&amp;";
-            break;
-        case '<':
-            out += "&lt;";
-            break;
-        case '>':
-            out += "&gt;";
-            break;
-        case '"':
-            out += "&quot;";
-            break;
-        default:
-            out += c;
-        }
-    }
-    return out;
-}
-
-std::string render_form_page(const std::string& ap_ssid, const std::vector<std::string>& scanned,
-                             const std::string& error_msg, const std::string& cur_host,
-                             int cur_port) {
-    std::string datalist;
-    for (const auto& s : scanned) {
-        datalist += "<option value=\"" + html_escape(s) + "\">";
-    }
-    std::string error_html;
-    if (!error_msg.empty()) {
-        error_html = "<p class=\"err\">" + html_escape(error_msg) + "</p>";
-    }
-
-    std::string html;
-    html += std::string() +
-            "<!doctype html><html><head><meta charset=\"utf-8\">"
-            "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
-            "<title>HelixScreen Setup</title><style>"
-            "body{font-family:sans-serif;max-width:420px;margin:24px auto;padding:0 16px;"
-            "color:#222}h1{font-size:1.3em}label{display:block;margin-top:14px;"
-            "font-weight:bold}input{width:100%;box-sizing:border-box;padding:8px;"
-            "font-size:1em;margin-top:4px}button{margin-top:20px;width:100%;padding:12px;"
-            "font-size:1.05em;background:#2b7a3f;color:#fff;border:0;border-radius:4px}"
-            ".err{color:#b00020;font-weight:bold}.hint{color:#666;font-size:0.85em}"
-            "</style></head><body>" +
-            "<h1>Set up " + html_escape(ap_ssid) + "</h1>" + error_html +
-            "<form method=\"POST\" action=\"/save\">"
-            "<label for=\"ssid\">WiFi network</label>"
-            "<input list=\"ssids\" id=\"ssid\" name=\"ssid\" required autocomplete=\"off\">"
-            "<datalist id=\"ssids\">" +
-            datalist +
-            "</datalist>"
-            "<label for=\"password\">WiFi password</label>"
-            "<input type=\"password\" id=\"password\" name=\"password\" autocomplete=\"off\">"
-            "<label for=\"host\">Moonraker host (optional)</label>"
-            "<input id=\"host\" name=\"host\" value=\"" +
-            html_escape(cur_host) +
-            "\" placeholder=\"e.g. 192.168.1.50\">"
-            "<label for=\"port\">Moonraker port</label>"
-            "<input id=\"port\" name=\"port\" value=\"" +
-            std::to_string(cur_port) +
-            "\">"
-            "<p class=\"hint\">Leave host blank to keep the current setting.</p>"
-            "<input type=\"hidden\" id=\"tz\" name=\"tz\">"
-            "<input type=\"hidden\" id=\"tz_jan\" name=\"tz_jan\">"
-            "<input type=\"hidden\" id=\"tz_jul\" name=\"tz_jul\">"
-            "<button type=\"submit\">Connect</button>"
-            "</form>"
-            // The board has no timezone of its own; the phone's sets it. The
-            // offsets (minutes east of UTC) match a zone the list does not name.
-            "<script>try{var y=new Date().getFullYear(),d=document;"
-            "d.getElementById('tz_jan').value=-new Date(y,0,1).getTimezoneOffset();"
-            "d.getElementById('tz_jul').value=-new Date(y,6,1).getTimezoneOffset();"
-            "d.getElementById('tz').value=Intl.DateTimeFormat().resolvedOptions().timeZone||'';"
-            "}catch(e){}</script>"
-            "</body></html>";
-    return html;
-}
-
-constexpr const char kSuccessPage[] =
-    "<!doctype html><html><head><meta charset=\"utf-8\"><title>Connected</title></head>"
-    "<body style=\"font-family:sans-serif;text-align:center;margin-top:80px\">"
-    "<h1>Connected!</h1><p>HelixScreen is joining your network. You can close this page.</p>"
-    "</body></html>";
-
-std::string url_decode(const std::string& in) {
-    std::string out;
-    out.reserve(in.size());
-    auto hex_val = [](char c) -> int {
-        if (c >= '0' && c <= '9') {
-            return c - '0';
-        }
-        if (c >= 'a' && c <= 'f') {
-            return c - 'a' + 10;
-        }
-        if (c >= 'A' && c <= 'F') {
-            return c - 'A' + 10;
-        }
-        return -1;
-    };
-    for (size_t i = 0; i < in.size(); ++i) {
-        if (in[i] == '%' && i + 2 < in.size()) {
-            int hi = hex_val(in[i + 1]);
-            int lo = hex_val(in[i + 2]);
-            if (hi >= 0 && lo >= 0) {
-                out += static_cast<char>((hi << 4) | lo);
-                i += 2;
-                continue;
-            }
-        }
-        out += (in[i] == '+') ? ' ' : in[i];
-    }
-    return out;
-}
-
-bool extract_field(const std::string& body, const char* key, std::string& out) {
-    char buf[192];
-    if (httpd_query_key_value(body.c_str(), key, buf, sizeof(buf)) != ESP_OK) {
-        return false;
-    }
-    out = url_decode(buf);
-    return true;
-}
 
 std::string current_moonraker_host() {
     helix::Config* config = helix::Config::get_instance();
@@ -460,14 +377,52 @@ esp_err_t root_get_handler(httpd_req_t* req) {
     // Also the catch-all target for OS captive-portal probes
     // (/generate_204, /hotspot-detect.html, /ncsi.txt, ...) registered below
     // via the "/*" wildcard — every unmatched GET opens straight to the form.
-    std::string page = render_form_page(s_ap_ssid, s_scan_results, "", current_moonraker_host(),
-                                        current_moonraker_port());
+    std::string saved_ssid, saved_psk;
+    helix::wifi_backend_esp_read_stored_credentials(saved_ssid, saved_psk);
+    std::string page = helix::esp::portal_page::render_form_page(
+        s_ap_ssid, s_scan_results, current_moonraker_host(), current_moonraker_port(), saved_ssid);
     httpd_resp_set_type(req, "text/html");
     httpd_resp_send(req, page.c_str(), static_cast<ssize_t>(page.size()));
     return ESP_OK;
 }
 
+void send_json(httpd_req_t* req, const std::string& body) {
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    httpd_resp_send(req, body.c_str(), static_cast<ssize_t>(body.size()));
+}
+
+// A join that did not come up. connect_network() persisted these credentials before the result
+// was known, and the station keeps retrying them in memory; left alone, the next boot retries a
+// known-bad password forever with no portal. The namespace goes back to what the portal session
+// opened over: the saved network, or empty when there was none. The radio goes
+// idle so the SoftAP stays on one channel while the user tries again. LVGL thread only: the
+// callers drop the WiFi manager's pending connect first.
+void fail_join() {
+    helix::wifi_backend_esp_abandon_join();
+    s_connect_state.store(JoinPhase::Failed);
+}
+
+// The warning for the saved Moonraker host against the station's address and netmask; "" when
+// the host is a name, is on the network, or the station has no address yet.
+std::string station_host_warning() {
+    esp_netif_t* sta = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
+    esp_netif_ip_info_t info{};
+    if (!sta || esp_netif_get_ip_info(sta, &info) != ESP_OK) {
+        return "";
+    }
+    return helix::esp::portal_page::host_subnet_warning(
+        current_moonraker_host(), ntohl(info.ip.addr), ntohl(info.netmask.addr));
+}
+
 esp_err_t save_post_handler(httpd_req_t* req) {
+    // A join already running, or done, is not restarted: a second tab would otherwise tear down
+    // a join in progress or the portal while the first page is still being told.
+    if (const JoinPhase phase = s_connect_state.load();
+        phase == JoinPhase::Pending || phase == JoinPhase::Connected) {
+        send_json(req, helix::esp::portal_page::state_json(phase));
+        return ESP_OK;
+    }
     if (req->content_len == 0 || req->content_len > 1024) {
         httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Bad request");
         return ESP_OK;
@@ -487,32 +442,41 @@ esp_err_t save_post_handler(httpd_req_t* req) {
     }
     std::string body(buf.data(), received);
 
-    std::string ssid, password, host, port_str;
-    extract_field(body, "ssid", ssid);
-    extract_field(body, "password", password); // NEVER logged (R3)
-    extract_field(body, "host", host);
-    extract_field(body, "port", port_str);
-
-    auto respond_with_error = [&](const std::string& err, const std::string& host_prefill) {
-        std::string page = render_form_page(s_ap_ssid, s_scan_results, err, host_prefill,
-                                            current_moonraker_port());
-        httpd_resp_set_type(req, "text/html");
-        httpd_resp_send(req, page.c_str(), static_cast<ssize_t>(page.size()));
+    // Every answer is JSON for the page's fetch; /state carries the join's progress.
+    auto respond_with_error = [&](const std::string& err) {
+        send_json(req, helix::esp::portal_page::state_json(JoinPhase::Failed, err));
     };
 
-    if (ssid.empty()) {
-        respond_with_error("Network name is required.", current_moonraker_host());
+    // The form always sends all four fields, empty or not. One that is missing or refused (too
+    // long, a control character) is an error: read as empty, a refused password would join the
+    // network as an open one.
+    std::string ssid, password, host, port_str;
+    if (!extract_field(body, "ssid", ssid) ||
+        !extract_field(body, "password", password) || // NEVER logged (R3)
+        !extract_field(body, "host", host) || !extract_field(body, "port", port_str)) {
+        respond_with_error("A field is missing, too long or holds a control character.");
+        return ESP_OK;
+    }
+
+    if (const char* why = helix::esp::portal::credentials_error(ssid, password)) {
+        respond_with_error(why);
         return ESP_OK;
     }
     if (!host.empty() && !is_valid_ip_or_hostname(host)) {
-        respond_with_error("Moonraker host is not a valid IP address or hostname.", host);
+        respond_with_error("Moonraker host is not a valid IP address or hostname.");
         return ESP_OK;
     }
     if (!port_str.empty() && !is_valid_port(port_str)) {
-        respond_with_error("Moonraker port must be a number from 1-65535.", host);
+        respond_with_error("Moonraker port must be a number from 1-65535.");
         return ESP_OK;
     }
 
+    if (host.empty() && helix::is_loopback_host(current_moonraker_host())) {
+        // A saved loopback host points at this display, which runs no Moonraker.
+        helix::Config* config = helix::Config::get_instance();
+        config->set<std::string>(config->df() + "moonraker_host", "");
+        config->save();
+    }
     if (!host.empty()) {
         helix::Config* config = helix::Config::get_instance();
         config->set(config->df() + "moonraker_host", host);
@@ -529,55 +493,44 @@ esp_err_t save_post_handler(httpd_req_t* req) {
     spdlog::info("[provisioning] portal: attempting join to '{}' (password {})",
                  helix::redact::ssid(ssid), password.empty() ? "none" : "provided");
 
-    s_connect_state.store(JoinState::PENDING);
+    const uint32_t generation = ++s_join_generation;
+    helix::wifi_backend_esp_portal_join_begin(ssid, password);
+    s_connected_told_us.store(0);
+    s_give_up_queued.store(false);
+    s_join_warning.clear();
+    s_join_started_us.store(static_cast<uint64_t>(esp_timer_get_time()));
+    s_connect_state.store(JoinPhase::Pending);
     auto wifi = helix::get_wifi_manager();
     // We are on an esp_http_server task; connect() deletes the auth-fail grace
     // lv_timer (wifi_manager.cpp cancel_auth_fail_grace), so it has to run on
-    // the LVGL thread. The poll below is unchanged — s_connect_state is already
-    // PENDING, so a not-yet-drained hop just reads as "still connecting".
-    helix::ui::queue_update("provisioning::connect", [wifi, ssid, password]() {
-        wifi->connect(ssid, password, [](bool success, const std::string& error, WiFiResult) {
-            s_connect_error = error;
-            s_connect_state.store(success ? JoinState::CONNECTED : JoinState::FAILED);
+    // the LVGL thread. The answer below does not wait for it: the join moves the
+    // SoftAP's channel and can drop the phone, so the page polls /state instead.
+    helix::ui::queue_update("provisioning::connect", [wifi, ssid, password, generation]() {
+        wifi->connect(ssid, password, [generation](bool success, const std::string&, WiFiResult) {
+            if (!helix::esp::portal_page::join_result_is_current(generation,
+                                                                 s_join_generation.load())) {
+                return; // a result from an attempt the portal has since abandoned
+            }
+            if (success) {
+                s_join_warning = station_host_warning();
+                s_join_succeeded.store(true);
+                s_connect_state.store(JoinPhase::Connected);
+            } else {
+                fail_join();
+            }
         });
     });
+    send_json(req, helix::esp::portal_page::state_json(JoinPhase::Pending));
+    return ESP_OK;
+}
 
-    int waited = 0;
-    while (waited < kSaveJoinTimeoutMs && s_connect_state.load() == JoinState::PENDING) {
-        vTaskDelay(pdMS_TO_TICKS(kSavePollMs));
-        waited += kSavePollMs;
+esp_err_t state_get_handler(httpd_req_t* req) {
+    const JoinPhase phase = s_connect_state.load();
+    if (phase == JoinPhase::Connected) {
+        s_connected_told_us.store(static_cast<uint64_t>(esp_timer_get_time()));
     }
-
-    JoinState result = s_connect_state.load();
-    if (result == JoinState::CONNECTED) {
-        s_join_succeeded.store(true); // unblocks provisioning_run_portal()'s poll loop -> teardown
-        httpd_resp_set_type(req, "text/html");
-        httpd_resp_send(req, kSuccessPage, HTTPD_RESP_USE_STRLEN);
-    } else {
-        std::string reason;
-        if (result == JoinState::FAILED) {
-            reason = s_connect_error;
-            // Self-healing rollback (review item 2): connect_network() already
-            // persisted these creds to NVS before the assoc result was known
-            // (Task 13's design — the NVS write is unconditional, the join
-            // attempt follows). A DEFINITIVE failure (wrong password, etc.)
-            // here means bad creds are now sitting in NVS; left alone, the
-            // next reboot sees a stored SSID and never re-triggers the portal,
-            // silently retrying a known-bad password forever in the
-            // background. The "wifi" namespace was empty before this portal
-            // session wrote it, so erasing it is rolling back this session's
-            // own unverified write, not destroying prior user data. A bare
-            // timeout (PENDING, not FAILED) is NOT rolled back — the backend
-            // may still resolve it on a later background retry, which the
-            // outer teardown loop's wifi->is_connected() check already
-            // catches correctly.
-            helix::wifi_backend_esp_clear_stored_credentials();
-        } else {
-            reason = "Timed out waiting for a connection.";
-        }
-        respond_with_error("Could not join \"" + ssid + "\": " + reason,
-                           host.empty() ? current_moonraker_host() : host);
-    }
+    send_json(req, helix::esp::portal_page::join_state_json(
+                       phase, phase == JoinPhase::Connected ? s_join_warning : ""));
     return ESP_OK;
 }
 
@@ -600,11 +553,16 @@ bool start_httpd() {
     save_uri.uri = "/save";
     save_uri.method = HTTP_POST;
     save_uri.handler = save_post_handler;
+    httpd_uri_t state_uri{};
+    state_uri.uri = "/state";
+    state_uri.method = HTTP_GET;
+    state_uri.handler = state_get_handler;
     httpd_uri_t root_uri{};
     root_uri.uri = "/*";
     root_uri.method = HTTP_GET;
     root_uri.handler = root_get_handler;
     httpd_register_uri_handler(s_httpd, &save_uri);
+    httpd_register_uri_handler(s_httpd, &state_uri);
     httpd_register_uri_handler(s_httpd, &root_uri);
     return true;
 }
@@ -616,138 +574,40 @@ void stop_httpd() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// DNS catch-all (R2) — answers every A-record query with the AP's own IP so
-// any domain the phone probes lands on the portal. Trimmed single-rule
-// version of ESP-IDF's captive_portal example (examples/protocols/http_server/
-// captive_portal/components/dns_server, Unlicense/CC0): no rule table, no
-// separate task — runs as a bounded recv-timeout poll on the caller's own
-// thread so one loop (below) can watch both DNS traffic and the dismiss/join
-// flags without a second thread.
-// ---------------------------------------------------------------------------
-
-#pragma pack(push, 1)
-struct DnsHeader {
-    uint16_t id;
-    uint16_t flags;
-    uint16_t qd_count;
-    uint16_t an_count;
-    uint16_t ns_count;
-    uint16_t ar_count;
-};
-struct DnsAnswer {
-    uint16_t name_ptr;
-    uint16_t type;
-    uint16_t klass;
-    uint32_t ttl;
-    uint16_t addr_len;
-    uint32_t ip_addr;
-};
-#pragma pack(pop)
-
-constexpr uint16_t kDnsOpcodeMask = 0x7800;
-constexpr uint16_t kDnsQrFlag = 1 << 7;
-constexpr uint16_t DNS_TYPE_A = 0x0001;
-constexpr uint32_t kDnsAnswerTtlSec = 300;
-
-int open_dns_socket() {
-    int sock = socket(AF_INET, SOCK_DGRAM, IPPROTO_IP);
-    if (sock < 0) {
-        ESP_LOGE(TAG, "dns: socket() failed: errno %d", errno);
-        return -1;
-    }
-    struct timeval tv {};
-    tv.tv_sec = 0;
-    tv.tv_usec = kDnsRecvTimeoutMs * 1000;
-    setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
-    struct sockaddr_in addr {};
-    addr.sin_family = AF_INET;
-    addr.sin_addr.s_addr = htonl(INADDR_ANY);
-    addr.sin_port = htons(DNS_PORT);
-    if (bind(sock, reinterpret_cast<struct sockaddr*>(&addr), sizeof(addr)) != 0) {
-        ESP_LOGE(TAG, "dns: bind() failed: errno %d", errno);
-        close(sock);
-        return -1;
-    }
-    return sock;
-}
-
-// One recv-with-timeout cycle: replies if a query arrived, returns immediately
-// (timeout) otherwise so the caller's loop can re-check exit flags.
-void dns_pump_once(int sock, uint32_t ap_ip_be) {
-    char rx[256];
-    // IPv4 only (the socket is AF_INET/SOCK_DGRAM) — this build's lwIP config
-    // doesn't compile in IPv6 support, so sockaddr_in6 is an incomplete type
-    // here; sockaddr_in is the correct (and sufficient) peer-address type.
-    struct sockaddr_in from {};
-    socklen_t fromlen = sizeof(from);
-    int len =
-        recvfrom(sock, rx, sizeof(rx) - 1, 0, reinterpret_cast<struct sockaddr*>(&from), &fromlen);
-    if (len <= static_cast<int>(sizeof(DnsHeader))) {
-        return; // timeout, error, or too short to be a real query
-    }
-
-    auto* header = reinterpret_cast<DnsHeader*>(rx);
-    if ((header->flags & htons(kDnsOpcodeMask)) != 0) {
-        return; // not a standard query — ignore
-    }
-
-    uint16_t qd_count = ntohs(header->qd_count);
-    if (qd_count == 0) {
-        return;
-    }
-
-    // Skip past the (possibly multi-label) question name to find its end —
-    // we don't need the decoded name since every query gets the same answer.
-    char* q = rx + sizeof(DnsHeader);
-    char* end = rx + len;
-    while (q < end && *q != 0) {
-        q += static_cast<unsigned char>(*q) + 1;
-    }
-    if (q >= end) {
-        return; // malformed
-    }
-    q += 1 + 4; // skip the terminating zero-length label + QTYPE/QCLASS
-
-    char reply[256];
-    if (len > static_cast<int>(sizeof(reply)) ||
-        static_cast<size_t>(len) + sizeof(DnsAnswer) > sizeof(reply)) {
-        return; // question section too large for our fixed reply buffer — drop
-    }
-    std::memcpy(reply, rx, len);
-    header = reinterpret_cast<DnsHeader*>(reply);
-    header->flags |= htons(kDnsQrFlag);
-    header->an_count = htons(1);
-    header->ns_count = 0;
-    header->ar_count = 0;
-
-    auto* answer = reinterpret_cast<DnsAnswer*>(reply + len);
-    answer->name_ptr = htons(static_cast<uint16_t>(0xC000 | sizeof(DnsHeader)));
-    answer->type = htons(DNS_TYPE_A);
-    answer->klass = htons(1); // IN
-    answer->ttl = htonl(kDnsAnswerTtlSec);
-    answer->addr_len = htons(static_cast<uint16_t>(sizeof(uint32_t)));
-    answer->ip_addr = ap_ip_be;
-
-    int reply_len = len + static_cast<int>(sizeof(DnsAnswer));
-    sendto(sock, reply, reply_len, 0, reinterpret_cast<struct sockaddr*>(&from), fromlen);
-}
-
 } // namespace
 
 namespace helix {
 
 bool provisioning_needed() {
-    return !read_stored_ssid_present();
+    bool confirmed = false;
+    uint32_t boots_without_join = 0;
+    wifi_backend_esp_read_join_state(confirmed, boots_without_join);
+    const auto decision = helix::esp::join_confirm::decide_boot(read_stored_ssid_present(),
+                                                                confirmed, boots_without_join);
+    if (!confirmed && decision.boots_without_join != 0) {
+        wifi_backend_esp_store_boots_without_join(decision.boots_without_join);
+    }
+    return decision.open_portal;
 }
 
 bool provisioning_run_portal() {
     s_dismiss_requested.store(false);
     s_join_succeeded.store(false);
-    s_ap_ssid = make_ap_ssid();
+    s_connect_state.store(JoinPhase::Idle);
+    s_connected_told_us.store(0);
+    s_portal_running.store(false);
+    s_ap_ssid = helix::esp::portal::ap_ssid();
 
     if (!s_ap_netif) {
         s_ap_netif = esp_netif_create_default_wifi_ap();
+    }
+    // Before the access point starts, so no phone gets a lease from the old range.
+    const helix::esp::portal::ApAddress where =
+        helix::esp::portal::put_ap_at(s_ap_netif, helix::esp::portal::kSetupIpHostOrder);
+    if (where == helix::esp::portal::ApAddress::Moved) {
+        ESP_LOGI(TAG, "portal: access point %s", helix::esp::portal::ap_address_name(where));
+    } else {
+        ESP_LOGW(TAG, "portal: access point %s", helix::esp::portal::ap_address_name(where));
     }
     esp_err_t mode_rc = esp_wifi_set_mode(WIFI_MODE_APSTA);
     if (mode_rc != ESP_OK) {
@@ -785,13 +645,16 @@ bool provisioning_run_portal() {
     esp_ip4addr_ntoa(&ip_info.ip, ip_str, static_cast<int>(sizeof(ip_str)));
 
     ESP_LOGI(TAG, "portal: SoftAP '%s' up, portal at http://%s", s_ap_ssid.c_str(), ip_str);
-    show_instructions_modal(s_ap_ssid, ip_str);
+    s_portal_ip = ip_str;
+    s_phone_joined.store(false);
+    s_portal_running.store(true);
+    show_instructions_modal();
 
     auto wifi = helix::get_wifi_manager();
     s_scan_results = scan_networks_bounded(wifi);
 
     bool httpd_up = start_httpd();
-    int dns_sock = open_dns_socket();
+    int dns_sock = helix::esp::portal::open_dns_socket(ip_info.ip.addr, kDnsRecvTimeoutMs);
     if (!httpd_up || dns_sock < 0) {
         ESP_LOGE(TAG, "portal: httpd or DNS failed to start — tearing down");
         if (httpd_up) {
@@ -800,6 +663,7 @@ bool provisioning_run_portal() {
         if (dns_sock >= 0) {
             close(dns_sock);
         }
+        s_portal_running.store(false);
         hide_instructions_modal();
         esp_wifi_set_mode(WIFI_MODE_STA);
         return false;
@@ -819,33 +683,85 @@ bool provisioning_run_portal() {
     // its kDnsRecvTimeoutMs ceiling. Counting iterations would therefore run the
     // clock fast precisely while a client is talking to the portal — the case
     // that most needs the full window.
-    const uint64_t portal_deadline_us = static_cast<uint64_t>(esp_timer_get_time()) + kPortalMaxUs;
+    uint64_t portal_deadline_us = static_cast<uint64_t>(esp_timer_get_time()) + kPortalMaxUs;
     bool portal_expired = false;
-    while (!s_dismiss_requested.load() && !s_join_succeeded.load() && !wifi->is_connected()) {
-        if (static_cast<uint64_t>(esp_timer_get_time()) >= portal_deadline_us) {
-            portal_expired = true;
+    uint64_t joined_seen_us = 0;
+    while (!s_dismiss_requested.load()) {
+        const uint64_t now_us = static_cast<uint64_t>(esp_timer_get_time());
+        const JoinPhase phase = s_connect_state.load();
+        const bool station_connected = s_join_succeeded.load() || wifi->is_connected();
+        if (station_connected && joined_seen_us == 0) {
+            joined_seen_us = now_us;
+        }
+        const auto step = helix::esp::portal_page::portal_loop_step(
+            phase, station_connected, now_us, joined_seen_us, s_connected_told_us.load(),
+            s_join_started_us.load());
+        if (step == helix::esp::portal_page::LoopStep::Close) {
             break;
         }
-        dns_pump_once(dns_sock, ip_info.ip.addr);
+        if (step == helix::esp::portal_page::LoopStep::GiveUp && !s_give_up_queued.exchange(true)) {
+            spdlog::warn("[provisioning] portal: join result never arrived, giving up on it");
+            // On the LVGL thread: disconnect() drops the manager's pending connect, so a late
+            // success cannot reach the portal after its credentials are gone.
+            const uint32_t generation = s_join_generation.load();
+            helix::ui::queue_update("provisioning::give_up", [wifi, generation]() {
+                if (s_connect_state.load() != JoinPhase::Pending ||
+                    !helix::esp::portal_page::join_result_is_current(generation,
+                                                                     s_join_generation.load())) {
+                    return; // the result arrived, or a newer attempt began, while this was queued
+                }
+                wifi->disconnect();
+                ++s_join_generation;
+                fail_join();
+            });
+        }
+        if (now_us >= portal_deadline_us) {
+            if (helix::esp::on_portal_cap(read_stored_ssid_present()) ==
+                helix::esp::PortalCapAction::Close) {
+                portal_expired = true;
+                break;
+            }
+            portal_deadline_us += kPortalMaxUs;
+        }
+        wifi_sta_list_t stations{};
+        const bool phone = esp_wifi_ap_get_sta_list(&stations) == ESP_OK && stations.num > 0;
+        if (phone != s_phone_joined.load()) {
+            s_phone_joined.store(phone);
+            show_instructions_modal();
+        }
+        helix::esp::portal::dns_pump_once(dns_sock, ip_info.ip.addr);
     }
     if (portal_expired) {
-        ESP_LOGI(TAG, "portal: no one provisioned within %llu s — closing",
+        ESP_LOGI(TAG, "portal: a network is saved and the portal went unused for %llu s — closing",
                  (unsigned long long)(kPortalMaxUs / 1'000'000));
     }
 
+    s_portal_running.store(false);
     close(dns_sock);
     stop_httpd();
+    // A join still pending resolves against credentials the portal no longer guards: its result
+    // is made stale, the namespace goes back to what the portal opened over, and the station
+    // stops retrying the attempt.
+    const bool join_pending = s_connect_state.load() == JoinPhase::Pending;
+    if (join_pending) {
+        ++s_join_generation;
+    }
+    helix::wifi_backend_esp_portal_join_end(join_pending);
+    if (join_pending) {
+        helix::ui::queue_update("provisioning::close_pending", [wifi]() {
+            wifi->disconnect();
+            helix::wifi_backend_esp_stop_join_retries();
+        });
+    }
     // Drop back to STA-only. STA's own config/connect state (owned by
     // WifiBackendEsp) is untouched — mode is the only thing provisioning
     // changes on top of it.
     esp_wifi_set_mode(WIFI_MODE_STA);
 
     bool joined = s_join_succeeded.load() || wifi->is_connected();
-    if (joined || portal_expired) {
-        // Dismiss path already hid it via on_modal_deleted; the expiry path has
-        // nobody to hide it, and leaving it up would outlive the AP it points at.
-        hide_instructions_modal();
-    }
+    // Every exit hides the hint: the Settings button closed its own dialog, but a
+    // re-show already queued behind it may have built another.
+    hide_instructions_modal();
     ESP_LOGI(TAG, "portal: closed (%s)", joined ? "joined" : "dismissed");
     return joined;
 }

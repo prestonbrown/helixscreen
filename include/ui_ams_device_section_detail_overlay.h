@@ -60,7 +60,7 @@ class AmsDeviceSectionDetailOverlay : public OverlayBase {
     ~AmsDeviceSectionDetailOverlay() override;
 
     //
-    // === OverlayBase Interface ===
+    // OverlayBase Interface
     //
 
     /**
@@ -88,7 +88,7 @@ class AmsDeviceSectionDetailOverlay : public OverlayBase {
     lv_obj_t* create(lv_obj_t* parent) override;
 
     //
-    // === Public API ===
+    // Public API
     //
 
     /**
@@ -130,7 +130,7 @@ class AmsDeviceSectionDetailOverlay : public OverlayBase {
     static constexpr const char* kUnknownDropdownText = "-";
 
     //
-    // === Internal Methods ===
+    // Internal Methods
     //
 
     /**
@@ -165,24 +165,8 @@ class AmsDeviceSectionDetailOverlay : public OverlayBase {
     /// A refused value puts the slider back on the action's current value.
     void apply_slider_value(const helix::printer::DeviceAction& action, double value);
 
-    /// Show @p choice in @p action's dropdown and send it. A refused choice puts
-    /// the section back on what the backend reports.
-    void apply_dropdown_choice(const helix::printer::DeviceAction& action,
-                               const std::string& choice);
-
-    /// Ask @p confirm's question before @p choice is sent. Confirmed, it goes
-    /// through on_choice_confirmed(); cancelled or dismissed, nothing is sent and
-    /// the section goes back to what the backend reports.
-    void confirm_dropdown_choice(const helix::printer::DeviceAction& action,
-                                 const std::string& choice,
-                                 const helix::printer::DeviceAction::OptionConfirm& confirm);
-
-    /// Send a confirmed @p choice, unless @p action_id has since gone or become
-    /// unavailable (or no longer lists it), when the pick is dropped.
-    void on_choice_confirmed(const std::string& action_id, const std::string& choice);
-
     //
-    // === Static Callbacks ===
+    // Static Callbacks
     //
 
     static void on_action_clicked(lv_event_t* e);
@@ -197,7 +181,7 @@ class AmsDeviceSectionDetailOverlay : public OverlayBase {
     static void on_dropdown_changed(lv_event_t* e);
 
     //
-    // === State ===
+    // State
     //
 
     /// Alias for overlay_root_ to match existing pattern

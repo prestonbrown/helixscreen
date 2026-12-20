@@ -14,7 +14,8 @@ once at startup, has no G-code to change it, and does not report it in
 
 | Printer / firmware | Where the size lives | Live status field | How it changes | Heads |
 |---|---|---|---|---|
-| Mainline Klipper, Kalico, Qidi (Q2 checked 11-26: field null), K1 family | `[extruderN] nozzle_diameter` in printer.cfg | none | edit printer.cfg + `FIRMWARE_RESTART` | one per `[extruderN]` |
+| Kalico (command registered, runtime only) | `[extruderN] nozzle_diameter` in printer.cfg | `extruderN.nozzle_diameter` | edit printer.cfg with no restart, then `SET_NOZZLE_DIAMETER EXTRUDER=<name> DIAMETER=<mm>` (live; lost at restart, so the file keeps it) | one per `[extruderN]` |
+| Mainline Klipper, Qidi (Q2 checked 11-26: field null), K1 family | `[extruderN] nozzle_diameter` in printer.cfg | none | edit printer.cfg + `FIRMWARE_RESTART` | one per `[extruderN]` |
 | Creality K2 / Plus / Pro (K2 Plus checked 11-26) | printer.cfg `user_nozzle_diameter` overrides `nozzle_diameter` | `extruder.nozzle_diameter` | `SET_NOZZLE_DIAMETER VALUE=<mm>`: live at once, saved by `CXSAVE_CONFIG`, no restart; the extrusion cap moves at the next restart | `extruder` only |
 | Snapmaker U1 | firmware's own record, outside configfile | `extruderN.nozzle_diameter` + `nozzle_volume_type` | `printer.control.nozzle_properties` webhook; 0.2/0.4/0.6/0.8 only; refused while printing or paused | 4 |
 | Firmware-supervised configs (`KlipperConfigEditor` refuses them) | as above | as above | none: read-only | |

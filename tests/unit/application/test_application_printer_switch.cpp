@@ -36,14 +36,19 @@
  * against recorders that log their order and snapshot what had been arranged by then.
  */
 
+#include "ams_state.h"
 #include "app_globals.h"
 #include "application_test_fixture.h"
 #include "config.h"
 #include "core/update_queue.h"
+#include "moonraker_api_mock.h"
+#include "moonraker_client_mock.h"
 #include "printer_cache_registry.h"
+#include "spool_save_queue.h"
 #include "test_helpers/application_test_access.h"
 #include "test_helpers/config_test_access.h"
 #include "test_helpers/printer_cache_registry_test_access.h"
+#include "test_helpers/toast_log.h"
 #include "test_helpers/update_queue_test_access.h"
 
 #include <algorithm>
@@ -341,6 +346,44 @@ TEST_CASE_METHOD(
     CHECK(latch_in_teardown_);
     CHECK(latch_in_rebuild_);
     CHECK_FALSE(ApplicationTestAccess::soft_restart_in_progress(app_));
+}
+
+TEST_CASE_METHOD(PrinterSwitchFixture,
+                 "a spool change still being saved at a printer switch is given up before the "
+                 "teardown and reported after the rebuild",
+                 "[application][switch_printer][live_save]") {
+    MoonrakerClientMock client;
+    MoonrakerAPIMock api(client, get_printer_state());
+    const helix::test::ToastLog toasts;
+    auto& queue = helix::ui::SpoolSaveQueue::instance();
+
+    helix::ui::SpoolChange change;
+    change.lane_label = "Gate 1";
+    change.backend_generation = helix::AmsState::instance().backend_generation();
+    change.api = &api;
+    change.seen.spoolman_id = change.base.spoolman_id = change.wanted.spoolman_id = 7;
+    change.read_target = [seen = change.seen] { return seen; };
+    change.details_patch["location"] = "Shelf B";
+    client.defer_next("server.spoolman.proxy");
+    queue.submit(change);
+    REQUIRE(queue.busy(change.slot_index));
+
+    bool busy_at_teardown = true;
+    size_t toasts_at_rebuild = 99;
+    helix::PrinterSession::Restart hooks;
+    hooks.teardown = [&] { busy_at_teardown = queue.busy(change.slot_index); };
+    hooks.rebuild = [&] {
+        toasts_at_rebuild = toasts.shown.size();
+        return true;
+    };
+    hooks.land_home = [] {};
+    ApplicationTestAccess::set_restart_hooks(app_, std::move(hooks));
+    ApplicationTestAccess::switch_printer(app_, "beta");
+
+    CHECK_FALSE(busy_at_teardown);
+    CHECK(toasts_at_rebuild == 0);
+    REQUIRE(toasts.shown.size() == 1);
+    CHECK(toasts.shown[0].message == "Gate 1: Not saved: the printer changed.");
 }
 
 TEST_CASE_METHOD(PrinterSwitchFixture,

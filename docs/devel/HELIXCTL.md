@@ -878,7 +878,9 @@ state, constructed with representative sample data and the real lifecycle:
 `runout-switching` (the runout dialog while the printer switches to another toolhead, every
 action disabled; pause the mock print first for the paused button row),
 `runout-other-head` (the chooser for finishing a runout-paused print on another toolhead;
-U1 mock with `HELIX_MOCK_U1_EMPTY_PORTS=0`, so the runout head cannot refeed), `lock-screen`,
+U1 mock with `HELIX_MOCK_U1_EMPTY_PORTS=0`, so the runout head cannot refeed),
+`wifi-setup` and `wifi-setup-joined` (the K-Touch's first-run WiFi hint and its code, before and
+after a phone joins the setup network), `lock-screen`,
 `print-status`, `print-live` (starts the mock's sample print at 10x; `wait_for print_progress N`,
 then `freeze`, holds it at a fixed point for a stable capture; the next `demo` command restores
 the mock's previous speed), `print-tune`, `ams`, `camera`,
@@ -895,7 +897,8 @@ dialog, with AFC's position diagram or all four of Happy Hare's recovery buttons
 `recovery-fault-hub-blocked` (a tool change whose load the hub refuses, with the jog for the lane
 in the hub; `HELIX_MOCK_AMS=afc HELIX_MOCK_AMS_STATE=hubjam`),
 `spaghetti-detection`, `bed-check` (the modal a printer bed check raises when it stops a
-print), `guided-load` and `guided-load-confirm` (the steps a stock load wizard leaves to
+print), `external-print-nozzle` (the nozzle-size question for a print another client started,
+with a file sliced for 0.6 mm), `guided-load` and `guided-load-confirm` (the steps a stock load wizard leaves to
 the screen, opened on the hand-push step or on the extrusion question), `manual-load` (the
 manual load on the active nozzle, heating on the mock's heater, then the hand push).
 `spaghetti-detection` fetches its camera still from the mock's unreachable webcam, so set

@@ -105,7 +105,7 @@ Tap the buffer slider or the clog meter to open **Buffer Status**. On **Happy Ha
 
 **FlowGuard on Happy Hare.** The clog meter reads from **TANGLE** on the left to **CLOG** on the right. On the dashboard's Clog Detection bar, a tick at each end marks the furthest the level has reached toward that end since FlowGuard was last reset. The ticks are high-water marks, not the trip points. FlowGuard is switched on and off under Accessories on [Multi-Filament System Management](#multi-filament-system-management).
 
-**Next load.** While the system is idle and a Spoolman spool is waiting for the next lane that loads, the sidebar shows **Next load: #18 PLA (4:55)** in place of the idle status: the spool number, its material when HelixScreen already knows it from Spoolman, and the time left before the assignment lapses. A small cross beside it cancels the assignment. Without a time limit, the line is **Next load: #18**. The smallest sidebars leave out the material. Set it from a spool's menu in the Spoolman list with **Use for Next Load**. The button appears on **Happy Hare** and **AFC**. It is grayed out with its reason underneath when the system cannot take it: **Happy Hare's Spoolman mode is pull** on Happy Hare, or **AFC has no Spoolman configured** on AFC. The countdown needs Happy Hare 4.3, and AFC does not report the waiting spool, so on AFC a message says **Spool #18 goes to the next lane loaded** instead of the sidebar line.
+**Next load.** While the system is idle and a Spoolman spool is waiting for the next lane that loads, the sidebar shows **Next load: #18 PLA (4:55)** in place of the idle status: the spool number, its material when HelixScreen already knows it from Spoolman, and the time left before the assignment lapses. A small cross beside it cancels the assignment. Without a time limit, the line is **Next load: #18**. The smallest sidebars leave out the material. Set it from a spool's menu in the Spoolman list with **Use for Next Load**. The button appears on **Happy Hare** and **AFC**. It is grayed out with its reason underneath when the system cannot take it: **Happy Hare's Spoolman mode is pull** on Happy Hare, or **AFC has no Spoolman. Set it up in Moonraker, then restart Klipper** on AFC. The countdown needs Happy Hare 4.3, and AFC does not report the waiting spool, so on AFC a message says **Spool #18 goes to the next lane loaded** instead of the sidebar line.
 
 **During load/unload operations**, the sidebar switches to a **step progress display** showing each stage of the operation. The exact steps come from your filament system, so they match what it actually does rather than a generic list.
 
@@ -315,6 +315,7 @@ The Filament page says what the spool is. Its changes are held until you tap **S
 - **Filament** picks the brand first, then the spool:
   - Under a brand, pick the **product** (for example **PolyTerra PLA**). The product brings its material and temperatures with it. If your product isn't listed, pick **Other…** and choose the material instead.
   - Under **Generic**, pick the **material** from one list of exact types, such as **PLA**, **PLA-CF**, **ASA** or **ASA-CF**.
+  - A spool with no material yet shows **Not set**. If you change its color, weight or brand first, the material list opens: your change saves together with the material you pick, or not at all.
   - **Browse catalog...** at the end of either list opens the full filament catalog, where you can search, or type a filament it doesn't list.
   - With Spoolman, the brands and materials of your recent spools come first.
   - **Favorites ★** leads the brand list once you have starred a filament. It opens the filament catalog on your starred filaments, so you can pick one in a tap.
@@ -400,7 +401,9 @@ Tapping Back with unsaved changes asks whether to **Save** or **Discard** them.
 
 **When a save doesn't go through**, a line above the spool says why and the editor keeps what you entered, for example **Not saved: the printer did not confirm it. Try again.** When a save is only partly done, a message says what did and didn't save:
 
-- **Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved.** The slot's own changes are saved; the Spoolman Details fields stay in the editor for when Spoolman is back.
+- **Saved on this printer only: Spoolman is offline.** The slot has the new weight or color; the spool's record in Spoolman does not.
+- **Saved on this printer only. Spoolman is offline, so price, location, lot and notes stay here unsaved.** The slot's own changes are saved; the Spoolman Details fields stay in the editor for when Spoolman is back.
+- **The spool was added, but the lane didn't take it**, or **The spool's record was saved, but not the lane**, followed by the reason.
 - **This spool's details haven't loaded from Spoolman yet. Try Save again.** The Spoolman Details fields have nothing to save into yet. Nothing is lost; tap Save again in a moment.
 - **Saved to Spoolman, but the spool's price, location, lot and notes didn't save.** Everything else was saved.
 - **Spoolman saved the price, location, lot and notes, but not the rest. Nothing else changed on this printer.**

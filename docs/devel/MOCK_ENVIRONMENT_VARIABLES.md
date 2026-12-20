@@ -333,6 +333,34 @@ Serve a JSON file as the result of `server.helix.3mf_conversions`, the printer-s
 | **Default** | unset (no converter) |
 | **File** | `src/mock/moonraker_client_mock_files.cpp` |
 
+### `HELIX_MOCK_CONFIG_DIR`
+
+Serve the mock printer's Klipper config root from a local directory, and write every config save back into it, so a `--test` run's Save edits files you can read afterwards.
+
+A Klipper restart re-reads `[extruder]` from the file last written, so `nozzle_diameter` follows the config. Config backups and restores copy files inside the directory; the backups stay there as `.helix_backups/`.
+
+| Property | Value |
+|----------|-------|
+| **Values** | path to a directory (each file under it is served as `config/<relative path>`) |
+| **Default** | unset (the config root is empty unless a mock printer injects files) |
+| **File** | `src/mock/moonraker_api_mock.cpp` (`MoonrakerAPIMock`, `MoonrakerFileTransferAPIMock::upload_file`) |
+
+Put a `printer.cfg` (with its includes) in the directory, and the config editor reads, backs up and rewrites it as it would on a printer.
+
+```bash
+HELIX_MOCK_CONFIG_DIR=/tmp/mock-config ./build/bin/helix-screen --test -vv
+```
+
+### `HELIX_MOCK_RESTART_KEEPS_OLD_VALUES`
+
+A mock Klipper restart ignores the config files written since the last one and reports the values it had, so a restart-checked save (nozzle size, probe) fails its check and the edit is undone.
+
+| Property | Value |
+|----------|-------|
+| **Values** | `1` on |
+| **Default** | unset |
+| **File** | `src/mock/moonraker_client_mock_discovery.cpp` (`apply_written_config`) |
+
 ### `HELIX_MOCK_PLUGINS_DIR`
 
 Serve the `config/helixscreen/plugins/` folder of the mock printer from a local directory, so a `--test` run lists and downloads plugins exactly like a printer would.
@@ -1277,9 +1305,19 @@ past the last bay, so Filament Mapping offers the external spool. The holder rea
 `present: false` with no material, as an empty one does. The box gcode is not simulated in
 this mode, and `HELIX_MOCK_CFS_BOXES=none` is not: box 1 is always on the bus here.
 
+`HELIX_MOCK_CFS_OPERATION=<step>` (with `HELIX_MOCK_CFS_FORK=1`) publishes `box.operation` as a
+swap in progress: `heat, cut, unload, load, heat, purge` with the first step of that name
+running (`heat`, `cut`, `unload`, `load` or `purge`) and the earlier ones done. The frame is
+static, so it shows the step bar a panel opened mid-run draws. Unset, `operation` is `null`:
+the key is there and no command runs.
+
 ```bash
 HELIX_MOCK_PRINTER=k2 HELIX_MOCK_CFS_FORK=1 ./build/bin/helix-screen --test -s 800x480 -vv
 ```
+
+`HELIX_MOCK_CFS_FORK=k2plus` is the same frame for a K2 Plus with named third-party spools in
+box 1 (Elegoo Rapid PLA+ white, Creality PLA red, Polymaker PolyLite ASA black, Elegoo ASA black),
+lane 2 loaded and the fork's swap plan empty for it (the loaded lane has no twin).
 
 `HELIX_MOCK_CFS_CLOG` adds the fork's `load_path.clog_detection` to that frame, so the clog
 meter has the box detector to read: `off` is enabled but not counting (state `inactive`, as an
@@ -1489,6 +1527,38 @@ HELIX_MOCK_FF_VDS=1 ./build/bin/helix-screen --test
 # No filament system, only the VDS
 HELIX_MOCK_AMS=none HELIX_MOCK_FF_VDS=1 ./build/bin/helix-screen --test
 ```
+
+### `HELIX_MOCK_LANETAG`
+
+lanetag-klipper's screen contract (contract 1.0, and 1.1 under `registry`): the
+`lanetag_klipper` status object, the `printer.lanetag_klipper.*` endpoints a screen calls
+(`screen`, `assign`, `consumed`, `cancel`, `rescan`, `prompt`, `create_spool`, `write`,
+`write_cancel`) and the per-client screen lease, on the simulation clock. It offers a pending
+scan to four slots, `lane1` to `lane4`. The registry endpoints (`spools`, `spool`, `spool_set`,
+`spool_lane`, `spool_archive`, `spool_delete`, `export_spoolman`) answer only under `registry`.
+
+| Property | Value |
+|----------|-------|
+| **Values** | `1` on; `pa` also publishes `pa_override: true`; `scan` starts with a tag waiting for a slot; `registry` serves the local spool registry (`registry: active`) with six spools and the mock Spoolman off; `registry-spoolman` serves them read-only (`registry: spoolman`) beside the mock Spoolman |
+| **Default** | Unset: no `lanetag_klipper` object, and the endpoints answer "Method not found" |
+| **File** | `src/mock/moonraker_client_mock_lanetag.cpp`, the producer in `src/mock/lanetag_mock_producer.cpp` |
+
+`NFC_TEST_SCAN [UID=] [MATERIAL=] [COLOR=] [TITLE=] [SPOOL=]` is a mock-only command that reads
+a tag (a generic PETG by default) and offers it. The contract vectors in
+`tests/fixtures/lanetag/1.x/` replay against the same producer.
+
+```bash
+HELIX_MOCK_LANETAG=scan ./build/bin/helix-screen --test
+```
+
+`HELIX_MOCK_LANETAG=registry` seeds six spools: Polymaker PolyTerra PLA in `lane1` and Prusament PETG in
+`lane2`, an eSun PLA+ with a tag, a Sunlu multi-color silk, an Overture TPU with 22 g left and an
+archived Bambu Lab PLA. `HELIX_MOCK_LANETAG=registry-spoolman` seeds the same six spools with
+`registry: spoolman` and the mock Spoolman on, so the Spoolman settings screen offers "Copy local
+spools to Spoolman"; `export_spoolman` then copies one spool a second, each copied spool is
+archived with an `exported` ref, and lanes holding it follow. Under `registry` the mock reports no Spoolman (`server.info`, `server.spoolman.*`), because a
+printer has one tracker. `NFC_TEST_SCAN` then offers a tag that has no spool, and `create_spool`
+makes one. Edits are held in memory only.
 
 ### `HELIX_MOCK_DRYER`
 
@@ -2098,7 +2168,7 @@ Unrecognized values are not rejected — they land in the generic `probe` bucket
 
 ### `HELIX_MOCK_KINEMATICS`
 
-Override the kinematics string the mock reports in `configfile.config.printer.kinematics`. Bed-moves detection (which drives bed-slinger vs. CoreXY UI decisions) and the Belt Tension Start gate (which requires CoreXY) read this.
+Override the kinematics string the mock reports in `configfile.config.printer.kinematics`. Bed-moves detection (which drives bed-slinger vs. CoreXY UI decisions) and the Belt Balance Start gate (which requires CoreXY) read this.
 
 | Property | Value |
 |----------|-------|
@@ -2132,6 +2202,28 @@ The mock accepts the calibration commands without simulating a sweep; the closin
 
 ```bash
 HELIX_MOCK_STEPPER_RESONANCE=1 ./build/bin/helix-screen --test -vv
+```
+
+### `HELIX_MOCK_PHASE_STEPPING`
+
+The Snapmaker U1 persona's motor phase stepping (firmware 2.2.0): its
+`stepper_resonance_calibrate` status and the `STEPPER_RESONANCE_FACTORY_CALIBRATE` and
+`PHASE_STEPPING_*` commands, so Vertical Artifact Compensation and the check's
+compensation compare run against it.
+
+| Property | Value |
+|----------|-------|
+| **Values** | `calibrated` (tables installed, saved switch on), anything else or unset (uncalibrated, as after the firmware update) |
+| **Default** | unset |
+| **File** | `src/mock/moonraker_client_mock_u1_machine_state.cpp` |
+
+The calibration completes at once in the mock; on the printer it takes about 8 minutes.
+The same file answers `SET_MAIN_STATE MAIN_STATE=<name>` and `EXIT_TO_IDLE` from the
+Console, which is how to see the firmware busy banner a calibration started from another
+client raises.
+
+```bash
+HELIX_MOCK_PRINTER=snapmaker_u1 HELIX_MOCK_PHASE_STEPPING=calibrated ./build/bin/helix-screen --test -vv
 ```
 
 ### `HELIX_MOCK_ACCEL_RATE`
@@ -2648,7 +2740,7 @@ HELIX_MOCK_BELT_TUNE_SCRIPT="B:flat,104" ./build/bin/helix-screen --test --sim-s
 ### Live sweep preview under `--test`
 
 No variable switches this on: under `--test` the live sweep charts (Input Shaper panel and
-wizard step, Belt Tension) are fed by the mock printer's own accelerometer stream, so the
+wizard step, Belt Balance) are fed by the mock printer's own accelerometer stream, so the
 whole path from the loop thread to the chart runs without hardware.
 
 - **The stream.** `MockAccelBatchSource` (`include/accel_batch_source_mock.h`) plays a synthetic

@@ -135,6 +135,40 @@ TEST_CASE("a record reads back as what was written", "[filament_slot_override]")
     CHECK(r.loaded == std::optional<bool>(true));
 }
 
+TEST_CASE("a record names a registry spool by its ref, and a Spoolman one by spool_id",
+          "[filament_slot_override][local_spools]") {
+    FilamentSlotOverride o = polymaker_pla();
+    // With no registry spool the record has no such key.
+    CHECK_FALSE(helix::ams::to_lane_data_record(0, o).contains("spool"));
+
+    helix::set_spool_link(o, helix::LinkedSpool::local(7));
+    const json j = helix::ams::to_lane_data_record(0, o);
+    CHECK(j["spool"] == json{{"tracker", "local"}, {"id", "7"}});
+    CHECK(j["spool_id"].is_null());
+    const auto parsed = helix::ams::from_lane_data_record(j);
+    REQUIRE(parsed.has_value());
+    CHECK(parsed->second.local_spool_id == 7);
+    CHECK(parsed->second.spoolman_id == 0);
+
+    const auto read = [&](const json& ref, const json& spool_id) {
+        json r = j;
+        r["spool"] = ref;
+        r["spool_id"] = spool_id;
+        const auto back = helix::ams::from_lane_data_record(r);
+        REQUIRE(back.has_value());
+        return std::make_pair(back->second.local_spool_id, back->second.spoolman_id);
+    };
+    const auto none = std::make_pair(0, 0);
+    CHECK(read({{"tracker", "spoolman"}, {"id", "7"}}, nullptr) == none);
+    CHECK(read({{"tracker", "local"}, {"id", 7}}, nullptr) == none);
+    CHECK(read({{"tracker", "local"}, {"id", "07"}}, nullptr) == none);
+    CHECK(read({{"tracker", "local"}, {"id", "-7"}}, nullptr) == none);
+    CHECK(read({{"tracker", "local"}, {"id", "99999999999"}}, nullptr) == none);
+    CHECK(read("local", nullptr) == none);
+    // A record stating both is linked to the Spoolman spool alone.
+    CHECK(read({{"tracker", "local"}, {"id", "7"}}, 12) == std::make_pair(0, 12));
+}
+
 TEST_CASE("a record with no writer still reads, by its legacy spellings",
           "[filament_slot_override]") {
     const json legacy = {{"lane", "1"},
@@ -399,6 +433,18 @@ TEST_CASE("an extras record's spool id, material and colour are ignored on read"
     CHECK(r.spoolman_id == 0);
     CHECK(r.material.empty());
     CHECK_FALSE(r.color_set);
+}
+
+TEST_CASE("an extras record keeps the registry spool firmware has no field for",
+          "[filament_slot_override][extras][local_spools]") {
+    MockPrinter printer;
+    FilamentSlotOverrideStore store(&printer.api, "afc", LaneKeyStyle::Lane,
+                                    "helix-screen-afc-overrides");
+    FilamentSlotOverride o = polymaker_pla();
+    helix::set_spool_link(o, helix::LinkedSpool::local(7));
+    store.save_async(0, o, nullptr);
+    CHECK(printer.client.mock_db_get("helix-screen-afc-overrides", "lane1")["spool"]["id"] == "7");
+    CHECK(read_back(store).at(0).record.local_spool_id == 7);
 }
 
 // The persist tail
@@ -1154,6 +1200,40 @@ TEST_CASE("a Spoolman fetch amends the linked lane's record and keeps its colour
         picked.spoolman_id = 43;
         CHECK_FALSE(helix::ams::user_override_from_slot_info(picked, &linked).spool_link_adopted);
     }
+    SECTION("a record naming no spool takes the registry link the lane reports") {
+        linked.spoolman_id = 0;
+        overrides[0] = linked;
+        Observation registry(ObservationSource::Spoolman);
+        registry.local_spool_id = 7;
+        registry.material = "PLA";
+        CHECK(persist_override_external_identity(nullptr, overrides, 0, registry, "[test]"));
+        CHECK(overrides.at(0).local_spool_id == 7);
+        CHECK(overrides.at(0).spoolman_id == 0);
+        CHECK(overrides.at(0).spool_link_adopted);
+        // Said again, it has nothing new.
+        CHECK_FALSE(persist_override_external_identity(nullptr, overrides, 0, registry, "[test]"));
+    }
+    SECTION("a registry spool the user picked is not replaced by another the lane reports") {
+        helix::set_spool_link(linked, helix::LinkedSpool::local(7));
+        overrides[0] = linked;
+        Observation other(ObservationSource::Spoolman);
+        other.local_spool_id = 8;
+        other.material = "PETG";
+        CHECK_FALSE(persist_override_external_identity(nullptr, overrides, 0, other, "[test]"));
+        CHECK(overrides.at(0).local_spool_id == 7);
+        CHECK(overrides.at(0).material == "PLA");
+    }
+    SECTION("a user edit keeps an adopted registry spool adopted, and picking another does not") {
+        helix::set_spool_link(linked, helix::LinkedSpool::local(7));
+        linked.spool_link_adopted = true;
+        helix::SlotInfo same;
+        helix::set_spool_link(same, helix::LinkedSpool::local(7));
+        same.material = "PLA";
+        CHECK(helix::ams::user_override_from_slot_info(same, &linked).spool_link_adopted);
+        helix::SlotInfo picked = same;
+        helix::set_spool_link(picked, helix::LinkedSpool::local(8));
+        CHECK_FALSE(helix::ams::user_override_from_slot_info(picked, &linked).spool_link_adopted);
+    }
     SECTION("a record naming another spool, or no record, is left alone") {
         linked.spoolman_id = 7;
         overrides[0] = linked;
@@ -1168,5 +1248,60 @@ TEST_CASE("a Spoolman fetch amends the linked lane's record and keeps its colour
         overrides[0] = linked;
         CHECK(persist_override_external_identity(&store, overrides, 0, spoolman, "[test]"));
         CHECK(mock_printer.client.mock_db_get("lane_data", "lane1")["vendor_name"] == "Sunlu");
+    }
+}
+
+TEST_CASE("a bypass spool of the registry keeps its link through its lane record and back",
+          "[filament_slot_override][bypass][local_spools]") {
+    helix::SlotInfo spool;
+    spool.material = "PLA";
+    spool.brand = "Polymaker";
+    helix::set_spool_link(spool, helix::LinkedSpool::local(7));
+    spool.spoolman_orca_filament_id = "OGFL99";
+
+    const FilamentSlotOverride record = helix::ams::external_lane_record(spool);
+    CHECK(record.local_spool_id == 7);
+    CHECK(record.spoolman_id == 0);
+
+    const helix::SlotInfo back = helix::ams::external_spool_from_record(record);
+    CHECK(back.local_spool_id == 7);
+    CHECK(back.spoolman_id == 0);
+
+    // Two bypass spools that differ only in the registry spool are two spools.
+    FilamentSlotOverride other = record;
+    helix::set_spool_link(other, helix::LinkedSpool::local(8));
+    CHECK_FALSE(helix::ams::same_bypass_spool(record, other));
+    CHECK(helix::ams::same_bypass_spool(record, record));
+}
+
+TEST_CASE("a registry spool's Orca preset id is marked as the registry's own",
+          "[filament_slot_override][orca_id][local_spools]") {
+    FilamentSlotOverride o = polymaker_pla();
+    o.spoolman_orca_filament_id = "OGFL99";
+
+    helix::set_spool_link(o, helix::LinkedSpool::local(7));
+    const auto local = helix::ams::orca_filament_id_for(o);
+    CHECK(local.id == "OGFL99");
+    REQUIRE(local.source != nullptr);
+    CHECK(std::string(local.source) == "local");
+
+    helix::set_spool_link(o, helix::LinkedSpool::spoolman(42));
+    const auto spoolman = helix::ams::orca_filament_id_for(o);
+    CHECK(spoolman.id == "OGFL99");
+    REQUIRE(spoolman.source != nullptr);
+    CHECK(std::string(spoolman.source) == "spoolman");
+}
+
+TEST_CASE("an Orca filament id is usable only as one token naming a preset",
+          "[spoolman][orca_id]") {
+    for (const char* id : {"OFDSrzZ8", "P123abcd", "my_id-2", "a", "gf1"}) {
+        CAPTURE(id);
+        CHECK(helix::is_usable_orca_filament_id(id));
+    }
+    // empty and all digits are no preset; a dot, space or line break marks a display
+    // name; GF is a Bambu catalog code Orca's Bambu agent alone translates
+    for (const char* id : {"", "55", "1.5", "P bad", "P\n123", "GFA00", "GF", "\xC3\xA9"}) {
+        CAPTURE(id);
+        CHECK_FALSE(helix::is_usable_orca_filament_id(id));
     }
 }

@@ -16,9 +16,7 @@
 #include <cstring>
 #include <unistd.h>
 
-// ---------------------------------------------------------------------------
 // Shared helper: MAC to D-Bus path
-// ---------------------------------------------------------------------------
 
 std::string helix::bluetooth::device_dbus_path(sd_bus* bus, const char* mac) {
     std::string path = find_adapter_path(bus);
@@ -33,9 +31,7 @@ std::string helix::bluetooth::device_dbus_path(sd_bus* bus, const char* mac) {
     return path;
 }
 
-// ---------------------------------------------------------------------------
 // Plugin info
-// ---------------------------------------------------------------------------
 
 static helix_bt_plugin_info plugin_info = {
     .api_version = HELIX_BT_API_VERSION,
@@ -48,9 +44,7 @@ extern "C" helix_bt_plugin_info* helix_bt_get_info(void) {
     return &plugin_info;
 }
 
-// ---------------------------------------------------------------------------
 // Init / Deinit
-// ---------------------------------------------------------------------------
 
 extern "C" helix_bt_context* helix_bt_init(void) {
     auto* ctx = new (std::nothrow) helix_bt_context;
@@ -160,9 +154,7 @@ extern "C" void helix_bt_deinit(helix_bt_context* ctx) {
     delete ctx;
 }
 
-// ---------------------------------------------------------------------------
 // Error reporting
-// ---------------------------------------------------------------------------
 
 extern "C" const char* helix_bt_last_error(helix_bt_context* ctx) {
     if (!ctx)

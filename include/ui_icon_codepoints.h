@@ -5,7 +5,6 @@
 
 #include <cstring>
 
-// =============================================================================
 // Material Design Icons - Codepoint Mapping for Font-Based Icon System
 //
 // This file maps icon short names to their UTF-8 encoded MDI codepoints.
@@ -20,7 +19,6 @@
 // Glyphs MDI lacks (brand marks) sit in the U+FE000 block, outside the formula
 // above; they come from assets/fonts/helix-custom-icons.ttf, merged into the
 // same faces by scripts/regen_mdi_fonts.sh (CUSTOM_ICONS).
-// =============================================================================
 
 namespace helix::ui::icon {
 

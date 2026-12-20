@@ -136,3 +136,17 @@ fmt_fixture() {
     run python3 "$GATE" --src "$d/src" --trans "$d/trans"
     [ "$status" -eq 0 ]
 }
+
+# A key marked TR_NOOP() is formatted later through lv_tr() on a variable, out of
+# any sink scan's sight; one carrying fields is a {fmt} format all the same.
+@test "a fmt translation of a TR_NOOP key with an extra field fails" {
+    local d="${BATS_TEST_TMPDIR}/noop"
+    mkdir -p "$d/src" "$d/trans"
+    printf '%s\n' 'const char* k = TR_NOOP("Update to v{} failed");' > "$d/src/a.cpp"
+    printf "translations:\n  'Update to v{} failed': '{} {} fehlgeschlagen'\n" > "$d/trans/de.yml"
+    run python3 "$GATE" --src "$d/src" --trans "$d/trans"
+    [ "$status" -eq 1 ]
+    printf "translations:\n  'Update to v{} failed': 'Update auf v{} fehlgeschlagen'\n" > "$d/trans/de.yml"
+    run python3 "$GATE" --src "$d/src" --trans "$d/trans"
+    [ "$status" -eq 0 ]
+}

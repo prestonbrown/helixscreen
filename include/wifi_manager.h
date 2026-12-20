@@ -138,9 +138,7 @@ class WiFiManager {
      */
     ~WiFiManager();
 
-    // ========================================================================
     // Network Scanning
-    // ========================================================================
 
     /**
      * @brief Perform a single network scan (synchronous)
@@ -179,9 +177,7 @@ class WiFiManager {
      */
     void stop_scan();
 
-    // ========================================================================
     // Connection Management
-    // ========================================================================
 
     /**
      * @brief Connect to WiFi network
@@ -240,9 +236,7 @@ class WiFiManager {
     void forget(const std::string& ssid,
                 helix::SharedCallback<void(bool success, const std::string& error)> on_complete);
 
-    // ========================================================================
     // Status Queries
-    // ========================================================================
     //
     // The synchronous queries below each ask the backend, which on
     // wpa_supplicant is a control-socket round trip that can wait up to 10s.
@@ -323,9 +317,7 @@ class WiFiManager {
     /// Whether the backend can move the radio (WifiBackend::supports_radio_toggle()).
     bool supports_radio_toggle();
 
-    // ========================================================================
     // Regulatory Country
-    // ========================================================================
 
     /// The one toast every WiFi action shows when control is not answering,
     /// in place of that action's own failure toast. LVGL thread.
@@ -362,9 +354,7 @@ class WiFiManager {
     void set_country_async(const std::string& code, helix::LifetimeToken token,
                            helix::SharedCallback<void(bool success)> on_done);
 
-    // ========================================================================
     // IPv4 Configuration
-    // ========================================================================
 
     /// Whether the backend can persist a static IPv4 config
     /// (helix::net::Ipv4Configurable::supports_ipv4_config()).
@@ -393,9 +383,7 @@ class WiFiManager {
         std::shared_ptr<std::atomic<bool>> abandoned, helix::LifetimeToken token,
         helix::SharedCallback<void(helix::net::Ipv4Result::Status)> on_done);
 
-    // ========================================================================
     // Hardware Detection (Legacy Compatibility)
-    // ========================================================================
 
     /**
      * @brief Check if WiFi hardware is available

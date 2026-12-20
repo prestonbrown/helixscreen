@@ -36,6 +36,13 @@ class LoopbackHttpServer {
     LoopbackHttpServer& operator=(const LoopbackHttpServer&) = delete;
 
     ~LoopbackHttpServer() {
+        stop();
+    }
+
+    /// Stop serving and join the loop thread; a second call does nothing. A subclass
+    /// whose handlers read its own members calls this from its destructor, since
+    /// those members are destroyed before this base's destructor runs.
+    void stop() {
         server_.stop();
     }
 
@@ -65,8 +72,9 @@ class LoopbackHttpServer {
         }
         port_ = ntohs(addr.sin_port);
         server_.registerHttpService(&service_);
-        // Port 0 tells libhv not to open a listener of its own; it serves this one.
-        server_.setPort(0);
+        // Port -1 tells libhv not to open a listener of its own; it serves this one.
+        // Port 0 would have it open a second listener on an ephemeral port.
+        server_.port = -1;
         server_.listenfd[0] = fd;
         // One loop thread: every case sends one request at a time, and libhv's
         // HttpMessage caches its Date header in a process-wide buffer that two loop
