@@ -31,7 +31,7 @@ struct RenderModeDecision {
  * case-sensitive, so "3d" is an unrecognized value, not a request for 3D.
  *
  * Note the asymmetry with decide_ssao_enabled(): there, an unrecognized value
- * falls through to the memory tier, because the tier is the safe answer. Here an
+ * falls through to the default, because the default is the safe answer. Here an
  * unrecognized value resolves to Layer2D rather than Auto, so a typo'd override
  * lands on the renderer that works everywhere instead of silently behaving as if
  * nothing was set. Unset is the only path to Auto.

@@ -86,9 +86,11 @@ inline bool is_ghost_solid_surface(FeatureType t) {
 /// Default extrusion width when metadata is unavailable (mm)
 constexpr float kDefaultExtrusionWidthMm = 0.4f;
 
-/// Extrusion pixel width clamp range
-constexpr int kMinExtrusionPixelWidth = 1;
-constexpr int kMaxExtrusionPixelWidth = 8;
+/// Extrusion pixel width clamp range. An antialiased stroke draws at its exact
+/// fractional width; the floor keeps a sparse part, a lone wall or a vase,
+/// from fading out on a very small preview.
+constexpr float kMinExtrusionPixelWidth = 0.25f;
+constexpr float kMaxExtrusionPixelWidth = 8.0f;
 
 } // namespace
 
@@ -799,6 +801,10 @@ void GCodeLayerRenderer::apply_ssao() {
     // pixel it has already rewritten still answers every later neighbour test
     // identically, so no second buffer is needed.
     constexpr float kOutlineDarken = 0.3f; // Outline brightness (0=black, 1=original)
+    // A neighbor under half covered counts as outside. An antialiased stroke's
+    // edge is a fringe of partly covered pixels, and darkening only the
+    // outermost of those leaves an outline too faint to see.
+    constexpr uint32_t kOutsideBelowAlpha = 128;
 
     size_t filled_px = 0; // pixels with any coverage at all
 
@@ -823,10 +829,11 @@ void GCodeLayerRenderer::apply_ssao() {
             if (alpha > 0) {
                 ++filled_px;
                 // Filled pixel: check if it's on the silhouette edge
-                // (has at least one empty neighbor in 4-connected)
-                const bool on_edge = ((px[offset - stride_px] >> 24) == 0) ||
-                                     ((px[offset + stride_px] >> 24) == 0) ||
-                                     ((px[offset - 1] >> 24) == 0) || ((px[offset + 1] >> 24) == 0);
+                // (has at least one outside neighbor in 4-connected)
+                const bool on_edge = ((px[offset - stride_px] >> 24) < kOutsideBelowAlpha) ||
+                                     ((px[offset + stride_px] >> 24) < kOutsideBelowAlpha) ||
+                                     ((px[offset - 1] >> 24) < kOutsideBelowAlpha) ||
+                                     ((px[offset + 1] >> 24) < kOutsideBelowAlpha);
 
                 if (on_edge) {
                     ssao_undo_.push_back(SsaoUndoEntry{offset, pixel});
@@ -920,7 +927,7 @@ int GCodeLayerRenderer::render_layers_to_cache(int from_layer, int to_layer) {
     // flooding the ring.
     crash_handler::breadcrumb::note("gcode", "render_cache", static_cast<long>(to_layer));
 
-    int line_width = get_extrusion_pixel_width();
+    const float line_width = get_extrusion_pixel_width();
 
     const bool crease_on = crease_shading_.load(std::memory_order_relaxed) &&
                            depth_shading_.load(std::memory_order_relaxed) &&
@@ -1019,11 +1026,15 @@ int GCodeLayerRenderer::render_layers_to_cache(int from_layer, int to_layer) {
             if (!seg.is_extrusion)
                 continue;
 
-            glm::ivec2 p1 = world_to_screen_raw(transform, seg.start.x, seg.start.y, seg.start.z);
-            glm::ivec2 p2 = world_to_screen_raw(transform, seg.end.x, seg.end.y, seg.end.z);
-
-            if (p1.x == p2.x && p1.y == p2.y)
+            const glm::vec2 f1 =
+                helix::gcode::project_continuous(transform, seg.start.x, seg.start.y, seg.start.z);
+            const glm::vec2 f2 =
+                helix::gcode::project_continuous(transform, seg.end.x, seg.end.y, seg.end.z);
+            if (f1 == f2)
                 continue;
+            // Whole-pixel positions, as the shading below has always measured them.
+            const glm::ivec2 p1(static_cast<int>(f1.x), static_cast<int>(f1.y));
+            const glm::ivec2 p2(static_cast<int>(f2.x), static_cast<int>(f2.y));
 
             // Per-segment tool color (or fallback to single extrusion color)
             lv_color_t seg_color = color_extrusion_;
@@ -1098,7 +1109,7 @@ int GCodeLayerRenderer::render_layers_to_cache(int from_layer, int to_layer) {
             // coverage into alpha, which would strip the tag from precisely the
             // edge pixels the rim and the hatch are derived from.
             const bool aa = antialias_enabled_.load(std::memory_order_relaxed) && !style.tagged;
-            helix::gcode::thick_line(cache_target(), p1.x, p1.y, p2.x, p2.y, color, line_width,
+            helix::gcode::thick_line(cache_target(), f1.x, f1.y, f2.x, f2.y, color, line_width,
                                      aa ? helix::gcode::Aa::On : helix::gcode::Aa::Off);
             ++segments_rendered;
         }
@@ -1841,7 +1852,7 @@ GCodeLayerRenderer::GhostSnapshot GCodeLayerRenderer::capture_ghost_snapshot() c
     snap.show_extrusions = show_extrusions_.load(std::memory_order_relaxed);
     snap.show_supports = show_supports_.load(std::memory_order_relaxed);
 
-    snap.line_width = get_extrusion_pixel_width();
+    snap.line_width = helix::gcode::whole_pixel_width(get_extrusion_pixel_width());
     snap.layer_count = get_layer_count();
     if (streaming_controller_) {
         snap.samples_per_z_row =
@@ -2322,7 +2333,7 @@ helix::gcode::RasterTarget GCodeLayerRenderer::ghost_target() const {
     return {ghost_raw_buffer_.get(), ghost_raw_stride_, ghost_raw_width_, ghost_raw_height_};
 }
 
-int GCodeLayerRenderer::get_extrusion_pixel_width() const {
+float GCodeLayerRenderer::get_extrusion_pixel_width() const {
     float width_mm = kDefaultExtrusionWidthMm;
 
     if (gcode_) {
@@ -2335,8 +2346,8 @@ int GCodeLayerRenderer::get_extrusion_pixel_width() const {
     }
     // Streaming mode: no metadata available, use default 0.4mm
 
-    int pixel_width = static_cast<int>(std::round(width_mm * scale_));
-    const int clamped = std::clamp(pixel_width, kMinExtrusionPixelWidth, kMaxExtrusionPixelWidth);
+    const float pixel_width = width_mm * scale_;
+    const float clamped = std::clamp(pixel_width, kMinExtrusionPixelWidth, kMaxExtrusionPixelWidth);
     spdlog::trace("[GCodeLayerRenderer] extrusion width: {}mm * scale {} = {}px (clamped {})",
                   width_mm, scale_, pixel_width, clamped);
     return clamped;

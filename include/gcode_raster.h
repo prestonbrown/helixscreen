@@ -11,6 +11,7 @@
 /// serves both — the caller supplies a RasterTarget describing whichever buffer
 /// it owns.
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -27,7 +28,8 @@ struct RasterTarget {
     int h = 0;
 };
 
-/// Whether a line is drawn with Bresenham (Off) or Xiaolin Wu antialiasing (On).
+/// Whether a line is drawn aliased (Off) or antialiased (On). Each rasterizer
+/// says how it antialiases.
 enum class Aa { Off, On };
 
 /// Byte order of the three colour channels in a RasterTarget.
@@ -124,8 +126,31 @@ inline void blend(const RasterTarget& t, int x, int y, uint32_t argb) {
     pixel[3] = static_cast<uint8_t>((argb >> 24) & 0xFF); // A
 }
 
-/// Coverage-weighted src-over composite of `rgb` (alpha bits ignored) onto one
-/// pixel. Zero coverage is a no-op.
+/// ceil(2^24 / a) for a in 1..255 (entry 0 unused), so (x * table[a]) >> 24 is
+/// exactly x / a for the 0..255*a numerators blend_coverage() divides, and the
+/// product stays inside 32 bits.
+inline constexpr struct CoverageReciprocalTable {
+    uint32_t v[256];
+    constexpr CoverageReciprocalTable() : v{} {
+        for (uint32_t a = 1; a < 256; ++a) {
+            v[a] = ((1u << 24) + a - 1) / a;
+        }
+    }
+    constexpr uint32_t operator[](unsigned a) const {
+        return v[a];
+    }
+} kCoverageReciprocal{};
+
+/// Composite `rgb` (alpha bits ignored) onto one pixel at `coverage`. Zero
+/// coverage is a no-op.
+///
+/// Alpha accumulates additively, saturating at opaque, rather than src-over.
+/// Coverage here is the fraction of the pixel's area a stroke covers, and two
+/// strokes of one object lying side by side cover disjoint parts of it: two
+/// half-pixel infill lines through one pixel fill it, where src-over would stop
+/// at 75% and leave a dense fill reading as a translucent, striped one. The
+/// color mixes in proportion to what each write adds, so onto an opaque pixel
+/// this is the ordinary coverage lerp.
 inline void blend_coverage(const RasterTarget& t, int x, int y, uint32_t rgb, uint8_t coverage) {
     if (t.data == nullptr || x < 0 || x >= t.w || y < 0 || y >= t.h) {
         return;
@@ -147,13 +172,20 @@ inline void blend_coverage(const RasterTarget& t, int x, int y, uint32_t rgb, ui
         pixel[2] = src_r;
         pixel[3] = untagged_alpha(coverage);
     } else {
-        // Alpha blend: src over dst
-        const uint8_t dst_a = pixel[3];
-        const uint16_t inv = static_cast<uint16_t>(255 - coverage);
-        pixel[0] = static_cast<uint8_t>((src_b * coverage + pixel[0] * inv) / 255);
-        pixel[1] = static_cast<uint8_t>((src_g * coverage + pixel[1] * inv) / 255);
-        pixel[2] = static_cast<uint8_t>((src_r * coverage + pixel[2] * inv) / 255);
-        pixel[3] = untagged_alpha(static_cast<uint8_t>(coverage + (dst_a * inv) / 255));
+        // The new write's share of the result is coverage / new_a: all of an
+        // opaque pixel's weight is coverage / 255, and a partly covered one
+        // mixes by how much each write contributed.
+        const unsigned dst_a = pixel[3];
+        const unsigned new_a = std::min(255u, dst_a + coverage);
+        const unsigned keep = new_a - coverage;
+        // x / new_a as a multiply and shift: this is the rasterizers' innermost
+        // operation, and a hardware divide is tens of cycles on the MIPS and
+        // ARM boards. Exact for every numerator a channel can produce.
+        const uint32_t recip = kCoverageReciprocal[new_a];
+        pixel[0] = static_cast<uint8_t>(((src_b * coverage + pixel[0] * keep) * recip) >> 24);
+        pixel[1] = static_cast<uint8_t>(((src_g * coverage + pixel[1] * keep) * recip) >> 24);
+        pixel[2] = static_cast<uint8_t>(((src_r * coverage + pixel[2] * keep) * recip) >> 24);
+        pixel[3] = untagged_alpha(static_cast<uint8_t>(new_a));
     }
 }
 
@@ -167,6 +199,30 @@ void line(const RasterTarget& t, int x0, int y0, int x1, int y1, uint32_t argb, 
 /// same thickness either way.
 void thick_line(const RasterTarget& t, int x0, int y0, int x1, int y1, uint32_t argb, int width,
                 Aa aa);
+
+/// The whole-pixel width an aliased stroke of `width` pixels draws at: the
+/// nearest integer, never below 1.
+int whole_pixel_width(float width);
+
+/**
+ * @brief Draw a line `width` pixels thick between continuous points.
+ *
+ * Coordinates are continuous: pixel (x, y) covers [x, x+1) x [y, y+1), so a
+ * point projected to 10.7 lies in pixel 10.
+ *
+ * With Aa::On every pixel is covered by the fraction of its area the stroke
+ * overlaps, so a fractional width draws as itself: lines 1.3 px wide spaced
+ * 1.3 px apart, or 0.5 px wide spaced 0.5 px apart, add up through
+ * blend_coverage() into the solid fill they are, where whole-pixel strokes
+ * would leave a gap or a double row every few lines and read as moire. A whole
+ * width centerd on a pixel boundary still covers exactly `width` full pixels.
+ *
+ * Aa::Off truncates the endpoints the way project() does and draws the integer
+ * thick_line() at whole_pixel_width(width). A selection or exclusion tag needs
+ * that: it rides in the alpha byte, which coverage would overwrite.
+ */
+void thick_line(const RasterTarget& t, float x0, float y0, float x1, float y1, uint32_t argb,
+                float width, Aa aa);
 
 /**
  * @brief Paint the white selection silhouette, in place, from the alpha tag.

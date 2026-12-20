@@ -1074,8 +1074,9 @@ class GCodeLayerRenderer {
     /// its run, so it is safe to call from there.
     helix::gcode::RasterTarget ghost_target() const;
 
-    /// Compute line width in pixels from extrusion width metadata and current scale
-    int get_extrusion_pixel_width() const;
+    /// Line width in pixels from extrusion width metadata and the current scale,
+    /// fractional below one pixel
+    float get_extrusion_pixel_width() const;
 };
 
 } // namespace gcode

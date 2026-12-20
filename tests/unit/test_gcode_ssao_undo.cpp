@@ -384,3 +384,49 @@ TEST_CASE_METHOD(LVGLTestFixture, "a canvas resize does not replay the log into 
 
     CHECK(differing_pixels(reference, after_resize) == 0);
 }
+
+TEST_CASE_METHOD(LVGLTestFixture, "an antialiased edge still gets a visible outline",
+                 "[layer_renderer][ssao]") {
+    // An antialiased stroke ends in a fringe of partly covered pixels. Darken
+    // only the pixels beside an EMPTY one and the outline lands on that faint
+    // fringe alone, too transparent to see. It belongs on the first pixel that
+    // is at least half covered.
+    auto gcode = make_layered_gcode(1);
+    lv_obj_t* canvas = lv_canvas_create(test_screen());
+    REQUIRE(canvas != nullptr);
+    static uint8_t buf[kBufBytes];
+    lv_canvas_set_buffer(canvas, buf, kCanvas, kCanvas, LV_COLOR_FORMAT_ARGB8888);
+
+    GCodeLayerRenderer plain;
+    configure(plain, gcode, /*ssao=*/false);
+    plain.set_antialias_enabled(true);
+    plain.set_current_layer(0);
+    drive(plain, canvas, buf);
+    const auto without = snapshot(buf);
+
+    GCodeLayerRenderer shaded;
+    configure(shaded, gcode, /*ssao=*/true);
+    shaded.set_current_layer(0);
+    drive(shaded, canvas, buf);
+    const auto with = snapshot(buf);
+
+    // Pixels at least half covered that the outline darkened (red is 0xC0
+    // before the pass, 0.3x that after).
+    size_t covered = 0;
+    size_t outlined = 0;
+    for (size_t i = 0; i < with.size(); i += 4) {
+        if (with[i + 3] < 128) {
+            continue;
+        }
+        ++covered;
+        if (with[i + 2] + 40 < without[i + 2]) {
+            ++outlined;
+        }
+    }
+    INFO("covered=" << covered << " outlined=" << outlined);
+    REQUIRE(covered > 0);
+    // The ring's walls are under two pixels wide, so every pixel they half cover
+    // borders a fringe pixel across the wall and should be outlined. Darkening
+    // only beside empty pixels outlines about two thirds of them.
+    REQUIRE(outlined * 10 >= covered * 9);
+}

@@ -3,6 +3,7 @@
 #include "gcode_raster.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <utility>
 
@@ -111,7 +112,94 @@ void line_wu(const RasterTarget& t, int x0, int y0, int x1, int y1, uint32_t arg
     }
 }
 
+/// Plot a pixel at `cov` of full coverage, on the swapped axes when `steep`.
+/// Coverage past 1 saturates.
+inline void plot_fractional(const RasterTarget& t, bool steep, int major, int minor, uint32_t rgb,
+                            float cov) {
+    const auto coverage = static_cast<uint8_t>(std::min(cov, 1.0f) * 255.0f + 0.5f);
+    if (steep) {
+        blend_coverage(t, minor, major, rgb, coverage);
+    } else {
+        blend_coverage(t, major, minor, rgb, coverage);
+    }
+}
+
+/// floor() for the per-column loop: truncate and correct, as line_wu does,
+/// because std::floor is a libm call on some targets.
+inline int floor_to_int(float v) {
+    int i = static_cast<int>(v);
+    if (v < static_cast<float>(i)) {
+        --i;
+    }
+    return i;
+}
+
+/// A stroke of `width` pixels between continuous points, each pixel covered by
+/// the fraction of its area the stroke overlaps.
+///
+/// Walks the major axis one pixel column at a time. In each column the stroke
+/// is a minor-axis span width * sqrt(1 + gradient^2) thick, which is a
+/// perpendicular width of `width` at any angle, and each pixel the span
+/// overlaps gets that overlap times the length of the column the segment
+/// covers. The end columns are partial, so consecutive segments of one path
+/// share their joint pixel instead of each painting it in full.
+void line_coverage(const RasterTarget& t, float x0, float y0, float x1, float y1, uint32_t argb,
+                   float width) {
+    const bool steep = std::abs(y1 - y0) > std::abs(x1 - x0);
+    if (steep) {
+        std::swap(x0, y0);
+        std::swap(x1, y1);
+    }
+    if (x0 > x1) {
+        std::swap(x0, x1);
+        std::swap(y0, y1);
+    }
+
+    const float dx = x1 - x0;
+    if (dx < kMinLineLength) {
+        return; // no length, no area
+    }
+    const float gradient = (y1 - y0) / dx;
+    const float half = 0.5f * width * std::sqrt(1.0f + gradient * gradient);
+    const uint32_t rgb = argb & 0x00FFFFFF;
+
+    const int first = floor_to_int(x0);
+    const int last = floor_to_int(x1);
+    for (int col = first; col <= last; ++col) {
+        const float from = std::max(x0, static_cast<float>(col));
+        const float to = std::min(x1, static_cast<float>(col + 1));
+        const float run = to - from;
+        if (run <= 0.0f) {
+            continue;
+        }
+        const float center = y0 + gradient * (0.5f * (from + to) - x0);
+        const float lo = center - half;
+        const float hi = center + half;
+        for (int row = floor_to_int(lo); static_cast<float>(row) < hi; ++row) {
+            const float overlap =
+                std::min(hi, static_cast<float>(row + 1)) - std::max(lo, static_cast<float>(row));
+            plot_fractional(t, steep, col, row, rgb, overlap * run);
+        }
+    }
+}
+
 } // namespace
+
+int whole_pixel_width(float width) {
+    return std::max(1, static_cast<int>(std::lround(width)));
+}
+
+void thick_line(const RasterTarget& t, float x0, float y0, float x1, float y1, uint32_t argb,
+                float width, Aa aa) {
+    if (aa == Aa::On) {
+        line_coverage(t, x0, y0, x1, y1, argb, width);
+        return;
+    }
+    // Truncated exactly as project() truncates, so a whole-pixel stroke lands
+    // on the pixels every integer-coordinate consumer (picking, bounds) expects.
+    thick_line(t, static_cast<int>(x0), static_cast<int>(y0), static_cast<int>(x1),
+               static_cast<int>(y1), argb, whole_pixel_width(width), aa);
+}
 
 int thick_line_offsets(int width, float* out) {
     // Clamped rather than trusted: the caller's array is kMaxThickLineOffsets
