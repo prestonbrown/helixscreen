@@ -85,6 +85,9 @@ class Recorder {
 
 /// Turns recording on or off through this printer's recorder. Every timelapse
 /// switch goes through here. Main thread only.
+/// @p on_done and @p on_error may run on any thread: the plugin answers on the
+/// WebSocket thread, the firmware recorder at once. Touch LVGL only through
+/// helix::ui::queue_update().
 void set_recording(IMoonrakerAPI& api, PrinterState& state, bool on,
                    IMoonrakerAPI::SuccessCallback on_done, IMoonrakerAPI::ErrorCallback on_error);
 

@@ -134,9 +134,13 @@ class FirmwareRecorder final : public Recorder {
             on_done();
         }
     }
-    void note_start_choice(const WriteContext& ctx, const Inputs&, bool on) const override {
-        // The option's own pre-start line sets the firmware for this print.
-        remember(ctx, on);
+    void note_start_choice(const WriteContext& ctx, const Inputs& in, bool on) const override {
+        // The option's own pre-start line sets the firmware for this print. A
+        // toggle left at its default is no choice, so the firmware's own
+        // setting, made elsewhere, keeps standing.
+        if (on != records_next_print(in)) {
+            remember(ctx, on);
+        }
     }
     std::string restore_line(const PrinterState& state, const Inputs& in) const override {
         if (!in.choice || !in.firmware_setting || *in.choice == *in.firmware_setting) {

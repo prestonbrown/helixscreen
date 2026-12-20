@@ -788,8 +788,7 @@ void PrinterState::set_timelapse_available(bool available) {
     // Resynthesize the option set (timelapse is appended dynamically when
     // available) and recompute aggregate visibility — both must run on the
     // main thread.
-    async_lifetime_.defer("PrinterState::set_timelapse_available", [this, available]() {
-        timelapse_state().set_plugin_available(available);
+    async_lifetime_.defer("PrinterState::set_timelapse_available", [this]() {
         apply_dynamic_options();
         update_gcode_modification_visibility();
     });
@@ -1152,6 +1151,8 @@ void PrinterState::apply_dynamic_options() {
     // What records timelapses, from the database's option and what the
     // firmware last reported for it; the timelapse toggle starts at its answer.
     auto& timelapse = timelapse_state();
+    timelapse.set_plugin_available(
+        lv_subject_get_int(capabilities_state().subject(Capability::HasTimelapse)) == 1);
     const std::string& firmware_option = profile_state().db_timelapse_option_id();
     timelapse.set_firmware_option(firmware_option);
     timelapse.set_firmware_setting(firmware_option.empty()

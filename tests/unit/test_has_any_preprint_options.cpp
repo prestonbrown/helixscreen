@@ -442,6 +442,24 @@ TEST_CASE("helix_plugin_installed keeps unknown (-1) apart from not installed (0
 
 namespace {
 
+/// Forgets the saved timelapse choice when the test ends, pass or fail.
+struct ChoiceReset {
+    ChoiceReset() {
+        SettingsManager::instance().clear_timelapse_choice();
+    }
+    ~ChoiceReset() {
+        SettingsManager::instance().clear_timelapse_choice();
+        UpdateQueue::instance().drain_until_empty();
+    }
+};
+
+/// Lets queued updates and one keeper delay run out.
+void settle() {
+    UpdateQueue::instance().drain_until_empty();
+    UITest::advance_ms(1500);
+    UpdateQueue::instance().drain_until_empty();
+}
+
 /// A printer whose firmware records timelapses, with no choice made yet.
 PrinterState& firmware_recorder_state() {
     PrinterState& state = fresh_state();
@@ -463,6 +481,7 @@ void set_job(PrinterState& state, PrintJobState job) {
 TEST_CASE("a firmware recorder shows the firmware's setting until the user chooses",
           "[printer_state][preprint][timelapse][capability]") {
     lv_init_safe();
+    ChoiceReset reset_choice;
     PrinterState& state = firmware_recorder_state();
     lv_subject_t* enabled = state.timelapse_state().enabled_subject();
     CHECK(lv_subject_get_int(state.timelapse_state().recorder_subject()) ==
@@ -512,6 +531,7 @@ TEST_CASE("a plugin recorder shows the plugin's setting and its capture settings
 TEST_CASE("a timelapse switch writes to whatever records timelapses",
           "[printer_state][preprint][timelapse][capability]") {
     lv_init_safe();
+    ChoiceReset reset_choice;
     MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
     int failures = 0;
     const auto count_failure = [&failures](const MoonrakerError&) { ++failures; };
@@ -575,40 +595,77 @@ TEST_CASE("a timelapse switch writes to whatever records timelapses",
         CHECK(failures == 1);
         CHECK(api.gcodes.empty());
     }
-    SettingsManager::instance().clear_timelapse_choice();
+}
+
+TEST_CASE("a print start keeps a firmware recorder's choice only when the toggle moved",
+          "[printer_state][preprint][timelapse][capability]") {
+    lv_init_safe();
+    ChoiceReset reset_choice;
+    PrinterState& state = firmware_recorder_state();
+    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
+    AcceptingAPI api(client, state);
+    PrinterStateTestAccess::merge_firmware_option_defaults(state, {{"u1_timelapse", false}});
+    UpdateQueue::instance().drain_until_empty();
+
+    // Left at the firmware's own setting: nothing to keep.
+    timelapse::note_start_choice(api, state, false);
+    CHECK_FALSE(SettingsManager::instance().get_timelapse_choice().has_value());
+
+    timelapse::note_start_choice(api, state, true);
+    CHECK(SettingsManager::instance().get_timelapse_choice() == std::optional<bool>(true));
+    // The start's own pre-start line carries it; nothing else is sent.
+    CHECK(api.gcodes.empty());
 }
 
 TEST_CASE("the keeper hands a forgetful firmware the user's choice once a print ends",
           "[printer_state][preprint][timelapse][capability]") {
     lv_init_safe();
+    ChoiceReset reset_choice;
     PrinterState& state = firmware_recorder_state();
     MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
     AcceptingAPI api(client, state);
-    TimelapseChoiceKeeper keeper(&api);
-    set_job(state, PrintJobState::COMPLETE);
-
-    // Nothing chosen: the firmware's setting stands.
-    PrinterStateTestAccess::merge_firmware_option_defaults(state, {{"u1_timelapse", false}});
-    UpdateQueue::instance().drain_until_empty();
-    CHECK(keeper.restore().empty());
-
-    // The choice reaches the state through SettingsManager.
-    SettingsManager::instance().set_timelapse_choice(true);
-    UpdateQueue::instance().drain_until_empty();
-    CHECK(lv_subject_get_int(state.timelapse_state().enabled_subject()) == 1);
-    CHECK(keeper.restore() == "SET_PRINT_PREFERENCES TIME_LAPSE_CAMERA=1");
-    REQUIRE(api.gcodes.size() == 1);
-
-    // Never during a print: the firmware refuses it.
     set_job(state, PrintJobState::PRINTING);
-    CHECK(keeper.restore().empty());
-    set_job(state, PrintJobState::STANDBY);
-
-    // A firmware that already holds the choice is left alone.
     PrinterStateTestAccess::merge_firmware_option_defaults(state, {{"u1_timelapse", true}});
-    UpdateQueue::instance().drain_until_empty();
-    CHECK(keeper.restore().empty());
+    TimelapseChoiceKeeper keeper(&api);
+    settle();
 
-    SettingsManager::instance().clear_timelapse_choice();
+    SECTION("nothing chosen: the firmware's setting stands") {
+        set_job(state, PrintJobState::COMPLETE);
+        PrinterStateTestAccess::merge_firmware_option_defaults(state, {{"u1_timelapse", false}});
+        settle();
+        CHECK(api.gcodes.empty());
+    }
+
+    SECTION("the reset arrives during the job: sent once the job ends") {
+        SettingsManager::instance().set_timelapse_choice(true);
+        PrinterStateTestAccess::merge_firmware_option_defaults(state, {{"u1_timelapse", false}});
+        settle();
+        CHECK(api.gcodes.empty());
+
+        set_job(state, PrintJobState::COMPLETE);
+        settle();
+        REQUIRE(api.gcodes.size() == 1);
+        CHECK(api.gcodes[0] == "SET_PRINT_PREFERENCES TIME_LAPSE_CAMERA=1");
+    }
+
+    SECTION("the reset arrives after the job ends: sent when it arrives") {
+        SettingsManager::instance().set_timelapse_choice(true);
+        set_job(state, PrintJobState::COMPLETE);
+        settle();
+        CHECK(api.gcodes.empty());
+
+        PrinterStateTestAccess::merge_firmware_option_defaults(state, {{"u1_timelapse", false}});
+        settle();
+        REQUIRE(api.gcodes.size() == 1);
+        CHECK(api.gcodes[0] == "SET_PRINT_PREFERENCES TIME_LAPSE_CAMERA=1");
+    }
+
+    SECTION("a firmware that already holds the choice is left alone") {
+        SettingsManager::instance().set_timelapse_choice(true);
+        set_job(state, PrintJobState::STANDBY);
+        settle();
+        CHECK(api.gcodes.empty());
+    }
+    set_job(state, PrintJobState::STANDBY);
     UpdateQueue::instance().drain_until_empty();
 }

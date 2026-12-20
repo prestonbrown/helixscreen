@@ -18,6 +18,8 @@ namespace helix {
  * - `timelapse_enabled`: 1 when the next print records
  * - `timelapse_capture_settings`: 1 when the recorder has mode, framerate and auto-render
  * - `timelapse_mid_print`: 1 when a change during a print applies to it
+ * - `timelapse_firmware_setting`: what a recording firmware last reported
+ *   (-1 not reported, 0 off, 1 on)
  *
  * Main thread only; PrinterState hands it background updates.
  */
@@ -69,6 +71,9 @@ class PrinterTimelapseState {
     lv_subject_t* mid_print_subject() {
         return &timelapse_mid_print_;
     }
+    lv_subject_t* firmware_setting_subject() {
+        return &timelapse_firmware_setting_;
+    }
 
   private:
     SubjectManager subjects_;
@@ -76,6 +81,7 @@ class PrinterTimelapseState {
     helix::Subject timelapse_enabled_{};
     helix::Subject timelapse_capture_settings_{};
     helix::Subject timelapse_mid_print_{};
+    helix::Subject timelapse_firmware_setting_{};
     bool subjects_initialized_ = false;
 
     timelapse::Inputs inputs_;

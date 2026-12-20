@@ -17,10 +17,8 @@
 namespace helix {
 
 namespace {
-/// Long enough for the status frame that follows a print's end to arrive.
-constexpr uint32_t kRestoreDelayMs = 5000;
-/// How often a printer that has not reported its setting is asked again.
-constexpr int kRestoreAttempts = 6;
+/// Long enough for the frames of one change (a job's end, a reconnect) to arrive together.
+constexpr uint32_t kRestoreDelayMs = 1000;
 } // namespace
 
 using ui::observe;
@@ -35,26 +33,20 @@ TimelapseChoiceKeeper::TimelapseChoiceKeeper(IMoonrakerAPI* api) : api_(api) {
                 SettingsManager::instance().get_timelapse_choice());
         },
         settings.get_subjects_lifetime());
-    // RAW_PRINT_STATE_OK: the firmware clears its setting when the printer's job ends.
+    // RAW_PRINT_STATE_OK: the firmware takes the setting only once its job has ended.
     print_state_observer_ = ui::observe_print_state(
         state.print_state().get_print_state_enum_subject(), this,
-        [](TimelapseChoiceKeeper* self, PrintJobState job) {
-            const bool has_job = printer_has_job(job);
-            if (self->had_job_ && !has_job) {
-                self->restore_attempts_ = 0;
-                self->restore_soon();
-            }
-            self->had_job_ = has_job;
-        },
+        [](TimelapseChoiceKeeper* self, PrintJobState) { self->restore_soon(); },
         state.get_subjects_lifetime());
     recorder_observer_ = observe<int>(
         state.timelapse_state().recorder_subject(), this,
-        [](TimelapseChoiceKeeper* self, int kind) {
-            if (kind != static_cast<int>(timelapse::RecorderKind::None)) {
-                self->restore_attempts_ = 0;
-                self->restore_soon();
-            }
-        },
+        [](TimelapseChoiceKeeper* self, int) { self->restore_soon(); },
+        state.get_subjects_lifetime());
+    // A firmware that clears the setting at a job's end, or comes back from a
+    // restart without it, reports it here.
+    firmware_setting_observer_ = observe<int>(
+        state.timelapse_state().firmware_setting_subject(), this,
+        [](TimelapseChoiceKeeper* self, int) { self->restore_soon(); },
         state.get_subjects_lifetime());
 }
 
@@ -67,12 +59,6 @@ void TimelapseChoiceKeeper::restore_soon() {
         [](lv_timer_t* t) {
             auto* self = static_cast<TimelapseChoiceKeeper*>(lv_timer_get_user_data(t));
             self->restore_timer_.reset();
-            const auto& in = get_printer_state().timelapse_state().inputs();
-            if (in.choice && !in.firmware_setting && !in.firmware_option_id.empty() &&
-                ++self->restore_attempts_ < kRestoreAttempts) {
-                self->restore_soon();
-                return;
-            }
             self->restore();
         },
         kRestoreDelayMs, this));

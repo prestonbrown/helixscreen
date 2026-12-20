@@ -16,9 +16,10 @@ class IMoonrakerAPI;
  *
  * A firmware that records timelapses itself and clears its setting when each
  * print ends would record nothing for a print another client starts. This
- * hands it the user's choice back once a print ends and once the printer
- * connects (timelapse::Recorder::restore_line()), and feeds the choice from
- * SettingsManager into PrinterState. Lives for the app; main thread only.
+ * hands it the user's choice back (timelapse::Recorder::restore_line())
+ * whenever the firmware reports a setting, a job ends or the recorder changes,
+ * and no job holds the machine. It also feeds the choice from SettingsManager
+ * into PrinterState. Lives for the app; main thread only.
  */
 class TimelapseChoiceKeeper {
   public:
@@ -33,17 +34,15 @@ class TimelapseChoiceKeeper {
     std::string restore();
 
   private:
-    /// Restores once the firmware has had time to report; a printer that has
-    /// not reported yet is asked again a few times.
+    /// Restores once the status frames of one change have settled.
     void restore_soon();
 
     IMoonrakerAPI* api_;
     ObserverGuard choice_observer_;
     ObserverGuard print_state_observer_;
     ObserverGuard recorder_observer_;
+    ObserverGuard firmware_setting_observer_;
     ui::LvglTimerGuard restore_timer_;
-    int restore_attempts_ = 0;
-    bool had_job_ = false;
 };
 
 } // namespace helix

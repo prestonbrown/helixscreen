@@ -35,6 +35,7 @@ void PrinterTimelapseState::init_subjects(bool register_xml) {
     INIT_SUBJECT_INT(timelapse_enabled, 0, subjects_, register_xml);
     INIT_SUBJECT_INT(timelapse_capture_settings, 0, subjects_, register_xml);
     INIT_SUBJECT_INT(timelapse_mid_print, 0, subjects_, register_xml);
+    INIT_SUBJECT_INT(timelapse_firmware_setting, -1, subjects_, register_xml);
     subjects_initialized_ = true;
 }
 
@@ -91,6 +92,8 @@ void PrinterTimelapseState::publish() {
     set_if_changed(&timelapse_enabled_, r.records_next_print(inputs_) ? 1 : 0);
     set_if_changed(&timelapse_capture_settings_, r.has_capture_settings() ? 1 : 0);
     set_if_changed(&timelapse_mid_print_, r.changes_mid_print() ? 1 : 0);
+    set_if_changed(&timelapse_firmware_setting_,
+                   inputs_.firmware_setting ? (*inputs_.firmware_setting ? 1 : 0) : -1);
 }
 
 } // namespace helix
