@@ -40,18 +40,22 @@ git log --no-merges --oneline 3a389b8cc2..main --not origin/release/1.1
 
 **Filament systems**
 
-- **A new spool editor, one step per page** - tap a slot and choose Edit Spool. A slot with
-  a spool opens on a summary: the spool drawn in its color and filled to what is left, and
-  its weight as "850 g of 1 kg · 85%" with - and + buttons, a drag bar and a keypad. An empty
-  slot shows what it last held, with Same Filament, New Spool to put in a full spool of it in
-  one tap. New Spool lists your spools; Use puts one in the slot, and a spool that sits in
-  another slot moves over, unless that slot is feeding the print. Tapping the spool opens the
-  Filament page: a brand and its product, or under Generic one list of exact materials such as
-  ASA-CF, with the full filament catalog one tap away, colors, and an NFC button that puts back
-  what the spool's tag says. Lane Settings sets the tool a slot feeds and its runout backup,
-  and takes effect as you pick. A linked spool's price, location, lot and notes have a page of
-  their own. Colors can be multi-color on systems that store them. A weight HelixScreen does
-  not know reads as a full spool of the slot's size, 1 kg when the size is unknown too.
+- **Edit Filament is one full-width screen that saves at once** - tap a slot and choose Edit.
+  The slots run along the top, with the slot's filament, color and remaining weight below. Each
+  opens a panel of its own, and confirming it saves right away: there is no Save button. The
+  Filament panel lists brands on the left and their products on the right, with the full catalog
+  one tap away. Remaining opens a keypad with buttons for 250, 500, 750 and 1000 g. An empty slot
+  shows what it last held, with Same Filament, New Spool to put in a full spool of it in one tap.
+  My Spools lists your spools, and one that sits in another slot moves over. Lane Settings sets
+  the tool a slot feeds and its runout backup. Colors can be multi-color on systems that store
+  them.
+- **Filament always has a material you chose** - a slot nobody described shows "Not set", not an
+  assumed PLA. Change its color or weight first, and HelixScreen asks for the material and saves
+  both together.
+- **A spool is never lost when a move is refused** - if the printer refuses to take a spool into
+  another slot, the slot it came from keeps it, and a message says what happened.
+- **Recent colors keep their place** - picking a recent color again no longer moves it to the
+  front.
 - **Clear a slot and archive its spool** - Clear Lane asks first, and where the slot holds a
   Spoolman spool it offers to archive that spool in Spoolman, ticked for you when the spool
   ran out or has under 20 g left. The spool is archived only once the slot is cleared.
