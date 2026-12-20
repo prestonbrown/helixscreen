@@ -8,7 +8,6 @@
 #include "external_spool_slot.h"
 #include "filament_mapper.h"
 #include "lvgl.h"
-#include "spool_assign.h"
 #include "spoolman_slot_saver.h"
 
 #include <algorithm>
@@ -189,18 +188,7 @@ bool identity_locked(const SpoolChange& change, bool spoolman_available) {
 }
 
 int lane_holding_spool(const LinkedSpool& link, int except) {
-    const AmsBackend* backend = AmsState::instance().get_backend();
-    if (backend == nullptr || !link.any()) {
-        return -1;
-    }
-    const AmsSystemInfo info = backend->get_system_info();
-    std::vector<int> keys(static_cast<std::size_t>(std::max(info.total_slots, 0)), 0);
-    for (int i = 0; i < info.total_slots; ++i) {
-        if (const SlotInfo* lane = info.get_slot_global(i)) {
-            keys[static_cast<std::size_t>(i)] = spool_assign::spool_key(spool_link_of(*lane));
-        }
-    }
-    return spool_assign::lane_holding(keys, spool_assign::spool_key(link), except);
+    return AmsState::instance().lane_holding_spool(link, except);
 }
 
 std::string missing_filament_message(const helix::MissingFilamentFields& missing) {

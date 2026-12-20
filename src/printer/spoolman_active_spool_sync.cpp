@@ -15,7 +15,6 @@
 #include "printer_state.h"
 #include "printer_temperature_state.h"
 #include "replace_method_callback.h"
-#include "spool_change.h"
 #include "spool_tag_controller.h"
 #include "spoolman_manager.h"
 #include "spoolman_types.h"
@@ -65,8 +64,7 @@ void try_assign_active_spool_to_tool(const SpoolInfo& spool) {
     // Moonraker keeps one active spool, so it can still name the spool of a lane whose
     // tool is docked. A spool is in one lane at a time.
     const LinkedSpool link = LinkedSpool::spoolman(spool.id);
-    if (const int holder = helix::ui::spool_change::lane_holding_spool(link, lane->slot);
-        holder >= 0) {
+    if (const int holder = AmsState::instance().lane_holding_spool(link, lane->slot); holder >= 0) {
         spdlog::debug("[Application] Active spool {} not linked to lane {}: lane {} holds it",
                       spool.id, lane->slot, holder);
         return;

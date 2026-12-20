@@ -406,6 +406,13 @@ class AmsState {
     [[nodiscard]] AmsBackend* get_backend() const;
 
     /**
+     * @brief The lane of the primary backend, other than @p except, linked to the spool
+     * @p link names (Spoolman or registry); -1 when none is, or @p link names none.
+     * Main thread only.
+     */
+    [[nodiscard]] int lane_holding_spool(const LinkedSpool& link, int except) const;
+
+    /**
      * @brief A number that changes whenever the set of backends does
      *
      * Bumped by every add_backend() and clear_backends() (so set_backend()

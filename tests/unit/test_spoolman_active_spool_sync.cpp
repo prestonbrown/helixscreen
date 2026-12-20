@@ -44,6 +44,7 @@ using helix::AmsBackendMock;
 using helix::AmsBackendToolChanger;
 using helix::AmsState;
 using helix::Config;
+using helix::LinkedSpool;
 using helix::SlotInfo;
 using helix::test::FakeMoonrakerClient;
 using nlohmann::json;
@@ -193,6 +194,32 @@ TEST_CASE_METHOD(SyncFixture, "a printer with no AMS hands the active spool to t
     pump();
 
     CHECK(external_spool_id() == 5);
+}
+
+TEST_CASE_METHOD(SyncFixture,
+                 "the lane holding a spool is found by tracker and id, never the lane asking",
+                 "[spoolman_sync][local_spools]") {
+    auto mock = std::make_unique<AmsBackendMock>(4);
+    mock->set_operation_delay(0);
+    AmsBackendMock* backend = mock.get();
+    AmsState::instance().set_backend(std::move(mock));
+    const auto link = [&](int slot, const LinkedSpool& spool) {
+        SlotInfo info = backend->get_slot_info(slot);
+        helix::set_spool_link(info, spool);
+        REQUIRE(backend->apply_user_edit(slot, info).success());
+    };
+    link(0, LinkedSpool::spoolman(7));
+    link(1, LinkedSpool::local(7));
+    link(2, LinkedSpool{});
+    link(3, LinkedSpool::local(9));
+    const AmsState& ams = AmsState::instance();
+    // Spoolman's spool 7 and the registry's spool 7 are two spools.
+    CHECK(ams.lane_holding_spool(LinkedSpool::spoolman(7), -1) == 0);
+    CHECK(ams.lane_holding_spool(LinkedSpool::local(7), -1) == 1);
+    CHECK(ams.lane_holding_spool(LinkedSpool::local(9), 3) == -1);
+    CHECK(ams.lane_holding_spool(LinkedSpool::local(9), 0) == 3);
+    // No spool is held by every lane that holds none.
+    CHECK(ams.lane_holding_spool(LinkedSpool{}, -1) == -1);
 }
 
 TEST_CASE_METHOD(SyncFixture, "a lane's spool does not overwrite the bypass record",
