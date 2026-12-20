@@ -7,6 +7,7 @@
 
 #include "async_lifetime_guard.h"
 #include "cli_args.h"
+#include "gcode_preview_sweep.h"
 #include "gcode_response_routing.h"
 #include "invalidation_suppression.h"
 #include "lvgl/lvgl.h"
@@ -141,6 +142,8 @@ class Application {
 
     std::unique_ptr<DisplayManager> m_display;
     std::unique_ptr<helix::XmlHotReloader> m_hot_reloader;
+    /// Deletes the preview copies an earlier run left, in the background.
+    helix::gcode::StalePreviewSweeper m_preview_sweeper;
 
     // Configuration
     helix::Config* m_config = nullptr; // Singleton, not owned

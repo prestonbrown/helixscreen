@@ -10,6 +10,7 @@
 #include "firmware_3mf_extract.h"
 #include "gcode_preview_gate.h"
 #include "gcode_preview_setup.h"
+#include "helix_fs.h"
 #include "i_moonraker_api.h"
 #include "memory_utils.h"
 #include "text_io.h"
@@ -295,6 +296,16 @@ void GcodePreviewFetcher::ensure_local(const RequestPtr& req, const std::string&
     // Nothing to join or reuse, and this transport cannot make a copy.
     if (api_ && !api_->transfers().supports_local_copies()) {
         give_up(req, Unavailable::NoLocalCopies);
+        return;
+    }
+
+    const auto free_bytes =
+        helix::fs::space_available(std::string(helix::fs::parent_path(req->temp_path)));
+    if (!helix::gcode::preview_fits_disk(expected_bytes, free_bytes)) {
+        spdlog::warn("[{}] Not copying '{}' ({} bytes) for a preview: {} bytes free on the "
+                     "cache disk",
+                     log_tag_, req->filename, expected_bytes, free_bytes.value_or(0));
+        give_up(req, Unavailable::NoSpace);
         return;
     }
     in_flight_[req->temp_path].push_back(req);

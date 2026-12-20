@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include <cstdint>
+#include <optional>
 #include <string>
 
 namespace helix::gcode {
@@ -20,6 +22,17 @@ void preview_cache_release(const std::string& path);
 /// Remove @p path from disk only when no active owner retains it.
 /// Returns true if std::remove() succeeded.
 bool preview_cache_try_remove(const std::string& path);
+
+/// A download must leave at least this much of the disk free: a card filled by
+/// a preview copy stops Klipper and Moonraker writing their own files.
+inline constexpr std::uint64_t kPreviewFreeReserveBytes = 256ull * 1024 * 1024;
+
+/// Whether a copy of @p file_bytes fits beside the reserve, with
+/// @p available_bytes free on the cache disk (nullopt: unknown, allowed).
+[[nodiscard]] constexpr bool preview_fits_disk(std::uint64_t file_bytes,
+                                               std::optional<std::uint64_t> available_bytes) {
+    return !available_bytes || *available_bytes >= file_bytes + kPreviewFreeReserveBytes;
+}
 
 /// Move-only RAII lease on a cached preview file path.
 /// Releases its refcount on reset/destruction without unlinking; call

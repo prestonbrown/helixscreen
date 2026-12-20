@@ -41,6 +41,7 @@ class GcodePreviewFetcher {
         MetadataFailed, ///< the size lookup failed and no cached copy could stand in
         NoGcode,        ///< a .3mf whose extracted G-code the printer does not expose
         NoLocalCopies,  ///< the transport cannot write a local copy at all
+        NoSpace,        ///< the copy would leave the cache disk nearly full
         DownloadFailed
     };
 
