@@ -1848,6 +1848,11 @@ struct AmsSystemInfo {
     /// rebuilt. Other backends leave it 0.
     int operation_steps_revision = 0;
 
+    /// The last operation the backend reported ended stopped on the user or
+    /// failed, not finished, so the idle that follows is not a success. Cleared
+    /// when the next operation starts.
+    bool operation_stopped = false;
+
     /// True when an operation is active but no phase-progress signal (temp-value
     /// change, head transition, motion, or phase change) has arrived within the
     /// backend's indeterminate threshold (~8s). On constrained backends (AD5X

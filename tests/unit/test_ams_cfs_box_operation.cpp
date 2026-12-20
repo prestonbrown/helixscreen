@@ -91,6 +91,12 @@ class OperationCfs : public AmsBackendCfs {
     AmsError execute_gcode(const std::string& /*gcode*/) override {
         return AmsErrorHelper::success();
     }
+    /// The script the app sends; it ends when the test calls complete_action().
+    AmsError dispatch_action_script(std::string gcode) override {
+        dispatched.push_back(std::move(gcode));
+        return AmsErrorHelper::success();
+    }
+    std::vector<std::string> dispatched;
 };
 
 struct OperationFixture : public XMLTestFixture {
@@ -184,6 +190,15 @@ struct OperationFixture : public XMLTestFixture {
             }
         }
         return -1;
+    }
+
+    /// The box reports bay @p slot loaded with filament at the toolhead (-1: none).
+    void report_loaded(int slot) {
+        feed(box_frame(json{{"loaded_slot", slot}, {"filament_detected", slot >= 0}}));
+    }
+
+    [[nodiscard]] int current_slot() {
+        return backend().get_system_info().current_slot;
     }
 
     helix::test::RegisteredWired<OperationCfs> backend_reg;
@@ -407,12 +422,13 @@ TEST_CASE_METHOD(OperationFixture, "A step the build does not know is left out o
     CHECK(model_labels() == std::vector<std::string>{"Heat nozzle", "Feed filament", "Purge"});
     CHECK(phase() == 1);
 
-    // While the unknown step itself is the active one no known step is current,
-    // so the index is none and the last action stands.
+    // While the unknown step itself is the active one no known step is current:
+    // the index is none and the action is the command's direction.
     feed_operation(operation(
         "load", "running",
         {{"heat", "done"}, {"wipe", "active"}, {"load", "pending"}, {"purge", "pending"}}));
     CHECK(phase() == -1);
+    CHECK(published_action() == AmsAction::LOADING);
     CHECK(model_labels() == std::vector<std::string>{"Heat nozzle", "Feed filament", "Purge"});
 }
 
@@ -560,6 +576,183 @@ TEST_CASE_METHOD(OperationFixture, "The sidebar keeps its bar when the command's
     feed(box_frame(json{{"operation", nullptr}}));
 
     // Not the coarse three-step bar for the moment before the action goes idle.
+    CHECK(bar() == shown);
+    CHECK(bar_labels().size() == 6);
+}
+
+// A print's or macro's command: the box reports "nothing loaded" after the unload,
+// and the old bay must stop reading as current.
+TEST_CASE_METHOD(OperationFixture,
+                 "A change the app did not start clears the old slot after its unload",
+                 "[ams][cfs][operation]") {
+    report_loaded(0);
+    REQUIRE(current_slot() == 0);
+
+    feed_operation(swap_at(3)); // load: the unload is done
+    report_loaded(-1);
+
+    CHECK(current_slot() == -1);
+    CHECK(published_action() == AmsAction::LOADING);
+}
+
+TEST_CASE_METHOD(OperationFixture,
+                 "A change the app dispatched follows the module's kind and clears the slot too",
+                 "[ams][cfs][operation]") {
+    report_loaded(0);
+    REQUIRE(current_slot() == 0);
+    REQUIRE(backend().load_filament(1).success());
+    REQUIRE(CfsTestAccess::phase_active(backend()));
+
+    // No step is active yet, so the raw action shows. The dispatch-time synth
+    // wrote CUTTING (filament at the toolhead); the module says this is a change.
+    feed_operation(operation(
+        "change", "running",
+        {{"heat", "pending"}, {"cut", "pending"}, {"unload", "pending"}, {"load", "pending"}}));
+    CHECK(published_action() == AmsAction::LOADING);
+
+    report_loaded(-1);
+    CHECK(current_slot() == -1);
+}
+
+TEST_CASE_METHOD(OperationFixture,
+                 "An unload the app dispatched reads UNLOADING while the module runs it",
+                 "[ams][cfs][operation]") {
+    report_loaded(0);
+    REQUIRE(backend().unload_filament(0).success());
+
+    feed_operation(operation("unload", "running",
+                             {{"heat", "pending"}, {"cut", "pending"}, {"unload", "pending"}}));
+    CHECK(published_action() == AmsAction::UNLOADING);
+
+    // The command's end frame arrives before the script's answer.
+    feed(box_frame(json{{"operation", nullptr}}));
+    CHECK(published_action() == AmsAction::UNLOADING);
+    CfsTestAccess::complete_action(backend());
+    CHECK(published_action() == AmsAction::IDLE);
+}
+
+TEST_CASE_METHOD(OperationFixture,
+                 "A fresh load the app dispatched keeps its slot until the box names it",
+                 "[ams][cfs][operation]") {
+    REQUIRE(backend().load_filament(1).success());
+    REQUIRE(current_slot() == 1);
+
+    feed_operation(operation("load", "running", {{"heat", "active"}, {"load", "pending"}}));
+    report_loaded(-1);
+
+    CHECK(current_slot() == 1);
+}
+
+TEST_CASE_METHOD(OperationFixture, "A command that stopped or failed is not a success to report",
+                 "[ams][cfs][operation]") {
+    feed_operation(swap_at(2));
+    CHECK_FALSE(backend().get_system_info().operation_stopped);
+
+    json failed = swap_at(2);
+    failed["state"] = "failed";
+    feed_operation(failed);
+    CHECK(published_action() == AmsAction::IDLE);
+    CHECK(backend().get_system_info().operation_stopped);
+
+    // The next command clears it, and so does a command that simply ends.
+    feed_operation(swap_at(0));
+    CHECK_FALSE(backend().get_system_info().operation_stopped);
+    feed(box_frame(json{{"operation", nullptr}}));
+    CHECK_FALSE(backend().get_system_info().operation_stopped);
+}
+
+TEST_CASE_METHOD(OperationFixture, "A stopped command the app dispatched is left to its script",
+                 "[ams][cfs][operation]") {
+    report_loaded(0);
+    REQUIRE(backend().unload_filament(0).success());
+    feed_operation(operation("unload", "failed", {{"heat", "done"}, {"cut", "active"}}));
+    CHECK_FALSE(backend().get_system_info().operation_stopped);
+}
+
+TEST_CASE_METHOD(OperationFixture, "A stopped command offers no step list, a resumed one does",
+                 "[ams][cfs][operation]") {
+    json stopped = swap_at(2);
+    stopped["state"] = "waiting";
+    feed_operation(stopped);
+    CHECK(model_labels().empty());
+
+    feed_operation(swap_at(2));
+    CHECK(model_labels().size() == 6);
+}
+
+TEST_CASE_METHOD(OperationFixture, "A Klipper restart mid-run forgets the command",
+                 "[ams][cfs][operation]") {
+    feed_operation(swap_at(2));
+    REQUIRE(steps() != nullptr);
+
+    CfsTestAccess::klipper_restarted(backend());
+    helix::ui::UpdateQueue::instance().drain();
+
+    CHECK(steps() == nullptr);
+    CHECK(published_action() == AmsAction::IDLE);
+    CHECK(phase() == -1);
+
+    // The restarted module's snapshot names a command already running.
+    feed_operation(swap_at(4));
+    CHECK(published_action() == AmsAction::HEATING);
+    CHECK(steps()->running_step_operation() == StepOperationType::LOAD_SWAP);
+}
+
+TEST_CASE_METHOD(OperationFixture, "A backend start forgets the last session's command",
+                 "[ams][cfs][operation]") {
+    feed_operation(swap_at(2));
+    REQUIRE(steps() != nullptr);
+
+    CfsTestAccess::call_on_started(backend());
+
+    CHECK(steps() == nullptr);
+    CHECK(published_action() == AmsAction::IDLE);
+}
+
+TEST_CASE_METHOD(OperationFixture,
+                 "A command borrows the action again whatever an earlier run left",
+                 "[ams][cfs][operation]") {
+    feed_operation(swap_at(1)); // borrows
+    // The app's own dispatch takes over mid-run and its script ends first.
+    CfsTestAccess::force_phase_intent(backend(), AmsAction::LOADING);
+    CfsTestAccess::complete_action(backend());
+    REQUIRE(published_action() == AmsAction::IDLE);
+
+    feed_operation(swap_at(2));
+    CHECK(published_action() == AmsAction::UNLOADING);
+}
+
+TEST_CASE_METHOD(OperationFixture, "A second identical run opens on a fresh bar",
+                 "[ams][cfs][operation][sidebar]") {
+    open_sidebar();
+    feed_operation(swap_at(5));
+    REQUIRE(bar_active() == 5);
+    feed(box_frame(json{{"operation", nullptr}}));
+
+    StepList pending;
+    for (const char* name : {"heat", "cut", "unload", "load", "heat", "purge"}) {
+        pending.emplace_back(name, "pending");
+    }
+    feed_operation(operation("change", "running", pending));
+
+    REQUIRE(bar_labels().size() == 6);
+    for (int i = 0; i < 6; ++i) {
+        INFO("step " << i);
+        CHECK(ui_step_progress_test_get_state(bar(), i) == StepState::Pending);
+    }
+}
+
+TEST_CASE_METHOD(OperationFixture, "A command that stops leaves the step bar as it was",
+                 "[ams][cfs][operation][sidebar]") {
+    open_sidebar();
+    feed_operation(swap_at(3));
+    lv_obj_t* const shown = bar();
+    REQUIRE(bar_labels().size() == 6);
+
+    json stopped = swap_at(3);
+    stopped["state"] = "waiting";
+    feed_operation(stopped);
+
     CHECK(bar() == shown);
     CHECK(bar_labels().size() == 6);
 }

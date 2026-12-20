@@ -261,6 +261,7 @@ void AmsBackendCfs::on_started() {
     {
         std::lock_guard<std::mutex> lock(mutex_);
         endless_spool_enable_reported_ = false;
+        drop_box_operation_locked();
         bus_reported_empty_ = false;
         tag_readings_.clear();
         // A Klipper restart keeps the last answer until the new one lands; a
@@ -1999,7 +2000,7 @@ void AmsBackendCfs::apply_box_active_slot_locked(BoxFrame& f) {
     if (new_info.current_slot >= 0 || new_info.current_slot == -2) {
         system_info_.current_slot = new_info.current_slot;
         system_info_.current_tool = new_info.current_tool;
-    } else if ((has_unit_data || is_flat) && system_info_.action != AmsAction::LOADING) {
+    } else if ((has_unit_data || is_flat) && !keeps_optimistic_slot_locked()) {
         system_info_.current_slot = -1;
         system_info_.current_tool = -1;
     }
@@ -2447,7 +2448,10 @@ void AmsBackendCfs::on_klipper_restarted() {
     {
         std::lock_guard<std::mutex> lock(mutex_);
         end_phase_tracking();
+        drop_box_operation_locked();
     }
+    // The cleared step list and phase reach the UI on this event.
+    emit_event(EVENT_STATE_CHANGED);
     // Discovery runs again on every Klipper start, and the address table may
     // have changed with the SAVE_CONFIG that restarted it.
     begin_unit_settle();
@@ -3849,6 +3853,7 @@ void AmsBackendCfs::begin_phase_tracking() {
     phase_fault_ = PhaseVerdict::Ok;
     phase_fault_spool_used_up_ = false;
     phase_tracker_.active = true;
+    system_info_.operation_stopped = false;
     // Latch the intent NOW. Every caller sets system_info_.action immediately
     // before calling us, and apply_synthesized_action_locked() will overwrite
     // that field with CUTTING/PURGING/... as the operation progresses, so this
@@ -3913,7 +3918,7 @@ std::optional<AmsAction> AmsBackendCfs::step_action_locked() const {
 helix::OperationStepModel AmsBackendCfs::get_operation_step_model(StepOperationType /*op*/) const {
     std::lock_guard<std::mutex> lock(mutex_);
     helix::OperationStepModel model;
-    if (!box_operation_) {
+    if (!box_operation_running_locked()) {
         return model;
     }
     int index = 0;
@@ -3964,9 +3969,12 @@ void AmsBackendCfs::apply_box_operation(const nlohmann::json& operation) {
         }
     }
 
-    const bool same_list = box_operation_ && parsed && box_operation_->kind == parsed->kind &&
-                           box_operation_->steps == parsed->steps;
-    if (!same_list && (box_operation_ || parsed)) {
+    // The list on offer is the running command's; a stopped one offers none.
+    const auto shown = [](const std::optional<cfs::BoxOperation>& op) {
+        return op && op->running ? std::make_optional(std::make_pair(op->kind, op->steps))
+                                 : std::nullopt;
+    };
+    if (shown(box_operation_) != shown(parsed)) {
         ++box_operation_revision_;
     }
     box_operation_ = parsed;
@@ -3977,27 +3985,43 @@ void AmsBackendCfs::apply_box_operation(const nlohmann::json& operation) {
                   parsed ? parsed->steps.size() : size_t{0}, parsed ? parsed->active_index : -1,
                   box_operation_revision_);
 
-    // A command this app did not dispatch (a print's tool change, a macro, the
-    // box's own screen) leaves system_info_.action at IDLE, which would hide the
-    // bar and read as an idle machine. Borrow the busy action for as long as the
-    // module runs it, and hand it back after.
+    // While the module runs a command the raw action is the command's direction,
+    // whoever started it: the synth's sub-phases are off, and the published action
+    // is the active step's (step_action_locked()). A command this app did not
+    // dispatch (a print's tool change, a macro, the box's own screen) would leave
+    // IDLE, which hides the bar and reads as an idle machine, so it borrows the
+    // direction and hands IDLE back when the command ends.
     if (running) {
-        const AmsAction direction = box_direction(box_operation_->kind);
-        if (box_operation_borrowed_action_ &&
-            system_info_.action == *box_operation_borrowed_action_) {
+        system_info_.operation_stopped = false;
+        if (system_info_.action != AmsAction::ERROR &&
+            (phase_tracker_.active || system_info_.action == AmsAction::IDLE ||
+             box_operation_borrowed_action_)) {
+            const AmsAction direction = box_direction(box_operation_->kind);
             system_info_.action = direction;
-            box_operation_borrowed_action_ = direction;
-        } else if (!box_operation_borrowed_action_ && system_info_.action == AmsAction::IDLE &&
-                   !phase_tracker_.active) {
-            system_info_.action = direction;
-            box_operation_borrowed_action_ = direction;
+            if (!phase_tracker_.active) {
+                box_operation_borrowed_action_ = direction;
+            }
         }
     } else if (box_operation_borrowed_action_) {
         if (system_info_.action == *box_operation_borrowed_action_ && !phase_tracker_.active) {
             system_info_.action = AmsAction::IDLE;
+            // A command that stopped on the user or failed ends without finishing:
+            // its IDLE is not a success to report.
+            system_info_.operation_stopped = parsed.has_value();
         }
         box_operation_borrowed_action_.reset();
     }
+}
+
+bool AmsBackendCfs::keeps_optimistic_slot_locked() const {
+    // A box that reports its command says itself when nothing is loaded, so only
+    // a fresh load this app dispatched (the slot it names is not the box's yet)
+    // keeps the slot through a frame that reports none.
+    if (box_operation_running_locked()) {
+        return phase_tracker_.active && (box_operation_->kind == cfs::BoxOperationKind::Load ||
+                                         box_operation_->kind == cfs::BoxOperationKind::Resume);
+    }
+    return system_info_.action == AmsAction::LOADING;
 }
 
 void AmsBackendCfs::drop_box_operation_locked() {
@@ -4007,6 +4031,7 @@ void AmsBackendCfs::drop_box_operation_locked() {
     }
     box_operation_.reset();
     system_info_.operation_phase = -1;
+    system_info_.operation_stopped = false;
     if (box_operation_borrowed_action_) {
         if (system_info_.action == *box_operation_borrowed_action_ && !phase_tracker_.active) {
             system_info_.action = AmsAction::IDLE;
@@ -4098,7 +4123,7 @@ void AmsBackendCfs::apply_synthesized_action_locked() {
         return;
     // A box that reports its own steps is the one source of the phase: the
     // published action follows the active step (step_action_locked()), and
-    // system_info_.action stays the direction the operation was dispatched in.
+    // system_info_.action is the running command's direction.
     if (box_operation_running_locked())
         return;
 

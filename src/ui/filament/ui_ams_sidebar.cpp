@@ -1650,7 +1650,10 @@ void AmsOperationSidebar::update_step_progress(AmsAction action) {
             known_op = narrated->firmware_step_operation();
     }
     if (known_op) {
-        if (!step_progress_ || current_operation_type_ != *known_op) {
+        // A run that follows an idle starts on a fresh bar, even when its list
+        // equals the last run's: that bar still shows the last run finished.
+        if (!step_progress_ || current_operation_type_ != *known_op ||
+            prev_ams_action_ == AmsAction::IDLE) {
             recreate_step_progress_for_operation(*known_op);
         }
     } else if (auto detection = detect_step_operation(

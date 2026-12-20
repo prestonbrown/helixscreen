@@ -209,6 +209,11 @@ class CfsTestAccess {
         b.begin_phase_tracking();
     }
 
+    /// The Klipper restart handler (protected on the backend).
+    static void klipper_restarted(helix::printer::AmsBackendCfs& b) {
+        b.on_klipper_restarted();
+    }
+
     static bool phase_active(const helix::printer::AmsBackendCfs& b) {
         std::lock_guard<std::mutex> lock(b.mutex_);
         return b.phase_tracker_.active;

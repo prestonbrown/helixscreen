@@ -4498,6 +4498,13 @@ std::string filament_fault_text() {
 void on_ams_action_changed_for_telemetry(lv_observer_t* /*observer*/, lv_subject_t* subject) {
     using namespace helix::telemetry;
     const auto action = static_cast<AmsAction>(lv_subject_get_int(subject));
+    if (action == AmsAction::IDLE) {
+        const AmsBackend* stopped = AmsState::instance().get_backend();
+        if (stopped && stopped->get_system_info().operation_stopped) {
+            s_filament_op_tracker.discard();
+            return;
+        }
+    }
     // A load during PRINT_START (Preparing) is part of the print too.
     const bool printing =
         job_holds_machine(get_printer_state().print_state().get_print_lifecycle());

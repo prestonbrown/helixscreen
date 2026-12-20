@@ -239,11 +239,20 @@ whole, `null` between commands, and a frame without the key leaves it as it was
 - **Action:** while the module reports a running command the active step is the only source.
   The published action is the step's coarse action (heat and temperature HEATING, cut CUTTING,
   unload and pull UNLOADING, insert and load LOADING, purge PURGING; return takes the
-  operation's direction), and `system_info_.action` stays the direction the app dispatched
-  (what `finish_action` verification, faults and the bypass derivation read). The phase synth
-  does not write. A command the app did not dispatch (a print's tool change, a macro, the box's
-  screen) borrows LOADING or UNLOADING for as long as it runs, so the bar and the busy state
-  show, and hands IDLE back at its end. A stopped command (`state` not `running`) names no step.
+  operation's direction). `system_info_.action` is the running command's direction (`kind`
+  `unload` UNLOADING, every other kind LOADING), also for a command the app dispatched;
+  `finish_action` verification reads the intent latched at dispatch instead. The phase synth does
+  not write. A command the app did not dispatch (a print's tool change, a macro, the box's
+  screen) borrows that direction for as long as it runs, so the bar and the busy state show, and
+  hands IDLE back at its end; one that stopped or failed also sets
+  `AmsSystemInfo::operation_stopped`, so telemetry records no outcome for it. A stopped command
+  (`state` not `running`) names no step and offers no step list.
+- **Current slot:** a frame that reports no loaded bay clears the current slot while the module
+  runs a command, except for a fresh load or resume the app dispatched, whose target slot is the
+  app's until the box names it. Without `operation` the old rule holds (kept while the action is
+  LOADING).
+- **Restarts:** a Klipper restart and a backend start forget the command; the next snapshot
+  restates it.
 - **Labels:** the existing strings Heat nozzle, Cut filament, Retract filament, Pull, Insert
   filament, Feed filament, Purge and Resume (return); the wait after the purge (`temperature`)
   reads Heat nozzle with the live temperature.
