@@ -3071,6 +3071,7 @@
   <translation tag="Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one" pl="Załaduj nową szpulę do tego slotu albo włącz Auto-Refill, aby przełączyć na pasującą"/>
   <translation tag="Load a new spool into {}, or turn on auto refill with a matching spool, then resume." pl="Załaduj nową szpulę do {} albo włącz automatyczne doładowanie z pasującą szpulą, potem wznów."/>
   <translation tag="Load all stopped" pl="Ładowanie wszystkich zatrzymane"/>
+  <translation tag="Load and Measure" pl="Ładuj i mierz"/>
   <translation tag="Load and unload" pl="Ładowanie i rozładowanie"/>
   <translation tag="Load and unload filament at the tool by hand" pl="Ładuj i rozładowuj filament przy narzędziu ręcznie"/>
   <translation tag="Load canceled: nozzle target dropped" pl="Ładowanie anulowane: cel dyszy spadł"/>
@@ -7108,6 +7109,7 @@
   <translation tag="{} Settings" pl="Ustawienia {}"/>
   <translation tag="{} Tools" pl="Narzędzia: {}"/>
   <translation tag="{} accelerometers" pl="Akcelerometry: {}"/>
+  <translation tag="{} already has filament recorded. Load it on its own." pl="{} ma już zapisany filament. Załaduj osobno."/>
   <translation tag="{} and {}" pl="{} i {}"/>
   <translation tag="{} and {} are both mapped here" pl="{} i {} są tu oba przypisane"/>
   <translation tag="{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping." pl="{} i {} drukowałyby z tej samej głowicy. Ta drukarka przypisuje każdej głowicy jeden numer narzędzia, więc jedno z nich drukowałoby z innej głowicy niż pokazana. Wybierz inną głowicę dla jednego z nich w Mapowaniu filamentu."/>

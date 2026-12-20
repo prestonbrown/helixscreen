@@ -1293,6 +1293,8 @@ class MoonrakerClientMock::Impl {
     /// both settings and config: the upstream example RESUME, which runs
     /// MHC_RESUME. Empty for any other persona.
     [[nodiscard]] json medusa_config_sections() const;
+    /// The configfile sections an INDX printer lists.
+    [[nodiscard]] nlohmann::json indx_config_sections() const;
 
   private:
     /**
@@ -2435,9 +2437,8 @@ class MoonrakerClientMock::Impl {
     std::unique_ptr<IndxRig> indx_rig_;
     /// Read the HELIX_MOCK_INDX_* knobs.
     void read_indx_knobs();
-    /// Objects and configfile sections an INDX printer lists.
+    /// Objects an INDX printer lists.
     void append_indx_objects(nlohmann::json& objects) const;
-    [[nodiscard]] nlohmann::json indx_config_sections() const;
 
     /// Advance the armed swap by one notification interval. No-op when idle.
     void advance_medusa_swap();

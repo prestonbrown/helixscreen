@@ -122,6 +122,7 @@ class AmsSubscriptionBackend : public AmsBackend {
     // See filament_op_in_flight_ for why holding mutex_ across the busy check —
     // which is what the pre-NVI backends did — never achieved that.
     AmsError load_filament(int slot_index) final;
+    AmsError load_filament_measured(int slot_index) final;
     /// Refuses, sending nothing, a @p slot_index that is neither a slot
     /// validate_slot_index() accepts nor one of the unload sentinels
     /// (kActiveHeadSlot, kExternalSpoolSlot, kClearToolheadSlot), which reach
@@ -440,6 +441,11 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// IS a tool change), forward to the sibling do_* rather than the public
     /// entry point, so the gate runs once.
     virtual AmsError do_load_filament(int slot_index) = 0;
+    /// Default refuses: a backend opts in with supports_measured_load().
+    virtual AmsError do_load_filament_measured(int slot_index) {
+        (void)slot_index;
+        return AmsErrorHelper::not_supported("Measured load");
+    }
     virtual AmsError do_unload_filament(int slot_index) = 0;
     virtual AmsError do_select_slot(int slot_index) = 0;
     virtual AmsError do_change_tool(int tool_number) = 0;
@@ -862,7 +868,7 @@ class AmsSubscriptionBackend : public AmsBackend {
 
     /// The gated operations, so motion can be classified per METHOD in one
     /// place instead of per backend at every call site.
-    enum class FilamentOp { Load, Unload, SelectSlot, ChangeTool, ParkTool };
+    enum class FilamentOp { Load, LoadMeasured, Unload, SelectSlot, ChangeTool, ParkTool };
 
     /// Motion classification, stated ONCE for every backend.
     [[nodiscard]] bool op_moves_toolhead(FilamentOp op) const;

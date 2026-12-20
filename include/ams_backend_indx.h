@@ -84,6 +84,12 @@ class AmsBackendIndx : public AmsBackendToolChanger,
 
     [[nodiscard]] std::string nozzle_heat_blocked_reason() const override;
 
+    /// LOAD_FILAMENT takes MEASURE=1, which records the measured heat capacity for
+    /// the tool, the mounted and loaded one included.
+    [[nodiscard]] bool supports_measured_load() const override {
+        return contract_.recognized && contract_.has_measured_load;
+    }
+
     /// INDX's `heat` line (INDX_SET_TEMP), its confirmed one where INDX
     /// publishes it, for a target above 0 on the Smart Head's extruder, so
     /// INDX's heat rules apply. nullopt (the heater command) without the screen
@@ -152,6 +158,7 @@ class AmsBackendIndx : public AmsBackendToolChanger,
     AmsError do_change_tool(int tool_number) override;
     AmsError do_park_active_tool() override;
     AmsError do_load_filament(int slot_index) override;
+    AmsError do_load_filament_measured(int slot_index) override;
     /// INDX_UNLOAD through the Suite's unload action, its confirmed line
     /// since the user chose Unload; otherwise the base's refusal (taking
     /// filament out is by hand).

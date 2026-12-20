@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "ui_ams_context_menu.h"
+#include "ui_ams_detail.h"
 #include "ui_ams_lane_settings.h"
 #include "ui_button.h"
 
@@ -875,7 +876,66 @@ class PreloadMock : public AmsBackendMock {
         return loaded;
     }
 };
+
+class MeasuringMock : public AmsBackendMock {
+  public:
+    using AmsBackendMock::AmsBackendMock;
+    bool measures = true;
+    int measured_slot = -1;
+    [[nodiscard]] bool supports_measured_load() const override {
+        return measures;
+    }
+    AmsError load_filament_measured(int slot_index) override {
+        measured_slot = slot_index;
+        return AmsErrorHelper::success();
+    }
+};
 } // namespace
+
+TEST_CASE_METHOD(LVGLUITestFixture, "AmsContextMenu: Load and Measure follows the backend",
+                 "[ui][ams][context_menu][load_measured]") {
+    auto owned = std::make_unique<MeasuringMock>(4);
+    MeasuringMock* backend = owned.get();
+    REQUIRE(lv_xml_register_component_from_file("A:ui_xml/ams_context_menu.xml") == LV_RESULT_OK);
+
+    auto row = [&](AmsContextMenu& menu) {
+        REQUIRE(menu.show_near_widget(test_screen(), /*slot_index=*/1, test_screen(),
+                                      /*is_loaded=*/false, backend));
+        lv_obj_t* btn = lv_obj_find_by_name(test_screen(), "btn_load_measured");
+        REQUIRE(btn != nullptr);
+        return btn;
+    };
+
+    SECTION("a backend that measures: shown and enabled") {
+        ScopedWireState idle(state(), helix::PrintJobState::STANDBY);
+        AmsContextMenu menu;
+        lv_obj_t* btn = row(menu);
+        CHECK_FALSE(lv_obj_is_hidden(btn));
+        CHECK_FALSE(lv_obj_has_state(btn, LV_STATE_DISABLED));
+    }
+
+    SECTION("mid-print: shown but disabled") {
+        ScopedWireState printing(state(), helix::PrintJobState::PRINTING);
+        AmsContextMenu menu;
+        lv_obj_t* btn = row(menu);
+        CHECK_FALSE(lv_obj_is_hidden(btn));
+        CHECK(lv_obj_has_state(btn, LV_STATE_DISABLED));
+    }
+
+    SECTION("a backend that does not: hidden") {
+        backend->measures = false;
+        AmsContextMenu menu;
+        CHECK(lv_obj_is_hidden(row(menu)));
+    }
+
+    SECTION("the action reaches the backend with its slot") {
+        AmsState::instance().set_backend(std::move(owned));
+        CHECK(ams_dispatch_backend_action(AmsContextMenu::MenuAction::LOAD_MEASURED, 2, nullptr,
+                                          nullptr));
+        CHECK(backend->measured_slot == 2);
+        AmsState::instance().set_backend(nullptr);
+    }
+}
 
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "AmsContextMenu: Preload shows for a preloading backend and greys when blocked",

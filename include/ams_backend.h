@@ -1279,6 +1279,18 @@ class AmsBackend : public AmsCapabilityHost {
      */
     virtual AmsError load_filament(int slot_index) = 0;
 
+    /// Load @p slot_index as load_filament() does, measuring the heat the filament
+    /// takes from the nozzle on the way. Offered where supports_measured_load().
+    virtual AmsError load_filament_measured(int slot_index) {
+        (void)slot_index;
+        return AmsErrorHelper::not_supported("Measured load");
+    }
+
+    /// @return true if load_filament_measured() is implemented on this printer
+    [[nodiscard]] virtual bool supports_measured_load() const {
+        return false;
+    }
+
     /**
      * @brief Unload filament from a specific slot (async)
      *

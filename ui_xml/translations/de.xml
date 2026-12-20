@@ -3011,6 +3011,7 @@
   <translation tag="Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one" de="Neue Spule in diesen Slot einlegen oder das automatische Nachfüllen aktivieren, um auf eine passende zu wechseln"/>
   <translation tag="Load a new spool into {}, or turn on auto refill with a matching spool, then resume." de="Eine neue Spule in {} laden oder das automatische Nachfüllen mit einer passenden Spule aktivieren, dann fortsetzen."/>
   <translation tag="Load all stopped" de="Laden gestoppt"/>
+  <translation tag="Load and Measure" de="Laden und messen"/>
   <translation tag="Load and unload" de="Laden und Entladen"/>
   <translation tag="Load and unload filament at the tool by hand" de="Filament am Werkzeug von Hand laden und entladen"/>
   <translation tag="Load canceled: nozzle target dropped" de="Laden abgebrochen: Düsen-Zieltemperatur gesunken"/>
@@ -7033,6 +7034,7 @@
   <translation tag="{} Settings" de="{}-Einstellungen"/>
   <translation tag="{} Tools" de="{} Werkzeuge"/>
   <translation tag="{} accelerometers" de="{} Beschleunigungssensoren"/>
+  <translation tag="{} already has filament recorded. Load it on its own." de="Für {} ist bereits Filament eingetragen. Einzeln laden."/>
   <translation tag="{} and {}" de="{} und {}"/>
   <translation tag="{} and {} are both mapped here" de="{} und {} sind beide hier zugewiesen"/>
   <translation tag="{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping." de="{} und {} würden beide mit demselben Werkzeugkopf drucken. Dieser Drucker gibt jedem Werkzeugkopf eine Werkzeugnummer, daher würde einer davon mit einem anderen Werkzeugkopf drucken als dem angezeigten. Wählen Sie in der Filament-Zuordnung für einen davon einen anderen Werkzeugkopf."/>

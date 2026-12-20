@@ -28,6 +28,8 @@ constexpr const char* kChangeTool = "CHANGE_TOOL";
 constexpr const char* kParkTool = "PARK_TOOL";
 constexpr const char* kSuiteApi = "indx_api";
 constexpr const char* kLoadFilament = "LOAD_FILAMENT";
+/// The Suite's load under its own name, which its LOAD_FILAMENT calls.
+constexpr const char* kInnerLoad = "_INDX_FIL_LOAD";
 constexpr const char* kCycleAll = "TC_CYCLE_ALL";
 constexpr const char* kManualRemove = "MANUAL_TOOL_REMOVE";
 constexpr const char* kManualSeat = "MANUAL_TOOL_SEAT";
@@ -634,7 +636,31 @@ Contract check_contract(const PrinterDiscovery& hw) {
     c.has_set_tool_filament = hw.has_macro(kSetToolFilament);
     c.has_set_spool = hw.has_macro(kSetSpool);
     c.has_set_material = hw.has_macro(kSetMaterial);
+    c.has_measured_load = c.has_load_filament && measured_load(hw);
     return c;
+}
+
+bool measured_load(const PrinterDiscovery& hw) {
+    const auto& cache = MacroParamCache::instance();
+    for (const char* macro : {kLoadFilament, kInnerLoad}) {
+        if (!hw.has_macro(macro)) {
+            continue;
+        }
+        const CachedMacroInfo info = cache.get(macro);
+        if (std::any_of(info.params.begin(), info.params.end(), [](const MacroParam& p) {
+                return helix::text_io::to_upper(p.name) == "MEASURE";
+            })) {
+            return true;
+        }
+    }
+    return false;
+}
+
+std::string recorded_material(const Reading& state, int tool) {
+    if (!state.tools || tool < 0 || static_cast<size_t>(tool) >= state.tools->size()) {
+        return {};
+    }
+    return (*state.tools)[static_cast<size_t>(tool)].material;
 }
 
 std::string missing_text(const Contract& contract) {

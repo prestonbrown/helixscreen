@@ -3019,6 +3019,7 @@
   <translation tag="Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one" fr="Chargez une nouvelle bobine dans ce slot, ou activez le réapprovisionnement automatique pour basculer sur une bobine équivalente"/>
   <translation tag="Load a new spool into {}, or turn on auto refill with a matching spool, then resume." fr="Chargez une nouvelle bobine dans {}, ou activez le réapprovisionnement automatique avec une bobine correspondante, puis reprenez."/>
   <translation tag="Load all stopped" fr="Chargement global arrêté"/>
+  <translation tag="Load and Measure" fr="Charger et mesurer"/>
   <translation tag="Load and unload" fr="Charger et décharger"/>
   <translation tag="Load and unload filament at the tool by hand" fr="Chargez et déchargez le filament à la main sur l&apos;outil"/>
   <translation tag="Load canceled: nozzle target dropped" fr="Chargement annulé : la cible de la buse a baissé"/>
@@ -7041,6 +7042,7 @@
   <translation tag="{} Settings" fr="Paramètres de {}"/>
   <translation tag="{} Tools" fr="{} outils"/>
   <translation tag="{} accelerometers" fr="{} accéléromètres"/>
+  <translation tag="{} already has filament recorded. Load it on its own." fr="{} a déjà un filament enregistré. Chargez-le séparément."/>
   <translation tag="{} and {}" fr="{} et {}"/>
   <translation tag="{} and {} are both mapped here" fr="{} et {} sont tous deux affectés ici"/>
   <translation tag="{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping." fr="{} et {} imprimeraient tous deux avec la même tête d&apos;outil. Cette imprimante donne un seul numéro d&apos;outil à chaque tête d&apos;outil, donc l&apos;un d&apos;eux imprimerait avec une autre tête d&apos;outil que celle affichée. Choisissez une autre tête d&apos;outil pour l&apos;un d&apos;eux dans Mappage du filament."/>

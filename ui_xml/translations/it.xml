@@ -3011,6 +3011,7 @@
   <translation tag="Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one" it="Caricare una nuova bobina in questo slot, oppure attivare il rifornimento automatico per passare a una compatibile"/>
   <translation tag="Load a new spool into {}, or turn on auto refill with a matching spool, then resume." it="Carica una nuova bobina in {}, oppure attiva la ricarica automatica con una bobina corrispondente, poi riprendi."/>
   <translation tag="Load all stopped" it="Caricamento di tutti interrotto"/>
+  <translation tag="Load and Measure" it="Carica e misura"/>
   <translation tag="Load and unload" it="Carica e scarica"/>
   <translation tag="Load and unload filament at the tool by hand" it="Carica e scarica il filamento a mano sullo strumento"/>
   <translation tag="Load canceled: nozzle target dropped" it="Caricamento annullato: il target dell&apos;ugello è sceso"/>
@@ -7033,6 +7034,7 @@
   <translation tag="{} Settings" it="Impostazioni {}"/>
   <translation tag="{} Tools" it="{} utensili"/>
   <translation tag="{} accelerometers" it="{} accelerometri"/>
+  <translation tag="{} already has filament recorded. Load it on its own." it="{} ha già un filamento registrato. Caricalo da solo."/>
   <translation tag="{} and {}" it="{} e {}"/>
   <translation tag="{} and {} are both mapped here" it="{} e {} sono entrambi assegnati qui"/>
   <translation tag="{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping." it="{} e {} stamperebbero entrambi con la stessa testina. Questa stampante assegna a ogni testina un solo numero di strumento, quindi uno dei due stamperebbe con una testina diversa da quella mostrata. Scegli una testina diversa per uno dei due in Mappatura filamento."/>

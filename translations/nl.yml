@@ -1445,6 +1445,7 @@ translations:
   'Learn the basics: the setup wizard, moving around the screens, and touch gestures.': 'Leer de basis: de installatiewizard, navigeren tussen schermen en aanraakgebaren.'
   Load a new spool into {}, or turn on auto refill with a matching spool, then resume.: Laad een nieuwe spoel in {} of zet automatisch bijvullen aan met een passende spoel, hervat dan.
   Load all stopped: Alles laden gestopt
+  Load and Measure: 'Laden en meten'
   Load and unload: Laden en ontladen
   ? Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion.
   : Laad of ontlaad in kortere stappen, of verhoog max_extrude_only_distance in de extrudersectie. Controleer dat slicer en start-G-code het eens zijn over relatieve of absolute extrusie.
@@ -7400,6 +7401,7 @@ translations:
   '{} Settings': '{}-instellingen'
   '{} Tools': '{} tools'
   '{} accelerometers': '{} accelerometers'
+  '{} already has filament recorded. Load it on its own.': 'Voor {} is al filament geregistreerd. Laad het apart.'
   '{} and {}': '{} en {}'
   '{} and {} are both mapped here': '{} en {} zijn hier allebei toegewezen'
   ? '{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping.'

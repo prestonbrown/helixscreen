@@ -111,6 +111,9 @@ static json toolchanger_configfile_sections(const MoonrakerClientMock* self) {
              "Measures every tool's XYZ offset on the nozzle sensor. Clean all nozzles first."}};
     }
     sections.merge_patch(self->impl().medusa_config_sections());
+    if (self->impl().is_mock_indx()) {
+        sections.merge_patch(self->impl().indx_config_sections());
+    }
     // Every tool has its own [extruderN] heater section, as a real toolchanger's config
     // does; the nozzle size reads each head's diameter from it.
     if (self->impl().is_mock_toolchanger() || self->impl().is_mock_medusahc()) {

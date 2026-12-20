@@ -3011,6 +3011,7 @@
   <translation tag="Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one" tr="Bu yuvaya yeni bir makara takın veya eşleşen makaraya geçmek için otomatik takviyeyi açın"/>
   <translation tag="Load a new spool into {}, or turn on auto refill with a matching spool, then resume." tr="{} bölümüne yeni bir makara takın veya uyumlu makaradan otomatik takviyeyi açıp baskıyı sürdürün."/>
   <translation tag="Load all stopped" tr="Tüm yükleme işlemleri durdu"/>
+  <translation tag="Load and Measure" tr="Yükle ve Ölç"/>
   <translation tag="Load and unload" tr="Yükle ve Boşalt"/>
   <translation tag="Load and unload filament at the tool by hand" tr="Filamenti baskı kafasına elle yükleyin veya boşaltın"/>
   <translation tag="Load canceled: nozzle target dropped" tr="Yükleme iptal edildi: nozul hedef sıcaklığı düşürüldü"/>
@@ -7033,6 +7034,7 @@
   <translation tag="{} Settings" tr="{} Ayarları"/>
   <translation tag="{} Tools" tr="{} Kafa"/>
   <translation tag="{} accelerometers" tr="{} ivmeölçer"/>
+  <translation tag="{} already has filament recorded. Load it on its own." tr="{} için zaten filament kayıtlı. Ayrı olarak yükleyin."/>
   <translation tag="{} and {}" tr="{} ve {}"/>
   <translation tag="{} and {} are both mapped here" tr="{} ve {} burada aynı yere eşleştirilmiş"/>
   <translation tag="{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping." tr="{} ve {} aynı baskı kafasından basılırdı. Bu yazıcı her baskı kafasına tek bir kafa numarası verir; bu yüzden biri gösterilenden farklı bir baskı kafasından basardı. Filament Eşleştirmesi&apos;nde ikisinden biri için farklı bir baskı kafası seçin."/>

@@ -1446,6 +1446,7 @@ translations:
   "Learn the basics: the setup wizard, moving around the screens, and touch gestures.": "Lo básico: el asistente de configuración, cómo moverse entre pantallas y los gestos táctiles."
   Load a new spool into {}, or turn on auto refill with a matching spool, then resume.: Carga una bobina nueva en {}, o activa el rellenado automático con una bobina compatible, y reanuda.
   Load all stopped: Carga de todo detenida
+  Load and Measure: 'Cargar y medir'
   "Load and unload": "Cargar y descargar"
   ? Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion.
   : Carga o descarga en pasos más cortos, o sube max_extrude_only_distance en la sección del extrusor. Comprueba que el laminador y el G-code de inicio coincidan en extrusión relativa o absoluta.
@@ -7281,6 +7282,7 @@ translations:
   '{} Settings': 'Ajustes de {}'
   '{} Tools': '{} herramientas'
   '{} accelerometers': '{} acelerómetros'
+  '{} already has filament recorded. Load it on its own.': '{} ya tiene filamento registrado. Cárgala por separado.'
   '{} and {}': '{} y {}'
   '{} and {} are both mapped here': '{} y {} están asignados aquí'
   ? '{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping.'

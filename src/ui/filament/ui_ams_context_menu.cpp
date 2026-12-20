@@ -81,6 +81,7 @@ HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_bypass_shown_subject_;
 HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_bypass_text_subject_;
 HELIX_PSRAM_BSS char AmsContextMenu::slot_bypass_text_buf_[64];
 HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_gate_check_subject_;
+HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_load_measured_subject_;
 HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_eject_shown_subject_;
 HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_clear_shown_subject_;
 HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_spoolman_shown_subject_;
@@ -123,6 +124,8 @@ void AmsContextMenu::init_subjects() {
         UI_MANAGED_SUBJECT_STRING(slot_bypass_text_subject_, slot_bypass_text_buf_, "",
                                   "ams_slot_bypass_text", s_subjects);
         UI_MANAGED_SUBJECT_INT(slot_gate_check_subject_, 0, "ams_slot_gate_check", s_subjects);
+        UI_MANAGED_SUBJECT_INT(slot_load_measured_subject_, 0, "ams_slot_load_measured",
+                               s_subjects);
         UI_MANAGED_SUBJECT_INT(slot_eject_shown_subject_, 0, "ams_slot_eject_shown", s_subjects);
         UI_MANAGED_SUBJECT_INT(slot_clear_shown_subject_, 0, "ams_slot_clear_shown", s_subjects);
         UI_MANAGED_SUBJECT_INT(slot_spoolman_shown_subject_, 0, "ams_slot_spoolman_shown",
@@ -266,6 +269,7 @@ void AmsContextMenu::on_created(lv_obj_t* menu_obj) {
     lv_subject_set_int(&slot_purge_shown_subject_, 0);
     lv_subject_set_int(&slot_bypass_shown_subject_, 0);
     lv_subject_set_int(&slot_gate_check_subject_, 0);
+    lv_subject_set_int(&slot_load_measured_subject_, 0);
     lv_subject_set_int(&slot_eject_shown_subject_, 0);
     lv_subject_set_int(&slot_clear_shown_subject_, 0);
     publish_spoolman_rows();
@@ -454,6 +458,13 @@ void AmsContextMenu::on_created(lv_obj_t* menu_obj) {
         lv_subject_set_int(&slot_gate_check_subject_, system_busy ? 1 : 2);
     }
 
+    // Not gated on the tool being empty: measuring the filament already loaded is
+    // how a heater model warning about it is settled.
+    if (backend_ && backend_->supports_measured_load()) {
+        const bool blocked = system_busy || print_blocks_load || !acts.load.reason.empty();
+        lv_subject_set_int(&slot_load_measured_subject_, blocked ? 1 : 2);
+    }
+
     // Preload moves filament only between spool and gate, but the firmware
     // refuses it mid-print and while any filament is loaded, and reports that
     // refusal only to its console.
@@ -624,6 +635,11 @@ void AmsContextMenu::handle_bypass_toggle() {
 void AmsContextMenu::handle_gate_check() {
     spdlog::info("[AmsContextMenu] Check gate requested for slot {}", get_item_index());
     dispatch_ams_action(MenuAction::CHECK_GATE);
+}
+
+void AmsContextMenu::handle_load_measured() {
+    spdlog::info("[AmsContextMenu] Load and measure requested for slot {}", get_item_index());
+    dispatch_ams_action(MenuAction::LOAD_MEASURED);
 }
 
 void AmsContextMenu::handle_clear_fault() {
@@ -829,6 +845,7 @@ void AmsContextMenu::register_callbacks() {
         {"ams_context_load_cb", on_load_cb},
         {"ams_context_unload_cb", on_unload_cb},
         {"ams_context_gate_check_cb", on_gate_check_cb},
+        {"ams_context_load_measured_cb", on_load_measured_cb},
         {"ams_context_eject_cb", on_eject_cb},
         {"ams_context_preload_cb", on_preload_cb},
         {"ams_context_mount_cb", on_mount_cb},
@@ -882,6 +899,12 @@ void AmsContextMenu::on_gate_check_cb(lv_event_t* /*e*/) {
     auto* self = get_active_instance();
     if (self) {
         self->handle_gate_check();
+    }
+}
+
+void AmsContextMenu::on_load_measured_cb(lv_event_t* /*e*/) {
+    if (auto* self = get_active_instance()) {
+        self->handle_load_measured();
     }
 }
 
@@ -1033,8 +1056,8 @@ void dispatch_slot_menu_action(const SlotMenuHost& host, AmsContextMenu::MenuAct
                                int slot) {
     using MenuAction = AmsContextMenu::MenuAction;
 
-    // EJECT / RECOVER_POSITION / CHECK_GATE / PRELOAD / CLEAR_SPOOL / CLEAR_FAULT /
-    // MARK_AVAILABLE are
+    // EJECT / RECOVER_POSITION / CHECK_GATE / PRELOAD / LOAD_MEASURED / CLEAR_SPOOL /
+    // CLEAR_FAULT / MARK_AVAILABLE are
     // pure backend calls; see ams_dispatch_backend_action().
     if (ams_dispatch_backend_action(
             action, slot, host.path_canvas ? host.path_canvas() : nullptr, [host](int s) {

@@ -1445,6 +1445,7 @@ translations:
   "Learn the basics: the setup wizard, moving around the screens, and touch gestures.": '설정 마법사, 화면 이동, 터치 제스처 등 기본 사용법을 익힙니다.'
   Load a new spool into {}, or turn on auto refill with a matching spool, then resume.: '{}에 새 스풀을 로드하거나 일치하는 스풀로 자동 리필을 켠 후 재개하세요.'
   Load all stopped: '전체 로드 중지됨'
+  Load and Measure: '로드 후 측정'
   "Load and unload": '로드 및 언로드'
   ? Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion.
   : '더 짧은 단위로 로드 또는 언로드하거나 extruder 섹션의 max_extrude_only_distance 값을 높이세요. 슬라이서와 시작 G-code의 상대/절대 압출 설정이 일치하는지 확인하세요.'
@@ -7241,6 +7242,7 @@ translations:
   '{} Settings': '{} 설정'
   '{} Tools': '툴 {}개'
   '{} accelerometers': '가속도계 {}개'
+  '{} already has filament recorded. Load it on its own.': '{}에 이미 필라멘트가 등록되어 있습니다. 따로 로드하세요.'
   '{} and {}': '{} 및 {}'
   '{} and {} are both mapped here': '{} 및 {} 모두 여기에 매핑되어 있습니다'
   ? '{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping.'

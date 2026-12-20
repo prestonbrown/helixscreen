@@ -73,6 +73,7 @@ class AmsContextMenu : public ContextMenu {
     enum class MenuAction {
         CANCELLED,        ///< User dismissed menu without action
         LOAD,             ///< Load filament from this slot
+        LOAD_MEASURED,    ///< Load, measuring the heat the filament takes (INDX)
         UNLOAD,           ///< Unload filament from toolhead
         EJECT,            ///< Eject filament from lane (release spool)
         RECOVER_POSITION, ///< Retract filament stranded past the hub back into the lane
@@ -260,6 +261,8 @@ class AmsContextMenu : public ContextMenu {
     static char slot_bypass_text_buf_[64];
     // Check Slot (AmsBackend::supports_gate_check()): 0 hidden, 1 disabled, 2 enabled.
     static helix::Subject slot_gate_check_subject_;
+    // Load and Measure (AmsBackend::supports_measured_load()): 0 hidden, 1 disabled, 2 enabled.
+    static helix::Subject slot_load_measured_subject_;
     // Eject beside Unload on the loaded lane: 0 hidden, 1 disabled, 2 enabled.
     static helix::Subject slot_eject_shown_subject_;
     // 1 = the slot carries an assignment, so Clear Spool is offered.
@@ -300,6 +303,7 @@ class AmsContextMenu : public ContextMenu {
     void handle_unload();
     void handle_eject();
     void handle_gate_check();
+    void handle_load_measured();
     void handle_preload();
     void handle_mount();
     void handle_park();
@@ -448,6 +452,7 @@ class AmsContextMenu : public ContextMenu {
     static void on_unload_cb(lv_event_t* e);
     static void on_eject_cb(lv_event_t* e);
     static void on_gate_check_cb(lv_event_t* e);
+    static void on_load_measured_cb(lv_event_t* e);
     static void on_preload_cb(lv_event_t* e);
     static void on_mount_cb(lv_event_t* e);
     static void on_park_cb(lv_event_t* e);
