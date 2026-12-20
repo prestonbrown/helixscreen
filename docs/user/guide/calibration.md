@@ -813,7 +813,7 @@ Load the filament you print with most, and clear the bed.
 
    ![First-Layer Coach judging: one strip at a time beside the three drawings](../../images/user/calibration-first-layer-coach-judging.png)
 
-   Use the arrows to move between strips and tap **This one is best** on the one you like. A strip you backed off on can't be picked: it is the too-low one, and the strip before it is the lowest you can pick.
+   Use the arrows, or tap a strip in the list, to move between strips, and tap **This one is best** on the one you like. A strip you backed off on can't be picked: it is the too-low one, and the strip before it is the lowest you can pick.
 7. The chosen offset is applied at once. Then:
    - **Fine-tune it** (after a coarse pass) prints six strips in 0.025 mm steps around your pick. **Try higher** or **Try lower** appears when the best strip was at the end of the pass.
    - **Save** keeps the offset after a restart, the same way **Save** does on the Z-offset screen. Where that saves into `printer.cfg`, Klipper restarts, so it waits until no print is running and asks first. A printer that keeps its Z offset on its own has nothing to save.

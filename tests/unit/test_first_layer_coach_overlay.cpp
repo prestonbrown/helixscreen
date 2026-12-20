@@ -369,3 +369,45 @@ TEST_CASE_METHOD(
     REQUIRE(samples != nullptr);
     CHECK(lv_obj_get_child_count(samples) == 3);
 }
+
+TEST_CASE_METHOD(ShownCoachFixture, "a tap on a strip in the judging map judges that strip",
+                 "[first_layer_coach][flc_overlay]") {
+    REQUIRE(overlay.show(lv_screen_active()));
+    settle();
+    overlay.start_run_for_test(helix::coach::pass_for(helix::coach::Answer::TooHigh, 0.2f), 0);
+    status(
+        {{"print_stats", {{"state", "printing"}, {"filename", helix::coach::upload_filename()}}}});
+    lv_obj_t* root = overlay.get_root();
+    lv_obj_t* running =
+        lv_obj_find_by_name(lv_obj_find_by_name(root, "flc_run_map"), "flc_strip_3");
+    REQUIRE(running != nullptr);
+    CHECK_FALSE(lv_obj_is_clickable(running));
+
+    for (int n = 1; n <= 6; ++n) {
+        const std::string of = std::to_string(n) + "/6";
+        overlay.on_gcode_line_for_test("echo: helix_coach:strip=" + of);
+        const double mm = overlay.session_for_test().asked_microns() / 1000.0;
+        status({{"gcode_move", {{"homing_origin", {0.0, 0.0, mm, 0.0}}}}});
+        overlay.on_gcode_line_for_test("echo: helix_coach:print=" + of);
+    }
+    status({{"print_stats", {{"state", "complete"}}}});
+    REQUIRE(overlay.stage() == FirstLayerCoachOverlay::JUDGE);
+    REQUIRE(overlay.judged_for_test() == 0);
+    lv_obj_t* row = lv_obj_find_by_name(lv_obj_find_by_name(root, "flc_judge_map"), "flc_strip_3");
+    REQUIRE(row != nullptr);
+    CHECK(lv_obj_is_clickable(row));
+
+    overlay.judge_strip_for_test(3);
+    CHECK(overlay.judged_for_test() == 3);
+    CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "flc_strip_state_3")) ==
+          FirstLayerCoachOverlay::Judged);
+    CHECK(std::string(lv_subject_get_string(lv_xml_get_subject(nullptr, "flc_judge_title"))) ==
+          "Strip 4 of 6");
+
+    // Once a strip is picked the map only shows the result.
+    overlay.pick_for_test();
+    REQUIRE(overlay.stage() == FirstLayerCoachOverlay::RESULT);
+    CHECK_FALSE(lv_obj_is_clickable(row));
+    overlay.judge_strip_for_test(0);
+    CHECK(overlay.judged_for_test() == 3);
+}

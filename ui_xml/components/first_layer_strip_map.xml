@@ -6,7 +6,8 @@
      strip up to flc_strip_count, each showing its Z offset (flc_strip_offset_N)
      and looking as flc_strip_state_N says: 0 planned, 1 printing (lit), 2 printed,
      3 backed off (the too-low witness), 4 the strip the judging is on, 5 held:
-     printed after a back-off, at the height the descent stopped at. -->
+     printed after a back-off, at the height the descent stopped at. While the
+     coach is judging (flc_stage 3) a tap on a row moves the judging to it. -->
 <component>
   <styles>
     <style name="strip_planned" bg_opa="0" border_width="1" border_color="#border" text_color="#text_muted"/>
@@ -28,6 +29,9 @@
               style_pad_ver="0" flex_flow="row" style_flex_cross_place="center" style_flex_main_place="end"
               scrollable="false" clickable="false">
         <style name="strip_planned"/>
+        <style name="styles.press_wash" selector="pressed"/>
+        <bind_flag_if_eq subject="flc_stage" flag="clickable" ref_value="3"/>
+        <event_cb trigger="clicked" callback="on_flc_judge_strip" user_data="${i}"/>
         <bind_style_if_eq name="strip_printing" subject="flc_strip_state_${i}" ref_value="1"/>
         <bind_style_if_eq name="strip_printed" subject="flc_strip_state_${i}" ref_value="2"/>
         <bind_style_if_eq name="strip_backed_off" subject="flc_strip_state_${i}" ref_value="3"/>
