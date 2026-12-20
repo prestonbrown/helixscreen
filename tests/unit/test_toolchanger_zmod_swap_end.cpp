@@ -330,3 +330,31 @@ TEST_CASE("A firmware load from a homed machine has no homing step", "[toolchang
     CHECK(tc.get_operation_step_model(StepOperationType::LOAD_FRESH).steps.size() == 4);
     CHECK(tc.get_system_info().operation_phase < 0);
 }
+
+TEST_CASE("A LOAD_FILAMENT typed into the console reads as loading until Klipper goes idle",
+          "[toolchanger][zmod][steps]") {
+    ToolChangerHelper tc(4);
+    ready_c5_loader(tc);
+
+    tc.feed(json{{"idle_timeout", {{"state", "Printing"}}}});
+    ToolChangerTestAccess::feed_zmod_marker(
+        tc, "info Loading filament at 240.0 for 125.0mm at 3.33 mm/s");
+    CHECK(tc.get_system_info().action == AmsAction::LOADING);
+    tc.feed(json{{"idle_timeout", {{"state", "Ready"}}}});
+    CHECK_FALSE(tc.get_system_info().is_busy());
+}
+
+TEST_CASE("A console pickup that goes on to load reads as loading, not as a swap",
+          "[toolchanger][zmod][steps]") {
+    ToolChangerHelper tc(4);
+    ready_c5_loader(tc);
+
+    tc.feed(json{{"idle_timeout", {{"state", "Printing"}}}});
+    ToolChangerTestAccess::feed_zmod_marker(tc, "// Grab attempt for T3: 1 of 5...");
+    REQUIRE(tc.get_system_info().action == AmsAction::SELECTING);
+    ToolChangerTestAccess::feed_zmod_marker(
+        tc, "info Loading filament at 240.0 for 125.0mm at 3.33 mm/s");
+    CHECK(tc.get_system_info().action == AmsAction::LOADING);
+    tc.feed(json{{"idle_timeout", {{"state", "Ready"}}}});
+    CHECK_FALSE(tc.get_system_info().is_busy());
+}

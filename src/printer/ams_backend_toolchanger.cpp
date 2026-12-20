@@ -370,6 +370,25 @@ void AmsBackendToolChanger::on_zmod_marker_line(const std::string& line) {
             if (fw_load_.active()) {
                 fw_load_.apply(fw_event);
                 publish_fw_load_locked();
+            } else if (fw_event == helix::toolchanger_addon::FwLoadEvent::Loading &&
+                       !pending_dispatch_action_.has_value() && !feed_active_) {
+                // A LOAD_FILAMENT typed into the console, or the second half of
+                // a pickup the console started. Nothing of ours dispatched it,
+                // so Klipper going idle ends it like any marker swap.
+                const bool idle = system_info_.action == AmsAction::IDLE;
+                const bool swapping = system_info_.action == AmsAction::SELECTING ||
+                                      system_info_.action == AmsAction::UNLOADING;
+                if (idle || (swapping && marker_swap_open_)) {
+                    system_info_.action = AmsAction::LOADING;
+                    system_info_.operation_detail.clear();
+                    system_info_.operation_phase = -1;
+                    step_action_.reset();
+                    if (!marker_swap_open_) {
+                        marker_swap_open_ = true;
+                        marker_swap_saw_printing_ = klipper_printing_.value_or(true);
+                        marker_swap_opened_at_ = feed_clock_();
+                    }
+                }
             }
         }
         emit_event(EVENT_STATE_CHANGED);
@@ -1191,7 +1210,8 @@ bool AmsBackendToolChanger::end_marker_swap_on_idle_locked(const nlohmann::json&
     marker_swap_open_ = false;
     if (pending_dispatch_action_.has_value() || feed_active_ ||
         (system_info_.action != AmsAction::SELECTING &&
-         system_info_.action != AmsAction::UNLOADING)) {
+         system_info_.action != AmsAction::UNLOADING &&
+         system_info_.action != AmsAction::LOADING)) {
         return false;
     }
     spdlog::info("{} Swap the screen did not start has ended: {}", backend_log_tag(),
