@@ -10,6 +10,7 @@
 LVGL_PATCHED_FILES := \
 	src/drivers/sdl/lv_sdl_window.c \
 	src/drivers/sdl/lv_sdl_sw.c \
+	src/drivers/sdl/lv_sdl_private.h \
 	src/drivers/sdl/lv_sdl_keyboard.c \
 	src/themes/default/lv_theme_default.c \
 	src/core/lv_observer.c \
