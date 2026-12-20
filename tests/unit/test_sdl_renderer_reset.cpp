@@ -91,3 +91,26 @@ TEST_CASE_METHOD(LVGLTestFixture, "SDL window: a lost render device shows the fr
     lv_refr_now(window.display);
     CHECK(window.pixel() == 0x2040C0);
 }
+
+TEST_CASE_METHOD(LVGLTestFixture, "SDL window: a renderer that could not be remade is retried",
+                 "[display][sdl]") {
+    SdlWindow window;
+    REQUIRE(window.display != nullptr);
+    lv_obj_t* screen = lv_display_get_screen_active(window.display);
+    lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, 0);
+    lv_refr_now(window.display);
+
+    // With no driver named, the dummy video driver has no accelerated renderer.
+    SDL_SetHint(SDL_HINT_RENDER_DRIVER, "");
+    SDL_Event lost = {};
+    lost.type = SDL_RENDER_DEVICE_RESET;
+    REQUIRE(SDL_PushEvent(&lost) == 1);
+    window.pump();
+    REQUIRE(window.renderer() == nullptr);
+
+    SDL_SetHint(SDL_HINT_RENDER_DRIVER, "software");
+    lv_obj_set_style_bg_color(screen, lv_color_hex(0x2040C0), 0);
+    lv_refr_now(window.display);
+    REQUIRE(window.renderer() != nullptr);
+    CHECK(window.pixel() == 0x2040C0);
+}
