@@ -27,7 +27,6 @@
 #include "../test_helpers/modal_answer.h"
 #include "../test_helpers/scoped_breakpoint.h"
 #include "../test_helpers/scoped_platform_tier.h"
-#include "../test_helpers/toast_log.h"
 #include "../test_helpers/toolchanger_test_access.h"
 #include "../test_helpers/widget_in_tree.h"
 #include "../ui_test_utils.h"
@@ -452,21 +451,17 @@ TEST_CASE_METHOD(BoxWinsFixture, "the summary says when the printer holds no mat
     lv_subject_set_int(endless, endless_before);
 }
 
-TEST_CASE_METHOD(BoxWinsFixture, "settling a disagreement on a lane with no material waits for one",
+TEST_CASE_METHOD(BoxWinsFixture, "taking over a spool that names no material asks for one",
                  "[ams_edit_overlay][box_wins][live_save]") {
-    const bool unlink = GENERATE(true, false);
     const bool pick = GENERATE(true, false);
-    CAPTURE(unlink, pick);
-    if (!unlink) {
-        // The spool's own record names no material to take over.
-        client.spoolman_mock().get_mock_spools().back().material.clear();
-    }
+    CAPTURE(pick);
+    client.spoolman_mock().get_mock_spools().back().material.clear();
     SlotInfo lane = box_lane();
     lane.material.clear();
     open(true, lane);
     REQUIRE(access.spool_disagrees() == 1);
 
-    tap(unlink ? "btn_unlink_disagreeing" : "btn_reapply_spool");
+    tap("btn_reapply_spool");
     settle();
     CHECK_FALSE(fired); // a color with no material reaches no lane
     CHECK(lv_dropdown_is_open(access.widget("dropdown_material")));
@@ -474,21 +469,18 @@ TEST_CASE_METHOD(BoxWinsFixture, "settling a disagreement on a lane with no mate
     if (pick) {
         REQUIRE(access.pick_dropdown("dropdown_material", "PETG"));
         settle();
-        if (!unlink) {
-            // A material the spool's record does not state: update the record?
-            CHECK_FALSE(fired);
-            lv_obj_t* dialog = ModalStack::instance().top_dialog();
-            REQUIRE(dialog != nullptr);
-            lv_obj_send_event(lv_obj_find_by_name(dialog, "btn_primary"), LV_EVENT_CLICKED,
-                              nullptr);
-            for (int i = 0; i < 5 && !fired; ++i) {
-                settle();
-            }
+        // A material the spool's record does not state: update the record?
+        CHECK_FALSE(fired);
+        lv_obj_t* dialog = ModalStack::instance().top_dialog();
+        REQUIRE(dialog != nullptr);
+        lv_obj_send_event(lv_obj_find_by_name(dialog, "btn_primary"), LV_EVENT_CLICKED, nullptr);
+        for (int i = 0; i < 5 && !fired; ++i) {
+            settle();
         }
         REQUIRE(fired);
         CHECK(captured.slot_info.material == "PETG");
-        CHECK(captured.slot_info.spoolman_id == (unlink ? 0 : 149));
-        CHECK(captured.slot_info.color_rgb == (unlink ? 0xFF0000U : 0x000000U));
+        CHECK(captured.slot_info.spoolman_id == 149);
+        CHECK(captured.slot_info.color_rgb == 0x000000U);
     } else {
         access.call_handle_back();
         settle();
@@ -500,18 +492,27 @@ TEST_CASE_METHOD(BoxWinsFixture, "settling a disagreement on a lane with no mate
     close_editor_overlay();
 }
 
-TEST_CASE_METHOD(BoxWinsFixture, "leaving while an unlink waits for a material says so",
+TEST_CASE_METHOD(BoxWinsFixture, "unlinking takes the link and nothing the user left unsaved",
                  "[ams_edit_overlay][box_wins][live_save]") {
+    const std::string material = GENERATE("", "PLA");
+    CAPTURE(material);
     SlotInfo lane = box_lane();
-    lane.material.clear();
+    lane.material = material;
     open(true, lane);
+    SlotInfo typed = access.working_info();
+    typed.color_rgb = 0x00FF00;
+    typed.brand = "Somebody";
+    access.set_working_info(typed);
+
     tap("btn_unlink_disagreeing");
     settle();
-    helix::test::ToastLog toasts;
+
+    REQUIRE(fired); // nothing to choose first
+    CHECK(captured.slot_info.spoolman_id == 0);
+    CHECK(captured.slot_info.material == material);
+    CHECK(captured.slot_info.color_rgb == 0xFF0000U);
+    CHECK(captured.slot_info.brand == "Creality");
     close_editor_overlay();
-    settle();
-    CHECK_FALSE(captured.saved);
-    CHECK(toasts.shown.size() == 1);
 }
 
 TEST_CASE_METHOD(BoxWinsFixture,

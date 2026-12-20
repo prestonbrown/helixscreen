@@ -2469,6 +2469,18 @@ SlotInfo* AmsBackendCfs::bay_locked(int slot_index) {
     return nullptr;
 }
 
+bool AmsBackendCfs::only_unlinks_bay(int slot_index, const SlotInfo& edited) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const SlotInfo* bay = system_info_.get_slot_global(slot_index);
+    if (bay == nullptr || !spool_link_of(*bay).any() || spool_link_of(edited).any()) {
+        return false;
+    }
+    SlotInfo unlinked = *bay;
+    unlinked.clear_spoolman_link();
+    return !helix::ams::any_observed(
+        helix::ams::user_edit_observation(unlinked, edited, /*spool_owns_linked_fields=*/false));
+}
+
 AmsError AmsBackendCfs::apply_user_edit(int slot_index, const SlotInfo& info) {
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -2491,6 +2503,7 @@ AmsError AmsBackendCfs::apply_user_edit(int slot_index, const SlotInfo& info) {
     if (macro_variant_ == CfsMacroVariant::Fork) {
         written.material = helix::text_io::to_upper(info.material);
     }
+    const bool only_unlinks = only_unlinks_bay(slot_index, written);
 
     // The box holds the colour and material, so the edit goes to the box; the
     // lane shows it as pending until the box restates it. What the box holds
@@ -2508,9 +2521,14 @@ AmsError AmsBackendCfs::apply_user_edit(int slot_index, const SlotInfo& info) {
         }
         record();
     };
-    if (auto err = push_slot_identity_to_firmware(slot_index, written, on_written,
-                                                  withdraw_edit_if_rejected(slot_index));
-        !err.success()) {
+    // The link of a bay with no material is the record's alone: the Fork module takes a
+    // spool only beside a material, the K1 and K2 box none. A box write would empty the
+    // bay's profile, or state its color with no material.
+    if (only_unlinks && (written.material.empty() || macro_variant_ != CfsMacroVariant::Fork)) {
+        on_written();
+    } else if (auto err = push_slot_identity_to_firmware(slot_index, written, on_written,
+                                                         withdraw_edit_if_rejected(slot_index));
+               !err.success()) {
         return err;
     }
     if (written.material != info.material) {

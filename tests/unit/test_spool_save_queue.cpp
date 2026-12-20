@@ -880,6 +880,14 @@ TEST_CASE_METHOD(QueueFixture, "an external spool whose clear fails is still the
         CHECK(reports[0].lane.spoolman_id == 9);
         CHECK_FALSE(archived(9));
     }
+    SECTION("the host changes first: the next printer is not given this spool") {
+        for (int n = 1; n <= 8; ++n) {
+            client.mock_db_set("lane_data", "lane" + std::to_string(n), nullptr);
+        }
+        AmsState::instance().clear_backends();
+        settle();
+        CHECK_FALSE(AmsState::instance().get_external_spool_info().has_value());
+    }
     SECTION("taken") {
         client.fire_deferred("server.database.delete_item");
         settle();

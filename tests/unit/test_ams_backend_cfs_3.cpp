@@ -239,6 +239,41 @@ TEST_CASE("CFS Fork: an edit naming no colour keeps the colour the box holds",
     CHECK(b.captured[0].find("808080") == std::string::npos);
 }
 
+TEST_CASE("CFS: unlinking a bay with no material takes the link and sends the box nothing",
+          "[ams][cfs][fork][firmware_writeback][live_save]") {
+    const bool fork = GENERATE(true, false);
+    CAPTURE(fork);
+    helix::test::RegisteredWired<CfsRemapHelper> reg;
+    auto& b = *reg;
+    b.fire_status(make_cfs_notification(
+        fork ? make_flat_box("", "", "", "#1A1A1A")
+             : make_single_unit_box({"-1", "101001", "101001", "101001"},
+                                    {"01A1A1A", "0FFFFFF", "00A2989", "0C12E1F"})));
+    // Linked in the lane record, which is where a bay with no material keeps it.
+    helix::ams::FilamentSlotOverride linked;
+    linked.spoolman_id = 42;
+    CfsTestAccess::seed_override(b, 0, linked);
+    b.fire_status(make_cfs_notification(
+        fork ? make_flat_box("", "", "", "#1A1A1A")
+             : make_single_unit_box({"-1", "101001", "101001", "101001"},
+                                    {"01A1A1A", "0FFFFFF", "00A2989", "0C12E1F"})));
+    const SlotInfo before = b.get_slot_info(0);
+    REQUIRE(before.spoolman_id == 42);
+    REQUIRE(before.material.empty());
+    b.captured.clear();
+
+    SlotInfo after = before;
+    after.clear_spoolman_link();
+    REQUIRE(b.commit_user_edit(0, before, after).success());
+    helix::ui::UpdateQueue::instance().drain();
+
+    CHECK(b.captured.empty());
+    CHECK(b.get_slot_info(0).spoolman_id == 0);
+    CHECK(b.get_slot_info(0).color_rgb == before.color_rgb);
+    const auto record = CfsTestAccess::get_override(b, 0);
+    CHECK((!record || record->spoolman_id == 0));
+}
+
 TEST_CASE("CFS Fork: a material outside the G-code-safe set sends no slot write",
           "[ams][cfs][fork][firmware_writeback][gcode_param]") {
     helix::test::RegisteredWired<CfsRemapHelper> reg;

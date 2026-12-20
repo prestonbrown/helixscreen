@@ -734,7 +734,16 @@
                 style_pad_gap="#space_xs" scrollable="false">
           <text_body width="#ams_edit_label_w" text="Temps" long_mode="dots"/>
           <text_small name="filament_temps"
-                      flex_grow="1" bind_text="ams_edit_temp_text" long_mode="dots" style_text_color="#text_muted"/>
+                      flex_grow="1" bind_text="ams_edit_temp_text" long_mode="dots" style_text_color="#text_muted">
+            <bind_flag_if_eq subject="ams_edit_material_wait" flag="hidden" ref_value="1"/>
+          </text_small>
+          <!-- A change waits for its material. There are no temperatures without one, and the
+               open material list leaves this half of the row free. -->
+          <text_small name="material_wait_note"
+                      flex_grow="1" text="Choose a material to save this." long_mode="wrap" style_text_color="#warning"
+                      hidden="true">
+            <bind_flag_if_eq subject="ams_edit_material_wait" flag="hidden" ref_value="0"/>
+          </text_small>
           <tag_badge subject="ams_edit_tag_temps"/>
         </lv_obj>
 

@@ -1128,6 +1128,9 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// holds mutex_.
     SlotInfo* bay_locked(int slot_index);
 
+    /// Whether @p edited is the bay as it stands, less the link to its spool. Takes mutex_.
+    [[nodiscard]] bool only_unlinks_bay(int slot_index, const SlotInfo& edited) const;
+
     /// Dispatch a load/unload/swap CR_BOX_* script with proper completion
     /// semantics: ensures the toolhead is homed, sends the gcode, and flips
     /// `system_info_.action` back to IDLE *only when Klipper finishes the

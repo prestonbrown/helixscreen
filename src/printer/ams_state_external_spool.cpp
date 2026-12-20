@@ -567,22 +567,24 @@ void AmsState::clear_external_spool_info(helix::ams::PendingSettled done) {
     cleared.material = std::string();
     helix::ams::file_pending(helix::ams::kBypassLaneId, cleared);
     write_bypass_record(nullptr);
-    const auto ended = [held, generation = bypass_write_generation_, done = std::move(done)](
-                           helix::ams::PendingOutcome outcome, const std::string& reason) {
-        AmsState& self = AmsState::instance();
-        // A later write says what is there now.
-        if (outcome != helix::ams::PendingOutcome::Echoed && held &&
-            self.bypass_write_generation_ == generation) {
-            if (self.bypass_record_holder() == nullptr) {
-                self.bypass_record_read_ = held;
+    const auto ended =
+        [held, generation = bypass_write_generation_, connection = bypass_connection_generation_,
+         done = std::move(done)](helix::ams::PendingOutcome outcome, const std::string& reason) {
+            AmsState& self = AmsState::instance();
+            // A later write says what is there now, and another printer has a spool of its own.
+            if (outcome != helix::ams::PendingOutcome::Echoed && held &&
+                self.bypass_write_generation_ == generation &&
+                self.bypass_connection_generation_ == connection) {
+                if (self.bypass_record_holder() == nullptr) {
+                    self.bypass_record_read_ = held;
+                }
+                helix::ams::file_bypass_record(&*held);
+                self.refresh_external_spool();
             }
-            helix::ams::file_bypass_record(&*held);
-            self.refresh_external_spool();
-        }
-        if (done) {
-            done(outcome, reason);
-        }
-    };
+            if (done) {
+                done(outcome, reason);
+            }
+        };
     helix::ams::await_pending(
         helix::ams::kBypassLaneId, filed_before,
         [token = async_lifetime_.token(), ended](helix::ams::PendingOutcome outcome,
@@ -610,7 +612,9 @@ void AmsState::clear_external_spool(helix::ams::PendingSettled done) {
 void AmsState::apply_external_spool_store(const SlotInfo& info, SlotEditOrigin origin) {
     // Same emptiness predicate as the FilamentPanel completion arm.
     const SlotInfo original = raw_external_spool_info().value_or(SlotInfo{});
-    if (has_tracked_spool(info) || !info.material.empty()) {
+    // A spool that only lost its link is still there, also with no material to its name.
+    const bool unlinked = has_tracked_spool(original) && info.has_filament_info();
+    if (has_tracked_spool(info) || !info.material.empty() || unlinked) {
         store_external_spool_info(info);
         // The record is the edit; a meter count from before it no longer
         // describes the spool.

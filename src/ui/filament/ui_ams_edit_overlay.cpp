@@ -398,7 +398,7 @@ bool AmsEditOverlay::show_for_slot(lv_obj_t* parent, int slot_index, const SlotI
 }
 
 void AmsEditOverlay::start_lane_session(const SlotInfo& info) {
-    material_wait_.reset();
+    end_material_wait();
     added_spool_ = {};
     ++session_;
     original_info_ = info;
@@ -781,14 +781,14 @@ void AmsEditOverlay::on_ui_destroyed() {}
 
 void AmsEditOverlay::on_dismissed() {
     lane_observer_.reset();
-    if (!completion_fired_ && lacks_material() && (is_dirty() || material_wait_)) {
+    if (!completion_fired_ && lacks_material() && is_dirty()) {
         ToastManager::instance().show(
             ToastSeverity::WARNING,
             (editor_lane_label(slot_index_) + ": " + lv_tr("Not saved: no material was chosen."))
                 .c_str(),
             5000);
     }
-    material_wait_.reset();
+    end_material_wait();
     // Idempotent: Save and Back have already fired it on their own paths.
     fire_completion(false);
 }
@@ -942,6 +942,7 @@ void AmsEditOverlay::init_subjects() {
         UI_MANAGED_SUBJECT_INT(tag_product_subject_, 0, "ams_edit_tag_product", subjects_);
         UI_MANAGED_SUBJECT_INT(tag_color_subject_, 0, "ams_edit_tag_color", subjects_);
         UI_MANAGED_SUBJECT_INT(tag_temps_subject_, 0, "ams_edit_tag_temps", subjects_);
+        UI_MANAGED_SUBJECT_INT(material_wait_subject_, 0, "ams_edit_material_wait", subjects_);
         UI_MANAGED_SUBJECT_INT(measured_shown_subject_, 0, "ams_edit_measured_shown", subjects_);
         UI_MANAGED_SUBJECT_INT(measured_color_subject_, 0, "ams_edit_measured_color", subjects_);
         UI_MANAGED_SUBJECT_STRING(measured_text_subject_, measured_text_buf_, "",
@@ -1279,31 +1280,33 @@ void AmsEditOverlay::selection_changed() {
     update_temp_display();
     if (lacks_material()) {
         ask_for_material(); // a brand alone
-    } else if (material_wait_) {
+    } else if (const auto page = end_material_wait()) {
         // Everything that waited for the material saves with it, in one change.
-        const MaterialWait waited = *std::exchange(material_wait_, std::nullopt);
-        set_page(waited.page);
-        if (waited.op == SpoolOp::Unlink) {
-            send_unlink();
-        } else {
-            handle_save();
-        }
+        set_page(*page);
+        handle_save();
     }
 }
 
-void AmsEditOverlay::ask_for_material(SpoolOp op) {
-    if (!material_wait_) {
-        material_wait_ = MaterialWait{lv_subject_get_int(&page_subject_), op};
+void AmsEditOverlay::ask_for_material() {
+    if (!material_wait_page_) {
+        material_wait_page_ = lv_subject_get_int(&page_subject_);
+        lv_subject_set_int(&material_wait_subject_, 1);
     }
     spdlog::info("[AmsEditOverlay] Slot {}: the change waits for a material", slot_index_);
     set_page(kPageFilament);
-    show_save_problem(lv_tr("Choose a material to save this."));
     set_save_state(kSaveIdle);
-    // Behind the brand panel it opens once that has closed.
+    // Behind the keypad or the brand panel it opens once that has closed.
     lv_obj_t* top = helix::nav::top_overlay();
     if (is_visible() && (top == nullptr || top == overlay_root_)) {
         open_material_list();
     }
+}
+
+std::optional<int> AmsEditOverlay::end_material_wait() {
+    if (subjects_initialized_) {
+        lv_subject_set_int(&material_wait_subject_, 0);
+    }
+    return std::exchange(material_wait_page_, std::nullopt);
 }
 
 void AmsEditOverlay::open_material_list() {
@@ -1320,7 +1323,7 @@ void AmsEditOverlay::drop_for_no_material() {
     if (lv_obj_t* list = find_widget("dropdown_material")) {
         lv_dropdown_close(list);
     }
-    material_wait_.reset();
+    end_material_wait();
     restore_original_values();
     set_page(kPageSummary);
     show_save_problem(lv_tr("Not saved: no material was chosen."));
@@ -2708,7 +2711,7 @@ void AmsEditOverlay::handle_brand_panel_closed() {
         drop_brand_panel_pick();
     }
     brand_panel_confirmed_ = false;
-    if (material_wait_) {
+    if (material_wait_page_) {
         open_material_list();
     }
 }
@@ -3615,6 +3618,13 @@ void AmsEditOverlay::handle_weight_tap() {
                                  .user_data = this};
     // A spool's usual remaining weights: one tap sets one.
     config.presets = {250.0f, 500.0f, 750.0f, 1000.0f};
+    // The keypad hides what is on the screen beside the editor as it closes, an open list
+    // included, so a weight that waits for its material opens the list after that.
+    config.on_confirm = [this, token = object_lifetime_.token()](float) {
+        if (token && material_wait_page_) {
+            open_material_list();
+        }
+    };
     ui_keypad_show(&config);
 }
 
@@ -3916,16 +3926,8 @@ void AmsEditOverlay::handle_unlink_disagreeing_spool() {
     }
     spdlog::info("[AmsEditOverlay] Unlinking disagreeing spool {} from slot {}",
                  working_info_.spoolman_id, slot_index_);
-    if (lacks_material()) {
-        ask_for_material(SpoolOp::Unlink);
-        return;
-    }
-    send_unlink();
-}
-
-void AmsEditOverlay::send_unlink() {
-    stage_selection_into_working();
-    stage_pending_color_into_working();
+    // Only the link goes: the lane keeps the filament it holds, described or not.
+    restore_original_values();
     working_info_.unlink_as_different_filament(original_info_);
     confirm(change_from_form(SpoolOp::Unlink), AfterSave::reverting());
 }
@@ -3938,12 +3940,12 @@ void AmsEditOverlay::handle_back() {
         return;
     case kPageFilament:
     case kPageDetails:
-        if (material_wait_ && lacks_material()) {
+        if (material_wait_page_ && lacks_material()) {
             drop_for_no_material();
             return;
         }
         // Back leaves the whole Filament form: what was changed saves now.
-        material_wait_.reset();
+        end_material_wait();
         set_page(kPageSummary);
         commit_live_if_dirty();
         return;

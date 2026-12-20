@@ -1866,10 +1866,12 @@ logs each one, and the end of a registry session fails its open requests.
 An editor still open on such a change shows the message and goes back to what the lane holds.
 
 A filament always has a material, and one the user chose. A lane or external spool without one
-shows "Not set". Confirming a color, weight or brand there keeps it on the form, says that a
+shows "Not set". Confirming a color, weight or brand there keeps it on the form, says on the page that a
 material is needed and opens the list (`ask_for_material()`); the pick saves everything as one
-change. Leaving without a pick saves nothing and says so. Settling a
-disagreement with the linked spool (Unlink, or the spool's values) waits the same way. The form for a new spool starts at
+change. Leaving without a pick saves nothing and says so. Taking
+over the values of a linked spool that names no material waits the same way. Unlink does not:
+it takes the link off and leaves the lane the filament it holds. A CFS bay with no material
+keeps its link in the lane record alone, so nothing is sent to the box. The form for a new spool starts at
 PLA. A spool picked from a tracker is linked as its record states it, also without a material.
 
 The message says what was saved when only a part was: the spool's record or the new spool but

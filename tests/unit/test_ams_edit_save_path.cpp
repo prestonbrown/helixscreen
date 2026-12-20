@@ -4,6 +4,7 @@
 // the user saw, or says by lane name that it was not, also once the editor has closed.
 
 #include "ui_color_picker_page.h"
+#include "ui_component_keypad.h"
 
 #include "../test_helpers/ams_edit_overlay_view_access.h"
 #include "../test_helpers/backend_user_edit.h"
@@ -409,6 +410,10 @@ struct NoMaterialEditor : LinkedLaneEditor {
         toasts.shown.clear();
         lanes->writes = 0;
     }
+    void click(const char* name) {
+        REQUIRE(access.widget(name) != nullptr);
+        lv_obj_send_event(access.widget(name), LV_EVENT_CLICKED, nullptr);
+    }
     void confirm_color() {
         access.call_open_color_page();
         settle();
@@ -420,6 +425,10 @@ struct NoMaterialEditor : LinkedLaneEditor {
         settle();
         process_lvgl(400);
         settle();
+    }
+    /// The waiting note, as its own flag says: its page may be hidden around it.
+    bool waiting_note() {
+        return !lv_obj_is_hidden(access.widget("material_wait_note"));
     }
     bool material_list_open() {
         return lv_dropdown_is_open(access.widget("dropdown_material"));
@@ -439,7 +448,15 @@ TEST_CASE_METHOD(NoMaterialEditor, "a change to filament with no material waits 
     if (change == "color") {
         confirm_color();
     } else if (change == "weight") {
-        access.confirm_weight(321.0f);
+        // Through the real keypad, which is still up while its answer is handled.
+        ui_keypad_init(lv_screen_active());
+        click("remaining_tile");
+        slide();
+        for (const char* digit : {"btn_3", "btn_2", "btn_1", "btn_set"}) {
+            lv_obj_t* key = lv_obj_find_by_name(helix::nav::top_overlay(), digit);
+            REQUIRE(key != nullptr);
+            lv_obj_send_event(key, LV_EVENT_CLICKED, nullptr);
+        }
         slide();
     } else {
         access.call_open_brand_panel();
@@ -459,8 +476,9 @@ TEST_CASE_METHOD(NoMaterialEditor, "a change to filament with no material waits 
     CHECK(access.page() == AmsEditOverlay::kPageFilament);
     CHECK(material_list_open());
     CHECK(access.dropdown_selected("dropdown_material") == "Not set");
-    REQUIRE(toasts.shown.size() == 1);
-    toasts.shown.clear();
+    // Said on the page itself, where nothing covers it.
+    CHECK(toasts.shown.empty());
+    CHECK(waiting_note());
 
     SECTION("PLA is a choice like any other") {
         REQUIRE(access.pick_dropdown("dropdown_material", "PLA"));
@@ -475,6 +493,7 @@ TEST_CASE_METHOD(NoMaterialEditor, "a change to filament with no material waits 
         }
         CHECK(lanes->writes == (at == 0 ? 1 : 0)); // all of it in one change
         CHECK(access.page() == AmsEditOverlay::kPageSummary);
+        CHECK_FALSE(waiting_note());
         leave();
     }
     SECTION("Back leaves it unsaved and says so") {
@@ -483,6 +502,7 @@ TEST_CASE_METHOD(NoMaterialEditor, "a change to filament with no material waits 
         CHECK(access.page() == AmsEditOverlay::kPageSummary);
         CHECK(access.save_state() == AmsEditOverlayViewTestAccess::kSaveFailed);
         CHECK_FALSE(access.dirty());
+        CHECK_FALSE(waiting_note());
         CHECK(now().material.empty());
         CHECK(now().color_rgb == before.color_rgb);
         leave();
