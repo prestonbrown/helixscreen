@@ -770,6 +770,8 @@ The bowden tube length from hub to toolhead is read from `AFC_hub.afc_bowden_len
 
 The hub settings (cut, cut_dist, afc_bowden_length, assisted_retract) read the `[AFC_hub <name>]` section of the hub the bowden slider sets, from `AFC/AFC.cfg` or, as AFC's installer lays out a Box Turtle, from the unit's own `AFC/AFC_<unit>.cfg` (every `AFC/*.cfg` is listed and loaded). An edit, and `purge_length` in `[AFC_poop]`, is written at once by `AfcConfigManager::write_key()`: it fetches the file again, changes only that key and uploads it, so edits made on the printer since connect stay. A file that lost the section is not written.
 
+Once the loads finish, a config-backed action whose file the printer does not have (`AfcConfigManager::LoadState::Missing`, a 404 as on COSMOS, which keeps AFC's config read-only) or whose `[AFC_hub]` section is missing is dropped. A fetch that failed for another reason is retried once; if it fails again the actions stay, disabled with "Could not read the AFC config". `kAfcUnitTypeRows` in `src/printer/ams_backend_afc.cpp` holds what a unit type differs in (a CANVAS counts its lanes from 1 and has no Reset Motor Timer).
+
 #### Per-Lane Stepper Fields
 
 Each `AFC_stepper` object provides sensor states (`prep`, `load`, `loaded_to_hub`), buffer state (`buffer_status`), filament readiness (`filament_status`), and distance to hub (`dist_hub`). These are cached in the `LaneSensors` struct per lane (up to 16 lanes).

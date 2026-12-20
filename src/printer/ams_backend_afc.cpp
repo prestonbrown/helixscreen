@@ -55,6 +55,38 @@ namespace helix {
 
 namespace {
 
+/// What an AFC unit type differs in from AFC's defaults. A type with no row has none.
+struct AfcUnitTypeRow {
+    const char* type; ///< AFC.units' type token
+    /// The unit prints its lanes 1 to N, as its lane names count them.
+    bool lanes_count_from_one;
+    /// Its lanes have no espooler motor, so AFC registers no AFC_RESET_MOTOR_TIME.
+    bool no_lane_motor_timer;
+};
+
+constexpr AfcUnitTypeRow kAfcUnitTypeRows[] = {
+    // Elegoo CANVAS (COSMOS's AFC_canvas.py): its lanes are CANVAS_1..4 under labels 1-4 on
+    // its front, each driven by a DC motor, not an espooler.
+    {"canvas", true, true},
+};
+
+const AfcUnitTypeRow* afc_unit_type_row(const std::string& type) {
+    for (const auto& row : kAfcUnitTypeRows) {
+        if (type == row.type) {
+            return &row;
+        }
+    }
+    return nullptr;
+}
+
+/// Whether every unit in @p units is a type whose row says @p field.
+bool every_unit_type(const std::vector<AfcUnitInfo>& units, bool AfcUnitTypeRow::*field) {
+    return !units.empty() && std::all_of(units.begin(), units.end(), [field](const AfcUnitInfo& u) {
+        const AfcUnitTypeRow* row = afc_unit_type_row(u.type);
+        return row && row->*field;
+    });
+}
+
 /// The section of AFC_Macro_Vars.cfg holding the tip-forming variables.
 constexpr const char* kMacroVarsSection = "gcode_macro AFC_MacroVars";
 
@@ -4283,6 +4315,11 @@ void AmsBackendAfc::rebuild_unit_map_from_klipper() {
 
             spdlog::debug("[AMS AFC] Reorganized {} units from unit-level objects",
                           unit_infos_.size());
+            if (every_unit_type(unit_infos_, &AfcUnitTypeRow::lanes_count_from_one)) {
+                system_info_.lanes_count_from_zero = false;
+            } else {
+                system_info_.lanes_count_from_zero.reset();
+            }
         }
     }
 }
@@ -7612,7 +7649,12 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
     bool loaded = configs_loaded_.load(std::memory_order_acquire);
     bool cfg_ready = loaded && afc_config_ && afc_config_->is_loaded();
     bool macro_ready = loaded && macro_vars_config_ && macro_vars_config_->is_loaded();
-    std::string not_loaded_reason = TR_NOOP("Loading configuration...");
+    using LoadState = AfcConfigManager::LoadState;
+    const auto state_of = [loaded](const std::unique_ptr<AfcConfigManager>& m) {
+        return loaded && m ? m->load_state() : LoadState::Pending;
+    };
+    const LoadState cfg_state = state_of(afc_config_);
+    const LoadState macro_state = state_of(macro_vars_config_);
 
     // The hub the bowden slider sets, from AFC.cfg or its unit file (for hub actions)
     const HubConfig hub_config = loaded ? hub_config_unlocked() : HubConfig{};
@@ -7632,7 +7674,9 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
                                                                 : cfg_ready;
         a.enabled = ready;
         if (!ready) {
-            a.disable_reason = not_loaded_reason;
+            const LoadState state = row->source == ConfigSource::Macro ? macro_state : cfg_state;
+            a.disable_reason = state == LoadState::Failed ? TR_NOOP("Could not read the AFC config")
+                                                          : TR_NOOP("Loading configuration...");
             continue;
         }
         if (row->source == ConfigSource::Macro) {
@@ -7650,6 +7694,28 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
         }
     }
 
+    // A setting whose file the printer does not have, or whose [AFC_hub] section the file
+    // lacks, has nothing to edit (COSMOS keeps AFC's config read-only elsewhere, with no
+    // AFC/AFC.cfg), so it goes. A fetch that failed keeps it, disabled, saying so.
+    actions.erase(std::remove_if(actions.begin(), actions.end(),
+                                 [&](const DeviceAction& a) {
+                                     const auto* row = find_config_backed_action(a.id);
+                                     if (!row || a.enabled) {
+                                         return false;
+                                     }
+                                     if (row->source == ConfigSource::Macro) {
+                                         return macro_state == LoadState::Missing;
+                                     }
+                                     return cfg_state == LoadState::Missing ||
+                                            (row->source == ConfigSource::Hub && cfg_ready &&
+                                             !hub_ready);
+                                 }),
+                  actions.end());
+
+    if (every_unit_type(unit_infos_, &AfcUnitTypeRow::no_lane_motor_timer)) {
+        erase_action_ids(actions, {"reset_motor"});
+    }
+
     // Until its hub states its bowden length a slider has none to edit, and a default shown
     // in its place would be sent on the first touch.
     for (auto& a : actions) {
@@ -7662,6 +7728,20 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
         if (!hub_bowden_length_unlocked(bowden_hub_unlocked(tool))) {
             a.enabled = false;
             a.disable_reason = kBowdenUnknownReason;
+        }
+    }
+
+    // A slider cannot show a value outside its range, and the first touch would send one
+    // inside it: a CANVAS's hub sits at the toolhead, 8 mm from the gears, under a bowden
+    // slider that starts at 100 mm. Such a row stays, disabled, saying why.
+    for (auto& a : actions) {
+        const auto* v = std::any_cast<float>(&a.current_value);
+        if (a.type == ActionType::SLIDER && a.enabled && v &&
+            (*v < a.min_value || *v > a.max_value)) {
+            a.enabled = false;
+            a.disable_reason = fmt::format(
+                fmt::runtime(lv_tr("Set to {} in the config, outside this control's range")),
+                fmt::format("{:g} {}", *v, a.unit));
         }
     }
 

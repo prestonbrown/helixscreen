@@ -1055,6 +1055,7 @@ translations:
   Could not open a browser for the update: Could not open a browser for the update
   Could not parse tips database: Could not parse tips database
   Could not reach Spoolman at: Could not reach Spoolman at
+  Could not read the AFC config: Could not read the AFC config
   Could not read the printer's storage: Could not read the printer's storage
   Could not read the screw adjustments from the printer: Could not read the screw adjustments from the printer
   Could not remove the job from the queue: Could not remove the job from the queue
@@ -3756,6 +3757,7 @@ translations:
   Set temperature between {}°C and {}°C: Set temperature between {}°C and {}°C
   ? Set the filament type and color by hand for this slot. If the tag should be readable, re-seat the spool with its label facing the reader once the box is idle
   : Set the filament type and color by hand for this slot. If the tag should be readable, re-seat the spool with its label facing the reader once the box is idle
+  Set to {} in the config, outside this control's range: Set to {} in the config, outside this control's range
   Set up: Set up
   Set up your label printer in Settings: Set up your label printer in Settings
   Set what is really selected and loaded. Nothing moves.: Set what is really selected and loaded. Nothing moves.

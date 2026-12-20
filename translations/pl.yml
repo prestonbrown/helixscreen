@@ -1056,6 +1056,7 @@ translations:
   Could not open a browser for the update: Nie udało się otworzyć przeglądarki dla aktualizacji
   Could not parse tips database: Nie udało się przetworzyć bazy wskazówek
   Could not reach Spoolman at: Nie udało się połączyć ze Spoolman pod
+  Could not read the AFC config: 'Nie udało się odczytać konfiguracji AFC'
   Could not read the printer's storage: Nie udało się odczytać pamięci drukarki
   Could not read the screw adjustments from the printer: Nie udało się odczytać z drukarki regulacji śrub
   Could not remove the job from the queue: Nie udało się usunąć zadania z kolejki
@@ -3744,6 +3745,7 @@ translations:
   Set temperature between {}°C and {}°C: Ustaw temperaturę między {}°C a {}°C
   ? Set the filament type and color by hand for this slot. If the tag should be readable, re-seat the spool with its label facing the reader once the box is idle
   : Ustaw ręcznie typ i kolor filamentu dla tego slotu. Jeśli tag powinien być czytelny, gdy Box jest bezczynny, włóż szpulę ponownie etykietą w stronę czytnika
+  Set to {} in the config, outside this control's range: 'Ustawiono {} w konfiguracji, poza zakresem tego suwaka'
   Set up: Skonfiguruj
   Set up your label printer in Settings: Skonfiguruj drukarkę etykiet w Ustawieniach
   Set what is really selected and loaded. Nothing moves.: Ustaw, co jest naprawdę wybrane i załadowane. Nic się nie poruszy.
