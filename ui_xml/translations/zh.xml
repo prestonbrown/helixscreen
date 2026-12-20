@@ -5184,6 +5184,7 @@
   <translation tag="Start Probing" zh="开始探测"/>
   <translation tag="Start Tuning" zh="开始调校"/>
   <translation tag="Start a new {} h interval? The hours counted so far are discarded." zh="开始新的 {} 小时间隔？目前累计的小时数将被清除。"/>
+  <translation tag="Start a print first: Save needs the Z offset your start macro applies." zh="请先开始一次打印：保存需要开始宏所应用的 Z 偏移。"/>
   <translation tag="Start anyway?" zh="仍要开始吗？"/>
   <translation tag="Start at" zh="从第"/>
   <translation tag="Start drying" zh="开始烘干"/>

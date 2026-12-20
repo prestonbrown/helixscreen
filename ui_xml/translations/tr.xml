@@ -5184,6 +5184,7 @@
   <translation tag="Start Probing" tr="Ölçümü başlat"/>
   <translation tag="Start Tuning" tr="Ayarlamayı başlat"/>
   <translation tag="Start a new {} h interval? The hours counted so far are discarded." tr="Yeni bir {} saatlik dönem başlatılsın mı? Şimdiye kadar sayılan saatler sıfırlanır."/>
+  <translation tag="Start a print first: Save needs the Z offset your start macro applies." tr="Önce bir baskı başlatın: Kaydet, başlangıç makronuzun uyguladığı Z ofsetine ihtiyaç duyar."/>
   <translation tag="Start anyway?" tr="Yine de başlatılsın mı?"/>
   <translation tag="Start at" tr="Şurada başlat"/>
   <translation tag="Start drying" tr="Kurutmayı başlat"/>

@@ -5184,6 +5184,7 @@
   <translation tag="Start Probing" ko="프로빙 시작"/>
   <translation tag="Start Tuning" ko="튜닝 시작"/>
   <translation tag="Start a new {} h interval? The hours counted so far are discarded." ko="새 {}시간 주기를 시작할까요? 지금까지 누적된 시간은 초기화됩니다."/>
+  <translation tag="Start a print first: Save needs the Z offset your start macro applies." ko="먼저 출력을 시작하세요. 저장하려면 시작 매크로가 적용하는 Z 오프셋이 필요합니다."/>
   <translation tag="Start anyway?" ko="그래도 시작할까요?"/>
   <translation tag="Start at" ko="시작 위치"/>
   <translation tag="Start drying" ko="건조 시작"/>

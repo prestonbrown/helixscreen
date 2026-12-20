@@ -5184,6 +5184,7 @@
   <translation tag="Start Probing" en="Start Probing"/>
   <translation tag="Start Tuning" en="Start Tuning"/>
   <translation tag="Start a new {} h interval? The hours counted so far are discarded." en="Start a new {} h interval? The hours counted so far are discarded."/>
+  <translation tag="Start a print first: Save needs the Z offset your start macro applies." en="Start a print first: Save needs the Z offset your start macro applies."/>
   <translation tag="Start anyway?" en="Start anyway?"/>
   <translation tag="Start at" en="Start at"/>
   <translation tag="Start drying" en="Start drying"/>

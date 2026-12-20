@@ -5443,6 +5443,7 @@ translations:
   Start Probing: Proben starten
   Start Tuning: Afstellen starten
   Start a new {} h interval? The hours counted so far are discarded.: Nieuw interval van {} u starten? De tot nu toe getelde uren vervallen.
+  'Start a print first: Save needs the Z offset your start macro applies.': 'Start eerst een print: Opslaan heeft de Z-offset nodig die je startmacro toepast.'
   Start anyway?: Toch starten?
   Start at: Starten bij
   Start Check: Controle starten

@@ -333,6 +333,11 @@ No Save goes out from a filament workflow (prestonbrown/helixscreen#2234):
   holds the system (`ams_action_holds_system()`), `z_offset_save_motion_blocked`
   is 1, so every Save surface is disabled, and `save_dirty_offsets_shared()`
   refuses the save. A machine-wide save would restart Klipper under the load.
+- **A start macro that applies per-material offsets re-applies its own offset at every
+  print.** With Z Offset by Material on, the Save is that material's entry. With it off, the
+  Save folds only the adjustment (live offset minus what the macro applied) into the probe,
+  through `SET_GCODE_OFFSET Z=<adjustment>` then `Z_OFFSET_APPLY_PROBE`. With what the macro
+  applied unknown, a tap asks for a print first. See `docs/devel/MATERIAL_Z_OFFSET.md`.
 
 ---
 

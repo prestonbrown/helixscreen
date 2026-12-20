@@ -5351,6 +5351,7 @@ translations:
   Start Probing: Abtasten starten
   Start Tuning: "Tuning starten"
   Start a new {} h interval? The hours counted so far are discarded.: 'Ein neues Intervall von {} Std beginnen? Die bisher gezählten Stunden werden verworfen.'
+  'Start a print first: Save needs the Z offset your start macro applies.': 'Starte zuerst einen Druck: Speichern braucht den Z-Offset, den dein Startmakro anwendet.'
   Start anyway?: 'Trotzdem starten?'
   Start at: Beginnen bei
   Start Check: Prüfung starten

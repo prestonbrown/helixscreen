@@ -5280,6 +5280,7 @@ translations:
   "Start Probing": "Ölçümü başlat"
   "Start Tuning": "Ayarlamayı başlat"
   "Start a new {} h interval? The hours counted so far are discarded.": "Yeni bir {} saatlik dönem başlatılsın mı? Şimdiye kadar sayılan saatler sıfırlanır."
+  'Start a print first: Save needs the Z offset your start macro applies.': 'Önce bir baskı başlatın: Kaydet, başlangıç makronuzun uyguladığı Z ofsetine ihtiyaç duyar.'
   "Start anyway?": "Yine de başlatılsın mı?"
   "Start at": "Şurada başlat"
   "Start Check": "Kontrolü başlat"

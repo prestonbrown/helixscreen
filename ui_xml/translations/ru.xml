@@ -5256,6 +5256,7 @@
   <translation tag="Start Probing" ru="Начать зондирование"/>
   <translation tag="Start Tuning" ru="Начать настройку"/>
   <translation tag="Start a new {} h interval? The hours counted so far are discarded." ru="Начать новый интервал {} ч? Отсчитанные часы будут сброшены."/>
+  <translation tag="Start a print first: Save needs the Z offset your start macro applies." ru="Сначала запустите печать: для сохранения нужен Z-Offset, который применяет стартовый макрос."/>
   <translation tag="Start anyway?" ru="Всё равно начать?"/>
   <translation tag="Start at" ru="Начать с"/>
   <translation tag="Start drying" ru="Начать сушку"/>

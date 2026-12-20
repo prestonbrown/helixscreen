@@ -347,6 +347,13 @@ bool MaterialZOffsetState::active() const {
     return enabled() && status() == Status::Ready && switched;
 }
 
+std::optional<int> MaterialZOffsetState::macro_applied_microns() const {
+    if (!material_known() || !material_key(hw(), print_material())) {
+        return std::nullopt;
+    }
+    return applied_offset(hw(), table_, print_material());
+}
+
 bool MaterialZOffsetState::start_macro_applies() const {
     return material_zoffset::start_macro_applies(hw(), table_);
 }

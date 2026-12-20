@@ -311,12 +311,12 @@ TEST_CASE_METHOD(MaterialStateFixture,
 TEST_CASE("material zoffset: where a Save goes", "[material_zoffset][zoffset]") {
     using helix::zoffset::save_route;
     using R = helix::zoffset::SaveRoute;
-    //                 available  per-material  macro applies  motion blocked
+    //                 available  per-material  applied unknown  motion blocked
     CHECK(save_route(false, true, true, true) == R::None);
     CHECK(save_route(true, true, true, true) == R::PerMaterial);
     CHECK(save_route(true, true, false, false) == R::PerMaterial);
-    CHECK(save_route(true, false, true, false) == R::MacroOwnsOffset);
-    CHECK(save_route(true, false, true, true) == R::MacroOwnsOffset);
+    CHECK(save_route(true, false, true, false) == R::AppliedUnknown);
+    CHECK(save_route(true, false, true, true) == R::AppliedUnknown);
     CHECK(save_route(true, false, false, false) == R::MachineWide);
     CHECK(save_route(true, false, false, true) == R::Refused);
 }
@@ -393,58 +393,126 @@ TEST_CASE_METHOD(MaterialStateFixture,
 }
 
 TEST_CASE_METHOD(MaterialStateFixture,
-                 "material zoffset state: no fold into the probe while the start macro applies "
-                 "offsets",
+                 "material zoffset state: with the setting off, a Save folds only the adjustment "
+                 "over what the start macro applied",
                  "[material_zoffset][zoffset]") {
     helix::zoffset::reset_shared_save();
     helix::IMoonrakerAPI* previous = get_moonraker_api();
     set_moonraker_api(&api);
+    using helix::zoffset::SaveRoute;
     auto tap_save = [this]() {
         helix::zoffset::save_dirty_offsets_shared();
         process_lvgl(50);
     };
-    // The tool-offset panel's path: a caller asking to save the global offset.
-    auto save_global_directly = [this]() {
-        bool done = false;
-        helix::zoffset::save_dirty_offsets(
-            &api, watch, ZOffsetCalibrationStrategy::PROBE_CALIBRATE,
-            get_printer_state().get_discovery(), true, [&done]() { done = true; },
-            [&done](const std::string&) { done = true; }, &get_printer_state());
-        process_lvgl(50);
-        return done;
+    // The restart confirmation, answered; then wait for the apply script.
+    auto confirm_fold = [this]() {
+        REQUIRE(ModalStack::instance().top_dialog() != nullptr);
+        helix::test::answer_top_modal("btn_primary");
+        REQUIRE(wait_until([this] { return api.contains("Z_OFFSET_APPLY_PROBE"); }, 5000));
     };
+    // Scripts that put anything of a material into the probe or the table.
+    auto wrote_a_material = [this]() { return api.contains("SAVE_VARIABLE"); };
 
-    SECTION("vendor macro, setting off") {
-        discover({"START_PRINT", "_START_PRINT_VARS"}, false);
+    SECTION("vendor macro, no material passed: the whole babystep is the adjustment") {
+        // The K2: "Material type not passed into START_PRINT! Using default Z offset of 0.0".
+        discover({"START_PRINT", "_START_PRINT_VARS"}, true);
+        status(json{
+            {"gcode_macro _START_PRINT_VARS", {{"offset_default", 0.0}, {"offset_petg", 0.08}}}});
+        state().note_print_file("");
+        live_offset_mm(-0.040);
+        REQUIRE_FALSE(state().active());
+        CHECK(helix::zoffset::current_save_route() == SaveRoute::MachineWide);
+        tap_save();
+        confirm_fold();
+        CHECK(api.sent.front() == "SET_GCODE_OFFSET Z=-0.040\nZ_OFFSET_APPLY_PROBE");
+        CHECK_FALSE(wrote_a_material());
+    }
+    SECTION("vendor macro, a material applied: only the difference is folded") {
+        discover({"START_PRINT", "_START_PRINT_VARS"}, true);
+        status(json{
+            {"gcode_macro _START_PRINT_VARS", {{"offset_default", 0.0}, {"offset_petg", 0.08}}}});
+        state().note_print_file("PETG");
+        live_offset_mm(0.09);
+        tap_save();
+        confirm_fold();
+        CHECK(api.sent.front() == "SET_GCODE_OFFSET Z=0.010\nZ_OFFSET_APPLY_PROBE");
+        CHECK_FALSE(wrote_a_material());
+    }
+    SECTION("vendor macro, nothing adjusted: no Save is offered") {
+        discover({"START_PRINT", "_START_PRINT_VARS"}, true);
+        status(json{{"gcode_macro _START_PRINT_VARS", {{"offset_petg", 0.08}}}});
+        state().note_print_file("PETG");
+        live_offset_mm(0.08);
+        CHECK_FALSE(helix::zoffset::save_available());
+        CHECK(helix::zoffset::current_save_route() == SaveRoute::None);
+        tap_save();
+        CHECK(ModalStack::instance().top_dialog() == nullptr);
+        CHECK(api.sent.empty());
+    }
+    SECTION("vendor macro, no print seen: refused, and nothing is folded or written") {
+        discover({"START_PRINT", "_START_PRINT_VARS"}, true);
         status(json{{"gcode_macro _START_PRINT_VARS", {{"offset_petg", 0.08}}}});
         live_offset_mm(0.09);
-        REQUIRE(helix::zoffset::save_available());
+        CHECK(helix::zoffset::current_save_route() == SaveRoute::AppliedUnknown);
         CHECK_FALSE(helix::zoffset::folds_global(helix::zoffset::current_save_availability()));
         tap_save();
         CHECK(ModalStack::instance().top_dialog() == nullptr);
-        CHECK(save_global_directly());
+        CHECK(api.sent.empty());
+    }
+    SECTION("vendor macro, the print's material has no entry and there is no default: refused") {
+        discover({"START_PRINT", "_START_PRINT_VARS"}, true);
+        status(json{{"gcode_macro _START_PRINT_VARS", {{"offset_petg", 0.08}}}});
+        state().note_print_file("ABS");
+        live_offset_mm(0.09);
+        CHECK(helix::zoffset::current_save_route() == SaveRoute::AppliedUnknown);
+        tap_save();
+        CHECK(api.sent.empty());
+    }
+    SECTION("a caller that asks to fold the global offset is refused while it is unknown") {
+        discover({"START_PRINT", "_START_PRINT_VARS"}, true);
+        status(json{{"gcode_macro _START_PRINT_VARS", {{"offset_petg", 0.08}}}});
+        live_offset_mm(0.09);
+        helix::zoffset::save_dirty_offsets(
+            &api, watch, ZOffsetCalibrationStrategy::PROBE_CALIBRATE,
+            get_printer_state().get_discovery(), true, []() {}, [](const std::string&) {},
+            &get_printer_state());
+        process_lvgl(50);
         CHECK_FALSE(sent_anything_that_folds_or_restarts());
     }
-    SECTION("HelixScreen's macro switched on, setting off") {
+    SECTION("HelixScreen's macro on at the printer, off here: one tap, no reconcile") {
         discover_helix_macro();
         status(kPetgApplied);
         live_offset_mm(0.09);
-        REQUIRE(state().start_macro_applies());
-        REQUIRE(helix::zoffset::save_available());
+        REQUIRE(state().switch_disagrees());
+        api.sent.clear();
         tap_save();
-        CHECK(ModalStack::instance().top_dialog() == nullptr);
-        CHECK(save_global_directly());
-        CHECK_FALSE(sent_anything_that_folds_or_restarts());
+        // Nothing is switched or written before the confirmation.
+        CHECK(api.sent.empty());
+        confirm_fold();
+        CHECK(api.sent.front() == "SET_GCODE_OFFSET Z=0.040\nZ_OFFSET_APPLY_PROBE");
+        CHECK_FALSE(wrote_a_material());
     }
-    SECTION("HelixScreen's macro switched off: the machine-wide save is offered as before") {
+    SECTION("HelixScreen's macro switched off: the whole live offset, as before") {
         discover_helix_macro();
         status(json{{"save_variables", {{"variables", {{"helix_material_offset_enabled", 0}}}}}});
         live_offset_mm(0.09);
-        REQUIRE(helix::zoffset::save_available());
+        REQUIRE_FALSE(state().start_macro_applies());
         CHECK(helix::zoffset::folds_global(helix::zoffset::current_save_availability()));
         tap_save();
-        CHECK(ModalStack::instance().top_dialog() != nullptr); // the restart confirmation
-        helix::test::dismiss_top_modal();
+        confirm_fold();
+        CHECK(api.sent.front() == "Z_OFFSET_APPLY_PROBE");
+    }
+    SECTION("the setting on: the Save is the material's entry, never the probe") {
+        discover_helix_macro();
+        status(kPetgApplied);
+        enable();
+        live_offset_mm(0.09);
+        CHECK(helix::zoffset::current_save_route() == SaveRoute::PerMaterial);
+        tap_save();
+        helix::test::answer_top_modal("btn_primary");
+        REQUIRE(wait_until([&] { return !api.sent.empty(); }, 5000));
+        CHECK(api.sent ==
+              std::vector<std::string>{"SAVE_VARIABLE VARIABLE=helix_zoffset_petg VALUE=0.090"});
     }
     helix::zoffset::reset_shared_save();
     set_moonraker_api(previous);

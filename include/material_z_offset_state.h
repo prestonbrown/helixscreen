@@ -84,6 +84,10 @@ class MaterialZOffsetState {
     [[nodiscard]] bool start_macro_applies() const;
     /// The setting is on and the row can write: Saves go per material.
     [[nodiscard]] bool active() const;
+    /// What the start macro applied at the current or last print's start, in
+    /// microns: the table entry of the print's material, DEFAULT when it passed
+    /// none. nullopt when no print was seen or the table holds neither.
+    [[nodiscard]] std::optional<int> macro_applied_microns() const;
     [[nodiscard]] const Table& table() const {
         return table_;
     }
@@ -101,8 +105,8 @@ class MaterialZOffsetState {
     void note_print_file(const std::string& first);
 
     /// Where a Save writes now, or nullopt for the machine-wide save. While
-    /// active() and no material can be named, an empty optional's sibling
-    /// save_withheld() is true and no save is offered at all.
+    /// active() and no material can be named, an empty optional's
+    /// sibling save_withheld() is true and no save is offered at all.
     [[nodiscard]] std::optional<SaveTarget> save_target() const;
     [[nodiscard]] bool save_withheld() const;
 
