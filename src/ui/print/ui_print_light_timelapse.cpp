@@ -16,6 +16,7 @@
 #include "observe_language.h"
 #include "printer_composite_visibility_state.h"
 #include "printer_state.h"
+#include "timelapse_switch.h"
 
 #include <spdlog/spdlog.h>
 
@@ -130,18 +131,13 @@ void PrintLightTimelapseControls::handle_timelapse_button() {
 
     bool new_state = !timelapse_enabled_;
 
-    if (api_) {
-        api_->timelapse().set_timelapse_enabled(
-            new_state,
-            lifetime_.bg_cb("PrintLightTimelapseControls::timelapse_set",
-                            [this, new_state]() {
-                                spdlog::info(
-                                    "[PrintLightTimelapseControls] Timelapse {} successfully",
-                                    new_state ? "enabled" : "disabled");
-                                if (printer_state_) {
-                                    printer_state_->set_timelapse_default_enabled(new_state);
-                                }
-                            }),
+    if (api_ && printer_state_) {
+        helix::timelapse::set_recording(
+            *api_, *printer_state_, new_state,
+            [new_state]() {
+                spdlog::info("[PrintLightTimelapseControls] Timelapse {} successfully",
+                             new_state ? "enabled" : "disabled");
+            },
             [](const MoonrakerError& err) {
                 spdlog::error("[PrintLightTimelapseControls] Failed to toggle timelapse: {}",
                               err.message);

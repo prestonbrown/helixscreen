@@ -788,7 +788,6 @@ void PrinterState::set_timelapse_available(bool available) {
         // discovery seeds its own.
         if (!available) {
             profile_state().set_timelapse_default_enabled(false);
-            composite_visibility_state().set_timelapse_enabled(false);
         }
         apply_dynamic_options();
         update_gcode_modification_visibility();
@@ -805,7 +804,6 @@ void PrinterState::set_timelapse_default_enabled(bool enabled) {
     // resynthesis must run on the main thread (#1094).
     async_lifetime_.defer("PrinterState::set_timelapse_default_enabled", [this, enabled]() {
         profile_state().set_timelapse_default_enabled(enabled);
-        composite_visibility_state().set_timelapse_enabled(enabled);
         apply_dynamic_options();
         update_gcode_modification_visibility();
     });
@@ -894,6 +892,8 @@ void PrinterState::update_gcode_modification_visibility() {
                                                    macro_option_count_);
     composite_visibility_state().set_timelapse_owner(
         timelapse_owner(profile_state().firmware_owns_timelapse(), timelapse_available()));
+    composite_visibility_state().set_timelapse_enabled(
+        profile_state().timelapse_recording(timelapse_available()));
 }
 
 bool PrinterState::is_blocking_operation_active() {

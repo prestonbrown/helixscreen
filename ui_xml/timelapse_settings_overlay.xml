@@ -2,7 +2,7 @@
 <!-- Copyright (C) 2025-2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Timelapse Settings Overlay Panel -->
-<!-- Configure Moonraker-Timelapse plugin settings for recording prints -->
+<!-- Timelapse recording: on and off for whatever records them; the plugin's own settings when the plugin does -->
 <component>
   <!-- overlay_bg is a theme-aware pair defined in globals.xml -->
   <view name="timelapse_settings_overlay" extends="overlay_panel" title="Timelapse Settings" bg_color="#screen_bg">
@@ -14,7 +14,7 @@
       <lv_obj width="100%"
               height="content" style_pad_left="#space_sm" style_pad_right="#space_sm" style_pad_top="#space_md"
               style_pad_bottom="#space_md" style_bg_opa="0" style_border_width="0" scrollable="false">
-        <bind_flag_if_eq subject="timelapse_macro_card_state" flag="hidden" ref_value="0"/>
+        <bind_flag_if cond="timelapse_macro_card_state eq 0 or timelapse_owner ne 1" flag="hidden"/>
         <timelapse_macro_card name="timelapse_macro_card"/>
       </lv_obj>
       <!-- All timelapse settings live in a single grouped-list card (no section
@@ -33,12 +33,15 @@
                               label="Recording Mode" icon="layers"
                               description="Choose how frames are captured during printing"
                               options="Layer&#10;Hyperlapse" options_tag="Layer&#10;Hyperlapse"
-                              callback="on_timelapse_mode_changed" info_callback="on_timelapse_mode_info"/>
+                              callback="on_timelapse_mode_changed" info_callback="on_timelapse_mode_info">
+          <bind_flag_if_not_eq subject="timelapse_owner" flag="hidden" ref_value="1"/>
+        </setting_dropdown_row>
         <!-- Mode info box -->
         <lv_obj name="mode_info_container"
                 width="100%" height="content" style_bg_color="#overlay_bg" style_radius="#border_radius"
                 style_pad_all="#space_md" scrollable="false" flex_flow="column" style_pad_gap="#space_xs"
                 style_margin_left="#space_lg" style_margin_right="#space_lg" style_margin_bottom="#space_md">
+          <bind_flag_if_not_eq subject="timelapse_owner" flag="hidden" ref_value="1"/>
           <text_small name="mode_info_layer"
                       width="100%"
                       text="Layer takes a frame at each layer change. Your slicer's layer change G-code must run:&#10;TIMELAPSE_TAKE_FRAME"
@@ -58,13 +61,17 @@
         <setting_dropdown_row name="row_timelapse_framerate"
                               label="Framerate" icon="animation_play" description="Video playback speed"
                               options="15 fps&#10;24 fps&#10;30 fps&#10;60 fps"
-                              callback="on_timelapse_framerate_changed"/>
+                              callback="on_timelapse_framerate_changed">
+          <bind_flag_if_not_eq subject="timelapse_owner" flag="hidden" ref_value="1"/>
+        </setting_dropdown_row>
         <!-- ================================================================== -->
         <!-- AUTO-RENDER -->
         <!-- ================================================================== -->
         <setting_toggle_row name="row_timelapse_autorender"
                             label="Auto-render video" icon="play_circle" description="Create video when print completes"
-                            callback="on_timelapse_autorender_changed"/>
+                            callback="on_timelapse_autorender_changed">
+          <bind_flag_if_not_eq subject="timelapse_owner" flag="hidden" ref_value="1"/>
+        </setting_toggle_row>
       </setting_group>
       <!-- ================================================================== -->
       <!-- INFO NOTE -->
@@ -73,6 +80,7 @@
               height="content" scrollable="false" style_pad_left="#space_lg" style_pad_right="#space_lg"
               style_pad_top="#space_md" style_pad_bottom="#space_lg" flex_flow="row" style_flex_cross_place="center"
               style_flex_track_place="center" style_pad_gap="#space_sm">
+        <bind_flag_if_not_eq subject="timelapse_owner" flag="hidden" ref_value="1"/>
         <icon src="info" size="xs" variant="secondary"/>
         <text_small text="Requires Moonraker-Timelapse plugin"/>
       </lv_obj>

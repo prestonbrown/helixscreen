@@ -332,7 +332,7 @@
               <bind_flag_if_eq subject="printer_has_spoolman" flag="hidden" ref_value="0"/>
             </capability_chip>
             <capability_chip name="pm_chip_timelapse" icon="camera_timer" text="pm_chip_text_timelapse">
-              <bind_flag_if_eq subject="printer_has_timelapse" flag="hidden" ref_value="0"/>
+              <bind_flag_if_eq subject="timelapse_owner" flag="hidden" ref_value="0"/>
             </capability_chip>
             <capability_chip name="pm_chip_helix_macros" icon="code_braces" text="pm_chip_text_helix_macros">
               <bind_flag_if cond="helix_macros_status lt 1" flag="hidden"/>

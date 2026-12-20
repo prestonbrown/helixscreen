@@ -100,7 +100,8 @@ class PrinterCompositeVisibilityState {
     /// Publishes `timelapse_owner` for XML. Writes only on change.
     void set_timelapse_owner(TimelapseOwner owner);
 
-    /// Publishes `timelapse_enabled`, the plugin's global setting. Writes only on change.
+    /// Publishes `timelapse_enabled`: whether the prints that follow record a timelapse,
+    /// through whatever records them. Writes only on change.
     void set_timelapse_enabled(bool enabled);
 
     lv_subject_t* get_timelapse_owner_subject() {

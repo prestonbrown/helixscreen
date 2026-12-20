@@ -253,6 +253,10 @@ class PrinterProfileState {
         return firmware_owns_timelapse_;
     }
 
+    /// Whether the prints that follow record a timelapse: the setting the
+    /// firmware reports where it owns timelapse, else the plugin's global one.
+    [[nodiscard]] bool timelapse_recording(bool plugin_available) const;
+
     /// Merge the settings a self-storing firmware holds, keyed by option id.
     /// Merges rather than replaces: Moonraker sends deltas, so a frame mentioning
     /// one setting is silent about the rest. @return true when any changed

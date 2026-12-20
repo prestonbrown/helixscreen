@@ -6081,6 +6081,7 @@
   <translation tag="This print does not report layers, so no layer pause can be scheduled." pl="Ten wydruk nie raportuje warstw, więc nie można zaplanować pauzy na warstwie."/>
   <translation tag="This print needs about %.0fg but the spool has about %.0fg remaining. Start anyway?" pl="Ten wydruk wymaga około %.0fg, a na szpuli zostało około %.0fg. Rozpocząć mimo to?"/>
   <translation tag="This print never reports layer {}." pl="Ten wydruk nigdy nie zgłasza warstwy {}."/>
+  <translation tag="This printer can record timelapses. Turn recording on or off in the timelapse settings." pl="Ta drukarka może nagrywać timelapse. Włącz lub wyłącz nagrywanie w ustawieniach timelapse."/>
   <translation tag="This printer cannot calibrate tool offsets automatically" pl="Ta drukarka nie może automatycznie kalibrować offsetów narzędzi"/>
   <translation tag="This printer cannot stream the sweep to the screen" pl="Ta drukarka nie może przesyłać przemiatania na ekran"/>
   <translation tag="This printer doesn&apos;t accept that nozzle size" pl="Ta drukarka nie przyjmuje takiego rozmiaru dyszy"/>
@@ -6092,6 +6093,7 @@
   <translation tag="This printer has no [save_variables] store yet. Update the helper macros to add one, then restart Klipper." pl="Ta drukarka nie ma jeszcze magazynu [save_variables]. Zaktualizuj makra pomocnicze, aby go dodać, potem zrestartuj Klippera."/>
   <translation tag="This printer has no automatic unload. Cut the filament at the head and pull it out by hand." pl="Ta drukarka nie ma automatycznego rozładowania. Utnij filament przy głowicy i wyciągnij go ręcznie."/>
   <translation tag="This printer has no such toolhead" pl="Ta drukarka nie ma takiej głowicy"/>
+  <translation tag="This printer has no timelapse recording" pl="Ta drukarka nie nagrywa timelapse"/>
   <translation tag="This printer has no timezone, so its clock reads UTC. Pick yours." pl="Ta drukarka nie ma ustawionej strefy czasowej, więc jej zegar pokazuje UTC. Wybierz swoją."/>
   <translation tag="This printer has no {} command, so the Z-offset cannot be saved." pl="Ta drukarka nie ma polecenia {}, więc nie można zapisać offsetu Z."/>
   <translation tag="This printer keeps the Z offset on its own: nothing to save." pl="Ta drukarka sama przechowuje Offset Z: nie ma czego zapisywać."/>

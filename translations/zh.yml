@@ -6250,6 +6250,7 @@ translations:
   This print does not report layers, so no layer pause can be scheduled.: '此打印未报告层信息，因此无法设置按层暂停。'
   This print needs about %.0fg but the spool has about %.0fg remaining. Start anyway?: 本次打印需要约 %.0fg，但料盘仅剩约 %.0fg。仍要开始吗？
   This print never reports layer {}.: '此打印从不报告第 {} 层。'
+  This printer can record timelapses. Turn recording on or off in the timelapse settings.: '此打印机可以录制延时摄影。在延时摄影设置中开启或关闭录制。'
   This printer cannot calibrate tool offsets automatically: 此打印机无法自动校准工具偏移
   This printer cannot stream the sweep to the screen: '此打印机无法在屏幕上实时显示扫描'
   This printer doesn't accept that nozzle size: "此打印机不支持该喷嘴尺寸"
@@ -6261,6 +6262,7 @@ translations:
   This printer has no [save_variables] store yet. Update the helper macros to add one, then restart Klipper.: "这台打印机还没有 [save_variables] 存储。请更新帮助宏以添加，然后重启 Klipper。"
   This printer has no automatic unload. Cut the filament at the head and pull it out by hand.: 此打印机没有自动退料功能。请在工具头处剪断耗材，然后用手拉出。
   This printer has no such toolhead: "此打印机没有该工具头"
+  This printer has no timelapse recording: '此打印机没有延时摄影录制功能'
   This printer has no timezone, so its clock reads UTC. Pick yours.: "此打印机未设置时区，时钟显示的是 UTC。请选择您的时区。"
   'This printer has no {} command, so the Z-offset cannot be saved.': '此打印机没有 {} 命令，因此无法保存 Z 偏移。'
   'This printer keeps the Z offset on its own: nothing to save.': 这台打印机会自行保存 Z 偏移：无需保存。

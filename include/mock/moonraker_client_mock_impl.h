@@ -2488,6 +2488,7 @@ class MoonrakerClientMock::Impl {
     /// which INNER_AUTO_REPLENISH_FILAMENT rewrites and reads.
     std::array<int, static_cast<size_t>(kU1Channels)> u1_map_table_{0, 1, 2, 3};
     bool u1_auto_replenish_{true};
+    bool u1_time_lapse_camera_{false};
     /// One U1 print-task line (SET_PRINT_FILAMENT_CONFIG, SET_PRINT_PREFERENCES,
     /// INNER_AUTO_REPLENISH_FILAMENT, T<n>), nullopt when it is none of them.
     std::optional<int> u1_snapswap_line(const std::string& gcode);

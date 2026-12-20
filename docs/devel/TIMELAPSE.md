@@ -39,7 +39,13 @@ This means "show when nothing records timelapses AND webcam IS available."
 
 A printer whose database entry declares a pre-print option with `"capability": "timelapse"` records timelapses in its firmware (Snapmaker U1: `u1_timelapse`, which writes `time_lapse_camera`). That firmware can also register a stub `timelapse` Moonraker component that answers `/machine/timelapse/settings` with `{"enabled": false}` and ignores writes, so `printer_has_timelapse` alone does not mean the plugin works.
 
-The `timelapse_owner` subject (`TimelapseOwner`: 0 none, 1 plugin, 2 firmware) carries the decision. Firmware outranks the plugin. The plugin settings row and the Print Status button need owner 1, and the install row needs owner 0. On a firmware-owned printer the pre-print option is the only control. The Timelapse Videos row, the printer manager chip and `has_any_preprint_options` still read `printer_has_timelapse`.
+The `timelapse_owner` subject (`TimelapseOwner`: 0 none, 1 plugin, 2 firmware) carries the decision. Firmware outranks the plugin. The install row needs owner 0. The Timelapse Videos row and `has_any_preprint_options` still read `printer_has_timelapse`.
+
+### One recording switch
+
+`timelapse_enabled` says whether the prints that follow record a timelapse, whoever records them: `PrinterProfileState::timelapse_recording()` reads the firmware's stored setting (the default of the database option for the timelapse capability, which the firmware's status keeps current) on owner 2, and the plugin's global `enabled` on owner 1. `PrinterState::update_gcode_modification_visibility()` publishes it.
+
+Every switch writes through `helix::timelapse::set_recording()` (`include/timelapse_switch.h`): owner 2 sends that option's pre-start line with the new value, owner 1 posts the plugin's `enabled`. The Enable Timelapse row in the timelapse settings, the printer manager chip that opens them, and the Settings row show for any owner; the plugin's own rows (mode, framerate, auto-render, the macro card) need owner 1. The Print Status button needs owner 1 too, because a firmware that stores the setting may refuse a change during a print (the Snapmaker U1 does).
 
 ---
 

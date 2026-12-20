@@ -6009,6 +6009,7 @@
   <translation tag="This print does not report layers, so no layer pause can be scheduled." es="Esta impresión no informa capas, así que no se puede programar una pausa en una capa."/>
   <translation tag="This print needs about %.0fg but the spool has about %.0fg remaining. Start anyway?" es="Esta impresión necesita aproximadamente %.0fg pero la bobina tiene aproximadamente %.0fg restantes. ¿Iniciar de todos modos?"/>
   <translation tag="This print never reports layer {}." es="Esta impresión nunca informa la capa {}."/>
+  <translation tag="This printer can record timelapses. Turn recording on or off in the timelapse settings." es="Esta impresora puede grabar timelapses. Activa o desactiva la grabación en los ajustes de timelapse."/>
   <translation tag="This printer cannot calibrate tool offsets automatically" es="Esta impresora no puede calibrar los offsets de herramienta automáticamente"/>
   <translation tag="This printer cannot stream the sweep to the screen" es="Esta impresora no puede mostrar el barrido en pantalla"/>
   <translation tag="This printer doesn&apos;t accept that nozzle size" es="Esta impresora no acepta ese tamaño de boquilla"/>
@@ -6020,6 +6021,7 @@
   <translation tag="This printer has no [save_variables] store yet. Update the helper macros to add one, then restart Klipper." es="Esta impresora aún no tiene un almacén [save_variables]. Actualiza las macros de ayuda para añadirlo y reinicia Klipper."/>
   <translation tag="This printer has no automatic unload. Cut the filament at the head and pull it out by hand." es="Esta impresora no tiene descarga automática. Corte el filamento en el cabezal y sáquelo a mano."/>
   <translation tag="This printer has no such toolhead" es="Esta impresora no tiene ese cabezal"/>
+  <translation tag="This printer has no timelapse recording" es="Esta impresora no tiene grabación de timelapse"/>
   <translation tag="This printer has no timezone, so its clock reads UTC. Pick yours." es="Esta impresora no tiene zona horaria, así que su reloj marca UTC. Elige la tuya."/>
   <translation tag="This printer has no {} command, so the Z-offset cannot be saved." es="Esta impresora no tiene el comando {}, así que no se puede guardar el Z-offset."/>
   <translation tag="This printer keeps the Z offset on its own: nothing to save." es="Esta impresora guarda el Offset Z por sí misma: no hay nada que guardar."/>

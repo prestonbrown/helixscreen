@@ -37,6 +37,7 @@
 #include "printer_plugin_status_state.h"
 #include "printer_profile_state.h"
 #include "printer_state.h"
+#include "timelapse_switch.h"
 
 #include <algorithm>
 #include <memory>
@@ -337,9 +338,11 @@ class AcceptingTimelapseAPI : public MoonrakerTimelapseAPI {
     }
     void set_timelapse_enabled(bool enabled, SuccessCallback on_success, ErrorCallback) override {
         last_enabled = enabled;
+        ++enabled_writes;
         on_success();
     }
     bool last_enabled = false;
+    int enabled_writes = 0;
 };
 
 class AcceptingAPI : public MoonrakerAPI {
@@ -347,6 +350,14 @@ class AcceptingAPI : public MoonrakerAPI {
     AcceptingAPI(MoonrakerClient& client, PrinterState& state) : MoonrakerAPI(client, state) {
         timelapse_api_ = std::make_unique<AcceptingTimelapseAPI>(client, "");
     }
+    void execute_gcode(const std::string& gcode, SuccessCallback on_success, ErrorCallback,
+                       uint32_t, bool, SuccessCallback, bool, bool) override {
+        gcodes.push_back(gcode);
+        if (on_success) {
+            on_success();
+        }
+    }
+    std::vector<std::string> gcodes;
 };
 
 } // namespace
@@ -418,4 +429,87 @@ TEST_CASE("helix_plugin_installed keeps unknown (-1) apart from not installed (0
     UpdateQueue::instance().drain();
     CHECK(lv_subject_get_int(installed) == 1);
     CHECK(state.plugin_status_state().service_has_helix_plugin());
+}
+
+// A printer whose firmware records timelapses stores the setting itself, and
+// can also answer the plugin's API with a stub that always says off. Every
+// switch shows what the firmware holds.
+TEST_CASE("the timelapse switch shows the firmware's setting where the firmware records",
+          "[printer_state][preprint][timelapse][capability]") {
+    lv_init_safe();
+    PrinterState& state = fresh_state();
+    lv_subject_t* enabled = state.composite_visibility_state().get_timelapse_enabled_subject();
+
+    state.set_printer_type_sync("Snapmaker U1");
+    state.set_timelapse_available(true);
+    state.set_timelapse_default_enabled(false);
+    UpdateQueue::instance().drain_until_empty();
+
+    PrinterStateTestAccess::merge_firmware_option_defaults(state, {{"u1_timelapse", true}});
+    UpdateQueue::instance().drain_until_empty();
+    CHECK(lv_subject_get_int(enabled) == 1);
+
+    // The stub's answer does not override it.
+    state.set_timelapse_default_enabled(false);
+    UpdateQueue::instance().drain_until_empty();
+    CHECK(lv_subject_get_int(enabled) == 1);
+
+    PrinterStateTestAccess::merge_firmware_option_defaults(state, {{"u1_timelapse", false}});
+    UpdateQueue::instance().drain_until_empty();
+    CHECK(lv_subject_get_int(enabled) == 0);
+}
+
+TEST_CASE("a timelapse switch writes to whatever records timelapses",
+          "[printer_state][preprint][timelapse][capability]") {
+    lv_init_safe();
+    PrinterState& state = fresh_state();
+    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
+    AcceptingAPI api(client, state);
+    auto& plugin = static_cast<AcceptingTimelapseAPI&>(api.timelapse());
+    lv_subject_t* enabled = state.composite_visibility_state().get_timelapse_enabled_subject();
+    int failures = 0;
+    const auto count_failure = [&failures](const MoonrakerError&) { ++failures; };
+
+    SECTION("the firmware's own setting, never the plugin stub") {
+        state.set_printer_type_sync("Snapmaker U1");
+        state.set_timelapse_available(true);
+        UpdateQueue::instance().drain_until_empty();
+
+        timelapse::set_recording(api, state, true, nullptr, count_failure);
+        REQUIRE(api.gcodes.size() == 1);
+        CHECK(api.gcodes[0] == "SET_PRINT_PREFERENCES TIME_LAPSE_CAMERA=1");
+        CHECK(plugin.enabled_writes == 0);
+
+        timelapse::set_recording(api, state, false, nullptr, count_failure);
+        REQUIRE(api.gcodes.size() == 2);
+        CHECK(api.gcodes[1] == "SET_PRINT_PREFERENCES TIME_LAPSE_CAMERA=0");
+        CHECK(failures == 0);
+    }
+
+    SECTION("the plugin's global setting") {
+        state.set_printer_type_sync("Voron 2.4");
+        state.set_timelapse_available(true);
+        state.set_timelapse_default_enabled(true);
+        UpdateQueue::instance().drain_until_empty();
+        REQUIRE(lv_subject_get_int(enabled) == 1);
+
+        timelapse::set_recording(api, state, false, nullptr, count_failure);
+        UpdateQueue::instance().drain_until_empty();
+        CHECK(plugin.enabled_writes == 1);
+        CHECK_FALSE(plugin.last_enabled);
+        CHECK(api.gcodes.empty());
+        CHECK(lv_subject_get_int(enabled) == 0);
+        CHECK(failures == 0);
+    }
+
+    SECTION("nothing, which is an error") {
+        state.set_printer_type_sync("Voron 2.4");
+        state.set_timelapse_available(false);
+        UpdateQueue::instance().drain_until_empty();
+
+        timelapse::set_recording(api, state, true, nullptr, count_failure);
+        CHECK(failures == 1);
+        CHECK(api.gcodes.empty());
+        CHECK(plugin.enabled_writes == 0);
+    }
 }

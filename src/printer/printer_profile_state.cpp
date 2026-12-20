@@ -229,6 +229,18 @@ void PrinterProfileState::publish_z_offset_reapplied_per_head() {
     }
 }
 
+bool PrinterProfileState::timelapse_recording(bool plugin_available) const {
+    if (firmware_owns_timelapse_) {
+        for (const auto& opt : pre_print_option_set_.options) {
+            if (opt.capability_key() == "timelapse") {
+                return opt.default_enabled;
+            }
+        }
+        return false;
+    }
+    return plugin_available && timelapse_default_enabled_;
+}
+
 bool PrinterProfileState::merge_firmware_option_defaults(
     const std::map<std::string, bool>& defaults) {
     bool changed = false;

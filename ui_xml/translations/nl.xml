@@ -6009,6 +6009,7 @@
   <translation tag="This print does not report layers, so no layer pause can be scheduled." nl="Deze print meldt geen lagen, dus er kan geen laagpauze worden ingepland."/>
   <translation tag="This print needs about %.0fg but the spool has about %.0fg remaining. Start anyway?" nl="Deze print heeft ongeveer %.0fg nodig, maar de spoel heeft nog ongeveer %.0fg. Toch starten?"/>
   <translation tag="This print never reports layer {}." nl="Deze print meldt laag {} nooit."/>
+  <translation tag="This printer can record timelapses. Turn recording on or off in the timelapse settings." nl="Deze printer kan timelapses opnemen. Zet opnemen aan of uit in de timelapse-instellingen."/>
   <translation tag="This printer cannot calibrate tool offsets automatically" nl="Deze printer kan tool-offsets niet automatisch kalibreren"/>
   <translation tag="This printer cannot stream the sweep to the screen" nl="Deze printer kan de sweep niet naar het scherm streamen"/>
   <translation tag="This printer doesn&apos;t accept that nozzle size" nl="Deze printer accepteert die nozzlediameter niet"/>
@@ -6020,6 +6021,7 @@
   <translation tag="This printer has no [save_variables] store yet. Update the helper macros to add one, then restart Klipper." nl="Deze printer heeft nog geen [save_variables]-opslag. Werk de hulpmacro&apos;s bij om er een toe te voegen en herstart daarna Klipper."/>
   <translation tag="This printer has no automatic unload. Cut the filament at the head and pull it out by hand." nl="Deze printer heeft geen automatisch ontladen. Knip het filament bij de printkop af en trek het er handmatig uit."/>
   <translation tag="This printer has no such toolhead" nl="Deze printer heeft zo&apos;n printkop niet"/>
+  <translation tag="This printer has no timelapse recording" nl="Deze printer kan geen timelapses opnemen"/>
   <translation tag="This printer has no timezone, so its clock reads UTC. Pick yours." nl="Deze printer heeft geen tijdzone, dus de klok toont UTC. Kies de jouwe."/>
   <translation tag="This printer has no {} command, so the Z-offset cannot be saved." nl="Deze printer heeft geen {}-commando, dus de Z-offset kan niet worden opgeslagen."/>
   <translation tag="This printer keeps the Z offset on its own: nothing to save." nl="Deze printer houdt de Z-offset zelf bij: niets op te slaan."/>

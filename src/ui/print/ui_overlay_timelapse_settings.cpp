@@ -4,18 +4,22 @@
 #include "ui_overlay_timelapse_settings.h"
 
 #include "ui_callback_helpers.h"
+#include "ui_error_reporting.h"
 #include "ui_modal.h"
 #include "ui_timelapse_macro_card.h"
 
 #include "app_globals.h"
+#include "core/observer_factory.h"
 #include "core/static_panel_registry.h"
 #include "lvgl.h"
+#include "printer_composite_visibility_state.h"
 #include "printer_discovery.h"
 #include "printer_network_state.h"
 #include "printer_state.h"
 #include "runtime_config.h"
 #include "theme_manager.h"
 #include "timelapse_state.h"
+#include "timelapse_switch.h"
 #include "ui/ui_widget_helpers.h"
 
 #include <spdlog/spdlog.h>
@@ -75,6 +79,12 @@ lv_obj_t* TimelapseSettingsOverlay::create(lv_obj_t* parent) {
     autorender_switch_ = helix::ui::find_required(autorender_row, "toggle", get_name());
     update_mode_info(0);
 
+    auto& state = get_printer_state();
+    recording_observer_ = helix::ui::observe<int>(
+        state.composite_visibility_state().get_timelapse_enabled_subject(), this,
+        [](TimelapseSettingsOverlay* self, int on) { self->show_recording(on != 0); },
+        state.get_subjects_lifetime());
+
     return overlay_root_;
 }
 
@@ -93,8 +103,7 @@ void TimelapseSettingsOverlay::register_callbacks() {
              bool enabled = helix::ui::event_checked(e);
              auto& self = get_global_timelapse_settings();
              spdlog::debug("[{}] Enable changed: {}", self.get_name(), enabled);
-             self.current_settings_.enabled = enabled;
-             self.save_settings();
+             self.request_recording(enabled);
          }},
         {"on_timelapse_mode_changed",
          [](lv_event_t* e) {
@@ -157,13 +166,16 @@ void TimelapseSettingsOverlay::refresh_macro_card() {
 }
 
 void TimelapseSettingsOverlay::fetch_settings() {
+    // Only the plugin has settings past on and off.
+    if (lv_subject_get_int(
+            get_printer_state().composite_visibility_state().get_timelapse_owner_subject()) !=
+        static_cast<int>(helix::TimelapseOwner::Plugin)) {
+        return;
+    }
     if (!api_) {
         spdlog::debug("[{}] No API available, using defaults", get_name());
         current_settings_ = TimelapseSettings{};
         settings_loaded_ = true;
-        if (enable_switch_) {
-            lv_obj_remove_state(enable_switch_, LV_STATE_CHECKED);
-        }
         if (mode_dropdown_) {
             lv_dropdown_set_selected(mode_dropdown_, 0); // Layer Macro
         }
@@ -191,13 +203,7 @@ void TimelapseSettingsOverlay::fetch_settings() {
                 settings_loaded_ = true;
                 helix::TimelapseState::instance().set_mode(settings.mode);
 
-                if (enable_switch_) {
-                    if (settings.enabled) {
-                        lv_obj_add_state(enable_switch_, LV_STATE_CHECKED);
-                    } else {
-                        lv_obj_remove_state(enable_switch_, LV_STATE_CHECKED);
-                    }
-                }
+                get_printer_state().set_timelapse_default_enabled(settings.enabled);
 
                 if (mode_dropdown_) {
                     int mode_index = (settings.mode == "hyperlapse") ? 1 : 0;
@@ -253,6 +259,38 @@ void TimelapseSettingsOverlay::save_settings() {
                             spdlog::error("[{}] Failed to save timelapse settings: {}", get_name(),
                                           error.message);
                         }));
+}
+
+void TimelapseSettingsOverlay::request_recording(bool on) {
+    auto& state = get_printer_state();
+    lv_subject_t* reported = state.composite_visibility_state().get_timelapse_enabled_subject();
+    if (!api_) {
+        spdlog::debug("[{}] No API available, not changing recording", get_name());
+        show_recording(lv_subject_get_int(reported) != 0);
+        return;
+    }
+    helix::timelapse::set_recording(
+        *api_, state, on, nullptr,
+        lifetime_.bg_cb("TimelapseSettingsOverlay::request_recording_error",
+                        [this, reported](const MoonrakerError& error) {
+                            spdlog::error("[{}] Failed to change timelapse recording: {}",
+                                          get_name(), error.message);
+                            helix::notify_error_tr(TR_NOOP("Failed to toggle timelapse: {}"),
+                                                   error);
+                            show_recording(lv_subject_get_int(reported) != 0);
+                        }));
+}
+
+void TimelapseSettingsOverlay::show_recording(bool on) {
+    current_settings_.enabled = on;
+    if (!enable_switch_) {
+        return;
+    }
+    if (on) {
+        lv_obj_add_state(enable_switch_, LV_STATE_CHECKED);
+    } else {
+        lv_obj_remove_state(enable_switch_, LV_STATE_CHECKED);
+    }
 }
 
 void TimelapseSettingsOverlay::update_mode_info(int mode_index) {

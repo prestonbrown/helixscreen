@@ -400,14 +400,14 @@ TEST_CASE_METHOD(XMLTestFixture,
     set_xml_subject("timelapse_owner", static_cast<int>(TimelapseOwner::Firmware));
     CHECK(is_hidden(btn));
 
-    // The plugin settings row wants the plugin; the install row wants no owner at all.
+    // The settings row wants anything that records; the install row wants no owner at all.
     REQUIRE(register_component("settings_printing_overlay"));
     REQUIRE(register_component("advanced_panel"));
     lv_obj_t* settings = require_named(create_component("settings_printing_overlay"),
                                        "container_timelapse_settings");
     lv_obj_t* install =
         lv_obj_get_parent(require_named(create_component("advanced_panel"), "row_timelapse_setup"));
-    CHECK(is_hidden(settings));
+    CHECK_FALSE(is_hidden(settings));
     CHECK(is_hidden(install));
     set_xml_subject("timelapse_owner", static_cast<int>(TimelapseOwner::Plugin));
     CHECK_FALSE(is_hidden(settings));
@@ -415,4 +415,29 @@ TEST_CASE_METHOD(XMLTestFixture,
     set_xml_subject("timelapse_owner", static_cast<int>(TimelapseOwner::None));
     CHECK(is_hidden(settings));
     CHECK_FALSE(is_hidden(install));
+}
+
+TEST_CASE_METHOD(XMLTestFixture,
+                 "timelapse_settings_overlay: the plugin's own settings show only for the plugin",
+                 "[ui][timelapse][bind_flag][.xml_required]") {
+    // A firmware that records timelapses has only on and off; the plugin's
+    // mode, framerate and auto-render rows would write to a stub that ignores them.
+    PrintStatusSubjects owner(state());
+    REQUIRE(register_component("timelapse_settings_overlay"));
+    set_xml_subject("timelapse_owner", static_cast<int>(TimelapseOwner::Firmware));
+    lv_obj_t* overlay = create_component("timelapse_settings_overlay");
+    lv_obj_t* enable = require_named(overlay, "row_timelapse_enable");
+    lv_obj_t* mode = require_named(overlay, "row_timelapse_mode");
+    lv_obj_t* framerate = require_named(overlay, "row_timelapse_framerate");
+    lv_obj_t* autorender = require_named(overlay, "row_timelapse_autorender");
+    CHECK_FALSE(is_hidden(enable));
+    CHECK(is_hidden(mode));
+    CHECK(is_hidden(framerate));
+    CHECK(is_hidden(autorender));
+
+    set_xml_subject("timelapse_owner", static_cast<int>(TimelapseOwner::Plugin));
+    CHECK_FALSE(is_hidden(enable));
+    CHECK_FALSE(is_hidden(mode));
+    CHECK_FALSE(is_hidden(framerate));
+    CHECK_FALSE(is_hidden(autorender));
 }

@@ -70,10 +70,12 @@ nlohmann::json MoonrakerClientMock::Impl::u1_snapswap_status_json() const {
     nlohmann::json multi = nlohmann::json::array();
     std::array<int, kU1Channels> map{};
     bool replenish = true;
+    bool time_lapse = false;
     {
         std::lock_guard<std::mutex> lock(u1_snapswap_mutex_);
         map = u1_map_table_;
         replenish = u1_auto_replenish_;
+        time_lapse = u1_time_lapse_camera_;
     }
     for (int i = 0; i < kU1Channels; ++i) {
         const U1Spool& s = spools[static_cast<size_t>(i)];
@@ -115,6 +117,7 @@ nlohmann::json MoonrakerClientMock::Impl::u1_snapswap_status_json() const {
                                 {"filament_sub_type", subtype},
                                 {"filament_color_multi", multi},
                                 {"auto_replenish_filament", replenish},
+                                {"time_lapse_camera", time_lapse},
                                 {"extruder_map_table", map},
                                 {"extruders_used", {false, false, false, false}}};
     for (int i = 0; i < kU1Channels; ++i) {
@@ -251,13 +254,19 @@ std::optional<int> MoonrakerClientMock::Impl::u1_snapswap_line(const std::string
         return 0;
     }
     if (cmd == "SET_PRINT_PREFERENCES") {
-        const std::string v = param(gcode, "AUTO_REPLENISH_FILAMENT");
-        if (v.empty()) {
+        const std::string replenish = param(gcode, "AUTO_REPLENISH_FILAMENT");
+        const std::string time_lapse = param(gcode, "TIME_LAPSE_CAMERA");
+        if (replenish.empty() && time_lapse.empty()) {
             return std::nullopt;
         }
         {
             std::lock_guard<std::mutex> lock(u1_snapswap_mutex_);
-            u1_auto_replenish_ = v == "1";
+            if (!replenish.empty()) {
+                u1_auto_replenish_ = replenish == "1";
+            }
+            if (!time_lapse.empty()) {
+                u1_time_lapse_camera_ = time_lapse == "1";
+            }
         }
         dispatch_status_update(
             {{"print_task_config", u1_snapswap_status_json()["print_task_config"]}});

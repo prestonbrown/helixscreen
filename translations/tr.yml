@@ -6145,6 +6145,7 @@ translations:
   "This print does not report layers, so no layer pause can be scheduled.": "Bu baskı katman bilgisi bildirmediğinden katmanda duraklatma planlanamıyor."
   "This print needs about %.0fg but the spool has about %.0fg remaining. Start anyway?": "Bu baskı yaklaşık %.0fg gerektiriyor, ancak makarada yaklaşık %.0fg kaldı. Yine de başlatılsın mı?"
   "This print never reports layer {}.": "Bu baskı hiçbir zaman {} katmanını bildirmiyor."
+  This printer can record timelapses. Turn recording on or off in the timelapse settings.: 'Bu yazıcı timelapse kaydedebilir. Kaydı timelapse ayarlarından açıp kapatın.'
   "This printer cannot calibrate tool offsets automatically": "Bu yazıcı kafa ofsetlerini otomatik kalibre edemiyor"
   "This printer cannot stream the sweep to the screen": "Bu yazıcı tarama verilerini ekrana aktaramıyor"
   "This printer doesn't accept that nozzle size": "Bu yazıcı belirtilen nozul boyutunu kabul etmiyor"
@@ -6156,6 +6157,7 @@ translations:
   "This printer has no [save_variables] store yet. Update the helper macros to add one, then restart Klipper.": "Bu yazıcıda henüz [save_variables] depolaması yok. Eklemek için yardımcı makroları güncelleyin, ardından Klipper'ı yeniden başlatın."
   "This printer has no automatic unload. Cut the filament at the head and pull it out by hand.": "Bu yazıcı otomatik filament boşaltmayı desteklemiyor. Filamenti kafada kesin ve elle çıkarın."
   "This printer has no such toolhead": "Bu yazıcıda böyle bir baskı kafası yok"
+  This printer has no timelapse recording: 'Bu yazıcıda timelapse kaydı yok'
   "This printer has no timezone, so its clock reads UTC. Pick yours.": "Bu yazıcıda saat dilimi ayarlı değil; saat UTC gösteriyor. Kendi saat diliminizi seçin."
   "This printer has no {} command, so the Z-offset cannot be saved.": "Bu yazıcıda {} komutu bulunmadığından Z ofseti kaydedilemiyor."
   ? "This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets."
