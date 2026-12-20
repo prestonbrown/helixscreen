@@ -292,6 +292,19 @@ void ui_filament_path_canvas_set_slot_filament(lv_obj_t* obj, int slot_index, in
                                                uint32_t color);
 
 /**
+ * @brief Set how a slot's filament paints inside its tube when it has several colors
+ *
+ * A coaxial or gradient spool shows its colors in the tube (filament_ink.h); one color,
+ * or a solid mode, paints as ever. The slot's segment and base color come from
+ * ui_filament_path_canvas_set_slot_filament().
+ *
+ * @param colors_csv SlotInfo::multi_color_hexes
+ * @param mode SlotInfo::color_mode
+ */
+void ui_filament_path_canvas_set_slot_ink(lv_obj_t* obj, int slot_index, const char* colors_csv,
+                                          const char* mode);
+
+/**
  * @brief Get the per-slot filament path segment currently drawn for a slot
  *
  * Returns the PathSegment enum value (as int) the canvas is rendering for the

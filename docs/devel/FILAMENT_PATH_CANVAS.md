@@ -265,6 +265,20 @@ walls. Detail lanes use `ThemeCache::tube_gauge` (`line_width_active + 2`).
 - Opaque passes round-join every segment and chord; translucent passes use
   butt caps at interior joints (no double-blending). First/last caps are round.
 
+### Multi-color filament
+
+A lane whose spool holds 2+ colors in a mode of `gradient` or `coaxial` (`SlotInfo::multi_color_hexes`,
+`::color_mode`) paints them inside its bore. `ui_filament_path_canvas_set_slot_ink()` hands the canvas
+a `FilamentInk` (`include/filament_ink.h`); `attach_lane_inks()` puts it on route *i* (lane *i*) and
+`stroke_layer()` paints the bore in the ink's first color, then `paint_filament_ink()` over it.
+Coaxial colors sit side by side across the strand and turn once every 60 px of route length
+(`ink_coaxial_index()`); a gradient fades to the next color every 60 px. The period scales with the
+tube gauge (60 px at gauge 6). Walls, halo, bands and the empty and error states are untouched; a
+solid lane paints as before. The ink is cut into short pieces, tens of line draws per tube, so it
+lives in the cached tube layer and never in a per-frame draw. The detail canvas only: the
+overview canvas (`ui_system_path_canvas.cpp`) keeps one color per unit. `HELIX_MOCK_AMS_STATE=multicolor`
+shows it; `tests/unit/test_filament_ink.cpp` (`[filament-ink]`).
+
 ### Public interface
 
 ```cpp

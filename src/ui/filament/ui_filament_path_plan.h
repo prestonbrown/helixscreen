@@ -4,6 +4,7 @@
 #pragma once
 
 #include "ams_unit_shell.h"
+#include "filament_ink.h"
 
 #include <optional>
 
@@ -523,6 +524,8 @@ struct Route {
     int dropped = 0; // segments that did not fit in kMaxSegs
     TubeCut cuts[2];
     int cut_count = 0;
+    /// The lane's multi-color ink, painted over its filled spans' bore; null for one color.
+    const FilamentInk* ink = nullptr;
 };
 
 /// Cuts @p r's start (@p at_start), or its end so far, along the edge through @p at at
@@ -576,6 +579,10 @@ struct PathPlan {
     bool buffer_has_filament = false;
     lv_color_t buffer_fill;
 };
+
+/// Give each lane's route its slot's multi-color ink (route i is lane i). Called by every
+/// topology's planner once its routes stand.
+void attach_lane_inks(PathPlan& plan, const FilamentPathData& data);
 
 struct Stroke {
     int first = 0;
