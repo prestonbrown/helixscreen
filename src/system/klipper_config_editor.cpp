@@ -504,6 +504,19 @@ std::optional<std::string> KlipperConfigEditor::get_cached_file(const std::strin
     return it->second;
 }
 
+namespace {
+
+/// A callback that runs @p fn on the main thread, and only while the editor lives. Transfers
+/// and the client answer on worker threads, where touching the editor races its destruction:
+/// the token is copied by the caller on the owner's thread and never read through `this`.
+template <typename F> auto on_main_while_alive(const LifetimeToken& token, const char* tag, F fn) {
+    return [token, tag, fn = std::move(fn)](auto... args) {
+        token.defer(tag, [fn, args...]() mutable { fn(args...); });
+    };
+}
+
+} // namespace
+
 void KlipperConfigEditor::load_config_files(IMoonrakerAPI& api, SectionMapCallback on_complete,
                                             ErrorCallback on_error) {
     spdlog::info("[ConfigEditor] Loading config files from printer");
@@ -516,22 +529,29 @@ void KlipperConfigEditor::load_config_files(IMoonrakerAPI& api, SectionMapCallba
     // section -> file mapping over that content, globs included.
     resolve_active_config_files_with_content(
         api,
-        [this, on_complete](const std::set<std::string>& active_files,
-                            const std::map<std::string, std::string>& contents) {
-            auto section_map = resolve_includes(contents, kRootConfigFile);
+        [this, token = lifetime_token_,
+         on_complete](const std::set<std::string>& active_files,
+                      const std::map<std::string, std::string>& contents) {
+            // The download finishes on a worker thread, possibly after the owner of this
+            // editor is gone: the token drops the work then, and the owner's thread does it
+            // otherwise.
+            token.defer(
+                "KlipperConfigEditor::loaded", [this, on_complete, active_files, contents]() {
+                    auto section_map = resolve_includes(contents, kRootConfigFile);
 
-            {
-                std::lock_guard<std::mutex> lock(cache_mutex_);
-                file_cache_ = contents;
-                section_map_ = section_map;
-            }
+                    {
+                        std::lock_guard<std::mutex> lock(cache_mutex_);
+                        file_cache_ = contents;
+                        section_map_ = section_map;
+                    }
 
-            spdlog::info("[ConfigEditor] Resolved {} sections across {} active files "
-                         "({} downloaded)",
-                         section_map.size(), active_files.size(), contents.size());
+                    spdlog::info("[ConfigEditor] Resolved {} sections across {} active files "
+                                 "({} downloaded)",
+                                 section_map.size(), active_files.size(), contents.size());
 
-            if (on_complete)
-                on_complete(section_map);
+                    if (on_complete)
+                        on_complete(section_map);
+                });
         },
         [on_error](const std::string& err) {
             spdlog::error("[ConfigEditor] Failed to load config files: {}", err);
@@ -630,180 +650,170 @@ void KlipperConfigEditor::edit_value(IMoonrakerAPI& api, const std::string& sect
     // Step 1: Create backup of the file
     backup_file(
         api, file_path,
-        [this, &api, file_path, section, key, new_value, on_success, on_error]() {
-            // Step 2: Get content (from cache or re-download)
-            std::optional<std::string> cached_content;
-            {
-                std::lock_guard<std::mutex> lock(cache_mutex_);
-                auto it = file_cache_.find(file_path);
-                if (it != file_cache_.end())
-                    cached_content = it->second;
-            }
-
-            auto do_edit = [this, &api, file_path, section, key, new_value, on_success,
-                            on_error](const std::string& content) {
-                // Step 3: Apply the edit
-                auto modified = set_value(content, section, key, new_value);
-                if (!modified.has_value()) {
-                    spdlog::error("[ConfigEditor] set_value failed for [{}] {} in {}", section, key,
-                                  file_path);
-                    if (on_error)
-                        on_error("Failed to set [" + section + "] " + key + " in " + file_path);
-                    return;
+        on_main_while_alive(
+            lifetime_token_, "KlipperConfigEditor::edit_backed_up",
+            [this, &api, file_path, section, key, new_value, on_success, on_error]() {
+                // Step 2: Get content (from cache or re-download)
+                std::optional<std::string> cached_content;
+                {
+                    std::lock_guard<std::mutex> lock(cache_mutex_);
+                    auto it = file_cache_.find(file_path);
+                    if (it != file_cache_.end())
+                        cached_content = it->second;
                 }
 
-                // Step 4: Upload modified content
-                api.transfers().upload_file(
-                    "config", file_path, *modified,
-                    [this, file_path, modified, on_success]() {
-                        // Step 5: Update cache with new content
-                        {
-                            std::lock_guard<std::mutex> lock(cache_mutex_);
-                            file_cache_[file_path] = *modified;
-                        }
-                        spdlog::info("[ConfigEditor] Successfully edited {}", file_path);
-                        if (on_success)
-                            on_success();
-                    },
-                    [file_path, on_error](const MoonrakerError& err) {
-                        spdlog::error("[ConfigEditor] Failed to upload modified {}: {}", file_path,
-                                      err.message);
+                // A backup of an edit that did not happen is not left for a later one.
+                auto fail_and_drop = [this, &api, file_path, on_error](const std::string& message) {
+                    cleanup_backups(api, {file_path}, [on_error, message]() {
                         if (on_error)
-                            on_error("Failed to upload " + file_path + ": " + err.message);
+                            on_error(message);
                     });
-            };
+                };
 
-            if (cached_content.has_value()) {
-                do_edit(*cached_content);
-            } else {
-                // Re-download if not cached
-                api.transfers().download_file(
-                    "config", file_path,
-                    [do_edit](const std::string& content) { do_edit(content); },
-                    [file_path, on_error](const MoonrakerError& err) {
-                        spdlog::error("[ConfigEditor] Failed to download {}: {}", file_path,
-                                      err.message);
-                        if (on_error)
-                            on_error("Failed to download " + file_path + ": " + err.message);
-                    });
-            }
-        },
+                const LifetimeToken token = lifetime_token_;
+                auto do_edit = [this, token, &api, file_path, section, key, new_value, on_success,
+                                on_error, fail_and_drop](const std::string& content) {
+                    // Step 3: Apply the edit
+                    auto modified = set_value(content, section, key, new_value);
+                    if (!modified.has_value()) {
+                        spdlog::error("[ConfigEditor] set_value failed for [{}] {} in {}", section,
+                                      key, file_path);
+                        fail_and_drop("Failed to set [" + section + "] " + key + " in " +
+                                      file_path);
+                        return;
+                    }
+
+                    // Step 4: Upload modified content
+                    api.transfers().upload_file(
+                        "config", file_path, *modified,
+                        on_main_while_alive(
+                            token, "KlipperConfigEditor::edit_uploaded",
+                            [this, file_path, modified, on_success]() {
+                                // Step 5: Update cache with new content
+                                {
+                                    std::lock_guard<std::mutex> lock(cache_mutex_);
+                                    file_cache_[file_path] = *modified;
+                                }
+                                spdlog::info("[ConfigEditor] Successfully edited {}", file_path);
+                                if (on_success)
+                                    on_success();
+                            }),
+                        [file_path, fail_and_drop](const MoonrakerError& err) {
+                            spdlog::error("[ConfigEditor] Failed to upload modified {}: {}",
+                                          file_path, err.message);
+                            fail_and_drop("Failed to upload " + file_path + ": " + err.message);
+                        });
+                };
+
+                if (cached_content.has_value()) {
+                    do_edit(*cached_content);
+                } else {
+                    // Re-download if not cached
+                    api.transfers().download_file(
+                        "config", file_path,
+                        on_main_while_alive(
+                            token, "KlipperConfigEditor::edit_downloaded",
+                            [do_edit](const std::string& content) { do_edit(content); }),
+                        [file_path, fail_and_drop](const MoonrakerError& err) {
+                            spdlog::error("[ConfigEditor] Failed to download {}: {}", file_path,
+                                          err.message);
+                            fail_and_drop("Failed to download " + file_path + ": " + err.message);
+                        });
+                }
+            }),
         on_error);
 }
 
-void KlipperConfigEditor::restore_backups(IMoonrakerAPI& api, SuccessCallback on_complete,
-                                          ErrorCallback on_error) {
-    spdlog::info("[ConfigEditor] Restoring backup files");
+void KlipperConfigEditor::restore_backups(IMoonrakerAPI& api, std::vector<std::string> files,
+                                          SuccessCallback on_complete, ErrorCallback on_error) {
+    spdlog::info("[ConfigEditor] Restoring {} backup file(s)", files.size());
+    if (files.empty()) {
+        if (on_complete)
+            on_complete();
+        return;
+    }
 
-    api.files().list_files(
-        "config", "", true,
-        [&api, on_complete, on_error](const std::vector<FileInfo>& files) {
-            std::vector<std::pair<std::string, std::string>> backup_files;
-            for (const auto& f : files) {
-                std::string path = f.path.empty() ? f.filename : f.path;
-                if (auto original = config_backup_original(path)) {
-                    backup_files.emplace_back(path, *original);
-                }
-            }
-
-            if (backup_files.empty()) {
-                spdlog::debug("[ConfigEditor] No backup files to restore");
-                if (on_complete)
-                    on_complete();
+    // A backup whose file was not put back is the only good copy: it stays, and the error
+    // names it. Every file that was put back loses its backup.
+    struct Tally {
+        std::mutex mutex;
+        std::vector<std::string> failed;
+        size_t pending = 0;
+    };
+    auto tally = std::make_shared<Tally>();
+    tally->pending = files.size();
+    auto settle = [&api, tally, on_complete, on_error](const std::string& file, bool restored) {
+        std::vector<std::string> failed;
+        {
+            std::lock_guard<std::mutex> lock(tally->mutex);
+            if (!restored)
+                tally->failed.push_back(file);
+            if (--tally->pending != 0)
                 return;
-            }
-
-            auto pending =
-                std::make_shared<std::atomic<int>>(static_cast<int>(backup_files.size()));
-            auto had_error = std::make_shared<std::atomic<bool>>(false);
-
-            for (const auto& entry : backup_files) {
-                const std::string& backup_path = entry.first;
-                const std::string& original = entry.second;
-                std::string source = "config/" + backup_path;
-                std::string dest = "config/" + original;
-
-                spdlog::info("[ConfigEditor] Restoring {} -> {}", source, dest);
-
-                api.files().copy_file(
-                    source, dest,
-                    [pending, on_complete, backup_path]() {
-                        spdlog::debug("[ConfigEditor] Restored {}", backup_path);
-                        int remaining = pending->fetch_sub(1) - 1;
-                        if (remaining == 0 && on_complete)
-                            on_complete();
-                    },
-                    [pending, had_error, on_complete, on_error,
-                     backup_path](const MoonrakerError& err) {
-                        spdlog::error("[ConfigEditor] Failed to restore {}: {}", backup_path,
-                                      err.message);
-                        had_error->store(true);
-                        int remaining = pending->fetch_sub(1) - 1;
-                        if (remaining == 0) {
-                            if (on_error)
-                                on_error("Failed to restore one or more backup files");
-                        }
-                    });
-            }
-        },
-        [on_error](const MoonrakerError& err) {
-            spdlog::error("[ConfigEditor] Failed to list files for restore: {}", err.message);
-            if (on_error)
-                on_error("Failed to list config files: " + err.message);
-        });
-}
-
-void KlipperConfigEditor::cleanup_backups(IMoonrakerAPI& api, SuccessCallback on_complete) {
-    spdlog::debug("[ConfigEditor] Cleaning up backup files");
-
-    api.files().list_files(
-        "config", "", true,
-        [&api, on_complete](const std::vector<FileInfo>& files) {
-            std::vector<std::string> backup_files;
-            for (const auto& f : files) {
-                std::string path = f.path.empty() ? f.filename : f.path;
-                if (config_backup_original(path)) {
-                    backup_files.push_back(path);
-                }
-            }
-
-            if (backup_files.empty()) {
-                spdlog::debug("[ConfigEditor] No backup files to clean up");
-                if (on_complete)
-                    on_complete();
-                return;
-            }
-
-            auto pending =
-                std::make_shared<std::atomic<int>>(static_cast<int>(backup_files.size()));
-
-            for (const auto& backup_path : backup_files) {
-                std::string full_path = "config/" + backup_path;
-
-                api.files().delete_file(
-                    full_path,
-                    [pending, on_complete, backup_path]() {
-                        spdlog::debug("[ConfigEditor] Deleted backup {}", backup_path);
-                        int remaining = pending->fetch_sub(1) - 1;
-                        if (remaining == 0 && on_complete)
-                            on_complete();
-                    },
-                    [pending, on_complete, backup_path](const MoonrakerError& err) {
-                        // Non-fatal: log and continue
-                        spdlog::warn("[ConfigEditor] Failed to delete backup {}: {}", backup_path,
-                                     err.message);
-                        int remaining = pending->fetch_sub(1) - 1;
-                        if (remaining == 0 && on_complete)
-                            on_complete();
-                    });
-            }
-        },
-        [on_complete](const MoonrakerError&) {
-            // Non-fatal: cleanup is best-effort
-            spdlog::warn("[ConfigEditor] Failed to list files for cleanup");
+            failed = tally->failed;
+        }
+        if (failed.empty()) {
             if (on_complete)
                 on_complete();
-        });
+            return;
+        }
+        std::string names;
+        for (const auto& name : failed)
+            names += (names.empty() ? "" : ", ") + name;
+        if (on_error)
+            on_error("Failed to restore " + names + "; its backup is kept in " +
+                     std::string(kConfigBackupDir));
+    };
+
+    for (const auto& file : files) {
+        const std::string source = "config/" + config_backup_path(file);
+        spdlog::info("[ConfigEditor] Restoring {} -> {}", source, file);
+        api.files().copy_file(
+            source, "config/" + file,
+            [&api, source, file, settle]() {
+                spdlog::debug("[ConfigEditor] Restored {}", file);
+                api.files().delete_file(
+                    source, [file, settle]() { settle(file, true); },
+                    [file, settle, source](const MoonrakerError& err) {
+                        spdlog::warn("[ConfigEditor] Failed to delete backup {}: {}", source,
+                                     err.message);
+                        settle(file, true);
+                    });
+            },
+            [file, settle, source](const MoonrakerError& err) {
+                spdlog::error("[ConfigEditor] Failed to restore {}: {}", source, err.message);
+                settle(file, false);
+            });
+    }
+}
+
+void KlipperConfigEditor::cleanup_backups(IMoonrakerAPI& api, std::vector<std::string> files,
+                                          SuccessCallback on_complete) {
+    spdlog::debug("[ConfigEditor] Cleaning up {} backup file(s)", files.size());
+    if (files.empty()) {
+        if (on_complete)
+            on_complete();
+        return;
+    }
+    auto pending = std::make_shared<std::atomic<int>>(static_cast<int>(files.size()));
+    for (const auto& file : files) {
+        const std::string backup = "config/" + config_backup_path(file);
+        auto settle = [pending, on_complete]() {
+            if (pending->fetch_sub(1) - 1 == 0 && on_complete)
+                on_complete();
+        };
+        api.files().delete_file(
+            backup,
+            [settle, backup]() {
+                spdlog::debug("[ConfigEditor] Deleted backup {}", backup);
+                settle();
+            },
+            [settle, backup](const MoonrakerError& err) {
+                // Non-fatal: log and continue
+                spdlog::warn("[ConfigEditor] Failed to delete backup {}: {}", backup, err.message);
+                settle();
+            });
+    }
 }
 
 std::optional<std::string>
@@ -1220,7 +1230,8 @@ int elapsed_ms_since(std::chrono::steady_clock::time_point start) {
 }
 
 struct PolledKlippy {
-    std::optional<KlippyState> state; ///< nullopt: no Klippy, or no answer
+    bool answered = true;             ///< false: Moonraker itself gave no answer
+    std::optional<KlippyState> state; ///< nullopt: Klippy not connected, or no answer
     std::string state_text;
     std::string message;
 };
@@ -1240,9 +1251,20 @@ PolledKlippy poll_klippy(IMoonrakerAPI& api) {
                 answer->set_value(KlippyStatus{"unreachable", err.message});
         });
     if (future.wait_for(kPollAnswerTimeout) != std::future_status::ready)
-        return {std::nullopt, "no answer", ""};
+        return {false, std::nullopt, "no answer", ""};
     const KlippyStatus status = future.get();
-    return {parse_klippy_state(status.state), status.state, status.state_message};
+    return {status.state != "unreachable", parse_klippy_state(status.state), status.state,
+            status.state_message};
+}
+
+/// judge_restart_poll() over one poll. A Moonraker that does not answer says nothing about
+/// Klipper: it is not a restart seen, and the wait runs on until the longest allowance.
+RestartVerdict judge_polled(RestartWatch& watch, const PolledKlippy& polled, int elapsed_ms) {
+    if (!polled.answered) {
+        return elapsed_ms < watch.timeout_ms + watch.startup_allowance_ms ? RestartVerdict::Waiting
+                                                                          : RestartVerdict::Failed;
+    }
+    return judge_restart_poll(watch, polled.state, elapsed_ms);
 }
 
 /// configfile.settings, waited for on the calling (monitor) thread; nullopt
@@ -1282,21 +1304,43 @@ void KlipperConfigEditor::revert_after_failed_restart(IMoonrakerAPI& api,
                                                       const RestartRecovery& recovery,
                                                       ErrorCallback on_error,
                                                       const std::string& problem) {
+    // The restore answers on a worker thread, possibly after the editor is gone.
+    const LifetimeToken token = lifetime_token_;
     recovery.restore(
         api,
-        [&api, on_error, problem]() {
-            spdlog::info("[ConfigEditor] Backups restored, sending recovery FIRMWARE_RESTART");
-            api.restart_firmware(
-                [on_error, problem]() {
+        [this, token, &api, on_error, problem]() {
+            // The file is back either way; the restart goes out only when nothing holds the
+            // machine. A job can start while the files are copied back, so the question is
+            // asked here, right before the send, on the main thread.
+            token.defer("KlipperConfigEditor::revert_check", [this, &api, on_error, problem]() {
+                const char* reason = restart_refusal_source_ ? restart_refusal_source_() : nullptr;
+                if (reason != nullptr) {
+                    const std::string why = lv_tr(reason);
+                    spdlog::warn("[ConfigEditor] Backups restored; recovery restart not "
+                                 "sent: {}",
+                                 why);
                     if (on_error)
-                        on_error(problem + ". Original config restored.");
-                },
-                [on_error, problem](const MoonrakerError& err) {
-                    spdlog::error("[ConfigEditor] Recovery FIRMWARE_RESTART failed: {}",
-                                  err.message);
-                    if (on_error)
-                        on_error(problem + ". Backups restored but restart failed: " + err.message);
-                });
+                        on_error(problem +
+                                 ". Original config restored; Klipper was not "
+                                 "restarted: " +
+                                 why);
+                    return;
+                }
+                spdlog::info("[ConfigEditor] Backups restored, sending recovery "
+                             "FIRMWARE_RESTART");
+                api.restart_firmware(
+                    [on_error, problem]() {
+                        if (on_error)
+                            on_error(problem + ". Original config restored.");
+                    },
+                    [on_error, problem](const MoonrakerError& err) {
+                        spdlog::error("[ConfigEditor] Recovery FIRMWARE_RESTART failed: {}",
+                                      err.message);
+                        if (on_error)
+                            on_error(problem +
+                                     ". Backups restored but restart failed: " + err.message);
+                    });
+            });
         },
         [on_error, problem](const std::string& restore_err) {
             spdlog::error("[ConfigEditor] Failed to restore backups: {}", restore_err);
@@ -1359,62 +1403,69 @@ void KlipperConfigEditor::plugin_multi_edit(IMoonrakerAPI& api, const std::strin
     spdlog::info("[ConfigEditor] Editing [{}] through the HelixPrint plugin", section);
     api.get_client().send_jsonrpc(
         "server.helix.config", nlohmann::json{{"section", section}},
-        [this, &api, section, edits, on_success, on_error, restart_timeout_ms,
-         expected](const nlohmann::json& response) {
-            const nlohmann::json* result = helix::json_util::find_member(response, "result");
-            auto plan = plan_plugin_config_edits(section, edits,
-                                                 result ? *result : nlohmann::json::object());
-            if (plan.kind == PluginConfigEditPlan::Kind::FileApi) {
-                spdlog::info("[ConfigEditor] [{}] edit served by the file API", section);
+        on_main_while_alive(
+            lifetime_token_, "KlipperConfigEditor::plugin_config_read",
+            [this, &api, section, edits, on_success, on_error, restart_timeout_ms,
+             expected](const nlohmann::json& response) {
+                const nlohmann::json* result = helix::json_util::find_member(response, "result");
+                auto plan = plan_plugin_config_edits(section, edits,
+                                                     result ? *result : nlohmann::json::object());
+                if (plan.kind == PluginConfigEditPlan::Kind::FileApi) {
+                    spdlog::info("[ConfigEditor] [{}] edit served by the file API", section);
+                    file_api_multi_edit(api, section, edits, on_success, on_error,
+                                        restart_timeout_ms, expected);
+                    return;
+                }
+                if (plan.kind == PluginConfigEditPlan::Kind::Error) {
+                    spdlog::error("[ConfigEditor] {}", plan.error);
+                    if (on_error)
+                        on_error(plan.error);
+                    return;
+                }
+                api.get_client().send_jsonrpc(
+                    "server.helix.config_edit",
+                    nlohmann::json{{"edits", plan.edits}, {"dry_run", false}},
+                    on_main_while_alive(
+                        lifetime_token_, "KlipperConfigEditor::plugin_edit_written",
+                        [this, &api, on_success, on_error, restart_timeout_ms,
+                         expected](const nlohmann::json& edit_response) {
+                            const nlohmann::json* edit_result =
+                                helix::json_util::find_member(edit_response, "result");
+                            auto backups = plugin_config_edit_backups(
+                                edit_result ? *edit_result : nlohmann::json::object());
+                            spdlog::info("[ConfigEditor] Plugin wrote {} file(s), sending "
+                                         "FIRMWARE_RESTART",
+                                         backups.size());
+                            RestartRecovery recovery;
+                            recovery.restore = [backups](IMoonrakerAPI& a, SuccessCallback done,
+                                                         ErrorCallback fail) {
+                                restore_plugin_backups(a, backups, std::move(done),
+                                                       std::move(fail));
+                            };
+                            // The plugin keeps its timestamped backups and prunes them itself.
+                            recovery.cleanup = [](IMoonrakerAPI&, SuccessCallback done) {
+                                if (done)
+                                    done();
+                            };
+                            restart_and_monitor(api, std::move(recovery), on_success, on_error,
+                                                restart_timeout_ms, expected);
+                        }),
+                    [on_error](const MoonrakerError& err) {
+                        spdlog::error("[ConfigEditor] Plugin config edit failed: {}", err.message);
+                        if (on_error)
+                            on_error("Config edit refused: " + err.message);
+                    });
+            }),
+        on_main_while_alive(
+            lifetime_token_, "KlipperConfigEditor::plugin_config_unread",
+            [this, &api, section, edits, on_success, on_error, restart_timeout_ms,
+             expected](const MoonrakerError& err) {
+                // Nothing is written yet, so the file API can still serve the edit.
+                spdlog::warn("[ConfigEditor] Plugin config read failed ({}); using the file API",
+                             err.message);
                 file_api_multi_edit(api, section, edits, on_success, on_error, restart_timeout_ms,
                                     expected);
-                return;
-            }
-            if (plan.kind == PluginConfigEditPlan::Kind::Error) {
-                spdlog::error("[ConfigEditor] {}", plan.error);
-                if (on_error)
-                    on_error(plan.error);
-                return;
-            }
-            api.get_client().send_jsonrpc(
-                "server.helix.config_edit",
-                nlohmann::json{{"edits", plan.edits}, {"dry_run", false}},
-                [this, &api, on_success, on_error, restart_timeout_ms,
-                 expected](const nlohmann::json& edit_response) {
-                    const nlohmann::json* edit_result =
-                        helix::json_util::find_member(edit_response, "result");
-                    auto backups = plugin_config_edit_backups(
-                        edit_result ? *edit_result : nlohmann::json::object());
-                    spdlog::info("[ConfigEditor] Plugin wrote {} file(s), sending "
-                                 "FIRMWARE_RESTART",
-                                 backups.size());
-                    RestartRecovery recovery;
-                    recovery.restore = [backups](IMoonrakerAPI& a, SuccessCallback done,
-                                                 ErrorCallback fail) {
-                        restore_plugin_backups(a, backups, std::move(done), std::move(fail));
-                    };
-                    // The plugin keeps its timestamped backups and prunes them itself.
-                    recovery.cleanup = [](IMoonrakerAPI&, SuccessCallback done) {
-                        if (done)
-                            done();
-                    };
-                    restart_and_monitor(api, std::move(recovery), on_success, on_error,
-                                        restart_timeout_ms, expected);
-                },
-                [on_error](const MoonrakerError& err) {
-                    spdlog::error("[ConfigEditor] Plugin config edit failed: {}", err.message);
-                    if (on_error)
-                        on_error("Config edit refused: " + err.message);
-                });
-        },
-        [this, &api, section, edits, on_success, on_error, restart_timeout_ms,
-         expected](const MoonrakerError& err) {
-            // Nothing is written yet, so the file API can still serve the edit.
-            spdlog::warn("[ConfigEditor] Plugin config read failed ({}); using the file API",
-                         err.message);
-            file_api_multi_edit(api, section, edits, on_success, on_error, restart_timeout_ms,
-                                expected);
-        });
+            }));
 }
 
 void KlipperConfigEditor::file_api_multi_edit(IMoonrakerAPI& api, const std::string& section,
@@ -1462,41 +1513,52 @@ void KlipperConfigEditor::file_api_multi_edit(IMoonrakerAPI& api, const std::str
             // Step 5: Backup the file, then upload, then restart
             backup_file(
                 api, file_path,
-                [this, &api, section, file_path, modified, on_success, on_error, restart_timeout_ms,
-                 expected]() {
-                    // Step 6: Upload modified content
-                    api.transfers().upload_file(
-                        "config", file_path, *modified,
-                        [this, &api, file_path, modified, on_success, on_error, restart_timeout_ms,
-                         expected]() {
-                            {
-                                std::lock_guard<std::mutex> lock(cache_mutex_);
-                                file_cache_[file_path] = *modified;
-                            }
-                            spdlog::info("[ConfigEditor] Multi-edit written, sending "
-                                         "FIRMWARE_RESTART");
-                            restart_and_monitor(api, file_api_recovery(), on_success, on_error,
-                                                restart_timeout_ms, expected);
-                        },
-                        [file_path, on_error](const MoonrakerError& err) {
-                            spdlog::error("[ConfigEditor] Failed to upload modified {}: {}",
-                                          file_path, err.message);
-                            if (on_error)
-                                on_error("Failed to upload " + file_path + ": " + err.message);
-                        });
-                },
+                on_main_while_alive(
+                    lifetime_token_, "KlipperConfigEditor::multi_backed_up",
+                    [this, &api, section, file_path, modified, on_success, on_error,
+                     restart_timeout_ms, expected]() {
+                        // Step 6: Upload modified content
+                        const LifetimeToken token = lifetime_token_;
+                        api.transfers().upload_file(
+                            "config", file_path, *modified,
+                            on_main_while_alive(
+                                token, "KlipperConfigEditor::multi_uploaded",
+                                [this, &api, file_path, modified, on_success, on_error,
+                                 restart_timeout_ms, expected]() {
+                                    {
+                                        std::lock_guard<std::mutex> lock(cache_mutex_);
+                                        file_cache_[file_path] = *modified;
+                                    }
+                                    spdlog::info("[ConfigEditor] Multi-edit written, sending "
+                                                 "FIRMWARE_RESTART");
+                                    restart_and_monitor(api, file_api_recovery({file_path}),
+                                                        on_success, on_error, restart_timeout_ms,
+                                                        expected);
+                                }),
+                            [this, &api, file_path, on_error](const MoonrakerError& err) {
+                                spdlog::error("[ConfigEditor] Failed to upload modified {}: {}",
+                                              file_path, err.message);
+                                const std::string message =
+                                    "Failed to upload " + file_path + ": " + err.message;
+                                cleanup_backups(api, {file_path}, [on_error, message]() {
+                                    if (on_error)
+                                        on_error(message);
+                                });
+                            });
+                    }),
                 on_error);
         },
         on_error);
 }
 
-KlipperConfigEditor::RestartRecovery KlipperConfigEditor::file_api_recovery() {
+KlipperConfigEditor::RestartRecovery
+KlipperConfigEditor::file_api_recovery(std::vector<std::string> files) {
     RestartRecovery recovery;
-    recovery.restore = [this](IMoonrakerAPI& api, SuccessCallback done, ErrorCallback fail) {
-        restore_backups(api, std::move(done), std::move(fail));
+    recovery.restore = [this, files](IMoonrakerAPI& api, SuccessCallback done, ErrorCallback fail) {
+        restore_backups(api, files, std::move(done), std::move(fail));
     };
-    recovery.cleanup = [this](IMoonrakerAPI& api, SuccessCallback done) {
-        cleanup_backups(api, std::move(done));
+    recovery.cleanup = [this, files](IMoonrakerAPI& api, SuccessCallback done) {
+        cleanup_backups(api, files, std::move(done));
     };
     return recovery;
 }
@@ -1588,8 +1650,8 @@ void KlipperConfigEditor::send_restart_and_monitor(IMoonrakerAPI& api, RestartRe
             // track_restart_monitor() so ~KlipperConfigEditor() can wait this
             // loop out: it holds `this` and `api` by reference and outlives neither.
             track_restart_monitor(helix::http::HttpExecutor::fast().submit(
-                [&api, recovery, on_success, on_error, restart_timeout_ms, expected, poll_interval,
-                 cancel = monitor_cancel_]() {
+                [this, &api, recovery, on_success, on_error, restart_timeout_ms, expected,
+                 poll_interval, cancel = monitor_cancel_]() {
                     const auto start = std::chrono::steady_clock::now();
                     RestartWatch watch = restart_watch_for(restart_timeout_ms);
                     std::string problem;
@@ -1606,7 +1668,7 @@ void KlipperConfigEditor::send_restart_and_monitor(IMoonrakerAPI& api, RestartRe
                             return;
                         const int elapsed = elapsed_ms_since(start);
                         last_state = polled.state_text;
-                        RestartVerdict verdict = judge_restart_poll(watch, polled.state, elapsed);
+                        RestartVerdict verdict = judge_polled(watch, polled, elapsed);
                         if (polled.state == KlippyState::ERROR && !polled.message.empty())
                             problem = "Klipper reported: " + polled.message;
 
@@ -1678,14 +1740,23 @@ void KlipperConfigEditor::safe_edit_value(IMoonrakerAPI& api, const std::string&
         return;
     }
 
+    // The file this edit backs up and, if the restart fails, restores.
+    std::string edited_file;
+    {
+        std::lock_guard<std::mutex> lock(cache_mutex_);
+        auto it = section_map_.find(section);
+        if (it != section_map_.end())
+            edited_file = it->second.file_path;
+    }
+
     // Step 1: Apply the edit (backup + write)
     edit_value(
         api, section, key, new_value,
-        [this, &api, on_success, on_error, restart_timeout_ms]() {
+        [this, &api, edited_file, on_success, on_error, restart_timeout_ms]() {
             // Step 2: Edit succeeded, send FIRMWARE_RESTART and watch it
             spdlog::info("[ConfigEditor] Edit written, sending FIRMWARE_RESTART");
-            restart_and_monitor(api, file_api_recovery(), on_success, on_error, restart_timeout_ms,
-                                {});
+            restart_and_monitor(api, file_api_recovery({edited_file}), on_success, on_error,
+                                restart_timeout_ms, {});
         },
         on_error);
 }

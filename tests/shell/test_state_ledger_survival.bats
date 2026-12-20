@@ -430,10 +430,18 @@ real_vs_pd() {
 }
 
 @test "a packaged copy older than the release is dropped without a copy" {
+    HELIX_PD_HELIX_DIR="$PD"
     real_vs_pd helixscreen.env 'HELIX_X=default' 'HELIX_X=mine' before
     [ -L "$INSTALL_DIR/config/helixscreen.env" ]
     [ "$(cat "$PD/helixscreen.env")" = 'HELIX_X=mine' ]
     [ ! -e "$PD/helixscreen.env.pre-restore" ]
+}
+
+@test "into a dir the scan found, an older copy is still kept aside, since its age may lie" {
+    unset HELIX_PD_HELIX_DIR
+    real_vs_pd helixscreen.env 'HELIX_X=default' 'HELIX_X=mine' before
+    [ -L "$INSTALL_DIR/config/helixscreen.env" ]
+    [ "$(cat "$PD/helixscreen.env.pre-restore")" = 'HELIX_X=default' ]
 }
 
 @test "an existing pre-restore copy is rotated, not overwritten" {

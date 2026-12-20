@@ -14,8 +14,10 @@
 #include <array>
 #include <chrono>
 #include <cstdlib>
+#include <ctime>
 #include <filesystem>
 #include <fstream>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -221,6 +223,146 @@ TEST_CASE("helix::logs::tail_syslog_from returns empty when no matching lines", 
     }
     auto result = helix::logs::tail_syslog_from({path.string()}, 10);
     REQUIRE(result.empty());
+}
+
+std::vector<std::string> split_lines(const std::string& text) {
+    std::vector<std::string> out;
+    std::istringstream in(text);
+    for (std::string line; std::getline(in, line);)
+        out.push_back(line);
+    return out;
+}
+
+TEST_CASE("helix::logs::tail_syslog_from finds the last lines of a large file",
+          "[log_collector][syslog_tail]") {
+    TempDirGuard tmp;
+    auto path = tmp.path / "messages";
+    {
+        std::ofstream ofs(path);
+        for (int i = 0; i < 20000; ++i)
+            ofs << "Apr 18 03:48:31 host kernel: filler line number " << i << "\n";
+        for (int i = 1; i <= 3; ++i)
+            ofs << "Apr 18 03:50:0" << i << " host helix-screen[7]: tail " << i << "\n";
+    }
+
+    const auto lines = split_lines(helix::logs::tail_syslog_from({path.string()}, 10));
+
+    REQUIRE(lines.size() == 3);
+    CHECK(lines[0].find("tail 1") != std::string::npos);
+    CHECK(lines[1].find("tail 2") != std::string::npos);
+    CHECK(lines[2].find("tail 3") != std::string::npos);
+}
+
+TEST_CASE("helix::logs::tail_syslog_from does not read matches far beyond its byte budget",
+          "[log_collector][syslog_tail][slow]") {
+    TempDirGuard tmp;
+    auto path = tmp.path / "messages";
+    {
+        std::ofstream ofs(path);
+        ofs << "Apr 18 03:00:00 host helix-screen[7]: ancient-entry\n";
+        const std::string filler(120, 'x');
+        // Far more than any sensible scan budget.
+        for (int i = 0; i < 120000; ++i)
+            ofs << "Apr 18 03:48:31 host kernel: " << filler << "\n";
+        ofs << "Apr 18 04:00:00 host helix-screen[7]: recent-entry\n";
+    }
+
+    const auto result = helix::logs::tail_syslog_from({path.string()}, 50);
+
+    CHECK(result.find("recent-entry") != std::string::npos);
+    CHECK(result.find("ancient-entry") == std::string::npos);
+}
+
+TEST_CASE("helix::logs::tail_syslog_from returns every line intact across chunk boundaries",
+          "[log_collector][syslog_tail]") {
+    TempDirGuard tmp;
+    auto path = tmp.path / "messages";
+    constexpr int kEntries = 4000;
+    {
+        std::ofstream ofs(path);
+        for (int i = 0; i < kEntries; ++i)
+            ofs << "Apr 18 03:48:31 host helix-screen[7]: entry-" << i << "-end\n";
+    }
+
+    const auto lines = split_lines(helix::logs::tail_syslog_from({path.string()}, kEntries));
+
+    REQUIRE(lines.size() == static_cast<size_t>(kEntries));
+    for (int i = 0; i < kEntries; ++i) {
+        const std::string want = "helix-screen[7]: entry-" + std::to_string(i) + "-end";
+        REQUIRE(lines[static_cast<size_t>(i)].find(want) != std::string::npos);
+        REQUIRE(lines[static_cast<size_t>(i)].find("Apr 18") == 0);
+    }
+}
+
+TEST_CASE("helix::logs::tail_syslog_from keeps a line longer than a chunk whole",
+          "[log_collector][syslog_tail]") {
+    TempDirGuard tmp;
+    auto path = tmp.path / "messages";
+    const std::string payload(200 * 1024, 'p');
+    {
+        std::ofstream ofs(path);
+        ofs << "Apr 18 03:48:31 host helix-screen[7]: first\n"
+            << "Apr 18 03:48:32 host helix-screen[7]: " << payload << "\n"
+            << "Apr 18 03:48:33 host helix-screen[7]: last\n";
+    }
+
+    const auto lines = split_lines(helix::logs::tail_syslog_from({path.string()}, 10));
+
+    REQUIRE(lines.size() == 3);
+    CHECK(lines[1] == "Apr 18 03:48:32 host helix-screen[7]: " + payload);
+}
+
+TEST_CASE("helix::logs::tail_syslog_from reads a file with no trailing newline",
+          "[log_collector][syslog_tail]") {
+    TempDirGuard tmp;
+    auto path = tmp.path / "messages";
+    {
+        std::ofstream ofs(path);
+        ofs << "Apr 18 03:48:31 host helix-screen[7]: one\n"
+            << "Apr 18 03:48:32 host helix-screen[7]: two";
+    }
+
+    const auto lines = split_lines(helix::logs::tail_syslog_from({path.string()}, 10));
+
+    REQUIRE(lines.size() == 2);
+    CHECK(lines[0].find("one") != std::string::npos);
+    CHECK(lines[1].find("two") != std::string::npos);
+}
+
+TEST_CASE("helix::logs::tail_syslog_from skips an empty file for the next path",
+          "[log_collector][syslog_tail]") {
+    TempDirGuard tmp;
+    auto empty = tmp.path / "messages";
+    auto next = tmp.path / "syslog";
+    { std::ofstream ofs(empty); }
+    {
+        std::ofstream ofs(next);
+        ofs << "Apr 18 03:48:31 host helix-screen[7]: from-next\n";
+    }
+
+    const auto result = helix::logs::tail_syslog_from({empty.string(), next.string()}, 10);
+
+    CHECK(result.find("from-next") != std::string::npos);
+}
+
+TEST_CASE("helix::logs::tail_syslog_before stops at the end of a large file",
+          "[log_collector][syslog_tail][slow]") {
+    TempDirGuard tmp;
+    auto path = tmp.path / "messages";
+    {
+        std::ofstream ofs(path);
+        ofs << "2026-12-12T00:00:01+00:00 host helix-screen[7]: ancient-entry\n";
+        const std::string filler(120, 'x');
+        for (int i = 0; i < 120000; ++i)
+            ofs << "2026-12-12T00:00:02+00:00 host kernel: " << filler << "\n";
+        ofs << "2026-12-12T00:00:03+00:00 host helix-screen[7]: recent-entry\n";
+    }
+    const long long now = static_cast<long long>(std::time(nullptr));
+
+    const auto result = helix::logs::tail_syslog_before({path.string()}, 50, now, now);
+
+    CHECK(result.find("recent-entry") != std::string::npos);
+    CHECK(result.find("ancient-entry") == std::string::npos);
 }
 
 // ============================================================================

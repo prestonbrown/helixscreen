@@ -24,6 +24,15 @@ void convert_to_rgb888(const uint8_t* src, uint32_t src_stride, int w, int h, in
                 s += 4;
                 d += 3;
             }
+        } else if (src_bpp == 3) {
+            // LVGL RGB888 draw buffer is B,G,R in memory (lv_color_t order).
+            for (int x = 0; x < w; ++x) {
+                d[0] = s[2];
+                d[1] = s[1];
+                d[2] = s[0];
+                s += 3;
+                d += 3;
+            }
         } else {
             for (int x = 0; x < w; ++x) {
                 rgb565_to_rgb(static_cast<uint16_t>(s[0] | (s[1] << 8)), d[0], d[1], d[2]);

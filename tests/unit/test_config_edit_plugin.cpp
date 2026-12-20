@@ -104,6 +104,8 @@ class ConfigPluginMockClient : public MoonrakerClientMock {
     json config_reply;
     json edit_reply = {{"dry_run", false}, {"files", json::array()}, {"backups", json::array()}};
     bool fail_read = false;
+    /// Config paths a server.files.copy into fails for.
+    std::set<std::string> fail_copy_dest;
     /// Called when the edit is written: a plugin config_edit or a backup copy.
     std::function<void()> on_write;
     /// Answer every request, and run its callbacks, on a worker thread the way
@@ -157,6 +159,12 @@ class ConfigPluginMockClient : public MoonrakerClientMock {
         }
         if (on_write && (method == "server.helix.config_edit" || method == "server.files.copy")) {
             on_write();
+        }
+        if (method == "server.files.copy" && params.contains("dest") &&
+            fail_copy_dest.count(params["dest"].get<std::string>())) {
+            if (error_cb)
+                error_cb(MoonrakerError::unknown("copy refused", method));
+            return 0;
         }
         if (method == "server.helix.config_edit") {
             if (success_cb)
@@ -1056,12 +1064,62 @@ TEST_CASE_METHOD(LVGLTestFixture, "cleanup_backups deletes only the editor's own
 
     KlipperConfigEditor editor;
     bool completed = false;
-    editor.cleanup_backups(api, [&completed]() { completed = true; });
+    editor.cleanup_backups(api, {"conf.d/a.cfg"}, [&completed]() { completed = true; });
 
     CHECK(completed);
     CHECK(api.files_mock().deleted_files() ==
-          std::vector<std::string>{"config/.helix_backups/conf.d/a.cfg.helix_backup",
-                                   "config/.helix_backups/printer.cfg.helix_backup"});
+          std::vector<std::string>{"config/.helix_backups/conf.d/a.cfg.helix_backup"});
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "restore_backups puts back only the files it is asked for and drops their backups",
+                 "[plugin_config_edit][config]") {
+    PrinterState state;
+    ConfigPluginMockClient client;
+    MoonrakerAPIMock api(client, state);
+    // A leftover backup of an earlier failed edit sits beside this edit's own.
+    api.set_config_files({{"printer.cfg", "[printer]\n"},
+                          {".helix_backups/printer.cfg.helix_backup", "[printer]\n"},
+                          {".helix_backups/conf.d/a.cfg.helix_backup", "[old]\n"}});
+    MoonrakerClientTestAccess::force_connection_state(client, ConnectionState::CONNECTED);
+
+    KlipperConfigEditor editor;
+    bool completed = false;
+    editor.restore_backups(
+        api, {"printer.cfg"}, [&completed]() { completed = true; }, [](const std::string&) {});
+
+    CHECK(completed);
+    const auto copies = client.params_of("server.files.copy");
+    REQUIRE(copies.size() == 1);
+    CHECK(copies[0].value("dest", "") == "config/printer.cfg");
+    CHECK(api.files_mock().deleted_files() ==
+          std::vector<std::string>{"config/.helix_backups/printer.cfg.helix_backup"});
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "restore_backups keeps and names the backup of a file it could not put back",
+                 "[plugin_config_edit][config]") {
+    PrinterState state;
+    ConfigPluginMockClient client;
+    MoonrakerAPIMock api(client, state);
+    api.set_config_files({{"printer.cfg", "[printer]\n"},
+                          {".helix_backups/printer.cfg.helix_backup", "[printer]\n"},
+                          {".helix_backups/conf.d/a.cfg.helix_backup", "[a]\n"}});
+    MoonrakerClientTestAccess::force_connection_state(client, ConnectionState::CONNECTED);
+    client.fail_copy_dest = {"config/printer.cfg"};
+
+    KlipperConfigEditor editor;
+    bool completed = false;
+    std::string error;
+    editor.restore_backups(
+        api, {"printer.cfg", "conf.d/a.cfg"}, [&completed]() { completed = true; },
+        [&error](const std::string& why) { error = why; });
+
+    CHECK_FALSE(completed);
+    CHECK(error.find("printer.cfg") != std::string::npos);
+    CHECK(error.find("conf.d/a.cfg") == std::string::npos);
+    CHECK(api.files_mock().deleted_files() ==
+          std::vector<std::string>{"config/.helix_backups/conf.d/a.cfg.helix_backup"});
 }
 
 namespace {

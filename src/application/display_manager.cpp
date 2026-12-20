@@ -1474,6 +1474,9 @@ void DisplayManager::install_color_transform_hook() {
                 case LV_COLOR_FORMAT_XRGB8888:
                     f.src_format = helix::RemoteScreenPixelFormat::BGRA8888;
                     break;
+                case LV_COLOR_FORMAT_RGB888:
+                    f.src_format = helix::RemoteScreenPixelFormat::RGB888;
+                    break;
                 default:
                     f.src_format = helix::RemoteScreenPixelFormat::Unknown;
                     break;

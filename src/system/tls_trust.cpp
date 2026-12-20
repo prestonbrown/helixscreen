@@ -372,32 +372,60 @@ HttpResponsePtr trusted_request(const HttpRequestPtr& req, void* ssl_ctx, Transf
 
 namespace {
 
-void* trusted_ctx() {
-    static void* const ctx = []() -> void* {
+/// The verifying context, built once. A CA store that was found but yields no context
+/// is `refused`: a request must fail rather than go out unverified.
+struct TrustedCtx {
+    void* ctx = nullptr;
+    bool refused = false;
+};
+
+const TrustedCtx& trusted_ctx() {
+    static const TrustedCtx trusted = []() -> TrustedCtx {
         const CaStore store = find_ca_store();
         if (store.empty()) {
             spdlog::warn("[TLS] No CA certificate store found; update and telemetry servers "
                          "will NOT be verified. Set SSL_CERT_FILE or install ca-certificates.");
-            return nullptr;
+            return {};
         }
         spdlog::info("[TLS] Verifying our servers against {}{}", store.file,
                      store.dir.empty() ? "" : " + " + store.dir);
-        return make_client_ctx(store);
+        void* ctx = make_client_ctx(store);
+        return {ctx, ctx == nullptr};
     }();
-    return ctx;
+    return trusted;
+}
+
+/// Fails a request whose context could not be built, naming the host it was for.
+void refuse_unverified(const std::string& url, TransferFailure* failure) {
+    HttpRequest parsed;
+    parsed.url = url;
+    parsed.ParseUrl();
+    spdlog::error("[TLS] Could not build a verifying context for '{}'; not sending it unverified",
+                  parsed.host);
+    set_failure(failure, FailureKind::TlsHandshake, 0, parsed);
 }
 
 } // namespace
 
 HttpResponsePtr trusted_request(const HttpRequestPtr& req, TransferFailure* failure,
                                 size_t max_body_bytes) {
-    return detail::trusted_request(req, trusted_ctx(), failure, max_body_bytes);
+    const TrustedCtx& trusted = trusted_ctx();
+    if (trusted.refused) {
+        refuse_unverified(req->url, failure);
+        return nullptr;
+    }
+    return detail::trusted_request(req, trusted.ctx, failure, max_body_bytes);
 }
 
 size_t trusted_download(const std::string& url, const std::string& path,
                         const std::function<void(size_t received, size_t total)>& progress,
                         TransferFailure* failure, TransferCancel* cancel) {
-    return detail::trusted_download(url, path, progress, trusted_ctx(), failure,
+    const TrustedCtx& trusted = trusted_ctx();
+    if (trusted.refused) {
+        refuse_unverified(url, failure);
+        return 0;
+    }
+    return detail::trusted_download(url, path, progress, trusted.ctx, failure,
                                     DEFAULT_HTTP_FAIL_RETRY_DELAY, cancel);
 }
 

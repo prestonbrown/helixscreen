@@ -265,11 +265,16 @@ class KlipperConfigEditor {
     void backup_file(IMoonrakerAPI& api, const std::string& file_path, SuccessCallback on_success,
                      ErrorCallback on_error);
 
-    /// Copy every config_backup_path() backup back over its file
-    void restore_backups(IMoonrakerAPI& api, SuccessCallback on_complete, ErrorCallback on_error);
+    /// Copy the config_backup_path() backup of each of @p files back over it. Only the
+    /// files an edit changed are named, so a leftover backup of an earlier edit is never
+    /// copied over newer content. A file that was put back loses its backup; one that was
+    /// not keeps it, and @p on_error names it.
+    void restore_backups(IMoonrakerAPI& api, std::vector<std::string> files,
+                         SuccessCallback on_complete, ErrorCallback on_error);
 
-    /// Delete every config_backup_path() backup (cleanup after successful edit)
-    void cleanup_backups(IMoonrakerAPI& api, SuccessCallback on_complete);
+    /// Delete the config_backup_path() backup of each of @p files (an edit that is over)
+    void cleanup_backups(IMoonrakerAPI& api, std::vector<std::string> files,
+                         SuccessCallback on_complete);
 
     /// Get cached section map from last load_config_files() call
     std::map<std::string, SectionLocation> get_section_map() const;
@@ -382,11 +387,11 @@ class KlipperConfigEditor {
 
     /// Undo an edit whose restart failed: restore through @p recovery, restart
     /// again, and report @p problem with what the undo did. Any thread.
-    static void revert_after_failed_restart(IMoonrakerAPI& api, const RestartRecovery& recovery,
-                                            ErrorCallback on_error, const std::string& problem);
+    void revert_after_failed_restart(IMoonrakerAPI& api, const RestartRecovery& recovery,
+                                     ErrorCallback on_error, const std::string& problem);
 
-    /// Undo by copying each .helix_backup over its file; clean up by deleting them.
-    RestartRecovery file_api_recovery();
+    /// Undo by copying the .helix_backup of each of @p files over it; clean up by deleting them.
+    RestartRecovery file_api_recovery(std::vector<std::string> files);
 
     /// Copy each (backup, file) pair the plugin reported back over its file.
     static void

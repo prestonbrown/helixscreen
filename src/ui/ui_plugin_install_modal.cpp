@@ -21,6 +21,18 @@
 #include <SDL.h>
 #endif
 
+namespace {
+/// Whether copied text reaches a system clipboard another app pastes from: an SDL window
+/// with its video running. False on a framebuffer display.
+bool os_clipboard_available() {
+#ifdef HELIX_DISPLAY_SDL
+    return SDL_WasInit(SDL_INIT_VIDEO) != 0;
+#else
+    return false;
+#endif
+}
+} // namespace
+
 // ============================================================================
 // Configuration
 // ============================================================================
@@ -144,6 +156,14 @@ void PluginInstallModal::on_show() {
             lv_obj_add_flag(local_button_row_, LV_OBJ_FLAG_HIDDEN);
         if (remote_button_row_)
             lv_obj_remove_flag(remote_button_row_, LV_OBJ_FLAG_HIDDEN);
+
+        // Without a system clipboard Copy Command can only fail: the command text is the answer.
+        if (lv_obj_t* copy_button = find_widget("btn_copy")) {
+            if (os_clipboard_available())
+                lv_obj_remove_flag(copy_button, LV_OBJ_FLAG_HIDDEN);
+            else
+                lv_obj_add_flag(copy_button, LV_OBJ_FLAG_HIDDEN);
+        }
 
         // Populate the curl command
         if (command_textarea_ && installer_) {

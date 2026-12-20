@@ -4377,6 +4377,7 @@ translations:
   This printer's Moonraker rejected its API key. Check the key in Settings > Connection.: Moonraker tej drukarki odrzucił klucz API. Sprawdź klucz w Ustawienia > Połączenie.
   This printer's Moonraker requires a login. Add its API key in Settings > Connection.: Moonraker tej drukarki wymaga logowania. Dodaj klucz API w Ustawienia > Połączenie.
   This printer's firmware has its own power-loss recovery.: Firmware tej drukarki ma własne odzyskiwanie po zaniku zasilania.
+  This printer's firmware keeps Moonraker read-only, so the HelixPrint plugin cannot be installed on it.: 'Firmware tej drukarki utrzymuje Moonraker w trybie tylko do odczytu, więc nie można na niej zainstalować wtyczki HelixPrint.'
   This printer's gantry drops when the power is cut, so a print can't be resumed.: Brama tej drukarki opada po odcięciu zasilania, więc nie można wznowić wydruku.
   This printer's homing override homes Z along with X and Y, so a print can't be resumed.: Nadpisanie bazowania tej drukarki bazuje Z razem z X i Y, więc nie można wznowić wydruku.
   This printer's homing override sets the Z position when it homes X and Y, so a print can't be resumed.: Nadpisanie bazowania tej drukarki ustawia pozycję Z przy bazowaniu X i Y, więc nie można wznowić wydruku.

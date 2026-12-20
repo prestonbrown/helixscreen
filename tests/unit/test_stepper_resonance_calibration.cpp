@@ -121,3 +121,19 @@ TEST_CASE("stepper resonance cal: the stock macro alone is not the routine",
     CHECK(std::string(none.name).empty());
     CHECK(cal::calibrate_gcode(bare, 0).empty());
 }
+
+TEST_CASE(
+    "stepper resonance cal: Snapmaker's calibrate extra runs its native command, saving nothing",
+    "[stepper_resonance_cal]") {
+    // printer_v2.cfg: the tester plus [stepper_resonance_calibrate], whose
+    // factory command is built in, not a gcode_macro.
+    const PrinterDiscovery hw = printer_with({kTester, "stepper_resonance_calibrate"});
+    const cal::Procedure p = cal::resolve(hw);
+    REQUIRE(p.present());
+    CHECK_FALSE(p.needs_home);
+    CHECK_FALSE(p.restarts_klipper);
+    CHECK(cal::calibrate_gcode(hw, 0) == "STEPPER_RESONANCE_FACTORY_CALIBRATE");
+
+    // The extra without the tester has nothing to run.
+    CHECK_FALSE(cal::resolve(printer_with({"stepper_resonance_calibrate"})).present());
+}

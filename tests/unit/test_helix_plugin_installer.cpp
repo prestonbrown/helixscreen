@@ -546,6 +546,16 @@ TEST_CASE("HelixPluginInstaller install_local_sync runs the script it finds",
         CHECK(installer.get_state() == helix::PluginInstallState::FAILED);
     }
 
+    SECTION("the read-only exit names its cause, not the generic failure") {
+        sandbox.write_script("exit 1");
+        const auto generic = installer.install_local_sync();
+        sandbox.write_script("echo 'Cannot write to components directory'\nexit 5");
+        const auto result = installer.install_local_sync();
+        CHECK_FALSE(result.success);
+        CHECK(installer.get_state() == helix::PluginInstallState::FAILED);
+        CHECK(result.message != generic.message);
+    }
+
     SECTION("a script that outlives the timeout is killed and reported as timed out") {
         HelixPluginInstallerTestAccess::set_script_timeout_seconds(installer, 1);
         sandbox.write_script("exec sleep 30");
