@@ -6,6 +6,8 @@
 #include "test_helpers/zmod_c5_wiring.h"
 
 #include <chrono>
+#include <string>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
@@ -14,6 +16,8 @@ using json = nlohmann::json;
 using namespace helix;
 using helix::test::ToolChangerHelper;
 using helix::test::wire_zmod;
+using helix::test::wire_zmod_with;
+using helix::test::zmod_c5_afclite_discovery;
 
 namespace {
 
@@ -111,4 +115,166 @@ TEST_CASE("A Z-Mod swap Klipper never reports running ends after a quiet grace",
     now += AmsBackendToolChanger::kMarkerSwapQuietGrace;
     tc.feed(heartbeat);
     CHECK_FALSE(tc.get_system_info().is_busy());
+}
+
+namespace {
+
+/// The console of the observed Creator 5 Pro load of tool 3, in the order it
+/// printed, up to the end of the feed.
+const std::vector<std::string> kObservedLoadToFeed = {
+    "// Grab attempt for T3: 1 of 5...",
+    "// X-Offset: 0.0000 _T_IN",
+    "// Head: T3",
+    "// Waiting for temperature normalization. Extruder: 248.0-252.0 T3 _T_IN_ZCOLOR",
+    "// Temperature normalization completed T3 _T_IN_ZCOLOR",
+    "// Reset Motion Sensor fm_ex3: reset ...",
+};
+const std::vector<std::string> kObservedLoadDock = {
+    "// Head: T3",
+    "// Unload attempt for T3: 1 of 5...",
+    "// X-Offset: 0.0000 _T_OUT",
+    "// Y-Offset: 0.0000 _T_OUT",
+    "// Head: -1",
+    "// Z-Offset: 0.0000 _T_OUT",
+};
+
+void replay(ToolChangerHelper& tc, const std::vector<std::string>& lines) {
+    for (const auto& line : lines) {
+        ToolChangerTestAccess::feed_zmod_marker(tc, line);
+    }
+}
+
+/// A C5 whose firmware loads a head itself, idle, with nothing on the carriage.
+void ready_c5_loader(ToolChangerHelper& tc, int mounted = -1) {
+    wire_zmod_with(tc, zmod_c5_afclite_discovery());
+    tc.feed(json{{"zmod_color", {{"active_tool_id", mounted}}}});
+    tc.feed(json{{"idle_timeout", {{"state", "Ready"}}}});
+}
+
+} // namespace
+
+TEST_CASE("A load the firmware runs ends on its macro ack though the markers moved the action",
+          "[toolchanger][zmod][dispatch]") {
+    ToolChangerHelper tc(4);
+    ready_c5_loader(tc);
+    REQUIRE(tc.load_filament(3).success());
+    REQUIRE(tc.ack_count() == 1);
+    CHECK(tc.sent().back().find("CHANGE_TOOL") != std::string::npos);
+
+    replay(tc, kObservedLoadToFeed);
+    replay(tc, kObservedLoadDock);
+    REQUIRE(tc.get_system_info().is_busy());
+
+    tc.ack(0);
+    CHECK(tc.get_system_info().action == AmsAction::IDLE);
+    CHECK(tc.get_system_info().operation_phase < 0);
+}
+
+TEST_CASE("An older macro ack resolves nothing of a newer load", "[toolchanger][zmod][dispatch]") {
+    ToolChangerHelper tc(4);
+    ready_c5_loader(tc);
+    REQUIRE(tc.load_filament(3).success());
+    tc.reject_last_send(MoonrakerErrorType::UNKNOWN, "rejected");
+    REQUIRE_FALSE(tc.get_system_info().is_busy());
+
+    REQUIRE(tc.load_filament(3).success());
+    REQUIRE(tc.ack_count() == 2);
+    replay(tc, kObservedLoadToFeed);
+
+    tc.ack(0);
+    CHECK(tc.get_system_info().is_busy());
+    tc.ack(1);
+    CHECK_FALSE(tc.get_system_info().is_busy());
+}
+
+TEST_CASE("A macro ack does not hide a fault the firmware raised during the load",
+          "[toolchanger][zmod][dispatch]") {
+    ToolChangerHelper tc(4);
+    ready_c5_loader(tc);
+    REQUIRE(tc.load_filament(3).success());
+    replay(tc, kObservedLoadToFeed);
+    tc.feed(json{{"zmod_afclite", {{"current_state", "idle"}, {"error_state", true}}}});
+    REQUIRE(tc.get_system_info().action == AmsAction::ERROR);
+
+    tc.ack(0);
+    CHECK(tc.get_system_info().action == AmsAction::ERROR);
+}
+
+TEST_CASE("A console pickup after a resolved load opens and ends as a marker swap",
+          "[toolchanger][zmod][dispatch]") {
+    ToolChangerHelper tc(4);
+    ready_c5_loader(tc);
+    REQUIRE(tc.load_filament(3).success());
+    replay(tc, kObservedLoadToFeed);
+    replay(tc, kObservedLoadDock);
+    tc.ack(0);
+    REQUIRE_FALSE(tc.get_system_info().is_busy());
+
+    // PURGE_FILAMENT typed into the console picks the tool up.
+    tc.feed(json{{"idle_timeout", {{"state", "Printing"}}}});
+    ToolChangerTestAccess::feed_zmod_marker(tc, "// Grab attempt for T3: 1 of 5...");
+    CHECK(tc.get_system_info().action == AmsAction::SELECTING);
+    tc.feed(json{{"idle_timeout", {{"state", "Ready"}}}});
+    CHECK_FALSE(tc.get_system_info().is_busy());
+    CHECK(tc.get_system_info().operation_phase < 0);
+}
+
+TEST_CASE("A firmware load's step bar walks pick, heat, load, dock from the console",
+          "[toolchanger][zmod][steps]") {
+    ToolChangerHelper tc(4);
+    ready_c5_loader(tc);
+    RestoreStepOperation restore_step_operation;
+    AmsState::instance().set_active_step_operation(StepOperationType::LOAD_FRESH);
+    REQUIRE(tc.load_filament(3).success());
+
+    const auto model = tc.get_operation_step_model(StepOperationType::LOAD_FRESH);
+    REQUIRE_FALSE(model.suppressed);
+    REQUIRE(model.steps.size() == 4);
+    const std::vector<AmsAction> actions = {AmsAction::SELECTING, AmsAction::HEATING,
+                                            AmsAction::LOADING, AmsAction::UNLOADING};
+    for (size_t i = 0; i < actions.size(); ++i) {
+        CHECK(model.steps[i].coarse == actions[i]);
+    }
+    CHECK(tc.get_system_info().operation_phase < 0);
+
+    const auto lit = [&] {
+        const int phase = tc.get_system_info().operation_phase;
+        // The heading is the lit step's action.
+        if (phase >= 0) {
+            CHECK(tc.get_system_info().action == actions[static_cast<size_t>(phase)]);
+        }
+        return phase;
+    };
+    ToolChangerTestAccess::feed_zmod_marker(tc, kObservedLoadToFeed[0]);
+    CHECK(lit() == 0);
+    ToolChangerTestAccess::feed_zmod_marker(tc, kObservedLoadToFeed[1]);
+    CHECK(lit() == 0);
+    // The wait line carries _T_IN_ZCOLOR and is a heat, not another pick.
+    ToolChangerTestAccess::feed_zmod_marker(tc, kObservedLoadToFeed[3]);
+    CHECK(lit() == 1);
+    // A late pick echo never takes the bar back.
+    ToolChangerTestAccess::feed_zmod_marker(tc, kObservedLoadToFeed[1]);
+    CHECK(lit() == 1);
+    ToolChangerTestAccess::feed_zmod_marker(tc, kObservedLoadToFeed[4]);
+    CHECK(lit() == 2);
+    replay(tc, kObservedLoadDock);
+    CHECK(lit() == 3);
+
+    tc.ack(0);
+    CHECK(tc.get_system_info().operation_phase < 0);
+}
+
+TEST_CASE("A firmware load of the mounted tool shows no pick step", "[toolchanger][zmod][steps]") {
+    ToolChangerHelper tc(4);
+    ready_c5_loader(tc, /*mounted=*/3);
+    RestoreStepOperation restore_step_operation;
+    AmsState::instance().set_active_step_operation(StepOperationType::LOAD_FRESH);
+    REQUIRE(tc.load_filament(3).success());
+
+    const auto model = tc.get_operation_step_model(StepOperationType::LOAD_FRESH);
+    REQUIRE(model.steps.size() == 3);
+    CHECK(model.steps.front().coarse == AmsAction::HEATING);
+
+    ToolChangerTestAccess::feed_zmod_marker(tc, kObservedLoadToFeed[3]);
+    CHECK(tc.get_system_info().operation_phase == 0);
 }
