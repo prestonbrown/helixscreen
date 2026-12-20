@@ -92,6 +92,68 @@ inline constexpr std::array<Material, 5> kMaterials = {{
     {"ABS/ASA/PC/PA", 100, 80, 12},
 }};
 
+/// The Custom choice's floor stays above kCoolDownC, so a run always heats past
+/// the temperature the remove prompt waits for.
+inline constexpr int kCustomMinBedC = 45;
+/// The Custom choice offers bed temperatures in these steps from kCustomMinBedC.
+inline constexpr int kCustomTempStepC = 5;
+/// The lengths the Custom choice offers, in hours.
+inline constexpr std::array<int, 12> kCustomHours = {1, 2, 3, 4, 6, 8, 10, 12, 16, 24, 36, 48};
+inline constexpr int kCustomMinHours = kCustomHours.front();
+inline constexpr int kCustomMaxHours = kCustomHours.back();
+/// A custom run's chamber air sits this far below its bed, the gap the PLA,
+/// PETG and ABS rows of the table keep.
+inline constexpr int kCustomAirBelowBedC = 20;
+/// RunRecord::material for the Custom choice: the index after the table.
+inline constexpr int kCustomMaterial = static_cast<int>(kMaterials.size());
+inline constexpr std::string_view kCustomName = "Custom";
+
+/// The user's own bed temperature and length, kept between runs.
+struct CustomRun {
+    int bed_c = 70;
+    int hours = 12;
+};
+
+/// The Custom choice as a material, held to the custom bounds. The bed value is
+/// capped further for the printer by bed_temp_c(), as a table row is.
+[[nodiscard]] constexpr Material custom_material(const CustomRun& run) {
+    const int bed = std::clamp(run.bed_c, kCustomMinBedC, kMaxBedC);
+    return {kCustomName, bed, bed - kCustomAirBelowBedC,
+            std::clamp(run.hours, kCustomMinHours, kCustomMaxHours)};
+}
+
+/// How many custom bed temperatures a bed capped at @p max_c offers; at least one.
+[[nodiscard]] constexpr size_t custom_temp_count(int max_c) {
+    return max_c <= kCustomMinBedC
+               ? 1
+               : static_cast<size_t>((max_c - kCustomMinBedC) / kCustomTempStepC) + 1;
+}
+
+[[nodiscard]] constexpr int custom_temp_at(size_t index) {
+    return kCustomMinBedC + static_cast<int>(index) * kCustomTempStepC;
+}
+
+/// The offered temperature at or just below @p bed_c, among those a bed capped
+/// at @p max_c offers.
+[[nodiscard]] constexpr size_t custom_temp_index(int bed_c, int max_c) {
+    const size_t last = custom_temp_count(max_c) - 1;
+    if (bed_c <= kCustomMinBedC) {
+        return 0;
+    }
+    return std::min(static_cast<size_t>((bed_c - kCustomMinBedC) / kCustomTempStepC), last);
+}
+
+/// The offered length at or just below @p hours.
+[[nodiscard]] constexpr size_t custom_hours_index(int hours) {
+    size_t index = 0;
+    for (size_t i = 0; i < kCustomHours.size(); ++i) {
+        if (kCustomHours[i] <= hours) {
+            index = i;
+        }
+    }
+    return index;
+}
+
 /// The bed temperature a material dries at: its table value, capped at
 /// kMaxBedC and at the bed's own maximum (0 = unknown, no cap).
 [[nodiscard]] constexpr int bed_temp_c(const Material& m, int bed_max_c) {
@@ -187,8 +249,9 @@ enum class Phase { Running, Ended };
 /// power loss.
 struct RunRecord {
     bool latched = false;
-    bool placing = false;  ///< latched while the place prompt is up; nothing heats yet
-    int material = -1;     ///< index into kMaterials, so a restart mid-placement keeps the choice
+    bool placing = false; ///< latched while the place prompt is up; nothing heats yet
+    int material = -1;    ///< index into kMaterials, or kCustomMaterial, so a restart mid-placement
+                          ///< keeps the choice
     long long start_s = 0; ///< wall clock, seconds
     long long end_s = 0;   ///< planned end, wall clock, seconds
     int bed_c = 0;

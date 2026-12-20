@@ -57,6 +57,7 @@ struct BedDryingFixture : public LVGLTestFixture {
         state.init_subjects(false);
         state.set_klippy_state_sync(KlippyState::READY);
         SettingsManager::instance().clear_bed_drying_record();
+        SettingsManager::instance().set_bed_drying_custom({});
         client.config_sections = {{"idle_timeout", {{"timeout", "300"}}}};
         frame({{"toolhead",
                 {{"axis_minimum", {-175, -175, 0, 0}},
@@ -73,6 +74,7 @@ struct BedDryingFixture : public LVGLTestFixture {
         ctrl.reset();
         state.print_state().set_spool_latch(false);
         SettingsManager::instance().clear_bed_drying_record();
+        SettingsManager::instance().set_bed_drying_custom({});
         drain();
     }
 
@@ -410,6 +412,33 @@ TEST_CASE_METHOD(BedDryingFixture, "nothing latches or heats when the drying sta
     CHECK_FALSE(state.print_state().spool_latch_active());
     CHECK_FALSE(ctrl->confirm_placed());
     CHECK_FALSE(sent("heater_bed"));
+}
+
+TEST_CASE_METHOD(BedDryingFixture, "a custom run keeps its own values through a restart",
+                 "[bed_drying][1730]") {
+    const size_t custom = kMaterials.size();
+    ctrl->choose(custom);
+    CHECK(lv_subject_get_int(ctrl->get_custom_shown_subject()) == 1);
+    ctrl->pick_custom_temp(3);  // 45, 50, 55, 60
+    ctrl->pick_custom_hours(4); // 1, 2, 3, 4, 6
+    CHECK(lv_subject_get_int(ctrl->get_custom_temp_index_subject()) == 3);
+    CHECK(lv_subject_get_int(ctrl->get_custom_hours_index_subject()) == 4);
+    ctrl->choose(0);
+    CHECK(lv_subject_get_int(ctrl->get_custom_shown_subject()) == 0);
+
+    // Chosen again and placed, then the app restarts before the spools are confirmed.
+    ctrl->prepare(ctrl->choice(custom), false, nullptr, nullptr);
+    drain();
+    REQUIRE(ctrl->state() == BedDryingController::State::Placing);
+    ctrl.reset();
+    state.print_state().set_spool_latch(false);
+    ctrl = make_controller();
+    ctrl->restore();
+    REQUIRE(ctrl->confirm_placed());
+    drain();
+    const RunRecord r = SettingsManager::instance().get_bed_drying_record();
+    CHECK(r.bed_c == 60);
+    CHECK(r.end_s == kStart + 6 * 3600);
 }
 
 TEST_CASE_METHOD(BedDryingFixture, "a restart while placing keeps the chosen material",

@@ -61,13 +61,12 @@ void BedDryingModal::on_show() {
     }
     std::string options;
     for (const auto& m : kMaterials) {
-        if (!options.empty()) {
-            options += '\n';
-        }
         options += material_label(m, ctrl->bed_temp_for(m));
+        options += '\n';
     }
+    options += lv_tr("Custom");
     lv_dropdown_set_options(dropdown, options.c_str());
-    ctrl->describe_chamber(kMaterials[0]);
+    ctrl->choose(0);
 }
 
 void BedDryingModal::on_ok() {
@@ -75,7 +74,11 @@ void BedDryingModal::on_ok() {
     const auto index = dropdown ? lv_dropdown_get_selected(dropdown) : 0;
     lv_obj_t* appliance = find_widget("appliance_switch");
     const bool with_appliance = appliance && lv_obj_has_state(appliance, LV_STATE_CHECKED);
-    const Material material = kMaterials[index < kMaterials.size() ? index : 0];
+    auto* ctrl = get_bed_drying_controller();
+    if (!ctrl) {
+        return;
+    }
+    const Material material = ctrl->choice(index);
     hide();
     start_bed_drying_flow(material, with_appliance);
 }
@@ -300,8 +303,26 @@ void on_bed_drying_material_changed_cb(lv_event_t* e) {
     LVGL_SAFE_EVENT_CB_BEGIN("[BedDrying] material changed");
     auto* dropdown = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
     const auto index = lv_dropdown_get_selected(dropdown);
-    if (auto* ctrl = get_bed_drying_controller(); ctrl && index < kMaterials.size()) {
-        ctrl->describe_chamber(kMaterials[index]);
+    if (auto* ctrl = get_bed_drying_controller()) {
+        ctrl->choose(index);
+    }
+    LVGL_SAFE_EVENT_CB_END();
+}
+
+void on_bed_drying_custom_temp_changed_cb(lv_event_t* e) {
+    LVGL_SAFE_EVENT_CB_BEGIN("[BedDrying] custom temperature changed");
+    auto* dropdown = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
+    if (auto* ctrl = get_bed_drying_controller()) {
+        ctrl->pick_custom_temp(lv_dropdown_get_selected(dropdown));
+    }
+    LVGL_SAFE_EVENT_CB_END();
+}
+
+void on_bed_drying_custom_hours_changed_cb(lv_event_t* e) {
+    LVGL_SAFE_EVENT_CB_BEGIN("[BedDrying] custom hours changed");
+    auto* dropdown = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
+    if (auto* ctrl = get_bed_drying_controller()) {
+        ctrl->pick_custom_hours(lv_dropdown_get_selected(dropdown));
     }
     LVGL_SAFE_EVENT_CB_END();
 }
@@ -328,6 +349,10 @@ void register_bed_drying_callbacks() {
                              on_bed_drying_start_clicked_cb);
     lv_xml_register_event_cb(nullptr, "on_bed_drying_material_changed",
                              on_bed_drying_material_changed_cb);
+    lv_xml_register_event_cb(nullptr, "on_bed_drying_custom_temp_changed",
+                             on_bed_drying_custom_temp_changed_cb);
+    lv_xml_register_event_cb(nullptr, "on_bed_drying_custom_hours_changed",
+                             on_bed_drying_custom_hours_changed_cb);
 }
 
 } // namespace helix::ui

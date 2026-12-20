@@ -49,6 +49,30 @@ TEST_CASE("bed temperature: the material's table value, capped at 90 C and the b
     }
 }
 
+TEST_CASE("a custom run: held to 45-90 C and 1-48 h, its air 20 C below the bed", "[bed_drying]") {
+    const Material m = custom_material({60, 6});
+    CHECK(m.bed_c == 60);
+    CHECK(m.hours == 6);
+    CHECK(m.air_c == 40);
+    CHECK(custom_material({30, 0}).bed_c == 45); // stays above the 40 C cool-down
+    CHECK(custom_material({30, 0}).hours == 1);
+    CHECK(custom_material({120, 100}).bed_c == 90);
+    CHECK(custom_material({120, 100}).hours == 48);
+    CHECK(bed_temp_c(custom_material({90, 12}), 80) == 80); // the bed's own max still caps it
+}
+
+TEST_CASE("the custom lists: 5 C steps up to the bed's cap, a length at or below the saved one",
+          "[bed_drying]") {
+    CHECK(custom_temp_count(90) == 10); // 45 .. 90
+    CHECK(custom_temp_count(88) == 9);  // 45 .. 85
+    CHECK(custom_temp_at(9) == 90);
+    CHECK(custom_temp_index(62, 90) == 3); // 60
+    CHECK(custom_temp_index(90, 80) == 7); // past the cap: the cap's step, 80
+    CHECK(custom_hours_index(12) == 7);
+    CHECK(custom_hours_index(5) == 3); // 4 h
+    CHECK(custom_hours_index(0) == 0);
+}
+
 TEST_CASE("the chamber: a dryer wins, else a plain heater, else nothing", "[bed_drying]") {
     CHECK(chamber_assist(true, true) == ChamberAssist::Dryer);
     CHECK(chamber_assist(true, false) == ChamberAssist::Dryer);

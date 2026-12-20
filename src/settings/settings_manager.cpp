@@ -445,6 +445,26 @@ bool SettingsManager::clear_bed_drying_record() {
     return set_bed_drying_record(helix::bed_drying::RunRecord{});
 }
 
+helix::bed_drying::CustomRun SettingsManager::get_bed_drying_custom() const {
+    helix::bed_drying::CustomRun run;
+    Config* config = Config::get_instance();
+    const json j = config->get<json>(config->df() + "bed_drying_custom", json::object());
+    if (j.is_object()) {
+        run.bed_c = helix::json_util::safe_int(j, "bed_c", run.bed_c);
+        run.hours = helix::json_util::safe_int(j, "hours", run.hours);
+    }
+    return run;
+}
+
+void SettingsManager::set_bed_drying_custom(const helix::bed_drying::CustomRun& run) {
+    Config* config = Config::get_instance();
+    config->set<json>(config->df() + "bed_drying_custom",
+                      json{{"bed_c", run.bed_c}, {"hours", run.hours}});
+    if (!config->save()) {
+        spdlog::warn("[SettingsManager] Could not save the custom bed drying values");
+    }
+}
+
 // MAINTENANCE METERS
 
 std::optional<helix::maintenance::State>
