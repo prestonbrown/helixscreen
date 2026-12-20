@@ -31,6 +31,7 @@
 #include "test_helpers/mock_client_subclass.h"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -438,10 +439,32 @@ TEST_CASE("plugin_config_edit_backups reads the backups a config_edit names",
 
 namespace {
 
+/// The outcome of one edit. The callbacks run on the restart monitor's thread, so a test
+/// reads `succeeded` and `error` only once `done` is set, or once the executor is idle.
 struct EditorRun {
     bool succeeded = false;
     std::string error;
+    std::atomic<bool> done{false};
+
+    void succeed() {
+        succeeded = true;
+        done = true;
+    }
+    void fail(const std::string& err) {
+        error = err;
+        done = true;
+    }
 };
+
+/// Pumps the update queue until the edit has an outcome and its monitor has finished.
+bool wait_for_outcome(LVGLTestFixture& fixture, const EditorRun& run) {
+    return fixture.wait_until(
+        [&run]() {
+            helix::ui::UpdateQueue::instance().drain();
+            return run.done && helix::http::HttpExecutor::fast().inflight() == 0;
+        },
+        15000);
+}
 
 void run_multi_edit(LVGLTestFixture& fixture, KlipperConfigEditor& editor, MoonrakerAPIMock& api,
                     const std::string& section, const std::vector<ConfigEdit>& edits,
@@ -449,8 +472,8 @@ void run_multi_edit(LVGLTestFixture& fixture, KlipperConfigEditor& editor, Moonr
                     RestartKind restart = RestartKind::Klipper) {
     editor.set_restart_poll_interval(std::chrono::milliseconds(1));
     editor.safe_multi_edit(
-        api, section, edits, [&run]() { run.succeeded = true; },
-        [&run](const std::string& err) { run.error = err; }, restart_timeout_ms, {}, restart);
+        api, section, edits, [&run]() { run.succeed(); },
+        [&run](const std::string& err) { run.fail(err); }, restart_timeout_ms, {}, restart);
     helix::ui::UpdateQueue::instance().drain_until_empty();
     // The health monitor holds `api` and `editor` by reference: never leave it running.
     REQUIRE(fixture.wait_until([]() { return helix::http::HttpExecutor::fast().inflight() == 0; },
@@ -596,8 +619,8 @@ TEST_CASE_METHOD(
     EditorRun run;
     editor.safe_multi_edit(
         api, "input_shaper", {{ConfigEdit::Type::ADD_KEY, "shaper_freq_x", "41.6"}},
-        [&run]() { run.succeeded = true; }, [&run](const std::string& err) { run.error = err; },
-        300, {{"input_shaper", "shaper_freq_x", "41.6"}});
+        [&run]() { run.succeed(); }, [&run](const std::string& err) { run.fail(err); }, 300,
+        {{"input_shaper", "shaper_freq_x", "41.6"}});
     helix::ui::UpdateQueue::instance().drain_until_empty();
     REQUIRE(wait_until([]() { return helix::http::HttpExecutor::fast().inflight() == 0; }, 15000));
     helix::ui::UpdateQueue::instance().drain();
@@ -630,14 +653,9 @@ TEST_CASE_METHOD(
     EditorRun run;
     editor.safe_multi_edit(
         api, "input_shaper", {{ConfigEdit::Type::ADD_KEY, "shaper_freq_x", "41.6"}},
-        [&run]() { run.succeeded = true; }, [&run](const std::string& err) { run.error = err; },
-        300, {{"input_shaper", "shaper_freq_x", "41.6"}});
-    REQUIRE(wait_until(
-        [&]() {
-            helix::ui::UpdateQueue::instance().drain();
-            return !run.error.empty() || run.succeeded;
-        },
-        15000));
+        [&run]() { run.succeed(); }, [&run](const std::string& err) { run.fail(err); }, 300,
+        {{"input_shaper", "shaper_freq_x", "41.6"}});
+    REQUIRE(wait_for_outcome(*this, run));
 
     CHECK_FALSE(run.succeeded);
     CHECK(run.error == kSavedWithoutRestartError);
@@ -668,14 +686,9 @@ TEST_CASE_METHOD(
     EditorRun run;
     editor.safe_multi_edit(
         api, "input_shaper", {{ConfigEdit::Type::ADD_KEY, "shaper_freq_x", "41.6"}},
-        [&run]() { run.succeeded = true; }, [&run](const std::string& err) { run.error = err; },
-        300, {{"input_shaper", "shaper_freq_x", "41.6"}});
-    REQUIRE(wait_until(
-        [&]() {
-            helix::ui::UpdateQueue::instance().drain();
-            return !run.error.empty() || run.succeeded;
-        },
-        15000));
+        [&run]() { run.succeed(); }, [&run](const std::string& err) { run.fail(err); }, 300,
+        {{"input_shaper", "shaper_freq_x", "41.6"}});
+    REQUIRE(wait_for_outcome(*this, run));
 
     CHECK_FALSE(run.succeeded);
     CHECK(run.error.find("did not go through") != std::string::npos);
@@ -741,8 +754,8 @@ TEST_CASE_METHOD(LVGLTestFixture,
         run_multi_edit(*this, editor, api, "input_shaper", edits, run);
     } else {
         editor.safe_edit_value(
-            api, "input_shaper", "shaper_freq_x", "41.6", [&run]() { run.succeeded = true; },
-            [&run](const std::string& err) { run.error = err; });
+            api, "input_shaper", "shaper_freq_x", "41.6", [&run]() { run.succeed(); },
+            [&run](const std::string& err) { run.fail(err); });
         helix::ui::UpdateQueue::instance().drain_until_empty();
     }
 
@@ -935,14 +948,9 @@ TEST_CASE_METHOD(LVGLTestFixture,
     EditorRun run;
     editor.safe_multi_edit(
         api, "input_shaper", {{ConfigEdit::Type::ADD_KEY, "shaper_freq_x", "41.6"}},
-        [&run]() { run.succeeded = true; }, [&run](const std::string& err) { run.error = err; },
-        300, {{"input_shaper", "shaper_freq_x", "41.6"}});
-    REQUIRE(wait_until(
-        [&]() {
-            helix::ui::UpdateQueue::instance().drain();
-            return !run.error.empty() || run.succeeded;
-        },
-        15000));
+        [&run]() { run.succeed(); }, [&run](const std::string& err) { run.fail(err); }, 300,
+        {{"input_shaper", "shaper_freq_x", "41.6"}});
+    REQUIRE(wait_for_outcome(*this, run));
 
     CHECK(copies == 2);
     CHECK_FALSE(run.succeeded);
@@ -1198,8 +1206,8 @@ TEST_CASE_METHOD(LVGLTestFixture, "an expected setting the restart did not take 
     EditorRun run;
     editor.safe_multi_edit(
         api, "extruder", {{ConfigEdit::Type::ADD_KEY, "control", "mpc"}},
-        [&run]() { run.succeeded = true; }, [&run](const std::string& err) { run.error = err; },
-        300, {{"extruder", "control", "mpc"}});
+        [&run]() { run.succeed(); }, [&run](const std::string& err) { run.fail(err); }, 300,
+        {{"extruder", "control", "mpc"}});
     helix::ui::UpdateQueue::instance().drain_until_empty();
     REQUIRE(wait_until([]() { return helix::http::HttpExecutor::fast().inflight() == 0; }, 15000));
     helix::ui::UpdateQueue::instance().drain();
@@ -1653,14 +1661,9 @@ TEST_CASE_METHOD(LVGLTestFixture,
     EditorRun run;
     bench.editor.safe_multi_edit(
         bench.api, "input_shaper", {{ConfigEdit::Type::ADD_KEY, "shaper_freq_x", "41.6"}},
-        [&run]() { run.succeeded = true; }, [&run](const std::string& err) { run.error = err; },
-        3000, {{"input_shaper", "shaper_freq_x", "41.6"}}, RestartKind::Klipper);
-    REQUIRE(wait_until(
-        [&]() {
-            helix::ui::UpdateQueue::instance().drain();
-            return !run.error.empty() || run.succeeded;
-        },
-        15000));
+        [&run]() { run.succeed(); }, [&run](const std::string& err) { run.fail(err); }, 3000,
+        {{"input_shaper", "shaper_freq_x", "41.6"}}, RestartKind::Klipper);
+    REQUIRE(wait_for_outcome(*this, run));
 
     CHECK(started);
     CHECK_FALSE(run.succeeded);
