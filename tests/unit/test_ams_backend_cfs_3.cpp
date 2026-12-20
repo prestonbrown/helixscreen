@@ -239,7 +239,7 @@ TEST_CASE("CFS Fork: an edit naming no colour keeps the colour the box holds",
     CHECK(b.captured[0].find("808080") == std::string::npos);
 }
 
-TEST_CASE("CFS: unlinking a bay with no material takes the link and sends the box nothing",
+TEST_CASE("CFS: unlinking a bay with no material writes the box only what else changed",
           "[ams][cfs][fork][firmware_writeback][live_save]") {
     const bool fork = GENERATE(true, false);
     CAPTURE(fork);
@@ -264,14 +264,21 @@ TEST_CASE("CFS: unlinking a bay with no material takes the link and sends the bo
 
     SlotInfo after = before;
     after.clear_spoolman_link();
-    REQUIRE(b.commit_user_edit(0, before, after).success());
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK(b.captured.empty());
-    CHECK(b.get_slot_info(0).spoolman_id == 0);
-    CHECK(b.get_slot_info(0).color_rgb == before.color_rgb);
-    const auto record = CfsTestAccess::get_override(b, 0);
-    CHECK((!record || record->spoolman_id == 0));
+    SECTION("the link alone") {
+        REQUIRE(b.commit_user_edit(0, before, after).success());
+        helix::ui::UpdateQueue::instance().drain();
+        CHECK(b.captured.empty());
+        CHECK(b.get_slot_info(0).spoolman_id == 0);
+        CHECK(b.get_slot_info(0).color_rgb == before.color_rgb);
+        const auto record = CfsTestAccess::get_override(b, 0);
+        CHECK((!record || record->spoolman_id == 0));
+    }
+    SECTION("with what is there instead") {
+        after.material = "PETG";
+        after.color_rgb = 0x00FF00;
+        REQUIRE(b.commit_user_edit(0, before, after).success());
+        CHECK_FALSE(b.captured.empty());
+    }
 }
 
 TEST_CASE("CFS Fork: a material outside the G-code-safe set sends no slot write",
