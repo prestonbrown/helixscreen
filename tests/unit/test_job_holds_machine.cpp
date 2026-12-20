@@ -443,6 +443,8 @@ constexpr const char* kNoMachineControlFiles[] = {
     "ui_xml/ams_path_sensors_overlay.xml",
     // What a dryer's spool places hold: a label the user keeps, nothing sent to the printer.
     "ui_xml/components/dryer_spool_row.xml",
+    // A strip row picks which printed strip the First-Layer Coach judges; nothing is sent.
+    "ui_xml/components/first_layer_strip_map.xml",
     "ui_xml/dryer_spool_place_menu.xml",
     "ui_xml/ams_loading_error_modal.xml",
     "ui_xml/ams_overview_panel.xml",
