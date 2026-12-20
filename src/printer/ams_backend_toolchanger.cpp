@@ -3138,11 +3138,13 @@ AmsError AmsBackendToolChanger::apply_user_edit(int slot_index, const SlotInfo& 
             // Tool mapping change: persist via ASSIGN_TOOL outside the lock.
             // slot.mapped_tool stores "which G-code tool number activates this physical
             // tool"; the gcode says "T<info.mapped_tool> now activates tool_names_[slot]".
-            if (info.mapped_tool != old_mapped_tool && tool_commands_.present) {
+            // An edit that states no number (-1) asks for no remap.
+            const bool remap = info.mapped_tool >= 0 && info.mapped_tool != old_mapped_tool;
+            if (remap && tool_commands_.present) {
                 // No ASSIGN_TOOL on this machine: the filament half of the edit
                 // lands and the tool number stays where the firmware has it.
                 remap_refused = true;
-            } else if (info.mapped_tool != old_mapped_tool && info.mapped_tool >= 0 &&
+            } else if (remap &&
                        info.mapped_tool < static_cast<int>(system_info_.tool_to_slot_map.size()) &&
                        slot_index < static_cast<int>(tool_names_.size())) {
                 // One pass for both directions: writing the two fields by

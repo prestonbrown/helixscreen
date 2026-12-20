@@ -374,6 +374,31 @@ TEST_CASE("A failed firmware write still declares the rest of the edit",
     CHECK(user->brand == std::optional<std::string>("Polymaker"));
 }
 
+TEST_CASE("A Z-Mod edit that states no tool number saves whole", "[toolchanger][zmod][write]") {
+    helix::ams::reset_lane_sources();
+    helix::test::RegisteredBackend<ToolChangerHelper> tc_reg(4);
+    ToolChangerHelper& tc = *tc_reg;
+    wire_zmod(tc);
+    wire_material_source(tc);
+    tc.feed(full_zmod_color_frame());
+
+    const SlotInfo before = tc.get_system_info().units[0].slots[3];
+    REQUIRE(before.mapped_tool == 3);
+
+    // A spool picked from the list describes the spool alone.
+    SlotInfo info = edited(tc, 3, 0xF72224, "ABS");
+    info.mapped_tool = -1;
+    CHECK(tc.commit_user_edit(3, before, info).success());
+    CHECK(zcolor_sends(tc) == 1);
+    CHECK(tc.get_system_info().units[0].slots[3].mapped_tool == 3);
+
+    // A number this firmware cannot give the tool is still refused.
+    info.mapped_tool = 1;
+    const AmsError refused = tc.commit_user_edit(3, before, info);
+    CHECK(refused.result == AmsResult::NOT_SUPPORTED);
+    CHECK(refused.partially_applied);
+}
+
 TEST_CASE("A slots-only frame keeps the latched palette and types",
           "[toolchanger][zmod][material][write]") {
     helix::ams::reset_lane_sources();
