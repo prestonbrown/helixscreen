@@ -3461,7 +3461,8 @@ AmsError AmsBackendToolChanger::apply_user_edit(int slot_index, const SlotInfo& 
     // keeps no "nothing set" value, writing it a stand-in type and colour would
     // show the user a filament they never chose, so nothing is written and the
     // record says the lane is unset.
-    const bool clears = info.material.empty() && info.color_rgb == kAmsDefaultSlotColor;
+    const bool clears = info.material.empty() && info.color_rgb == kAmsDefaultSlotColor &&
+                        info.spoolman_id == 0 && info.local_spool_id == 0;
     bool firmware_clear = false;
     std::string (*clear_gcode)(int) = nullptr;
     {

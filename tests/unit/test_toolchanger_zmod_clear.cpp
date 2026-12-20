@@ -280,3 +280,19 @@ TEST_CASE("an eject with spool info not kept leaves a cleared Z-Mod head unset",
     CHECK(c5.record("T1")["helix_cleared_over"] ==
           json{{"filament_type", "PLA"}, {"color", "#8C8C89"}});
 }
+
+TEST_CASE("a blank edit of a head with a linked spool is no Clear",
+          "[toolchanger][zmod][clear][lane_data]") {
+    C5 c5;
+    c5.feed(head2_states("PLA", "8C8C89"));
+
+    SlotInfo blank = c5.tc().get_slot_info(1);
+    blank.material.clear();
+    blank.color_rgb = kAmsDefaultSlotColor;
+    blank.spoolman_id = 42;
+    c5.commit(1, blank);
+    c5.tc().refresh_lane_records();
+    C5::settle();
+
+    CHECK_FALSE(c5.record("T1").contains("helix_cleared_over"));
+}
