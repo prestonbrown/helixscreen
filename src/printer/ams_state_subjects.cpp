@@ -105,6 +105,7 @@ void AmsState::init_subjects(bool register_xml) {
     action_mirror_.store(AmsAction::IDLE, std::memory_order_relaxed);
     // Granular load/unload sub-phase (Snapmaker U1). -1 = no active step.
     INIT_SUBJECT_INT(ams_operation_phase, -1, subjects_, register_xml);
+    INIT_SUBJECT_INT(ams_operation_steps_revision, 0, subjects_, false);
     INIT_SUBJECT_INT(ams_operation_indeterminate, 0, subjects_, register_xml);
     INIT_SUBJECT_INT(toolchange_step, -1, subjects_, register_xml);
     INIT_SUBJECT_INT(current_slot, -1, subjects_, register_xml);

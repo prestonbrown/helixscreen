@@ -1027,6 +1027,18 @@ class AmsState {
     }
 
     /**
+     * @brief Counter that moves when the backend's operation step list changes.
+     *
+     * Mirrors AmsSystemInfo::operation_steps_revision, set before the phase
+     * so an observer rebuilds its bar against the new list and then receives
+     * the index into it. Registered with subjects_; observe with
+     * get_subjects_lifetime().
+     */
+    lv_subject_t* get_ams_operation_steps_revision_subject() {
+        return &ams_operation_steps_revision_;
+    }
+
+    /**
      * @brief Get operation-indeterminate subject (0/1)
      *
      * 1 while an operation is active but its phase-progress feed has stalled past
@@ -2734,6 +2746,8 @@ class AmsState {
     /// Granular load/unload sub-phase (-1=none, 0=Home, 1=Select, 2=Heat,
     /// 3=Move). Snapmaker U1 only; registered with subjects_.
     helix::Subject ams_operation_phase_{};
+    /// AmsSystemInfo::operation_steps_revision. Registered with subjects_.
+    helix::Subject ams_operation_steps_revision_{};
     /// 1 while an active op's phase-progress feed has stalled (~8s) so the frozen
     /// live-temp number should read as "Working…"; 0 otherwise. AD5X IFS only.
     /// Registered with subjects_.

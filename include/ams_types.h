@@ -1841,6 +1841,13 @@ struct AmsSystemInfo {
     /// Default -1.
     int operation_phase = -1;
 
+    /// Counts the changes to the step list a backend's get_operation_step_model()
+    /// answers, for a backend whose firmware reorders the list while an operation
+    /// runs (the CFS box module inserts and drops steps). AmsState mirrors it onto
+    /// ams_operation_steps_revision so a step bar built from an earlier list is
+    /// rebuilt. Other backends leave it 0.
+    int operation_steps_revision = 0;
+
     /// True when an operation is active but no phase-progress signal (temp-value
     /// change, head transition, motion, or phase change) has arrived within the
     /// backend's indeterminate threshold (~8s). On constrained backends (AD5X

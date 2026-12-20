@@ -1305,6 +1305,12 @@ past the last bay, so Filament Mapping offers the external spool. The holder rea
 `present: false` with no material, as an empty one does. The box gcode is not simulated in
 this mode, and `HELIX_MOCK_CFS_BOXES=none` is not: box 1 is always on the bus here.
 
+`HELIX_MOCK_CFS_OPERATION=<step>` (with `HELIX_MOCK_CFS_FORK=1`) publishes `box.operation` as a
+swap in progress: `heat, cut, unload, load, heat, purge` with the first step of that name
+running (`heat`, `cut`, `unload`, `load` or `purge`) and the earlier ones done. The frame is
+static, so it shows the step bar a panel opened mid-run draws. Unset, `operation` is `null`:
+the key is there and no command runs.
+
 ```bash
 HELIX_MOCK_PRINTER=k2 HELIX_MOCK_CFS_FORK=1 ./build/bin/helix-screen --test -s 800x480 -vv
 ```

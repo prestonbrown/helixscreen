@@ -37,6 +37,36 @@ namespace {
 // load_path.clog_detection for HELIX_MOCK_CFS_CLOG: "off" is the idle frame a
 // K2 Plus published (enabled, not counting), "counting" has the extruder 20 mm
 // into its 80 mm threshold, "tripped" past it. Unset or any other value: none.
+// printer.box.operation for HELIX_MOCK_CFS_OPERATION: a swap's plan (heat, cut,
+// unload, load, heat, purge) with the first step of that name running and the
+// earlier ones done. Unset or an unknown name: null, the module between commands.
+nlohmann::json cfs_fork_operation_json(const char* active) {
+    static const char* const kPlan[] = {"heat", "cut", "unload", "load", "heat", "purge"};
+    int running = -1;
+    for (int i = 0; active && i < 6; ++i) {
+        if (std::string_view(active) == kPlan[i]) {
+            running = i;
+            break;
+        }
+    }
+    if (running < 0) {
+        return nullptr;
+    }
+    nlohmann::json steps = nlohmann::json::array();
+    for (int i = 0; i < 6; ++i) {
+        steps.push_back({{"name", kPlan[i]},
+                         {"state", i < running    ? "done"
+                                   : i == running ? "active"
+                                                  : "pending"},
+                         {"done_mm", nullptr},
+                         {"total_mm", nullptr},
+                         {"estimated", false},
+                         {"temperature", nullptr}});
+    }
+    return {{"kind", "change"}, {"state", "running"}, {"source", 0},   {"target", 1},
+            {"elapsed", 0},     {"message", nullptr}, {"steps", steps}};
+}
+
 std::optional<nlohmann::json> cfs_fork_clog_detection_json(const char* mode) {
     if (mode == nullptr) {
         return std::nullopt;
@@ -108,14 +138,16 @@ nlohmann::json cfs_fork_box_status_json(const char* boxes, bool k2plus) {
                      {"loaded", false},
                      {"material", ""},
                      {"color", ""}});
-    nlohmann::json box = {{"api_version", 1},
-                          {"api_revision", 4},
-                          {"data_ready", true},
-                          {"driver_ready", true},
-                          {"loaded_slot", k2plus ? 1 : -1},
-                          {"state", "IDLE"},
-                          {"status", "OK"},
-                          {"slots", slots}};
+    nlohmann::json box = {
+        {"api_version", 1},
+        {"api_revision", 4},
+        {"data_ready", true},
+        {"driver_ready", true},
+        {"loaded_slot", k2plus ? 1 : -1},
+        {"state", "IDLE"},
+        {"status", "OK"},
+        {"slots", slots},
+        {"operation", cfs_fork_operation_json(std::getenv("HELIX_MOCK_CFS_OPERATION"))}};
     if (k2plus) {
         box["runout_swap_enabled"] = true;
         box["runout"] = {{"chain", nlohmann::json::array()}, {"loaded_slot", 1}};

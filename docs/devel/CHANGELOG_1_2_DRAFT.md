@@ -40,6 +40,11 @@ git log --no-merges --oneline 3a389b8cc2..main --not origin/release/1.1
 
 **Filament systems**
 
+- **The CFS step bar shows what the box is doing** - on a printer running the community box
+  module, loading, swapping and unloading list the steps the box reports (heat, cut, retract,
+  feed, heat again, purge) and follow the one it is on, including a heat step the box adds
+  mid-run and a change started by a print or the box's own screen. Other CFS firmware keeps
+  the three-step bar.
 - **Edit Filament is one full-width screen that saves at once** - tap a slot and choose Edit
   Spool. The slots run along the top, with the slot's filament, color and remaining weight below. Each
   opens a panel of its own, and confirming it saves right away: there is no Save button. The

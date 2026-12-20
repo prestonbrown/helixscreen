@@ -832,6 +832,11 @@ void AmsState::sync_system_subjects(const AmsSystemInfo& info) {
                       ams_action_to_string(static_cast<AmsAction>(new_action)));
         publish_action(static_cast<AmsAction>(new_action));
     }
+    // The step list moves before the index into it, so a bar built from the old
+    // list is rebuilt and then told the new index.
+    if (lv_subject_get_int(&ams_operation_steps_revision_) != info.operation_steps_revision) {
+        lv_subject_set_int(&ams_operation_steps_revision_, info.operation_steps_revision);
+    }
     // Granular firmware sub-phase (Snapmaker U1: Home/Select/Heat/Move). Most
     // backends leave operation_phase at -1, so this is a no-op for them.
     if (lv_subject_get_int(&ams_operation_phase_) != info.operation_phase) {

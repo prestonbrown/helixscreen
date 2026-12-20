@@ -810,6 +810,11 @@ void AmsOperationSidebar::init_observers() {
         },
         AmsState::instance().get_subjects_lifetime());
 
+    steps_revision_observer_ = observe<int>(
+        AmsState::instance().get_ams_operation_steps_revision_subject(), this,
+        [](AmsOperationSidebar* self, int /*revision*/) { self->rebuild_steps_if_list_changed(); },
+        AmsState::instance().get_subjects_lifetime());
+
     // Current slot observer: updates loaded card display and reset button label
     current_slot_observer_ = observe<int>(
         AmsState::instance().get_current_slot_subject(), this,
@@ -980,6 +985,7 @@ void AmsOperationSidebar::cleanup() {
     // across panel switches is unsafe — the sidebar may be destroyed while the
     // observer still holds a raw pointer to it.
     action_observer_.reset();
+    steps_revision_observer_.reset();
     current_slot_observer_.reset();
     bypass_spool_observer_.reset();
     color_observer_.reset();
@@ -1732,6 +1738,38 @@ bool AmsOperationSidebar::is_extruder_below_target() const {
     int current_deci =
         lv_subject_get_int(printer_state_.temperature_state().get_active_extruder_temp_subject());
     return current_deci < (target_deci - helix::ui::kPreheatMarginC * 10);
+}
+
+void AmsOperationSidebar::rebuild_steps_if_list_changed() {
+    if (!active_ || !step_progress_container_ || !step_progress_) {
+        return;
+    }
+    AmsBackend* backend = AmsState::instance().get_backend();
+    if (!backend) {
+        return;
+    }
+    const OperationStepModel model = operation_step_model(*backend, current_operation_type_);
+    // An operation that ended leaves no list; the bar goes away with the action.
+    if (model.steps.empty() || model.suppressed) {
+        return;
+    }
+    const auto& shown = current_step_model_.steps;
+    const bool same = shown.size() == model.steps.size() &&
+                      std::equal(shown.begin(), shown.end(), model.steps.begin(),
+                                 [](const OperationStep& a, const OperationStep& b) {
+                                     return a.label == b.label && a.live_temp == b.live_temp;
+                                 });
+    if (same) {
+        return;
+    }
+    spdlog::debug("[AmsSidebar] Step list changed ({} -> {} steps): rebuilding the bar",
+                  shown.size(), model.steps.size());
+    recreate_step_progress_for_operation(current_operation_type_);
+    // The new bar starts with every step pending, and the index observer only
+    // reports a change: put the highlight where the step subject already is.
+    if (step_index_subject_) {
+        apply_backend_step_index(lv_subject_get_int(step_index_subject_));
+    }
 }
 
 void AmsOperationSidebar::refresh_heat_step_display() {

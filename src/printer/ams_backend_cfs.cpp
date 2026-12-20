@@ -6,6 +6,7 @@
 #include "ams_bypass_policy.h"
 #include "ams_device_sections.h"
 #include "ams_fault_event.h"
+#include "ams_state.h"
 #include "ams_tool_map_sync.h"
 #include "cfs_status_parse.h"
 #include "core/error_reporting.h"
@@ -1126,6 +1127,12 @@ void AmsBackendCfs::handle_box_frame(const nlohmann::json& box, bool print_holds
                                      std::map<int, int>& insert_probes) {
     spdlog::trace("[AMS CFS] Received box data with {} keys", box.size());
 
+    // The module sends `operation` whole whenever it changes, null between
+    // commands; a frame without the key leaves it as it was.
+    if (const auto* operation = helix::json_util::find_member(box, "operation")) {
+        apply_box_operation(*operation);
+    }
+
     // Log box.filament_useup transitions with box-local context. Decoded
     // from a live K2 runout->reload (2026-06-18): runout / path-empty signal —
     // 1 when no filament at the box gate (pre-load, runout), 0 when loaded
@@ -1193,6 +1200,10 @@ void AmsBackendCfs::handle_box_frame(const nlohmann::json& box, bool print_holds
         }
         fork_select_slot_ = false;
         fork_print_map_ = false;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            drop_box_operation_locked();
+        }
         spdlog::info("[AMS CFS] Stock box schema reported, flat state dropped");
     }
     const bool is_flat =
@@ -2155,7 +2166,10 @@ double AmsBackendCfs::printable_y_shrink_mm() const {
 
 AmsSystemInfo AmsBackendCfs::get_system_info() const {
     std::lock_guard<std::mutex> lock(mutex_);
-    return system_info_;
+    AmsSystemInfo info = system_info_;
+    info.action = published_action_locked();
+    info.operation_steps_revision = box_operation_revision_;
+    return info;
 }
 
 int AmsBackendCfs::slot_index_bound_locked() const {
@@ -3826,6 +3840,9 @@ AmsError AmsBackendCfs::dispatch_action_script(std::string gcode) {
 //
 // Heat anchoring lives in the UI (AmsOperationSidebar) and overrides any
 // action we publish here while current_temp < target - 5°C.
+//
+// A box that publishes `operation` (the flat box module) names its own steps,
+// so none of this runs for it: see apply_box_operation().
 
 void AmsBackendCfs::begin_phase_tracking() {
     phase_tracker_ = PhaseTracker{};
@@ -3840,6 +3857,162 @@ void AmsBackendCfs::begin_phase_tracking() {
     phase_tracker_.started_with_filament = system_info_.filament_loaded;
     // Don't latch baseline_target until heating completes — the macro raises
     // target as its first act, and that rise is not a purge signal.
+}
+
+namespace {
+
+/// Label, projected action and live-temperature flag of a step the module names.
+struct BoxStepLook {
+    const char* label;
+    std::optional<AmsAction> action; ///< nullopt: the operation's direction
+    bool live_temp;
+};
+
+BoxStepLook box_step_look(cfs::BoxStepName name) {
+    using cfs::BoxStepName;
+    switch (name) {
+    case BoxStepName::Heat:
+        return {lv_tr("Heat nozzle"), AmsAction::HEATING, true};
+    case BoxStepName::Cut:
+        return {lv_tr("Cut filament"), AmsAction::CUTTING, false};
+    case BoxStepName::Unload:
+        return {lv_tr("Retract filament"), AmsAction::UNLOADING, false};
+    case BoxStepName::Pull:
+        return {lv_tr("Pull"), AmsAction::UNLOADING, false};
+    case BoxStepName::Insert:
+        return {lv_tr("Insert filament"), AmsAction::LOADING, false};
+    case BoxStepName::Load:
+        return {lv_tr("Feed filament"), AmsAction::LOADING, false};
+    case BoxStepName::Purge:
+        return {lv_tr("Purge"), AmsAction::PURGING, false};
+    // The wait for the print's own nozzle temperature after the purge.
+    case BoxStepName::Temperature:
+        return {lv_tr("Heat nozzle"), AmsAction::HEATING, true};
+    // The toolhead going back to the print: it only positions the machine.
+    case BoxStepName::Return:
+        return {lv_tr("Resume"), std::nullopt, false};
+    }
+    return {"", std::nullopt, false};
+}
+
+AmsAction box_direction(cfs::BoxOperationKind kind) {
+    return kind == cfs::BoxOperationKind::Unload ? AmsAction::UNLOADING : AmsAction::LOADING;
+}
+
+} // namespace
+
+std::optional<AmsAction> AmsBackendCfs::step_action_locked() const {
+    if (!box_operation_running_locked() || box_operation_->active_index < 0) {
+        return std::nullopt;
+    }
+    const auto& op = *box_operation_;
+    return box_step_look(op.steps[static_cast<size_t>(op.active_index)])
+        .action.value_or(box_direction(op.kind));
+}
+
+helix::OperationStepModel AmsBackendCfs::get_operation_step_model(StepOperationType /*op*/) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    helix::OperationStepModel model;
+    if (!box_operation_) {
+        return model;
+    }
+    int index = 0;
+    for (const cfs::BoxStepName step : box_operation_->steps) {
+        const BoxStepLook look = box_step_look(step);
+        model.steps.push_back({look.label, index++, false, look.live_temp,
+                               look.action.value_or(box_direction(box_operation_->kind))});
+    }
+    return model;
+}
+
+lv_subject_t* AmsBackendCfs::get_operation_step_index_subject(StepOperationType /*op*/) {
+    return AmsState::instance().get_ams_operation_phase_subject();
+}
+
+std::optional<StepOperationType> AmsBackendCfs::running_step_operation() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (!box_operation_running_locked()) {
+        return std::nullopt;
+    }
+    switch (box_operation_->kind) {
+    case cfs::BoxOperationKind::Load:
+    case cfs::BoxOperationKind::Resume:
+        return StepOperationType::LOAD_FRESH;
+    case cfs::BoxOperationKind::Change:
+    case cfs::BoxOperationKind::Runout:
+        return StepOperationType::LOAD_SWAP;
+    case cfs::BoxOperationKind::Unload:
+        return StepOperationType::UNLOAD;
+    case cfs::BoxOperationKind::Unknown:
+        break;
+    }
+    return std::nullopt;
+}
+
+void AmsBackendCfs::apply_box_operation(const nlohmann::json& operation) {
+    box_operation_reported_.store(true, std::memory_order_relaxed);
+    const std::optional<cfs::BoxOperation> parsed = cfs::parse_box_operation(operation);
+
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (parsed) {
+        for (const std::string& name : parsed->unknown_steps) {
+            if (box_unknown_steps_logged_.insert(name).second) {
+                spdlog::warn("{} box.operation names a step this build does not know: '{}'; the "
+                             "step bar leaves it out",
+                             backend_log_tag(), name);
+            }
+        }
+    }
+
+    const bool same_list = box_operation_ && parsed && box_operation_->kind == parsed->kind &&
+                           box_operation_->steps == parsed->steps;
+    if (!same_list && (box_operation_ || parsed)) {
+        ++box_operation_revision_;
+    }
+    box_operation_ = parsed;
+    const bool running = box_operation_running_locked();
+    system_info_.operation_phase = running ? box_operation_->active_index : -1;
+    spdlog::debug("{} box.operation {} steps={} active={} revision={}", backend_log_tag(),
+                  parsed ? (running ? "running" : "stopped") : "none",
+                  parsed ? parsed->steps.size() : size_t{0}, parsed ? parsed->active_index : -1,
+                  box_operation_revision_);
+
+    // A command this app did not dispatch (a print's tool change, a macro, the
+    // box's own screen) leaves system_info_.action at IDLE, which would hide the
+    // bar and read as an idle machine. Borrow the busy action for as long as the
+    // module runs it, and hand it back after.
+    if (running) {
+        const AmsAction direction = box_direction(box_operation_->kind);
+        if (box_operation_borrowed_action_ &&
+            system_info_.action == *box_operation_borrowed_action_) {
+            system_info_.action = direction;
+            box_operation_borrowed_action_ = direction;
+        } else if (!box_operation_borrowed_action_ && system_info_.action == AmsAction::IDLE &&
+                   !phase_tracker_.active) {
+            system_info_.action = direction;
+            box_operation_borrowed_action_ = direction;
+        }
+    } else if (box_operation_borrowed_action_) {
+        if (system_info_.action == *box_operation_borrowed_action_ && !phase_tracker_.active) {
+            system_info_.action = AmsAction::IDLE;
+        }
+        box_operation_borrowed_action_.reset();
+    }
+}
+
+void AmsBackendCfs::drop_box_operation_locked() {
+    box_operation_reported_.store(false, std::memory_order_relaxed);
+    if (box_operation_) {
+        ++box_operation_revision_;
+    }
+    box_operation_.reset();
+    system_info_.operation_phase = -1;
+    if (box_operation_borrowed_action_) {
+        if (system_info_.action == *box_operation_borrowed_action_ && !phase_tracker_.active) {
+            system_info_.action = AmsAction::IDLE;
+        }
+        box_operation_borrowed_action_.reset();
+    }
 }
 
 void AmsBackendCfs::end_phase_tracking() {
@@ -3922,6 +4095,11 @@ void AmsBackendCfs::apply_synthesized_action_locked() {
     // this; stating it explicitly keeps a future reordering from silently
     // erasing the fault on the next status frame.
     if (system_info_.action == AmsAction::ERROR)
+        return;
+    // A box that reports its own steps is the one source of the phase: the
+    // published action follows the active step (step_action_locked()), and
+    // system_info_.action stays the direction the operation was dispatched in.
+    if (box_operation_running_locked())
         return;
 
     AmsAction synth;
