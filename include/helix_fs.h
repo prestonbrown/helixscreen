@@ -59,6 +59,18 @@ std::optional<std::int64_t> mtime_ns(const std::string& p);
 /// (statvfs f_bavail * f_frsize). nullopt when unknown, and always on ESP32.
 std::optional<std::uint64_t> space_available(const std::string& p);
 
+/// Space a download leaves free beside itself, so a copy never fills the disk
+/// to the last byte: Klipper's and Moonraker's logs and database share it.
+inline constexpr std::uint64_t kDownloadHeadroomBytes = 16ULL * 1024 * 1024;
+
+/// Whether a download of @p bytes fits with @p free_bytes available and the
+/// headroom left over. An unknown free size (nullopt) allows it.
+[[nodiscard]] constexpr bool download_fits(std::uint64_t bytes,
+                                           std::optional<std::uint64_t> free_bytes) {
+    return !free_bytes ||
+           (*free_bytes >= kDownloadHeadroomBytes && bytes <= *free_bytes - kDownloadHeadroomBytes);
+}
+
 /// realpath(): absolute, symlinks resolved, "." and ".." folded. nullopt when
 /// the path does not exist. ESP32 has no symlinks, so there it only normalizes.
 std::optional<std::string> canonical(const std::string& p);

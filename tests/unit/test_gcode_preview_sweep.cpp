@@ -9,11 +9,14 @@
 #include "../test_helpers/unique_temp_dir.h"
 #include "gcode_preview_cache.h"
 #include "gcode_preview_sweep.h"
+#include "helix_fs.h"
 
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <memory>
 #include <string>
+#include <unistd.h>
 
 #include "../catch_amalgamated.hpp"
 
@@ -63,8 +66,9 @@ TEST_CASE("Preview sweep: every copy a past run left is set aside and deleted",
     CHECK_FALSE(fs::exists(stale));
     CHECK_FALSE(fs::exists(older));
     CHECK(fs::exists(unrelated / "keep.png"));
-    // The 20000-byte copy goes in 4096-byte slices, each with its own pause.
-    CHECK(pauses >= 4 + 3);
+    // The 20000-byte copy shrinks in four 4096-byte slices with a pause after
+    // each, and every unlink is followed by one: 4 + 3.
+    CHECK(pauses == 7);
 }
 
 TEST_CASE("Preview sweep: an empty cache stays where it is", "[gcode_preview_sweep]") {
@@ -100,8 +104,49 @@ TEST_CASE("Preview sweep: a stop ends it at the next pause, the rest left for ne
     CHECK(fs::exists(stale));
 }
 
-TEST_CASE("Preview copy: a download must leave the reserve free", "[gcode_preview_sweep]") {
-    CHECK(preview_fits_disk(1000, std::nullopt));
-    CHECK(preview_fits_disk(1000, 1000 + kPreviewFreeReserveBytes));
-    CHECK_FALSE(preview_fits_disk(1000, 999 + kPreviewFreeReserveBytes));
+TEST_CASE("Preview sweep: a symlink in the stale copies is unlinked, its target untouched",
+          "[gcode_preview_sweep]") {
+    helix::test::ScopedTempDir root("preview-sweep");
+    const fs::path print_file = fs::path(root.path()) / "gcodes" / "benchy.gcode";
+    fs::create_directories(print_file.parent_path());
+    write_bytes(print_file, 20000);
+    const fs::path stale = fs::path(root.path()) / "gcode_temp.stale-1";
+    fs::create_directories(stale);
+    fs::create_symlink(print_file, stale / "preview_1.gcode");
+
+    delete_paced({stale.string()}, SweepPace{4096, std::chrono::milliseconds(0)},
+                 [](std::chrono::milliseconds) { return true; });
+
+    CHECK_FALSE(fs::exists(stale));
+    CHECK(fs::file_size(print_file) == 20000);
+}
+
+TEST_CASE("Preview sweep: a cache another instance holds is left alone", "[gcode_preview_sweep]") {
+    helix::test::ScopedTempDir root("preview-sweep");
+    const fs::path cache = fs::path(root.path()) / "gcode_temp";
+    fs::create_directories(cache);
+
+    auto first = std::make_unique<StalePreviewSweeper>();
+    REQUIRE(first->start(cache.string()));
+    // The first instance's live copy, written after its own sweep.
+    write_bytes(cache / "preview_live.gcode", 100);
+
+    StalePreviewSweeper second;
+    CHECK_FALSE(second.start(cache.string()));
+    CHECK(fs::exists(cache / "preview_live.gcode"));
+    CHECK(stale_preview_dirs(cache.string()).empty());
+
+    first.reset();
+    StalePreviewSweeper third;
+    CHECK(third.start(cache.string(), SweepPace{8, std::chrono::milliseconds(60000)}));
+    CHECK_FALSE(fs::exists(cache / "preview_live.gcode"));
+}
+
+TEST_CASE("Download headroom: a copy must leave the headroom free", "[gcode_preview_sweep]") {
+    using helix::fs::download_fits;
+    using helix::fs::kDownloadHeadroomBytes;
+    CHECK(download_fits(1000, std::nullopt));
+    CHECK(download_fits(1000, 1000 + kDownloadHeadroomBytes));
+    CHECK_FALSE(download_fits(1000, 999 + kDownloadHeadroomBytes));
+    CHECK_FALSE(download_fits(0, kDownloadHeadroomBytes - 1));
 }
