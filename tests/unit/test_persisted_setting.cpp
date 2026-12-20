@@ -269,6 +269,20 @@ const std::vector<Row>& rows() {
         {"end_of_print_unload_tools", Mgr::Settings, true, "ams/end_of_print_unload_tools", false,
          0, 0, 255, "end_of_print_unload_tools", true, SETI(sm().set_end_of_print_unload_tools),
          GET(sm().get_end_of_print_unload_tools), SUBJ(sm().subject_end_of_print_unload_tools)},
+        {"timelapse_choice", Mgr::Settings, true, "timelapse/choice", false, 0, 0, 2,
+         "timelapse_choice", false,
+         [](int v) {
+             if (v == 0) {
+                 sm().clear_timelapse_choice();
+             } else {
+                 sm().set_timelapse_choice(v == 2);
+             }
+         },
+         []() -> int {
+             const auto choice = sm().get_timelapse_choice();
+             return choice ? (*choice ? 2 : 1) : 0;
+         },
+         SUBJ(sm().subject_timelapse_choice)},
         {"ams_always_show_bypass_spool", Mgr::Settings, true, "ams/always_show_bypass_spool", true,
          0, 0, 1, "ams_always_show_bypass_spool", true, SETB(sm().set_ams_always_show_bypass_spool),
          GET(sm().get_ams_always_show_bypass_spool),
