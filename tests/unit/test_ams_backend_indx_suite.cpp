@@ -242,7 +242,8 @@ const json kPetgPreset = {
 
 /// The line one load sends with @p recorded on INDX's record of tool 1 and
 /// @p material on the lane.
-std::string load_line_for(const char* recorded, const char* material, bool measured = false) {
+std::string load_line_for(const char* recorded, const char* material, bool measured = false,
+                          uint32_t color = 0) {
     test::RegisteredBackend<SuiteIndx> harness;
     SuiteIndx& b = *harness;
     b.set_discovery(measured ? discover_measuring("_INDX_FIL_LOAD") : discover(suite_objects()));
@@ -250,6 +251,9 @@ std::string load_line_for(const char* recorded, const char* material, bool measu
     b.feed(kPetgPreset);
     SlotInfo lane = b.get_slot_info(1);
     lane.material = material;
+    if (color != 0) {
+        lane.color_rgb = color;
+    }
     REQUIRE(test::apply_edit(b, 1, lane).success());
     json tools = tool_records();
     if (recorded != nullptr) {
@@ -268,7 +272,7 @@ TEST_CASE_METHOD(IndxFixture,
     // LOAD_FILAMENT refuses such a tool; INDX_LOAD asks to unload it first.
     CHECK(load_line_for("PETG", "PETG") == "INDX_LOAD TOOL=1 TYPE=PETG");
     CHECK_THAT(load_line_for("Unobtainium", "Unobtainium"),
-               Catch::Matchers::StartsWith("INDX_LOAD TOOL=1 TYPE=Unobtainium TEMP="));
+               Catch::Matchers::StartsWith("INDX_LOAD TOOL=1 TYPE=UNOBTAINIUM TEMP="));
     CHECK(load_line_for(nullptr, "PETG") == "LOAD_FILAMENT TOOL=1 TYPE=PETG");
 }
 
@@ -297,17 +301,33 @@ TEST_CASE_METHOD(IndxFixture, "INDX: Load and Measure is offered where the load 
     CHECK_FALSE(plain.load_filament_measured(1).success());
     CHECK(plain.sent().size() == before);
 
-    // INDX Macros read MEASURE in LOAD_FILAMENT, the Suite one macro further in.
-    for (const char* macro : {"LOAD_FILAMENT", "_INDX_FIL_LOAD"}) {
-        INFO(macro);
-        SuiteIndx b;
-        b.set_discovery(discover_measuring(macro));
-        CHECK(b.supports_measured_load());
-    }
+    // The Suite records the measurement for the tool. The INDX Macros' own
+    // LOAD_FILAMENT applies it to the printer, and the next pickup drops it.
+    SuiteIndx suite;
+    suite.set_discovery(discover_measuring("_INDX_FIL_LOAD"));
+    CHECK(suite.supports_measured_load());
+    SuiteIndx macros;
+    macros.set_discovery(discover_measuring("LOAD_FILAMENT"));
+    CHECK_FALSE(macros.supports_measured_load());
 
     // MEASURE=1 is taken for a recorded tool too.
     CHECK(load_line_for(nullptr, "PETG", true) == "LOAD_FILAMENT TOOL=1 TYPE=PETG MEASURE=1");
     CHECK(load_line_for("PETG", "PETG", true) == "LOAD_FILAMENT TOOL=1 TYPE=PETG MEASURE=1");
+}
+
+TEST_CASE_METHOD(IndxFixture, "INDX Suite: a load keeps the material and color INDX records",
+                 "[ams][indx][suite]") {
+    // INDX records TYPE and COLOR from the load line: CUSTOM and no color when
+    // they are left out.
+    CHECK(load_line_for(nullptr, "PETG", false, 0x2040C0) ==
+          "LOAD_FILAMENT TOOL=1 TYPE=PETG COLOR=2040c0");
+    CHECK(load_line_for("PETG", "PETG", false, 0x2040C0) ==
+          "INDX_LOAD TOOL=1 TYPE=PETG COLOR=2040c0");
+    CHECK(load_line_for("PETG", "PETG", true, 0x2040C0) ==
+          "LOAD_FILAMENT TOOL=1 TYPE=PETG COLOR=2040c0 MEASURE=1");
+    const std::string no_preset = load_line_for("PVA", "PVA", true, 0x2040C0);
+    CHECK_THAT(no_preset, Catch::Matchers::StartsWith("LOAD_FILAMENT TOOL=1 TYPE=PVA TEMP="));
+    CHECK_THAT(no_preset, Catch::Matchers::EndsWith(" COLOR=2040c0 MEASURE=1"));
 }
 
 TEST_CASE_METHOD(IndxFixture, "INDX: Load and Measure keeps the refusals of Load",

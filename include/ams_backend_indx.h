@@ -84,8 +84,8 @@ class AmsBackendIndx : public AmsBackendToolChanger,
 
     [[nodiscard]] std::string nozzle_heat_blocked_reason() const override;
 
-    /// LOAD_FILAMENT takes MEASURE=1, which records the measured heat capacity for
-    /// the tool, the mounted and loaded one included.
+    /// The Suite's LOAD_FILAMENT takes MEASURE=1, which records the measured heat
+    /// capacity for the tool, one with a material recorded included.
     [[nodiscard]] bool supports_measured_load() const override {
         return contract_.recognized && contract_.has_measured_load;
     }

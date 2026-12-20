@@ -204,12 +204,11 @@ AmsBackendIndx::set_material_line_locked(int slot_index, const SlotInfo& before,
             indx::preset_for_material(info.material, state_.presets.value_or(indx::Presets{}))) {
         write.type = *preset;
     } else {
-        write.type = helix::text_io::to_upper(info.material);
-        // INDX takes TYPE= as one word, like its preset names.
-        if (!IMoonrakerAPI::is_safe_material_param(write.type) ||
-            write.type.find_first_of(" \t") != std::string::npos) {
+        const auto word = indx::material_word(info.material, {});
+        if (!word) {
             return write; // no line: the type cannot go on one
         }
+        write.type = *word;
         if (info.nozzle_print_temp() > 0) {
             temp = info.nozzle_print_temp();
         }
@@ -757,29 +756,52 @@ int load_temp_c(int slot_index, const SlotInfo& slot) {
         .temp_c;
 }
 
-/// The load line for @p slot: INDX's load action when the material names a
-/// preset, else LOAD_FILAMENT by the preset or a temperature. The action's
-/// confirmed line goes for an empty tool, since the user chose Load here. For a
-/// tool INDX records @p recorded in, LOAD_FILAMENT is refused, and whether to
-/// unload it first is a question the user has not been asked: the action's own
-/// line has INDX ask it.
-std::string load_line(int slot_index, const SlotInfo& slot,
-                      const std::map<std::string, indx::FilamentPreset>& presets,
-                      const indx::ScreenAction* action, const std::string& recorded) {
-    if (action != nullptr) {
-        const auto preset = indx::preset_for_material(slot.material, presets);
-        const bool ask = !recorded.empty();
-        if (preset || ask) {
-            if (auto line =
-                    indx::action_line(*action, {slot_index, preset.value_or(recorded), {}, {}},
-                                      /*user_asked=*/!ask)) {
+/// The load line for @p slot of @p state.
+///
+/// INDX Macros load by LOAD_FILAMENT with the preset or a temperature. The Suite
+/// gets its load action's confirmed line for an empty tool, since the user chose
+/// Load here. It refuses that line for a tool with a material recorded, and
+/// whether to unload first is a question the user has not been asked, so the
+/// action's own line has INDX ask it. @p measure takes neither: MEASURE=1 is not
+/// refused. A Suite load records its TYPE and COLOR for the tool, and records a
+/// color left out as none.
+std::string load_line(int slot_index, const SlotInfo& slot, const indx::Reading& state,
+                      bool measure = false) {
+    const auto presets = state.presets.value_or(indx::Presets{});
+    const indx::ScreenAction* action = indx::screen_action(state, indx::Op::Load);
+    const std::string recorded = indx::recorded_material(state, slot_index);
+    const bool ask = !measure && !recorded.empty();
+
+    std::optional<std::string> line;
+    if (measure || (action != nullptr && ask)) {
+        auto type = indx::material_word(slot.material, presets);
+        if (!type) {
+            type = indx::material_word(recorded, presets);
+        }
+        if (type) {
+            line = measure ? fmt::format("LOAD_FILAMENT TOOL={} TYPE={}", slot_index, *type)
+                           : indx::action_line(*action, {slot_index, *type, {}, {}},
+                                               /*user_asked=*/false);
+            if (line && presets.count(*type) == 0) {
                 // INDX knows no temperature for a material without a preset.
-                return preset ? *line
-                              : fmt::format("{} TEMP={}", *line, load_temp_c(slot_index, slot));
+                *line += fmt::format(" TEMP={}", load_temp_c(slot_index, slot));
             }
         }
+    } else if (action != nullptr) {
+        if (const auto preset = indx::preset_for_material(slot.material, presets)) {
+            line = indx::action_line(*action, {slot_index, *preset, {}, {}}, /*user_asked=*/true);
+        }
     }
-    return indx::load_gcode(slot_index, slot.material, load_temp_c(slot_index, slot), presets);
+    if (!line) {
+        line = indx::load_gcode(slot_index, slot.material, load_temp_c(slot_index, slot), presets);
+    }
+    if (indx::screen_api(state) && ams::is_declarable_color(slot.color_rgb)) {
+        *line += fmt::format(" COLOR={:06x}", slot.color_rgb & 0xFFFFFFu);
+    }
+    if (measure) {
+        *line += " MEASURE=1";
+    }
+    return *line;
 }
 
 } // namespace
@@ -795,9 +817,7 @@ AmsError AmsBackendIndx::do_load_filament(int slot_index) {
         if (const SlotInfo* lane = system_info_.get_slot_global(slot_index)) {
             slot = *lane;
         }
-        cmd = load_line(slot_index, slot, state_.presets.value_or(indx::Presets{}),
-                        indx::screen_action(state_, indx::Op::Load),
-                        indx::recorded_material(state_, slot_index));
+        cmd = load_line(slot_index, slot, state_);
     }
     spdlog::info("{} Loading tool {}: {}", backend_log_tag(), slot_index, cmd);
     return dispatch_operation(std::move(cmd), AmsAction::LOADING);
@@ -817,10 +837,7 @@ AmsError AmsBackendIndx::do_load_filament_measured(int slot_index) {
         if (const SlotInfo* lane = system_info_.get_slot_global(slot_index)) {
             slot = *lane;
         }
-        // INDX takes MEASURE=1 for a tool with a material recorded too.
-        cmd = indx::load_gcode(slot_index, slot.material, load_temp_c(slot_index, slot),
-                               state_.presets.value_or(indx::Presets{})) +
-              " MEASURE=1";
+        cmd = load_line(slot_index, slot, state_, /*measure=*/true);
     }
     spdlog::info("{} Loading and measuring tool {}: {}", backend_log_tag(), slot_index, cmd);
     return dispatch_operation(std::move(cmd), AmsAction::LOADING);
@@ -897,12 +914,10 @@ AmsError AmsBackendIndx::do_filament_batch(const std::vector<int>& slots, bool l
                                 "");
             }
         }
-        const auto presets = state_.presets.value_or(indx::Presets{});
-        const auto* action = indx::screen_action(state_, indx::Op::Load);
         for (int slot : slots) {
             const SlotInfo* lane = system_info_.get_slot_global(slot);
-            script += (script.empty() ? "" : "\n") +
-                      load_line(slot, lane ? *lane : SlotInfo{}, presets, action, {});
+            script +=
+                (script.empty() ? "" : "\n") + load_line(slot, lane ? *lane : SlotInfo{}, state_);
         }
     }
     spdlog::info("{} Loading {} tools: {}", backend_log_tag(), slots.size(), script);

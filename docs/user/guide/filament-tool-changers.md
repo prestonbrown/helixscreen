@@ -242,7 +242,7 @@ Mount a tool from the tool picker, park it with **Park**, and load or unload a t
 - **No printer homing step is needed first.** INDX homes an unhomed printer itself when you change tools.
 - **Load** picks the tool up, heats it, feeds the filament and primes it, and leaves the tool mounted and hot.
 - **If INDX already has filament recorded for the tool**, the Suite asks before anything moves: unload it first, or load anyway. Load anyway is for filament you already pulled out by hand, or a spool that ran out.
-- **Load and Measure**, in the tool's menu, loads the same way and also measures how much heat the filament takes, which INDX then uses for that tool. Use it for a filament whose preset does not match, or when INDX warns about the heater model. It appears when your INDX macros can measure, and works on a tool that is already loaded.
+- **Load and Measure**, in the tool's menu, loads the same way and also measures how much heat the filament takes, which INDX then uses for that tool. Use it for a filament whose preset does not match, or when INDX warns about the heater model. It needs an INDX Suite that can measure, and works on a tool that is already loaded.
 - **Unload** is tracked until INDX finishes, so the screen does not go idle early. Without the Suite, Unload is manual: pick up the tool, heat it and pull the filament out.
 - **A tool change is refused while a print is paused**, because resuming would print with another nozzle.
 - **The nozzle heats through INDX.** On the Suite, setting a nozzle temperature uses INDX's own heat action, so its rules apply. Heating is refused with no tool on the head, and for a tool with no hotend, such as a pen or cutter.

@@ -641,19 +641,25 @@ Contract check_contract(const PrinterDiscovery& hw) {
 }
 
 bool measured_load(const PrinterDiscovery& hw) {
-    const auto& cache = MacroParamCache::instance();
-    for (const char* macro : {kLoadFilament, kInnerLoad}) {
-        if (!hw.has_macro(macro)) {
-            continue;
-        }
-        const CachedMacroInfo info = cache.get(macro);
-        if (std::any_of(info.params.begin(), info.params.end(), [](const MacroParam& p) {
-                return helix::text_io::to_upper(p.name) == "MEASURE";
-            })) {
-            return true;
-        }
+    if (!hw.has_macro(kInnerLoad)) {
+        return false;
     }
-    return false;
+    const CachedMacroInfo info = MacroParamCache::instance().get(kInnerLoad);
+    return std::any_of(info.params.begin(), info.params.end(),
+                       [](const MacroParam& p) { return p.name == "MEASURE"; });
+}
+
+std::optional<std::string> material_word(const std::string& material,
+                                         const std::map<std::string, FilamentPreset>& presets) {
+    if (auto preset = preset_for_material(material, presets)) {
+        return preset;
+    }
+    std::string word = helix::text_io::to_upper(material);
+    if (word.empty() || !IMoonrakerAPI::is_safe_material_param(word) ||
+        word.find_first_of(" \t") != std::string::npos) {
+        return std::nullopt;
+    }
+    return word;
 }
 
 std::string recorded_material(const Reading& state, int tool) {

@@ -314,11 +314,18 @@ struct Contract {
 /// Check the discovered objects against the contract.
 [[nodiscard]] Contract check_contract(const PrinterDiscovery& hw);
 
-/// Whether LOAD_FILAMENT reads `MEASURE`, which measures the filament's heat
-/// capacity while it loads. The Suite's LOAD_FILAMENT hands its parameters to
-/// _INDX_FIL_LOAD, so either template answers. Reads the MacroParamCache, which
-/// discovery fills from configfile.
+/// Whether a load can measure the filament's heat capacity for its tool: the
+/// Suite's _INDX_FIL_LOAD, which LOAD_FILAMENT hands its parameters to, reads
+/// `MEASURE`. The INDX Macros' LOAD_FILAMENT reads it too but applies the
+/// result to the printer, not the tool, and the next pickup drops it, so it
+/// does not count. Reads the MacroParamCache, which discovery fills from
+/// configfile.
 [[nodiscard]] bool measured_load(const PrinterDiscovery& hw);
+
+/// @p material as the Suite takes it in TYPE=: the preset it names, else one
+/// upper-cased word; nullopt when it is neither.
+[[nodiscard]] std::optional<std::string>
+material_word(const std::string& material, const std::map<std::string, FilamentPreset>& presets);
 
 /// INDX's recorded material of @p tool (indx_api.tools); empty without a record.
 [[nodiscard]] std::string recorded_material(const Reading& state, int tool);

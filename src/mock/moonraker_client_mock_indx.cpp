@@ -129,6 +129,7 @@ void MoonrakerClientMock::Impl::IndxRig::append_indx_objects(nlohmann::json& obj
         objects.push_back("gcode_macro MODE_RACE");
         objects.push_back("gcode_macro INDX_SET_SPOOL");
         objects.push_back("gcode_macro INDX_SET_MATERIAL");
+        objects.push_back("gcode_macro _INDX_FIL_LOAD");
     }
     for (int i = 0; i < indx_.tool_count; ++i) {
         objects.push_back("gcode_macro T" + std::to_string(i));
@@ -152,8 +153,12 @@ nlohmann::json MoonrakerClientMock::Impl::IndxRig::indx_config_sections() const 
     // Spelled as the generic mock macro is, so the merge replaces it.
     config["gcode_macro load_filament"] = {
         {"gcode", "{% set t = params.TOOL|int %}\n{% set type = params.TYPE|default('') %}\n"
-                  "{% set temp = params.TEMP|default(0) %}\n"
-                  "{% set measure = params.MEASURE|default(0)|int %}\nCHANGE_TOOL TOOL={t}"}};
+                  "{% set temp = params.TEMP|default(0) %}\nCHANGE_TOOL TOOL={t}"}};
+    if (indx_.screen_api) {
+        config["gcode_macro _INDX_FIL_LOAD"] = {
+            {"gcode", "{% set t = params.TOOL|int %}\n"
+                      "{% set measure = params.MEASURE|default(0)|int %}\nCHANGE_TOOL TOOL={t}"}};
+    }
     return config;
 }
 
