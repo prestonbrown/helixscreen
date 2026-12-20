@@ -1,6 +1,6 @@
 # Filament Slot Metadata — `lane_data` Convention
 
-**Status**: Informational, v2.3 (2026-11). See [Changelog](#changelog).
+**Status**: Informational, v2.4 (2026-12). See [Changelog](#changelog).
 
 This document describes how HelixScreen reads and writes the `lane_data`
 Moonraker database namespace, the per-lane filament records OrcaSlicer and other
@@ -227,6 +227,7 @@ does not know is `null` (the RFC's V-S2), never `""`, `0` or a placeholder.
 | `helix_filament_id_source` | string | `"spoolman"` when `filament_id` came from the linked spool, `"generic"` when it is the family's Generic preset (above). |
 | `helix_fingerprint` | string | The spool identity HelixScreen's swap detection last observed (§6). Not filament metadata; carry it through unchanged on a rewrite. |
 | `helix_spool_link` | string | `"adopted"` when the record's `spool_id` came from a link set outside HelixScreen (a tag reader or the firmware) rather than a user edit, so a later outside link to another spool replaces it. Absent on a spool the user picked. |
+| `helix_cleared_over` | object | `{"filament_type": "PLA", "color": "#8C8C89"}`. The user cleared the lane on firmware that cannot store "nothing" (Z-Mod on the Creator 5 always holds some type in some colour), and this is what the firmware stated then. HelixScreen shows the lane as unset while the firmware still states exactly this pair; any other pair, or an edit, ends it and the key is dropped. Absent otherwise. |
 | `helix_external` | bool | `true` on the external spool's lane (§4). |
 | `helix_translucent` | bool | Whether the filament is translucent or clear, beside a `color`. `color` stays `#RRGGBB` for every reader. HelixScreen also reads an 8-digit `#RRGGBBAA` `color` from another writer as translucent when its alpha is below `FF`, and that alpha outranks a `helix_translucent: false` beside it, which another writer would not have updated. A record without either says nothing about it. |
 
@@ -621,6 +622,9 @@ its own record (§1).
 
 ## Changelog
 
+- **v2.4 (2026-12)**: §3: new key `helix_cleared_over`, a cleared lane on
+  firmware that cannot store "nothing", with the type and colour the firmware
+  stated at the clear. Records without it are unaffected.
 - **v2.3 (2026-11)**: Follows the Lane Status Surface RFC, which carries no
   number. §1: HelixScreen as an interactive client, the producer only where the
   firmware publishes no lane surface, and what it does beside a `lane_status`

@@ -454,15 +454,114 @@ AmsType AmsBackendToolChanger::get_type() const {
 }
 
 void AmsBackendToolChanger::on_lane_records_read_locked() {
+    // A record read after the head's statement was filed: a head still stating
+    // what the lane was cleared over reads unset from now on, and a head that
+    // states anything else ends the record's unset state.
+    std::vector<int> superseded;
+    for (size_t i = 0; i < firmware_slot_values_.size(); ++i) {
+        const int slot = static_cast<int>(i);
+        const auto record = overrides_.find(slot);
+        if (record == overrides_.end() || !record->second.cleared_over ||
+            !firmware_slot_values_[i]) {
+            continue;
+        }
+        if (head_reads_unset_locked(slot)) {
+            file_head_statement_locked(slot, i < head_filament_.size() ? head_filament_[i]
+                                                                       : std::nullopt);
+        } else {
+            record->second.cleared_over.reset();
+            superseded.push_back(slot);
+        }
+    }
     // The record copies colour and material from the firmware once each read
     // lands, never from the frame that changed them: that frame schedules a
     // read because a tag reader may have rewritten the record, and a copy made
     // before it lands would save over the reader's spool.
+    std::vector<int> mirrored;
     for (size_t i = 0; i < firmware_identity_.size(); ++i) {
         if (const auto& stated = firmware_identity_[i]) {
-            mirror_firmware_identity_locked(static_cast<int>(i), stated->second, stated->first);
+            if (mirror_firmware_identity_locked(static_cast<int>(i), stated->second,
+                                                stated->first)) {
+                mirrored.push_back(static_cast<int>(i));
+            }
         }
     }
+    for (const int slot : superseded) {
+        if (override_store_ &&
+            std::find(mirrored.begin(), mirrored.end(), slot) == mirrored.end()) {
+            helix::ams::save_override_async(override_store_.get(), slot, overrides_[slot],
+                                            backend_log_tag(), "Override", lane_id(slot));
+        }
+    }
+}
+
+bool AmsBackendToolChanger::head_reads_unset_locked(int slot_index) const {
+    const auto record = overrides_.find(slot_index);
+    if (record == overrides_.end() || !record->second.cleared_over || slot_index < 0 ||
+        static_cast<size_t>(slot_index) >= firmware_slot_values_.size()) {
+        return false;
+    }
+    const auto& stated = firmware_slot_values_[static_cast<size_t>(slot_index)];
+    return stated && stated->rgb &&
+           *record->second.cleared_over ==
+               helix::ams::FilamentSlotOverride::FirmwarePair{stated->material, *stated->rgb};
+}
+
+void AmsBackendToolChanger::file_head_statement_locked(int slot_index,
+                                                       std::optional<bool> filament_present) {
+    const size_t i = static_cast<size_t>(slot_index);
+    if (slot_index < 0 || i >= firmware_slot_values_.size() || !firmware_slot_values_[i]) {
+        return;
+    }
+    const HeadStatement& stated = *firmware_slot_values_[i];
+    // The firmware has no "nothing set": the pair a cleared lane was cleared
+    // over is its stand-in for nothing, not a choice anyone made.
+    const bool unset = head_reads_unset_locked(slot_index);
+    // The firmware's statement of what this head holds, replaced whole each
+    // time it is filed.
+    helix::ams::Observation vendor(helix::ams::ObservationSource::Firmware);
+    if (!unset && !stated.material.empty()) {
+        vendor.material = stated.material;
+    }
+    if (!unset && stated.rgb) {
+        vendor.color_rgb = *stated.rgb;
+    }
+    helix::ams::ingest(lane_id(slot_index), vendor);
+    if (unset) {
+        if (SlotInfo* painted = cached_slot_locked(slot_index)) {
+            clear_override_fields(*painted);
+        }
+    }
+    // What the record copies at the next read (on_lane_records_read_locked):
+    // a head stating both, and not reported empty.
+    if (i >= firmware_identity_.size()) {
+        firmware_identity_.resize(i + 1);
+    }
+    firmware_identity_[i].reset();
+    if (!unset && stated.rgb && !stated.material.empty() && filament_present != false) {
+        firmware_identity_[i] = std::make_pair(stated.material, *stated.rgb);
+    }
+}
+
+void AmsBackendToolChanger::persist_clear_beside_firmware_locked(int slot_index,
+                                                                 const SlotInfo& info,
+                                                                 bool mark_unset) {
+    helix::ams::FilamentSlotOverride& staged =
+        helix::ams::stage_user_override(overrides_, slot_index, info);
+    const size_t i = static_cast<size_t>(slot_index);
+    if (mark_unset && slot_index >= 0 && i < firmware_slot_values_.size() &&
+        firmware_slot_values_[i] && firmware_slot_values_[i]->rgb &&
+        !firmware_slot_values_[i]->material.empty()) {
+        staged.cleared_over = helix::ams::FilamentSlotOverride::FirmwarePair{
+            firmware_slot_values_[i]->material, *firmware_slot_values_[i]->rgb};
+    }
+    if (override_store_) {
+        helix::ams::save_override_async(override_store_.get(), slot_index, staged,
+                                        backend_log_tag(), "Clear", lane_id(slot_index));
+    }
+    // The head's statement stops counting at once, before the record's echo.
+    file_head_statement_locked(slot_index,
+                               i < head_filament_.size() ? head_filament_[i] : std::nullopt);
 }
 
 void AmsBackendToolChanger::remember_lane_spool(int slot_index) {
@@ -1493,50 +1592,13 @@ void AmsBackendToolChanger::apply_material_reading_locked(
         if (i >= firmware_slot_values_.size()) {
             firmware_slot_values_.resize(i + 1);
         }
-        std::pair<std::string, std::uint32_t> value{slot->material, slot->rgb.value_or(0)};
+        HeadStatement value{slot->material, slot->rgb};
         auto& seen = firmware_slot_values_[i];
         if (seen && *seen != value) {
             restated = true;
         }
         seen = std::move(value);
-        // What a Clear wrote is the firmware's stand-in for "nothing", not a choice
-        // anyone made: the head reads as unset while it states exactly that.
-        bool states_clear_write = false;
-        if (const auto cleared = cleared_writes_.find(static_cast<int>(i));
-            cleared != cleared_writes_.end()) {
-            states_clear_write = slot->material == cleared->second.material && slot->rgb &&
-                                 (*slot->rgb & 0xFFFFFFu) == cleared->second.rgb;
-            if (states_clear_write) {
-                cleared->second.echoed = true;
-            } else if (cleared->second.echoed) {
-                cleared_writes_.erase(cleared);
-            }
-        }
-        // The firmware's statement of what this head holds, replaced whole each
-        // time the frame carries it.
-        helix::ams::Observation vendor(helix::ams::ObservationSource::Firmware);
-        if (!slot->material.empty() && !states_clear_write) {
-            vendor.material = slot->material;
-        }
-        if (slot->rgb && !states_clear_write) {
-            vendor.color_rgb = *slot->rgb;
-        }
-        helix::ams::ingest(lane_id(static_cast<int>(i)), vendor);
-        if (states_clear_write) {
-            if (SlotInfo* painted = cached_slot_locked(static_cast<int>(i))) {
-                clear_override_fields(*painted);
-            }
-        }
-        // What the record copies at the next read (on_lane_records_read_locked):
-        // a head stating both, and not reported empty.
-        if (i >= firmware_identity_.size()) {
-            firmware_identity_.resize(i + 1);
-        }
-        firmware_identity_[i].reset();
-        if (slot->rgb && !slot->material.empty() && slot->filament_present != false &&
-            !states_clear_write) {
-            firmware_identity_[i] = std::make_pair(slot->material, *slot->rgb);
-        }
+        file_head_statement_locked(static_cast<int>(i), slot->filament_present);
         if (slot->filament_present) {
             set_reading(head_filament_, i, *slot->filament_present);
             filament_changed = true;
@@ -3391,6 +3453,13 @@ AmsError AmsBackendToolChanger::apply_user_edit(int slot_index, const SlotInfo& 
     std::string firmware_type;
     bool remap_refused = false;
     bool firmware_holds_identity = false;
+    // A Clear on a head whose firmware holds its identity. Where the firmware
+    // keeps no "nothing set" value, writing it a stand-in type and colour would
+    // show the user a filament they never chose, so nothing is written and the
+    // record says the lane is unset.
+    const bool clears = info.material.empty() && info.color_rgb == kAmsDefaultSlotColor;
+    bool firmware_clear = false;
+    std::string (*clear_gcode)(int) = nullptr;
     {
         std::lock_guard<std::mutex> lock(mutex_);
 
@@ -3399,6 +3468,8 @@ AmsError AmsBackendToolChanger::apply_user_edit(int slot_index, const SlotInfo& 
             return slot_valid;
         }
         firmware_holds_identity = firmware_holds_identity_locked();
+        firmware_clear = firmware_holds_identity && clears;
+        clear_gcode = material_source_.clear_gcode;
 
         // Decide the firmware write from the current slot reading. Only the
         // decision inputs are taken here: the material check below has to run
@@ -3406,7 +3477,7 @@ AmsError AmsBackendToolChanger::apply_user_edit(int slot_index, const SlotInfo& 
         if (!system_info_.units.empty() &&
             slot_index < static_cast<int>(system_info_.units[0].slots.size())) {
             const auto& slot = system_info_.units[0].slots[slot_index];
-            firmware_edit = firmware_holds_identity_locked() &&
+            firmware_edit = firmware_holds_identity_locked() && !firmware_clear &&
                             (slot.color_rgb != info.color_rgb || slot.material != info.material);
             if (firmware_edit) {
                 palette = *firmware_palette_;
@@ -3437,9 +3508,7 @@ AmsError AmsBackendToolChanger::apply_user_edit(int slot_index, const SlotInfo& 
             auto& slot = system_info_.units[0].slots[slot_index];
             const int old_mapped_tool = slot.mapped_tool;
             slot.assign_filament_fields(info);
-            if (!info.material.empty() || info.color_rgb != kAmsDefaultSlotColor) {
-                cleared_writes_.erase(slot_index);
-            }
+            const bool was_unset = head_reads_unset_locked(slot_index);
 
             // Tool mapping change: persist via ASSIGN_TOOL outside the lock.
             // slot.mapped_tool stores "which G-code tool number activates this physical
@@ -3466,8 +3535,19 @@ AmsError AmsBackendToolChanger::apply_user_edit(int slot_index, const SlotInfo& 
             // copies them from its echo. Saved BEFORE the remap's early
             // return, or an edit that also moved a tool number would send
             // ASSIGN_TOOL and drop the metadata.
-            if (firmware_holds_identity) {
+            if (firmware_clear) {
+                persist_clear_beside_firmware_locked(slot_index, info,
+                                                     /*mark_unset=*/clear_gcode == nullptr);
+            } else if (firmware_holds_identity) {
                 persist_record_beside_firmware_locked(slot_index, info);
+                if (was_unset) {
+                    // The edit ends the lane's unset state: the head's statement
+                    // counts again, and echoes an edit choosing what it states.
+                    file_head_statement_locked(
+                        slot_index, static_cast<size_t>(slot_index) < head_filament_.size()
+                                        ? head_filament_[static_cast<size_t>(slot_index)]
+                                        : std::nullopt);
+                }
             } else {
                 persist_user_record_locked(slot_index, info);
             }
@@ -3477,6 +3557,18 @@ AmsError AmsBackendToolChanger::apply_user_edit(int slot_index, const SlotInfo& 
     // Emit OUTSIDE the lock to avoid deadlock with callbacks, and ahead of the
     // remap's return so an edit that also moves a tool number is announced too.
     emit_event(kEventSlotChanged, std::to_string(slot_index));
+
+    if (firmware_clear) {
+        // An earlier colour edit's echo is no longer awaited.
+        forget_edit_awaiting_echo(slot_index);
+        if (clear_gcode != nullptr) {
+            AmsError sent = execute_gcode(clear_gcode(slot_index));
+            if (!sent.success()) {
+                sent.partially_applied = true;
+                return sent;
+            }
+        }
+    }
 
     if (firmware_edit) {
         // The colour is snapped to the firmware's own palette; the type was
@@ -3498,14 +3590,6 @@ AmsError AmsBackendToolChanger::apply_user_edit(int slot_index, const SlotInfo& 
             if (remembered != remembered_spool_.end()) {
                 remembered->second = {firmware_type, rgb & 0xFFFFFFu};
             }
-            if (info.material.empty() && info.color_rgb == kAmsDefaultSlotColor) {
-                cleared_writes_[slot_index] = {firmware_type, rgb & 0xFFFFFFu, false};
-            }
-        }
-        if (info.material.empty() && info.color_rgb == kAmsDefaultSlotColor) {
-            // The head's old statement is gone with the Clear; the lane reads unset at once.
-            helix::ams::drop_lane_source(lane_id(slot_index),
-                                         helix::ams::ObservationSource::Firmware);
         }
         AmsError sent = execute_gcode(
             write_gcode(slot_index, IMoonrakerAPI::gcode_param_value(firmware_type), rgb));

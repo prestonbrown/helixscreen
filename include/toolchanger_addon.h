@@ -182,6 +182,11 @@ struct MaterialSource {
     /// and @p rgb one of its palette colours.
     std::string (*write_gcode)(int slot_index, const std::string& type,
                                std::uint32_t rgb) = nullptr;
+    /// Gcode that stores "nothing set" for @p slot_index, or nullptr when the
+    /// firmware keeps no such value (Z-Mod: every head is some type in some
+    /// colour). Without one, a Clear writes nothing to the firmware and the lane
+    /// record says the lane is unset over what the firmware states.
+    std::string (*clear_gcode)(int slot_index) = nullptr;
 };
 
 /// Filament feed through a changer's own shim, where the firmware offers one.

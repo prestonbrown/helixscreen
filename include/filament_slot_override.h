@@ -115,6 +115,19 @@ struct FilamentSlotOverride {
     // Whether a spool is in the lane, the record's `loaded` (Lane Status Surface §5).
     // Unset is unknown and writes null.
     std::optional<bool> loaded;
+    // The type and colour the firmware stated when the user cleared the lane, on
+    // firmware that keeps no "nothing" value (a Z-Mod head is always some type in
+    // some colour). The lane reads unset while the firmware states exactly this
+    // pair; any other statement, or a user edit, ends it. Persistence:
+    // `helix_cleared_over` {"filament_type", "color": "#RRGGBB"}, omitted when unset.
+    struct FirmwarePair {
+        std::string material;
+        uint32_t rgb = 0; ///< 24-bit
+        bool operator==(const FirmwarePair& other) const {
+            return material == other.material && (rgb & 0xFFFFFFu) == (other.rgb & 0xFFFFFFu);
+        }
+    };
+    std::optional<FirmwarePair> cleared_over;
 };
 
 // Effective (bed_temp, nozzle_temp) for an override. The struct stores
