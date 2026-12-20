@@ -473,19 +473,26 @@ Z-Mod, 800x480. Idle on Home, no print. For each row: stop the UI, drop the page
 | ad5m | 107 MB | 15 / 18 MB | 37 / 34 MB |
 
 The AD5M and CC1 are the boards under memory pressure. The
-Creator 5 ships in two sizes: of 158 Creator 5 installs in telemetry from 2026-10-01 to
-2026-12-11, 117 report about 472 MB and 41 report 209-223 MB. The fleet's Creator 5 Pro is a
-256 MB unit: its U-Boot picks the kernel's `mem=` from the DRAM it detects and boots it with
-`mem=236M@0x0` only, where a 512 MB board also gets `mem=256M@0x30000000`.
+Creator 5 ships with 512 MB or 256 MB. The fleet's Creator 5 Pro is a 256 MB unit: its U-Boot
+picks the kernel's `mem=` from the DRAM it detects and boots it with `mem=236M@0x0` only, where
+a 512 MB board also gets `mem=256M@0x30000000`.
 
-The same period on the Creator 5, snapshots past 10 minutes of uptime, split by who built the
-app. The `creator5` platform (0.99.115, 0.99.118) is the Klipper4FlashForge fork, not ours.
+**Device ids are not printers on the Creator 5.** An id lost on an update or reinstall is made
+again, and 96 app runs reported under two ids. From 2026-10-01 to 2026-12-11, 86 ids carry
+OpenCreator's `C5_*` macros. Shared runs link them into at most 28 printers; model, RAM,
+language and the near-absence of overlapping runs suggest two to four. Do not count the 256 MB
+share from ids, and leave out the fleet's own unit and mock runs (macros such as `LED_PARTY`).
 
-| Build | Devices | RSS, median device (range) | Peak RSS (`VmHWM`), median / worst device | Lowest available, median / worst device |
+Snapshots past 10 minutes of uptime in that period, releases of ours only, fleet unit left out:
+
+| Creator 5 firmware and RAM | Device ids | RSS, median / highest | Highest `VmHWM` | Lowest available |
 |---|---:|---:|---:|---:|
-| Ours, all | 23 | 34 (17-44) MB | 42 / 72 MB | 228 / 74 MB |
-| Ours, 256 MB units | 10 | 35 (17-42) MB | 43 / 48 MB | 106 / 74 MB |
-| Klipper4FlashForge fork | 34 | 41 (21-65) MB | 62 / 118 MB | 259 / 116 MB |
+| OpenCreator, 256 MB | 14 | 30 / 42 MB | 45 MB | 74 MB |
+| OpenCreator, 512 MB | 72 | 34 / 44 MB | 52 MB | 166 MB |
+| Z-Mod, 256 MB | 1 | 37 / 44 MB | 48 MB | 109 MB |
+
+The `creator5` platform (0.99.115, 0.99.118) is the Klipper4FlashForge fork, not ours: 34 ids,
+median-device RSS 41 MB, highest `VmHWM` 118 MB.
 
 ### What the AMS views keep after closing, 2026-11-22
 

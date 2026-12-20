@@ -38,7 +38,7 @@ wording, the bar stays silently suppressed until the parser learns it.
 |------|-------|
 | SoC | Ingenic X2600 (XBurst2, MIPS32r2, 2 cores), the AD5X's SoC: the device tree reports `ingenic,x2600` |
 | FPU / ABI | Hard float, 64-bit FPU (`-mfp64`), **NaN2008** (`/lib/ld-linux-mipsn8.so.1`) |
-| RAM | 512 MB or 256 MB, depending on the unit (MemTotal ~472 MB on 117 and 209-228 MB on 41 of 158 Creator 5 installs in telemetry). U-Boot sets `mem=` from the DRAM it detects (see `../PERFORMANCE.md`) |
+| RAM | 512 MB or 256 MB, depending on the unit (MemTotal ~472 MB or ~223-228 MB). U-Boot sets `mem=` from the DRAM it detects (see `../PERFORMANCE.md`) |
 | Display | 800x480 panel; the framebuffer (`jzfb`, mode `U:480x800p-60`, virtual 480x1600) is exposed **portrait (480x800)**, upright at `display.rotate = 90` (verified on the printer). The preset carries it for installer installs and the board-mount table (`kKnownPanels` in `src/application/display_metrics.cpp`) applies it on a first boot without one, such as a Z-Mod unzip; fbdev `/dev/fb0`, no X11/Wayland/DRM |
 | Touch | evdev, `/dev/input/event2` (auto-detected; override with `HELIX_TOUCH_DEVICE`) |
 | Stock UI | `firmwareExe` - LVGL 8 on fbdev. **Also** hosts the port-8898 REST API, the MQTT cloud link, and the tool-pickup orchestration for UI-started prints |
