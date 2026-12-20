@@ -480,6 +480,18 @@ void AmsEditOverlay::observe_lane() {
         this, [](AmsEditOverlay* self, int) { self->follow_lane(); }, ams.get_subjects_lifetime());
 }
 
+bool AmsEditOverlay::described_under_empty_page() const {
+    // A lane cleared while its sensor still reads filament sits on the empty page with
+    // the Edit screen's lane; material or a spool set from elsewhere is what ends that.
+    if (lv_subject_get_int(&page_subject_) != kPageEmpty || editing_lane()) {
+        return false;
+    }
+    const std::optional<SlotInfo> now = spool_change::read_place(slot_index_, target_.read);
+    return now && spool_assign::screen_for_lane(*now) == spool_assign::LaneScreen::Edit &&
+           spool_change::contents_differ(*now, lane_baseline_) &&
+           (has_tracked_spool(*now) || now->has_filament_info());
+}
+
 bool AmsEditOverlay::editing_lane() const {
     return save_running() || color_page_open_ || is_dirty();
 }
@@ -500,7 +512,7 @@ void AmsEditOverlay::follow_lane() {
     if (!now) {
         return;
     }
-    if (now == lane_screen_seen_) {
+    if (now == lane_screen_seen_ && !described_under_empty_page()) {
 #if HELIX_HAS_AMS_DEVICE_EXTRAS
         // Same spool in the lane: a scan can still land on it while it is open.
         update_measured_row(AmsState::instance().get_backend()->get_slot_info(slot_index_));
@@ -513,7 +525,9 @@ void AmsEditOverlay::follow_lane() {
                                            : page == kPageEmpty ? spool_assign::EditorPage::Empty
                                                                 : spool_assign::EditorPage::Other;
     const spool_assign::LaneFollow follow =
-        spool_assign::page_after_lane_change(shown, editing_lane(), *now);
+        now == lane_screen_seen_
+            ? spool_assign::LaneFollow::ToSummary
+            : spool_assign::page_after_lane_change(shown, editing_lane(), *now);
     if (follow == spool_assign::LaneFollow::Stay) {
         // Unseen still: the change applies once the user is back on the
         // summary or the empty page with nothing held.
@@ -1489,7 +1503,11 @@ void AmsEditOverlay::update_empty_page() {
         return;
     }
     const std::string lane = editor_lane_label(slot_index_);
-    const std::string title = fmt::format(fmt::runtime(lv_tr("{} is empty")), lane);
+    // The lane's own sensor decides: a lane that reads filament is not empty, it is undescribed.
+    const bool holds_filament = slot_status_reports_filament(original_info_.status).value_or(false);
+    const std::string title = fmt::format(
+        fmt::runtime(holds_filament ? lv_tr("{} has no filament type set") : lv_tr("{} is empty")),
+        lane);
     snprintf(empty_title_buf_, sizeof(empty_title_buf_), "%s", title.c_str());
     lv_subject_set_string(&empty_title_subject_, empty_title_buf_);
     // An empty lane still carries the filament it last held; a lane cleared
@@ -1560,6 +1578,24 @@ void AmsEditOverlay::handle_add_new_spool() {
     rebuild_option_lists();
     update_ui();
     set_page(kPageFilament);
+}
+
+void AmsEditOverlay::handle_edit_filament() {
+    if (!subjects_initialized_ || save_running()) {
+        return;
+    }
+    // The lane holds no tracked spool: the summary every untracked lane opens on, where its
+    // material and color are set and saved as they are confirmed.
+    working_info_ = original_info_;
+    rest_selection();
+    selection_moved_ = false;
+    reset_color_draft();
+    reseed_details_for_spool();
+    lv_subject_set_int(&adding_subject_, 0);
+    set_mode(kModeEdit);
+    rebuild_option_lists();
+    update_ui();
+    set_page(kPageSummary);
 }
 
 void AmsEditOverlay::handle_same_filament() {
@@ -3969,9 +4005,9 @@ void AmsEditOverlay::handle_back() {
         }
         break;
     case kPageSummary:
-        // A spool going into an empty lane, unsaved: back to the empty page.
-        if (lv_subject_get_int(&mode_subject_) == kModeAssign &&
-            spool_assign::screen_for_lane(original_info_) != spool_assign::LaneScreen::Edit) {
+        // A spool going into an empty lane, or an undescribed lane being described, unsaved:
+        // back to the empty page.
+        if (spool_assign::screen_for_lane(original_info_) != spool_assign::LaneScreen::Edit) {
             working_info_ = original_info_;
             rest_selection();
             selection_moved_ = false;
@@ -4594,12 +4630,9 @@ void AmsEditOverlay::register_callbacks() {
              lv_obj_t* target = lv_event_get_current_target_obj(e);
              lv_obj_t* use = lv_obj_find_by_name(target, "row_use");
              lv_obj_t* row = use ? target : lv_obj_get_parent(target);
-             if (!use) {
-                 use = target;
-             }
-             // The row follows Use: a disabled or absent Use (a pinned spool, the current one)
-             // leaves the row inert too.
-             if (lv_obj_has_state(use, LV_STATE_DISABLED) || lv_obj_is_hidden(use)) {
+             // A tap on the row follows its Use: disabled (a pinned spool) or absent (the
+             // lane's own) leaves the row inert.
+             if (use && (lv_obj_has_state(use, LV_STATE_DISABLED) || lv_obj_is_hidden(use))) {
                  return;
              }
              const auto index =
@@ -4660,6 +4693,8 @@ void AmsEditOverlay::register_callbacks() {
         {"ams_edit_add_spool_cb", [](lv_event_t*) { get_ams_edit_overlay().handle_save(); }},
         {"ams_edit_add_new_spool_cb",
          [](lv_event_t*) { get_ams_edit_overlay().handle_add_new_spool(); }},
+        {"ams_edit_edit_filament_cb",
+         [](lv_event_t*) { get_ams_edit_overlay().handle_edit_filament(); }},
         {"ams_edit_same_filament_cb",
          [](lv_event_t*) { get_ams_edit_overlay().handle_same_filament(); }},
         {"ams_edit_open_filament_cb",

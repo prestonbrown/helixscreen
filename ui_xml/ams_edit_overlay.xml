@@ -5,7 +5,7 @@
      ams_edit_page int subject (AmsEditOverlay::kPage*):
        0 = the lane summary (the lane strip, the filament, color and remaining fields,
            Slot Settings, Clear and My Spools),
-       1 = the empty lane (what it last held, Same Filament, Choose),
+       1 = the empty lane (what it last held, Same Filament, Edit Filament, Choose),
        2 = the New Spool list (the user's spools, Use, Add New),
        3 = the Filament screen (material, brand, product, color),
        4 = the Lane Settings screen (tool, runout backup),
@@ -516,6 +516,10 @@
           <bind_flag_if_eq subject="ams_edit_has_last" flag="hidden" ref_value="0"/>
           <bind_state_if cond="ams_edit_save_state eq 1 or ams_lane_records_ready eq 0" state="disabled"/>
           <event_cb trigger="clicked" callback="ams_edit_same_filament_cb"/>
+        </ui_button>
+        <ui_button name="btn_edit_filament" width="100%" height="#button_height" text="Edit Filament" variant="outline">
+          <bind_state_if cond="ams_edit_save_state eq 1" state="disabled"/>
+          <event_cb trigger="clicked" callback="ams_edit_edit_filament_cb"/>
         </ui_button>
         <ui_button name="btn_choose_spool"
                    width="100%" height="#button_height" text="Choose a Different Spool" variant="outline">
