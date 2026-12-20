@@ -137,7 +137,7 @@ static constexpr settings::PersistedSetting SETTINGS[] = {
     {"end_of_print_unload_tools", "ams/end_of_print_unload_tools", Scope::PerPrinter, false, 0, 0,
      255, "end_of_print_unload_tools"},
     // 0 = not chosen, 1 = off, 2 = on (SettingsManager::kTimelapse*)
-    {"timelapse_choice", "timelapse/choice", Scope::PerPrinter, false, 0, 0, 2, nullptr},
+    {"timelapse_choice", "timelapse/choice", Scope::PerPrinter, false, 0, 0, 2, "timelapse_choice"},
     // Bit N = extruder N has a High Flow nozzle (Klipper keeps no such setting).
     {"nozzle_high_flow_heads", "nozzle/high_flow_heads", Scope::PerPrinter, false, 0, 0, 255,
      "nozzle_high_flow_heads"},
