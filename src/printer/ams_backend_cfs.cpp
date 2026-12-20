@@ -4007,8 +4007,15 @@ void AmsBackendCfs::apply_box_operation(const nlohmann::json& operation) {
                 box_operation_borrowed_action_ = direction;
             }
         }
+    } else if (phase_tracker_.active) {
+        // With a print open the module only warns when the app's own command stops,
+        // so its script still succeeds; finish_action() settles the action.
+        if (parsed) {
+            system_info_.operation_stopped = true;
+        }
+        box_operation_borrowed_action_.reset();
     } else if (box_operation_borrowed_action_) {
-        if (system_info_.action == *box_operation_borrowed_action_ && !phase_tracker_.active) {
+        if (system_info_.action == *box_operation_borrowed_action_) {
             system_info_.action = AmsAction::IDLE;
             // A command that stopped on the user or failed ends without finishing:
             // its IDLE is not a success to report.

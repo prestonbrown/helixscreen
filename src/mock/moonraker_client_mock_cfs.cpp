@@ -30,13 +30,6 @@ bool MoonrakerClientMock::Impl::is_mock_cfs() const {
 
 namespace {
 
-// The community box.py's flat `box` frame (HELIX_MOCK_CFS_FORK=1): API revision 4
-// with BOX_PRINT_MAP, one slots[] entry per bay of each listed box, and the
-// external spool holder the firmware numbers past the last bay. Box 1 is always
-// on the bus: "none" in HELIX_MOCK_CFS_BOXES is the stock frame's alone.
-// load_path.clog_detection for HELIX_MOCK_CFS_CLOG: "off" is the idle frame a
-// K2 Plus published (enabled, not counting), "counting" has the extruder 20 mm
-// into its 80 mm threshold, "tripped" past it. Unset or any other value: none.
 // printer.box.operation for HELIX_MOCK_CFS_OPERATION: a swap's plan (heat, cut,
 // unload, load, heat, purge) with the first step of that name running and the
 // earlier ones done. Unset or an unknown name: null, the module between commands.
@@ -67,6 +60,9 @@ nlohmann::json cfs_fork_operation_json(const char* active) {
             {"elapsed", 0},     {"message", nullptr}, {"steps", steps}};
 }
 
+// load_path.clog_detection for HELIX_MOCK_CFS_CLOG: "off" is the idle frame a
+// K2 Plus published (enabled, not counting), "counting" has the extruder 20 mm
+// into its 80 mm threshold, "tripped" past it. Unset or any other value: none.
 std::optional<nlohmann::json> cfs_fork_clog_detection_json(const char* mode) {
     if (mode == nullptr) {
         return std::nullopt;
@@ -101,6 +97,10 @@ constexpr CfsMockLane kCfsK2PlusLanes[] = {{"#F2F2F2", "PLA", "Elegoo", "Rapid P
                                            {"#1A1A1A", "ASA", "Polymaker", "PolyLite ASA"},
                                            {"#1A1A1A", "ASA", "Elegoo", "ASA"}};
 
+// The community box.py's flat `box` frame (HELIX_MOCK_CFS_FORK=1): API revision 4
+// with BOX_PRINT_MAP, one slots[] entry per bay of each listed box, and the
+// external spool holder the firmware numbers past the last bay. Box 1 is always
+// on the bus: "none" in HELIX_MOCK_CFS_BOXES is the stock frame's alone.
 nlohmann::json cfs_fork_box_status_json(const char* boxes, bool k2plus) {
     static constexpr const char* kColors[] = {"#0E8E4F", "#F2F2F2", "#C12E1F", "#0A2989"};
     static constexpr const char* kMaterials[] = {"PLA", "PLA", "PETG", "ABS"};

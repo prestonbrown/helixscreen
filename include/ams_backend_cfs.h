@@ -1583,10 +1583,10 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// Forgets the module's operation, as when the box speaks the stock schema.
     /// Caller holds mutex_.
     void drop_box_operation_locked();
-    /// The module is running a command whose steps drive the action. Caller holds mutex_.
     /// A frame that reports no loaded slot leaves the current slot alone.
     /// Caller holds mutex_.
     [[nodiscard]] bool keeps_optimistic_slot_locked() const;
+    /// The module is running a command whose steps drive the action. Caller holds mutex_.
     [[nodiscard]] bool box_operation_running_locked() const {
         return box_operation_ && box_operation_->running;
     }

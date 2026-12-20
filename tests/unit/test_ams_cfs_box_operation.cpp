@@ -661,11 +661,21 @@ TEST_CASE_METHOD(OperationFixture, "A command that stopped or failed is not a su
     CHECK_FALSE(backend().get_system_info().operation_stopped);
 }
 
-TEST_CASE_METHOD(OperationFixture, "A stopped command the app dispatched is left to its script",
+TEST_CASE_METHOD(OperationFixture, "A stopped command the app dispatched ends with its script",
                  "[ams][cfs][operation]") {
     report_loaded(0);
     REQUIRE(backend().unload_filament(0).success());
+    feed_operation(operation("unload", "running", {{"heat", "done"}, {"cut", "active"}}));
+    CHECK_FALSE(backend().get_system_info().operation_stopped);
+
+    // The script is still running: the action is its own to settle.
     feed_operation(operation("unload", "failed", {{"heat", "done"}, {"cut", "active"}}));
+    CHECK(backend().get_system_info().operation_stopped);
+    CHECK(published_action() != AmsAction::IDLE);
+
+    // A retry starts clean.
+    CfsTestAccess::complete_action(backend());
+    feed_operation(operation("unload", "running", {{"heat", "active"}, {"cut", "pending"}}));
     CHECK_FALSE(backend().get_system_info().operation_stopped);
 }
 

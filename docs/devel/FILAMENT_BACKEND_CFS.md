@@ -244,8 +244,9 @@ whole, `null` between commands, and a frame without the key leaves it as it was
   `finish_action` verification reads the intent latched at dispatch instead. The phase synth does
   not write. A command the app did not dispatch (a print's tool change, a macro, the box's
   screen) borrows that direction for as long as it runs, so the bar and the busy state show, and
-  hands IDLE back at its end; one that stopped or failed also sets
-  `AmsSystemInfo::operation_stopped`, so telemetry records no outcome for it. A stopped command
+  hands IDLE back at its end. Any command that stopped or failed, the app's own included, sets
+  `AmsSystemInfo::operation_stopped`, so telemetry does not record its idle as a success: with a
+  print open the module only warns, and the app's script still succeeds. A stopped command
   (`state` not `running`) names no step and offers no step list.
 - **Current slot:** a frame that reports no loaded bay clears the current slot while the module
   runs a command, except for a fresh load or resume the app dispatched, whose target slot is the
