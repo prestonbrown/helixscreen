@@ -6770,6 +6770,23 @@ json make_flat_fork_box() {
 
 } // namespace
 
+TEST_CASE("CFS flat: a loaded bay's path stops short of the nozzle once the switch reads empty",
+          "[ams][cfs][flat][path]") {
+    CfsRemapHelper backend;
+    CfsTestAccess::handle_status(backend, make_cfs_notification(make_flat_fork_box()));
+    REQUIRE(backend.get_slot_info(0).status == SlotStatus::LOADED);
+    CfsTestAccess::set_filament_sensor(backend, /*seen=*/true, /*detected=*/true);
+    CHECK(backend.get_slot_filament_segment(0) == PathSegment::NOZZLE);
+
+    // A switch that has not reported leaves the box's word.
+    CfsTestAccess::set_filament_sensor(backend, /*seen=*/false, /*detected=*/false);
+    CHECK(backend.get_slot_filament_segment(0) == PathSegment::NOZZLE);
+
+    // Explicitly empty while the box still names the bay.
+    CfsTestAccess::set_filament_sensor(backend, /*seen=*/true, /*detected=*/false);
+    CHECK(backend.get_slot_filament_segment(0) == PathSegment::OUTPUT);
+}
+
 TEST_CASE("CFS flat: the runout-swap plan is not a runout event", "[ams][cfs][flat][1390]") {
     // The plan rides every frame once a lane is loaded and swapping is on, so
     // treating it as an event arms an episode against the lane that just
