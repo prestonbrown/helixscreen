@@ -631,11 +631,7 @@ int Application::run(int argc, char** argv) {
     }
     // Every preview copy is stale before the first view opens one. Set them
     // aside now, before any preview can, and delete them in the background.
-    {
-        const std::string gcode_temp = get_helix_cache_dir("gcode_temp");
-        helix::gcode::set_aside_stale_previews(gcode_temp);
-        m_preview_sweeper.start(gcode_temp);
-    }
+    m_preview_sweeper.start(get_helix_cache_dir("gcode_temp"));
 
     // Reclaim cache directories an older layout left on the wrong filesystem.
     //

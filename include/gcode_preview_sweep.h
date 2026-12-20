@@ -32,7 +32,8 @@ namespace helix::gcode {
 
 /// Renames @p cache_dir to a sibling "<cache_dir>.stale-<n>" when it holds any
 /// entry, so a fresh gcode_temp is created on next use. Returns the new path,
-/// or "" when there was nothing to set aside or the rename failed.
+/// or "" when there was nothing to set aside or the rename failed; a failed
+/// rename still removes the partial downloads in place.
 std::string set_aside_stale_previews(const std::string& cache_dir);
 
 /// Every set-aside directory beside @p cache_dir: this run's, and any an earlier
@@ -53,9 +54,11 @@ struct SweepPace {
 std::uint64_t delete_paced(const std::vector<std::string>& dirs, const SweepPace& pace,
                            const std::function<bool(std::chrono::milliseconds)>& wait);
 
-/// Runs delete_paced() over stale_preview_dirs() on a background thread at
-/// background CPU and idle disk priority. stop() (and the destructor) ends the
-/// sweep at its next pause and joins the thread.
+/// Owns the startup sweep: holds an exclusive lock beside the cache for its
+/// lifetime, sets the stale copies aside, and runs delete_paced() over
+/// stale_preview_dirs() on a background thread at background CPU and idle disk
+/// priority. stop() (and the destructor) ends the sweep at its next pause and
+/// joins the thread.
 class StalePreviewSweeper {
   public:
     StalePreviewSweeper() = default;
@@ -63,9 +66,10 @@ class StalePreviewSweeper {
     StalePreviewSweeper(const StalePreviewSweeper&) = delete;
     StalePreviewSweeper& operator=(const StalePreviewSweeper&) = delete;
 
-    /// Starts sweeping the set-aside directories beside @p cache_dir, when there
-    /// are any. A second call while a sweep runs does nothing.
-    void start(const std::string& cache_dir, SweepPace pace = {});
+    /// Takes the lock "<cache_dir>.lock", sets the cache aside and starts the
+    /// deletion. Returns false, touching nothing, when another instance holds
+    /// the lock (its copies are live) or this sweeper already started.
+    bool start(const std::string& cache_dir, SweepPace pace = {});
     void stop();
 
   private:
@@ -73,6 +77,7 @@ class StalePreviewSweeper {
     std::condition_variable wake_;
     bool stopping_ = false;
     std::thread thread_;
+    int lock_fd_ = -1;
 };
 
 } // namespace helix::gcode

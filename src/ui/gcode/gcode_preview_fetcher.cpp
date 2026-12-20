@@ -304,9 +304,9 @@ void GcodePreviewFetcher::ensure_local(const RequestPtr& req, const std::string&
 
     const auto free_bytes =
         helix::fs::space_available(std::string(helix::fs::parent_path(req->temp_path)));
-    if (!helix::gcode::preview_fits_disk(expected_bytes, free_bytes)) {
-        spdlog::warn("[{}] Not copying '{}' ({} bytes) for a preview: {} bytes free on the "
-                     "cache disk",
+    if (!helix::fs::download_fits(expected_bytes, free_bytes)) {
+        spdlog::warn("[{}] NoSpace: not copying '{}' ({} bytes) for a preview, {} bytes free on "
+                     "the cache disk",
                      log_tag_, req->filename, expected_bytes, free_bytes.value_or(0));
         give_up(req, Unavailable::NoSpace);
         return;

@@ -3,8 +3,6 @@
 
 #pragma once
 
-#include <cstdint>
-#include <optional>
 #include <string>
 
 namespace helix::gcode {
@@ -29,16 +27,9 @@ void preview_cache_release(const std::string& path);
 /// Returns true if std::remove() succeeded.
 bool preview_cache_try_remove(const std::string& path);
 
-/// A download must leave at least this much of the disk free: a card filled by
-/// a preview copy stops Klipper and Moonraker writing their own files.
-inline constexpr std::uint64_t kPreviewFreeReserveBytes = 256ull * 1024 * 1024;
-
-/// Whether a copy of @p file_bytes fits beside the reserve, with
-/// @p available_bytes free on the cache disk (nullopt: unknown, allowed).
-[[nodiscard]] constexpr bool preview_fits_disk(std::uint64_t file_bytes,
-                                               std::optional<std::uint64_t> available_bytes) {
-    return !available_bytes || *available_bytes >= file_bytes + kPreviewFreeReserveBytes;
-}
+/// Remove stale partial download files (*".part") left in @p cache_dir by an
+/// interrupted run. Complete cached files are untouched.
+size_t preview_cache_sweep_partials(const std::string& cache_dir);
 
 /// Move-only RAII lease on a cached preview file path.
 /// Releases its refcount on reset/destruction without unlinking; call

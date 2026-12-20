@@ -22,10 +22,6 @@ namespace helix::timelapse {
 /// Copies kept in the download directory; older ones are deleted.
 inline constexpr size_t kKeptDownloads = 3;
 
-/// Space left free beside a download, so a copy never fills the disk to the
-/// last byte.
-inline constexpr uint64_t kDownloadHeadroomBytes = 16ULL * 1024 * 1024;
-
 /// The local file name for @p server_name, a video on the printer @p printer
 /// ("host:port"). A single path element, never "." or "..", with no separator,
 /// control byte or leading dot: a hash of printer and name, then the name's
