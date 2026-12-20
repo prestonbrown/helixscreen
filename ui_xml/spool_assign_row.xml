@@ -4,7 +4,7 @@
 <!-- One of the user's spools in Assign Spool's list: the spool drawing (its
      filament ring shows what is left), the name, "#12 · 800 g left · 2 days
      ago", an optional "close: PLA+" tag, and Use. The row carries the spool's
-     index on its user_data. C++ sets the texts, which are user data and can
+     index on its user_data. The whole row picks the spool, as Use does. C++ sets the texts, which are user data and can
      start with '#', and paints the spool. -->
 <component>
   <api>
@@ -26,8 +26,10 @@
   <view extends="lv_obj"
         width="100%" height="content" style_pad_hor="#space_xs" style_pad_ver="#space_xxs" style_pad_gap="#space_sm"
         style_radius="#border_radius" style_bg_opa="0" style_border_width="0" flex_flow="row"
-        style_flex_cross_place="center" scrollable="false" clickable="false">
-    <spool_canvas name="row_spool" size="#spool_assign_row_spool" color="#text_muted" fill_level="1.0"/>
+        style_flex_cross_place="center" scrollable="false" clickable="true">
+    <style name="styles.press_wash" selector="pressed"/>
+    <event_cb trigger="clicked" callback="ams_edit_row_use_cb"/>
+    <spool_canvas name="row_spool" size="#spool_assign_row_spool" color="#text_muted" fill_level="1.0" clickable="false"/>
     <lv_obj height="content"
             flex_grow="1" style_pad_all="0" style_pad_gap="0" flex_flow="column" style_bg_opa="0" style_border_width="0"
             scrollable="false" clickable="false">
