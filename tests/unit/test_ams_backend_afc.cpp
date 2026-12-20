@@ -4945,6 +4945,78 @@ TEST_CASE("AFC system topology is MIXED when its units disagree", "[ams][afc][to
     REQUIRE(helper.get_topology() == PathTopology::MIXED);
 }
 
+namespace {
+
+/// A Box Turtle (lane0, lane1) beside an OpenAMS (lane2, lane3), whose lanes have no prep
+/// switch (AFC_lane.py's ONLY_LOAD_TYPES).
+void feed_turtle_beside_openams(AmsBackendAfcTestHelper& helper) {
+    helper.initialize_test_lanes_zero_based(4);
+    helper.initialize_slots_from_discovery();
+    nlohmann::json afc_state;
+    afc_state["units"] = nlohmann::json::array({"Box_Turtle Turtle_1", "OpenAMS AMS_1"});
+    afc_state["lanes"] = nlohmann::json::array({"lane0", "lane1", "lane2", "lane3"});
+    afc_state["extruders"] = nlohmann::json::array({"extruder"});
+    helper.feed_afc_state(afc_state);
+    nlohmann::json params;
+    params["AFC_BoxTurtle Turtle_1"] = {{"lanes", {"lane0", "lane1"}},
+                                        {"extruders", {"extruder"}},
+                                        {"hubs", {"Turtle_1"}},
+                                        {"buffers", nlohmann::json::array()}};
+    params["AFC_OpenAMS AMS_1"] = {{"lanes", {"lane2", "lane3"}},
+                                   {"extruders", {"extruder"}},
+                                   {"hubs", {"Hub_1"}},
+                                   {"buffers", nlohmann::json::array()}};
+    helper.feed_status_update(params);
+    REQUIRE(helper.get_unit_infos().size() == 2);
+}
+
+} // namespace
+
+TEST_CASE("AFC draws a prep sensor only on lanes of a unit with prep switches",
+          "[ams][afc][sensor][prep]") {
+    AmsBackendAfcTestHelper helper;
+    feed_turtle_beside_openams(helper);
+    CHECK(helper.slot_has_prep_sensor(0));
+    CHECK(helper.slot_has_prep_sensor(1));
+    CHECK_FALSE(helper.slot_has_prep_sensor(2));
+    CHECK_FALSE(helper.slot_has_prep_sensor(3));
+    CHECK_FALSE(helper.slot_has_prep_sensor(4));
+}
+
+TEST_CASE("AFC counts lanes from 1 only when every unit is a CANVAS", "[ams][afc][numbering]") {
+    const auto feed = [](AmsBackendAfcTestHelper& helper, const nlohmann::json& units,
+                         const nlohmann::json& unit_objects) {
+        helper.initialize_test_lanes_zero_based(2);
+        helper.initialize_slots_from_discovery();
+        nlohmann::json afc_state;
+        afc_state["units"] = units;
+        afc_state["lanes"] = nlohmann::json::array({"lane0", "lane1"});
+        helper.feed_afc_state(afc_state);
+        helper.feed_status_update(unit_objects);
+    };
+    const auto unit_data = [](const char* lane) {
+        return nlohmann::json{{"lanes", {lane}},
+                              {"extruders", {"extruder"}},
+                              {"hubs", {"Hub_1"}},
+                              {"buffers", nlohmann::json::array()}};
+    };
+
+    SECTION("a CANVAS alone") {
+        AmsBackendAfcTestHelper helper;
+        feed(helper, nlohmann::json::array({"canvas CANVAS_1"}),
+             {{"AFC_canvas CANVAS_1", unit_data("lane0")}});
+        REQUIRE(helper.get_system_info().lanes_count_from_zero.has_value());
+        CHECK_FALSE(*helper.get_system_info().lanes_count_from_zero);
+    }
+    SECTION("a CANVAS beside a Box Turtle follows the system") {
+        AmsBackendAfcTestHelper helper;
+        feed(helper, nlohmann::json::array({"canvas CANVAS_1", "Box_Turtle Turtle_1"}),
+             {{"AFC_canvas CANVAS_1", unit_data("lane0")},
+              {"AFC_BoxTurtle Turtle_1", unit_data("lane1")}});
+        CHECK_FALSE(helper.get_system_info().lanes_count_from_zero.has_value());
+    }
+}
+
 TEST_CASE("AFC direct_load hub field classified as direct (not hub-routed)",
           "[ams][afc][topology]") {
     // Box Turtle lanes may report hub:"direct_load" instead of hub:"direct".
