@@ -2813,6 +2813,7 @@
   <translation tag="Power Devices" en="Power Devices"/>
   <translation tag="Power devices Moonraker can switch. Turn them on and off on the Power screen." en="Power devices Moonraker can switch. Turn them on and off on the Power screen."/>
   <translation tag="Power off the printer or screen" en="Power off the printer or screen"/>
+  <translation tag="Power supply too weak for full brightness" en="Power supply too weak for full brightness"/>
   <translation tag="Power was lost about {} hours ago." en="Power was lost about {} hours ago."/>
   <translation tag="Power was lost about {} minutes ago." en="Power was lost about {} minutes ago."/>
   <translation tag="Power was lost during the print; the printer stopped and saved its progress" en="Power was lost during the print; the printer stopped and saved its progress"/>

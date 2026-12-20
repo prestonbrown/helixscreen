@@ -6,6 +6,8 @@
 
 #pragma once
 
+#include <string>
+
 namespace helix {
 
 // Gate flag for the esp_wifi hardware bring-up (esp_wifi_init/esp_wifi_start
@@ -36,5 +38,23 @@ void wifi_backend_esp_allow_hardware_bringup();
 // the existing on-glass retry behavior; only provisioning's own out-of-box
 // flow rolls back.
 void wifi_backend_esp_clear_stored_credentials();
+
+// A portal join that failed: erases the stored credentials (the portal only opens with none
+// saved) and makes the live station stop retrying the network, so the SoftAP stays on one
+// channel while the user tries again.
+void wifi_backend_esp_abandon_join();
+
+// The portal's join window. begin() arms it with the credentials the page just sent: until
+// end(), connect_network() takes only that pair, and abandon_join() disarms the pair, so a
+// connect request queued behind a rolled-back attempt cannot rewrite the erased credentials.
+void wifi_backend_esp_portal_join_begin(const std::string& ssid, const std::string& psk);
+// With @p join_pending the portal is closing under a join that has not resolved: the stored
+// credentials are erased before the window closes, since the portal opened over none.
+// Call from a non-LVGL thread.
+void wifi_backend_esp_portal_join_end(bool join_pending = false);
+
+// Stops the station retrying the portal's attempt. LVGL thread only, after the manager's pending
+// connect is dropped.
+void wifi_backend_esp_stop_join_retries();
 
 } // namespace helix

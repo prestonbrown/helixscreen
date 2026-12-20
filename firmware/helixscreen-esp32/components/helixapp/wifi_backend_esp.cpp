@@ -46,6 +46,7 @@
 #include "log_redact.h"
 #include "nvs.h"
 #include "nvs_flash.h"
+#include "portal_page.h"
 #include "sdkconfig.h"
 #include "wall_clock_esp.h"
 #include "wifi_ap_steering.h"
@@ -69,6 +70,13 @@ namespace {
 constexpr char kNvsNamespace[] = "wifi";
 constexpr char kNvsKeySsid[] = "ssid";
 constexpr char kNvsKeyPsk[] = "psk";
+
+// The portal's join window (wifi_backend_esp.h). Guarded by s_portal_join_mutex.
+std::mutex s_portal_join_mutex;
+bool s_portal_join_armed = false;
+bool s_portal_join_has_credentials = false;
+std::string s_portal_join_ssid;
+std::string s_portal_join_psk;
 
 // R4: assoc-timeout — historical flake stalled association ~75s on some
 // boots. 15s comfortably bounds a stalled attempt (successful assoc is
@@ -422,6 +430,18 @@ class WifiBackendEsp : public WifiBackend {
                              "Invalid network name or password");
         }
 
+        {
+            std::lock_guard<std::mutex> lock(s_portal_join_mutex);
+            if (!helix::esp::portal_page::join_request_allowed(
+                    s_portal_join_armed, s_portal_join_has_credentials, s_portal_join_ssid,
+                    s_portal_join_psk, ssid, password)) {
+                spdlog::info(
+                    "[WifiBackend] esp32: connect to '{}' refused: the portal abandoned it",
+                    helix::redact::ssid(ssid));
+                return WiFiError(WiFiResult::BACKEND_ERROR, "join abandoned", "Join abandoned");
+            }
+        }
+
         spdlog::info("[WifiBackend] esp32: connecting to '{}'", helix::redact::ssid(ssid));
 
         {
@@ -482,6 +502,24 @@ class WifiBackendEsp : public WifiBackend {
 
     bool supports_5ghz() const override {
         return false; // S3 radio is 2.4GHz-only
+    }
+
+    // Forgets the network the station is trying: the in-memory config, the retry timer and
+    // the association itself, so nothing keeps retrying it behind a portal that is still up.
+    void abandon_join() {
+        {
+            std::lock_guard<std::mutex> lock(cfg_mutex_);
+            current_ssid_.clear();
+            current_psk_.clear();
+            pinned_bssid_.reset();
+        }
+        explicit_connect_pending_.store(false);
+        cancel_assoc_timeout();
+        if (retry_timer_) {
+            esp_timer_stop(retry_timer_);
+        }
+        apply_wifi_config_locked(); // the driver's copy of the network goes too
+        esp_wifi_disconnect();
     }
 
   private:
@@ -1023,6 +1061,42 @@ class WifiBackendEsp : public WifiBackend {
 } // namespace
 
 namespace helix {
+
+void wifi_backend_esp_portal_join_begin(const std::string& ssid, const std::string& psk) {
+    std::lock_guard<std::mutex> lock(s_portal_join_mutex);
+    s_portal_join_armed = true;
+    s_portal_join_has_credentials = true;
+    s_portal_join_ssid = ssid;
+    s_portal_join_psk = psk;
+}
+
+void wifi_backend_esp_portal_join_end(bool join_pending) {
+    {
+        std::lock_guard<std::mutex> lock(s_portal_join_mutex);
+        s_portal_join_armed = false;
+        s_portal_join_has_credentials = false;
+        s_portal_join_ssid.clear();
+        s_portal_join_psk.clear();
+    }
+    if (join_pending) {
+        wifi_backend_esp_clear_stored_credentials();
+    }
+}
+
+void wifi_backend_esp_stop_join_retries() {
+    if (WifiBackendEsp* backend = s_steering_backend.load()) {
+        backend->abandon_join();
+    }
+}
+
+void wifi_backend_esp_abandon_join() {
+    {
+        std::lock_guard<std::mutex> lock(s_portal_join_mutex);
+        s_portal_join_has_credentials = false;
+    }
+    wifi_backend_esp_stop_join_retries();
+    wifi_backend_esp_clear_stored_credentials();
+}
 
 std::unique_ptr<WifiBackend> create_platform_wifi_backend(bool silent) {
     auto backend = std::make_unique<WifiBackendEsp>();

@@ -2813,6 +2813,7 @@
   <translation tag="Power Devices" pt="Dispositivos de energia"/>
   <translation tag="Power devices Moonraker can switch. Turn them on and off on the Power screen." pt="Dispositivos de energia que o Moonraker pode comutar. Ligue e desligue na tela Energia."/>
   <translation tag="Power off the printer or screen" pt="Desligar a impressora ou a tela"/>
+  <translation tag="Power supply too weak for full brightness" pt="Fonte de alimentação fraca demais para o brilho máximo"/>
   <translation tag="Power was lost about {} hours ago." pt="A energia caiu há cerca de {} horas."/>
   <translation tag="Power was lost about {} minutes ago." pt="A energia caiu há cerca de {} minutos."/>
   <translation tag="Power was lost during the print; the printer stopped and saved its progress" pt="A energia caiu durante a impressão; a impressora parou e salvou o progresso"/>

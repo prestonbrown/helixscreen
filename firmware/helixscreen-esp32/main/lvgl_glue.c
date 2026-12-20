@@ -106,6 +106,8 @@ static volatile uint32_t s_writer_waits;
 static volatile uint32_t s_writer_wait_ms;
 static volatile uint32_t s_tears;
 static volatile uint32_t s_presents;
+// The presenter has lit the backlight (board_display_reveal). Presenter task only.
+static bool s_lit;
 
 // vsync semaphore: given by the on_vsync ISR every frame, taken by the presenter
 // to align each blit to a fresh frame top.
@@ -463,6 +465,11 @@ static void present_task(void* arg) {
         if (y2 >= y1) {
             present_blit(y1, y2);
             s_presents++;
+            // The first frame is on the panel: light it. Once only; it ramps.
+            if (!s_lit) {
+                s_lit = true;
+                board_display_reveal();
+            }
         }
         if (locked)
             xSemaphoreGive(s_shadow_lock);
@@ -580,6 +587,7 @@ static void* ui_thread_main(void* arg) {
     // copy runs row to row: the band is the presenter's, whose fallback copy
     // can run while a timed-out writer still holds rows.
     app_boot_set_retained_frame(s_shadow, FB_STRIDE, NULL, 0, scroll_claim_rows);
+    app_boot_set_backlight_ceiling_setter(board_display_set_ceiling);
 
     // Presenter task — the only writer of the panel FB.
     s_present_parked = xSemaphoreCreateBinary();

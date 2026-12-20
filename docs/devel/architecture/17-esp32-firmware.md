@@ -255,6 +255,14 @@ before the first lifts is queued as a release and a press. A failed probe leaves
 startup toast instead of aborting. The render loop sleeps 5-50ms between `lv_timer_handler()` calls and logs
 `slow ui cycle` and `slow refresh cycle` above 100ms, because taps wait out a long cycle.
 
+At boot the backlight stays dark until the presenter puts the first frame on the panel
+(`firmware/helixscreen-esp32/main/board_display.c#board_display_reveal`). On a supply too weak for the backlight at
+full, the board resets each time it gets there. Two brownout or RTC-watchdog resets in a row cap the backlight at
+40% for the session and raise a "Power supply too weak for full brightness" notice. A minute up uncapped clears
+the count; a capped board stays capped until a power-on
+(`firmware/helixscreen-esp32/components/helixapp/supply_reset_guard.h`, applied through
+`board_display_set_ceiling`).
+
 The sdkconfig choices that keep rendering alive are measured and commented in place: 80MHz octal PSRAM (at 40MHz
 the bounce refill misses continuously), 64-byte data cache lines, a 32KB instruction cache, QIO flash, and
 `CONFIG_LCD_RGB_RESTART_IN_VSYNC` left off.

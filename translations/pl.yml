@@ -3008,6 +3008,7 @@ translations:
   Power Devices: Urządzenia zasilania
   Power devices Moonraker can switch. Turn them on and off on the Power screen.: Urządzenia zasilania, które Moonraker może przełączać. Włączasz je i wyłączasz na ekranie Zasilanie.
   Power off the printer or screen: Wyłącz drukarkę lub ekran
+  Power supply too weak for full brightness: Zasilacz zbyt słaby na pełną jasność
   Power was lost about {} hours ago.: Zasilanie zanikło ok. {} godz. temu.
   Power was lost about {} minutes ago.: Zasilanie zanikło ok. {} min temu.
   Power was lost during the print; the printer stopped and saved its progress: Zasilanie zanikło podczas druku; drukarka zatrzymała się i zapisała postęp

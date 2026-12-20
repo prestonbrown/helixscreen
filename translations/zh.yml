@@ -2919,6 +2919,7 @@ translations:
   Power Devices: 电源设备
   Power devices Moonraker can switch. Turn them on and off on the Power screen.: 'Moonraker 可开关的电源设备。在电源界面开关。'
   Power off the printer or screen: 关闭打印机或屏幕电源
+  Power supply too weak for full brightness: 电源太弱，无法使用最高亮度
   Power was lost about {} hours ago.: 大约 {} 小时前断电。
   Power was lost about {} minutes ago.: 大约 {} 分钟前断电。
   'Power was lost during the print; the printer stopped and saved its progress': '打印过程中断电，打印机已停止并保存了进度'
