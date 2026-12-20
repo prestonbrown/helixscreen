@@ -1291,12 +1291,9 @@ class HelixAnalysis(file_queue.FileTracker):
         apis = getattr(self.helix, "klippy_apis", None)
         if apis is None:
             return
-        try:
-            status = await apis.query_objects({"print_stats": None})
-        except Exception:
-            return
-        state = ((status or {}).get("print_stats") or {}).get("state")
-        self._set_printing(state in ("printing", "paused"))
+        running = await file_queue.print_running(apis)
+        if running is not None:
+            self._set_printing(running)
 
     def _set_printing(self, printing: bool) -> None:
         self.printing = printing
@@ -1313,7 +1310,7 @@ class HelixAnalysis(file_queue.FileTracker):
     async def on_job_state_changed(self, job_event: Any, prev_stats: Dict[str, Any],
                                    new_stats: Dict[str, Any]) -> None:
         state = new_stats.get("state", "")
-        if state in ("printing", "paused"):
+        if state in file_queue.ACTIVE_JOB_STATES:
             self._set_printing(True)
         elif state in file_queue.IDLE_JOB_STATES:
             self._set_printing(False)
