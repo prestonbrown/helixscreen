@@ -756,3 +756,20 @@ TEST_CASE_METHOD(OperationFixture, "A command that stops leaves the step bar as 
     CHECK(bar() == shown);
     CHECK(bar_labels().size() == 6);
 }
+
+TEST_CASE_METHOD(OperationFixture,
+                 "A loaded bay's path stops short of the nozzle once the switch reads empty",
+                 "[ams][cfs][path]") {
+    feed(json{{"filament_switch_sensor filament_sensor", json{{"filament_detected", true}}}});
+    report_loaded(0);
+    REQUIRE(backend().get_slot_info(0).status == SlotStatus::LOADED);
+    CHECK(backend().get_slot_filament_segment(0) == PathSegment::NOZZLE);
+
+    // A switch that has not reported leaves the box's word.
+    CfsTestAccess::set_filament_sensor(backend(), /*seen=*/false, /*detected=*/false);
+    CHECK(backend().get_slot_filament_segment(0) == PathSegment::NOZZLE);
+
+    // Explicitly empty while the box still names the bay.
+    CfsTestAccess::set_filament_sensor(backend(), /*seen=*/true, /*detected=*/false);
+    CHECK(backend().get_slot_filament_segment(0) == PathSegment::OUTPUT);
+}

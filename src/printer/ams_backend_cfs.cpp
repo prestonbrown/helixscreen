@@ -2211,7 +2211,12 @@ PathSegment AmsBackendCfs::get_slot_filament_segment(int slot_index) const {
         }
         return PathSegment::HUB;
     case SlotStatus::LOADED:
-        return PathSegment::NOZZLE;
+        // The box says this bay feeds the toolhead; a toolhead switch that has
+        // read empty says the strand has not reached it (after the cut, before
+        // the retract ends, or while the box feeds it). A switch that has not
+        // reported leaves the box's word.
+        return filament_sensor_seen_ && !last_filament_detected_ ? PathSegment::OUTPUT
+                                                                 : PathSegment::NOZZLE;
     default:
         return PathSegment::NONE;
     }

@@ -26,6 +26,7 @@
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <cstdlib>
 #include <deque>
 #include <functional>
 #include <map>
@@ -34,6 +35,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -2635,9 +2637,11 @@ class MoonrakerClientMock::Impl {
     std::atomic<int> cfs_loaded_slot_{-1};
 
   public:
-    /// The toolhead switch sees filament exactly while a bay is loaded.
+    /// The toolhead switch sees filament exactly while a bay is loaded. The fork
+    /// K2 Plus frame (HELIX_MOCK_CFS_FORK=k2plus) publishes a loaded bay of its own.
     [[nodiscard]] bool cfs_toolhead_filament_detected() const {
-        return cfs_loaded_slot_.load() >= 0;
+        const char* fork = std::getenv("HELIX_MOCK_CFS_FORK");
+        return cfs_loaded_slot_.load() >= 0 || (fork && std::string_view(fork) == "k2plus");
     }
 
     // multiACE mock hardware (public: the frame builder is what the
