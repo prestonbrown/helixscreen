@@ -12,6 +12,7 @@
 #include "i_moonraker_api.h"
 #include "klipper_extruder_naming.h"
 #include "lane_source_store.h"
+#include "lane_translation.h"
 #include "lvgl/src/others/translation/lv_translation.h"
 #include "print_lifecycle_state.h"
 #include "printer_discovery.h"
@@ -452,21 +453,29 @@ AmsError AmsBackendIndx::load_refusal_locked(int slot) const {
 
 namespace {
 
-/// The LOAD_FILAMENT line for @p slot, by its material's preset or a temperature.
-std::string load_line(int slot_index, const SlotInfo& slot,
-                      const std::map<std::string, indx::FilamentPreset>& presets) {
+/// The load line for @p slot, by its material's preset or a temperature.
+std::string load_line(int slot_index, const SlotInfo& slot, const indx::Contract& contract,
+                      const indx::Reading& state) {
     const int temp_c =
         helix::ui::resolve_load_preheat_material(slot_index, &slot, nullptr)
             .value_or(helix::ui::PreheatTarget{app_constants::ams::kDefaultLoadPreheatTemp, ""})
             .temp_c;
-    return indx::load_gcode(slot_index, slot.material, temp_c, presets);
+    if (state.tools) {
+        const auto rgb = ams::is_declarable_color(slot.color_rgb)
+                             ? std::optional<std::uint32_t>(slot.color_rgb)
+                             : std::nullopt;
+        return indx::suite_load_gcode(slot_index, slot.material, rgb, temp_c, state,
+                                      contract.has_asking_load);
+    }
+    return indx::load_gcode(slot_index, slot.material, temp_c,
+                            state.presets.value_or(std::map<std::string, indx::FilamentPreset>{}));
 }
 
 } // namespace
 
 AmsError AmsBackendIndx::do_load_filament(int slot_index) {
     SlotInfo slot;
-    std::map<std::string, indx::FilamentPreset> presets;
+    indx::Reading state;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (AmsError refused = load_refusal_locked(slot_index); !refused) {
@@ -475,9 +484,9 @@ AmsError AmsBackendIndx::do_load_filament(int slot_index) {
         if (const SlotInfo* lane = system_info_.get_slot_global(slot_index)) {
             slot = *lane;
         }
-        presets = state_.presets.value_or(presets);
+        state = state_;
     }
-    std::string cmd = load_line(slot_index, slot, presets);
+    std::string cmd = load_line(slot_index, slot, contract_, state);
     spdlog::info("{} Loading tool {}: {}", backend_log_tag(), slot_index, cmd);
     return dispatch_operation(std::move(cmd), AmsAction::LOADING);
 }
@@ -491,21 +500,30 @@ AmsError AmsBackendIndx::do_filament_batch(const std::vector<int>& slots, bool l
         return AmsErrorHelper::invalid_parameter("INDX batch load of no tools");
     }
     std::vector<SlotInfo> infos;
-    std::map<std::string, indx::FilamentPreset> presets;
+    indx::Reading state;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         for (int slot : slots) {
             if (AmsError refused = load_refusal_locked(slot); !refused) {
                 return refused;
             }
+            if (contract_.has_asking_load && !indx::recorded_material(state_, slot).empty()) {
+                // INDX asks at the printer about each such tool, and a batch
+                // cannot wait for the answers.
+                return AmsError(AmsResult::WRONG_STATE, "INDX batch load of a recorded tool",
+                                fmt::format(fmt::runtime(lv_tr("{} already has filament recorded. "
+                                                               "Load it on its own.")),
+                                            indx::tool_text(slot)),
+                                "");
+            }
             const SlotInfo* lane = system_info_.get_slot_global(slot);
             infos.push_back(lane ? *lane : SlotInfo{});
         }
-        presets = state_.presets.value_or(presets);
+        state = state_;
     }
     std::string script;
     for (size_t i = 0; i < slots.size(); ++i) {
-        script += (script.empty() ? "" : "\n") + load_line(slots[i], infos[i], presets);
+        script += (script.empty() ? "" : "\n") + load_line(slots[i], infos[i], contract_, state);
     }
     spdlog::info("{} Loading {} tools: {}", backend_log_tag(), slots.size(), script);
     return dispatch_operation(std::move(script), AmsAction::LOADING,

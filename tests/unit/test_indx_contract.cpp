@@ -220,7 +220,7 @@ TEST_CASE("INDX: docks_calibrated comes from indx_api.screen, never TOOL_POSITIO
     // indx_api is asked for whether or not it is listed: Klipper answers only
     // for objects that exist.
     auto subs = indx::required_status_objects(discover(indx_objects(2)));
-    CHECK(subs["indx_api"] == json::array({"screen"}));
+    CHECK(subs["indx_api"] == json::array({"screen", "tools"}));
     CHECK(subs["gcode_macro TOOL_POSITIONS"] == json::array({"tool_count", "no_heat_tools"}));
 }
 

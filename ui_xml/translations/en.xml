@@ -4754,6 +4754,7 @@
   <translation tag="{} MCUs" en="{} MCUs"/>
   <translation tag="{} Settings" en="{} Settings"/>
   <translation tag="{} Tools" en="{} Tools"/>
+  <translation tag="{} already has filament recorded. Load it on its own." en="{} already has filament recorded. Load it on its own."/>
   <translation tag="{} and {}" en="{} and {}"/>
   <translation tag="{} and {} are both mapped here" en="{} and {} are both mapped here"/>
   <translation tag="{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping." en="{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping."/>

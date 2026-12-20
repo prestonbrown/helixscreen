@@ -5206,6 +5206,7 @@ translations:
   '{} MCUs': '{} MCUs'
   '{} Settings': '{}-Einstellungen'
   '{} Tools': '{} Werkzeuge'
+  '{} already has filament recorded. Load it on its own.': 'Für {} ist bereits Filament eingetragen. Einzeln laden.'
   '{} and {}': '{} und {}'
   '{} and {} are both mapped here': '{} und {} sind beide hier zugewiesen'
   ? '{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping.'

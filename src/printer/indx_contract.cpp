@@ -3,6 +3,7 @@
 #include "indx_contract.h"
 
 #include "ams_backend.h"
+#include "color_utils.h"
 #include "display_numbering.h"
 #include "i_moonraker_api.h"
 #include "json_utils.h"
@@ -27,6 +28,7 @@ constexpr const char* kChangeTool = "CHANGE_TOOL";
 constexpr const char* kParkTool = "PARK_TOOL";
 constexpr const char* kSuiteApi = "indx_api";
 constexpr const char* kLoadFilament = "LOAD_FILAMENT";
+constexpr const char* kAskingLoad = "INDX_LOAD";
 constexpr const char* kCycleAll = "TC_CYCLE_ALL";
 constexpr const char* kManualRemove = "MANUAL_TOOL_REMOVE";
 constexpr const char* kManualSeat = "MANUAL_TOOL_SEAT";
@@ -147,6 +149,46 @@ bool read_presets(const json& obj, Reading& r) {
     return true;
 }
 
+/// indx_api.tools: INDX's record of each tool, in tool order.
+std::optional<std::vector<ToolRecord>> read_tools(const json& value) {
+    const json* tools = helix::json_util::find_member(value, "tools");
+    if (tools == nullptr || !tools->is_array()) {
+        return std::nullopt;
+    }
+    std::vector<ToolRecord> out;
+    for (const auto& t : *tools) {
+        if (out.size() >= static_cast<size_t>(kMaxTools)) {
+            break;
+        }
+        ToolRecord rec;
+        if (t.is_object()) {
+            rec.material = helix::json_util::read_field<std::string>(t, "material").value_or("");
+            // INDX keeps six hex digits, no '#'; anything else records no color.
+            const auto hex = helix::json_util::read_field<std::string>(t, "color");
+            if (hex && hex->size() == 6) {
+                rec.color_rgb = helix::parse_hex_color(*hex);
+            }
+        }
+        out.push_back(std::move(rec));
+    }
+    return out;
+}
+
+/// @p material as the Suite takes it in TYPE=: the preset it names, else one
+/// upper-cased word; nullopt when it is neither.
+std::optional<std::string> material_word(const std::string& material,
+                                         const std::map<std::string, FilamentPreset>& presets) {
+    if (auto preset = preset_for_material(material, presets)) {
+        return preset;
+    }
+    std::string word = helix::text_io::to_upper(material);
+    if (word.empty() || !IMoonrakerAPI::is_safe_material_param(word) ||
+        word.find_first_of(" \t") != std::string::npos) {
+        return std::nullopt;
+    }
+    return word;
+}
+
 } // namespace
 
 std::optional<Reading> read_status(const nlohmann::json& status) {
@@ -166,6 +208,10 @@ std::optional<Reading> read_status(const nlohmann::json& status) {
                     r.docks_calibrated = *dc;
                     saw = true;
                 }
+            }
+            if (auto tools = read_tools(value)) {
+                r.tools = std::move(tools);
+                saw = true;
             }
             continue;
         }
@@ -214,6 +260,7 @@ void merge(Reading& into, const Reading& update) {
     take(into.tool_count, update.tool_count);
     take(into.no_heat_tools, update.no_heat_tools);
     take(into.docks_calibrated, update.docks_calibrated);
+    take(into.tools, update.tools);
     take(into.presets, update.presets);
     for (const auto& [tool, id] : update.tool_spool_ids) {
         into.tool_spool_ids[tool] = id;
@@ -242,6 +289,7 @@ Contract check_contract(const PrinterDiscovery& hw) {
     }
     c.recognized = c.missing.empty();
     c.has_load_filament = hw.has_macro(kLoadFilament);
+    c.has_asking_load = hw.has_macro(kAskingLoad);
     c.has_speed_modes = std::all_of(kModeMacros.begin(), kModeMacros.end(),
                                     [&](const char* m) { return hw.has_macro(m); });
     c.has_cycle_all = hw.has_macro(kCycleAll);
@@ -279,7 +327,7 @@ nlohmann::json required_status_objects(const PrinterDiscovery& hw) {
     objects["save_variables"] = json::array({"variables"});
     // Klipper answers only for objects that exist, so this costs nothing on
     // INDX Macros, which has no indx_api.
-    objects[kSuiteApi] = json::array({"screen"});
+    objects[kSuiteApi] = json::array({"screen", "tools"});
     if (hw.has_macro(kToolPositions)) {
         objects[macro_object(hw, kToolPositions)] = json::array({"tool_count", "no_heat_tools"});
     }
@@ -331,6 +379,46 @@ std::string load_gcode(int tool, const std::string& material, int temp_c,
         return fmt::format("{} TOOL={} TYPE={}", kLoadFilament, tool, *key);
     }
     return fmt::format("{} TOOL={} TEMP={}", kLoadFilament, tool, temp_c);
+}
+
+std::string recorded_material(const Reading& state, int tool) {
+    if (!state.tools || tool < 0 || static_cast<size_t>(tool) >= state.tools->size()) {
+        return {};
+    }
+    return (*state.tools)[static_cast<size_t>(tool)].material;
+}
+
+std::string suite_load_gcode(int tool, const std::string& material,
+                             std::optional<std::uint32_t> rgb, int temp_c, const Reading& state,
+                             bool can_ask) {
+    const auto presets = state.presets.value_or(std::map<std::string, FilamentPreset>{});
+    ToolRecord held;
+    if (state.tools && tool >= 0 && static_cast<size_t>(tool) < state.tools->size()) {
+        held = (*state.tools)[static_cast<size_t>(tool)];
+    }
+    // INDX's own word is sent as it stands: the family match that finds a
+    // preset for a lane's material would rename it.
+    const auto held_word = material_word(held.material, {});
+    auto type = material_word(material, presets);
+    if (!type || (held_word && helix::text_io::to_upper(material) == *held_word)) {
+        type = held_word;
+    }
+    std::string line = fmt::format(
+        "{} TOOL={}", can_ask && !held.material.empty() ? kAskingLoad : kLoadFilament, tool);
+    if (type) {
+        line += fmt::format(" TYPE={}", *type);
+    }
+    if (!type || presets.count(*type) == 0) {
+        // INDX knows no temperature for a material without a preset.
+        line += fmt::format(" TEMP={}", temp_c);
+    }
+    if (!rgb) {
+        rgb = held.color_rgb;
+    }
+    if (rgb) {
+        line += fmt::format(" COLOR={:06x}", *rgb & 0xFFFFFFu);
+    }
+    return line;
 }
 
 int config_tool_count() {

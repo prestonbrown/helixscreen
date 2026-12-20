@@ -727,6 +727,49 @@ TEST_CASE_METHOD(IndxFixture, "INDX batch: one LOAD_FILAMENT per tool, in order"
     CHECK(rig.api.timeouts[0] == 2 * IMoonrakerAPI::kAmsOperationTimeoutMs);
 }
 
+TEST_CASE_METHOD(IndxFixture, "INDX Suite: a load goes by what INDX records for the tool",
+                 "[ams][indx][suite]") {
+    // LOAD_FILAMENT refuses a tool with filament recorded; INDX_LOAD asks first.
+    // INDX records a TYPE or COLOR left off the line as CUSTOM or no color.
+    BatchRig rig(indx_objects(4, {"INDX_LOAD"}));
+    const json empty = {{"material", ""}, {"color", ""}};
+    const json filled = {{"material", "PVA"}, {"color", "2040c0"}};
+    rig.b.feed(json{{"indx_api", {{"tools", json::array({empty, filled, empty, empty})}}}});
+
+    const AmsError batch = rig.b.load_filament_batch({0, 1});
+    CHECK(batch.result == AmsResult::WRONG_STATE);
+    CHECK_THAT(batch.user_msg, Catch::Matchers::ContainsSubstring("T1"));
+    CHECK(rig.api.sent.empty());
+
+    REQUIRE(rig.b.load_filament(1).success());
+    REQUIRE(rig.api.sent.size() == 1);
+    CHECK_THAT(rig.api.sent[0], Catch::Matchers::StartsWith("INDX_LOAD TOOL=1 TYPE=PVA TEMP="));
+    CHECK_THAT(rig.api.sent[0], Catch::Matchers::EndsWith(" COLOR=2040c0"));
+}
+
+TEST_CASE("INDX Suite: the load line keeps the tool's material and color", "[indx][suite]") {
+    indx::Reading state;
+    state.presets = std::map<std::string, indx::FilamentPreset>{{"PETG", {240.0f, 1.27f, 1.3f}}};
+    state.tools = std::vector<indx::ToolRecord>{{"", std::nullopt}, {"PVA", 0x2040C0u}};
+
+    CHECK(indx::suite_load_gcode(0, "PETG", 0x112233u, 200, state, true) ==
+          "LOAD_FILAMENT TOOL=0 TYPE=PETG COLOR=112233");
+    CHECK(indx::suite_load_gcode(1, "PETG", 0x112233u, 200, state, true) ==
+          "INDX_LOAD TOOL=1 TYPE=PETG COLOR=112233");
+    // A lane with nothing set leaves INDX's own record standing.
+    CHECK(indx::suite_load_gcode(1, "", std::nullopt, 200, state, true) ==
+          "INDX_LOAD TOOL=1 TYPE=PVA TEMP=200 COLOR=2040c0");
+    CHECK(indx::suite_load_gcode(0, "", std::nullopt, 200, state, true) ==
+          "LOAD_FILAMENT TOOL=0 TEMP=200");
+    // PVA is in PLA's family: INDX's own word is not renamed to the preset.
+    state.presets->emplace("PLA", indx::FilamentPreset{210.0f, 1.24f, 1.8f});
+    CHECK(indx::suite_load_gcode(1, "PVA", std::nullopt, 200, state, true) ==
+          "INDX_LOAD TOOL=1 TYPE=PVA TEMP=200 COLOR=2040c0");
+    // A Suite without INDX_LOAD.
+    CHECK(indx::suite_load_gcode(1, "PETG", std::nullopt, 200, state, false) ==
+          "LOAD_FILAMENT TOOL=1 TYPE=PETG COLOR=2040c0");
+}
+
 TEST_CASE_METHOD(IndxFixture, "INDX batch: one ineligible tool refuses the whole batch",
                  "[ams][indx][batch]") {
     BatchRig rig(indx_objects());

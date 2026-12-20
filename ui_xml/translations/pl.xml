@@ -4817,6 +4817,7 @@
   <translation tag="{} MCUs" pl="MCU: {}"/>
   <translation tag="{} Settings" pl="Ustawienia {}"/>
   <translation tag="{} Tools" pl="Narzędzia: {}"/>
+  <translation tag="{} already has filament recorded. Load it on its own." pl="{} ma już zapisany filament. Załaduj osobno."/>
   <translation tag="{} and {}" pl="{} i {}"/>
   <translation tag="{} and {} are both mapped here" pl="{} i {} są tu oba przypisane"/>
   <translation tag="{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping." pl="{} i {} drukowałyby z tej samej głowicy. Ta drukarka przypisuje każdej głowicy jeden numer narzędzia, więc jedno z nich drukowałoby z innej głowicy niż pokazana. Wybierz inną głowicę dla jednego z nich w Mapowaniu filamentu."/>

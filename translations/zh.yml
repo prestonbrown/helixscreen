@@ -4932,6 +4932,7 @@ translations:
   '{} MCUs': '{} 个 MCU'
   '{} Settings': '{}设置'
   '{} Tools': '{} 个工具'
+  '{} already has filament recorded. Load it on its own.': '{} 已登记耗材。请单独加载。'
   '{} and {}': '{} 和 {}'
   '{} and {} are both mapped here': '{} 和 {} 都映射到这里'
   ? '{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping.'

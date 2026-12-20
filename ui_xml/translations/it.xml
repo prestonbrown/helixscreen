@@ -4754,6 +4754,7 @@
   <translation tag="{} MCUs" it="{} MCU"/>
   <translation tag="{} Settings" it="Impostazioni {}"/>
   <translation tag="{} Tools" it="{} utensili"/>
+  <translation tag="{} already has filament recorded. Load it on its own." it="{} ha già un filamento registrato. Caricalo da solo."/>
   <translation tag="{} and {}" it="{} e {}"/>
   <translation tag="{} and {} are both mapped here" it="{} e {} sono entrambi assegnati qui"/>
   <translation tag="{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping." it="{} e {} stamperebbero entrambi con la stessa testina. Questa stampante assegna a ogni testina un solo numero di strumento, quindi uno dei due stamperebbe con una testina diversa da quella mostrata. Scegli una testina diversa per uno dei due in Mappatura filamento."/>

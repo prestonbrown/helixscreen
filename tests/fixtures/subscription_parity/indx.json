@@ -70,7 +70,8 @@
     "state"
   ],
   "indx_api": [
-    "screen"
+    "screen",
+    "tools"
   ],
   "manual_probe": [
     "is_active",

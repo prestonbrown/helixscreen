@@ -5244,6 +5244,7 @@ translations:
   '{} MCUs': '{} MCU'
   '{} Settings': 'Paramètres de {}'
   '{} Tools': '{} outils'
+  '{} already has filament recorded. Load it on its own.': '{} a déjà un filament enregistré. Chargez-le séparément.'
   '{} and {}': '{} et {}'
   '{} and {} are both mapped here': '{} et {} sont tous deux affectés ici'
   ? '{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping.'

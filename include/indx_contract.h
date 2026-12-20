@@ -49,6 +49,16 @@ struct FilamentPreset {
     }
 };
 
+/// The filament INDX records for one tool (the INDX Suite's indx_api.tools).
+struct ToolRecord {
+    std::string material;                   ///< empty when INDX records the tool empty
+    std::optional<std::uint32_t> color_rgb; ///< nullopt when none is recorded
+
+    bool operator==(const ToolRecord& o) const {
+        return material == o.material && color_rgb == o.color_rgb;
+    }
+};
+
 /// What one status frame said. Every field is nullopt (or empty) when the
 /// frame did not carry it: Moonraker republishes only what changed, so absence
 /// is no news, never a clearing.
@@ -65,6 +75,8 @@ struct Reading {
     /// says whether to trust indx.cfg's dock positions, and INDX Macros'
     /// docking macros refuse on it themselves.
     std::optional<bool> docks_calibrated;
+    /// indx_api.tools, in tool order; nullopt on INDX Macros, which has none.
+    std::optional<std::vector<ToolRecord>> tools;
     /// LOAD_FILAMENT.filament_presets, keyed as the printer writes them.
     std::optional<std::map<std::string, FilamentPreset>> presets;
     /// T<n>.spool_id, where the T<n> macro declares one (not upstream; the
@@ -77,7 +89,7 @@ struct Reading {
                toolchange_count == o.toolchange_count && toolhead_state == o.toolhead_state &&
                speed_mode == o.speed_mode && tool_count == o.tool_count &&
                no_heat_tools == o.no_heat_tools && docks_calibrated == o.docks_calibrated &&
-               presets == o.presets && tool_spool_ids == o.tool_spool_ids;
+               tools == o.tools && presets == o.presets && tool_spool_ids == o.tool_spool_ids;
     }
     bool operator!=(const Reading& o) const {
         return !(*this == o);
@@ -106,6 +118,9 @@ struct Contract {
     std::vector<std::string> missing;
     /// LOAD_FILAMENT is there to load a tool.
     bool has_load_filament = false;
+    /// INDX_LOAD is there: the Suite's load, which asks before loading a tool
+    /// that has filament recorded.
+    bool has_asking_load = false;
     /// MODE_STEALTH, MODE_NORMAL and MODE_SPORT are all there.
     bool has_speed_modes = false;
     /// TC_CYCLE_ALL is there.
@@ -150,6 +165,19 @@ struct Contract {
 /// also the answer for a material that is not safe on a gcode line.
 [[nodiscard]] std::string load_gcode(int tool, const std::string& material, int temp_c,
                                      const std::map<std::string, FilamentPreset>& presets);
+
+/// INDX's recorded material of @p tool (indx_api.tools); empty without a record.
+[[nodiscard]] std::string recorded_material(const Reading& state, int tool);
+
+/// The Suite's load of @p tool, for @p state with indx_api.tools. INDX records
+/// the line's TYPE and COLOR for the tool, and records one left out as CUSTOM
+/// or as no color, so both are sent: @p material and @p rgb, else what INDX
+/// holds. LOAD_FILAMENT refuses a tool with filament recorded, so with
+/// @p can_ask such a tool goes to INDX_LOAD, which asks at the printer whether
+/// to unload first.
+[[nodiscard]] std::string suite_load_gcode(int tool, const std::string& material,
+                                           std::optional<std::uint32_t> rgb, int temp_c,
+                                           const Reading& state, bool can_ask);
 
 /// Why the nozzle may not be heated, or empty when it may. INDX's own
 /// M104/M109 refuse the same two cases; this is what a direct
