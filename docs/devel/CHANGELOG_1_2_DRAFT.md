@@ -40,8 +40,8 @@ git log --no-merges --oneline 3a389b8cc2..main --not origin/release/1.1
 
 **Filament systems**
 
-- **Edit Filament is one full-width screen that saves at once** - tap a slot and choose Edit.
-  The slots run along the top, with the slot's filament, color and remaining weight below. Each
+- **Edit Filament is one full-width screen that saves at once** - tap a slot and choose Edit
+  Spool. The slots run along the top, with the slot's filament, color and remaining weight below. Each
   opens a panel of its own, and confirming it saves right away: there is no Save button. The
   Filament panel lists brands on the left and their products on the right, with the full catalog
   one tap away. Remaining opens a keypad with buttons for 250, 500, 750 and 1000 g. An empty slot

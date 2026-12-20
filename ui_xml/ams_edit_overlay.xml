@@ -744,6 +744,12 @@
                       hidden="true">
             <bind_flag_if_eq subject="ams_edit_material_wait" flag="hidden" ref_value="0"/>
           </text_small>
+          <!-- The half the list covers: a long note wraps beside it. -->
+          <lv_obj height="1"
+                  flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0" scrollable="false"
+                  clickable="false" hidden="true">
+            <bind_flag_if_eq subject="ams_edit_material_wait" flag="hidden" ref_value="0"/>
+          </lv_obj>
           <tag_badge subject="ams_edit_tag_temps"/>
         </lv_obj>
 
