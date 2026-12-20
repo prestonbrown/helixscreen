@@ -80,6 +80,10 @@ class Recorder {
 /// The recorder for @p kind.
 [[nodiscard]] const Recorder& recorder(RecorderKind kind);
 
+/// True while a job, or HelixScreen's own print start, holds the machine; a
+/// firmware recorder takes no change then. Main thread only.
+[[nodiscard]] bool machine_busy(const PrinterState& state);
+
 /// The recorder for this printer as it stands. Main thread only.
 [[nodiscard]] const Recorder& current_recorder(const PrinterState& state);
 

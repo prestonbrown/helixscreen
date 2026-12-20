@@ -19,6 +19,8 @@ namespace helix {
 namespace {
 /// Long enough for the frames of one change (a job's end, a reconnect) to arrive together.
 constexpr uint32_t kRestoreDelayMs = 1000;
+/// How long after a job ends a report counts as the firmware's own reset.
+constexpr uint32_t kResetWindowMs = 15000;
 } // namespace
 
 using ui::observe;
@@ -33,21 +35,50 @@ TimelapseChoiceKeeper::TimelapseChoiceKeeper(IMoonrakerAPI* api) : api_(api) {
                 SettingsManager::instance().get_timelapse_choice());
         },
         settings.get_subjects_lifetime());
-    // RAW_PRINT_STATE_OK: the firmware takes the setting only once its job has ended.
+    // RAW_PRINT_STATE_OK: the firmware clears the setting when its job ends.
     print_state_observer_ = ui::observe_print_state(
         state.print_state().get_print_state_enum_subject(), this,
-        [](TimelapseChoiceKeeper* self, PrintJobState) { self->restore_soon(); },
+        [](TimelapseChoiceKeeper* self, PrintJobState job) {
+            const bool has_job = printer_has_job(job);
+            if (self->had_job_ && !has_job) {
+                self->in_reset_window_ = true;
+                self->reset_window_start_ = lv_tick_get();
+                self->restore_soon();
+            }
+            self->had_job_ = has_job;
+        },
         state.get_subjects_lifetime());
-    recorder_observer_ = observe<int>(
-        state.timelapse_state().recorder_subject(), this,
-        [](TimelapseChoiceKeeper* self, int) { self->restore_soon(); },
-        state.get_subjects_lifetime());
-    // A firmware that clears the setting at a job's end, or comes back from a
-    // restart without it, reports it here.
     firmware_setting_observer_ = observe<int>(
         state.timelapse_state().firmware_setting_subject(), this,
-        [](TimelapseChoiceKeeper* self, int) { self->restore_soon(); },
+        [](TimelapseChoiceKeeper* self, int setting) { self->on_firmware_report(setting); },
         state.get_subjects_lifetime());
+}
+
+void TimelapseChoiceKeeper::on_firmware_report(int setting) {
+    const int previous = last_report_;
+    last_report_ = setting;
+    if (setting < 0) {
+        return;
+    }
+    const bool after_job = in_reset_window_ && lv_tick_elaps(reset_window_start_) < kResetWindowMs;
+    // One report after a job's end is the firmware's reset; the next is someone's choice.
+    in_reset_window_ = false;
+    // The first report after a connect, or the firmware's own reset after a
+    // job: hand it the choice. A report while a job runs is that job's.
+    if (previous < 0 || after_job) {
+        restore_soon();
+        return;
+    }
+    if (timelapse::machine_busy(get_printer_state())) {
+        return;
+    }
+    auto& settings = SettingsManager::instance();
+    const auto choice = settings.get_timelapse_choice();
+    if (choice && *choice != (setting == 1)) {
+        spdlog::info("[Timelapse] Recording set {} on the printer; keeping that as the choice",
+                     setting == 1 ? "on" : "off");
+        settings.set_timelapse_choice(setting == 1);
+    }
 }
 
 TimelapseChoiceKeeper::~TimelapseChoiceKeeper() {
@@ -67,8 +98,7 @@ void TimelapseChoiceKeeper::restore_soon() {
 
 std::string TimelapseChoiceKeeper::restore() {
     auto& state = get_printer_state();
-    // RAW_PRINT_STATE_OK: the firmware refuses a change while it holds a job.
-    if (api_ == nullptr || printer_has_job(state.print_state().get_print_job_state())) {
+    if (api_ == nullptr || timelapse::machine_busy(state)) {
         return {};
     }
     const auto& timelapse = state.timelapse_state();

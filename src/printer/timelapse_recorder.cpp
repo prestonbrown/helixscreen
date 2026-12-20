@@ -176,11 +176,16 @@ const PluginRecorder kPlugin;
 const FirmwareRecorder kFirmware;
 
 WriteContext context_for(IMoonrakerAPI& api, PrinterState& state) {
-    // RAW_PRINT_STATE_OK: the firmware refuses a change while it holds a job.
-    return WriteContext{api, state, printer_has_job(state.print_state().get_print_job_state())};
+    return WriteContext{api, state, machine_busy(state)};
 }
 
 } // namespace
+
+bool machine_busy(const PrinterState& state) {
+    // RAW_PRINT_STATE_OK: the firmware refuses a change while it holds a job.
+    return printer_has_job(state.print_state().get_print_job_state()) ||
+           state.print_state().get_print_lifecycle() == PrintState::Preparing;
+}
 
 RecorderKind recorder_kind(const Inputs& in) {
     if (!in.firmware_option_id.empty()) {
