@@ -328,6 +328,10 @@ TEST_CASE_METHOD(IndxFixture, "INDX Suite: a load keeps the material and color I
     const std::string no_preset = load_line_for("PVA", "PVA", true, 0x2040C0);
     CHECK_THAT(no_preset, Catch::Matchers::StartsWith("LOAD_FILAMENT TOOL=1 TYPE=PVA TEMP="));
     CHECK_THAT(no_preset, Catch::Matchers::EndsWith(" COLOR=2040c0 MEASURE=1"));
+    // PCTG is in PETG's family: INDX's own word is not renamed to the preset.
+    CHECK_THAT(load_line_for("PCTG", "PCTG"),
+               Catch::Matchers::StartsWith("INDX_LOAD TOOL=1 TYPE=PCTG TEMP="));
+    CHECK(load_line_for(nullptr, "PCTG") == "LOAD_FILAMENT TOOL=1 TYPE=PETG");
 }
 
 TEST_CASE_METHOD(IndxFixture, "INDX: Load and Measure keeps the refusals of Load",
