@@ -3011,6 +3011,7 @@
   <translation tag="Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one" tr="Bu yuvaya yeni bir makara takın veya eşleşen makaraya geçmek için otomatik takviyeyi açın"/>
   <translation tag="Load a new spool into {}, or turn on auto refill with a matching spool, then resume." tr="{} bölümüne yeni bir makara takın veya uyumlu makaradan otomatik takviyeyi açıp baskıyı sürdürün."/>
   <translation tag="Load all stopped" tr="Tüm yükleme işlemleri durdu"/>
+  <translation tag="Load and purge" tr="Yükle ve Nozul Temizle"/>
   <translation tag="Load and unload" tr="Yükle ve Boşalt"/>
   <translation tag="Load and unload filament at the tool by hand" tr="Filamenti baskı kafasına elle yükleyin veya boşaltın"/>
   <translation tag="Load canceled: nozzle target dropped" tr="Yükleme iptal edildi: nozul hedef sıcaklığı düşürüldü"/>

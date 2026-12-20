@@ -1446,6 +1446,7 @@ translations:
   "Learn the basics: the setup wizard, moving around the screens, and touch gestures.": "Основы: мастер настройки, переход между экранами и жесты касания."
   Load a new spool into {}, or turn on auto refill with a matching spool, then resume.: Загрузите новую катушку в {} или включите автопополнение с подходящей катушкой, затем продолжите.
   Load all stopped: 'Загрузка всех остановлена'
+  "Load and purge": "Загрузка и прочистка"
   "Load and unload": "Загрузка и выгрузка"
   ? Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion.
   : Загружайте или выгружайте более короткими шагами или увеличьте max_extrude_only_distance в секции экструдера. Убедитесь, что слайсер и стартовый G-code согласованы по относительной или абсолютной экструзии.

@@ -42,7 +42,7 @@ const char* fw_load_stage_label(FwLoadStage stage) {
     case FwLoadStage::Heat:
         return mf::step_label(mf::Step::Heat);
     case FwLoadStage::Load:
-        return "Load filament";
+        return "Load and purge";
     case FwLoadStage::Dock:
         return "Dock tool";
     }

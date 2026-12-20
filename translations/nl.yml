@@ -1445,6 +1445,7 @@ translations:
   'Learn the basics: the setup wizard, moving around the screens, and touch gestures.': 'Leer de basis: de installatiewizard, navigeren tussen schermen en aanraakgebaren.'
   Load a new spool into {}, or turn on auto refill with a matching spool, then resume.: Laad een nieuwe spoel in {} of zet automatisch bijvullen aan met een passende spoel, hervat dan.
   Load all stopped: Alles laden gestopt
+  "Load and purge": "Laden en purgen"
   Load and unload: Laden en ontladen
   ? Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion.
   : Laad of ontlaad in kortere stappen, of verhoog max_extrude_only_distance in de extrudersectie. Controleer dat slicer en start-G-code het eens zijn over relatieve of absolute extrusie.
