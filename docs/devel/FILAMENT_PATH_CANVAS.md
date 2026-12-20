@@ -272,8 +272,9 @@ A lane whose spool holds 2+ colors in a mode of `gradient` or `coaxial` (`SlotIn
 a `FilamentInk` (`include/filament_ink.h`); `attach_lane_inks()` puts it on route *i* (lane *i*) and
 `stroke_layer()` paints the bore in the ink's first color, then `paint_filament_ink()` over it.
 Coaxial colors sit side by side across the strand and turn once every 60 px of route length
-(`ink_coaxial_index()`); a gradient fades to the next color every 60 px. The period scales with the
-tube gauge (60 px at gauge 6). Walls, halo, bands and the empty and error states are untouched; a
+(`ink_coaxial_rgb()`); a pixel that straddles two bands blends them by how much of each it covers,
+so the twist is antialiased. A gradient fades to the next color every 60 px. The period scales with
+the tube gauge (60 px at gauge 6). Walls, halo, bands and the empty and error states are untouched; a
 solid lane paints as before. The ink is cut into short pieces, tens of line draws per tube, so it
 lives in the cached tube layer and never in a per-frame draw. The detail canvas only: the
 overview canvas (`ui_system_path_canvas.cpp`) keeps one color per unit. `HELIX_MOCK_AMS_STATE=multicolor`

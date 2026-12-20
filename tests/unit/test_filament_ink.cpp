@@ -40,6 +40,24 @@ int channel_gap(uint32_t a, uint32_t b) {
     return worst;
 }
 
+/// The ink color a pixel is closest to.
+uint32_t nearest_ink(uint32_t px) {
+    uint32_t best = kGreen;
+    for (uint32_t c : {kGreen, kPurple, kRed}) {
+        auto d = [&](uint32_t k) {
+            int t = 0;
+            for (int shift = 0; shift <= 16; shift += 8) {
+                const int g = (int)((px >> shift) & 0xFF) - (int)((k >> shift) & 0xFF);
+                t += g * g;
+            }
+            return t;
+        };
+        if (d(c) < d(best))
+            best = c;
+    }
+    return best;
+}
+
 /// A vertical tube down x = 30 painted through paint_tubes on a black canvas.
 struct InkCanvas {
     lv_draw_buf_t* buf;
@@ -98,16 +116,19 @@ TEST_CASE("ink period scales with the tube gauge", "[filament-ink]") {
     CHECK(ink_period(2 * kInkRefGauge) == Catch::Approx(120.0f));
 }
 
-TEST_CASE("coaxial index follows floor(x*N/W + (s mod P)/P*N) mod N", "[filament-ink]") {
-    // Three colors across a 4 px strand at the start of a turn: 0, 0, 1, 2.
-    CHECK(ink_coaxial_index(0, 4, 3, 0.0f, 60.0f) == 0);
-    CHECK(ink_coaxial_index(1, 4, 3, 0.0f, 60.0f) == 0);
-    CHECK(ink_coaxial_index(2, 4, 3, 0.0f, 60.0f) == 1);
-    CHECK(ink_coaxial_index(3, 4, 3, 0.0f, 60.0f) == 2);
-    // A third of a turn on every color moves one place; a whole turn is back where it began.
-    CHECK(ink_coaxial_index(0, 4, 3, 20.0f, 60.0f) == 1);
-    CHECK(ink_coaxial_index(0, 4, 3, 60.0f, 60.0f) == 0);
-    CHECK(ink_coaxial_index(3, 4, 3, 90.0f, 60.0f) == (int)std::floor(2.25f + 1.5f) % 3);
+TEST_CASE("coaxial: a column inside one band is that color; one across two blends them",
+          "[filament-ink]") {
+    // Three colors over a 3 px strand: a column per band at the start of a turn.
+    CHECK(ink_coaxial_rgb(kCoaxial, 0, 3, 0.0f, 60.0f) == kGreen);
+    CHECK(ink_coaxial_rgb(kCoaxial, 1, 3, 0.0f, 60.0f) == kPurple);
+    CHECK(ink_coaxial_rgb(kCoaxial, 2, 3, 0.0f, 60.0f) == kRed);
+    // A third of a turn moves every band one column; a whole turn is back where it began.
+    CHECK(ink_coaxial_rgb(kCoaxial, 0, 3, 20.0f, 60.0f) == kPurple);
+    CHECK(ink_coaxial_rgb(kCoaxial, 0, 3, 60.0f, 60.0f) == kGreen);
+    // A sixth of a turn puts each column half on two bands: the halfway color.
+    CHECK(channel_gap(ink_coaxial_rgb(kCoaxial, 0, 3, 10.0f, 60.0f), 0x3F5F7A) <= 1);
+    // The last column wraps around to the first color.
+    CHECK(channel_gap(ink_coaxial_rgb(kCoaxial, 2, 3, 10.0f, 60.0f), 0x6D6742) <= 1);
 }
 
 TEST_CASE("gradient fades through the colors, one per period, and back to the first",
@@ -129,7 +150,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "a coaxial lane shows every color across the s
     for (int s : {5, 23, 61, 100, 137}) {
         std::set<uint32_t> seen;
         for (int col = 0; col < kBore; ++col)
-            seen.insert(c.at(col, s));
+            seen.insert(nearest_ink(c.at(col, s)));
         INFO("row " << s);
         CHECK(seen == std::set<uint32_t>{kGreen, kPurple, kRed});
     }
@@ -144,7 +165,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "a coaxial lane turns once every 60 px of path
         for (int s0 : {0, 17, 80}) {
             std::set<uint32_t> seen;
             for (int s = s0; s < s0 + 60; ++s)
-                seen.insert(c.at(col, s));
+                seen.insert(nearest_ink(c.at(col, s)));
             INFO("column " << col << " from " << s0);
             CHECK(seen.size() == 3);
         }
@@ -152,15 +173,36 @@ TEST_CASE_METHOD(LVGLTestFixture, "a coaxial lane turns once every 60 px of path
         for (int s = 0; s < 120; ++s) {
             INFO("column " << col << " row " << s);
             const uint32_t here = c.at(col, s);
-            CHECK((here == c.at(col, s + 60) || here == c.at(col, s + 59) ||
-                   here == c.at(col, s + 61)));
+            CHECK((channel_gap(here, c.at(col, s + 60)) <= 2 ||
+                   channel_gap(here, c.at(col, s + 59)) <= 2 ||
+                   channel_gap(here, c.at(col, s + 61)) <= 2));
         }
     }
     // Half a turn on, the strand's column holds another color.
     bool moved = false;
     for (int s = 0; s < 60; ++s)
-        moved = moved || c.at(0, s) != c.at(0, s + 30);
+        moved = moved || nearest_ink(c.at(0, s)) != nearest_ink(c.at(0, s + 30));
     CHECK(moved);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "a coaxial band edge is antialiased, not stepped",
+                 "[filament-ink][filament-path]") {
+    InkCanvas c;
+    c.paint(&kCoaxial);
+    // Along one column the color passes through blends between two bands, and no row
+    // jumps the whole way from one pure color to another.
+    int blends = 0;
+    for (int s = 0; s < 120; ++s) {
+        const uint32_t here = c.at(1, s);
+        if (channel_gap(here, nearest_ink(here)) > 8)
+            ++blends;
+        const uint32_t next = c.at(1, s + 1);
+        INFO("row " << s);
+        CHECK(!(here != next && channel_gap(here, nearest_ink(here)) == 0 &&
+                channel_gap(next, nearest_ink(next)) == 0 &&
+                nearest_ink(here) != nearest_ink(next)));
+    }
+    CHECK(blends >= 6);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "a gradient lane runs through its colors in order along the path",
