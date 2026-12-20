@@ -497,6 +497,9 @@ void AmsState::reset_backend_subjects() {
     // System, action and current-tool state: the sync path with an empty system.
     sync_system_subjects(AmsSystemInfo{});
     sync_shared_heater(nullptr, AmsSystemInfo{});
+#if HELIX_HAS_PATH_SENSORS
+    sync_path_sensors(nullptr, AmsSystemInfo{});
+#endif
     sync_lane_records_ready();
     // The action edge above belongs to no operation on the next printer.
     runout_grace_.reset();

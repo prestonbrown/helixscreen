@@ -70,6 +70,28 @@ TEST_CASE_METHOD(LVGLTestFixture, "AmsState publishes the route's sensors from t
     ams.deinit_subjects();
 }
 
+TEST_CASE_METHOD(LVGLTestFixture, "AmsState drops the path sensors with their backend",
+                 "[ams][ams_state][path_sensors][reset_subjects]") {
+    auto& ams = AmsState::instance();
+    ams.init_subjects(false);
+    {
+        RegisteredBackend<AmsBackendHappyHareTestHelper> hh;
+        hh->initialize_test_gates(4);
+        hh->test_parse_mmu_state(
+            {{"gate", 0}, {"filament_pos", 10}, {"sensors", {{"toolhead", true}}}});
+        ams.sync_from_backend();
+        REQUIRE(lv_subject_get_int(ams.get_path_sensor_count_subject()) > 0);
+        REQUIRE_FALSE(ams.path_truth_route().empty());
+    }
+    ams.clear_backends();
+    CHECK(lv_subject_get_int(ams.get_path_sensor_count_subject()) == 0);
+    CHECK(lv_subject_get_int(ams.get_path_sensor_conflict_subject()) == 0);
+    CHECK(ams.path_sensors().empty());
+    CHECK(ams.path_truth_route().empty());
+    CHECK(ams.path_truth_slot() == -1);
+    ams.deinit_subjects();
+}
+
 TEST_CASE_METHOD(LVGLTestFixture,
                  "AmsState clears the toolchange line and bowden path with its backend",
                  "[ams][ams_state][reset_subjects]") {
