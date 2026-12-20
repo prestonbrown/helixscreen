@@ -372,10 +372,14 @@ void AmsBackendToolChanger::on_zmod_marker_line(const std::string& line) {
                 fw_load_.apply(fw_event);
                 publish_fw_load_locked();
             } else if (fw_event == helix::toolchanger_addon::FwLoadEvent::Loading &&
-                       !pending_dispatch_action_.has_value() && !feed_active_) {
+                       !pending_dispatch_action_.has_value() && !feed_active_ &&
+                       !(frame_print_state_current_ && frame_print_state_ == "printing")) {
                 // A LOAD_FILAMENT typed into the console, or the second half of
                 // a pickup the console started. Nothing of ours dispatched it,
-                // so Klipper going idle ends it like any marker swap.
+                // so Klipper going idle ends it like any marker swap. Inside a
+                // running print Klipper stays busy until the job ends, so no
+                // idle would close it; a paused print's load (the M600 prompt's
+                // Load button) still opens one.
                 const bool idle = system_info_.action == AmsAction::IDLE;
                 const bool swapping = system_info_.action == AmsAction::SELECTING ||
                                       system_info_.action == AmsAction::UNLOADING;

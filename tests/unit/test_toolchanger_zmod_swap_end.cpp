@@ -383,3 +383,30 @@ TEST_CASE("A console pickup that goes on to load reads as loading, not as a swap
     tc.feed(json{{"idle_timeout", {{"state", "Ready"}}}});
     CHECK_FALSE(tc.get_system_info().is_busy());
 }
+
+TEST_CASE("A load line inside a running print opens no console load",
+          "[toolchanger][zmod][steps]") {
+    ToolChangerHelper tc(4);
+    ready_c5_loader(tc, /*mounted=*/3);
+    tc.set_head_heat(3, 240.0f, 240.0f);
+
+    tc.feed(
+        json{{"print_stats", {{"state", "printing"}}}, {"idle_timeout", {{"state", "Printing"}}}});
+    ToolChangerTestAccess::feed_zmod_marker(
+        tc, "info Loading filament at 240.0 for 125.0mm at 3.33 mm/s");
+    CHECK(tc.get_system_info().action == AmsAction::IDLE);
+    CHECK_FALSE(tc.get_system_info().is_busy());
+}
+
+TEST_CASE("A load line in a paused print still reads as a console load",
+          "[toolchanger][zmod][steps]") {
+    ToolChangerHelper tc(4);
+    ready_c5_loader(tc, /*mounted=*/3);
+    tc.set_head_heat(3, 240.0f, 240.0f);
+
+    tc.feed(
+        json{{"print_stats", {{"state", "paused"}}}, {"idle_timeout", {{"state", "Printing"}}}});
+    ToolChangerTestAccess::feed_zmod_marker(
+        tc, "info Loading filament at 240.0 for 125.0mm at 3.33 mm/s");
+    CHECK(tc.get_system_info().action == AmsAction::LOADING);
+}
