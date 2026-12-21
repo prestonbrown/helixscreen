@@ -5619,6 +5619,7 @@ translations:
   'Testing rotation: %d° (%d/%d) - %ds remaining': 'Test de rotation : %d° (%d/%d) - %ds restantes'
   Testing, servo, and motor operations: 'Opérations de test, servo et moteur'
   Text Clock: Horloge texte
+  Text and button size. Applies after restart.: Taille du texte et des boutons. Effectif après redémarrage.
   Thanks! Anonymous usage data helps improve HelixScreen.: Merci ! Les données d'utilisation anonymes aident à améliorer HelixScreen.
   That file command cannot run here.: 'Cette commande de fichier ne peut pas s''exécuter ici.'
   That lane is not known: 'Cette voie est inconnue'

@@ -5443,6 +5443,7 @@
   <translation tag="Testing rotation: %d° (%d/%d) - %ds remaining" nl="Rotatie testen: %d° (%d/%d) - nog %ds"/>
   <translation tag="Testing, servo, and motor operations" nl="Test-, servo- en motorfuncties"/>
   <translation tag="Text Clock" nl="Tekstklok"/>
+  <translation tag="Text and button size. Applies after restart." nl="Grootte van tekst en knoppen. Geldt na herstart."/>
   <translation tag="Thanks! Anonymous usage data helps improve HelixScreen." nl="Bedankt! Anonieme gebruiksgegevens helpen HelixScreen te verbeteren."/>
   <translation tag="That file command cannot run here." nl="Dat bestandscommando kan hier niet worden uitgevoerd."/>
   <translation tag="That lane is not known" nl="Die baan is onbekend"/>

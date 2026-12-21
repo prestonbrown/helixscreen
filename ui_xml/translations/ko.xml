@@ -5443,6 +5443,7 @@
   <translation tag="Testing rotation: %d° (%d/%d) - %ds remaining" ko="회전 테스트 중: %d° (%d/%d) - %d초 남음"/>
   <translation tag="Testing, servo, and motor operations" ko="테스트, 서보 및 모터 작업"/>
   <translation tag="Text Clock" ko="텍스트 시계"/>
+  <translation tag="Text and button size. Applies after restart." ko="텍스트와 버튼 크기입니다. 재시작 후 적용됩니다."/>
   <translation tag="Thanks! Anonymous usage data helps improve HelixScreen." ko="감사합니다! 익명 사용 데이터는 HelixScreen 개선에 도움이 됩니다."/>
   <translation tag="That file command cannot run here." ko="여기에서는 해당 파일 명령을 실행할 수 없습니다."/>
   <translation tag="That lane is not known" ko="알 수 없는 레인입니다"/>

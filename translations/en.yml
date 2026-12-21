@@ -5586,6 +5586,7 @@ translations:
   'Testing rotation: %d° (%d/%d) - %ds remaining': 'Testing rotation: %d° (%d/%d) - %ds remaining'
   Testing, servo, and motor operations: Testing, servo, and motor operations
   Text Clock: Text Clock
+  Text and button size. Applies after restart.: Text and button size. Applies after restart.
   Thanks! Anonymous usage data helps improve HelixScreen.: Thanks! Anonymous usage data helps improve HelixScreen.
   That file command cannot run here.: That file command cannot run here.
   That lane is not known: That lane is not known

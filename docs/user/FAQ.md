@@ -270,6 +270,16 @@ Yes. HelixScreen has a theme editor with 20 presets:
 
 For layout, use Edit Mode on the Home screen. **Settings > Display** also has a **UI Scale** choice, and each scale keeps its own home layout. See [Appearance](guide/settings/appearance.md).
 
+### Can I make the text bigger?
+
+Yes. Use **Settings > Display > UI Scale**. It makes text, icons and buttons bigger together, and it applies after HelixScreen restarts.
+
+- On an 800x480 screen, 125% and 150% fit. Bigger sizes leave too little room.
+- A bigger size fits less on each screen, so some screens use a more compact layout.
+- The smallest screens, such as 480x272, have no room for a bigger size.
+
+See [Display](guide/settings/display.md#ui-scale).
+
 ### Does it support multiple printers?
 
 Yes. Add printers in **Settings > Connection > Printers** and switch between them there. Turn on **Show Printer Switcher** on the same page to put a printer icon in the navigation bar. It opens the Printers dashboard, which shows every printer's state, progress and camera at once; tap one to switch to it. You control one printer at a time. See [The Printers dashboard](guide/printer-manager.md#the-printers-dashboard) and [Connection settings](guide/settings/connection.md#printers).

@@ -22,7 +22,7 @@
       <display_sleep_row/>
       <!-- Options are Automatic and the sizes that fit this screen, filled in C++ -->
       <setting_dropdown_row name="row_ui_scale"
-                            label="UI Scale" icon="magnify" description="Interface size. Applies after restart."
+                            label="UI Scale" icon="magnify" description="Text and button size. Applies after restart."
                             options="" callback="on_ui_scale_changed">
         <bind_flag_if_eq subject="wizard_screen_show_ui_scale" flag="hidden" ref_value="0"/>
       </setting_dropdown_row>

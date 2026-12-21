@@ -5711,6 +5711,7 @@ translations:
   'Testing rotation: %d° (%d/%d) - %ds remaining': 'Rotatie testen: %d° (%d/%d) - nog %ds'
   Testing, servo, and motor operations: Test-, servo- en motorfuncties
   Text Clock: Tekstklok
+  Text and button size. Applies after restart.: Grootte van tekst en knoppen. Geldt na herstart.
   Thanks! Anonymous usage data helps improve HelixScreen.: Bedankt! Anonieme gebruiksgegevens helpen HelixScreen te verbeteren.
   That file command cannot run here.: Dat bestandscommando kan hier niet worden uitgevoerd.
   That lane is not known: Die baan is onbekend

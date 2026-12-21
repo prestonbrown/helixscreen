@@ -41,7 +41,7 @@
         <!-- UI Scale (options populated dynamically in C++ — the Automatic row
              carries the DPI-resolved percentage) -->
         <setting_dropdown_row name="row_ui_scale"
-                              label="UI Scale" icon="magnify" description="Interface size. Applies after restart."
+                              label="UI Scale" icon="magnify" description="Text and button size. Applies after restart."
                               options="" callback="on_ui_scale_changed"/>
         <display_brightness_row/>
         <display_dim_row/>
