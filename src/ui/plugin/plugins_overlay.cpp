@@ -43,7 +43,16 @@ lv_obj_t* PluginsOverlay::create(lv_obj_t* parent) {
         return nullptr;
     }
     populate_rows();
+    rows_fresh_ = true;
     return overlay_root_;
+}
+
+void PluginsOverlay::before_show() {
+    // A kept tree shows the rows of its last open; plugins load, fail and heal
+    // while it is closed.
+    if (!std::exchange(rows_fresh_, false)) {
+        populate_rows();
+    }
 }
 
 void PluginsOverlay::populate_rows() {

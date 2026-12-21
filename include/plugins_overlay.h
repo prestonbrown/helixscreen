@@ -28,7 +28,7 @@ class PluginsOverlay : public OverlayBase {
 
     lv_obj_t* create(lv_obj_t* parent) override;
     void register_callbacks() override;
-    /// Freed on close; the next open rebuilds it.
+    /// Freed on close, or kept; before_show() refreshes a kept tree.
     bool destroy_on_close() const override {
         return true;
     }
@@ -54,6 +54,9 @@ class PluginsOverlay : public OverlayBase {
     /// Test hook replacing the consent dialog; nullptr restores show_consent().
     void set_consent_shower(ConsentShower shower);
 
+  protected:
+    void before_show() override;
+
   private:
     void show_consent_for(const Manifest& m, const std::vector<Permission>& grown,
                           std::function<void()> on_yes);
@@ -63,6 +66,7 @@ class PluginsOverlay : public OverlayBase {
     /// deferred delete lands.
     std::list<std::string> bindings_;
     ConsentShower consent_shower_;
+    bool rows_fresh_ = false; ///< create() just populated the rows
 };
 
 /// The process-wide overlay instance (lazy, registered with StaticPanelRegistry).
