@@ -947,13 +947,15 @@ class GCodeLayerRenderer {
     };
     /// A layer the batch box cut short: segments before `next_segment` are in
     /// the cache, and the next batch draws the rest. Always the layer after
-    /// cached_up_to_layer_. The crease walk state carries over so the resumed
-    /// segments shade exactly as an uncut walk would; its grid pointers are
-    /// never read, prepare_crease_layer() fills fresh ones on resume.
+    /// cached_up_to_layer_. The crease walk's spacer and shade carry over, so a
+    /// resumed run of short wall pieces keeps the shade it had. Its neighbor
+    /// lookup hints do not: a hinted lookup returns only a wall within snap
+    /// distance, which find_neighbour() reports as zero offset either way.
     struct PartialLayer {
         int layer = -1;
         size_t next_segment = 0;
-        CreaseCursor crease{0.0f};
+        crease::SampleSpacer crease_spacer{crease::kSampleSpacingMm};
+        float crease_factor = 1.0f;
     };
     PartialLayer partial_layer_;
     /// Segments drawn between reads of the batch clock inside one layer: a

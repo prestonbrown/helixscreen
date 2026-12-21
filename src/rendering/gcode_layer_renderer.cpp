@@ -1041,10 +1041,8 @@ int GCodeLayerRenderer::render_layers_to_cache(int from_layer, int to_layer) {
         if (resuming) {
             // Fresh neighbour pointers from prepare_crease_layer(), the walk
             // state from where the last batch stopped.
-            crease_cursor.spacer = partial_layer_.crease.spacer;
-            crease_cursor.factor = partial_layer_.crease.factor;
-            crease_cursor.below.hints = partial_layer_.crease.below.hints;
-            crease_cursor.above.hints = partial_layer_.crease.above.hints;
+            crease_cursor.spacer = partial_layer_.crease_spacer;
+            crease_cursor.factor = partial_layer_.crease_factor;
         }
 
         for (size_t seg_idx = first_segment; seg_idx < segments->size(); ++seg_idx) {
@@ -1056,7 +1054,8 @@ int GCodeLayerRenderer::render_layers_to_cache(int from_layer, int to_layer) {
                 batch_clock_() >= batch_deadline) {
                 partial_layer_.layer = layer_idx;
                 partial_layer_.next_segment = seg_idx;
-                partial_layer_.crease = crease_cursor;
+                partial_layer_.crease_spacer = crease_cursor.spacer;
+                partial_layer_.crease_factor = crease_cursor.factor;
                 stopped_mid_layer = true;
                 break;
             }
