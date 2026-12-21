@@ -3791,7 +3791,7 @@ def test_mesh_include_below_the_autosave_block_is_moved_above_it(plr):
     cfg = printer_cfg(plr, head + AUTOSAVE_TAIL + MESH_LINES)
     assert run(plr.handle_mesh_include(Req())) == {"present": False}
     reply = run(plr.handle_mesh_include(Req(action="add")))
-    assert reply == {"present": True, "changed": True}
+    assert (reply["present"], reply["changed"], reply["restart_required"]) == (True, True, True)
     assert cfg.read_text() == head + MESH_LINES + AUTOSAVE_TAIL
     assert run(plr.handle_mesh_include(Req())) == {"present": True}
 
@@ -4064,3 +4064,50 @@ def test_uninstall_mesh_include_reports_a_config_that_is_not_utf8(plr):
     problem = helix_plr.uninstall_mesh_include(config)
     assert problem is not None
     assert "printer.cfg" in problem
+
+
+def test_mesh_include_block_edit_asks_for_a_restart_and_sends_none(plr, helix):
+    printer_cfg(plr, split_printer_cfg())
+    reply = run(plr.handle_mesh_include(Req(action="add")))
+    helix.klippy_apis.run_gcode.assert_not_awaited()
+    assert reply["restart_required"] is True
+    assert "restarted before any SAVE_CONFIG" in reply["message"]
+
+
+def test_mesh_include_plain_add_asks_for_no_restart(plr, helix):
+    printer_cfg(plr, "[printer]\n" + AUTOSAVE_TAIL)
+    reply = run(plr.handle_mesh_include(Req(action="add")))
+    assert reply == {"present": True, "changed": True}
+
+
+def unreadable_block_cfg():
+    return ("[printer]\n" + AUTOSAVE_TAIL + "\n" + AUTOSAVE_TAIL.replace(
+        "#*# [", "#*# stray line\n#*# [", 1))
+
+
+def test_mesh_include_unreadable_block_is_refused_untouched(plr, helix):
+    text = unreadable_block_cfg()
+    cfg = printer_cfg(plr, text)
+    with pytest.raises(Exception, match="plr_autosave_unreadable"):
+        run(plr.handle_mesh_include(Req(action="add")))
+    assert cfg.read_text() == text
+    assert not (cfg.parent / "printer.cfg.helixscreen-bak").exists()
+
+
+def test_mesh_include_add_returns_none_when_the_text_would_not_change():
+    text = "[printer]\n" + MESH_LINES + unreadable_block_cfg()[len("[printer]\n"):]
+    new_text, repair = helix_plr.add_mesh_include(text)
+    assert new_text is None and repair.error
+
+
+def test_mesh_include_refuses_when_printer_cfg_changes_during_the_edit(plr, helix):
+    cfg = printer_cfg(plr, split_printer_cfg())
+    edited = cfg.read_text() + "[extra]\n"
+
+    async def query(objects):
+        cfg.write_text(edited)
+        return {"print_stats": {"state": "standby"}}
+    helix.klippy_apis.query_objects.side_effect = query
+    with pytest.raises(Exception, match="plr_config_moved"):
+        run(plr.handle_mesh_include(Req(action="add")))
+    assert cfg.read_text() == edited

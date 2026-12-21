@@ -83,16 +83,20 @@ void apply_plr_mesh_include(bool add) {
     }
     plr_rpc::mesh_include_action(
         *api, add,
-        [](bool present, bool changed) {
-            helix::ui::queue_update(
-                "PrintingSettingsOverlay::plr_mesh_include_applied", [present, changed]() {
-                    get_printer_state().plugin_status_state().set_plr_mesh_include(present);
-                    // A no-op action (the include appeared between the ask and
-                    // the confirm) changed nothing, so no restart is owed.
-                    if (changed) {
-                        offer_firmware_restart();
-                    }
-                });
+        [](const plr_rpc::MeshIncludeReply& reply) {
+            helix::ui::queue_update("PrintingSettingsOverlay::plr_mesh_include_applied", [reply]() {
+                get_printer_state().plugin_status_state().set_plr_mesh_include(reply.present);
+                if (!reply.message.empty()) {
+                    ToastManager::instance().show(reply.restart_required ? ToastSeverity::WARNING
+                                                                         : ToastSeverity::INFO,
+                                                  reply.message.c_str(), 8000);
+                }
+                // A no-op action (the include appeared between the ask and
+                // the confirm) changed nothing, so no restart is owed.
+                if (reply.changed) {
+                    offer_firmware_restart();
+                }
+            });
         },
         [](const MoonrakerError& err) {
             spdlog::warn("[Settings] Changing the plr mesh include failed: {}", err.message);

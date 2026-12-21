@@ -630,6 +630,19 @@ class TestWrite:
         left = sorted(p.name for p in backup_dir.glob("printer.cfg.helixbak-*"))
         assert left == [f"printer.cfg.helixbak-2026010{i}-000000" for i in range(3, 8)]
 
+    def test_prune_never_deletes_the_backup_just_written(self, tmp_path):
+        backup_dir = tmp_path / ".helix_backups"
+        backup_dir.mkdir()
+        for i in range(1, 8):
+            (backup_dir / f"printer.cfg.helixbak-2026010{i}-000000").write_text(str(i))
+        fresh = backup_dir / "printer.cfg.helixbak-2025010100-000000"
+        fresh.write_text("fresh")
+        prune_backups(tmp_path, "printer.cfg", exclude=fresh)
+        left = sorted(p.name for p in backup_dir.glob("printer.cfg.helixbak-*"))
+        assert fresh.exists()
+        assert left == [fresh.name] + [f"printer.cfg.helixbak-2026010{i}-000000"
+                                       for i in range(4, 8)]
+
 
 # ============================================================================
 # Endpoints and the feature
@@ -751,6 +764,30 @@ MERGED_BLOCK = (
     "#*#\n"
     "#*# [probe]\n"
     "#*# z_offset = 2.0\n")
+
+
+class TestKlipperOracle:
+    """The oracle returns effective values: the regular config wins a
+    duplicate, as Klipper's _strip_duplicates makes it."""
+
+    PROBE = HEAD + "[probe]\nz_offset: 1.0\n"
+
+    def test_an_autosave_option_the_regular_config_defines_is_not_effective(self):
+        text = self.PROBE + OLD_BLOCK + "#*#\n#*# [probe]\n#*# z_offset = 2.0\n"
+        assert read_autosave(text) is not None
+        assert read_autosave(text)["probe"] == {}
+        assert "stepper_z" in read_autosave(text)
+
+    def test_save_config_comments_out_the_regular_copy_of_what_it_saves(self):
+        text = save_config(self.PROBE, {"probe": {"z_offset": "2.0"}})
+        assert "#z_offset: 1.0" in text
+        assert read_autosave(text)["probe"] == {"z_offset": "2.0"}
+
+    def test_a_repaired_block_keeps_the_option_the_regular_config_overrides(self):
+        broken = self.PROBE + OLD_BLOCK + INCLUDE
+        text = save_config(broken, {"probe": {"z_offset": "2.0"}})
+        repaired = helix_config.repair_autosave(text).text
+        assert read_autosave(repaired)["probe"] == {"z_offset": "2.0"}
 
 
 class TestRepairAutosave:

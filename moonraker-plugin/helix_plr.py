@@ -941,6 +941,10 @@ def _ours_after_autosave(lines: List[str]) -> List[int]:
             if lines[i].strip() in (MESH_INCLUDE_MARKER, MESH_INCLUDE_LINE)]
 
 
+class PrinterCfgMoved(Exception):
+    """printer.cfg changed between the read and the write."""
+
+
 def mesh_include_present(text: str) -> bool:
     """True when printer.cfg's text carries the include line above any
     SAVE_CONFIG block, whosever hand added it, and the block is not one our
@@ -964,6 +968,13 @@ def add_mesh_include(text: str) -> Tuple[Optional[str], helix_config.AutosaveRep
     carries two of either."""
     if mesh_include_present(text):
         return None, helix_config.AutosaveRepair(text)
+    new_text, repair = _add_mesh_include(text)
+    if new_text == text:
+        return None, repair
+    return new_text, repair
+
+
+def _add_mesh_include(text: str) -> Tuple[str, helix_config.AutosaveRepair]:
     lines = text.splitlines(True)
     below = _ours_after_autosave(lines)
     text = "".join(l for i, l in enumerate(lines) if i not in below)
@@ -2764,7 +2775,8 @@ class HelixPlr:
         or remove it (action). The status is a read; an action backs the
         file up first and writes atomically, and is idempotent both ways.
         Klipper reads the change at its next restart, which the caller
-        offers, not this endpoint."""
+        offers, not this endpoint; an edit to Klipper's SAVE_CONFIG block
+        also replies restart_required."""
         config = self._config_dir()
         if config is None:
             raise self._error("plr_config_read", "the config directory is unknown", 503)
@@ -2782,6 +2794,10 @@ class HelixPlr:
         repair = None
         if action == "add":
             new_text, repair = add_mesh_include(text)
+            if repair.error:
+                raise self._error(
+                    "plr_autosave_unreadable",
+                    "printer.cfg's SAVE_CONFIG block cannot be read: %s" % repair.error, 409)
         else:
             stripped, removed = strip_mesh_include(text)
             new_text = stripped if removed else None
@@ -2802,24 +2818,44 @@ class HelixPlr:
             if state in ("printing", "paused"):
                 raise self._error("plr_busy", "printer is %s" % state, 409)
         try:
-            if edits_block:
-                await loop.run_in_thread(self._backup_printer_cfg, config, text)
-            await loop.run_in_thread(write_mesh_include_change, path, text, new_text)
+            await loop.run_in_thread(self._write_printer_cfg, config, path, text,
+                                     new_text, edits_block)
+        except PrinterCfgMoved as e:
+            raise self._error("plr_config_moved", str(e), 409)
         except OSError as e:
             raise self._error("plr_config_write", "printer.cfg unwritable: %s" % e, 500)
         logging.info("HelixPrint: PLR %s the mesh include in printer.cfg", action)
-        reply = {"present": mesh_include_present(new_text), "changed": True}
+        reply: Dict[str, Any] = {"present": mesh_include_present(new_text), "changed": True}
+        message = ""
         if repair is not None and repair.changed:
             logging.warning("HelixPrint: PLR repaired printer.cfg's SAVE_CONFIG block: %s",
                             repair.message())
             reply["repaired"] = repair.to_json()
-            reply["message"] = repair.message()
+            message = repair.message()
+        if edits_block:
+            # Klipper keeps its own copy of the block until it restarts, and a
+            # SAVE_CONFIG before then would write that copy over the edit. The
+            # restart stays with the screen, which knows the printer's own way
+            # of restarting.
+            message = message or "moved the mesh include above the SAVE_CONFIG block"
+            message += "; Klipper must be restarted before any SAVE_CONFIG"
+            reply["restart_required"] = True
+        if message:
+            reply["message"] = message
         return reply
 
-    def _backup_printer_cfg(self, config: Path, text: str) -> None:
-        root = Path(config)
-        helix_config.write_backup(root, "printer.cfg", text.encode("utf-8"), self.clock())
-        helix_config.prune_backups(root, "printer.cfg")
+    def _write_printer_cfg(self, config: Path, path: Path, text: str, new_text: str,
+                           edits_block: bool) -> None:
+        """Runs in a thread: the file is read again just before the write, so a
+        change made while the edit was prepared is refused, not overwritten."""
+        if helix_gcode_reader.read_file_text(str(path)) != text:
+            raise PrinterCfgMoved("printer.cfg changed while the edit was prepared")
+        if edits_block:
+            root = Path(config)
+            backup = helix_config.write_backup(root, "printer.cfg", text.encode("utf-8"),
+                                               self.clock())
+            helix_config.prune_backups(root, "printer.cfg", exclude=backup)
+        write_mesh_include_change(path, text, new_text)
 
 
 # Notifications to clients: notify_plr_progress, notify_plr_plan_ready,
