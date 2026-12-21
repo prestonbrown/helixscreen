@@ -5,12 +5,21 @@
 # helix_pa_gauge writes them. Marks: 'dry' (the nozzle at rest), then per
 # tested PA value 'k<K>' ... 'end<K>'.
 #
-# Nozzle force is mapped to outflow through the run's own steady levels (rest,
-# slow, fast), which absorbs the melt's non-linear force/flow curve. For each
-# PA value every slow->fast (up) and fast->slow (down) flow step is overlaid by
-# time since the step. The outflow error integrated after up steps minus that
-# after down steps rises with PA and crosses zero where outflow follows the
-# commanded flow.
+# Each flow step is a line reversal: the toolhead stops, then the next line
+# runs at the other flow rate. Klipper's PA retracts on the stop and advances
+# on the restart, so for each tested value the force just after a fast->slow
+# (down) step is compared with that same slow line's settled level later on.
+# Force still above it means pressure left over (too little PA), force below
+# it means PA took out too much. The result is the PA value where that excess
+# crosses zero.
+#
+# Only down steps set the result. After every step the force also creeps for
+# most of a second whatever PA is set (the melt catching up with the new flow,
+# larger the further the fast flow is past what the hotend melts), and that
+# creep is two to three times larger after a speed-up. Read as advance error,
+# it pulls a speed-up estimate well above the K a printed pattern shows. Up
+# steps, scored against the level right after their own transient, are kept
+# as a cross-check only.
 #
 # Runs in a subprocess of Klipper (pure stdlib, Python 3.7+), so a long fit
 # never stalls the reactor. Method after CNC Kitchen's PATuner and
@@ -25,14 +34,24 @@ import os
 import statistics
 import sys
 
-STEP_WIN = 0.45  # seconds scored after each flow step
-BIN = 0.005  # seconds per bin of the overlaid step response
 PRE_WIN = 0.25  # seconds of steady flow before a step
+# Scored window after a step. The first 10 ms still hold the falling edge of
+# the step itself; by 60 ms the PA transient is over.
+EARLY = (0.01, 0.06)
+# A slow line's settled level, before its own end at the next reversal.
+DOWN_REF = (0.15, 0.30)
+# A fast line's level right after its transient, before the creep moves on.
+UP_REF = (0.08, 0.14)
 MIN_STEPS = 8
+MIN_DOWN_PER_K = 3  # clean slow-down steps at every tested value
 MIN_SNR = 8.0
 MIN_STEP = 20000  # counts between the slow and fast levels
-MIN_FILL = 0.3  # fraction of step-response bins that must hold data
-MIN_R2 = 0.75
+MAX_K_SD = 0.004  # uncertainty of the crossing
+# Speed-up steps keep some creep even against their own early level and read
+# about 0.02 higher on clean runs; outside this band of up - down the two
+# edges no longer describe the same nozzle.
+UP_GAP = (-0.01, 0.03)
+MAX_RISE = 0.1  # fraction of the flow step a down excess may rise between values
 # Decode glitches read as zero or several million counts off; a real flow
 # step is a few hundred thousand at most, and its edge must survive.
 OUTLIER = 400000
@@ -100,29 +119,26 @@ def _window(samples, times, t0, t1):
     return [v for _, v in samples[bisect.bisect_left(times, t0):bisect.bisect_left(times, t1)]]
 
 
-def _flow_map(points):
-    """Piecewise-linear force -> flow through (force, flow) points."""
-    pts = sorted(points)
-    xs = [p[0] for p in pts]
+def _crossing(table, key):
+    """K where a falling per-value score crosses zero, interpolated between
+    the two tested values that straddle it, with its standard deviation."""
+    for r0, r1 in zip(table, table[1:]):
+        m0, m1 = r0[key], r1[key]
+        if m0 is not None and m1 is not None and m0 >= 0 > m1:
+            slope = (m0 - m1) / (r1["k"] - r0["k"])
+            return r0["k"] + m0 / slope, max(r0[key + "_se"], r1[key + "_se"]) / slope
+    return None, None
 
-    def f(x):
-        j = min(max(bisect.bisect_right(xs, x), 1), len(pts) - 1)
-        (x0, y0), (x1, y1) = pts[j - 1], pts[j]
-        return y0 + (y1 - y0) * (x - x0) / (x1 - x0) if x1 != x0 else y0
-    return f
+
+def _mean_se(values):
+    """Mean and its standard error, both None without enough values."""
+    if len(values) < 2:
+        return None, None
+    return statistics.mean(values), statistics.stdev(values) / len(values) ** 0.5
 
 
-def _fit_line(xs, ys):
-    n = len(xs)
-    mx, my = sum(xs) / n, sum(ys) / n
-    sxx = sum((x - mx) ** 2 for x in xs)
-    if not sxx:
-        return 0., my, 0.
-    a = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / sxx
-    b = my - a * mx
-    ss_tot = sum((y - my) ** 2 for y in ys)
-    ss_res = sum((y - (a * x + b)) ** 2 for x, y in zip(xs, ys))
-    return a, b, (1 - ss_res / ss_tot) if ss_tot else 0.
+def _round(x):
+    return round(x, 4) if x is not None else None
 
 
 def _no_result(problem, **extra):
@@ -175,57 +191,55 @@ def analyse(pressure, moves, marks):
     noise = statistics.pstdev(resid)
     step_counts = abs(p_fast - p_slow)
     snr = step_counts / noise if noise else float("inf")
-    outflow = _flow_map([(p_rest, 0.), (p_slow, slow), (p_fast, fast)])
 
-    nbins = int(round(STEP_WIN / BIN))
     table = []
     for k in ks:
         t0, t1 = mark_t["k%g" % k], mark_t.get("end%g" % k, float("inf"))
-        acc = {"up": [[0., 0] for _ in range(nbins)], "down": [[0., 0] for _ in range(nbins)]}
+        excess = {"up": [], "down": []}
         for ts, kind in steps:
             if not (t0 <= ts < t1):
                 continue
-            target = fast if kind == "up" else slow
-            i0 = bisect.bisect_left(times, ts)
-            i1 = bisect.bisect_left(times, ts + STEP_WIN)
-            for t, v in samples[i0:i1]:
-                b = min(int((t - ts) / BIN), nbins - 1)
-                acc[kind][b][0] += outflow(v) - target
-                acc[kind][b][1] += 1
-        err, fill = {}, {}
-        for kind in ("up", "down"):
-            means = [s / n for s, n in acc[kind] if n]
-            err[kind] = sum(means) * BIN * nbins / max(len(means), 1)
-            fill[kind] = len(means) / nbins
-        table.append({"k": k, "up": round(err["up"], 4), "down": round(err["down"], 4),
-                      "balance": round(err["up"] - err["down"], 4),
-                      "fill": round(min(fill["up"], fill["down"]), 2)})
+            ref_win = DOWN_REF if kind == "down" else UP_REF
+            early = _window(samples, times, ts + EARLY[0], ts + EARLY[1])
+            ref = _window(samples, times, ts + ref_win[0], ts + ref_win[1])
+            if len(early) < 10 or len(ref) < 10:
+                continue
+            # Both scores are positive when the step is under-advanced.
+            e = (statistics.mean(early) - statistics.median(ref)) / step_counts
+            excess[kind].append(e if kind == "down" else -e)
+        down, down_se = _mean_se(excess["down"])
+        up, up_se = _mean_se(excess["up"])
+        table.append({"k": k, "down": _round(down), "down_se": _round(down_se),
+                      "up": _round(up), "up_se": _round(up_se),
+                      "n_down": len(excess["down"]), "n_up": len(excess["up"])})
 
-    a, _, r2 = _fit_line([r["k"] for r in table], [r["balance"] for r in table])
-    # Balance is not linear over a wide PA range: take the zero crossing
-    # between the two tested values that straddle it.
-    fitted = None
-    for r0, r1 in zip(table, table[1:]):
-        if r0["balance"] <= 0 < r1["balance"]:
-            fitted = r0["k"] + (r1["k"] - r0["k"]) * (
-                -r0["balance"] / (r1["balance"] - r0["balance"]))
-            break
+    fitted, k_sd = _crossing(table, "down")
+    up_k, _ = _crossing(table, "up")
     problems = []
     if snr < MIN_SNR:
         problems.append("signal/noise %.1f < %.0f" % (snr, MIN_SNR))
     if step_counts < MIN_STEP:
         problems.append("flow step %.0f counts < %d" % (step_counts, MIN_STEP))
-    if min(r["fill"] for r in table) < MIN_FILL:
-        problems.append("step response coverage below %d%%" % (MIN_FILL * 100))
-    if any(r1["balance"] < r0["balance"] - 0.1 for r0, r1 in zip(table, table[1:])):
-        problems.append("balance does not rise with PA")
-    if r2 < MIN_R2:
-        problems.append("trend R2 %.2f < %.2f" % (r2, MIN_R2))
+    few = [r["k"] for r in table if r["n_down"] < MIN_DOWN_PER_K]
+    if few:
+        problems.append("fewer than %d clean slow-down steps at K %s"
+                        % (MIN_DOWN_PER_K, ", ".join("%g" % k for k in few)))
+    scored = [r["down"] for r in table if r["down"] is not None]
+    if any(d1 > d0 + MAX_RISE for d0, d1 in zip(scored, scored[1:])):
+        problems.append("slow-down response does not fall with PA")
     if fitted is None:
         problems.append("result outside the tested range")
-    return {"fitted": round(fitted, 4) if fitted is not None else None,
+    else:
+        if not k_sd <= MAX_K_SD:
+            problems.append("result uncertain by %.3f > %.3f" % (k_sd, MAX_K_SD))
+        if up_k is None:
+            problems.append("speed-up steps give no crossing to check against")
+        elif not UP_GAP[0] <= up_k - fitted <= UP_GAP[1]:
+            problems.append("speed-up steps disagree: K %.3f against %.3f" % (up_k, fitted))
+    return {"fitted": _round(fitted),
             "reliable": not problems, "problems": problems,
-            "r2": round(r2, 3), "slope": round(a, 3), "snr": round(snr, 1),
+            "k_sd": _round(k_sd), "speed_up_k": _round(up_k),
+            "snr": round(snr, 1),
             "levels": {"rest": round(p_rest), "slow": round(p_slow),
                        "fast": round(p_fast), "noise_sd": round(noise, 1)},
             "flow_mm_s": {"slow": round(slow, 3), "fast": round(fast, 3)},
