@@ -354,6 +354,15 @@ class CompanionManager:
                 if c is not None:
                     self.state[c.name] = {"installed": False, "restart_pending": False,
                                           "reason": "%s_failed: %s" % (kind, e)}
+        # An include a past build left below the SAVE_CONFIG block is moved up;
+        # a correct file is not written.
+        if klipper_path and any(c.feature in enabled and self.state.get(
+                c.name, {}).get("installed", installed.get(c.name, {}).get("cfg"))
+                for c in COMPANIONS):
+            try:
+                ensure_include(config_dir)
+            except OSError:
+                logging.exception("HelixPrint: companion include repair failed")
         for c in COMPANIONS:
             self.state.setdefault(c.name, {"installed": bool(installed.get(c.name, {}).get("cfg")),
                                            "restart_pending": False, "reason": None})

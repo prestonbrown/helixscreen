@@ -87,3 +87,8 @@ def test_repair_keeps_another_features_lines_below_untouched():
 def test_a_stray_marker_is_replaced_not_duplicated_above_the_block():
     out = pc.add_include(USER + A_MARK + "\n" + SAVE, A_MARK, A_LINE)
     assert out.count(A_MARK) == 1 and out == USER + BLOCK + SAVE
+
+
+def test_an_include_below_the_header_reads_as_not_present():
+    assert not pc.include_present(USER + SAVE + BLOCK, A_LINE)
+    assert pc.include_present(USER + BLOCK + SAVE, A_LINE)

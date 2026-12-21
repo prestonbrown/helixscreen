@@ -23,8 +23,12 @@ BACKUP_SUFFIX = ".helixscreen-bak"
 
 
 def include_present(text: str, line: str) -> bool:
-    """True when the include is there, whosever hand added it."""
-    return any(l.strip() == line for l in text.splitlines())
+    """True when the include is there and Klipper reads it: an include below
+    the SAVE_CONFIG header counts as absent, because it makes Klipper discard
+    the saved values and so has to be moved."""
+    lines = text.splitlines(True)
+    header = _header_at(lines)
+    return any(l.strip() == line for l in (lines if header is None else lines[:header]))
 
 
 def strip_include(text: str, marker: str, line: str) -> Tuple[str, int]:
