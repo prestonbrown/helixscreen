@@ -52,13 +52,16 @@ def add_include(text: str, marker: str, line: str) -> Optional[str]:
     the header moves above it and nothing else changes."""
     lines = text.splitlines(True)
     header = _header_at(lines)
-    below = header is not None and any(l.strip() == line for l in lines[header:])
-    if include_present(text, line) and not below:
+    ours_below = header is not None and any(
+        l.strip() in (marker, line) for l in lines[header:])
+    if include_present(text, line) and not ours_below:
         return None
-    ours = (marker, line)
-    if below:
-        lines = lines[:header] + [l for l in lines[header:] if l.strip() not in ours]
-    elif any(l.strip() == marker for l in lines):
+    if ours_below:
+        lines = lines[:header] + [l for l in lines[header:] if l.strip() not in (marker, line)]
+    if ours_below and include_present("".join(lines), line):
+        # Ours was below the header and the same include already sits above.
+        return "".join(lines)
+    if any(l.strip() == marker for l in lines):
         lines = [l for l in lines if l.strip() != marker]
         header = _header_at(lines)
     block = [marker + "\n", line + "\n"]

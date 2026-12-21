@@ -92,3 +92,16 @@ def test_a_stray_marker_is_replaced_not_duplicated_above_the_block():
 def test_an_include_below_the_header_reads_as_not_present():
     assert not pc.include_present(USER + SAVE + BLOCK, A_LINE)
     assert pc.include_present(USER + BLOCK + SAVE, A_LINE)
+
+
+def test_ours_below_and_the_users_own_include_above_leaves_one_include():
+    text = USER + A_LINE + "\n" + SAVE + BLOCK
+    out = pc.add_include(text, A_MARK, A_LINE)
+    assert out == USER + A_LINE + "\n" + SAVE
+    assert pc.add_include(out, A_MARK, A_LINE) is None
+
+
+def test_a_stray_marker_above_and_ours_below_leave_one_marker():
+    text = USER + A_MARK + "\n" + SAVE + BLOCK
+    out = pc.add_include(text, A_MARK, A_LINE)
+    assert out.count(A_MARK) == 1 and out == USER + BLOCK + SAVE
