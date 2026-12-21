@@ -26,6 +26,7 @@
 #include "ams_backend_cfs.h"
 #include "ams_backend_happy_hare.h"
 #include "ams_backend_snapmaker.h"
+#include "ams_error_bridge.h"
 #include "ams_state.h"
 #include "ams_step_operation.h"
 #include "ams_types.h"
@@ -37,6 +38,7 @@
 #include "moonraker_client_mock.h"
 #include "post_op_cooldown_manager.h"
 #include "printer_temperature_state.h"
+#include "recovery_modal_presenter.h"
 #include "test_helpers/afc_test_access.h"
 #include "test_helpers/ams_sidebar_xml.h"
 #include "test_helpers/ams_state_test_access.h"
@@ -1246,6 +1248,37 @@ TEST_CASE_METHOD(OptimisticSidebarFixture,
     CHECK(shown_action() == AmsAction::UNLOADING);
     CHECK(shown_steps() == helix::StepOperationType::UNLOAD);
     CHECK(steps_shown());
+}
+
+TEST_CASE_METHOD(OptimisticSidebarFixture,
+                 "CFS box.py: a retried unload heats past the fault the box still holds",
+                 "[ams][optimistic_action][cfs][preheat]") {
+    auto& cfs = build_fork_cfs(*this);
+    const nlohmann::json stall = load_cfs_fixture("cfs_k2plus_unload_hub_stall.json");
+    const auto fault_frame = [&]() {
+        cfs.fire_status(nlohmann::json{{"params", nlohmann::json::array({stall["failed"], 0.0})}});
+        let_watchdog_run();
+        settle_queue();
+    };
+    helix::ui::RecoveryModalPresenter presenter(nullptr);
+    helix::AmsErrorBridge bridge(presenter);
+    bridge.start();
+    set_nozzle(25, 0);
+
+    // The stall the last unload left latched, shown and then closed.
+    fault_frame();
+    REQUIRE(shown_action() == AmsAction::ERROR);
+    REQUIRE(presenter.is_visible());
+    presenter.dismiss();
+
+    // The user cleared the jam and unloads again on a cold nozzle; the box
+    // keeps reporting the old fault until a command takes the path.
+    sidebar_->handle_unload(1);
+    REQUIRE(heater_.get().pending());
+    fault_frame();
+    CHECK(shown_action() != AmsAction::ERROR);
+    CHECK(steps_shown());
+    CHECK_FALSE(presenter.is_visible());
 }
 
 TEST_CASE_METHOD(OptimisticSidebarFixture,

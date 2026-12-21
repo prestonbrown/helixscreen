@@ -1639,12 +1639,24 @@ void AmsBackendCfs::apply_box_frame_locked(BoxFrame& f) {
     apply_box_fault_locked(f);
 }
 
+void AmsBackendCfs::note_operation_pending() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    acknowledged_box_fault_ = box_fault_;
+    if (system_info_.action == AmsAction::ERROR && box_notice_ == BoxNotice::Failed) {
+        clear_box_notice_locked(BoxNotice::Failed);
+        system_info_.action = AmsAction::IDLE;
+    }
+}
+
 void AmsBackendCfs::apply_box_fault_locked(const BoxFrame& f) {
     if (!f.is_flat) {
         return;
     }
     const bool had = box_fault_.has_value();
     box_fault_ = f.box_fault;
+    if (box_fault_ != acknowledged_box_fault_) {
+        acknowledged_box_fault_.reset();
+    }
     const bool shown = system_info_.action == AmsAction::ERROR && box_notice_ == BoxNotice::Failed;
     if (!box_fault_) {
         if (had && shown) {
@@ -1657,7 +1669,8 @@ void AmsBackendCfs::apply_box_fault_locked(const BoxFrame& f) {
     // In a print the module pauses the job and states what it needs, and a
     // command still under way settles itself (the app's script through
     // abort_action_state, which takes the fault's wording).
-    if (job_holds_machine(last_lifecycle_) || (system_info_.action != AmsAction::IDLE && !shown)) {
+    if (job_holds_machine(last_lifecycle_) || (system_info_.action != AmsAction::IDLE && !shown) ||
+        acknowledged_box_fault_) {
         return;
     }
     if (!shown || box_notice_detail_ != *box_fault_) {
@@ -4345,6 +4358,7 @@ void AmsBackendCfs::drop_box_operation_locked() {
         system_info_.action = AmsAction::IDLE;
     }
     box_fault_.reset();
+    acknowledged_box_fault_.reset();
     clear_box_notice_locked(box_notice_);
     if (box_operation_borrowed_action_) {
         if (system_info_.action == *box_operation_borrowed_action_ && !phase_tracker_.active) {

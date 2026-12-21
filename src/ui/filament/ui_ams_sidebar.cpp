@@ -1599,6 +1599,7 @@ void AmsOperationSidebar::start_operation(StepOperationType op_type, int target_
     // (prestonbrown/helixscreen#1057).
     AmsBackend* backend = AmsState::instance().get_backend();
     if (backend && backend->holds_optimistic_action()) {
+        backend->note_operation_pending();
         AmsState::instance().hold_optimistic_action(kOptimisticPreheatHold);
     }
 }

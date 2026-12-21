@@ -3063,6 +3063,16 @@ class AmsBackend : public AmsCapabilityHost {
     }
 
     /**
+     * @brief The UI started a load or unload it sends after its preheat
+     *
+     * Called before the preheat when holds_optimistic_action() is true. A fault
+     * the backend latched before now is what the user is retrying past, so it
+     * must neither end the held action nor raise again while the nozzle heats.
+     * Default: nothing.
+     */
+    virtual void note_operation_pending() {}
+
+    /**
      * @brief Whether an unload here is always a whole operation, never the
      *        first half of a swap
      *
