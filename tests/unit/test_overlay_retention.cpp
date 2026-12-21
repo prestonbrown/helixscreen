@@ -17,6 +17,7 @@
 #include "layout_manager.h"
 #include "overlay_base.h"
 #include "overlay_retention.h"
+#include "theme_manager.h"
 
 #include "../catch_amalgamated.hpp"
 
@@ -358,4 +359,32 @@ TEST_CASE_METHOD(RetentionFixture, "an open queued before a kept tree is freed k
     NavigationManager::instance().go_back();
     settle();
     process_async_timers();
+}
+
+TEST_CASE_METHOD(RetentionFixture, "a palette change frees the kept trees", "[overlay_retention]") {
+    CountingOverlay overlay;
+    open_and_close(overlay);
+    REQUIRE(OverlayRetention::instance().is_retained(&overlay));
+
+    SECTION("the same palette applied again keeps them") {
+        theme_manager_notify_change();
+        settle();
+        process_async_timers();
+        CHECK(overlay.get_root() != nullptr);
+        CHECK(OverlayRetention::instance().is_retained(&overlay));
+    }
+    SECTION("another palette frees them, and the next open builds in it") {
+        REQUIRE(theme_manager_supports_dark_mode());
+        REQUIRE(theme_manager_supports_light_mode());
+        theme_manager_toggle_dark_mode();
+        settle();
+        process_async_timers();
+        const bool freed = overlay.get_root() == nullptr;
+        theme_manager_toggle_dark_mode();
+        settle();
+        process_async_timers();
+        CHECK(freed);
+        open_and_close(overlay);
+        CHECK(overlay.create_calls == 2);
+    }
 }

@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include "core/observer_guard.h"
 #include "memory_monitor.h"
 #include "memory_utils.h"
 #include "overlay_base.h"
@@ -9,6 +10,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <list>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -95,7 +97,9 @@ class RetainedTreeLru {
  * hidden and registered, and the next show() pushes it as it is. Trees leave
  * the set least recently closed first when a newer one needs the room, all at
  * once when MemoryMonitor reports warning pressure, and one by one when
- * their overlay is shown, embedded, destroyed or cleaned up. Main thread only.
+ * their overlay is shown, embedded, destroyed or cleaned up, and all at once
+ * on a palette change: colors a build paints by hand would show the old theme.
+ * Main thread only.
  *
  * Off until enable(): the app turns it on at startup, so a unit test sees the
  * destroy-on-close behavior unless it opts in.
@@ -106,7 +110,8 @@ class OverlayRetention {
 
     static OverlayRetention& instance();
 
-    /// Turn retention on and register the pressure responder (idempotent).
+    /// Turn retention on and register the pressure responder and the theme
+    /// observer (idempotent).
     void enable();
     /// Turn it off, releasing every kept tree.
     void disable();
@@ -145,6 +150,9 @@ class OverlayRetention {
     RetainedTreeLru lru_;
     BudgetSource budget_source_ = nullptr;
     MemoryMonitor::PressureResponderId responder_id_ = 0;
+    ObserverGuard theme_observer_;
+    /// The palette the kept trees were built in.
+    std::string palette_key_;
 };
 
 } // namespace helix::ui
