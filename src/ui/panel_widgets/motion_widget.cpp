@@ -28,52 +28,16 @@ void open_motion_controls(lv_obj_t* parent_screen) {
 }
 
 MotionWidget::MotionWidget(const std::string& instance_id)
-    : TiledPanelWidget(instance_id, TileSizing::Content{"", "", "Motion", false}),
-      full_page_(sizing_, kMotionFunction,
-                 []() -> OverlayBase& { return get_global_motion_panel(); }) {}
-
-MotionWidget::~MotionWidget() {
-    detach();
-}
-
-void MotionWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
-    widget_obj_ = widget_obj;
-    parent_screen_ = parent_screen;
-    full_page_.attach(widget_obj);
-    install_delete_hook(widget_obj);
-}
-
-void MotionWidget::detach() {
-    uninstall_delete_hook();
-    full_page_.detach();
-    widget_obj_ = nullptr;
-    parent_screen_ = nullptr;
-}
-
-void MotionWidget::on_hooked_root_deleted() {
-    full_page_.on_tile_deleted();
-}
-
-void MotionWidget::on_activate() {
-    full_page_.activate();
-}
-
-void MotionWidget::on_deactivate() {
-    full_page_.deactivate();
-}
-
-void MotionWidget::on_size_changed(int colspan, int rowspan, int width_px, int height_px) {
-    TiledPanelWidget::on_size_changed(colspan, rowspan, width_px, height_px);
-    full_page_.set_placement(fills_extra_page(), page_index());
-}
+    : FullPageTileWidget(instance_id, TileSizing::Content{"", "", "Motion", false}, kMotionFunction,
+                         []() -> OverlayBase& { return get_global_motion_panel(); }) {}
 
 void MotionWidget::handle_click() {
     // A full page's tile root is the page itself; a tap on its frame is not a
     // request to open the controls it already shows.
-    if (full_page_.is_full_page()) {
+    if (showing_full_page()) {
         return;
     }
-    open_motion_controls(parent_screen_);
+    open_motion_controls(parent_screen());
 }
 
 void MotionWidget::clicked_cb(lv_event_t* e) {

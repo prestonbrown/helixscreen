@@ -3,8 +3,7 @@
 
 #pragma once
 
-#include "src/ui/panel_widgets/full_page_host.h"
-#include "src/ui/panel_widgets/tiled_panel_widget.h"
+#include "src/ui/panel_widgets/full_page_tile_widget.h"
 
 #include <string>
 
@@ -17,34 +16,14 @@ inline constexpr const char kMotionFunction[] = "motion";
 /// placed, else the Motion overlay on @p parent_screen.
 void open_motion_controls(lv_obj_t* parent_screen);
 
-/// The Motion tile. Multi-instance, so a compact tile on one page and a full
-/// page (FullPageHost) on another can both exist; the compact one jumps there.
-class MotionWidget : public TiledPanelWidget {
+/// The Motion tile; its full page hosts the Motion overlay's own tree.
+class MotionWidget : public FullPageTileWidget {
   public:
     explicit MotionWidget(const std::string& instance_id);
-    ~MotionWidget() override;
-
-    void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
-    void detach() override;
-    void on_activate() override;
-    void on_deactivate() override;
-    void on_size_changed(int colspan, int rowspan, int width_px, int height_px) override;
-
-  protected:
-    void on_hooked_root_deleted() override;
-
-  public:
-    const FullPageHost& full_page() const {
-        return full_page_;
-    }
 
     static void clicked_cb(lv_event_t* e);
 
   private:
-    FullPageHost full_page_;
-    lv_obj_t* widget_obj_ = nullptr;
-    lv_obj_t* parent_screen_ = nullptr;
-
     void handle_click();
 };
 
