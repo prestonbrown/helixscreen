@@ -1628,6 +1628,8 @@ TEST_CASE_METHOD(PagesFixture, "a firmware-kept runout reads on the summary, rea
         CHECK(access.shown("lane_line_chevron"));
         CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "ams_edit_lane_tap")) ==
               static_cast<int>(helix::spool_assign::LaneTap::RefillToggle));
+        // It opens the unit's Endless Spool switch, so it is named for that, not the lane.
+        CHECK(access.subject_text("ams_edit_lane_title") == lv_tr("Endless Spool"));
     }
     SECTION("unsupported: no row") {
         mock->caps.availability = EndlessSpoolAvailability::Unsupported;

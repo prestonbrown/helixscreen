@@ -1419,12 +1419,9 @@ void AmsEditOverlay::update_lane_line() {
         lane_working_.backup >= 0 ? lane_label(noun, lane_working_.backup) : std::string();
 
     // The summary's row: "Lane Settings" over "Assigned T0 · Pauses on runout".
+    // The XML shows it only where a lane setting can change or a runout is stated.
     // The tool number is the lane's mapping, which G-code T0 loads; on a rig of
     // several heads it names no head.
-    // The XML shows it only where a lane setting can change.
-    const std::string title = fmt::format(fmt::runtime(lv_tr("{} Settings")), noun_text(noun));
-    snprintf(lane_title_buf_, sizeof(lane_title_buf_), "%s", title.c_str());
-    lv_subject_set_string(&lane_title_subject_, lane_title_buf_);
     std::string line;
     if (tool_row) {
         line = lane_working_.tool >= 0
@@ -1465,9 +1462,16 @@ void AmsEditOverlay::update_lane_line() {
         refill_switchable = caps.switchable && !runout.empty();
     }
     lv_subject_set_int(&runout_stated_subject_, !backup_editable && !runout.empty() ? 1 : 0);
-    lv_subject_set_int(&lane_tap_subject_,
-                       static_cast<int>(spool_assign::lane_tap(tool_editable || backup_editable,
-                                                               refill_switchable)));
+    const spool_assign::LaneTap tap =
+        spool_assign::lane_tap(tool_editable || backup_editable, refill_switchable);
+    lv_subject_set_int(&lane_tap_subject_, static_cast<int>(tap));
+    // The row is named for what a tap opens: the lane's own settings, or,
+    // where no lane setting can change, the unit's Endless Spool switch.
+    const std::string title = tap == spool_assign::LaneTap::LanePage
+                                  ? fmt::format(fmt::runtime(lv_tr("{} Settings")), noun_text(noun))
+                                  : std::string(lv_tr("Endless Spool"));
+    snprintf(lane_title_buf_, sizeof(lane_title_buf_), "%s", title.c_str());
+    lv_subject_set_string(&lane_title_subject_, lane_title_buf_);
     if (!runout.empty()) {
         line += (line.empty() ? "" : " · ") + runout;
     }
