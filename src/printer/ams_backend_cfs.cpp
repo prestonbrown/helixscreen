@@ -4435,8 +4435,11 @@ void AmsBackendCfs::apply_synthesized_action_locked() {
     } else if (phase_tracker_.started_with_filament && !phase_tracker_.seen_filament_drop) {
         // Swap or unload, before the cutter trips — Cut/Tip phase.
         synth = AmsAction::CUTTING;
-    } else if (phase_tracker_.seen_filament_drop && !phase_tracker_.seen_filament_rise) {
-        // After cut, before new filament arrives (or whole unload retract).
+    } else if ((phase_tracker_.seen_filament_drop && !phase_tracker_.seen_filament_rise) ||
+               phase_tracker_.intent == AmsAction::UNLOADING) {
+        // After cut, before new filament arrives (or whole unload retract). An
+        // unload feeds nothing, so it stays an unload even when the filament
+        // started short of the toolhead sensor and never crosses it.
         synth = AmsAction::UNLOADING;
     } else {
         // Fresh-load feed, post-feed swap, or post-purge tail.

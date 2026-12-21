@@ -159,6 +159,40 @@ TEST_CASE_METHOD(FailedCommandTelemetryFixture,
     CHECK(events[0]["error_class"] == "jam");
 }
 
+TEST_CASE_METHOD(FailedCommandTelemetryFixture,
+                 "An unload from a slot clear of the toolhead sensor is recorded as an unload",
+                 "[ams][cfs][operation][telemetry]") {
+    // Slot 1 is loaded but its filament sits short of the toolhead sensor, so
+    // the module skips the heat and cut and only pulls it back.
+    auto& tm = TelemetryManager::instance();
+    tm.set_enabled(true);
+    auto guards = tm.init_filament_op_observer();
+    feed(json{{"filament_switch_sensor filament_sensor", {{"filament_detected", false}}}});
+
+    REQUIRE(backend->unload_filament(1).success());
+    // The sidebar's watchdog syncs while the module has yet to report.
+    AmsState::instance().sync_from_backend();
+    CHECK(action() == AmsAction::UNLOADING);
+    json running = stall["running"];
+    running["box"]["operation"]["steps"] =
+        json::array({stall["running"]["box"]["operation"]["steps"][1]});
+    feed(running);
+    CHECK(action() == AmsAction::UNLOADING);
+
+    json done = recovered();
+    done["box"]["loaded_slot"] = -1;
+    feed(done);
+    CfsTestAccess::complete_action(*backend);
+    drain();
+    REQUIRE(action() == AmsAction::IDLE);
+    tm.flush_filament_ops();
+
+    const auto events = filament_ops(tm);
+    REQUIRE(events.size() == 1);
+    CHECK(events[0]["op"] == "unload");
+    CHECK(events[0]["outcome"] == "success");
+}
+
 TEST_CASE_METHOD(FailedCommandFixture, "A fatal box fault stays on the status line until it clears",
                  "[ams][cfs][operation]") {
     failed_unload();
