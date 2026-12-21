@@ -324,8 +324,17 @@ void PrinterImageWidget::select_light(const std::string& key) {
 }
 
 void PrinterImageWidget::on_activate() {
+    on_screen_ = true;
+    update_glow_pulses();
+    update_fan_spin();
     // Re-check printer image and name (may have changed in printer manager overlay)
     reload_from_config();
+}
+
+void PrinterImageWidget::on_deactivate() {
+    on_screen_ = false;
+    update_glow_pulses();
+    update_fan_spin();
 }
 
 void PrinterImageWidget::reload_from_config() {
@@ -779,21 +788,11 @@ void PrinterImageWidget::update_callouts() {
              ui::toolhead_chip_text(callout_full_text_[static_cast<size_t>(CalloutKind::Nozzle)],
                                     fan_buf));
 
-    const bool animate = DisplaySettingsManager::instance().get_animations_enabled();
     callout_bed_heat_ = bed_heat;
     callout_chamber_heat_ = heater_display(chamber_cur, chamber_tgt).state;
+    callout_fan_pct_ = fan;
     update_glow_pulses();
-    // Restarting a spin resets its rotation, so only a speed or preference
-    // change touches it, never a temperature tick.
-    const int spin = animate ? fan : 0;
-    if (widget_obj_ && spin != callout_spin_pct_) {
-        callout_spin_pct_ = spin;
-        lv_obj_t* icon = lv_obj_find_by_name(widget_obj_, "callout_fan_icon");
-        if (spin > 0)
-            helix::ui::fan_spin_start(icon, spin);
-        else
-            helix::ui::fan_spin_stop(icon);
-    }
+    update_fan_spin();
     if (changed)
         schedule_callout_layout();
 }
@@ -990,14 +989,33 @@ void PrinterImageWidget::update_glow_pulses() {
     if (!widget_obj_)
         return;
     // The XML hides a glow at level 0 and in the modes with nothing to draw on.
+    // A covered panel still redraws a running pulse every frame, under the cover.
     const auto mode = static_cast<CalloutMode>(lv_subject_get_int(callout_.mode));
-    const bool drawable = mode != CalloutMode::ImageOnly && mode != CalloutMode::Docked;
+    const bool drawable =
+        on_screen_ && mode != CalloutMode::ImageOnly && mode != CalloutMode::Docked;
     helix::ui::heat_glow_update_pulse(lv_obj_find_by_name(widget_obj_, "callout_bed_glow"),
                                       callout_bed_heat_,
                                       drawable && lv_subject_get_int(callout_.bed_glow_level) != 0);
     helix::ui::heat_glow_update_pulse(
         lv_obj_find_by_name(widget_obj_, "callout_chamber_glow"), callout_chamber_heat_,
         drawable && lv_subject_get_int(callout_.chamber_glow_level) != 0);
+}
+
+void PrinterImageWidget::update_fan_spin() {
+    if (!widget_obj_)
+        return;
+    const bool animate = DisplaySettingsManager::instance().get_animations_enabled();
+    // Restarting a spin resets its rotation, so only a speed, preference or
+    // visibility change touches it, never a temperature tick.
+    const int spin = animate && on_screen_ ? callout_fan_pct_ : 0;
+    if (spin == callout_spin_pct_)
+        return;
+    callout_spin_pct_ = spin;
+    lv_obj_t* icon = lv_obj_find_by_name(widget_obj_, "callout_fan_icon");
+    if (spin > 0)
+        helix::ui::fan_spin_start(icon, spin);
+    else
+        helix::ui::fan_spin_stop(icon);
 }
 
 void PrinterImageWidget::place_printer_image(const CalloutRect* moved) {
