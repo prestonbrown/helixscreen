@@ -505,32 +505,41 @@ The armv7 binary (CC1 and AD5M, 110-128 MB boards) links the code it runs at idl
 | Default link | 9,768 kB | 14,684 kB |
 | Hot code first | 5,688 kB | 10,944 kB |
 
+The unified mips binary (2026-12-20, 4.6 MB touched of a 36 MB segment, Home plus the flip-clock saver):
+
+| | K1C text RSS, refault +120 s | Creator 5 Pro at MemAvailable ~25 MB: major faults per hour, Klipper / Moonraker / us | RssFile |
+|---|---:|---:|---:|
+| Default link | 15,124 kB | 258 / 892 / 713 | 6,656 kB |
+| Hot code first | 7,160 kB | 130 / 545 / 321 | 5,424 kB |
+
+The Creator 5 Pro figures are three 17-minute windows per build, alternated, with a hog holding MemAvailable near 25 MB; Klipper's rate halved in each adjacent pair of windows. With 135 MB available neither build faults and both keep about 33 MB of text resident.
+
 Fresh starts look the same either way: startup maps nearly all of the text. A board with free memory never reclaims it, so order does not matter there.
 
 **How it works.**
 
 | Piece | What it does |
 |---|---|
-| `mk/hotcode/armv7.list` | The hot list: one input section per line, `<.text or .rodata>`, the ld input pattern, the bytes it had when traced, in placement order |
+| `mk/hotcode/armv7.list`, `mk/hotcode/mips.list` | The hot lists, one per platform (armv7 traced on a CC1, the unified mips binary on a K1C): one input section per line, `<.text or .rodata>`, the ld input pattern, the bytes it had when traced, in placement order. Lists do not carry across architectures: the armv7 list placed 62% of its bytes in a mips link (glibc against musl members, different GCC clones) |
 | `scripts/hotcode.py` | `trace-to-list` makes a list from a device trace, `gen-ld` makes the linker script, `coverage` reports how much of the list a link placed. Tests: `tests/python/test_hotcode.py` |
 | `mk/hotcode.mk` | Generates `build/<platform>/hotcode/hotcode.ld` and passes `-Wl,-T,<it> -Wl,-Map,<map>` to the main binary's link only (splash and watchdog are untouched); `HOTCODE=0` keeps only the map |
 | `HOTCODE_LIST` in `mk/cross.mk` | The platform block that names a list turns the feature on |
 
 - **The script uses `INSERT BEFORE .text` and `INSERT BEFORE .rodata`.** bfd keeps its built-in default script, and the listed sections land in `.text.helix_hot` and `.rodata.helix_hot` ahead of it, in the same read-execute segment. bfd 2.36 (the armv7 toolchain) has no `--section-ordering-file`; this works on it and on any later binutils.
 - **A stale list never breaks the link.** A pattern that matches nothing is ignored by ld, and that function is placed as before. It costs part of the saving.
-- **Exact names, not addresses.** Each line is a section name (`*(.text._ZN...)`) or an archive member (`*libc.a:memcpy.o(.text)`). GCC's clone counters (`.isra.0`, `.constprop.1`, `.lto_priv.2`) are counted per name and are almost always 0, so they rarely move. A section-name wildcard is refused: bfd 2.36 compares each one against every input section, and a wildcard per clone took the armv7 link from 13 to 27 minutes, where exact names are hash lookups.
+- **Exact names, not addresses.** Each line is a section name (`*(.text._ZN...)`) or an archive member (`*libc.a:memcpy.o(.text)`, or musl's `*libc.a:vfprintf.lo(.text.printf_core)`). GCC's clone counters (`.isra.0`, `.constprop.1`, `.lto_priv.2`) are counted per name and are almost always 0, so they rarely move. A section-name wildcard is refused: bfd 2.36 compares each one against every input section, and a wildcard per clone took the armv7 link from 13 to 27 minutes, where exact names are hash lookups.
 - **Merged string sections and linker stubs stay where the default script puts them.** Splitting a merged section would stop ld merging its duplicates.
 - **Crash symbolization is unchanged.** The `.sym` and `.debug` files are taken from the binary as linked, and the hot region lies inside `__executable_start` to `_etext`, the range the crash handler checks. `__helix_hot_text_start` and `__helix_hot_text_end` mark the region in the symbol map.
 
 **Coverage.** Each link with a list writes `build/<platform>/hotcode/coverage.txt` and prints one line: the share of the listed bytes the link placed in the hot sections, and how many patterns matched. Under 85% (`HOTCODE_WARN_BELOW`) it prints a warning, a GitHub annotation in CI, and the 20 largest sections that no longer match. It never fails a build. The release workflow uploads the file with each platform's symbols.
 
-**Turning it off.** `make PLATFORM_TARGET=armv7 HOTCODE=0` links in the default order (it still writes the link map, for a trace). To drop it for good, remove `HOTCODE_LIST` from the armv7 block in `mk/cross.mk`.
+**Turning it off.** `make PLATFORM_TARGET=armv7 HOTCODE=0` (or `PLATFORM_TARGET=mips`) links in the default order (it still writes the link map, for a trace). To drop it for good, remove `HOTCODE_LIST` from that platform's block in `mk/cross.mk`.
 
 **Refreshing the list.** Refresh when the coverage warning appears, and at each `x.y.0` release candidate:
 
-1. Build the candidate release-style (`make PLATFORM_TARGET=armv7 HELIX_PACKAGING=1`) and keep `build/armv7/hotcode/helix-screen.map` (with `HOTCODE=0` for a trace free of the old order).
-2. On a lab CC1 under `device:cc1`, with the printer idle, run the binary with `read_ahead_kb=0` on the boot device (`scripts/hotcode-device.sh ra-set 0` before starting it). After 3-4 minutes on Home, `scripts/hotcode-device.sh trace 180 <out>` drops its text from memory and page cache, idles 180 s and writes the segment's pagemap; it prints the segment start. Put `read_ahead_kb` back. With nothing cached, fault-around has no neighbors to map, so the present pages are the touched ones. The helper runs on the printer: `ssh root@<printer> 'sh -s trace 180 /tmp/pm.bin' < scripts/hotcode-device.sh`.
-3. `python3 scripts/hotcode.py trace-to-list <map> <pagemap dump> <segment start> --source "<what was traced>" > mk/hotcode/armv7.list`, then commit the list on its own.
+1. Build the candidate release-style (`make PLATFORM_TARGET=armv7 HELIX_PACKAGING=1`, or `mips`) and keep `build/<platform>/hotcode/helix-screen.map` (with `HOTCODE=0` for a trace free of the old order).
+2. On a lab CC1 under `device:cc1` (armv7) or the K1C under `device:k1c` (mips; the Creator 5 Pro's kernel has no pagemap), with the printer idle, run the binary with `read_ahead_kb=0` on the boot device (`scripts/hotcode-device.sh ra-set 0` before starting it). After 3-4 minutes on Home, `scripts/hotcode-device.sh trace 180 <out>` drops its text from memory and page cache, idles 180 s and writes the segment's pagemap; it prints the segment start. Put `read_ahead_kb` back. With nothing cached, fault-around has no neighbors to map, so the present pages are the touched ones. The K1's 4.4 kernel has no `process_madvise`: there the helper stops every thread under ptrace, runs `madvise(MADV_DONTNEED)` inside the app and drops the page cache before letting them go. Idle runs into the screensaver after 10 minutes, so trace both and OR the pagemaps (same segment start) into one dump; the mips list is three traces: Home, Home into the default flip-clock saver, the saver. The helper runs on the printer: `ssh root@<printer> 'sh -s trace 180 /tmp/pm.bin' < scripts/hotcode-device.sh`.
+3. `python3 scripts/hotcode.py trace-to-list <map> <pagemap dump> <segment start> --source "<what was traced>" > mk/hotcode/<platform>.list`, then commit the list on its own.
 4. To check the saving, `scripts/hotcode-device.sh refault` on each binary after 5 minutes on Home: it pages the text out and reports text RSS at +1, +8 and +120 s. The +120 s figure is the steady state.
 
 ---
@@ -2474,7 +2483,7 @@ from `helix_version.h`; the macro is not visible anywhere else.
 | `TARGET_ARCH` | Target architecture for the active cross target |
 | `TARGET_TRIPLE` | Toolchain triple (e.g. `aarch64-linux-gnu`) |
 | `STRIP_BINARY` | Whether to strip the output binary for size |
-| `HOTCODE_LIST` | Hot list the main binary's link places first (armv7: `mk/hotcode/armv7.list`). `HOTCODE=0` turns it off for one build; see "Hot-code ordering" |
+| `HOTCODE_LIST` | Hot list the main binary's link places first (armv7: `mk/hotcode/armv7.list`, mips: `mk/hotcode/mips.list`). `HOTCODE=0` turns it off for one build; see "Hot-code ordering" |
 | `FONT_TIERS` | Which font size tiers to embed for the target — see below |
 
 #### FONT_TIERS
