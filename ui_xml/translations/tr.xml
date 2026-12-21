@@ -6451,6 +6451,7 @@
   <translation tag="Upload the file again." tr="Dosyayı yeniden yükleyin."/>
   <translation tag="Upload the file again. If it happens again, the storage may be failing." tr="Dosyayı yeniden yükleyin. Sorun tekrarlanırsa depolama birimi arızalanıyor olabilir."/>
   <translation tag="Upload unavailable in this build" tr="Bu derlemede dosya yükleme kullanılamıyor"/>
+  <translation tag="Uploading..." tr="Yükleniyor..."/>
   <translation tag="Upper belt" tr="Üst kayış"/>
   <translation tag="Uptime" tr="Çalışma süresi"/>
   <translation tag="Use" tr="Kullan"/>

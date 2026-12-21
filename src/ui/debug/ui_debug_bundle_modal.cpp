@@ -177,7 +177,8 @@ void DebugBundleModal::handle_upload() {
     auto token = lifetime_.token();
 
     helix::DebugBundleCollector::upload_async(
-        options, [this, token](const helix::BundleResult& result) {
+        options,
+        [this, token](const helix::BundleResult& result) {
             // Marshal to UI thread — this callback fires from the upload thread
             token.defer([this, result]() {
                 if (result.success) {
@@ -196,6 +197,12 @@ void DebugBundleModal::handle_upload() {
                     lv_subject_set_int(&state_subject_, 3);
                     spdlog::warn("[DebugBundleModal] Upload failed: {}", result.error_message);
                 }
+            });
+        },
+        // Fires on the UI thread (queue_update); the token drops it if the modal is gone.
+        [this, token]() {
+            token.defer("DebugBundleModal::uploading", [this]() {
+                lv_subject_set_string(&status_subject_, lv_tr("Uploading..."));
             });
         });
 }

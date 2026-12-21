@@ -6451,6 +6451,7 @@
   <translation tag="Upload the file again." ja="ファイルをもう一度アップロードしてください。"/>
   <translation tag="Upload the file again. If it happens again, the storage may be failing." ja="ファイルを再アップロードしてください。再発する場合はストレージが故障している可能性があります。"/>
   <translation tag="Upload unavailable in this build" ja="このビルドではアップロードできません"/>
+  <translation tag="Uploading..." ja="アップロード中..."/>
   <translation tag="Upper belt" ja="上ベルト"/>
   <translation tag="Uptime" ja="稼働時間"/>
   <translation tag="Use" ja="使用"/>

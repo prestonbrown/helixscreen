@@ -6583,6 +6583,7 @@ translations:
   "Upload the file again.": "Dosyayı yeniden yükleyin."
   "Upload the file again. If it happens again, the storage may be failing.": "Dosyayı yeniden yükleyin. Sorun tekrarlanırsa depolama birimi arızalanıyor olabilir."
   "Upload unavailable in this build": "Bu derlemede dosya yükleme kullanılamıyor"
+  Uploading...: Yükleniyor...
   "Upper belt": "Üst kayış"
   "Uptime": "Çalışma süresi"
   "Use": "Kullan"

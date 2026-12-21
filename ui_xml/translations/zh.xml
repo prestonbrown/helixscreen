@@ -6451,6 +6451,7 @@
   <translation tag="Upload the file again." zh="请重新上传文件。"/>
   <translation tag="Upload the file again. If it happens again, the storage may be failing." zh="请重新上传文件。如再次出现，存储可能已出现故障。"/>
   <translation tag="Upload unavailable in this build" zh="此构建版本无法上传"/>
+  <translation tag="Uploading..." zh="正在上传..."/>
   <translation tag="Upper belt" zh="上皮带"/>
   <translation tag="Uptime" zh="运行时长"/>
   <translation tag="Use" zh="使用"/>
