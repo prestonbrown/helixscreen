@@ -632,6 +632,29 @@ TEST_CASE("a print start keeps a firmware recorder's choice only when the toggle
     CHECK(api.gcodes.empty());
 }
 
+TEST_CASE("the keeper hands the choice to a firmware that reports for the first time",
+          "[printer_state][preprint][timelapse][capability]") {
+    // A reset the app missed while it was away (a print that ended, a
+    // firmware restart) shows up as the first report after a connect.
+    lv_init_safe();
+    ChoiceReset reset_choice;
+    PrinterState& state = firmware_recorder_state();
+    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
+    AcceptingAPI api(client, state);
+    set_job(state, PrintJobState::STANDBY);
+    REQUIRE(lv_subject_get_int(state.timelapse_state().firmware_setting_subject()) == -1);
+    SettingsManager::instance().set_timelapse_choice(true);
+    TimelapseChoiceKeeper keeper(&api);
+    settle();
+    CHECK(api.gcodes.empty());
+
+    PrinterStateTestAccess::merge_firmware_option_defaults(state, {{"u1_timelapse", false}});
+    settle();
+    REQUIRE(api.gcodes.size() == 1);
+    CHECK(api.gcodes[0] == "SET_PRINT_PREFERENCES TIME_LAPSE_CAMERA=1");
+    CHECK(SettingsManager::instance().get_timelapse_choice() == std::optional<bool>(true));
+}
+
 TEST_CASE("the keeper hands a forgetful firmware the user's choice once a print ends",
           "[printer_state][preprint][timelapse][capability]") {
     lv_init_safe();
