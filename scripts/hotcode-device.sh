@@ -106,7 +106,8 @@ if state in ('printing', 'paused'):
 # it crashes. So the main thread spends as little as possible there: one GETREGS, one
 # SETREGS in, madvise's entry and exit stops, one SETREGS back, then it parks at a
 # SIGSTOP. SIGHUP/SIGTERM/SIGPIPE/SIGINT and a deadline end the session through the
-# cleanup below; only SIGKILL inside those few milliseconds can still crash the app.
+# cleanup below at the next wait; only SIGKILL inside those few milliseconds can still
+# crash the app.
 libc.ptrace.restype = ctypes.c_long
 libc.ptrace.argtypes = [ctypes.c_long, ctypes.c_long, ctypes.c_void_p, ctypes.c_void_p]
 PEEKTEXT, CONT, ATTACH, DETACH, GETREGS, SETREGS, SYSCALL, SETOPTIONS = 1, 7, 16, 17, 12, 13, 24, 0x4200
@@ -116,12 +117,29 @@ RESTART_BLOCK = 516                                    # ERESTART_RESTARTBLOCK
 NR_MADVISE, NR_RESTART_SYSCALL, NR_TGKILL = base + 218, base + 253, base + 266
 DEADLINE_S, CLEANUP_S, TRIES = 20, 5, 20
 SYSCALL_STOP = signal.SIGTRAP | 0x80
+# The abort signals stay blocked for the whole session and are read only where the
+# tracer waits for a stop, so none can land between reaping a stop and recording it.
+ABORT_SIGNALS = {signal.SIGHUP, signal.SIGTERM, signal.SIGINT, signal.SIGPIPE}
 class Abort(Exception):
     pass
-def on_signal(signum, frame):
-    raise Abort('signal %d' % signum)
-for s in (signal.SIGALRM, signal.SIGHUP, signal.SIGTERM, signal.SIGPIPE, signal.SIGINT):
-    signal.signal(s, on_signal)
+for s in ABORT_SIGNALS:
+    signal.signal(s, lambda *_: None)                  # caught, not ignored: blocked, it stays pending
+signal.pthread_sigmask(signal.SIG_BLOCK, ABORT_SIGNALS)
+deadline, cleaning = time.monotonic() + DEADLINE_S, False
+def wait_stop(tid):
+    """Reap tid's next stop. Abort on a pending abort signal (not while cleaning up) or the deadline."""
+    while True:
+        t, st = os.waitpid(tid, 0x40000000 | os.WNOHANG)   # __WALL
+        if t:
+            if not os.WIFSTOPPED(st):
+                sys.exit('helix-screen left during ptrace: status %#x' % st)
+            return os.WSTOPSIG(st)
+        pending = signal.sigpending() & ABORT_SIGNALS
+        if pending and not cleaning:
+            raise Abort('signal %s' % ', '.join(str(int(x)) for x in pending))
+        if time.monotonic() > deadline:
+            raise Abort('deadline')
+        time.sleep(0.001)
 def pt(req, tid, addr=0, data=0):
     ctypes.set_errno(0)
     r = libc.ptrace(req, tid, addr, data)
@@ -146,13 +164,11 @@ running = False                                        # the main thread runs un
 at = None                                              # the main thread's stop: 'attach', 'entry', 'exit', 'parked'
 orig = back = None                                     # its registers at attach, and as they go back
 def wait_main():
-    """Wait for the main thread's next stop; True for a syscall stop."""
+    """Wait for the main thread's next stop and return its signal."""
     global running
-    st = os.waitpid(pid, 0x40000000)[1]                # __WALL
-    if not os.WIFSTOPPED(st):
-        sys.exit('helix-screen left during ptrace: status %#x' % st)
+    sig = wait_stop(pid)
     running = False
-    return os.WSTOPSIG(st)
+    return sig
 def resume(req, sig=0):
     global running
     pt(req, pid, 0, sig)
@@ -180,11 +196,10 @@ def attach(t):
     except OSError:
         return None                                    # the thread ended
     held.append(t)
-    st = os.waitpid(t, 0x40000000)[1]
-    sig = os.WSTOPSIG(st)
+    sig = wait_stop(t)
     while sig != signal.SIGSTOP:                       # deliver what came first, wait for our stop
         pt(CONT, t, 0, sig)
-        sig = os.WSTOPSIG(os.waitpid(t, 0x40000000)[1])
+        sig = wait_stop(t)
     return sig
 def detach_all():
     for t in reversed(held):
@@ -194,7 +209,6 @@ def detach_all():
             pass
     del held[:]
 rc = 1
-signal.alarm(DEADLINE_S)
 try:
     for attempt in range(TRIES):
         if attach(pid) is None:
@@ -234,7 +248,7 @@ try:
 except Abort as e:
     print('ptrace session ended early:', e, file=sys.stderr)
 finally:
-    signal.alarm(CLEANUP_S)
+    deadline, cleaning = time.monotonic() + CLEANUP_S, True
     try:
         if back is not None:                           # registers still rewritten: put them back
             if running:
@@ -248,7 +262,6 @@ finally:
         print('ptrace: registers not restored:', e, file=sys.stderr)
         rc = 1
     detach_all()                                       # PTRACE_DETACH with no signal clears any stop
-    signal.alarm(0)
 sys.exit(rc)
 EOF
   rc=$?
