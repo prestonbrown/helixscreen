@@ -1776,8 +1776,8 @@ menu's **Select Spool**, and the sidebar for an unlinked lane when Spoolman is s
 opens the New Spool list, and Back from it returns to the page the lane would have
 opened on. The title follows the page (`update_page_title()`): the lane in the backend's
 noun on the summary and the empty page, with its unit when there is more than one
-("Lane 3 · Turtle 1"); **New Spool**, **Filament**, "Lane 3 Settings" and **Spoolman
-Details** on the others. The external spool's editor runs with `slot_index_ == -2`,
+("Lane 3 · Turtle 1"); **My Spools** on the New Spool list, **Filament**, "Lane 3
+Settings" and **Spoolman Details** on the others. The external spool's editor runs with `slot_index_ == -2`,
 titled "External Filament", with no lane settings.
 
 The header's actions are `header_action`s: **Confirm** on the Filament panel, and **Scan

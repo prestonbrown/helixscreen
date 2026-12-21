@@ -1837,3 +1837,14 @@ TEST_CASE_METHOD(PagesFixture,
     CHECK(toasts.shown.back().message.find("ABS") == std::string::npos);
     close_editor_overlay();
 }
+
+TEST_CASE_METHOD(PagesFixture, "the spool list is titled as the button that opens it",
+                 "[ams_edit_overlay][pages]") {
+    open(1, describe_lane(*backend, 1, "PLA"));
+    REQUIRE(access.page() == AmsEditOverlay::kPageSummary);
+    access.click("btn_my_spools");
+    settle();
+    REQUIRE(access.page() == AmsEditOverlay::kPageList);
+    CHECK(std::string(lv_label_get_text(access.widget("header_title"))) == lv_tr("My Spools"));
+    close_editor_overlay();
+}

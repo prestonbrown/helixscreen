@@ -1371,7 +1371,8 @@ void AmsEditOverlay::update_page_title() {
     std::string title;
     switch (page) {
     case kPageList:
-        title = lv_tr("New Spool");
+        // Named as the button that opens it: the user's spools, whichever goes in.
+        title = lv_tr("My Spools");
         break;
     case kPageFilament:
         title = lv_tr("Filament");
