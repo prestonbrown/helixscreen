@@ -3656,6 +3656,8 @@ void AmsEditOverlay::handle_weight_tap() {
                                  .user_data = this};
     // A spool's usual remaining weights: one tap sets one.
     config.presets = {250.0f, 500.0f, 750.0f, 1000.0f};
+    // Opens on the weight the summary shows, so Set alone keeps it.
+    config.show_initial = true;
     // The keypad hides what is on the screen beside the editor as it closes, an open list
     // included, so a weight that waits for its material opens the list after that.
     config.on_confirm = [this, token = object_lifetime_.token()](float) {

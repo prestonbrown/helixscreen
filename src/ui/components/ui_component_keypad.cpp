@@ -278,7 +278,7 @@ bool ui_keypad_show(const ui_keypad_config_t* config) {
     temperature_max_c = config->max_value;
     config = &current_config;
 
-    // Start with empty display (user enters fresh value)
+    // An empty display, unless the field asks to show its current value.
     input.clear();
     input.mode = config->mode;
 
@@ -307,6 +307,9 @@ bool ui_keypad_show(const ui_keypad_config_t* config) {
         lv_subject_set_int(&keypad_allow_decimal_subject, config->allow_decimal ? 1 : 0);
         input.allow_sign = config->allow_negative;
         lv_subject_set_int(&keypad_allow_negative_subject, config->allow_negative ? 1 : 0);
+        if (config->show_initial) {
+            input.show_current(keypad_plain_decimal(config->initial_value).c_str());
+        }
     }
 
     // A default outside the field's range could only be refused on Set.
