@@ -30,6 +30,7 @@
 #include "wifi_backend_mock.h"
 #include "wifi_manager.h"
 
+#include <algorithm>
 #include <memory>
 #include <string>
 #include <vector>
@@ -196,6 +197,114 @@ TEST_CASE_METHOD(ConnectFailureFixture, "Tapping a network that fails to join te
     CHECK(shown.find(secured_net.ssid) != std::string::npos);
     CHECK_FALSE(lv_obj_is_hidden(status));
     lv_obj_send_event(lv_obj_find_by_name(modal, "modal_cancel_btn"), LV_EVENT_CLICKED, nullptr);
+
+    Access::wifi_manager(overlay) = previous;
+}
+
+namespace {
+
+/// Refuses every join at once, as a network that turns the screen away does.
+class RefusingBackend : public WifiBackendMock {
+  public:
+    WiFiError connect_network(const std::string&, const std::string&, bool) override {
+        return WiFiError(WiFiResult::CONNECTION_FAILED, "refused");
+    }
+    /// A failure retyping the password cannot fix, so the overlay shows a
+    /// toast rather than reopening the password entry.
+    WiFiError connect_saved_network(const std::string&) override {
+        return WiFiError(WiFiResult::UNKNOWN_ERROR, "refused");
+    }
+};
+
+} // namespace
+
+// [slow]: builds the whole network overlay and its list twice (~165 ms).
+TEST_CASE_METHOD(ConnectFailureFixture,
+                 "A failed join to a WPA3-only network adds a line saying why",
+                 "[network_settings][join_hint][wifi][slow]") {
+    ErrorToastCapture toasts;
+    auto& overlay = get_network_settings_overlay();
+    get_runtime_config()->test_mode = true;
+    get_runtime_config()->use_real_wifi = false;
+    auto backend = std::make_unique<RefusingBackend>();
+    REQUIRE(backend->start().success());
+    auto wm = std::make_shared<helix::WiFiManager>(std::move(backend), /*silent=*/true);
+    wm->init_self_reference(wm);
+    auto previous = Access::wifi_manager(overlay);
+    Access::wifi_manager(overlay) = wm;
+    Access::republish_subjects(overlay);
+    overlay.register_callbacks();
+    REQUIRE(overlay.create(test_screen()) != nullptr);
+
+    // A refused join is a failure the network's setup can explain.
+    auto network = [](const char* ssid, const char* security, bool wpa3_only, bool saved) {
+        WiFiNetwork net;
+        net.ssid = ssid;
+        net.is_secured = true;
+        net.security_type = security;
+        net.wpa3_only = wpa3_only;
+        net.saved = saved;
+        net.signal_strength = 60;
+        return net;
+    };
+    auto list = [&](bool saved) {
+        Access::scan_completed(overlay, {network("Neighbor-Network", "WPA3", true, saved),
+                                         network("Printers-WiFi", "WPA2", false, false)});
+        REQUIRE(helix::WiFiManagerTestAccess::settle(*wm));
+        helix::ui::UpdateQueue::instance().drain();
+    };
+    auto find_row = [&](const std::string& ssid) -> lv_obj_t* {
+        for (uint32_t i = 0; i < 256; i++) {
+            char name[32];
+            snprintf(name, sizeof(name), "network_item_%u", i);
+            lv_obj_t* candidate = lv_obj_find_by_name(overlay.get_root(), name);
+            lv_obj_t* label = candidate ? lv_obj_find_by_name(candidate, "ssid_label") : nullptr;
+            if (label && std::string(lv_label_get_text(label)) == ssid) {
+                return candidate;
+            }
+        }
+        return nullptr;
+    };
+    // The password modal's status after a wrong password.
+    auto failed_status = [&](const char* ssid) {
+        lv_obj_t* row = find_row(ssid);
+        REQUIRE(row != nullptr);
+        lv_obj_send_event(row, LV_EVENT_CLICKED, nullptr);
+        lv_obj_t* modal = ModalStack::instance().top_dialog();
+        REQUIRE(modal != nullptr);
+        lv_textarea_set_text(lv_obj_find_by_name(modal, "password_input"), "wrong-password");
+        lv_obj_send_event(lv_obj_find_by_name(modal, "modal_connect_btn"), LV_EVENT_CLICKED,
+                          nullptr);
+        REQUIRE(helix::WiFiManagerTestAccess::settle(*wm));
+        helix::ui::UpdateQueue::instance().drain();
+        const std::string shown = label_text(modal, "modal_status");
+        lv_obj_send_event(lv_obj_find_by_name(modal, "modal_cancel_btn"), LV_EVENT_CLICKED,
+                          nullptr);
+        return shown;
+    };
+    auto lines = [](const std::string& text) {
+        return 1 + std::count(text.begin(), text.end(), '\n');
+    };
+
+    list(false);
+    const std::string wpa2 = failed_status("Printers-WiFi");
+    const std::string wpa3 = failed_status("Neighbor-Network");
+    REQUIRE_FALSE(wpa2.empty());
+    CHECK(lines(wpa2) == 1);
+    // The same failure, with one line more: why this network refuses the screen.
+    CHECK(lines(wpa3) == 2);
+    CHECK(wpa3.rfind(wpa2, 0) == 0);
+
+    // A saved row joins with no modal, so the toast carries the hint.
+    toasts.errors.clear();
+    list(true);
+    lv_obj_t* saved_row = find_row("Neighbor-Network");
+    REQUIRE(saved_row != nullptr);
+    lv_obj_send_event(saved_row, LV_EVENT_CLICKED, nullptr);
+    REQUIRE(helix::WiFiManagerTestAccess::settle(*wm));
+    helix::ui::UpdateQueue::instance().drain();
+    REQUIRE(toasts.errors.size() == 1);
+    CHECK(lines(toasts.errors[0]) == 2);
 
     Access::wifi_manager(overlay) = previous;
 }

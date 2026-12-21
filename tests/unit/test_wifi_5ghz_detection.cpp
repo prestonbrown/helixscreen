@@ -182,3 +182,39 @@ TEST_CASE("WifiBackend::ConnectionStatus default frequency_mhz is 0", "[wifi][5g
     WifiBackend::ConnectionStatus status{};
     REQUIRE(status.frequency_mhz == 0);
 }
+
+TEST_CASE("radio_bands: only a radio that reports no 5 GHz band is 2.4 GHz-only", "[wifi][5ghz]") {
+    const std::string iw_24 = "\tFrequencies:\n\t\t* 2412 MHz [1] (20.0 dBm)\n"
+                              "\t\t* 2462 MHz [11] (20.0 dBm)\n";
+    const std::string iw_dual = iw_24 + "\t\t* 5180 MHz [36] (23.0 dBm)\n";
+
+    SECTION("nmcli reports 5 GHz") {
+        const auto bands = helix::wifi::radio_bands("WIFI-PROPERTIES.5GHZ:yes\n", -1, "");
+        CHECK(bands.supports_5ghz);
+        CHECK_FALSE(bands.known_24ghz_only);
+    }
+    SECTION("nmcli reports no 5 GHz") {
+        const auto bands = helix::wifi::radio_bands("WIFI-PROPERTIES.5GHZ:no\n", 1, "");
+        CHECK_FALSE(bands.supports_5ghz);
+        CHECK(bands.known_24ghz_only);
+    }
+    SECTION("iw lists only 2.4 GHz channels") {
+        const auto bands = helix::wifi::radio_bands("", 0, iw_24);
+        CHECK_FALSE(bands.supports_5ghz);
+        CHECK(bands.known_24ghz_only);
+    }
+    SECTION("iw lists a 5 GHz channel") {
+        const auto bands = helix::wifi::radio_bands("", 0, iw_dual);
+        CHECK(bands.supports_5ghz);
+        CHECK_FALSE(bands.known_24ghz_only);
+    }
+    SECTION("both probes failed: nothing is known") {
+        const auto bands = helix::wifi::radio_bands("", 127, "");
+        CHECK_FALSE(bands.supports_5ghz);
+        CHECK_FALSE(bands.known_24ghz_only);
+    }
+    SECTION("iw ran but printed no channel list: nothing is known") {
+        const auto bands = helix::wifi::radio_bands("", 0, "Wiphy phy0\n");
+        CHECK_FALSE(bands.known_24ghz_only);
+    }
+}
