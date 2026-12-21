@@ -18,6 +18,8 @@
 
 namespace helix {
 
+class BundleTimeline;
+
 /**
  * @brief PrinterState/LVGL-derived inputs to the bundle's `printer` section.
  *
@@ -123,7 +125,10 @@ class DebugBundleCollector {
     /// Collect, compress, and upload asynchronously.
     /// Callback is invoked on the UI thread via helix::ui::queue_update().
     using ResultCallback = std::function<void(const BundleResult&)>;
-    static void upload_async(const BundleOptions& options, ResultCallback callback);
+    /// @p on_uploading, when set, is invoked on the UI thread once collection and
+    /// compression are done and the POST starts.
+    static void upload_async(const BundleOptions& options, ResultCallback callback,
+                             std::function<void()> on_uploading = nullptr);
 
     /// What a bundle is built from once the main thread has read its share.
     struct PreparedBundle;
@@ -136,6 +141,10 @@ class DebugBundleCollector {
     /// The bundle as gzip-compressed JSON; empty when compression failed. Blocking
     /// and slow (it asks Moonraker and walks the host): HttpExecutor::slow() only.
     static std::vector<uint8_t> build_compressed(const PreparedBundle& prepared);
+
+    /// build_compressed() recording its steps into @p timeline.
+    static std::vector<uint8_t> build_compressed_timed(const PreparedBundle& prepared,
+                                                       BundleTimeline& timeline);
 
     /// Replaces collect() inside upload_async's worker, so a test can exercise the
     /// gate/compress/upload path without walking the host's /proc or asking

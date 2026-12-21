@@ -92,6 +92,12 @@ class HeaterIconBinder {
     /// Detach the animator and drop the observers. Safe to call when unbound.
     void unbind();
 
+    /// Pulse only while the icon's panel is showing; see
+    /// HeatingIconAnimator::set_on_screen(). Holds across bind() and unbind().
+    void set_on_screen(bool on_screen) {
+        animator_.set_on_screen(on_screen);
+    }
+
     bool is_bound() const {
         return animator_.is_attached();
     }

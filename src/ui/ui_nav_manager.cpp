@@ -2119,6 +2119,10 @@ bool main_panel_covered() {
     return NavigationManager::instance().main_panel_deactivated_for_overlay();
 }
 
+bool has_open_overlays() {
+    return NavigationManager::instance().has_open_overlays();
+}
+
 int side_navbar_width() {
     lv_obj_t* nav = NavigationManager::instance().navbar();
     // A bottom navbar (portrait) takes height, not width.

@@ -6531,6 +6531,7 @@
   <translation tag="Upload the file again." ru="Загрузите файл снова."/>
   <translation tag="Upload the file again. If it happens again, the storage may be failing." ru="Загрузите файл снова. Если повторится, возможно, хранилище выходит из строя."/>
   <translation tag="Upload unavailable in this build" ru="Отправка недоступна в этой сборке"/>
+  <translation tag="Uploading..." ru="Отправка..."/>
   <translation tag="Upper belt" ru="Верхний ремень"/>
   <translation tag="Uptime" ru="Время работы"/>
   <translation tag="Use" ru="Использовать"/>

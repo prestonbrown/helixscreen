@@ -62,7 +62,7 @@ class PlrWizardOverlay : public OverlayBase {
     const char* xml_component() const override {
         return "plr_wizard_overlay";
     }
-    /// Freed on close; each resume starts from a fresh tree.
+    /// Freed on close, or kept; open() resets the session it shows.
     bool destroy_on_close() const override {
         return true;
     }

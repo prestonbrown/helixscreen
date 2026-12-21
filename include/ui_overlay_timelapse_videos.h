@@ -72,6 +72,9 @@ class TimelapseVideosOverlay : public OverlayBase {
     /// Moonraker is on another host.
     void play_video(const std::string& filename);
 
+  protected:
+    void before_show() override;
+
   private:
     struct VideoEntry {
         std::string filename;

@@ -282,6 +282,19 @@ TEST_CASE_METHOD(ChuteOverlayFixture, "Leaving the chute overlay ends its runnin
     CHECK(first->load());
 }
 
+TEST_CASE_METHOD(ChuteOverlayFixture, "Leaving mid-adjust re-parks once and ends the session",
+                 "[ams][cfs][chute_overlay]") {
+    auto& overlay = get_cfs_chute_calibration_overlay();
+    reach_adjusting();
+    overlay.on_deactivate(DeactivateReason::NavigateAway);
+    CHECK(backend->exits == 1);
+    CHECK(state() == kIdle);
+
+    // A closed tree kept for a reopen can be deactivated again (a layout rebuild).
+    overlay.on_deactivate(DeactivateReason::Rebuild);
+    CHECK(backend->exits == 1);
+}
+
 TEST_CASE_METHOD(ChuteOverlayFixture, "A print starting mid-adjust ends the chute session",
                  "[ams][cfs][chute_overlay]") {
     reach_adjusting();

@@ -227,8 +227,8 @@ class PIDCalibrationPanel : public OverlayBase {
      */
     void cleanup() override;
 
-    /// Freed on close; the next open rebuilds it. A run is aborted on the way out
-    /// and its state lives in the subjects and members, never the widgets.
+    /// Freed on close, or kept for a fast reopen (OverlayRetention). A run is aborted on the way
+    /// out and its state lives in the subjects and members, never the widgets.
     bool destroy_on_close() const override {
         return true;
     }

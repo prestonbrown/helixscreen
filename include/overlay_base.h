@@ -63,6 +63,7 @@
 
 #include <functional>
 #include <optional>
+#include <string>
 // Include for SubjectManager (needed for deinit_subjects_base)
 #include "subject_managed_panel.h"
 
@@ -123,13 +124,26 @@ class OverlayBase : public ViewLifecycleBase, public helix::FullPageContent {
     }
 
     /**
-     * @brief Free the widget tree every time show()'s overlay is popped
+     * @brief Free the widget tree when show()'s overlay is popped
      *
      * The object (subjects, state) survives and the next show() re-creates the
-     * tree (#1329, #1246). An overlay whose widgets must outlive the pop that
-     * takes it off the stack returns false and keeps its tree for the session.
+     * tree (#1329, #1246). While memory allows, helix::ui::OverlayRetention
+     * keeps the closed tree instead and the next show() pushes it unbuilt, so
+     * on_activate() must refresh what the tree shows. An overlay whose widgets must outlive the pop
+     * that takes it off the stack returns false and keeps its tree for the session.
      */
     virtual bool destroy_on_close() const {
+        return true;
+    }
+
+    /**
+     * @brief Whether helix::ui::OverlayRetention may keep the closed tree
+     *
+     * An overlay that seeds per-open state in create() (an editor opened on
+     * one item, a wizard's step, a form) returns false, so every open builds
+     * a fresh tree. Only consulted while destroy_on_close() is true.
+     */
+    virtual bool keep_tree_when_closed() const {
         return true;
     }
 
@@ -152,6 +166,20 @@ class OverlayBase : public ViewLifecycleBase, public helix::FullPageContent {
      * @return false (after a toast) when the root could not be created
      */
     bool show(lv_obj_t* parent_screen);
+
+    /**
+     * @brief Build the tree ahead of the first open, as a closed kept tree
+     *
+     * What show() builds, hidden and unpushed, handed to
+     * helix::ui::OverlayRetention so the next show() pushes it without a build.
+     * The tree is freed at once when the budget refuses it. For the idle prewarm.
+     *
+     * @return true when a tree was built and kept; false when one already
+     *         exists, the overlay keeps its own tree (destroy_on_close() false)
+     *         or opts out (keep_tree_when_closed() false), or the build or the
+     *         budget refused
+     */
+    bool prebuild(lv_obj_t* parent_screen);
 
     /**
      * @brief Build this overlay's tree inside @p container, off the navigation stack
@@ -293,9 +321,11 @@ class OverlayBase : public ViewLifecycleBase, public helix::FullPageContent {
      * Dev-only. Called by NavigationManager after XML hot-reload re-registers
      * a component. Deactivates with DeactivateReason::Rebuild to drop state,
      * calls create() for a new widget, rekeys NavigationManager maps, restores
-     * visibility, and schedules async deletion of the old widget.
+     * visibility, and schedules async deletion of the old widget. A closed tree
+     * kept by OverlayRetention is freed instead, with no deactivation.
      *
-     * @return true if rebuilt, false if no current widget or create() failed
+     * @return true if rebuilt, false if no current widget, a kept tree was
+     *         freed, or create() failed
      */
     bool rebuild() override;
 
@@ -369,6 +399,20 @@ class OverlayBase : public ViewLifecycleBase, public helix::FullPageContent {
         lv_obj_t* no_cache = nullptr;
         destroy_overlay_ui(no_cache);
     }
+
+    /// destroy_overlay_ui() for a closed tree kept for a fast reopen
+    /// (helix::ui::OverlayRetention): the teardown stops when the work it
+    /// drains has pushed the tree again.
+    void release_kept_tree();
+    /// Palette key the current tree was built in; empty with no tree.
+    const std::string& built_palette() const {
+        return built_palette_;
+    }
+
+    /// Free the tree now when it is a closed one OverlayRetention keeps, so
+    /// another host (a home page, a side band) can build its own.
+    /// @return true when a kept tree was freed
+    bool drop_kept_tree();
 
     /**
      * @brief Check if subjects have been initialized
@@ -532,6 +576,14 @@ class OverlayBase : public ViewLifecycleBase, public helix::FullPageContent {
     bool rebuilding_tree_ = false; ///< set by rebuild() around on_ui_destroyed()
     void on_view_hidden() override;
     void report_foreign_close_callback() const;
+    /// destroy_overlay_ui() and release_kept_tree(); @p unless_reshown stops the
+    /// teardown when its drain pushed the tree again.
+    void teardown_tree(lv_obj_t*& cached_panel, bool unless_reshown);
+    /// rebuild() of a closed tree kept for a reopen: free it now instead. A closed
+    /// overlay is not deactivated again, and its next show() builds at the new layout.
+    void drop_closed_tree_for_rebuild();
+    /// Records the palette the tree just built by create() was painted in.
+    void stamp_built_palette();
 
     /// from_event() when the overlay's kind_tag() is @p kind, else nullptr.
     static OverlayBase* from_event_of_kind(lv_event_t* e, std::size_t kind);
@@ -540,6 +592,9 @@ class OverlayBase : public ViewLifecycleBase, public helix::FullPageContent {
     /// a root freed with its screen still reads non-null in overlay_root_.
     lv_obj_t* shown_root_ = nullptr;
     helix::ui::WidgetRef shown_root_ref_;
+
+    /// Palette key of the tree in overlay_root_ (active_palette_key() at its build).
+    std::string built_palette_;
 
     /// The tree was built by embed(); show() releases it before building its own.
     bool embedded_ = false;

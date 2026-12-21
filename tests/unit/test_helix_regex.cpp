@@ -415,7 +415,7 @@ TEST_CASE("helix::Regex rejects what it does not support", "[regex]") {
 TEST_CASE("helix::Regex gives up on catastrophic backtracking", "[regex]") {
     Regex re("(a+)+b");
     REQUIRE(re.ok());
-    CHECK_FALSE(helix::regex_search(std::string(40, 'a'), re));
+    CHECK_FALSE(helix::regex_search(std::string(40, 'a') + "c b", re));
     CHECK(helix::regex_search("aaab", re));
 }
 
@@ -425,9 +425,54 @@ TEST_CASE("helix::regex_replace reports a search that gave up", "[regex]") {
     bool aborted = false;
     CHECK(helix::regex_replace("x aaab", re, "B", &aborted) == "x B");
     CHECK_FALSE(aborted);
-    const std::string runaway = "aaab " + std::string(40, 'a');
-    CHECK(helix::regex_replace(runaway, re, "B", &aborted) == "B " + std::string(40, 'a'));
+    const std::string tail = std::string(40, 'a') + "c b";
+    CHECK(helix::regex_replace("aaab " + tail, re, "B", &aborted) == "B " + tail);
     CHECK(aborted);
+}
+
+TEST_CASE("helix::Regex reaches a match past a long run of bytes no match starts with", "[regex]") {
+    // Trying every start would spend the step limit on the padding and give up.
+    Regex re(R"(\$[a-z]+\$[a-z]+)");
+    REQUIRE(re.ok());
+    const std::string subject = std::string(600000, ' ') + "$ab$cd";
+    RegexMatch m;
+    REQUIRE(helix::regex_search(subject, m, re));
+    CHECK(m.position() == 600000);
+    CHECK(m.str() == "$ab$cd");
+}
+
+TEST_CASE("helix::Regex settles a subject without a byte every match needs", "[regex]") {
+    // Each start would backtrack over the whole run looking for the '$'.
+    Regex re(R"([a-z]+\$)");
+    REQUIRE(re.ok());
+    const std::string subject(3000, 'a');
+    bool aborted = true;
+    CHECK(helix::regex_replace(subject, re, "X", &aborted) == subject);
+    CHECK_FALSE(aborted);
+    CHECK(helix::regex_replace(subject + "$", re, "X", &aborted) == "X");
+}
+
+TEST_CASE("helix::Regex start and required-byte filters keep every real match", "[regex]") {
+    struct Probe {
+        const char* pattern;
+        unsigned flags;
+        const char* subject;
+        size_t position;
+    };
+    const Probe probes[] = {
+        {"abc", Regex::ICase, "xxABC", 2},  {"a|b", Regex::None, "xxb", 2},
+        {"(?:x)?y", Regex::None, "zzy", 2}, {"(?!q)[a-z]z", Regex::None, "qz az", 3},
+        {"b*$", Regex::None, "aaa", 3},     {"\\bfoo", Regex::ICase, "a FOO", 2},
+        {"[^a]x", Regex::None, "axbx", 2},
+    };
+    for (const auto& p : probes) {
+        INFO(p.pattern << " in " << p.subject);
+        Regex re(p.pattern, p.flags);
+        REQUIRE(re.ok());
+        RegexMatch m;
+        REQUIRE(helix::regex_search(p.subject, m, re));
+        CHECK(m.position() == p.position);
+    }
 }
 
 TEST_CASE("helix::Regex matches std::regex on every pattern in the tree", "[regex]") {
@@ -489,4 +534,22 @@ TEST_CASE("helix::Regex matches std::regex on the print-start profile patterns",
             probes++;
         }
     CHECK(probes == patterns.size() * lines.size());
+}
+
+TEST_CASE("helix::Regex finds every match on one long line", "[regex]") {
+    std::string line;
+    for (int i = 0; i < 1000; ++i) {
+        line += "token=ab" + std::to_string(i) + ";";
+        line += std::string(70, 'x');
+    }
+    const Regex re("token=[a-z0-9]+;");
+    size_t count = 0;
+    size_t expected_at = 0;
+    for (RegexIterator it(line, re), end; it != end; ++it, ++count) {
+        const size_t want = line.find("token=", expected_at);
+        CAPTURE(count);
+        REQUIRE(it->position() == want);
+        expected_at = want + 1;
+    }
+    CHECK(count == 1000);
 }

@@ -20,6 +20,7 @@
 #include "../test_helpers/ams_panel_test_access.h"
 #include "../test_helpers/ams_tray_panel_harness.h"
 #include "../test_helpers/backend_user_edit.h"
+#include "../test_helpers/log_capture.h"
 #include "../test_helpers/lvgl_assert_count.h"
 #include "../test_helpers/scoped_geometry.h"
 #include "../test_helpers/toolchanger_test_helper.h"
@@ -38,8 +39,10 @@
 #include "src/ui/filament/ui_ams_detail_env_pill.h"
 #include "src/ui/filament/ui_ams_detail_labels.h"
 #include "src/ui/filament/ui_ams_detail_tray.h"
+#include "src/ui/filament/ui_ams_slot_internal.h"
 #include "src/ui/filament/ui_filament_path_internal.h"
 #include "src/ui/filament/ui_filament_path_plan.h"
+#include "src/ui/filament/unit_art_internal.h"
 #include "test_helpers/backend_harness.h"
 #include "theme_manager.h"
 
@@ -1860,6 +1863,34 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     REQUIRE(rows != nullptr);
     CHECK(lv_obj_get_child_count(rows) == 4);
     lv_obj_delete(lv_obj_get_parent(card));
+}
+
+TEST_CASE_METHOD(AmsTrayPanelFixture,
+                 "AMS unit art: a unit cut to fit its path builds its slots and flat image once",
+                 "[ams][tray][ui_integration][unit-art][art-fit][2374][slow]") {
+    // [slow]: the panel lays a drawn unit out at several sizes, about 200 ms.
+    // An 800x480 screen leaves the AMS 2 Pro's drawing, at the size its width gives it, too
+    // tall for its path: the panel lays it out at several sizes before one fits.
+    host_at(1);
+    unit_name_ = "AMS2";
+    const int before = helix::ui::unit_art_detail::flat_images_built();
+    const int slots_before = helix::ams_slots_made();
+    helix::TextLogCapture log;
+    build("passive", 4, /*tool_changer=*/false, /*ace=*/false, /*openams=*/true,
+          /*buffer=*/true);
+    lv_obj_t* drawing = lv_obj_find_by_name(container_, "unit_view_art");
+    REQUIRE((drawing != nullptr && !lv_obj_is_hidden(drawing)));
+    // The unit was cut to fit, so it was laid out at more than one size.
+    REQUIRE(log.contains("drawn at"));
+    // Each flat image decodes every layer, seconds on a slow board: one, at the size it shows.
+    CHECK(helix::ui::unit_art_detail::flat_images_built() - before == 1);
+    // Each slot builds its widgets and spool, most of a second for four on a slow board: one
+    // slot a lane, standing at the size the unit was cut to.
+    CHECK(helix::ams_slots_made() - slots_before == 4);
+    const int32_t width = lv_obj_get_content_width(lv_obj_get_parent(slot_grid_));
+    CHECK(lv_obj_get_width(slot(0)) == helix::ui::ams_detail_spool_size(width, 4));
+    std::vector<int32_t> tops;
+    CHECK(helix::ui::unit_art_column_tops(drawing, tops)); // the image is at its shown size
 }
 
 TEST_CASE_METHOD(AmsTrayPanelFixture,

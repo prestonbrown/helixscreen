@@ -12,6 +12,10 @@
 #include "ui_ipv4_revert_retry.h"
 #include "ui_keyboard_manager.h"
 #include "ui_nav_manager.h"
+#include "ui_overlay_temp_graph.h"
+#include "ui_panel_ams.h"
+#include "ui_panel_ams_overview.h"
+#include "ui_panel_motion.h"
 #include "ui_panel_print_select.h"
 #include "ui_touch_calibration_overlay.h"
 #include "ui_update_notify_modal.h"
@@ -21,6 +25,7 @@
 #include "ui_wizard_touch_calibration.h"
 
 #include "ams_backend.h"
+#include "ams_state.h"
 #include "app_globals.h"
 #include "application.h"
 #include "audio_settings_manager.h"
@@ -39,6 +44,8 @@
 #include "memory_utils.h"
 #include "moonraker_api.h"
 #include "moonraker_manager.h"
+#include "overlay_prewarm.h"
+#include "overlay_retention.h"
 #include "printer_capabilities_state.h"
 #include "printer_state.h"
 #include "refresh_period_hold.h"
@@ -63,7 +70,6 @@
 #include "helix-xml/src/xml/lv_xml_translation.h"
 #include "lvgl.h"
 
-#include <lvgl/src/misc/cache/instance/lv_image_cache.h>
 #include <spdlog/spdlog.h>
 
 #include <chrono>
@@ -484,22 +490,8 @@ void Application::init_monitoring_services() {
     helix::MemoryMonitor::instance().set_hang_callback(
         [](uint32_t stalled_ms) { Application::report_main_loop_stall(stalled_ms); });
 
-    // Drop LVGL's decoded-image cache on critical pressure. Printer images,
-    // thumbnails, and XML-loaded PNGs live here as full ARGB8888 pixel buffers
-    // (e.g. a 300x300 printer image is ~360KB decoded). Freeing them forces
-    // the next draw to re-decode, which is cheap compared to an OOM kill.
-    // Responder fires on the monitor thread — defer to UI thread via
-    // queue_update: lv_image_cache_drop() reaches into the draw units
-    // (LV_EVENT_INVALIDATE_AREA broadcast) which is not safe off the UI thread.
-    helix::MemoryMonitor::instance().add_pressure_responder([](helix::MemoryPressureLevel level) {
-        if (level >= helix::MemoryPressureLevel::critical) {
-            helix::ui::queue_update("Application::run", []() {
-                spdlog::warn("[Application] Pressure response: dropping LVGL image cache");
-                crash_handler::breadcrumb::note("lvgl_imgcache", "drop");
-                lv_image_cache_drop(nullptr);
-            });
-        }
-    });
+    // LVGL's decoded-image cache follows the pressure level from DisplayManager's own
+    // poll (DisplayManager::on_memory_pressure): emptied and held empty from a warning.
 
     // Drop all live G-code viewer state on critical pressure. ParsedGCodeFile
     // + GPU geometry can easily run hundreds of MB; on devices that nominally
@@ -516,6 +508,33 @@ void Application::init_monitoring_services() {
             });
         }
     });
+
+    // Closed overlays keep their trees within a RAM budget, so a reopen skips
+    // the build; warning pressure gives them all back.
+    helix::ui::OverlayRetention::instance().enable();
+
+    // The screens opened most, built in quiet moments after boot so their first
+    // open skips the build. Each step is one screen.
+    auto& prewarm = helix::ui::OverlayPrewarm::instance();
+    prewarm.add("Filament manage view", [] {
+        auto* backend = AmsState::instance().get_backend();
+        if (!backend) {
+            return;
+        }
+        const AmsSystemInfo info = backend->get_system_info();
+        if (info.unit_count() == 0) {
+            return;
+        }
+        if (helix::ui::ams_view_for(info) == helix::ui::AmsView::Overview) {
+            (void)get_global_ams_overview_panel();
+        } else {
+            (void)get_global_ams_panel();
+        }
+    });
+    prewarm.add("Motion", [] { get_global_motion_panel().prebuild(lv_screen_active()); });
+    prewarm.add("Temperature Graph",
+                [] { get_global_temp_graph_overlay().prebuild(lv_screen_active()); });
+    prewarm.start();
 
     // Return the heap those responders freed to the OS, once per rise to
     // warning or critical. Freed heap stays in glibc's arenas otherwise, so RSS

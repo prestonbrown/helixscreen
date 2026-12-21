@@ -366,3 +366,39 @@ TEST_CASE_METHOD(AnimatorPrefFixture, "moving an animator carries the pulse to t
 
     moved.detach();
 }
+
+// A pulse invalidates its icon every frame; under an opaque overlay or on a
+// page that is not showing nobody sees it (prestonbrown/helixscreen#2374).
+TEST_CASE_METHOD(AnimatorPrefFixture, "a covered heater icon stops pulsing until it shows again",
+                 "[animator][covered]") {
+    lv_obj_t* icon = make_icon();
+    helix::ui::HeatingIconAnimator animator;
+    animator.attach(icon);
+    animator.update(1500, 2000);
+    REQUIRE(is_pulsing(animator));
+
+    animator.set_on_screen(false);
+    CHECK_FALSE(is_pulsing(animator));
+    CHECK(icon_opa(icon) == LV_OPA_COVER);
+    CHECK(rgb(icon_color(icon)) == rgb(get_heating_state_color(HeatState::Heating)));
+
+    // The heater keeps climbing and reaches its target while covered: the state
+    // color follows, and nothing restarts the pulse.
+    animator.update(1800, 2000);
+    CHECK_FALSE(is_pulsing(animator));
+    animator.update(1000, 2000);
+    CHECK_FALSE(is_pulsing(animator));
+
+    animator.set_on_screen(true);
+    CHECK(is_pulsing(animator));
+
+    // Off again, then heating begins while covered: it starts on show, not before.
+    animator.set_on_screen(false);
+    animator.update(2000, 0);
+    animator.update(1500, 2000);
+    CHECK_FALSE(is_pulsing(animator));
+    animator.set_on_screen(true);
+    CHECK(is_pulsing(animator));
+
+    animator.detach();
+}

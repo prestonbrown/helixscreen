@@ -6705,6 +6705,7 @@ translations:
   Upload the file again.: 请重新上传文件。
   Upload the file again. If it happens again, the storage may be failing.: '请重新上传文件。如再次出现，存储可能已出现故障。'
   Upload unavailable in this build: 此构建版本无法上传
+  Uploading...: 正在上传...
   Upper belt: "上皮带"
   Uptime: 运行时长
   Use: 使用

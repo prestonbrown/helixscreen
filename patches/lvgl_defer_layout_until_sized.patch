@@ -1,0 +1,239 @@
+diff --git a/src/widgets/textarea/lv_textarea.c b/src/widgets/textarea/lv_textarea.c
+index db7f49d8d..2e49a0a95 100644
+--- a/src/widgets/textarea/lv_textarea.c
++++ b/src/widgets/textarea/lv_textarea.c
+@@ -60,7 +60,9 @@ static void draw_cursor(lv_event_t * e);
+ static void auto_hide_characters(lv_obj_t * obj);
+ static void auto_hide_characters_cancel(lv_obj_t * obj);
+ static inline bool is_valid_but_non_printable_char(const uint32_t letter);
+-static void lv_textarea_scroll_to_cursor_pos(lv_obj_t * obj, int32_t pos);
++static void lv_textarea_scroll_to_cursor_pos(lv_obj_t * obj, int32_t pos, lv_anim_enable_t anim);
++static bool has_no_size(const lv_obj_t * obj);
++static bool defer_scroll_to_cursor(lv_obj_t * obj);
+ static lv_result_t add_char(lv_obj_t * obj, uint32_t c);
+ static bool add_text(lv_obj_t * obj, const char * txt);
+ static void set_cursor_pos_internal(lv_obj_t * obj, int32_t pos);
+@@ -382,10 +384,13 @@ void lv_textarea_set_cursor_pos(lv_obj_t * obj, int32_t pos)
+     LV_CHECK_OBJ(obj, MY_CLASS, return);
+     set_cursor_pos_internal(obj, pos);
+ 
++    /*A text area without a size yet scrolls once its first layout gives it one*/
++    if(defer_scroll_to_cursor(obj)) return;
++
+     /*Position the label to make the cursor visible*/
+     lv_obj_update_layout(obj);
+ 
+-    lv_textarea_scroll_to_cursor_pos(obj, pos);
++    lv_textarea_scroll_to_cursor_pos(obj, pos, LV_ANIM_ON);
+ }
+ 
+ void lv_textarea_set_cursor_click_pos(lv_obj_t * obj, bool en)
+@@ -840,6 +845,7 @@ static void lv_textarea_constructor(const lv_obj_class_t * class_p, lv_obj_t * o
+     /*It will be set to zero later (with zero value lv_textarea_set_cursor_pos(obj, 0); wouldn't do anything as there is no difference)*/
+     ta->cursor.pos        = 1;
+     ta->cursor.click_pos  = 1;
++    ta->cursor.scroll_after_layout = 0;
+     ta->cursor.valid_x    = 0;
+     ta->one_line          = 0;
+ #if LV_LABEL_TEXT_SELECTION
+@@ -936,7 +942,8 @@ static void lv_textarea_event(const lv_obj_class_t * class_p, lv_event_t * e)
+     }
+     else if(code == LV_EVENT_SIZE_CHANGED) {
+         lv_textarea_t * ta = (lv_textarea_t *)obj;
+-        lv_textarea_scroll_to_cursor_pos(obj, ta->cursor.pos);
++        lv_textarea_scroll_to_cursor_pos(obj, ta->cursor.pos,
++                                         ta->cursor.scroll_after_layout ? LV_ANIM_OFF : LV_ANIM_ON);
+     }
+     else if(code == LV_EVENT_STYLE_CHANGED) {
+         refr_cursor_area(obj);
+@@ -955,6 +962,12 @@ static void label_event_cb(lv_event_t * e)
+             /*Stop pending scroll that was aimed at the old label*/
+             lv_obj_stop_scroll_anim(ta);
+             lv_obj_readjust_scroll(ta, LV_ANIM_ON);
++            lv_textarea_t * ta_data = (lv_textarea_t *)ta;
++            /*Not animated: the text area has not been drawn yet, and a later size change of
++             *the label in this layout would stop an animated scroll*/
++            if(ta_data->cursor.scroll_after_layout && !has_no_size(ta)) {
++                lv_textarea_scroll_to_cursor_pos(ta, ta_data->cursor.pos, LV_ANIM_OFF);
++            }
+         }
+         refr_cursor_area(ta);
+         start_cursor_blink(ta);
+@@ -1421,7 +1434,7 @@ static inline bool is_valid_but_non_printable_char(const uint32_t letter)
+     return false;
+ }
+ 
+-static void lv_textarea_scroll_to_cursor_pos(lv_obj_t * obj, int32_t pos)
++static void lv_textarea_scroll_to_cursor_pos(lv_obj_t * obj, int32_t pos, lv_anim_enable_t anim)
+ {
+     lv_textarea_t * ta = (lv_textarea_t *)obj;
+ 
+@@ -1438,27 +1451,52 @@ static void lv_textarea_scroll_to_cursor_pos(lv_obj_t * obj, int32_t pos)
+ 
+     /*Check the top, then bottom*/
+     if(cur_pos.y < lv_obj_get_scroll_top(obj)) {
+-        lv_obj_scroll_to_y(obj, cur_pos.y, LV_ANIM_ON);
++        lv_obj_scroll_to_y(obj, cur_pos.y, anim);
+     }
+     else if(cur_pos.y + font_h - lv_obj_get_scroll_top(obj) > h) {
+-        lv_obj_scroll_to_y(obj, cur_pos.y - h + font_h, LV_ANIM_ON);
++        lv_obj_scroll_to_y(obj, cur_pos.y - h + font_h, anim);
+     }
+ 
+     /*Check the left, then right*/
+     if(cur_pos.x < lv_obj_get_scroll_left(obj)) {
+-        lv_obj_scroll_to_x(obj, cur_pos.x, LV_ANIM_ON);
++        lv_obj_scroll_to_x(obj, cur_pos.x, anim);
+     }
+     else if(cur_pos.x + font_h > lv_obj_get_scroll_left(obj) + w) {
+-        lv_obj_scroll_to_x(obj, cur_pos.x - w + font_h, LV_ANIM_ON);
++        lv_obj_scroll_to_x(obj, cur_pos.x - w + font_h, anim);
+     }
+ 
+     ta->cursor.valid_x = cur_pos.x;
+ 
++    /*Measured against a sized text area and label: a deferred scroll is done*/
++    if(!has_no_size(obj) && !has_no_size(ta->label)) ta->cursor.scroll_after_layout = 0;
++
+     start_cursor_blink(obj);
+ 
+     refr_cursor_area(obj);
+ }
+ 
++/**
++ * An object no layout has sized yet: a new child starts with an empty area
++ * and receives LV_EVENT_SIZE_CHANGED from the layout that sizes it.
++ */
++static bool has_no_size(const lv_obj_t * obj)
++{
++    return lv_area_get_width(&obj->coords) <= 0 || lv_area_get_height(&obj->coords) <= 0;
++}
++
++/**
++ * Leave the scroll to the cursor to the first layout when the text area has no size
++ * yet, instead of forcing a layout of the whole screen for every text area a screen
++ * builds. The text area's LV_EVENT_SIZE_CHANGED and its label's scroll then.
++ * @return true: deferred, nothing more to do now
++ */
++static bool defer_scroll_to_cursor(lv_obj_t * obj)
++{
++    if(!has_no_size(obj)) return false;
++    ((lv_textarea_t *)obj)->cursor.scroll_after_layout = 1;
++    return true;
++}
++
+ static void set_cursor_pos_internal(lv_obj_t * obj, int32_t pos)
+ {
+     lv_textarea_t * ta = (lv_textarea_t *)obj;
+@@ -1493,8 +1531,9 @@ static bool add_text(lv_obj_t * obj, const char * txt)
+     }
+ 
+     /*Move the cursor after the new character*/
++    if(defer_scroll_to_cursor(obj)) return true;
+     lv_obj_update_layout(obj);
+-    lv_textarea_scroll_to_cursor_pos(obj, ta->cursor.pos);
++    lv_textarea_scroll_to_cursor_pos(obj, ta->cursor.pos, LV_ANIM_ON);
+     refr_cursor_area(obj);
+ 
+     return true;
+diff --git a/src/widgets/textarea/lv_textarea_private.h b/src/widgets/textarea/lv_textarea_private.h
+index b89ad5385..5b65f207a 100644
+--- a/src/widgets/textarea/lv_textarea_private.h
++++ b/src/widgets/textarea/lv_textarea_private.h
+@@ -47,6 +47,7 @@ struct _lv_textarea_t {
+         uint32_t txt_byte_pos;   /**< Byte index of the letter after (on) the cursor */
+         uint8_t show : 1;        /**< Cursor is visible now or not (Handled by the library) */
+         uint8_t click_pos : 1;   /**< 1: Enable positioning the cursor by clicking the text area */
++        uint8_t scroll_after_layout : 1; /**< 1: Scroll to the cursor once the text area and label have a size */
+     } cursor;
+ #if LV_LABEL_TEXT_SELECTION
+     uint32_t sel_start;           /**< Temporary values for text selection */
+diff --git a/src/widgets/image/lv_image.c b/src/widgets/image/lv_image.c
+--- a/src/widgets/image/lv_image.c
++++ b/src/widgets/image/lv_image.c
+@@ -39,6 +39,7 @@
+ static void draw_image(lv_event_t * e);
+ static void scale_update(lv_obj_t * obj, int32_t scale_x, int32_t scale_y);
+ static void update_align(lv_obj_t * obj);
++static bool update_layout_if_sized(lv_obj_t * obj);
+ static void reset_image_attributes(lv_obj_t * obj);
+ 
+ #if LV_USE_OBSERVER
+@@ -304,7 +305,7 @@
+ 
+     if((uint32_t)angle == img->rotation) return;
+ 
+-    lv_obj_update_layout(obj);  /*Be sure the object's size is calculated*/
++    update_layout_if_sized(obj);  /*Be sure the object's size is calculated*/
+     int32_t w = lv_obj_get_width(obj);
+     int32_t h = lv_obj_get_height(obj);
+     lv_area_t a;
+@@ -346,7 +347,7 @@
+ 
+     if(img->pivot.x == x && img->pivot.y == y) return;
+ 
+-    lv_obj_update_layout(obj);  /*Be sure the object's size is calculated*/
++    update_layout_if_sized(obj);  /*Be sure the object's size is calculated*/
+     int32_t w = lv_obj_get_width(obj);
+     int32_t h = lv_obj_get_height(obj);
+     lv_area_t a;
+@@ -977,7 +978,7 @@
+     LV_ASSERT(obj != NULL);
+     lv_image_t * img = (lv_image_t *)obj;
+ 
+-    lv_obj_update_layout(obj);  /*Be sure the object's size is calculated*/
++    update_layout_if_sized(obj);  /*Be sure the object's size is calculated*/
+     int32_t w = lv_obj_get_width(obj);
+     int32_t h = lv_obj_get_height(obj);
+     lv_area_t a;
+@@ -1008,6 +1009,20 @@
+     lv_obj_invalidate_area(obj, &a);
+ }
+ 
++/**
++ * Bring the object's size up to date, unless no layout has sized it yet. A new child
++ * starts with an empty area, and the layout that sizes it invalidates it, refreshes
++ * its extra draw size and sends LV_EVENT_SIZE_CHANGED, which redoes the inner align.
++ * Forcing a layout of the whole screen for every image a screen builds buys nothing.
++ * @return true: the object has a size
++ */
++static bool update_layout_if_sized(lv_obj_t * obj)
++{
++    if(lv_area_get_width(&obj->coords) <= 0 || lv_area_get_height(&obj->coords) <= 0) return false;
++    lv_obj_update_layout(obj);
++    return true;
++}
++
+ static void update_align(lv_obj_t * obj)
+ {
+     LV_ASSERT(obj != NULL);
+@@ -1015,8 +1030,7 @@
+     if(img->align == LV_IMAGE_ALIGN_STRETCH) {
+         lv_image_set_rotation(obj, 0);
+         lv_image_set_pivot(obj, 0, 0);
+-        if(img->w != 0 && img->h != 0) {
+-            lv_obj_update_layout(obj);
++        if(img->w != 0 && img->h != 0 && update_layout_if_sized(obj)) {
+             int32_t scale_x = lv_obj_get_width(obj) * LV_SCALE_NONE / img->w;
+             int32_t scale_y = lv_obj_get_height(obj) * LV_SCALE_NONE / img->h;
+             scale_update(obj, scale_x, scale_y);
+@@ -1025,8 +1039,7 @@
+     else if(img->align == LV_IMAGE_ALIGN_CONTAIN || img->align == LV_IMAGE_ALIGN_CONTAIN_DOWNSCALE) {
+         lv_image_set_rotation(obj, 0);
+         lv_image_set_pivot(obj, 0, 0);
+-        if(img->w != 0 && img->h != 0) {
+-            lv_obj_update_layout(obj);
++        if(img->w != 0 && img->h != 0 && update_layout_if_sized(obj)) {
+             int32_t scale_x = lv_obj_get_width(obj) * LV_SCALE_NONE / img->w;
+             int32_t scale_y = lv_obj_get_height(obj) * LV_SCALE_NONE / img->h;
+             int32_t scale = LV_MIN(scale_x, scale_y);
+@@ -1039,8 +1052,7 @@
+     else if(img->align == LV_IMAGE_ALIGN_COVER) {
+         lv_image_set_rotation(obj, 0);
+         lv_image_set_pivot(obj, 0, 0);
+-        if(img->w != 0 && img->h != 0) {
+-            lv_obj_update_layout(obj);
++        if(img->w != 0 && img->h != 0 && update_layout_if_sized(obj)) {
+             int32_t scale_x = lv_obj_get_width(obj) * LV_SCALE_NONE / img->w;
+             int32_t scale_y = lv_obj_get_height(obj) * LV_SCALE_NONE / img->h;
+             int32_t scale = LV_MAX(scale_x, scale_y);

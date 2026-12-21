@@ -4,10 +4,14 @@
 
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/draw_buf_alloc_spy.h"
+#include "../test_helpers/memory_monitor_test_access.h"
 #include "ams_types.h"
 #include "ams_unit_shell.h"
+#include "core/update_queue.h"
 #include "display_settings_manager.h"
+#include "image_cache_env.h"
 #include "printer_discovery.h"
+#include "src/ui/filament/unit_art_internal.h"
 #include "standalone_dryer_providers.h"
 #include "theme_manager.h"
 #include "unit_art_geometry.h"
@@ -17,6 +21,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <image/lv_image_decoder_private.h>
 #include <sstream>
 #include <string>
 #include <unistd.h>
@@ -390,8 +395,8 @@ TEST_CASE_METHOD(LVGLTestFixture, "unit art widget: a new lane count builds that
     unit_art_set_unit(art, emu_system(5), 0);
     CHECK_FALSE(lv_obj_is_hidden(art));
     REQUIRE(unit_art_lane_color_obj(art, 4) != nullptr);
-    const auto* src = static_cast<const char*>(lv_image_get_src(unit_art_lane_color_obj(art, 4)));
-    CHECK(std::string(src).find("units/emu/5/thumb_lane4.png") != std::string::npos);
+    CHECK(unit_art_detail::layer_file(art, unit_art_lane_color_obj(art, 4))
+              .find("units/emu/5/thumb_lane4.png") != std::string::npos);
 
     unit_art_set_unit(art, emu_system(2), 0);
     CHECK(unit_art_lane_color_obj(art, 1) != nullptr);
@@ -1215,4 +1220,183 @@ TEST_CASE_METHOD(LVGLTestFixture,
     unit_art_set_unit(art, ace_system(), 0);
     REQUIRE(unit_art_row_right_edges(art, rows));
     CHECK(rows.size() == 60);
+}
+
+namespace {
+
+/// Counts every PNG the image decoders open, from the drawing or from LVGL drawing a layer.
+int g_png_opens = 0;
+lv_image_decoder_open_f_t g_png_open = nullptr;
+
+lv_result_t counting_png_open(lv_image_decoder_t* decoder, lv_image_decoder_dsc_t* dsc) {
+    ++g_png_opens;
+    return g_png_open(decoder, dsc);
+}
+
+void count_png_opens() {
+    for (lv_image_decoder_t* d = lv_image_decoder_get_next(nullptr); d;
+         d = lv_image_decoder_get_next(d)) {
+        if (d->open_cb == counting_png_open)
+            return;
+        if (d->name && std::string(d->name) == "LODEPNG") {
+            g_png_open = d->open_cb;
+            d->open_cb = counting_png_open;
+            return;
+        }
+    }
+}
+
+/// Four lanes, each wound to @p fill, so every lane's tint and shading sit under a fill mask.
+std::vector<UnitArtLane> wound_lanes(float fill, uint32_t color = 0x2F6FD6) {
+    std::vector<UnitArtLane> lanes(4);
+    for (UnitArtLane& lane : lanes) {
+        lane.filled = true;
+        lane.color = color;
+        lane.fill = fill;
+    }
+    return lanes;
+}
+
+lv_obj_t* full_cfs(lv_obj_t* parent) {
+    lv_obj_t* art = unit_art_create(parent, UnitArtTier::Full);
+    lv_obj_set_size(art, 360, 305);
+    return art;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLTestFixture, "unit art: a part-wound drawing reads each layer's PNG once",
+                 "[ams][unit-art][unit-art-decode]") {
+    count_png_opens();
+    REQUIRE(g_png_open != nullptr);
+    lv_obj_t* art = full_cfs(test_screen());
+    g_png_opens = 0;
+    unit_art_set_drawing(art, "cfs", wound_lanes(0.5f));
+    REQUIRE(unit_art_is_flattened(art));
+    // A masked layer is drawn in strips; each strip must not read the file again.
+    CHECK(g_png_opens <= static_cast<int>(unit_art_compose_order(art).size()));
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "unit art: a new lane color redraws without reading a PNG",
+                 "[ams][unit-art][unit-art-decode]") {
+    count_png_opens();
+    lv_obj_t* art = full_cfs(test_screen());
+    unit_art_set_drawing(art, "cfs", wound_lanes(0.5f));
+    const int images = unit_art_detail::flat_images_built();
+    g_png_opens = 0;
+    unit_art_set_drawing(art, "cfs", wound_lanes(0.5f, 0xD9822B));
+    CHECK(unit_art_detail::flat_images_built() == images + 1);
+    CHECK(g_png_opens == 0);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "unit art: memory pressure frees the decoded layers",
+                 "[ams][unit-art][unit-art-decode]") {
+    count_png_opens();
+    lv_obj_t* art = full_cfs(test_screen());
+    unit_art_set_drawing(art, "cfs", wound_lanes(0.5f));
+    REQUIRE(unit_art_detail::decoded_layer_bytes(art) > 0);
+
+    MemoryMonitorTestAccess::fire_warning(MemoryMonitor::instance(), MemoryPressureLevel::warning,
+                                          "test", MemoryStats{}, MemoryInfo{}, 0);
+    helix::ui::UpdateQueue::instance().drain();
+
+    CHECK(unit_art_detail::decoded_layer_bytes(art) == 0);
+    CHECK(lv_image_src_get_type(lv_image_get_src(unit_art_lane_color_obj(art, 0))) ==
+          LV_IMAGE_SRC_FILE);
+    // The next image reads the files again, and still draws.
+    const int images = unit_art_detail::flat_images_built();
+    g_png_opens = 0;
+    unit_art_set_drawing(art, "cfs", wound_lanes(0.5f, 0xD9822B));
+    CHECK(unit_art_detail::flat_images_built() == images + 1);
+    CHECK(g_png_opens > 0);
+}
+
+namespace {
+/// A good-tier board's image cache for one test, emptied and off again after it.
+struct GoodTierImageCache {
+    GoodTierImageCache() {
+        helix::apply_image_cache_bytes(helix::image_cache_bytes(helix::kImageCacheGoodTierKb));
+    }
+    ~GoodTierImageCache() {
+        helix::apply_image_cache_bytes(0);
+    }
+};
+} // namespace
+
+TEST_CASE_METHOD(
+    LVGLTestFixture,
+    "unit art: with the image cache serving, a part-wound drawing keeps no pixels of its own",
+    "[ams][unit-art][unit-art-decode]") {
+    count_png_opens();
+    GoodTierImageCache cache;
+    lv_obj_t* art = full_cfs(test_screen());
+    g_png_opens = 0;
+    unit_art_set_drawing(art, "cfs", wound_lanes(0.5f));
+    REQUIRE(unit_art_is_flattened(art));
+    // The cache reads each layer's PNG once however many strips draw it.
+    CHECK(g_png_opens > 0);
+    CHECK(g_png_opens <= static_cast<int>(unit_art_compose_order(art).size()));
+    CHECK(unit_art_detail::decoded_layer_bytes(art) == 0);
+
+    g_png_opens = 0;
+    const int images = unit_art_detail::flat_images_built();
+    unit_art_set_drawing(art, "cfs", wound_lanes(0.5f, 0xD9822B));
+    CHECK(unit_art_detail::flat_images_built() == images + 1);
+    CHECK(g_png_opens == 0);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "unit art: a cache too small to serve the layers is not filled by them",
+                 "[ams][unit-art][unit-art-decode]") {
+    count_png_opens();
+    // 2 MB cannot hold a drawing's layers, so the drawing keeps its own decoded copies.
+    helix::apply_image_cache_bytes(helix::image_cache_bytes(2048));
+    struct Off {
+        ~Off() {
+            helix::apply_image_cache_bytes(0);
+        }
+    } off;
+    lv_obj_t* art = full_cfs(test_screen());
+    const int decoded_before = unit_art_detail::layers_decoded();
+    unit_art_set_drawing(art, "cfs", wound_lanes(0.5f));
+    REQUIRE(unit_art_detail::decoded_layer_bytes(art) > 0);
+    // Each layer was read once for the drawing; the cache did not take a second copy.
+    const int decoded = unit_art_detail::layers_decoded() - decoded_before;
+    CHECK(decoded > 0);
+    CHECK(decoded <= static_cast<int>(unit_art_compose_order(art).size()));
+    CHECK(lv_cache_get_size(LV_GLOBAL_DEFAULT()->img_cache, nullptr) == 0u);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "unit art: a cache emptied under pressure hands the layers back to the drawing",
+                 "[ams][unit-art][unit-art-decode]") {
+    count_png_opens();
+    GoodTierImageCache cache;
+    lv_obj_t* art = full_cfs(test_screen());
+    unit_art_set_drawing(art, "cfs", wound_lanes(0.5f));
+    REQUIRE(unit_art_detail::decoded_layer_bytes(art) == 0);
+
+    helix::apply_image_cache_bytes(0);
+    g_png_opens = 0;
+    unit_art_set_drawing(art, "cfs", wound_lanes(0.5f, 0xD9822B));
+    CHECK(unit_art_detail::decoded_layer_bytes(art) > 0);
+    CHECK(g_png_opens <= static_cast<int>(unit_art_compose_order(art).size()));
+
+    // The cache coming back lets the drawing drop what it held.
+    helix::apply_image_cache_bytes(helix::image_cache_bytes(helix::kImageCacheGoodTierKb));
+    unit_art_set_drawing(art, "cfs", wound_lanes(0.5f, 0x3FA34D));
+    CHECK(unit_art_detail::decoded_layer_bytes(art) == 0);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "unit art: the drawing built longest ago gives its layers up first",
+                 "[ams][unit-art][unit-art-decode]") {
+    // Three full-size drawings hold more decoded layers than the drawings may keep.
+    lv_obj_t* first = full_cfs(test_screen());
+    lv_obj_t* second = full_cfs(test_screen());
+    lv_obj_t* third = full_cfs(test_screen());
+    for (lv_obj_t* art : {first, second, third})
+        unit_art_set_drawing(art, "cfs", wound_lanes(0.5f));
+    CHECK(unit_art_detail::decoded_layer_bytes(first) == 0);
+    CHECK(unit_art_detail::decoded_layer_bytes(third) > 0);
 }

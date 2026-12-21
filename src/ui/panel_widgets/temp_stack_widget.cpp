@@ -134,6 +134,7 @@ void TempStackWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
     } else {
         attach_stack(widget_obj);
     }
+    set_icons_on_screen(false); // on_activate() starts the pulses
 }
 
 void TempStackWidget::attach_stack(lv_obj_t* /*widget_obj*/) {
@@ -357,6 +358,20 @@ void TempStackWidget::on_size_changed(int colspan, int rowspan, int width_px, in
                   columns ? "columns"
                           : (rows_big ? "big-rows" : (icon_above ? "icon-above" : "icon-beside")),
                   (columns || rows_big) && layout.captions ? " +captions" : "");
+}
+
+void TempStackWidget::set_icons_on_screen(bool on_screen) {
+    nozzle_icon_binder_.set_on_screen(on_screen);
+    bed_icon_binder_.set_on_screen(on_screen);
+    chamber_icon_binder_.set_on_screen(on_screen);
+}
+
+void TempStackWidget::on_activate() {
+    set_icons_on_screen(true);
+}
+
+void TempStackWidget::on_deactivate() {
+    set_icons_on_screen(false);
 }
 
 void TempStackWidget::detach() {

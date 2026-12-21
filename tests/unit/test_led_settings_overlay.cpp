@@ -113,12 +113,15 @@ class LedSettingsSwatchFixture : public LVGLUITestFixture {
         auto& ctrl = helix::led::LedController::instance();
         ctrl.deinit();
         ctrl.init(nullptr, nullptr);
+        // The per-state rows exist only while auto state is on.
+        helix::led::LedAutoState::instance().set_enabled(true);
     }
 
     ~LedSettingsSwatchFixture() override {
         StaticPanelRegistry::instance().destroy_all();
         settle();
         auto& as = helix::led::LedAutoState::instance();
+        as.set_enabled(false);
         as.set_mapping("idle", {});
         as.save_config();
         helix::led::LedController::instance().deinit();

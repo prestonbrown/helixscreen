@@ -137,8 +137,8 @@ class TouchCalibrationOverlay : public OverlayBase, public helix::ui::ITouchCali
     // Public API
     //
 
-    /// Freed on close; the next open rebuilds it. The capture surface, crosshair and
-    /// Cancel chip are put back under the root before it goes.
+    /// Freed on close, or kept for a fast reopen (OverlayRetention). The capture surface, crosshair
+    /// and Cancel chip are put back under the root before it goes.
     bool destroy_on_close() const override {
         return true;
     }

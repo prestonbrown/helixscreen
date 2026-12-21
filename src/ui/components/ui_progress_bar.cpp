@@ -3,6 +3,8 @@
 
 #include "ui_progress_bar.h"
 
+#include "ui_animations_pref.h"
+
 #include "helix-xml/src/xml/lv_xml.h"
 #include "helix-xml/src/xml/lv_xml_parser.h"
 #include "helix-xml/src/xml/lv_xml_utils.h"
@@ -163,13 +165,31 @@ lv_area_t motion_area(lv_obj_t* bar, const helix::ProgressLook& look) {
     return area;
 }
 
+/// Whether @p bar has motion to show under @p look: the Animations preference
+/// is on (its default is off on the boards whose tier cannot afford it), it is
+/// part-way done, and a sheen needs a fill wide enough to carry its band, while
+/// a pulse breathes on any fill.
+bool shows_motion(lv_obj_t* bar, const helix::ProgressLook& look) {
+    if (look.motion == helix::ProgressMotion::Still || !part_way(bar) ||
+        !helix::ui::animations_enabled(helix::ui::animations_pref_subject())) {
+        return false;
+    }
+    if (look.motion != helix::ProgressMotion::Sheen) {
+        return true;
+    }
+    const lv_area_t fill = fill_area(bar);
+    const helix::ui::SweepBand band = helix::ui::progress_sweep_band(
+        fill.x1, lv_area_get_width(&fill), 0, helix::ui::kProgressSheenPeriodMs);
+    return band.x2 >= band.x1;
+}
+
 /// Keeps a sheen="true" bar's sheen or pulse moving while it is on screen and
-/// part-way done under a style that moves. It stops itself otherwise, clearing the
-/// last frame, and the next draw that has something to move starts it again.
+/// has motion to show. It stops itself otherwise, clearing the last frame, and
+/// the next draw that has something to move starts it again.
 void motion_tick(void* var, int32_t /*value*/) {
     auto* bar = static_cast<lv_obj_t*>(var);
     const helix::ProgressLook look = current_look();
-    if (look.motion == helix::ProgressMotion::Still || !part_way(bar) || !lv_obj_is_visible(bar)) {
+    if (!shows_motion(bar, look) || !lv_obj_is_visible(bar)) {
         lv_anim_delete(bar, motion_tick);
         lv_obj_invalidate(bar);
         return;
@@ -256,8 +276,7 @@ void on_core_draw_main_end(lv_event_t* e) {
         return;
     }
     const helix::ProgressLook look = current_look();
-    const bool moving = lv_event_get_user_data(e) == &kSheenOn &&
-                        look.motion != helix::ProgressMotion::Still && part_way(bar);
+    const bool moving = lv_event_get_user_data(e) == &kSheenOn && shows_motion(bar, look);
     const uint32_t now = lv_tick_get();
     if (look.cap) {
         const bool pulsing = moving && look.motion == helix::ProgressMotion::Pulse;

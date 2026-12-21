@@ -78,6 +78,7 @@ class MotionGuest final : public SideBandGuest {
   public:
     lv_obj_t* attach(lv_obj_t* band) override {
         MotionPanel& motion = get_global_motion_panel();
+        motion.drop_kept_tree();
         if (lv_obj_t* existing = motion.get_root()) {
             // Built for the overlay path; the band waits for it to be freed.
             return lv_obj_get_parent(existing) == band ? existing : nullptr;

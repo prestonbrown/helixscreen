@@ -12,6 +12,7 @@
 #include "core/static_subject_registry.h"
 #include "core/text_io.h"
 #include "helix_fs.h"
+#include "image_cache_env.h"
 #include "lvgl_image_writer.h"
 #include "prerendered_images.h"
 #include "printer_capabilities_state.h"
@@ -636,6 +637,9 @@ PrinterImageManager::import_image(const std::string& source_path) {
     spdlog::info("[PrinterImageManager] Imported '{}' as '{}'", source_path, result.id);
     // Tags made on the old picture would pin chips to the wrong places on this one.
     reset_user_image_regions(printer_image_region_key(path_300));
+    // A re-import rewrites both files under the names the decoded copies are keyed by.
+    drop_decoded_image("A:" + path_300);
+    drop_decoded_image("A:" + path_150);
     return result;
 }
 

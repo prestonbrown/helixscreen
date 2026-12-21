@@ -18,6 +18,7 @@
 #include "ui_side_band.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/kept_overlay_trees.h"
 #include "../test_helpers/navigation_manager_test_access.h"
 #include "../test_helpers/side_band_test_host.h"
 #include "content_width_cap.h"
@@ -546,6 +547,46 @@ TEST_CASE_METHOD(LVGLUITestFixture, "side band: Controls hosts the Motion panel'
     CHECK(lv_obj_get_parent(overlay_root) != lv_obj_find_by_name(host, "side_band"));
 
     get_global_motion_panel().close();
+    helix::ui::UpdateQueue::instance().drain();
+    band.deinit_subjects();
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture, "side band: a prebuilt Motion tree gives way to the band",
+                 "[uw_side_band][motion][overlay_retention]") {
+    struct DestroyPanelsOnExit {
+        ~DestroyPanelsOnExit() {
+            helix::ui::UpdateQueue::instance().drain();
+            StaticPanelRegistry::instance().destroy_all();
+            helix::ui::UpdateQueue::instance().drain();
+        }
+    } destroy_panels_on_exit;
+
+    std::array<lv_obj_t*, kUiPanelCount> panels{};
+    for (auto& p : panels)
+        p = lv_obj_create(lv_screen_active());
+    NavigationManager::instance().set_panels(panels.data());
+
+    helix::test::KeptOverlayTrees kept;
+    REQUIRE(get_global_motion_panel().prebuild(lv_screen_active()));
+    lv_obj_t* prebuilt = get_global_motion_panel().get_root();
+    REQUIRE(prebuilt != nullptr);
+
+    ScopedUltrawide ultrawide(1);
+    SideBand band{SideBandContent::Motion, helix::ui::make_motion_side_band_guest(),
+                  "test_controls_side_band", "motion_in_side_band"};
+    band.init_subjects();
+    lv_obj_t* host = helix::test::make_side_band_host(lv_screen_active());
+    band.bind(host);
+    band.on_host_activate();
+    helix::ui::UpdateQueue::instance().drain();
+
+    lv_obj_t* root = get_global_motion_panel().get_root();
+    REQUIRE(root != nullptr);
+    CHECK(band.hosted() == root);
+    CHECK(lv_obj_get_parent(root) == lv_obj_find_by_name(host, "side_band"));
+    CHECK_FALSE(helix::ui::OverlayRetention::instance().is_retained(&get_global_motion_panel()));
+
+    band.on_host_deactivate(DeactivateReason::NavigateAway);
     helix::ui::UpdateQueue::instance().drain();
     band.deinit_subjects();
 }

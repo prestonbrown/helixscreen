@@ -74,6 +74,16 @@ struct LaneSpin {
     uint32_t last_frame = 0; ///< tick of the last frame drawn
 };
 
+/// A layer drawn from one of the drawing's PNGs. The layer shows @p buf, the PNG decoded once,
+/// while the drawing holds it, and the file itself otherwise. A layer under a fill mask is drawn
+/// in strips (LV_DRAW_LAYER_SIMPLE_BUF_SIZE), and a file source is decoded again for every
+/// strip, so a flat image is built from decoded layers.
+struct DecodedLayer {
+    lv_obj_t* image = nullptr; // WIDGET_PTR_OK: child of this widget's layers, gone with it
+    std::string uri;
+    lv_draw_buf_t* buf = nullptr;
+};
+
 struct ArtData {
     UnitArtTier tier = UnitArtTier::Thumb;
     const char* built_id = nullptr;
@@ -90,6 +100,11 @@ struct ArtData {
     /// Rings round a pressed lane's flanges, drawn over the flat image so a press never
     /// rebuilds it.
     lv_obj_t* press = nullptr; // WIDGET_PTR_OK: child of this widget, gone with it
+
+    /// Every layer drawn from a PNG, in the order they were added.
+    std::vector<DecodedLayer> decoded;
+    /// When its decoded layers last built a flat image (settle_decoded_layers).
+    uint64_t decoded_use = 0;
 
     const tray::UnitArtGeom* geom = nullptr; ///< where the drawing's spools stand
     std::string base;                        ///< asset path of the layers, less "_<layer>.png"
@@ -109,6 +124,10 @@ struct ArtData {
     uint64_t built_colors = 0;
     /// Each show sizes the widget so the drawing itself fills its parent (fit="drawing").
     bool fit_drawing = false;
+    /// A flat image asked for under a UnitArtFlattenHold, built when the last hold ends.
+    bool flatten_pending = false;
+    /// The glow last asked for, shown again once a held flat image is built.
+    UnitArtGlow glow_wanted = UnitArtGlow::Off;
 };
 
 /// Build @p art's layers for @p shell at @p lane_count lanes, with @p regions (unit_color_layers)
@@ -165,6 +184,18 @@ void show_spins(const std::vector<lv_obj_t*>& images);
 
 /// Every live unit art, so a display sleep or wake reaches each one's spools.
 std::vector<lv_obj_t*>& live_arts();
+
+/// How many flat images the drawings have built in all: each decodes every layer's PNG.
+int flat_images_built();
+
+/// How many layer PNGs the drawings have decoded in all.
+int layers_decoded();
+
+/// The bytes of decoded layers @p art holds.
+size_t decoded_layer_bytes(lv_obj_t* art);
+
+/// The PNG @p layer, one of @p art's layers, is drawn from; empty when it is not one.
+std::string layer_file(lv_obj_t* art, lv_obj_t* layer);
 
 /// The art's draw hook: an art being drawn restarts the spins asked of it.
 void spin_draw_cb(lv_event_t* e);

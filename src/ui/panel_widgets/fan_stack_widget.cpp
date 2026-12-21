@@ -216,6 +216,7 @@ void FanStackWidget::attach_carousel(lv_obj_t* widget_obj) {
 }
 
 void FanStackWidget::detach() {
+    on_screen_ = false;
     lifetime_.invalidate();
     picker_.hide();
 
@@ -1010,11 +1011,28 @@ void FanStackWidget::update_fan_animation(lv_obj_t* icon, int speed_pct) {
     if (!icon)
         return;
 
-    if (!animations_enabled_ || speed_pct <= 0) {
+    if (!animations_enabled_ || !on_screen_ || speed_pct <= 0) {
         helix::ui::fan_spin_stop(icon);
     } else {
         helix::ui::fan_spin_start(icon, speed_pct);
     }
+}
+
+void FanStackWidget::on_activate() {
+    set_on_screen(true);
+}
+
+void FanStackWidget::on_deactivate() {
+    set_on_screen(false);
+}
+
+void FanStackWidget::set_on_screen(bool on_screen) {
+    if (on_screen_ == on_screen)
+        return;
+    on_screen_ = on_screen;
+    refresh_all_animations();
+    for (auto& page : carousel_pages_)
+        update_fan_animation(page.fan_icon, page.arc ? lv_arc_get_value(page.arc) : 0);
 }
 
 void FanStackWidget::refresh_all_animations() {

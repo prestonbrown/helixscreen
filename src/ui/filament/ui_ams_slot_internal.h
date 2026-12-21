@@ -107,4 +107,7 @@ void apply_spool_spin(AmsSlotData* data);
 /// Observe what turns the spool beyond the slot's own subjects.
 void observe_slot_spin(AmsSlotData* data);
 
+/// How many ams_slot widgets have been made in all: each builds its whole subtree and spool.
+int ams_slots_made();
+
 } // namespace helix

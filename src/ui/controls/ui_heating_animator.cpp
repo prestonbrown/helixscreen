@@ -28,7 +28,7 @@ HeatingIconAnimator::HeatingIconAnimator(HeatingIconAnimator&& other) noexcept
       target_temp_(other.target_temp_), current_color_(other.current_color_),
       current_opacity_(other.current_opacity_), applied_color_(other.applied_color_),
       applied_opacity_(other.applied_opacity_), style_written_(other.style_written_),
-      animations_enabled_(other.animations_enabled_) {
+      animations_enabled_(other.animations_enabled_), on_screen_(other.on_screen_) {
     adopt_from(other);
 }
 
@@ -45,6 +45,7 @@ HeatingIconAnimator& HeatingIconAnimator::operator=(HeatingIconAnimator&& other)
         applied_opacity_ = other.applied_opacity_;
         style_written_ = other.style_written_;
         animations_enabled_ = other.animations_enabled_;
+        on_screen_ = other.on_screen_;
         adopt_from(other);
     }
     return *this;
@@ -172,13 +173,22 @@ void HeatingIconAnimator::sync_pulse_to_state() {
     // Pulse means "working toward a setpoint from below". Cooling is a transient
     // step-down; Off and Neutral (chamber Maintaining, at/below its cooling
     // ceiling) are idle — none of them should pulse. The animations preference
-    // gates the motion alone: apply_color() still puts the state's color on the
-    // icon, so the four states stay distinguishable while it is switched off.
-    if (state_ == State::Heating && animations_enabled_) {
+    // gates the motion alone, and so does the icon being covered: apply_color() still puts the
+    // state's color on the icon, so the four states stay distinguishable while it is switched off.
+    if (state_ == State::Heating && animations_enabled_ && on_screen_) {
         start_pulse();
     } else {
         stop_pulse();
     }
+}
+
+void HeatingIconAnimator::set_on_screen(bool on_screen) {
+    if (on_screen_ == on_screen) {
+        return;
+    }
+    on_screen_ = on_screen;
+    sync_pulse_to_state();
+    apply_color();
 }
 
 void HeatingIconAnimator::start_pulse() {

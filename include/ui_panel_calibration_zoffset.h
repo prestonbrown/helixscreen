@@ -132,10 +132,14 @@ class ZOffsetCalibrationPanel : public OverlayBase {
         return heat_.held();
     }
 
-    /// Freed on close; the next open rebuilds it. The calibration state lives in
+    /// Freed on every close (keep_tree_when_closed()). The calibration state lives in
     /// state_ and the zoffset_cal_state subject, never in the widgets.
     bool destroy_on_close() const override {
         return true;
+    }
+    /// A guided run and a plain open size the root differently, once, at build.
+    bool keep_tree_when_closed() const override {
+        return false;
     }
 
     //

@@ -217,6 +217,8 @@ class PrintStatusWidget : public PanelWidget {
 
     bool idle_tips_ = true;
     bool on_screen_ = false;
+    /// The temperature icons pulse only while on_screen_.
+    void sync_icon_pulses();
     bool tips_running_ = false;
     TipLine tip_line_;
     std::function<void()> totals_listener_;

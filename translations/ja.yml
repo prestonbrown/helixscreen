@@ -6705,6 +6705,7 @@ translations:
   Upload the file again.: ファイルをもう一度アップロードしてください。
   Upload the file again. If it happens again, the storage may be failing.: 'ファイルを再アップロードしてください。再発する場合はストレージが故障している可能性があります。'
   Upload unavailable in this build: このビルドではアップロードできません
+  Uploading...: アップロード中...
   Upper belt: "上ベルト"
   Uptime: 稼働時間
   Use: 使用

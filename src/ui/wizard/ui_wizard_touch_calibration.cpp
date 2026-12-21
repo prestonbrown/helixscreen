@@ -184,6 +184,7 @@ lv_obj_t* WizardTouchCalibrationStep::create(lv_obj_t* parent) {
     helix::ui::CaptureSurfaceWidgets cap =
         helix::ui::reparent_capture_surface_fullscreen(screen_root_);
     crosshair_ = cap.crosshair;
+    capture_overlay_ = cap.capture_overlay;
     if (!crosshair_) {
         spdlog::error("[{}] Crosshair widget not found in XML", get_name());
         return screen_root_;
@@ -259,8 +260,7 @@ void WizardTouchCalibrationStep::cleanup() {
     helix::ui::safe_delete(crosshair_);
 
     // Delete touch overlay (it was also reparented to screen)
-    lv_obj_t* touch_overlay = lv_obj_find_by_name(lv_screen_active(), "touch_capture_overlay");
-    helix::ui::safe_delete(touch_overlay);
+    helix::ui::safe_delete(capture_overlay_);
 
     // Clear widget pointers FIRST to prevent UI updates during cleanup
     // (test area widgets are children of screen_root_, so they're deleted with it)
@@ -570,7 +570,7 @@ void WizardTouchCalibrationStep::update_crosshair_position() {
     }
 
     // Touch overlay was reparented to screen for full-screen capture
-    lv_obj_t* touch_overlay = lv_obj_find_by_name(lv_screen_active(), "touch_capture_overlay");
+    lv_obj_t* touch_overlay = capture_overlay_;
 
     // Visibility belongs to the XML: touch_cal_wizard_state shows the capture
     // surface in IDLE and POINT_1-3 and the crosshair in POINT_1-3 only.

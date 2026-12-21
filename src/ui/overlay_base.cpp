@@ -4,6 +4,7 @@
 #include "overlay_base.h"
 
 #include "ui_nav.h"
+#include "ui_nav_backdrop.h"
 #include "ui_nav_manager.h"
 #include "ui_next_tick.h"
 #include "ui_open_instances.h"
@@ -11,8 +12,10 @@
 #include "ui_panel_common.h"
 #include "ui_toast_manager.h"
 #include "ui_utils.h"
+#include "ui_work_counter.h"
 
 #include "core/update_queue.h"
+#include "overlay_retention.h"
 #include "system/crash_handler.h"
 #include "ui/ui_widget_helpers.h"
 
@@ -59,6 +62,7 @@ OverlayBase* OverlayBase::from_event_of_kind(lv_event_t* e, std::size_t kind) {
 
 OverlayBase::~OverlayBase() {
     open_overlays().remove(this);
+    helix::ui::OverlayRetention::instance().forget(this);
 
     // Fallback unregister in case cleanup() wasn't called. A no-op once
     // NavigationManager is destroyed (static destruction order at shutdown).
@@ -97,6 +101,7 @@ void OverlayBase::on_view_hidden() {
 void OverlayBase::cleanup() {
     spdlog::trace("[OverlayBase] cleanup() - {}", get_name());
     open_overlays().remove(this);
+    helix::ui::OverlayRetention::instance().forget(this);
     lifetime_.invalidate();
     object_lifetime_.invalidate();
     cleanup_called_ = true;
@@ -114,6 +119,8 @@ lv_obj_t* OverlayBase::create(lv_obj_t* parent) {
 
 bool OverlayBase::show(lv_obj_t* parent_screen) {
     const auto requested_at = std::chrono::steady_clock::now();
+    const helix::ui::UiWorkSample work_at_request =
+        helix::ui::sample_ui_work(lv_display_get_default());
     // One tree at a time: a page hosting this overlay gives it up, and builds it
     // again the next time that page is shown.
     release_embed();
@@ -129,8 +136,11 @@ bool OverlayBase::show(lv_obj_t* parent_screen) {
     if (shown_root_ && !shown_root_ref_ && !overlay_root_) {
         spdlog::debug("[{}] shown root was deleted externally - re-creating", get_name());
         shown_root_ = nullptr;
+        helix::ui::OverlayRetention::instance().forget(this);
         on_ui_destroyed();
     }
+    // A kept tree is in use again: it leaves the kept set and is pushed as it is.
+    helix::ui::OverlayRetention::instance().forget(this);
 
     const bool builds_tree = !overlay_root_;
     if (builds_tree) {
@@ -143,28 +153,67 @@ bool OverlayBase::show(lv_obj_t* parent_screen) {
             return false;
         }
         overlay_root_ = root;
+        stamp_built_palette();
         open_overlays().add(this);
-        if (destroy_on_close()) {
-            if (nav.has_overlay_close_callback(overlay_root_)) {
-                report_foreign_close_callback();
-            }
-            helix::nav::on_close(overlay_root_, [this, tok = object_lifetime_.token()] {
-                if (!tok.expired()) {
-                    on_dismissed();
-                    destroy_overlay_ui();
-                }
-            });
+        if (destroy_on_close() && nav.has_overlay_close_callback(overlay_root_)) {
+            report_foreign_close_callback();
         }
     } else if (!destroy_on_close() && nav.has_overlay_close_callback(overlay_root_)) {
         report_foreign_close_callback();
+    }
+    // Close callbacks fire once, so a kept tree shown again arms its own. One
+    // still pending is this overlay's, from an open whose slide-out is running.
+    if (destroy_on_close() && !nav.has_overlay_close_callback(overlay_root_)) {
+        helix::nav::on_close(overlay_root_, [this, tok = object_lifetime_.token()] {
+            if (tok.expired()) {
+                return;
+            }
+            on_dismissed();
+            if (!helix::ui::OverlayRetention::instance().retain_closed(*this)) {
+                destroy_overlay_ui();
+            }
+        });
     }
 
     shown_root_ = overlay_root_;
     shown_root_ref_ = overlay_root_.get();
     before_show();
     helix::nav::register_overlay(overlay_root_, this);
-    helix::nav::overlay_open_requested(overlay_root_, get_name(), builds_tree, requested_at);
+    const uint32_t sync_refreshes =
+        helix::ui::ui_work_between(work_at_request, helix::ui::sample_ui_work_counters())
+            .sync_refreshes;
+    helix::nav::overlay_open_requested(overlay_root_, get_name(), builds_tree, requested_at,
+                                       work_at_request, sync_refreshes);
     helix::nav::push_overlay(overlay_root_);
+    return true;
+}
+
+bool OverlayBase::prebuild(lv_obj_t* parent_screen) {
+    if (overlay_root_ || !destroy_on_close() || !keep_tree_when_closed() || !parent_screen) {
+        return false;
+    }
+    auto& retention = helix::ui::OverlayRetention::instance();
+    if (!retention.current_budget().allows_any()) {
+        return false;
+    }
+    parent_screen_ = parent_screen;
+    ensure_subjects();
+    register_callbacks(); // XML callback slots are last-write-wins
+    lv_obj_t* root = create(parent_screen_);
+    if (!root) {
+        spdlog::warn("[{}] prebuild: create() failed", get_name());
+        return false;
+    }
+    overlay_root_ = root;
+    stamp_built_palette();
+    open_overlays().add(this);
+    // Registered as a closed tree is, so a layout rebuild frees it.
+    helix::nav::register_overlay(overlay_root_, this);
+    if (!retention.retain_closed(*this)) {
+        destroy_overlay_ui();
+        return false;
+    }
+    spdlog::debug("[{}] prebuilt for its first open", get_name());
     return true;
 }
 
@@ -172,6 +221,8 @@ bool OverlayBase::embed(lv_obj_t* container) {
     if (!container) {
         return false;
     }
+    // A closed tree kept for a fast reopen gives way to the page.
+    drop_kept_tree();
     if (overlay_root_) {
         spdlog::debug("[{}] embed refused: its tree is built ({})", get_name(),
                       embedded_ ? "embedded" : "on the stack");
@@ -279,7 +330,25 @@ bool OverlayBase::raise_to_top(int attempts_left) {
     return true;
 }
 
+bool OverlayBase::drop_kept_tree() {
+    if (!overlay_root_ || !helix::ui::OverlayRetention::instance().is_retained(this)) {
+        return false;
+    }
+    destroy_overlay_ui();
+    return true;
+}
+
 void OverlayBase::destroy_overlay_ui(lv_obj_t*& cached_panel) {
+    teardown_tree(cached_panel, false);
+}
+
+void OverlayBase::release_kept_tree() {
+    lv_obj_t* no_cache = nullptr;
+    teardown_tree(no_cache, true);
+}
+
+void OverlayBase::teardown_tree(lv_obj_t*& cached_panel, bool unless_reshown) {
+    helix::ui::OverlayRetention::instance().forget(this);
     auto hooks = helix::ui::TeardownHooks::after([this]() {
         shown_root_ = nullptr;
         shown_root_ref_ = nullptr;
@@ -287,6 +356,12 @@ void OverlayBase::destroy_overlay_ui(lv_obj_t*& cached_panel) {
         on_ui_destroyed();
     });
     hooks.owner = teardown_owner_.token();
+    if (unless_reshown) {
+        // An open drained here has only queued its push: is_open() counts that.
+        hooks.keep_after_drain = [this]() {
+            return overlay_root_ && helix::nav::is_open(overlay_root_);
+        };
+    }
     helix::ui::teardown_overlay_ui(overlay_root_, get_name(), helix::ui::TeardownDelete::Deferred,
                                    &cached_panel, std::move(hooks));
 }
@@ -398,9 +473,37 @@ lv_obj_t* OverlayBase::create_overlay_from_xml(lv_obj_t* parent, const char* com
     return overlay_root_;
 }
 
+void OverlayBase::stamp_built_palette() {
+    built_palette_ = helix::ui::active_palette_key();
+}
+
+void OverlayBase::drop_closed_tree_for_rebuild() {
+    spdlog::debug("[OverlayBase::rebuild] {} — closed tree kept for a reopen is freed", get_name());
+    helix::ui::OverlayRetention::instance().forget(this);
+    lv_obj_t* old_root = overlay_root_;
+    overlay_root_ = nullptr;
+    helix::nav::clear_on_close(old_root);
+    helix::nav::unregister_overlay(old_root);
+    crash_handler::breadcrumb::note("ovrl_dst", get_name());
+    // Deleted now and detached first, as rebuild() deletes an open tree: the
+    // component's styles may already be freed, and the views rebuilt after this
+    // one lay out the same screen.
+    helix::ui::reset_input_within(old_root);
+    helix::ui::safe_delete_subtree(old_root);
+    shown_root_ = nullptr;
+    shown_root_ref_ = nullptr;
+    open_overlays().remove(this);
+    on_ui_destroyed();
+}
+
 bool OverlayBase::rebuild() {
     if (!overlay_root_ || !parent_screen_) {
         spdlog::debug("[OverlayBase::rebuild] {} — no widget, skipping", get_name());
+        return false;
+    }
+
+    if (helix::ui::OverlayRetention::instance().is_retained(this)) {
+        drop_closed_tree_for_rebuild();
         return false;
     }
 
@@ -443,6 +546,7 @@ bool OverlayBase::rebuild() {
     // create() sets overlay_root_ internally; some implementations also call
     // register_callbacks() — let them manage their own wiring.
     overlay_root_ = new_root;
+    stamp_built_palette();
 
     if (was_visible) {
         lv_obj_set_hidden(new_root, false);

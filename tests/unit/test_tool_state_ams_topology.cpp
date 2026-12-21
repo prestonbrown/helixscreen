@@ -1227,3 +1227,146 @@ TEST_CASE_METHOD(ToolBadgeFixture, "tool badge names the mounted nozzle on a sha
     ts.clear_ams_topology();
     UpdateQueue::instance().drain();
 }
+
+namespace {
+/// The real toolchanger backend, fed status frames as Moonraker delivers them.
+class RemapToolChanger : public helix::AmsBackendToolChanger {
+  public:
+    explicit RemapToolChanger(int tool_count) : helix::AmsBackendToolChanger(nullptr, nullptr) {
+        std::vector<std::string> names;
+        for (int i = 0; i < tool_count; ++i) {
+            names.push_back("T" + std::to_string(i));
+        }
+        set_discovered_tools(std::move(names));
+    }
+    explicit RemapToolChanger(std::vector<std::string> names)
+        : helix::AmsBackendToolChanger(nullptr, nullptr) {
+        set_discovered_tools(std::move(names));
+    }
+    void feed(const nlohmann::json& status) {
+        handle_status_update(nlohmann::json{{"method", "notify_status_update"},
+                                            {"params", nlohmann::json::array({status, 0.0})}});
+    }
+};
+} // namespace
+
+TEST_CASE_METHOD(ToolStateFixture,
+                 "A remapped tool changer keeps each head on its own heater and name (#2297)",
+                 "[tool-state][ams-topology][toolchanger][2297]") {
+    // A file sliced for T0 printing on tool T1: ASSIGN_TOOL gives T1 number 0
+    // and T0 number 1, and T1 is mounted.
+    auto& ts = helix::ToolState::instance();
+    ts.init_tools(make_toolchanger_discovery());
+    RemapToolChanger backend(4);
+    backend.feed({{"toolchanger",
+                   {{"tool_numbers", {0, 1, 2, 3}},
+                    {"tool_names", {"tool T0", "tool T1", "tool T2", "tool T3"}},
+                    {"tool_number", 0}}}});
+    backend.feed({{"toolchanger",
+                   {{"tool_numbers", {0, 1, 2, 3}},
+                    {"tool_names", {"tool T1", "tool T0", "tool T2", "tool T3"}},
+                    {"tool_number", 0}}}});
+    const auto topo = helix::build_ams_topology(&backend);
+    REQUIRE(topo.has_value());
+    ts.set_ams_topology(*topo);
+    UpdateQueue::instance().drain();
+
+    // The mounted head is T1, heating extruder1.
+    const int active = ts.active_tool_index();
+    REQUIRE(active >= 0);
+    CHECK(ts.tools()[static_cast<size_t>(active)].extruder_name ==
+          std::optional<std::string>("extruder1"));
+    CHECK(ts.head_identity_for_tool(active).name == "T1");
+
+    // Every head keeps the name, heater and lane it has on an unremapped
+    // machine, so a selector button, the graph series for its heater and the
+    // filament it shows all name the same tool.
+    const char* extruders[] = {"extruder", "extruder1", "extruder2", "extruder3"};
+    const auto& heads = ts.physical_heads();
+    REQUIRE(heads.size() == 4);
+    for (size_t i = 0; i < heads.size(); ++i) {
+        CAPTURE(i);
+        CHECK(heads[i].extruder_name == std::optional<std::string>(extruders[i]));
+        CHECK(ts.head_identity(heads[i]).name == "T" + std::to_string(i));
+        const int tool = heads[i].representative_tool(active);
+        CHECK(ts.tools()[static_cast<size_t>(tool)].backend_slot == static_cast<int>(i));
+    }
+
+    ts.clear_ams_topology();
+    UpdateQueue::instance().drain();
+}
+
+TEST_CASE_METHOD(ToolStateFixture,
+                 "A tool changer whose numbers skip names each head by its own number (#2297)",
+                 "[tool-state][ams-topology][toolchanger][2297]") {
+    nlohmann::json objects = {"toolchanger", "tool T0", "tool T2", "extruder", "extruder1"};
+    helix::PrinterDiscovery disc;
+    disc.parse_objects(objects);
+    auto& ts = helix::ToolState::instance();
+    ts.init_tools(disc);
+
+    RemapToolChanger backend(std::vector<std::string>{"T0", "T2"});
+    const auto listing = [&](const char* first, const char* second) {
+        backend.feed(
+            {{"toolchanger",
+              {{"tool_numbers", {0, 2}}, {"tool_names", {first, second}}, {"tool_number", 0}}}});
+    };
+    listing("tool T0", "tool T2");
+
+    SECTION("unremapped") {}
+    SECTION("remapped: T2's head holds number 0") {
+        listing("tool T2", "tool T0");
+    }
+
+    const auto topo = helix::build_ams_topology(&backend);
+    REQUIRE(topo.has_value());
+    ts.set_ams_topology(*topo);
+    UpdateQueue::instance().drain();
+
+    const auto& heads = ts.physical_heads();
+    REQUIRE(heads.size() == 2);
+    CHECK(ts.head_identity(heads[0]).name == "T0");
+    CHECK(ts.head_identity(heads[1]).name == "T2");
+    CHECK(ts.tools()[0].name == "T0");
+    CHECK(ts.tools()[1].name == "T2");
+
+    ts.clear_ams_topology();
+    UpdateQueue::instance().drain();
+}
+
+TEST_CASE_METHOD(
+    ToolStateFixture,
+    "A G-code tool number resolves the head that holds it on a remapped changer (#2297)",
+    "[tool-state][ams-topology][toolchanger][2297]") {
+    auto& ts = helix::ToolState::instance();
+    ts.init_tools(make_toolchanger_discovery());
+    helix::test::RegisteredBackend<RemapToolChanger> harness(4);
+    RemapToolChanger& backend = *harness;
+    const auto listing = [&](std::initializer_list<const char*> names) {
+        backend.feed({{"toolchanger",
+                       {{"tool_numbers", {0, 1, 2, 3}},
+                        {"tool_names", nlohmann::json(names)},
+                        {"tool_number", 0}}}});
+    };
+    listing({"tool T0", "tool T1", "tool T2", "tool T3"});
+    // ASSIGN_TOOL: head T1 now answers to number 0, head T0 to number 1.
+    listing({"tool T1", "tool T0", "tool T2", "tool T3"});
+    const auto topo = helix::build_ams_topology(&backend);
+    REQUIRE(topo.has_value());
+    ts.set_ams_topology(*topo);
+    UpdateQueue::instance().drain();
+
+    auto& ams = helix::AmsState::instance();
+    const auto zero = ams.lane_feeding_gcode_tool(0);
+    REQUIRE(zero.has_value());
+    CHECK(zero->slot == 1);
+    const auto one = ams.lane_feeding_gcode_tool(1);
+    REQUIRE(one.has_value());
+    CHECK(one->slot == 0);
+    CHECK(ams.lane_feeding_gcode_tool(2)->slot == 2);
+    // The ToolState-index question still names the head by position.
+    CHECK(ams.lane_feeding_tool(0)->slot == 0);
+
+    ts.clear_ams_topology();
+    UpdateQueue::instance().drain();
+}

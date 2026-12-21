@@ -97,6 +97,16 @@ class HeatingIconAnimator {
     void refresh_theme();
 
     /**
+     * @brief Whether the icon is visible to the user
+     *
+     * A pulse keeps invalidating the icon every frame, so one running under an
+     * opaque overlay or on a page that is not showing repaints for nothing. Off
+     * halts the pulse (the icon holds full opacity and its state color); on
+     * resumes it when the state calls for one. Survives attach() and moves.
+     */
+    void set_on_screen(bool on_screen);
+
+    /**
      * @brief Get current heating state
      */
     State get_state() const {
@@ -150,6 +160,9 @@ class HeatingIconAnimator {
     /// Seeded by the observer's subscribe-time notification; true when the
     /// preference subject does not exist yet.
     bool animations_enabled_ = true;
+
+    /// False while the icon's panel is covered or not showing.
+    bool on_screen_ = true;
 
     /**
      * @brief Start pulse animation (opacity oscillation)
