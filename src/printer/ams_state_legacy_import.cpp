@@ -118,7 +118,7 @@ void AmsState::run_legacy_spool_import() {
         const std::map<int, int> links = std::move(*legacy_import_.tool_spools);
         if (backend->supports_per_tool_spool_assignment()) {
             for (const auto& [tool, spool_id] : links) {
-                const auto lane = lane_feeding_tool(tool);
+                const auto lane = lane_feeding_gcode_tool(tool);
                 if (!lane) {
                     spdlog::info("{} tool {} spool {}: no lane feeds it, kept", kTag, tool,
                                  spool_id);

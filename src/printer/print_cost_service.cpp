@@ -36,7 +36,7 @@ namespace {
 std::optional<LanePick> routed_lane(int tool) {
     auto& ams = AmsState::instance();
     if (tool != kWholeFile) {
-        if (const auto lane = ams.lane_feeding_tool(tool)) {
+        if (const auto lane = ams.lane_feeding_gcode_tool(tool)) {
             return LanePick{lane->info.spoolman_id, lane->info.material};
         }
     }
@@ -44,7 +44,7 @@ std::optional<LanePick> routed_lane(int tool) {
         return LanePick{ext->spoolman_id, ext->material};
     }
     if (tool == kWholeFile) {
-        if (const auto lane = ams.lane_feeding_tool(0)) {
+        if (const auto lane = ams.lane_feeding_gcode_tool(0)) {
             return LanePick{lane->info.spoolman_id, lane->info.material};
         }
     }
