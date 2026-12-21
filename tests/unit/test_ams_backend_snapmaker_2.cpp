@@ -407,6 +407,30 @@ TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker clear_slot_override drops the Spoo
 }
 
 TEST_CASE_METHOD(SnapmakerFixture,
+                 "Snapmaker clear_slot_override drops the lane's pressure advance",
+                 "[ams][snapmaker][lane_pa]") {
+    SnapmakerTmpCacheDir tmp("clear_lane_k");
+    MockPrinter mock_printer;
+    auto& api = mock_printer.api;
+
+    helix::test::RegisteredWired<AmsBackendSnapmaker> backend_reg(&api);
+    auto& backend = *backend_reg;
+
+    backend.fire_status(
+        make_filament_detect_status(0, "PLA", 0xFFFF5500u, "Snapmaker", json::array({1, 2, 3, 4})));
+    REQUIRE(SnapmakerTestAccess::seed_live_pressure_advance(backend, 0, 0.045f));
+    REQUIRE(backend.get_slot_info(0).pressure_advance.has_value());
+
+    backend.clear_slot_override(0);
+
+    // The next spool in this slot must not inherit the last one's K.
+    auto info = backend.get_slot_info(0);
+    CHECK_FALSE(info.pressure_advance.has_value());
+    CHECK_FALSE(info.pressure_advance_nozzle_mm.has_value());
+    CHECK(info.pressure_advance_source.empty());
+}
+
+TEST_CASE_METHOD(SnapmakerFixture,
                  "Snapmaker product line beside another vendor's brand names no spool",
                  "[ams][snapmaker][filament_slot_override][rfid]") {
     SnapmakerTmpCacheDir tmp("foreign_product_line");

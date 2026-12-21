@@ -89,6 +89,19 @@ class SnapmakerTestAccess {
         slot->spool_name = "Linked Spool";
         return true;
     }
+    /// Put a lane pressure advance K on the live slot (global index).
+    static bool seed_live_pressure_advance(AmsBackendSnapmaker& b, int slot_index, float k) {
+        std::lock_guard<std::mutex> lock(b.mutex_);
+        if (b.system_info_.units.empty())
+            return false;
+        SlotInfo* slot = b.system_info_.units[0].get_slot(slot_index);
+        if (!slot)
+            return false;
+        slot->pressure_advance = k;
+        slot->pressure_advance_nozzle_mm = 0.4f;
+        slot->pressure_advance_source = "user";
+        return true;
+    }
     static std::optional<std::string> last_rfid_uid(const AmsBackendSnapmaker& b, int slot_index) {
         std::lock_guard<std::mutex> lock(b.mutex_);
         return b.rfid_tracker_.baseline(slot_index);
