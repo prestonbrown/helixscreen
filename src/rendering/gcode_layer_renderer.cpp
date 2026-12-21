@@ -889,7 +889,6 @@ void GCodeLayerRenderer::ensure_cache(int width, int height) {
         cached_width_ = width;
         cached_height_ = height;
         cached_up_to_layer_ = -1;
-        partial_layer_ = {};
         note_pixels_changed();
 
         spdlog::debug("[GCodeLayerRenderer] Created cache buffer: {}x{}", width, height);

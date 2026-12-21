@@ -805,6 +805,26 @@ ParsedGCodeFile make_dense_tower() {
     return gcode;
 }
 
+/// `layers` layers, each one straight wall of 3000 pieces of 0.01mm: a layer
+/// several batches long.
+ParsedGCodeFile make_piece_runs(int layers) {
+    ParsedGCodeFile gcode;
+    for (int i = 0; i < layers; ++i) {
+        Layer layer;
+        layer.z_height = kLayerMm * static_cast<float>(i + 1);
+        for (int k = 0; k < 3000; ++k) {
+            const float x = 10.0f + 0.01f * static_cast<float>(k);
+            layer.segments.push_back(wall({x, 20.0f}, {x + 0.01f, 20.0f}, layer.z_height));
+        }
+        for (const auto& seg : layer.segments) {
+            gcode.global_bounding_box.expand(seg.start);
+            gcode.global_bounding_box.expand(seg.end);
+        }
+        gcode.layers.push_back(std::move(layer));
+    }
+    return gcode;
+}
+
 /// Drive advance_cache() the way the preview timer does until the build is
 /// done; returns how many calls drew into the cache.
 int build_to(GCodeLayerRenderer& r, int layer) {
@@ -831,10 +851,11 @@ void attach_dense(GCodeLayerRenderer& r, const ParsedGCodeFile& gcode) {
 }
 
 /// Count of pixels that differ between two finished caches.
-int differing_pixels(const GCodeLayerRenderer& a, const GCodeLayerRenderer& b) {
+int differing_pixels(const GCodeLayerRenderer& a, const GCodeLayerRenderer& b,
+                     int size = kCanvasPx) {
     int diff = 0;
-    for (int y = 0; y < kCanvasPx; ++y) {
-        for (int x = 0; x < kCanvasPx; ++x) {
+    for (int y = 0; y < size; ++y) {
+        for (int x = 0; x < size; ++x) {
             if (GCodeLayerRendererTestAccess::cache_pixel(a, x, y) !=
                 GCodeLayerRendererTestAccess::cache_pixel(b, x, y)) {
                 ++diff;
@@ -915,20 +936,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
                  "[gcode][layer_renderer][budget][watchdog]") {
     // One layer of 3000 pieces takes several batches, so the cached layer
     // count stands still between them while the build is healthy.
-    ParsedGCodeFile gcode;
-    for (int i = 0; i < 2; ++i) {
-        Layer layer;
-        layer.z_height = kLayerMm * static_cast<float>(i + 1);
-        for (int k = 0; k < 3000; ++k) {
-            const float x = 10.0f + 0.01f * static_cast<float>(k);
-            layer.segments.push_back(wall({x, 20.0f}, {x + 0.01f, 20.0f}, layer.z_height));
-        }
-        for (const auto& seg : layer.segments) {
-            gcode.global_bounding_box.expand(seg.start);
-            gcode.global_bounding_box.expand(seg.end);
-        }
-        gcode.layers.push_back(std::move(layer));
-    }
+    const auto gcode = make_piece_runs(2);
     GCodeLayerRenderer r;
     attach_dense(r, gcode);
     GCodeLayerRendererTestAccess::step_batch_clock<3>(r);
@@ -963,6 +971,58 @@ TEST_CASE_METHOD(LVGLTestFixture,
     REQUIRE(r.get_cached_up_to_layer() == 1);
     REQUIRE(still_batches >= 2);
     CHECK(kicks == 0);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "a cache reset forgets the part-drawn layer",
+                 "[gcode][layer_renderer][budget]") {
+    // Layer 0 is cut, then the cache is reset under it. The next batch must
+    // draw layer 0 whole, not resume at the cut over a cleared canvas.
+    const auto gcode = make_dense_tower();
+    const lv_color_t kRed = lv_color_hex(0xFF0000);
+
+    GCodeLayerRenderer cut;
+    attach_dense(cut, gcode);
+    GCodeLayerRendererTestAccess::step_batch_clock<3>(cut);
+    REQUIRE(GCodeLayerRendererTestAccess::render_solid_batch(cut, 0, 0, kCanvasPx, kCanvasPx) ==
+            -1);
+    REQUIRE(GCodeLayerRendererTestAccess::partial_layer(cut) == 0);
+    GCodeLayerRendererTestAccess::freeze_batch_clock(cut);
+
+    GCodeLayerRenderer whole;
+    attach_dense(whole, gcode);
+    GCodeLayerRendererTestAccess::freeze_batch_clock(whole);
+
+    SECTION("an invalidate (a new extrusion color)") {
+        cut.set_extrusion_color(kRed);
+        whole.set_extrusion_color(kRed);
+        REQUIRE(GCodeLayerRendererTestAccess::render_solid_batch(cut, 0, 0, kCanvasPx, kCanvasPx) ==
+                0);
+        REQUIRE(GCodeLayerRendererTestAccess::render_solid_batch(whole, 0, 0, kCanvasPx,
+                                                                 kCanvasPx) == 0);
+        CHECK(differing_pixels(whole, cut) == 0);
+    }
+    SECTION("a new cache buffer (a resized canvas)") {
+        constexpr int kSmaller = kCanvasPx - 40;
+        REQUIRE(GCodeLayerRendererTestAccess::render_solid_batch(cut, 0, 0, kSmaller, kSmaller) ==
+                0);
+        REQUIRE(GCodeLayerRendererTestAccess::render_solid_batch(whole, 0, 0, kSmaller, kSmaller) ==
+                0);
+        CHECK(differing_pixels(whole, cut, kSmaller) == 0);
+    }
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "a batch that draws only part of a layer reports new pixels",
+                 "[gcode][layer_renderer][budget]") {
+    const auto gcode = make_piece_runs(1);
+    GCodeLayerRenderer r;
+    attach_dense(r, gcode);
+    GCodeLayerRendererTestAccess::step_batch_clock<3>(r);
+    REQUIRE(GCodeLayerRendererTestAccess::render_solid_batch(r, 0, 0, kCanvasPx, kCanvasPx) == -1);
+    const size_t first_cut = r.get_partial_layer_segments();
+    const uint32_t before = r.frame_version();
+    REQUIRE(GCodeLayerRendererTestAccess::render_solid_batch(r, 0, 0, kCanvasPx, kCanvasPx) == -1);
+    REQUIRE(r.get_partial_layer_segments() > first_cut);
+    CHECK(r.frame_version() != before);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
