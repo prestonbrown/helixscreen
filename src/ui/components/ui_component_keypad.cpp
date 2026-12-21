@@ -308,7 +308,10 @@ bool ui_keypad_show(const ui_keypad_config_t* config) {
         input.allow_sign = config->allow_negative;
         lv_subject_set_int(&keypad_allow_negative_subject, config->allow_negative ? 1 : 0);
         if (config->show_initial) {
-            input.show_current(keypad_plain_decimal(config->initial_value).c_str());
+            // A field without decimals would refuse "812.37" and open empty.
+            const float shown =
+                config->allow_decimal ? config->initial_value : std::round(config->initial_value);
+            input.show_current(keypad_plain_decimal(shown).c_str());
         }
     }
 
