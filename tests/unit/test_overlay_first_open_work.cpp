@@ -10,6 +10,7 @@
 #include "ui_printer_manager_overlay.h"
 #include "ui_settings_display.h"
 #include "ui_settings_led.h"
+#include "ui_settings_material_temps.h"
 #include "ui_settings_sensors.h"
 #include "ui_work_counter.h"
 
@@ -156,11 +157,19 @@ TEST_CASE_METHOD(FirstOpenFixture, "first open: Display",
     check_budget(w, 6);
 }
 
+TEST_CASE_METHOD(FirstOpenFixture, "first open: Material Temperatures",
+                 "[ui_work][first_open][material_temps]") {
+    const UiWork w = measure(
+        [] { REQUIRE(helix::settings::get_material_temps_overlay().show(lv_screen_active())); });
+    // Five text areas: each forces two layouts if it scrolls to its cursor before it has a size.
+    check_budget(w, 0);
+}
+
 TEST_CASE_METHOD(FirstOpenFixture, "first open: Printer Manager",
                  "[ui_work][first_open][printer_manager]") {
     const UiWork w =
         measure([this] { REQUIRE(get_printer_manager_overlay().show(test_screen())); });
-    check_budget(w, 5);
+    check_budget(w, 0);
 }
 
 TEST_CASE_METHOD(EditorFixture, "first open: AMS Slot Editor on an empty lane lists spools once",
@@ -192,7 +201,7 @@ TEST_CASE_METHOD(EditorFixture, "first open: AMS Slot Editor on an empty lane li
     // over 100 here). Some orders of earlier cases leave 17 more widgets to delete
     // during this open, so the bound sits between the two.
     CHECK(w.widgets_deleted <= kOpenScratchWidgets + 30);
-    CHECK(w.forced_layouts <= 21);
+    CHECK(w.forced_layouts <= 1);
     close_editor_overlay();
     set_spoolman_available(false);
 }
