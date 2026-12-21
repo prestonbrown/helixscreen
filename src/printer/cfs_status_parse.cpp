@@ -164,6 +164,7 @@ std::optional<BoxOperation> parse_box_operation(const nlohmann::json& operation)
         parsed.kind = BoxOperationKind::Resume;
     }
     parsed.running = json_util::safe_string(operation, "state", "running") == "running";
+    parsed.message = json_util::safe_string(operation, "message", "");
 
     const auto* steps = json_util::find_array(operation, "steps");
     if (steps == nullptr) {

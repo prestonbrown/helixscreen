@@ -105,6 +105,9 @@ struct BoxOperation {
     int active_index = -1;
     /// Names the parse dropped, in the order met.
     std::vector<std::string> unknown_steps;
+    /// What a stopped command needs from the user (the module's recovery
+    /// instruction), empty while it runs or when the frame carries none.
+    std::string message;
 };
 
 /// The `operation` value of a flat box frame. nullopt for null (no command

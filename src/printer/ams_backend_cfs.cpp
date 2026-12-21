@@ -3982,6 +3982,7 @@ void AmsBackendCfs::apply_box_operation(const nlohmann::json& operation) {
     if (shown(box_operation_) != shown(parsed)) {
         ++box_operation_revision_;
     }
+    const bool was_stopped = box_operation_ && !box_operation_->running;
     box_operation_ = parsed;
     const bool running = box_operation_running_locked();
     system_info_.operation_phase = running ? box_operation_->active_index : -1;
@@ -3998,6 +3999,7 @@ void AmsBackendCfs::apply_box_operation(const nlohmann::json& operation) {
     // direction and hands IDLE back when the command ends.
     if (running) {
         system_info_.operation_stopped = false;
+        clear_box_notice_locked(BoxNotice::Stopped);
         if (system_info_.action != AmsAction::ERROR &&
             (phase_tracker_.active || system_info_.action == AmsAction::IDLE ||
              box_operation_borrowed_action_)) {
@@ -4007,7 +4009,32 @@ void AmsBackendCfs::apply_box_operation(const nlohmann::json& operation) {
                 box_operation_borrowed_action_ = direction;
             }
         }
-    } else if (phase_tracker_.active) {
+        return;
+    }
+
+    if (parsed) {
+        // Stopped in a print: the module pauses the job and keeps the command on
+        // show with what it needs (insert or pull the External filament, load a
+        // slot, resume to retry). The status line carries that instruction until
+        // the module drops the command (RESUME, or the job ending).
+        if (system_info_.action == AmsAction::ERROR && phase_fault_ != PhaseVerdict::Ok &&
+            system_info_.operation_detail == phase_fault_detail_) {
+            // The script's toolhead-switch verdict landed first, and it only
+            // guessed at why: the module's word replaces it.
+            system_info_.action = AmsAction::IDLE;
+            system_info_.operation_detail.clear();
+            on_fault_cleared_locked();
+        }
+        if (!parsed->message.empty()) {
+            set_box_notice_locked(BoxNotice::Stopped, parsed->message);
+        }
+        spdlog::info("{} box.operation stopped: {}", backend_log_tag(),
+                     parsed->message.empty() ? "(no message)" : parsed->message);
+    } else if (was_stopped) {
+        clear_box_notice_locked(BoxNotice::Stopped);
+    }
+
+    if (phase_tracker_.active) {
         // With a print open the module only warns when the app's own command stops,
         // so its script still succeeds; finish_action() settles the action.
         if (parsed) {
@@ -4023,6 +4050,24 @@ void AmsBackendCfs::apply_box_operation(const nlohmann::json& operation) {
         }
         box_operation_borrowed_action_.reset();
     }
+}
+
+void AmsBackendCfs::set_box_notice_locked(BoxNotice kind, std::string text) {
+    box_notice_ = kind;
+    box_notice_detail_ = std::move(text);
+    system_info_.operation_detail = box_notice_detail_;
+}
+
+void AmsBackendCfs::clear_box_notice_locked(BoxNotice kind) {
+    if (box_notice_ != kind) {
+        return;
+    }
+    // Something else may own the status line by now (a phase fault).
+    if (system_info_.operation_detail == box_notice_detail_) {
+        system_info_.operation_detail.clear();
+    }
+    box_notice_ = BoxNotice::None;
+    box_notice_detail_.clear();
 }
 
 bool AmsBackendCfs::keeps_optimistic_slot_locked() const {
@@ -4044,6 +4089,7 @@ void AmsBackendCfs::drop_box_operation_locked() {
     box_operation_.reset();
     system_info_.operation_phase = -1;
     system_info_.operation_stopped = false;
+    clear_box_notice_locked(box_notice_);
     if (box_operation_borrowed_action_) {
         if (system_info_.action == *box_operation_borrowed_action_ && !phase_tracker_.active) {
             system_info_.action = AmsAction::IDLE;
@@ -4310,6 +4356,16 @@ void AmsBackendCfs::finish_action() {
 }
 
 void AmsBackendCfs::settle_finished_action_locked() {
+    if (box_operation_ && !box_operation_->running) {
+        // The module stopped the command and said why (apply_box_operation). Its
+        // word outranks the toolhead switch, and a stop is not a success.
+        spdlog::info("{} Action script complete; the box stopped the command - action {} -> IDLE",
+                     backend_log_tag(), ams_action_to_string(system_info_.action));
+        end_phase_tracking();
+        system_info_.operation_stopped = true;
+        system_info_.action = AmsAction::IDLE;
+        return;
+    }
     // Gcode acceptance is not evidence the operation worked: the BOX_*
     // primitives record and queue failures instead of raising, so the script
     // drains and every RPC succeeds while nothing moved (#968). Check the

@@ -248,6 +248,14 @@ whole, `null` between commands, and a frame without the key leaves it as it was
   `AmsSystemInfo::operation_stopped`, so telemetry does not record its idle as a success: with a
   print open the module only warns, and the app's script still succeeds. A stopped command
   (`state` not `running`) names no step and offers no step list.
+- **Stopped in a print:** `_stop_for_user` and `_operation_failed` pause the job and keep the
+  command with `state` `waiting` or `failed` and `message` set to the module's recovery
+  instruction ("The External spool is next. Insert the External filament, then resume."). The
+  status line (`operation_detail`) shows that message, with the action IDLE, until the module
+  drops the command (RESUME starts a `resume` command; the job ending clears it). The app's own
+  command settles as stopped, never through the toolhead-switch verdict, and a verdict fault
+  that landed before the stop frame gives way to the message. No dialog: the module's `!!`
+  lines for the same stop already reach `GcodeErrorRouter`.
 - **Current slot:** a frame that reports no loaded bay clears the current slot while the module
   runs a command, except for a fresh load or resume the app dispatched, whose target slot is the
   app's until the box names it. Without `operation` the old rule holds (kept while the action is
@@ -257,7 +265,7 @@ whole, `null` between commands, and a frame without the key leaves it as it was
 - **Labels:** the existing strings Heat nozzle, Cut filament, Retract filament, Pull, Insert
   filament, Feed filament, Purge and Resume (return); the wait after the purge (`temperature`)
   reads Heat nozzle with the live temperature.
-- **Not shown yet:** `done_mm` / `total_mm` progress within a step and `message`.
+- **Not shown yet:** `done_mm` / `total_mm` progress within a step.
 
 `AmsBackendCfs::macro_variant_` starts in the constructor from the model, `K1` when `PrinterDetector::is_creality_k1()` or `is_creality_hi()` matches and `K2` otherwise, and that model answer is kept in `model_macro_variant_`. The first flat frame carrying `api_version == 1` switches it to `Fork`; a later stock (`T<n>`) frame hands back the model's variant (`src/printer/ams_backend_cfs.cpp#handle_box_frame`). All member operations (`load_filament`, `unload_filament`, `change_tool`) thread `macro_variant_` into the gcode helpers. Static call sites without an explicit variant default to `K2` to preserve existing test behavior.
 

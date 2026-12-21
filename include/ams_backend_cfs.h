@@ -1576,6 +1576,16 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// Step names already logged as unknown, so each is logged once. Under mutex_.
     std::set<std::string> box_unknown_steps_logged_;
 
+    /// What the status line says on the module's behalf.
+    enum class BoxNotice {
+        None,
+        Stopped, ///< a command stopped in a print: the module's own instruction
+    };
+    /// The notice system_info_.operation_detail holds and its text, so only that
+    /// text is withdrawn. Under mutex_.
+    BoxNotice box_notice_ = BoxNotice::None;
+    std::string box_notice_detail_;
+
     /// Takes the `operation` value of a box frame: parses it, publishes the step
     /// list and index, and borrows the busy action for a command the app did not
     /// start. Main thread; takes mutex_.
@@ -1583,6 +1593,11 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// Forgets the module's operation, as when the box speaks the stock schema.
     /// Caller holds mutex_.
     void drop_box_operation_locked();
+    /// Puts @p text on the status line as @p kind. Caller holds mutex_.
+    void set_box_notice_locked(BoxNotice kind, std::string text);
+    /// Withdraws the notice when it is @p kind. Caller holds mutex_.
+    void clear_box_notice_locked(BoxNotice kind);
+
     /// A frame that reports no loaded slot leaves the current slot alone.
     /// Caller holds mutex_.
     [[nodiscard]] bool keeps_optimistic_slot_locked() const;

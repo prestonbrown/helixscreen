@@ -201,6 +201,11 @@ struct OperationFixture : public XMLTestFixture {
         return backend().get_system_info().current_slot;
     }
 
+    /// The AMS status line as the panel shows it.
+    [[nodiscard]] std::string status_line() {
+        return lv_subject_get_string(AmsState::instance().get_ams_action_detail_subject());
+    }
+
     helix::test::RegisteredWired<OperationCfs> backend_reg;
     std::unique_ptr<helix::ui::AmsOperationSidebar> sidebar_;
     lv_obj_t* panel_ = nullptr;
@@ -782,4 +787,90 @@ TEST_CASE_METHOD(OperationFixture,
     // Explicitly empty while the box still names the bay.
     CfsTestAccess::set_filament_sensor(backend(), /*seen=*/true, /*detected=*/false);
     CHECK(backend().get_slot_filament_segment(0) == PathSegment::OUTPUT);
+}
+
+// Stopped in a print (_stop_for_user / _operation_failed -> _op_stop): the module
+// keeps the command with state waiting or failed and message =
+// recovery_instruction(), "<reason>. <action>", and pauses the job.
+
+TEST_CASE_METHOD(OperationFixture,
+                 "A change stopped in a print puts the module's instruction on the status line",
+                 "[ams][cfs][operation]") {
+    // A print's External -> bay change: heat, cut, pull, load, purge, temperature,
+    // return. _release_external ends on the pull step, which only the user can do.
+    const StepList plan = {{"heat", "done"},     {"cut", "done"},      {"pull", "active"},
+                           {"load", "pending"},  {"purge", "pending"}, {"temperature", "pending"},
+                           {"return", "pending"}};
+    feed_operation(operation("change", "running", plan));
+    REQUIRE(published_action() != AmsAction::IDLE);
+
+    json waiting = operation("change", "waiting", plan);
+    waiting["message"] = "Box 1, slot 2 is next. Pull the External filament out, then resume.";
+    feed_operation(waiting);
+
+    CHECK(published_action() == AmsAction::IDLE);
+    CHECK(backend().get_system_info().operation_stopped);
+    CHECK(status_line() == "Box 1, slot 2 is next. Pull the External filament out, then resume.");
+
+    // RESUME: prepare_resume starts its own command, and the instruction is done.
+    feed_operation(
+        operation("resume", "running",
+                  {{"heat", "active"}, {"purge", "pending"}, {"temperature", "pending"}}));
+    CHECK(status_line() != waiting["message"].get<std::string>());
+}
+
+TEST_CASE_METHOD(OperationFixture, "The instruction goes when the module drops the stopped command",
+                 "[ams][cfs][operation]") {
+    json waiting = operation("change", "waiting", {{"heat", "done"}, {"insert", "active"}});
+    waiting["message"] = "The External spool is next. Insert the External filament, then resume.";
+    feed_operation(waiting);
+    REQUIRE(status_line() == waiting["message"].get<std::string>());
+
+    // clear_resume_recovery: the job ended or its recovery was cleared.
+    feed(box_frame(json{{"operation", nullptr}}));
+    CHECK(status_line() != waiting["message"].get<std::string>());
+    CHECK(backend().get_system_info().operation_detail.empty());
+}
+
+TEST_CASE_METHOD(
+    OperationFixture,
+    "A load the app dispatched that the module stopped is neither a fault nor a success",
+    "[ams][cfs][operation]") {
+    // External with nothing inserted, in a print: the insert step stops it.
+    CfsTestAccess::set_filament_sensor(backend(), true, false);
+    CfsTestAccess::force_phase_intent(backend(), AmsAction::LOADING);
+    feed_operation(operation("change", "running",
+                             {{"insert", "active"}, {"load", "pending"}, {"purge", "pending"}}));
+    json waiting = operation("change", "waiting",
+                             {{"insert", "active"}, {"load", "pending"}, {"purge", "pending"}});
+    waiting["message"] = "The External spool is next. Insert the External filament, then resume.";
+    feed_operation(waiting);
+
+    // The script returns without an error; the toolhead switch still reads empty.
+    CfsTestAccess::complete_action(backend());
+
+    CHECK(published_action() == AmsAction::IDLE);
+    CHECK(backend().get_system_info().operation_stopped);
+    CHECK(status_line() == waiting["message"].get<std::string>());
+}
+
+TEST_CASE_METHOD(OperationFixture,
+                 "The module's failure replaces the sensor verdict that landed before it",
+                 "[ams][cfs][operation]") {
+    CfsTestAccess::set_filament_sensor(backend(), true, false);
+    CfsTestAccess::force_phase_intent(backend(), AmsAction::LOADING);
+    const StepList plan = {{"load", "active"}, {"heat", "pending"}, {"purge", "pending"}};
+    feed_operation(operation("change", "running", plan));
+
+    // The script's answer arrives before the frame that says the load failed.
+    CfsTestAccess::complete_action(backend());
+    REQUIRE(published_action() == AmsAction::ERROR);
+
+    json failed = operation("change", "failed", plan);
+    failed["message"] =
+        "Box 1, slot 2 load failed: CFS did not respond during load. Resume to try again.";
+    feed_operation(failed);
+
+    CHECK(published_action() == AmsAction::IDLE);
+    CHECK(status_line() == failed["message"].get<std::string>());
 }
