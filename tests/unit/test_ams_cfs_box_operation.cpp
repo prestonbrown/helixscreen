@@ -24,6 +24,7 @@
 #include "test_helpers/ams_sidebar_xml.h"
 #include "test_helpers/backend_harness.h"
 #include "test_helpers/cfs_test_access.h"
+#include "test_helpers/log_capture.h"
 #include "test_helpers/notice_capture.h"
 #include "test_helpers/registered_backend.h"
 
@@ -1304,4 +1305,23 @@ TEST_CASE_METHOD(OperationFixture, "A cool-down does not carry into the next com
                               {"temperature", "pending"},
                               {"return", "pending"}}));
     CHECK(model_labels()[5] == "Heat nozzle");
+}
+
+TEST_CASE_METHOD(OperationFixture, "A paused stop is applied once, not on every resent frame",
+                 "[ams][cfs][operation]") {
+    helix::LogCapture log;
+    json waiting = operation("change", "waiting", {{"heat", "done"}, {"insert", "active"}});
+    waiting["message"] = "The External spool is next. Insert the External filament, then resume.";
+    for (int elapsed = 0; elapsed < 5; ++elapsed) {
+        waiting["elapsed"] = elapsed;
+        feed_operation(waiting);
+    }
+    CHECK(log.count_containing("box.operation stopped: ") == 1);
+
+    // A new instruction is applied.
+    waiting["message"] = "Box 1, slot 2 load failed: CFS did not respond during load. Resume to "
+                         "try again.";
+    feed_operation(waiting);
+    CHECK(log.count_containing("box.operation stopped: ") == 2);
+    CHECK(status_line() == waiting["message"].get<std::string>());
 }

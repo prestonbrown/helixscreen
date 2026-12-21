@@ -1592,6 +1592,8 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// text is withdrawn. Under mutex_.
     BoxNotice box_notice_ = BoxNotice::None;
     std::string box_notice_detail_;
+    /// The stopped command's message as last applied. Under mutex_.
+    std::string box_stopped_message_;
     /// A change's last running frame had a step only the user can do (pull the
     /// External filament out, insert it) not yet done. The module raises its stop
     /// in the same reactor slice that activates the step, so no running frame

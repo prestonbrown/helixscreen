@@ -4108,11 +4108,16 @@ void AmsBackendCfs::apply_box_operation(const nlohmann::json& operation) {
             system_info_.operation_detail.clear();
             on_fault_cleared_locked();
         }
-        if (!parsed->message.empty()) {
-            set_box_notice_locked(BoxNotice::Stopped, parsed->message);
+        // elapsed ticks, so a paused command comes again every second: act on the
+        // stop and on a new message only.
+        if (!was_stopped || parsed->message != box_stopped_message_) {
+            box_stopped_message_ = parsed->message;
+            if (!parsed->message.empty()) {
+                set_box_notice_locked(BoxNotice::Stopped, parsed->message);
+            }
+            spdlog::info("{} box.operation stopped: {}", backend_log_tag(),
+                         parsed->message.empty() ? "(no message)" : parsed->message);
         }
-        spdlog::info("{} box.operation stopped: {}", backend_log_tag(),
-                     parsed->message.empty() ? "(no message)" : parsed->message);
     } else if (was_stopped) {
         clear_box_notice_locked(BoxNotice::Stopped);
     }
