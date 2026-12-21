@@ -10,6 +10,7 @@
 #include "ams_unit_shell.h"
 #include "baked_art.h"
 #include "core/data_root_resolver.h"
+#include "core/update_queue.h"
 #include "display_settings_manager.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "helix-xml/src/xml/lv_xml_parser.h"
@@ -18,6 +19,7 @@
 #include "helix-xml/src/xml/parsers/lv_xml_obj_parser.h"
 #include "lv_draw_buf_guard.h"
 #include "lvgl/src/misc/cache/instance/lv_image_cache.h"
+#include "memory_monitor.h"
 #include "settings_manager.h"
 #include "theme_manager.h"
 #include "ui/opa_pulse.h"
@@ -46,6 +48,9 @@ constexpr int kChamberSpreadDivisor = 24; ///< blur radius is the short side ove
 constexpr int kChamberSpreadGain = 2;     ///< lifts the blur so it reaches past the lanes
 constexpr OpaPulse kGlowPulse{110, LV_OPA_COVER, 2000};
 constexpr uint32_t kCarriageSlideMs = 600;
+/// What the drawings may hold of decoded layers between flat images: room for one full-size
+/// drawing (a four-lane CFS holds about 4.9 MB).
+constexpr size_t kDecodedLayerBudgetBytes = 8u * 1024u * 1024u;
 
 /// One blur pass over @p lines lines of @p line_len samples. @p step separates the samples of
 /// a line and @p line_step the lines, so the same pass runs along rows and along columns.
@@ -70,19 +75,22 @@ void box_blur(std::vector<uint8_t>& px, int line_len, int lines, int step, int l
 void draw_ghost_rim(lv_event_t* e);
 void draw_sensor_faults(lv_event_t* e);
 
-lv_obj_t* add_layer(lv_obj_t* art, const std::string& path) {
-    lv_obj_t* image = lv_image_create(art);
+/// A layer of @p data's drawing showing the PNG at @p path, decoded when a flat image needs it.
+lv_obj_t* add_layer(ArtData* data, lv_obj_t* parent, const std::string& path) {
+    lv_obj_t* image = lv_image_create(parent);
     lv_obj_set_size(image, lv_pct(100), lv_pct(100));
     lv_obj_center(image);
     lv_image_set_inner_align(image, LV_IMAGE_ALIGN_CONTAIN);
     lv_image_set_src(image, path.c_str());
     lv_obj_set_clickable(image, false);
+    data->decoded.push_back({image, path, nullptr});
     return image;
 }
 
 /// A white mask the widget fills with one live color: a lane's filament.
-lv_obj_t* add_tint_layer(lv_obj_t* art, const std::string& path, const std::string& name) {
-    lv_obj_t* image = add_layer(art, path);
+lv_obj_t* add_tint_layer(ArtData* data, lv_obj_t* parent, const std::string& path,
+                         const std::string& name) {
+    lv_obj_t* image = add_layer(data, parent, path);
     lv_obj_set_name(image, name.c_str());
     // DECLARATIVE_OK: the tint's colour is per-widget live data.
     lv_obj_set_style_image_recolor_opa(image, LV_OPA_COVER, LV_PART_MAIN);
@@ -92,7 +100,7 @@ lv_obj_t* add_tint_layer(lv_obj_t* art, const std::string& path, const std::stri
 /// The drawing's layer at @p depth from its PNG under @p stem (relative to the asset root). When
 /// the user colored a region it bakes, the layer is that image with the regions recolored inside
 /// its own outline (baked_art_fill_regions), so the drawing keeps its edges whatever the colors.
-lv_obj_t* add_depth_layer(lv_obj_t* layers, const std::string& stem,
+lv_obj_t* add_depth_layer(ArtData* data, lv_obj_t* layers, const std::string& stem,
                           const std::vector<UnitColorLayer>& regions, UnitArtDepth depth,
                           const char* name) {
     const std::string file = stem + (depth == UnitArtDepth::Back ? "_back.png" : "_front.png");
@@ -115,7 +123,7 @@ lv_obj_t* add_depth_layer(lv_obj_t* layers, const std::string& stem,
         }
     }
     if (!image)
-        image = add_layer(layers, helix::asset_component_uri(file));
+        image = add_layer(data, layers, helix::asset_component_uri(file));
     lv_obj_set_name(image, name);
     return image;
 }
@@ -141,6 +149,9 @@ void unit_art_detail::build_layers(lv_obj_t* art, ArtData* data, const tray::Uni
         free_with(data->layers, lane.mask);
         free_with(data->layers, lane.checks_buf);
     }
+    for (DecodedLayer& layer : data->decoded)
+        free_with(data->layers, layer.buf);
+    data->decoded.clear();
     for (LaneSpin& spin : data->spins)
         free_spin(spin);
     data->spins.clear();
@@ -177,7 +188,7 @@ void unit_art_detail::build_layers(lv_obj_t* art, ArtData* data, const tray::Uni
     // them (UnitArtGeom::lane_at, farthest first), then the front layer. A lane's glow stands
     // just behind its spool and its dim just in front of it, so whatever stands nearer covers
     // both as it covers the spool.
-    add_depth_layer(data->layers, art_stem, regions, UnitArtDepth::Back, "back");
+    add_depth_layer(data, data->layers, art_stem, regions, UnitArtDepth::Back, "back");
     const bool stacks = data->geom != nullptr; // a drawing with spools bakes a stack per lane
     const bool marked = stacks && data->tier == UnitArtTier::Full;
     data->lanes.resize(static_cast<size_t>(lane_count));
@@ -190,25 +201,25 @@ void unit_art_detail::build_layers(lv_obj_t* art, ArtData* data, const tray::Uni
         const std::string name = "lane" + std::to_string(lane);
         LaneImages images{};
         if (marked) {
-            images.glow = add_layer(data->layers, stem + "_glow.png");
+            images.glow = add_layer(data, data->layers, stem + "_glow.png");
             lv_obj_set_name(images.glow, (name + "_glow").c_str());
             set_lane_visible(images.glow, false);
         }
         if (stacks) {
-            images.body = add_layer(data->layers, stem + "_body.png");
+            images.body = add_layer(data, data->layers, stem + "_body.png");
             lv_obj_set_name(images.body, (name + "_body").c_str());
         }
-        images.color = add_tint_layer(data->layers, stem + ".png", name + "_tint");
+        images.color = add_tint_layer(data, data->layers, stem + ".png", name + "_tint");
         // Filled at the widget's size once a translucent filament needs it.
         images.checks = lv_image_create(data->layers);
         lv_obj_set_size(images.checks, lv_pct(100), lv_pct(100));
         lv_obj_set_clickable(images.checks, false);
         lv_obj_set_name(images.checks, (name + "_checks").c_str());
         set_lane_visible(images.checks, false);
-        images.shade = add_layer(data->layers, stem + "_shade.png");
+        images.shade = add_layer(data, data->layers, stem + "_shade.png");
         lv_obj_set_name(images.shade, (name + "_shade").c_str());
         if (marked && data->geom->silhouettes) {
-            images.dim = add_layer(data->layers, stem + "_silhouette.png");
+            images.dim = add_layer(data, data->layers, stem + "_silhouette.png");
             lv_obj_set_name(images.dim, (name + "_dim").c_str());
             set_lane_visible(images.dim, false);
         }
@@ -225,7 +236,8 @@ void unit_art_detail::build_layers(lv_obj_t* art, ArtData* data, const tray::Uni
         }
         data->lanes[static_cast<size_t>(lane)] = images;
     }
-    data->front = add_depth_layer(data->layers, art_stem, regions, UnitArtDepth::Front, "front");
+    data->front =
+        add_depth_layer(data, data->layers, art_stem, regions, UnitArtDepth::Front, "front");
     if (data->geom && data->tier == UnitArtTier::Full) {
         // A faulted sensor shows over everything it is drawn in.
         lv_obj_t* faults = lv_obj_create(data->layers);
@@ -236,7 +248,7 @@ void unit_art_detail::build_layers(lv_obj_t* art, ArtData* data, const tray::Uni
         lv_obj_add_event_cb(faults, draw_sensor_faults, LV_EVENT_DRAW_MAIN, nullptr);
     }
     if (data->track) {
-        data->carriage = add_layer(data->layers, base + "_carriage.png");
+        data->carriage = add_layer(data, data->layers, base + "_carriage.png");
         data->carriage_flat = lv_image_create(art);
         lv_obj_set_size(data->carriage_flat, lv_pct(100), lv_pct(100));
         lv_obj_set_clickable(data->carriage_flat, false);
@@ -448,6 +460,100 @@ void apply_fill_mask(ArtData* data, int i, int pct, int32_t w, int32_t h) {
     lane.mask_pct = pct;
 }
 
+/// How many layer PNGs have been decoded (unit_art_detail::layers_decoded()).
+int s_layers_decoded = 0;
+
+/// Decodes each shown layer of @p data that still draws from its file, so a snapshot reads
+/// every PNG once however many strips it draws a layer in.
+void decode_shown_layers(ArtData* data) {
+    const uint32_t start = lv_tick_get();
+    int count = 0;
+    size_t bytes = 0;
+    for (DecodedLayer& layer : data->decoded) {
+        if (layer.buf || lv_obj_is_hidden(layer.image))
+            continue;
+        lv_image_decoder_dsc_t dsc{};
+        if (lv_image_decoder_open(&dsc, layer.uri.c_str(), nullptr) == LV_RESULT_OK &&
+            dsc.decoded) {
+            layer.buf = lv_draw_buf_dup(dsc.decoded);
+            ++s_layers_decoded;
+            ++count;
+            bytes += layer.buf ? layer.buf->data_size : 0;
+        }
+        if (dsc.decoder)
+            lv_image_decoder_close(&dsc);
+        if (layer.buf)
+            lv_image_set_src(layer.image, layer.buf);
+    }
+    if (count > 0)
+        spdlog::debug("[UnitArt] decoded {} layers ({} bytes) in {} ms", count, bytes,
+                      lv_tick_elaps(start));
+}
+
+/// Points each of @p data's layers back at its file and frees the decoded copy.
+void release_decoded_layers(ArtData* data) {
+    for (DecodedLayer& layer : data->decoded) {
+        if (!layer.buf)
+            continue;
+        lv_image_set_src(layer.image, layer.uri.c_str());
+        destroy_buf(layer.buf);
+        layer.buf = nullptr;
+    }
+}
+
+size_t held_bytes(const ArtData* data) {
+    size_t bytes = 0;
+    for (const DecodedLayer& layer : data->decoded)
+        bytes += layer.buf ? layer.buf->data_size : 0;
+    return bytes;
+}
+
+/// Each flat image built from decoded layers takes the next number, so the drawing built
+/// longest ago gives its layers up first.
+uint64_t s_decoded_use = 0;
+
+/// After @p data's layers built an image: the drawings keep their decoded layers, so a new lane
+/// color or fill costs only the drawing, up to kDecodedLayerBudgetBytes in all and while memory
+/// is not short. Past the budget the drawings built longest ago let theirs go.
+void settle_decoded_layers(ArtData* data) {
+    if (MemoryMonitor::instance().pressure_level() >= MemoryPressureLevel::warning) {
+        release_decoded_layers(data);
+        return;
+    }
+    data->decoded_use = ++s_decoded_use;
+    for (;;) {
+        size_t total = 0;
+        ArtData* oldest = nullptr;
+        for (lv_obj_t* art : live_arts()) {
+            ArtData* other = data_of(art);
+            const size_t bytes = other ? held_bytes(other) : 0;
+            total += bytes;
+            if (bytes > 0 && (!oldest || other->decoded_use < oldest->decoded_use))
+                oldest = other;
+        }
+        if (total <= kDecodedLayerBudgetBytes || !oldest)
+            return;
+        release_decoded_layers(oldest);
+    }
+}
+
+/// Registers, once, the responder that frees every drawing's decoded layers under pressure.
+void ensure_decoded_layers_responder() {
+    static bool registered = false;
+    if (registered)
+        return;
+    registered = true;
+    MemoryMonitor::instance().add_pressure_responder([](MemoryPressureLevel level) {
+        if (level < MemoryPressureLevel::warning)
+            return;
+        helix::ui::queue_update("UnitArt::release_decoded_layers", []() {
+            for (lv_obj_t* art : live_arts())
+                if (ArtData* data = data_of(art))
+                    release_decoded_layers(data);
+        });
+    });
+}
+
 lv_obj_t* live_carriage(const ArtData* data) {
     return data->carriage_buf ? data->carriage_flat : data->carriage;
 }
@@ -502,6 +608,7 @@ void flatten_carriage(lv_obj_t* art, ArtData* data, int32_t width, int32_t heigh
     set_translate_y(data->carriage, 0);
     lv_obj_set_hidden(data->carriage, false);
     lv_obj_update_layout(art);
+    decode_shown_layers(data);
     lv_draw_buf_t* snap = lv_snapshot_take(data->carriage, LV_COLOR_FORMAT_ARGB8888);
     lv_obj_set_hidden(data->carriage, true);
     if (!snap)
@@ -520,7 +627,6 @@ void flatten_carriage(lv_obj_t* art, ArtData* data, int32_t width, int32_t heigh
 int s_flatten_holds = 0;
 /// How many flat images have been built (unit_art_detail::flat_images_built()).
 int s_flat_images_built = 0;
-
 /// Replace the stack of decoded layers with one image of the current lane state.
 /// Each layer would otherwise be decoded from its PNG on every redraw.
 void flatten(lv_obj_t* art, ArtData* data, uint64_t key) {
@@ -549,7 +655,10 @@ void flatten(lv_obj_t* art, ArtData* data, uint64_t key) {
         lv_obj_set_hidden(data->carriage_flat, true);
     }
     const std::vector<lv_obj_t*> spins = hide_spins(data); // they turn over the flat image
+    const uint32_t start = lv_tick_get();
+    decode_shown_layers(data);
     lv_draw_buf_t* snap = lv_snapshot_take(art, LV_COLOR_FORMAT_ARGB8888);
+    spdlog::debug("[UnitArt] flat image {}x{} in {} ms", width, height, lv_tick_elaps(start));
     show_spins(spins);
     if (glow_shown)
         lv_obj_set_hidden(data->glow, false);
@@ -571,6 +680,7 @@ void flatten(lv_obj_t* art, ArtData* data, uint64_t key) {
     flatten_carriage(art, data, width, height);
     if (data->carriage_buf)
         lv_obj_set_hidden(data->carriage_flat, false);
+    settle_decoded_layers(data);
 }
 
 /// The alpha of @p shown alone, drawn at the widget's size. Empty when it cannot be taken.
@@ -594,8 +704,10 @@ std::vector<uint8_t> layer_alpha(lv_obj_t* art, ArtData* data, const std::vector
         lv_obj_set_hidden(data->glow, true);
 
     const std::vector<lv_obj_t*> spins = hide_spins(data);
+    decode_shown_layers(data);
     lv_draw_buf_t* snap = lv_snapshot_take(art, LV_COLOR_FORMAT_ARGB8888);
     show_spins(spins);
+    settle_decoded_layers(data);
 
     if (data->glow)
         lv_obj_set_hidden(data->glow, glow_hidden);
@@ -741,6 +853,9 @@ void delete_cb(lv_event_t* e) {
             lv_draw_buf_destroy(data->glow_buf);
         if (data->carriage_buf)
             lv_draw_buf_destroy(data->carriage_buf);
+        for (const DecodedLayer& layer : data->decoded)
+            if (layer.buf)
+                lv_draw_buf_destroy(layer.buf);
         for (const LaneImages& lane : data->lanes) {
             if (lane.mask)
                 lv_draw_buf_destroy(lane.mask);
@@ -773,6 +888,7 @@ lv_obj_t* make_widget(lv_obj_t* parent, UnitArtTier tier) {
     // into view.
     lv_obj_add_event_cb(art, spin_draw_cb, LV_EVENT_DRAW_MAIN_BEGIN, nullptr);
     live_arts().push_back(art);
+    ensure_decoded_layers_responder();
     return art;
 }
 
@@ -1200,6 +1316,24 @@ bool unit_art_column_tops(lv_obj_t* art, std::vector<int32_t>& out) {
 
 int unit_art_detail::flat_images_built() {
     return s_flat_images_built;
+}
+
+int unit_art_detail::layers_decoded() {
+    return s_layers_decoded;
+}
+
+size_t unit_art_detail::decoded_layer_bytes(lv_obj_t* art) {
+    const ArtData* data = art ? data_of(art) : nullptr;
+    return data ? held_bytes(data) : 0;
+}
+
+std::string unit_art_detail::layer_file(lv_obj_t* art, lv_obj_t* layer) {
+    const ArtData* data = art ? data_of(art) : nullptr;
+    if (data)
+        for (const DecodedLayer& decoded : data->decoded)
+            if (decoded.image == layer)
+                return decoded.uri;
+    return {};
 }
 
 UnitArtFlattenHold::UnitArtFlattenHold() {
