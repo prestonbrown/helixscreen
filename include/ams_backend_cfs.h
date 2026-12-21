@@ -280,6 +280,7 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// Unavailable both ways while uncalibrated_cutter_reason() holds.
     [[nodiscard]] HeadFilamentOps head_filament_ops(int head) const override;
     void note_operation_pending() override;
+    void note_operation_abandoned() override;
 
   protected:
     AmsError do_change_tool(int tool_number) override;
@@ -996,6 +997,9 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// A fatal fault the module latched puts an idle machine in ERROR with its
     /// text outside a print, and its clearing returns it to IDLE.
     void apply_box_fault_locked(const BoxFrame& frame);
+    /// Shows the latched box fault as ERROR, outside a job and between
+    /// commands. Under mutex_.
+    void raise_box_fault_locked();
     /// The lane resolve convergence point, once per bay.
     void converge_box_lanes_locked(BoxFrame& frame);
     void apply_filament_sensor(const cfs::FilamentSensorDelta& sensor);
@@ -1633,11 +1637,11 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     std::string box_stopped_message_;
     /// The fatal fault the module holds in boxes[i].fault, as the last flat frame
     /// listed it (parse_fatal_box_fault). Under mutex_.
-    std::optional<std::string> box_fault_;
+    std::optional<cfs::FatalBoxFault> box_fault_;
     /// The fault box_fault_ held when the UI started an operation: the box
-    /// keeps it until a command takes the path, so it raises no ERROR again.
-    /// Under mutex_.
-    std::optional<std::string> acknowledged_box_fault_;
+    /// keeps it until a command takes the path, so it raises no ERROR again
+    /// until the operation dispatches or is abandoned. Under mutex_.
+    std::optional<cfs::FatalBoxFault> acknowledged_box_fault_;
     /// The stopped command on show when the app dispatched its own is an earlier
     /// one's (a pause the user answers with a load): its resent frames say nothing
     /// about the new command. Cleared by a running frame, or by a stop whose

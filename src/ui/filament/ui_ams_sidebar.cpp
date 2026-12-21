@@ -110,6 +110,9 @@ void backend_refused(FilamentOpTicket ticket) {
 /// An op the UI marked busy will not run: drop the target pulse, release the
 /// held action and pull the backend's truth back so the buttons reappear.
 void release_operation() {
+    if (AmsBackend* backend = AmsState::instance().get_backend()) {
+        backend->note_operation_abandoned();
+    }
     AmsState::instance().set_pending_target_slot(-1);
     AmsState::instance().release_optimistic_action();
     AmsState::instance().sync_from_backend();
@@ -1021,6 +1024,11 @@ void AmsOperationSidebar::cleanup() {
     // op once the nozzle is hot. Only the stepper's held action goes with us.
     bypass_toggle_.cancel_pending();
     if (pending_load_slot_ >= 0) {
+        // The heater may still run the op, but nothing on screen shows it now,
+        // so a fault set aside for it stands again.
+        if (AmsBackend* backend = AmsState::instance().get_backend()) {
+            backend->note_operation_abandoned();
+        }
         AmsState::instance().release_optimistic_action();
         AmsState::instance().sync_from_backend();
     }

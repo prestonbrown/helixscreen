@@ -3073,6 +3073,14 @@ class AmsBackend : public AmsCapabilityHost {
     virtual void note_operation_pending() {}
 
     /**
+     * @brief The operation note_operation_pending() announced will not run
+     *
+     * Its preheat was canceled or failed, or the backend refused it. A fault
+     * set aside for it stands again. Default: nothing.
+     */
+    virtual void note_operation_abandoned() {}
+
+    /**
      * @brief Whether an unload here is always a whole operation, never the
      *        first half of a swap
      *

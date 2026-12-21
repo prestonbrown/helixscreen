@@ -36,6 +36,7 @@
 #include "filament_op_heater.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "moonraker_client_mock.h"
+#include "moonraker_error.h"
 #include "post_op_cooldown_manager.h"
 #include "printer_temperature_state.h"
 #include "recovery_modal_presenter.h"
@@ -1206,8 +1207,16 @@ nlohmann::json load_cfs_fixture(const char* name) {
 /// Jacobean's box.py module with slot 1 loaded and at the toolhead sensor.
 using ForkCfs = helix::test::WiredBackend<helix::printer::CfsOptimisticBackend>;
 
-ForkCfs& build_fork_cfs(OptimisticSidebarFixture& fx) {
-    auto& cfs = fx.build<ForkCfs>();
+/// box.py, refusing the unload when the sidebar dispatches it.
+class RefusingForkCfs : public ForkCfs {
+  public:
+    AmsError do_unload_filament(int /*slot_index*/) override {
+        return AmsError(AmsResult::WRONG_STATE, "refused", "refused", "");
+    }
+};
+
+template <typename Cfs = ForkCfs> Cfs& build_fork_cfs(OptimisticSidebarFixture& fx) {
+    auto& cfs = fx.build<Cfs>();
     REQUIRE(cfs.start().success());
     for (const nlohmann::json& params :
          {nlohmann::json{{"box", load_cfs_fixture("cfs_fork_four_box_L8MMBCCK.json")}},
@@ -1279,6 +1288,84 @@ TEST_CASE_METHOD(OptimisticSidebarFixture,
     CHECK(shown_action() != AmsAction::ERROR);
     CHECK(steps_shown());
     CHECK_FALSE(presenter.is_visible());
+}
+
+namespace {
+
+/// The stall frame with its fault moved to the box at @p index of two.
+nlohmann::json fault_on_box(const nlohmann::json& stall, int index) {
+    nlohmann::json frame = stall["failed"];
+    nlohmann::json faulted = frame["box"]["boxes"][0];
+    nlohmann::json clear = faulted;
+    clear["fault"] = nullptr;
+    clear["state"] = "IDLE";
+    clear["status"] = "OK";
+    clear["status_code"] = 0;
+    nlohmann::json second = index == 1 ? faulted : clear;
+    second["address"] = 2;
+    second["slots"] = nlohmann::json::array({4, 5, 6, 7});
+    frame["box"]["boxes"] = nlohmann::json::array({index == 0 ? faulted : clear, second});
+    return frame;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(OptimisticSidebarFixture,
+                 "CFS box.py: the latched fault comes back when the retry never runs",
+                 "[ams][optimistic_action][cfs][preheat]") {
+    const nlohmann::json stall = load_cfs_fixture("cfs_k2plus_unload_hub_stall.json");
+    const auto frame = [&](auto& cfs, const nlohmann::json& f) {
+        cfs.fire_status(nlohmann::json{{"params", nlohmann::json::array({f, 0.0})}});
+        let_watchdog_run();
+        settle_queue();
+    };
+    set_nozzle(25, 0);
+
+    SECTION("the preheat is canceled") {
+        auto& cfs = build_fork_cfs(*this);
+        frame(cfs, stall["failed"]);
+        REQUIRE(shown_action() == AmsAction::ERROR);
+        sidebar_->handle_unload(1);
+        REQUIRE(heater_.get().pending());
+        REQUIRE(heater_.get().cancel());
+        settle_queue();
+        frame(cfs, stall["failed"]);
+        CHECK(shown_action() == AmsAction::ERROR);
+    }
+    SECTION("the backend refuses the dispatch") {
+        auto& cfs = build_fork_cfs<RefusingForkCfs>(*this);
+        frame(cfs, stall["failed"]);
+        REQUIRE(shown_action() == AmsAction::ERROR);
+        set_nozzle(220, 220);
+        sidebar_->handle_unload(1);
+        settle_queue();
+        frame(cfs, stall["failed"]);
+        CHECK(shown_action() == AmsAction::ERROR);
+    }
+    SECTION("the retry runs and stops with nothing said of its outcome") {
+        auto& cfs = build_fork_cfs(*this);
+        frame(cfs, stall["failed"]);
+        REQUIRE(shown_action() == AmsAction::ERROR);
+        sidebar_->handle_unload(1);
+        set_nozzle(220, 220);
+        REQUIRE(cfs.dispatched.size() == 1);
+        helix::CfsTestAccess::fail_action(cfs,
+                                          MoonrakerError::timeout("printer.gcode.script", 1000));
+        settle_queue();
+        frame(cfs, stall["failed"]);
+        CHECK(shown_action() == AmsAction::ERROR);
+    }
+    SECTION("the same fault on another box is a new one") {
+        auto& cfs = build_fork_cfs(*this);
+        frame(cfs, fault_on_box(stall, 0));
+        REQUIRE(shown_action() == AmsAction::ERROR);
+        sidebar_->handle_unload(1);
+        REQUIRE(heater_.get().pending());
+        frame(cfs, fault_on_box(stall, 0));
+        REQUIRE(shown_action() != AmsAction::ERROR);
+        frame(cfs, fault_on_box(stall, 1));
+        CHECK(shown_action() == AmsAction::ERROR);
+    }
 }
 
 TEST_CASE_METHOD(OptimisticSidebarFixture,

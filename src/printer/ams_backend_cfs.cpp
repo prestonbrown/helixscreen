@@ -1010,7 +1010,7 @@ struct AmsBackendCfs::BoxFrame {
     /// The merged `state`: a delta omits it while unchanged.
     std::string bus_state;
     /// The fatal fault a flat box's merged boxes[] holds.
-    std::optional<std::string> box_fault;
+    std::optional<cfs::FatalBoxFault> box_fault;
     /// This frame's own `vender` entries, the insert edges' input.
     std::vector<cfs::BayVender> bay_venders;
     bool has_unit_data = false;
@@ -1648,6 +1648,18 @@ void AmsBackendCfs::note_operation_pending() {
     }
 }
 
+void AmsBackendCfs::note_operation_abandoned() {
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (!acknowledged_box_fault_) {
+            return;
+        }
+        acknowledged_box_fault_.reset();
+        raise_box_fault_locked();
+    }
+    emit_event(EVENT_STATE_CHANGED);
+}
+
 void AmsBackendCfs::apply_box_fault_locked(const BoxFrame& f) {
     if (!f.is_flat) {
         return;
@@ -1666,18 +1678,30 @@ void AmsBackendCfs::apply_box_fault_locked(const BoxFrame& f) {
         }
         return;
     }
+    // The fault the user is retrying past waits for that operation to end.
+    if (acknowledged_box_fault_) {
+        return;
+    }
+    raise_box_fault_locked();
+}
+
+void AmsBackendCfs::raise_box_fault_locked() {
+    if (!box_fault_) {
+        return;
+    }
+    const bool shown = system_info_.action == AmsAction::ERROR && box_notice_ == BoxNotice::Failed;
     // In a print the module pauses the job and states what it needs, and a
     // command still under way settles itself (the app's script through
     // abort_action_state, which takes the fault's wording).
-    if (job_holds_machine(last_lifecycle_) || (system_info_.action != AmsAction::IDLE && !shown) ||
-        acknowledged_box_fault_) {
+    if (job_holds_machine(last_lifecycle_) || (system_info_.action != AmsAction::IDLE && !shown)) {
         return;
     }
-    if (!shown || box_notice_detail_ != *box_fault_) {
-        spdlog::warn("{} Box fault: {}", backend_log_tag(), *box_fault_);
+    if (!shown || box_notice_detail_ != box_fault_->text) {
+        spdlog::warn("{} Box fault on box {}: {}", backend_log_tag(), box_fault_->box,
+                     box_fault_->text);
     }
     system_info_.action = AmsAction::ERROR;
-    set_box_notice_locked(BoxNotice::Failed, *box_fault_);
+    set_box_notice_locked(BoxNotice::Failed, box_fault_->text);
 }
 
 void AmsBackendCfs::apply_box_units_locked(BoxFrame& f) {
@@ -3880,9 +3904,10 @@ void AmsBackendCfs::abort_action_state(const MoonrakerError& err, bool script_se
             // operation failed. The module's own wording of a fault it latched
             // outranks the error line.
             system_info_.action = AmsAction::ERROR;
-            set_box_notice_locked(
-                BoxNotice::Failed,
-                box_fault_ ? *box_fault_ : MoonrakerError::extract_friendly_message(err.message));
+            set_box_notice_locked(BoxNotice::Failed,
+                                  box_fault_
+                                      ? box_fault_->text
+                                      : MoonrakerError::extract_friendly_message(err.message));
             // Stock firmware raises the refusal as a coded `!!` line, decoded with
             // its unit and slot by GcodeErrorRouter: that dialog is the report.
             // box.py's line is prose, and the module's latched fault is what the
@@ -4016,6 +4041,7 @@ void AmsBackendCfs::begin_phase_tracking() {
     box_user_step_.reset();
     clear_box_notice_locked(BoxNotice::UserStop);
     clear_box_notice_locked(BoxNotice::Failed);
+    acknowledged_box_fault_.reset();
     box_stop_predates_dispatch_ = box_operation_ && !box_operation_->running;
     // Latch the intent NOW. Every caller sets system_info_.action immediately
     // before calling us, and apply_synthesized_action_locked() will overwrite

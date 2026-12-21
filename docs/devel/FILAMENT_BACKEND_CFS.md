@@ -295,9 +295,11 @@ whole, `null` between commands, and a frame without the key leaves it as it was
 - **UI preheat:** an unload the sidebar starts on a cold nozzle heats first and sends the script
   after, so the backend publishes no action through that wait. `holds_optimistic_action` keeps
   the sidebar's HEATING and its step list up until the backend's first action. The sidebar calls
-  `note_operation_pending()` first: a fault the box still holds from the last command is
-  answered, so it neither ends the hold nor raises ERROR again until the box drops it or reports
-  another.
+  `note_operation_pending()` first: a fault the box still holds from the last command is set
+  aside, so it neither ends the hold nor raises ERROR while the nozzle heats. It stands again
+  when the operation dispatches, when the sidebar abandons it (`note_operation_abandoned()`: a
+  canceled or failed preheat, a refusal), or when the box drops it or reports another; a fault
+  is its box's address and wording.
 - **No error clear:** box.py registers no `BOX_ERROR_CLEAR`, so `reset_available()` is false:
   the sidebar hides Reset, the device operations overlay hides Home, and `reset()` refuses. A
   fault's modal says what clears it instead: running the command again, or a Klipper restart.
