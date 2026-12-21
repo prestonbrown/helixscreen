@@ -214,7 +214,7 @@ int whole_pixel_width(float width);
  * 1.3 px apart, or 0.5 px wide spaced 0.5 px apart, add up through
  * blend_coverage() into the solid fill they are, where whole-pixel strokes
  * would leave a gap or a double row every few lines and read as moire. A whole
- * width centerd on a pixel boundary still covers exactly `width` full pixels.
+ * width centered on a pixel boundary still covers exactly `width` full pixels.
  *
  * Aa::Off truncates the endpoints the way project() does and draws the integer
  * thick_line() at whole_pixel_width(width). A selection or exclusion tag needs
