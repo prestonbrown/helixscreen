@@ -1199,6 +1199,13 @@ TEST_CASE_METHOD(PagesFixture,
         open(1, backend->get_slot_info(1));
         CHECK(access.subject_text("ams_edit_material_line") == "ASA · " + color);
     }
+    SECTION("a spool name that already says the brand names it once") {
+        lane.brand = "Polymaker";
+        lane.spool_name = "Polymaker PolyLite ASA Jet Black";
+        REQUIRE(helix::test::apply_edit(*backend, 1, lane).success());
+        open(1, backend->get_slot_info(1));
+        CHECK(access.subject_text("ams_edit_product_line") == "Polymaker PolyLite ASA Jet Black");
+    }
     SECTION("the empty page's last-held lines follow the same rule") {
         lane.brand = "Polymaker";
         lane.product_name = "PolyLite ASA";

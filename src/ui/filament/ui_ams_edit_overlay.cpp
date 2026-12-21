@@ -176,20 +176,13 @@ std::string format_spool_size(float grams) {
     return fmt::format("{:.0f} g", grams);
 }
 
-/// "Polymaker PolyTerra", or "Generic PETG": the brand and the product, with the
-/// material after them unless they already name it (or @p with_material is off); the
-/// material alone when there is no brand.
+/// "Polymaker PolyTerra", or "Generic PETG": the brand and the product, each left
+/// off where the spool's name already says it, then the material unless they name it
+/// (or @p with_material is off); the material alone when there is no brand.
 std::string product_line_of(const SlotInfo& info, bool with_material = true) {
     const std::string& product = !info.spool_name.empty() ? info.spool_name : info.product_name;
-    std::string line = info.brand;
-    if (!product.empty()) {
-        line += (line.empty() ? "" : " ") + product;
-    }
-    if (with_material && !info.material.empty() &&
-        !spool_assign::product_names_material(line, info.material)) {
-        line += (line.empty() ? "" : " ") + info.material;
-    }
-    return line;
+    return helix::compose_filament_label(info.brand, product,
+                                         with_material ? info.material : std::string());
 }
 
 /// Whether a lane holds filament to show: a swatch is hollow where it does not.
