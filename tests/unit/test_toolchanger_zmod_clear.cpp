@@ -13,6 +13,7 @@
 #include "test_helpers/zmod_c5_wiring.h"
 #include "toolchanger_addon.h"
 
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -100,19 +101,21 @@ struct C5 {
             tc(), json{{"method", "notify_status_update"}, {"params", json::array({status, 0.0})}});
         settle();
     }
-    /// The edit lands and its Pending record settles; the outcome is what
-    /// await_pending() reports without any time passing.
+    /// The edit lands; the outcome is what await_pending() reports without any
+    /// time passing, or nothing while the record still waits for an echo.
     std::optional<ams::PendingOutcome> commit(int slot, const SlotInfo& edited) {
         const ams::LaneId lane = tc().lane_id(slot);
         const std::uint64_t filed = ams::pending_filings(lane);
         REQUIRE(tc().commit_user_edit(slot, tc().get_slot_info(slot), edited).success());
         settle();
-        std::optional<ams::PendingOutcome> heard;
-        ams::await_pending(lane, filed, [&heard](ams::PendingOutcome outcome, const std::string&) {
-            heard = outcome;
+        // A record still waiting keeps this waiter after commit() returns, so what it
+        // writes into outlives this frame.
+        auto heard = std::make_shared<std::optional<ams::PendingOutcome>>();
+        ams::await_pending(lane, filed, [heard](ams::PendingOutcome outcome, const std::string&) {
+            *heard = outcome;
         });
         settle();
-        return heard;
+        return *heard;
     }
     /// What the Clear button commits, then the record drop that follows it.
     std::optional<ams::PendingOutcome> clear(int slot) {
