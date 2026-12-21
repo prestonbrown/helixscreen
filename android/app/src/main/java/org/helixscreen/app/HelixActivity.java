@@ -653,12 +653,43 @@ public class HelixActivity extends SDLActivity {
     }
 
     /**
-     * True when kiosk mode is on: the KioskHome alias is enabled. Cheap enough to
-     * read at every sleep entry.
+     * True when Android will never turn the panel off on its own, so Display Sleep
+     * must darken it itself: kiosk mode is on, "Stay awake" covers the power source
+     * the tablet is plugged into, or the screen timeout is set to never. Read at
+     * every sleep entry so a settings change takes effect without a restart.
      */
-    public static boolean isKioskMode() {
+    public static boolean hostNeverSleeps() {
         final android.content.Context ctx = SDLActivity.getContext();
         if (ctx == null) return false;
+        final String reason = neverSleepsReason(isKioskMode(ctx), stayOnWhilePluggedSources(ctx),
+                pluggedSources(ctx), screenOffTimeoutMs(ctx));
+        if (reason != null) {
+            Log.i("HelixScreen", "DisplaySleep: Android never sleeps the panel (" + reason + ")");
+        }
+        return reason != null;
+    }
+
+    /** A screen timeout this long is Android's "never". */
+    static final long NEVER_SCREEN_OFF_TIMEOUT_MS = 24L * 60 * 60 * 1000;
+
+    /**
+     * Why Android will never turn the panel off, or null when it will.
+     *
+     * @param stayOnSources Settings.Global.STAY_ON_WHILE_PLUGGED_IN: a mask of
+     *                      BatteryManager.BATTERY_PLUGGED_* sources
+     * @param pluggedSources the source powering the tablet now, 0 on battery
+     * @param screenOffTimeoutMs Settings.System.SCREEN_OFF_TIMEOUT, negative if unknown
+     */
+    static String neverSleepsReason(boolean kiosk, int stayOnSources, int pluggedSources,
+                                    long screenOffTimeoutMs) {
+        if (kiosk) return "kiosk mode";
+        if ((stayOnSources & pluggedSources) != 0) return "stay awake while plugged in";
+        if (screenOffTimeoutMs >= NEVER_SCREEN_OFF_TIMEOUT_MS) return "screen timeout never";
+        return null;
+    }
+
+    /** True when kiosk mode is on: the KioskHome alias is enabled. */
+    private static boolean isKioskMode(android.content.Context ctx) {
         try {
             return ctx.getPackageManager().getComponentEnabledSetting(
                     new android.content.ComponentName(ctx, "org.helixscreen.app.KioskHome"))
@@ -667,6 +698,29 @@ public class HelixActivity extends SDLActivity {
             Log.w("HelixScreen", "isKioskMode failed", e);
             return false;
         }
+    }
+
+    private static int stayOnWhilePluggedSources(android.content.Context ctx) {
+        return android.provider.Settings.Global.getInt(ctx.getContentResolver(),
+                android.provider.Settings.Global.STAY_ON_WHILE_PLUGGED_IN, 0);
+    }
+
+    /** The BATTERY_PLUGGED_* source powering the tablet, from the sticky battery broadcast. */
+    private static int pluggedSources(android.content.Context ctx) {
+        try {
+            final Intent battery = ctx.registerReceiver(null,
+                    new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            return battery == null ? 0
+                    : battery.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0);
+        } catch (RuntimeException e) {
+            Log.w("HelixScreen", "battery state unreadable", e);
+            return 0;
+        }
+    }
+
+    private static long screenOffTimeoutMs(android.content.Context ctx) {
+        return android.provider.Settings.System.getLong(ctx.getContentResolver(),
+                android.provider.Settings.System.SCREEN_OFF_TIMEOUT, -1L);
     }
 
     /**
