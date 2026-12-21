@@ -2525,6 +2525,13 @@ AmsError AmsBackendCfs::apply_user_edit(int slot_index, const SlotInfo& info) {
     SlotInfo written = info;
     if (macro_variant_ == CfsMacroVariant::Fork) {
         written.material = helix::text_io::to_upper(info.material);
+        // The module keeps a bay's NAME when sent an empty one, so a pick with no
+        // product or spool name would keep the old spool's ("ASA" beside Creality
+        // PLA). Such a bay is named from its brand and material, which the box echoes.
+        if (!written.material.empty() && written.firmware_filament_name().empty()) {
+            written.product_name =
+                written.brand.empty() ? written.material : written.brand + " " + written.material;
+        }
     }
     const bool only_unlinks = only_unlinks_bay(slot_index, written);
 
@@ -2554,10 +2561,14 @@ AmsError AmsBackendCfs::apply_user_edit(int slot_index, const SlotInfo& info) {
                !err.success()) {
         return err;
     }
-    if (written.material != info.material) {
-        helix::ams::file_pending(
-            lane_id(slot_index),
-            helix::ams::user_edit_observation(info, written, /*spool_owns_linked_fields=*/false));
+    // The lane waits for the box's own spelling of what was written.
+    if (written.material != info.material || written.product_name != info.product_name) {
+        auto amended =
+            helix::ams::user_edit_observation(info, written, /*spool_owns_linked_fields=*/false);
+        if (written.product_name != info.product_name) {
+            amended.product_name = written.product_name;
+        }
+        helix::ams::file_pending(lane_id(slot_index), amended);
     }
     spdlog::info("[AMS CFS] Updated slot {} info: {} {}", slot_index, info.material,
                  info.color_name);
