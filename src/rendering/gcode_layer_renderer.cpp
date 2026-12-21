@@ -93,6 +93,11 @@ constexpr float kDefaultExtrusionWidthMm = 0.4f;
 /// pixels, so width does not buy cost the screen cannot show.
 constexpr float kMinExtrusionPixelWidth = 0.25f;
 
+/// Widest ghost stroke. The ghost draws aliased, one offset line per pixel of
+/// width on its background thread with no canvas clip, so its cost grows with
+/// width; past this a zoomed-in ghost reads no better.
+constexpr int kMaxGhostLineWidthPx = 8;
+
 } // namespace
 
 // Construction
@@ -1904,7 +1909,8 @@ GCodeLayerRenderer::GhostSnapshot GCodeLayerRenderer::capture_ghost_snapshot() c
     snap.show_extrusions = show_extrusions_.load(std::memory_order_relaxed);
     snap.show_supports = show_supports_.load(std::memory_order_relaxed);
 
-    snap.line_width = helix::gcode::whole_pixel_width(get_extrusion_pixel_width());
+    snap.line_width = std::min(helix::gcode::whole_pixel_width(get_extrusion_pixel_width()),
+                               kMaxGhostLineWidthPx);
     snap.layer_count = get_layer_count();
     if (streaming_controller_) {
         snap.samples_per_z_row =

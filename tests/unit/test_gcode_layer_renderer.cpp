@@ -1857,6 +1857,49 @@ TEST_CASE("adaptive layers per frame climbs from 1 under budget, shrinks over it
     CHECK(next_adaptive_layers_per_frame(7, 0, 16, 2.0f, 100) == 7);  // no sample yet
 }
 
+TEST_CASE_METHOD(LVGLTestFixture, "a zoomed-in ghost stroke is at most 8 px wide",
+                 "[layer_renderer][ghost]") {
+    // A 3mm-wide extrusion framed 10mm across a 200 px canvas is tens of
+    // pixels wide. The ghost draws one aliased line per pixel of width, each
+    // at most major-axis length + 1 pixels, so 8 lines bound what it paints.
+    ParsedGCodeFile gcode;
+    Layer layer;
+    layer.z_height = 0.2f;
+    ToolpathSegment seg;
+    seg.start = glm::vec3(2.0f, 5.0f, 0.2f);
+    seg.end = glm::vec3(8.0f, 5.0f, 0.2f);
+    seg.is_extrusion = true;
+    seg.feature_type = FeatureType::InnerWall;
+    layer.segments.push_back(seg);
+    layer.segment_count_extrusion = 1;
+    gcode.layers.push_back(std::move(layer));
+    gcode.total_segments = 1;
+    gcode.extrusion_width_mm = 3.0f;
+    gcode.global_bounding_box.expand(glm::vec3(0.0f, 0.0f, 0.0f));
+    gcode.global_bounding_box.expand(glm::vec3(10.0f, 10.0f, 0.4f));
+
+    GCodeLayerRenderer r;
+    r.set_gcode(&gcode);
+    r.set_canvas_size(200, 200);
+    r.auto_fit();
+    GCodeLayerRendererTestAccess::run_ghost_pass(r);
+    REQUIRE(GCodeLayerRendererTestAccess::ghost_completed(r));
+
+    const glm::ivec2 a = r.project_to_screen(2.0f, 5.0f, 0.2f);
+    const glm::ivec2 b = r.project_to_screen(8.0f, 5.0f, 0.2f);
+    const int major = std::max(std::abs(b.x - a.x), std::abs(b.y - a.y));
+    int painted = 0;
+    for (int y = 0; y < GCodeLayerRendererTestAccess::ghost_height(r); ++y) {
+        for (int x = 0; x < GCodeLayerRendererTestAccess::ghost_width(r); ++x) {
+            painted += (GCodeLayerRendererTestAccess::ghost_pixel(r, x, y) >> 24) != 0;
+        }
+    }
+    INFO("painted " << painted << " major " << major);
+    REQUIRE(major > 20);
+    CHECK(painted > 0);
+    CHECK(painted <= (major + 1) * 8);
+}
+
 TEST_CASE_METHOD(LVGLTestFixture, "an aliased sub-pixel segment draws nothing",
                  "[layer_renderer]") {
     // A 0.002mm extrusion in a 200mm frame spans about a thousandth of a pixel:
