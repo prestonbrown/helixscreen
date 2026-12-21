@@ -15,6 +15,7 @@
 //   start whose file has rows applies the lane's K (`applied` LANE) instead of
 //   the material's entry.
 
+#include "core/gcode_filename.h"
 #include "core/text_io.h"
 #include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
@@ -149,6 +150,24 @@ std::map<std::string, std::string> MoonrakerClientMock::Impl::material_zoffset_c
                               "gcode:\n"}};
 }
 
+bool MoonrakerClientMock::Impl::lane_pa_names_job(const std::string& printed) const {
+    // As the companion reads print_stats: the table's file, or a staged copy of it.
+    if (lane_pa_file_.empty() || printed.empty()) {
+        return false;
+    }
+    if (printed == lane_pa_file_) {
+        return true;
+    }
+    if (!helix::gcode::is_rewritten_gcode_path(printed)) {
+        return false;
+    }
+    if (const auto original = helix::gcode::trusted_original_path(printed)) {
+        return *original == lane_pa_file_;
+    }
+    return helix::gcode::resolve_gcode_filename(printed) ==
+           helix::gcode::get_filename_basename(lane_pa_file_);
+}
+
 json MoonrakerClientMock::Impl::material_zoffset_status_json() const {
     std::lock_guard<std::mutex> lock(material_zoffset_mutex_);
     json status = json::object();
@@ -173,16 +192,20 @@ json MoonrakerClientMock::Impl::material_zoffset_status_json() const {
                                 {"apply_count", material_zoffset_apply_count_}};
         status["gcode_macro _HELIX_MATERIAL_PA"] = {{"applied", material_pa_applied_}};
         json job_rows = json::object();
-        if (!lane_pa_file_.empty() && lane_pa_file_ == material_zoffset_job_file_) {
+        json loaded_row = json::object();
+        if (lane_pa_names_job(material_zoffset_job_file_)) {
             for (const auto& [lane, k] : lane_pa_rows_) {
                 job_rows[lane] = {{"extruder", "extruder"}, {"k", k}};
             }
+            // The mock takes the job's first row as the loaded lane's.
+            if (!lane_pa_rows_.empty()) {
+                loaded_row = job_rows[lane_pa_rows_.begin()->first];
+                loaded_row["lane"] = lane_pa_rows_.begin()->first;
+            }
         }
-        status["helix_lane_pa"] = {{"version", 1},
-                                   {"available", true},
-                                   {"reason", nullptr},
-                                   {"file", lane_pa_file_},
-                                   {"job_rows", job_rows}};
+        status["helix_lane_pa"] = {{"version", 1},         {"available", true},
+                                   {"reason", nullptr},    {"file", lane_pa_file_},
+                                   {"job_rows", job_rows}, {"loaded_row", loaded_row}};
         break;
     }
     case MaterialZOffsetMock::None:
@@ -309,7 +332,7 @@ void MoonrakerClientMock::Impl::apply_material_zoffset_at_start(const std::strin
             const auto pa_flag = material_zoffset_values_.find("helix_material_pa_enabled");
             if (pa_flag != material_zoffset_values_.end() && pa_flag->second != 0.0) {
                 material_pa_applied_ =
-                    !lane_pa_rows_.empty() && lane_pa_file_ == filename ? "LANE" : "CONFIG";
+                    !lane_pa_rows_.empty() && lane_pa_names_job(filename) ? "LANE" : "CONFIG";
             }
             const auto flag = material_zoffset_values_.find("helix_material_offset_enabled");
             if (flag == material_zoffset_values_.end() || flag->second == 0.0) {

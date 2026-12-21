@@ -5,6 +5,7 @@
 // HELIX_PA_TABLE loads and what a print start applies from it.
 
 #include "../test_helpers/scoped_env.h"
+#include "core/gcode_filename.h"
 #include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
 
@@ -70,4 +71,18 @@ TEST_CASE("a table for another file is not the job's", "[lane_pa][mock][material
     REQUIRE(rig.mock.impl().start_print_internal(kJob));
     CHECK(rig.material_pa_applied() == "CONFIG");
     CHECK(rig.status()["helix_lane_pa"]["job_rows"].empty());
+}
+
+TEST_CASE("a print of an edited copy of the file gets its table",
+          "[lane_pa][mock][material_zoffset]") {
+    CompanionMock rig;
+    REQUIRE(rig.mock.gcode_script(std::string("HELIX_PA_TABLE FILE=") + kJob +
+                                  " LANE=0 EXTRUDER=extruder PA=0.04500") == 0);
+    // What a start with an unchecked pre-print operation prints instead of the file.
+    const std::string staged = helix::gcode::make_rewritten_gcode_path(kJob);
+    REQUIRE(staged != kJob);
+    REQUIRE(rig.mock.impl().start_print_internal(staged));
+
+    CHECK(rig.material_pa_applied() == "LANE");
+    CHECK(rig.status()["helix_lane_pa"]["job_rows"].contains("0"));
 }

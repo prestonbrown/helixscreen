@@ -2850,6 +2850,9 @@ class MoonrakerClientMock::Impl {
     std::map<std::string, double> lane_pa_rows_;
     std::string material_zoffset_job_file_;
     std::string material_pa_applied_;
+    /// Whether @p printed, as print_stats names a job, is a print of the table's file: the
+    /// file itself or a staged copy of it.
+    [[nodiscard]] bool lane_pa_names_job(const std::string& printed) const;
     /// Accrues the inner fan's work time over @p dt simulated seconds.
     void service_purifier(double dt);
     /// Advance a simulated update_manager upgrade by @p dt seconds.
