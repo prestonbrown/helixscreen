@@ -28,6 +28,7 @@
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <cctype>
 
 #include "hv/json.hpp"
@@ -82,6 +83,14 @@ void LanePaApplier::attach() {
         print.get_print_lifecycle_subject(), this,
         [](LanePaApplier* self, int) { self->on_print_state_changed(); },
         get_printer_state().get_subjects_lifetime());
+    preparing_observer_ = observe<int>(
+        print.get_preparing_epoch_subject(), this,
+        [](LanePaApplier* self, int epoch) {
+            if (epoch == 0) {
+                self->on_preparing_retired();
+            }
+        },
+        get_printer_state().get_subjects_lifetime());
     if (tools.subjects_initialized()) {
         tool_observer_ = observe<int>(tools.get_active_tool_subject(), this, changed,
                                       tools.get_subjects_lifetime());
@@ -94,6 +103,7 @@ void LanePaApplier::detach() {
     slots_observer_.reset();
     tool_observer_.reset();
     state_observer_.reset();
+    preparing_observer_.reset();
     lifetime_.invalidate();
     job_.reset();
     job_sets_pa_.reset();
@@ -318,9 +328,13 @@ void LanePaApplier::on_job_start(IMoonrakerAPI* api, const std::string& filename
         release_start();
         return;
     }
+    // From here every way this ends withdraws any table the companion still holds: rows a
+    // start that never printed left for this same file would otherwise apply to this job.
+    job_.reset();
     if (!script_param(filename)) {
         spdlog::info("[LanePaApplier] No lane table for {}: its name cannot travel in a command",
                      filename);
+        withdraw_table();
         release_start();
         return;
     }
@@ -329,11 +343,11 @@ void LanePaApplier::on_job_start(IMoonrakerAPI* api, const std::string& filename
                              filename) != FileAnalysisSource::Plugin) {
         spdlog::debug("[LanePaApplier] No lane table for {}: no analysis to say what it sets",
                       filename);
+        withdraw_table();
         release_start();
         return;
     }
     const uint64_t generation = ++job_generation_;
-    job_.reset();
     const LifetimeToken token = lifetime_.token();
     if (start_gate_) {
         run_after_ms(kTableWaitMs, [gate = start_gate_]() { gate->fire(); });
@@ -347,6 +361,7 @@ void LanePaApplier::on_job_start(IMoonrakerAPI* api, const std::string& filename
                 }
                 if (reply.status != FileAnalysisReply::Status::Ready || !reply.record) {
                     spdlog::info("[LanePaApplier] No lane table for {}: no analysis yet", filename);
+                    withdraw_table();
                     release_start();
                     return;
                 }
@@ -367,7 +382,12 @@ std::optional<float> LanePaApplier::filament_k(int spool_id) const {
 
 void LanePaApplier::on_analysis(IMoonrakerAPI* api, const std::string& filename,
                                 const FileAnalysisRecord& record) {
-    if (!companion_available_ || !script_param(filename)) {
+    if (!companion_available_) {
+        release_start();
+        return;
+    }
+    if (!script_param(filename)) {
+        withdraw_table();
         release_start();
         return;
     }
@@ -377,6 +397,7 @@ void LanePaApplier::on_analysis(IMoonrakerAPI* api, const std::string& filename,
                      record.sets_pressure_advance
                          ? "the file sets pressure advance itself"
                          : "the analysis does not say whether it sets pressure advance");
+        withdraw_table();
         release_start();
         return;
     }
@@ -390,7 +411,8 @@ void LanePaApplier::on_analysis(IMoonrakerAPI* api, const std::string& filename,
 void LanePaApplier::on_print_state_changed() {
     const PrintState state = get_printer_state().print_state().get_print_lifecycle();
     if (job_) {
-        if (job_holds_machine(state)) {
+        // Preparing is the screen's own claim, not the printer holding the job.
+        if (print_job_running(state)) {
             job_->seen_holding = true;
         } else if (job_->seen_holding) {
             // The job is over; the companion drops its own table with it.
@@ -544,6 +566,27 @@ void LanePaApplier::fetch_lookups(IMoonrakerAPI* api, const std::set<std::string
     settled();
 }
 
+void LanePaApplier::withdraw_table() {
+    if (companion_available_) {
+        send_script("HELIX_PA_TABLE CLEAR=1");
+    }
+}
+
+void LanePaApplier::on_preparing_retired() {
+    // A screen start that ended without printing leaves no job for the table: the next
+    // job, started here or elsewhere, gets its own.
+    if (!job_ || job_->seen_holding ||
+        get_printer_state().print_state().last_preparing_exit() == PreparingExit::Confirmed) {
+        return;
+    }
+    spdlog::info("[LanePaApplier] {} never printed: its lane table is dropped", job_->file);
+    withdraw_table();
+    job_.reset();
+    ++job_generation_;
+    considered_file_.clear();
+    job_sets_pa_.reset();
+}
+
 void LanePaApplier::send_table() {
     if (!job_ || !companion_available_) {
         release_start();
@@ -593,8 +636,25 @@ void LanePaApplier::send_table() {
     const std::vector<TableRow> rows = build_table(inputs, JobFacts{false, job_->file});
     if (rows.empty()) {
         spdlog::info("[LanePaApplier] No lane rows for {}", job_->file);
+        if (!job_->table_started || !job_->sent.empty()) {
+            withdraw_table();
+        }
+        job_->table_started = true;
+        job_->sent.clear();
         release_start();
         return;
+    }
+    // A lane that had a row and has none now cannot be withdrawn on its own: the table
+    // starts over, every row sent again.
+    for (const auto& [lane, sent] : job_->sent) {
+        const bool kept = std::any_of(rows.begin(), rows.end(),
+                                      [&lane = lane](const TableRow& r) { return r.lane == lane; });
+        if (!kept) {
+            spdlog::info("[LanePaApplier] Lane {} has no row now: resending the table", lane);
+            job_->table_started = false;
+            job_->sent.clear();
+            break;
+        }
     }
     const std::optional<std::string> file = script_param(job_->file);
     if (!file) {

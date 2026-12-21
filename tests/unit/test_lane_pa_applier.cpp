@@ -30,6 +30,7 @@
 #include "printer_capabilities_state.h"
 #include "printer_discovery.h"
 #include "printer_plugin_status_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "printer_temperature_state.h"
 #include "spool_tag_controller.h"
@@ -458,23 +459,29 @@ TEST_CASE_METHOD(TableFixture, "a file name with quotes and an equals sign trave
 
 TEST_CASE_METHOD(TableFixture, "no table when the file owns pressure advance or says nothing",
                  "[lane_pa][lane_table]") {
+    // No rows, and the table the companion may still hold from a start that never printed
+    // is emptied.
+    const std::vector<std::string> withdrawn = {"HELIX_PA_TABLE CLEAR=1"};
     SECTION("the file sets it") {
         applier().on_analysis(&db.api, "benchy.gcode", record_using({0, 1}, true));
+        CHECK(scripts.sent == withdrawn);
     }
     SECTION("the analysis does not say") {
         applier().on_analysis(&db.api, "benchy.gcode", record_using({0, 1}, std::nullopt));
+        CHECK(scripts.sent == withdrawn);
     }
     SECTION("a name that cannot travel in a command") {
         applier().on_analysis(&db.api, "a\nb.gcode", record_using({0, 1}, false));
+        CHECK(scripts.sent == withdrawn);
     }
     SECTION("the companion is not there") {
         applier().update_from_status({{"helix_lane_pa", {{"available", false}}}});
         applier().on_analysis(&db.api, "benchy.gcode", record_using({0, 1}, false));
+        CHECK(scripts.sent.empty());
     }
     for (int i = 0; i < 5; ++i) {
         pump();
     }
-    CHECK(scripts.sent.empty());
 }
 
 TEST_CASE_METHOD(TableFixture, "a K edited while the job runs resends only its row",
@@ -504,6 +511,42 @@ TEST_CASE_METHOD(TableFixture, "a lane on a nonlinear extruder gets no row",
     for (int i = 0; i < 5; ++i) {
         pump();
     }
+    CHECK(scripts.sent == std::vector<std::string>{"HELIX_PA_TABLE CLEAR=1"});
+}
+
+TEST_CASE_METHOD(TableFixture, "a lane whose row goes away is withdrawn with the table resent",
+                 "[lane_pa][lane_table]") {
+    load("benchy.gcode", record_using({0, 1}, false));
+    REQUIRE(scripts.sent.size() == 3);
+    scripts.sent.clear();
+
+    // No K of its own, no Spoolman filament, no configured K to fall back on.
+    edit_lane(1, [](SlotInfo& s) { s.pressure_advance.reset(); });
+    applier().on_lanes_changed();
+    CHECK(scripts.sent ==
+          std::vector<std::string>{
+              "HELIX_PA_TABLE CLEAR=1",
+              "HELIX_PA_TABLE FILE=benchy.gcode LANE=0 EXTRUDER=extruder PA=0.04500"});
+}
+
+TEST_CASE_METHOD(TableFixture, "a start that never printed leaves no table behind",
+                 "[lane_pa][lane_table]") {
+    applier().attach();
+    auto& print = get_printer_state().print_state();
+    print.begin_preparing(helix::PrintJobRef{"benchy.gcode", "", ""});
+    load("benchy.gcode", record_using({0, 1}, false));
+    REQUIRE(scripts.sent.size() == 3);
+    scripts.sent.clear();
+
+    print.retire_preparing(helix::PreparingExit::Cancelled);
+    pump();
+    CHECK(scripts.sent == std::vector<std::string>{"HELIX_PA_TABLE CLEAR=1"});
+
+    // The dead table is not sent again when a lane changes.
+    scripts.sent.clear();
+    edit_lane(1, [](SlotInfo& s) { s.pressure_advance = 0.07f; });
+    applier().on_lanes_changed();
+    pump();
     CHECK(scripts.sent.empty());
 }
 

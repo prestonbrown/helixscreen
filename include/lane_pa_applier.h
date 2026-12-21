@@ -145,6 +145,10 @@ class LanePaApplier {
     void begin_job(IMoonrakerAPI* api, const std::string& file, const std::set<int>& tools);
     /// Build the table from the lanes as they stand and send the rows that changed.
     void send_table();
+    /// Empty the companion's table, when it is there.
+    void withdraw_table();
+    /// The preparing job ended: drop a table whose start never printed.
+    void on_preparing_retired();
     void send_script(const std::string& gcode, std::function<void()> done = {});
     /// Run the print start that on_job_start() is holding, if any.
     void release_start();
@@ -176,6 +180,7 @@ class LanePaApplier {
     ObserverGuard slots_observer_;
     ObserverGuard tool_observer_;
     ObserverGuard state_observer_;
+    ObserverGuard preparing_observer_;
     bool companion_available_ = false;
     std::optional<JobTable> job_;
     std::map<std::string, float> config_k_; ///< extruder -> its configured K
