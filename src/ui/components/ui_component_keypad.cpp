@@ -81,8 +81,8 @@ static lv_obj_t* keypad_parent = nullptr;
 // Decimals offered once a decimal point is entered. Two covers retraction
 // distances (0.85mm) and half-step square corner velocity alike.
 static constexpr int kKeypadFractionDigits = 2;
-// The most a field may ask for: a Z offset is set in microns (0.025mm).
-static constexpr int kKeypadMaxFractionDigits = 3;
+// The most a field may ask for: a pressure advance K is set to the ten-thousandth (0.0325).
+static constexpr int kKeypadMaxFractionDigits = 4;
 
 // Current config and input state
 static ui_keypad_config_t current_config;

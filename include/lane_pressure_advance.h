@@ -108,8 +108,17 @@ struct TableRow {
                                       const std::optional<double>& nozzle_mm,
                                       const std::optional<float>& filament_k);
 
-/// A K as the editor and the notes show it: four decimals.
+/// The decimals a K is shown and entered with.
+inline constexpr int kKDecimals = 4;
+
+/// A K as the editor and the notes show it: kKDecimals decimals.
 [[nodiscard]] std::string format_k(float k);
+
+/// The extruder whose nozzle a K entered on a lane was found with: the one feeding G-code tool
+/// @p tool, by @p tool_extruders (each tool's extruder). A lane that feeds no tool belongs to
+/// the printer's one extruder, and to none known where there are several.
+[[nodiscard]] std::optional<std::string>
+lane_k_extruder(int tool, const std::vector<std::string>& tool_extruders);
 
 /// "lane", "filament", "material", "config" or "none".
 [[nodiscard]] std::string source_name(Source s);

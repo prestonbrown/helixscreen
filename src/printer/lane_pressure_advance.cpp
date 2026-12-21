@@ -10,7 +10,25 @@
 namespace helix::lane_pa {
 
 std::string format_k(float k) {
-    return fmt::format("{:.4f}", k);
+    return fmt::format("{:.{}f}", k, kKDecimals);
+}
+
+std::optional<std::string> lane_k_extruder(int tool,
+                                           const std::vector<std::string>& tool_extruders) {
+    if (tool >= 0 && static_cast<size_t>(tool) < tool_extruders.size()) {
+        return tool_extruders[static_cast<size_t>(tool)];
+    }
+    std::optional<std::string> only;
+    for (const std::string& extruder : tool_extruders) {
+        if (extruder.empty() || extruder == only) {
+            continue;
+        }
+        if (only) {
+            return std::nullopt;
+        }
+        only = extruder;
+    }
+    return only.value_or("extruder");
 }
 
 std::string lane_k_note(const std::optional<float>& lane_k, std::string_view source,

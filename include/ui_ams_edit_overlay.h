@@ -490,7 +490,7 @@ class AmsEditOverlay : public OverlayBase {
     /// Stage @p k as the lane's K, or clear it when unset. Returns why it is refused, else "".
     std::string stage_pressure_advance(std::optional<float> k);
     /// The extruder the lane feeds, whose nozzle a hand-entered K is recorded against.
-    [[nodiscard]] std::string lane_extruder() const;
+    [[nodiscard]] std::optional<std::string> lane_extruder() const;
     /// The tool list starts with None (the lane has no tool to unmap).
     bool tool_none_offered_ = true;
     void handle_backup_selected(int index);

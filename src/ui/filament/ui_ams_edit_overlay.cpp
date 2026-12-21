@@ -3107,8 +3107,12 @@ void AmsEditOverlay::load_lane_settings() {
     update_lane_line();
 }
 
-std::string AmsEditOverlay::lane_extruder() const {
-    return extruder_name_for_tool(std::max(0, lane_original_.tool));
+std::optional<std::string> AmsEditOverlay::lane_extruder() const {
+    std::vector<std::string> tool_extruders;
+    for (const helix::ToolInfo& tool : helix::ToolState::instance().tools()) {
+        tool_extruders.push_back(tool.effective_heater());
+    }
+    return helix::lane_pa::lane_k_extruder(lane_original_.tool, tool_extruders);
 }
 
 void AmsEditOverlay::update_pa_row() {
@@ -3136,8 +3140,10 @@ std::string AmsEditOverlay::stage_pressure_advance(std::optional<float> k) {
     }
     if (k) {
         working_info_.pressure_advance = *k;
+        const std::optional<std::string> extruder = lane_extruder();
         working_info_.pressure_advance_nozzle_mm =
-            helix::nozzle_size::nozzle_on_extruder(get_printer_state(), lane_extruder());
+            extruder ? helix::nozzle_size::nozzle_on_extruder(get_printer_state(), *extruder)
+                     : std::nullopt;
         working_info_.pressure_advance_source = "user";
     } else {
         working_info_.clear_pressure_advance();
@@ -3161,7 +3167,7 @@ void AmsEditOverlay::handle_pa_row() {
                 static_cast<AmsEditOverlay*>(user_data)->stage_pressure_advance(value);
             },
         .user_data = this};
-    config.max_fraction_digits = 3;
+    config.max_fraction_digits = helix::lane_pa::kKDecimals;
     config.show_initial = working_info_.pressure_advance.has_value();
     config.validate = [](float value) {
         return helix::lane_pa::valid_k(value)

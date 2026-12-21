@@ -8,6 +8,7 @@
 #include "ui_ams_edit_overlay.h"
 #include "ui_ams_lane_settings.h"
 #include "ui_color_picker_page.h"
+#include "ui_component_keypad.h"
 #include "ui_modal.h"
 #include "ui_nav_manager.h"
 #include "ui_swatch.h"
@@ -1892,6 +1893,26 @@ TEST_CASE_METHOD(PagesFixture, "the lane page edits the lane's own pressure adva
         CHECK_FALSE(saved.pressure_advance.has_value());
         CHECK(saved.pressure_advance_source.empty());
         CHECK(access.subject_text("ams_edit_pa_value") == "Not set");
+    }
+
+    SECTION("the keypad takes a K to its fourth decimal") {
+        ui_keypad_init(lv_screen_active());
+        access.click("btn_pa_value");
+        settle();
+        process_lvgl(400);
+        settle();
+        for (const char* key : {"btn_0", "btn_dot", "btn_0", "btn_3", "btn_2", "btn_5"}) {
+            lv_obj_t* btn = lv_obj_find_by_name(helix::nav::top_overlay(), key);
+            REQUIRE(btn != nullptr);
+            lv_obj_send_event(btn, LV_EVENT_CLICKED, nullptr);
+        }
+        CHECK(std::string(lv_subject_get_string(ui_keypad_get_display_subject())) == "0.0325");
+        lv_obj_send_event(lv_obj_find_by_name(helix::nav::top_overlay(), "btn_set"),
+                          LV_EVENT_CLICKED, nullptr);
+        settle();
+        process_lvgl(400);
+        settle();
+        CHECK(backend->get_slot_info(1).pressure_advance == std::optional<float>(0.0325f));
     }
 
     SECTION("a K no lane may hold is refused and nothing changes") {

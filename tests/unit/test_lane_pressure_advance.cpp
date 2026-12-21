@@ -197,3 +197,15 @@ TEST_CASE("a lane's K note says where it came from, else what applies instead", 
     // A filament K no lane could hold is not offered as what applies.
     CHECK(lane_k_note(std::nullopt, "", std::nullopt, 9.0f) == "Config default applies");
 }
+
+TEST_CASE("a K entered on a lane belongs to the nozzle of the extruder it feeds", "[lane_pa]") {
+    using helix::lane_pa::lane_k_extruder;
+    const std::vector<std::string> changer = {"extruder", "extruder1"};
+    const std::vector<std::string> hub = {"extruder", "extruder", "extruder"};
+    CHECK(lane_k_extruder(1, changer) == std::optional<std::string>("extruder1"));
+    CHECK(lane_k_extruder(2, hub) == std::optional<std::string>("extruder"));
+    // A lane mapped to no tool: the one extruder, else no nozzle anyone can name.
+    CHECK(lane_k_extruder(-1, hub) == std::optional<std::string>("extruder"));
+    CHECK(lane_k_extruder(-1, {}) == std::optional<std::string>("extruder"));
+    CHECK_FALSE(lane_k_extruder(-1, changer).has_value());
+}
