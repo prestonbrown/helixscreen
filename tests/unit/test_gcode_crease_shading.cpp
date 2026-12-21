@@ -8,6 +8,7 @@
 #include "gcode_data_source.h"
 #include "gcode_layer_renderer.h"
 #include "gcode_streaming_controller.h"
+#include "gcode_viewer_watchdog.h"
 
 #include <cmath>
 #include <cstdint>
@@ -907,6 +908,61 @@ TEST_CASE_METHOD(LVGLTestFixture, "a crease run cut by the batch budget keeps it
     REQUIRE(cut.get_cached_up_to_layer() == 5);
     REQUIRE(calls > 6); // the layers were cut inside their runs
     CHECK(differing_pixels(whole, cut) == 0);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "the viewer watchdog sees a layer drawn across batches as progress",
+                 "[gcode][layer_renderer][budget][watchdog]") {
+    // One layer of 3000 pieces takes several batches, so the cached layer
+    // count stands still between them while the build is healthy.
+    ParsedGCodeFile gcode;
+    for (int i = 0; i < 2; ++i) {
+        Layer layer;
+        layer.z_height = kLayerMm * static_cast<float>(i + 1);
+        for (int k = 0; k < 3000; ++k) {
+            const float x = 10.0f + 0.01f * static_cast<float>(k);
+            layer.segments.push_back(wall({x, 20.0f}, {x + 0.01f, 20.0f}, layer.z_height));
+        }
+        for (const auto& seg : layer.segments) {
+            gcode.global_bounding_box.expand(seg.start);
+            gcode.global_bounding_box.expand(seg.end);
+        }
+        gcode.layers.push_back(std::move(layer));
+    }
+    GCodeLayerRenderer r;
+    attach_dense(r, gcode);
+    GCodeLayerRendererTestAccess::step_batch_clock<3>(r);
+    r.set_current_layer(1);
+    // Past the warm-up frames, which draw nothing by design.
+    for (int i = 0; i < 10 && r.get_partial_layer_segments() == 0; ++i) {
+        r.advance_cache();
+    }
+    REQUIRE(r.get_partial_layer_segments() > 0);
+
+    using helix::gcode_viewer::WatchdogObservation;
+    int prev_cached = -2;
+    int streak = 0;
+    size_t prev_partial = 0;
+    int still_batches = 0;
+    int kicks = 0;
+    for (int i = 0; i < 100 && r.needs_more_frames(); ++i) {
+        r.advance_cache();
+        const int cached = r.get_cached_up_to_layer();
+        const size_t partial = r.get_partial_layer_segments();
+        if (cached == prev_cached && cached < 1) {
+            ++still_batches;
+        }
+        const WatchdogObservation obs{cached, 1,    prev_cached, 1,
+                                      streak, true, partial,     prev_partial};
+        const auto d = helix::gcode_viewer::watchdog_evaluate(obs, 30);
+        kicks += d.kick ? 1 : 0;
+        streak = d.stall_streak;
+        prev_cached = cached;
+        prev_partial = partial;
+    }
+    REQUIRE(r.get_cached_up_to_layer() == 1);
+    REQUIRE(still_batches >= 2);
+    CHECK(kicks == 0);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,

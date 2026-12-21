@@ -225,6 +225,13 @@ class GCodeLayerRenderer {
         return cached_up_to_layer_;
     }
 
+    /// Segments already drawn of the layer after get_cached_up_to_layer(), 0
+    /// when no layer is part-drawn. A dense layer is drawn across several
+    /// frames, and this is the progress the watchdog sees while it is.
+    size_t get_partial_layer_segments() const {
+        return partial_layer_.layer >= 0 ? partial_layer_.next_segment : 0;
+    }
+
     /**
      * @brief Set canvas dimensions
      * @param width Canvas width in pixels

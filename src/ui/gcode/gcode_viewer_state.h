@@ -369,10 +369,11 @@ class GCodeViewerState {
     // render permanently (bundle YZQ47HQ6: 4000+ kicks over ~2h).
     static constexpr int kWatchdogMaxStallKicks = 30;
     lv_timer_t* watchdog_timer_{nullptr};
-    int watchdog_last_cached_layer_{-2}; ///< -2 sentinel = never sampled
-    int watchdog_last_target_layer_{-2}; ///< -2 sentinel = never sampled
-    int watchdog_stall_streak_{0};       ///< Consecutive confirmed-stall ticks (resets on progress)
-    uint32_t watchdog_kicks_{0};         ///< Diagnostic counter (cumulative)
+    int watchdog_last_cached_layer_{-2};       ///< -2 sentinel = never sampled
+    int watchdog_last_target_layer_{-2};       ///< -2 sentinel = never sampled
+    size_t watchdog_last_partial_segments_{0}; ///< Part-drawn layer's segments last tick
+    int watchdog_stall_streak_{0}; ///< Consecutive confirmed-stall ticks (resets on progress)
+    uint32_t watchdog_kicks_{0};   ///< Diagnostic counter (cumulative)
     uint32_t watchdog_last_kick_log_ms_{0}; ///< Rate-limit kick warns to ~one per print phase
 
     /// Content offset (stored to apply when 2D renderer is lazily created).
