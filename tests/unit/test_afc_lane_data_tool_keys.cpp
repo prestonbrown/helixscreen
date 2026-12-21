@@ -12,7 +12,7 @@
  *   - T(n) records apply once a tool mapping exists (even non-identity ones)
  *   - a T(n)-only payload never bootstraps the slot registry (keys are tools)
  *   - a payload that arrives before any mapping is parked and replayed when
- *     the mapping lands — query_lane_data() is one-shot and never retried
+ *     the first mapped frame lands — query_lane_data() is one-shot and never retried
  */
 
 #include "ams_backend_afc.h"
@@ -121,13 +121,13 @@ TEST_CASE("T-keyed payload arriving before the mapping is parked and replayed",
     feed_lane_data(afc, {{"T0", tool_record("#FF0000", "PLA", "Red PLA", "Overture", 7)}});
     CHECK(afc.get_slot_info(0).color_rgb == kDefaultColor); // parked, not dropped
 
-    // A mapping for a DIFFERENT tool leaves T0 parked.
-    feed_lane_status(afc, "lane2", {{"map", "T1"}});
-    CHECK(afc.get_slot_info(0).color_rgb == kDefaultColor);
-    CHECK(afc.get_slot_info(1).color_rgb == kDefaultColor);
-
-    // The subscription names lane1's tool; the parked payload must replay.
-    feed_lane_status(afc, "lane1", {{"map", "T0"}});
+    // The subscription's first frame is AFC's whole snapshot, every lane's map in
+    // one frame; the parked payload must replay through it.
+    nlohmann::json snapshot;
+    snapshot["AFC_stepper lane2"] = {{"map", "T1"}};
+    snapshot["AFC_stepper lane1"] = {{"map", "T0"}};
+    AfcTestAccess::handle_status_update(
+        afc, nlohmann::json{{"params", nlohmann::json::array({snapshot, 0.0})}});
     CHECK(afc.get_slot_info(0).color_rgb == 0xFF0000);
     CHECK(afc.get_slot_info(0).spool_name == "Red PLA");
     CHECK(afc.get_slot_info(0).brand == "Overture");

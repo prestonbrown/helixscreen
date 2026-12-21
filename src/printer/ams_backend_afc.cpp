@@ -2093,6 +2093,13 @@ void AmsBackendAfc::handle_status(const nlohmann::json& params) {
             }
         }
 
+        // This frame's lanes stated their own spools under the mapping it set up,
+        // which is the moment a parked lane_data payload exists to wait for.
+        if (lanes_updated && !firmware_mapped_lanes_.empty() && !lane_data_parking_closed_) {
+            lane_data_parking_closed_ = true;
+            pending_tool_lane_data_.reset();
+        }
+
         // After processing lane updates, reconcile filament_loaded from the slot
         // statuses. Unconditional: no AFC version publishes a filament_loaded
         // key on the AFC object (AFC.py get_status, v1.1.0 and v1.2.0:2531-2564),
@@ -5001,9 +5008,13 @@ void AmsBackendAfc::apply_lane_data(const std::vector<afc::LaneDataRecord>& reco
         }
     }
 
-    if (has_unresolved_tool_key) {
+    if (has_unresolved_tool_key && !lane_data_parking_closed_) {
         pending_tool_lane_data_ = records;
     } else {
+        if (has_unresolved_tool_key) {
+            spdlog::debug("[AMS AFC] lane_data: tool keys no mapped lane claims are dropped; "
+                          "lane status already names every lane's spool");
+        }
         pending_tool_lane_data_.reset();
     }
 
@@ -5428,6 +5439,7 @@ void AmsBackendAfc::initialize_slots(const std::vector<std::string>& lane_names)
     // No lane has asserted a mapping yet — the identity map above is a
     // placeholder. apply_lane_data()'s T(n) join must not trust it.
     firmware_mapped_lanes_.clear();
+    lane_data_parking_closed_ = false;
 
     discovered_lane_names_.clear();
 }
