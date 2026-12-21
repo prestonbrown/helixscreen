@@ -10,6 +10,7 @@
 // Linux Implementation: NetworkManager fallback via nmcli
 
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <functional>
 #include <map>
@@ -276,6 +277,9 @@ class WifiBackendNetworkManager : public WifiBackend {
      */
     void fire_event(const std::string& event_name, const std::string& data = "");
 
+    /// Marks the radio dual-band once a scan holds a 5 GHz network.
+    void note_scanned_bands(const std::vector<WiFiNetwork>& networks);
+
     // Thread functions for async operations
     void scan_thread_func();
     void connect_thread_func(std::string ssid, std::string password, bool is_hidden,
@@ -293,14 +297,23 @@ class WifiBackendNetworkManager : public WifiBackend {
     /// nmcli matches <ssid> against its scan cache; a hidden SSID is never in
     /// it, so a hidden join needs the explicit `hidden yes` pair or nmcli
     /// refuses with "No network with SSID found".
+    /// A non-empty `profile_name` adds `name <profile_name>`: nmcli then reuses
+    /// only a profile of that name, and creates it when there is none.
     static std::vector<std::string> connect_argv(const std::string& ssid,
                                                  const std::string& password, bool is_hidden,
-                                                 const std::string& iface);
+                                                 const std::string& iface,
+                                                 const std::string& profile_name = "");
 
     // Single fork/exec of `nmcli device wifi connect`. Returns exit_code + stderr.
     // Honours connect_active_ for cancellation.
     ConnectAttempt try_nmcli_connect(const std::string& ssid, const std::string& password,
-                                     bool is_hidden);
+                                     bool is_hidden, const std::string& profile_name = "",
+                                     std::chrono::milliseconds timeout = std::chrono::seconds(30));
+
+    /// Whether a failed typed join may be retried on a fresh profile: nmcli
+    /// tried the network and the activation failed. A network out of range,
+    /// a refused permission, bad input or a failed fork is not retried.
+    static bool may_retry_on_fresh_profile(const ConnectAttempt& attempt);
 
     // Delete a saved connection profile, selected by "id" (its name) or "uuid".
     // Best-effort, fork/exec to avoid shell injection with caller-supplied SSIDs.

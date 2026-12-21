@@ -44,6 +44,7 @@ class TestableNMBackend : public WifiBackendNetworkManager {
     // Expose private methods for unit testing via public wrappers
     using WifiBackendNetworkManager::connect_argv;
     using WifiBackendNetworkManager::is_polkit_permission_error;
+    using WifiBackendNetworkManager::note_scanned_bands;
     using WifiBackendNetworkManager::parse_profile_ssid;
     using WifiBackendNetworkManager::parse_scan_output;
     using WifiBackendNetworkManager::parse_wifi_profile_uuids;
@@ -415,13 +416,14 @@ TEST_CASE("NM backend: hidden connect execs nmcli with 'hidden yes'",
 }
 
 // [slow]: each section forks the fake nmcli shell script several times.
-TEST_CASE("NM backend: a typed password that fails on a saved profile retries on a fresh one",
+TEST_CASE("NM backend: a typed password that fails on a saved profile retries on a new one",
           "[network][nm][wifi_saved][slow]") {
     FakeNmcliDir fake;
     ScopedPathPrepend path_prepend(fake.dir);
     fake.start_log();
-    fake.fail_first_with("Error: Connection activation failed: Secrets were required, but not "
-                         "provided.");
+    const char* kHomeUuid = "5f1c2d3e-aaaa-4bbb-8ccc-0123456789ab";
+    const char* kCafeUuid = "5f1c2d3e-aaaa-4bbb-8ccc-0123456789ac";
+    fake.set_profiles({{kHomeUuid, "Home"}, {kCafeUuid, "Cafe"}});
 
     std::atomic<bool> connected{false};
     std::atomic<bool> auth_failed{false};
@@ -430,31 +432,69 @@ TEST_CASE("NM backend: a typed password that fails on a saved profile retries on
     backend.register_event_callback("CONNECTED", [&](const std::string&) { connected = true; });
     backend.register_event_callback("AUTH_FAILED", [&](const std::string&) { auth_failed = true; });
 
-    const std::vector<std::string> connect_line{
-        "device wifi connect Home password pw12345 ifname wlan0"};
-
-    SECTION("the saved profile is deleted by uuid and the join runs again") {
-        fake.set_profiles({{"5f1c2d3e-aaaa-4bbb-8ccc-0123456789ab", "Home"}});
+    const std::string first = "device wifi connect Home password pw12345 ifname wlan0";
+    const std::string fresh_prefix =
+        "device wifi connect Home password pw12345 name HelixScreen Home ";
+    auto join = [&] {
         REQUIRE(backend.connect_network("Home", "pw12345", false).success());
         REQUIRE(
             helix_test::wait_until([&] { return connected.load() || auth_failed.load(); }, 8000));
+        return fake.log_lines();
+    };
+    auto is_fresh_join = [&](const std::string& line) {
+        return line.rfind(fresh_prefix, 0) == 0 && line.size() > fresh_prefix.size() + 13 &&
+               line.compare(line.size() - 13, 13, " ifname wlan0") == 0;
+    };
+    const char* kActivationFailed =
+        "Error: Connection activation failed: (7) Secrets were required, but not provided.";
+
+    SECTION("a join that works on the new profile replaces only that SSID's old one") {
+        fake.fail_first_with(kActivationFailed);
+        const auto log = join();
         CHECK(connected.load());
-        CHECK(fake.log_lines() == std::vector<std::string>{
-                                      connect_line[0],
-                                      "connection delete uuid 5f1c2d3e-aaaa-4bbb-8ccc-0123456789ab",
-                                      connect_line[0]});
+        REQUIRE(log.size() == 3);
+        CHECK(log[0] == first);
+        CHECK(is_fresh_join(log[1]));
+        CHECK(log[2] == std::string("connection delete uuid ") + kHomeUuid);
+    }
+
+    SECTION("a join that fails on the new profile too keeps the old one") {
+        fake.fail_all(kActivationFailed);
+        const auto log = join();
+        CHECK(auth_failed.load());
+        REQUIRE(log.size() == 3);
+        CHECK(is_fresh_join(log[1]));
+        CHECK(log[2].rfind("connection delete id HelixScreen Home ", 0) == 0);
+    }
+
+    SECTION("a network out of range is not retried") {
+        fake.fail_first_with("Error: No network with SSID 'Home' found.");
+        CHECK(join() == std::vector<std::string>{first});
+    }
+
+    SECTION("a refused permission is not retried") {
+        fake.fail_first_with(
+            "Error: Connection activation failed: Not authorized to control networking.");
+        CHECK(join() == std::vector<std::string>{first});
     }
 
     SECTION("with no saved profile the failure stands") {
-        REQUIRE(backend.connect_network("Home", "pw12345", false).success());
-        REQUIRE(
-            helix_test::wait_until([&] { return connected.load() || auth_failed.load(); }, 8000));
+        fake.set_profiles({{kCafeUuid, "Cafe"}});
+        fake.fail_first_with(kActivationFailed);
+        CHECK(join() == std::vector<std::string>{first});
         CHECK(auth_failed.load());
-        CHECK(fake.log_lines() == connect_line);
     }
 }
 
-// Scan Output Parsing Tests
+TEST_CASE("NM backend: a 5 GHz network in a scan marks the radio dual-band",
+          "[network][nm][parsing]") {
+    TestableNMBackend backend;
+    REQUIRE_FALSE(backend.supports_5ghz());
+    backend.note_scanned_bands(backend.parse_scan_output(" :Home:80:WPA2:2412 MHz\n"));
+    CHECK_FALSE(backend.supports_5ghz());
+    backend.note_scanned_bands(backend.parse_scan_output(" :Home:60:WPA2:5180 MHz\n"));
+    CHECK(backend.supports_5ghz());
+}
 
 TEST_CASE("NM backend: a network offering only WPA3 is marked WPA3-only",
           "[network][nm][parsing]") {
