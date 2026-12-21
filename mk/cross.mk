@@ -437,6 +437,8 @@ else ifneq ($(filter mips k1 ad5x,$(PLATFORM_TARGET)),)
     # -flto=auto: Match compiler LTO flag, uses all CPUs
     TARGET_LDFLAGS := -Wl,--gc-sections -Wl,-O2 -Wl,--as-needed -flto=auto -static \
                       $(MUSL_THREAD_STACK_LDFLAGS)
+    # The code this binary runs at idle, traced on a K1C, is linked first (mk/hotcode.mk).
+    HOTCODE_LIST := mk/hotcode/mips.list
     # SSL enabled for HTTPS/WSS support (updates, remote Moonraker)
     ENABLE_SSL := yes
     DISPLAY_BACKEND := fbdev
