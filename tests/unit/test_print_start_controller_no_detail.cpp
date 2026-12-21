@@ -25,9 +25,12 @@
 #include "ams_state.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
+#include "file_analysis.h"
+#include "lane_pa_applier.h"
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
 #include "print_start_inputs.h"
+#include "printer_plugin_status_state.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
 
@@ -220,4 +223,84 @@ TEST_CASE_METHOD(NoDetailFixture, "a filament operation under way refuses the st
                                  [&reprint_failed]() { reprint_failed = true; });
     drain();
     CHECK(reprint_failed);
+}
+
+namespace {
+
+/// The lane table's companion present and the file's analysis never answering, so the
+/// screen's start is held for the table until the wait runs out.
+class HeldStartFixture : public NoDetailFixture {
+  public:
+    HeldStartFixture() {
+        helix::PluginFeatureEntry entry;
+        entry.version = helix::kFileAnalysisMinVersion;
+        entry.available = true;
+        entry.enabled = true;
+        auto& plugin = get_printer_state().plugin_status_state();
+        plugin.set_installed(true);
+        plugin.set_features({{helix::kFileAnalysisFeature, entry}});
+        helix::MoonrakerClientMockTestAccess::set_method_handler(
+            client, helix::kFileAnalysisRpc,
+            [](MoonrakerClientMock*, const json&, helix::SharedCallback<void(const json&)>,
+               helix::SharedCallback<void(const MoonrakerError&)>) -> bool { return true; });
+        helix::MoonrakerClientMockTestAccess::set_method_handler(
+            client, "printer.print.start",
+            [this](MoonrakerClientMock*, const json&,
+                   helix::SharedCallback<void(const json&)> success_cb,
+                   helix::SharedCallback<void(const MoonrakerError&)>) -> bool {
+                ++print_starts;
+                success_cb(json{{"result", "ok"}});
+                return true;
+            });
+        helix::lane_pa::applier().update_from_status({{"helix_lane_pa", {{"available", true}}}});
+        controller->set_file_facts(facts_for("cube.gcode"));
+        controller->set_file("cube.gcode", "", {"#FF0000"});
+    }
+    ~HeldStartFixture() override {
+        helix::lane_pa::applier().detach();
+        helix::lane_pa::applier().update_from_status({{"helix_lane_pa", {{"available", false}}}});
+        auto& plugin = get_printer_state().plugin_status_state();
+        plugin.set_features({});
+        plugin.set_installed(false);
+    }
+
+    /// Run past the table wait, so a held start that is still owed fires.
+    void outwait_table() {
+        process_lvgl(static_cast<int>(helix::lane_pa::LanePaApplier::kTableWaitMs) + 200);
+        drain();
+    }
+
+    int print_starts = 0;
+};
+
+} // namespace
+
+TEST_CASE_METHOD(HeldStartFixture,
+                 "a start held for the lane table still goes when nothing ends it",
+                 "[print_start_controller][lane_pa]") {
+    PrintStartControllerTestAccess::execute(*controller);
+    drain();
+    CHECK(print_starts == 0);
+    outwait_table();
+    CHECK(print_starts == 1);
+    CHECK(cancelled == 0);
+}
+
+TEST_CASE_METHOD(HeldStartFixture, "Stop during the lane table wait keeps the print from starting",
+                 "[print_start_controller][lane_pa]") {
+    PrintStartControllerTestAccess::execute(*controller);
+    drain();
+    REQUIRE(get_printer_state().print_state().has_preparing_job());
+
+    SECTION("the job is withdrawn") {
+        get_printer_state().print_state().retire_preparing(helix::PreparingExit::Cancelled);
+    }
+    SECTION("another job began preparing in the wait") {
+        get_printer_state().print_state().retire_preparing(helix::PreparingExit::Cancelled);
+        get_printer_state().print_state().begin_preparing(
+            helix::PrintJobRef{"other.gcode", "", ""});
+    }
+    outwait_table();
+    CHECK(print_starts == 0);
+    CHECK(cancelled == 1);
 }
