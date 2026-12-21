@@ -38,6 +38,14 @@ TEST_CASE("the live K names the first source that holds it", "[pa_source]") {
     CHECK(classify(same).kind == Kind::Lane);
 }
 
+TEST_CASE("the filament's K outranks the material's it ties with", "[pa_source]") {
+    // A Spoolman filament K is applied ahead of the material default, so a tie is the filament's.
+    Inputs in = everything_at(0.03f);
+    in.filament_k = 0.03f;
+    CHECK(classify(in).kind == Kind::Filament);
+    CHECK(label(classify(in)) == "From the filament");
+}
+
 TEST_CASE("a K one editor step away is not the source's", "[pa_source]") {
     CHECK(classify(everything_at(0.0451f)).kind == Kind::ByHand);
     CHECK(classify(everything_at(0.04504f)).kind == Kind::Lane);
