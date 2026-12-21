@@ -172,6 +172,8 @@ class FakeApis:
         return self.objects
 
     async def query_objects(self, objects):
+        if self.print_state == "unreadable":
+            raise RuntimeError("Klippy went away")
         return {"print_stats": {"state": self.print_state}}
 
     async def run_gcode(self, script):
@@ -435,3 +437,14 @@ async def test_a_klippy_restart_clears_the_pending_and_required_flags(tmp_path):
     entry = manager.status()["helix_pa_gauge"]
     assert entry["restart_pending"] is False
     assert "restart_required" not in entry and "message" not in entry
+
+
+@pytest.mark.asyncio
+async def test_sync_leaves_the_block_alone_when_the_print_state_cannot_be_read(tmp_path):
+    manager, cfg, config = _split_manager(tmp_path, "standby")
+    await manager.sync()
+    broken = "[printer]\n" + _SPLIT
+    cfg.write_text(broken)
+    manager.helix.klippy_apis.print_state = "unreadable"
+    await manager.sync()
+    assert cfg.read_text() == broken

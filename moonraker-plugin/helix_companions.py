@@ -329,7 +329,9 @@ class CompanionManager:
                 stats = await apis.query_objects({"print_stats": ["state"]})
                 job_active = stats.get("print_stats", {}).get("state") in ("printing", "paused")
             except Exception:
+                # An unread print state is not an idle one: block edits wait.
                 objects = None
+                job_active = True
         return klipper_path, objects, error, job_active
 
     async def sync(self, *_: Any) -> None:
