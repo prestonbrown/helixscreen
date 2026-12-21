@@ -121,10 +121,14 @@ def _window(samples, times, t0, t1):
 
 def _crossing(table, key):
     """K where a falling per-value score crosses zero, interpolated between
-    the two tested values that straddle it, with its standard deviation."""
-    for r0, r1 in zip(table, table[1:]):
+    the two tested values that straddle it, with its standard deviation.
+    A score that climbs back to zero or above after crossing is noise on a
+    curve that does not fall with PA, and gives no crossing."""
+    for i, (r0, r1) in enumerate(zip(table, table[1:])):
         m0, m1 = r0[key], r1[key]
         if m0 is not None and m1 is not None and m0 >= 0 > m1:
+            if any(r[key] is not None and r[key] >= 0 for r in table[i + 2:]):
+                return None, None
             slope = (m0 - m1) / (r1["k"] - r0["k"])
             return r0["k"] + m0 / slope, max(r0[key + "_se"], r1[key + "_se"]) / slope
     return None, None
