@@ -29,6 +29,14 @@ git log --no-merges --oneline 3a389b8cc2..main --not origin/release/1.1
 
 ### Added
 
+**Pressure advance**
+
+- **Pressure advance per lane** - **Save to Spool** also saves the tuned K on the lane, **Edit Spool >
+  Lane Settings** edits it, and a lane's K wins over its Spoolman filament's, the material's and
+  the printer config's. The K is applied when the lane starts feeding, and at each filament change
+  during a print whose file leaves pressure advance alone. The Tune PA row says which source set
+  the K now running.
+
 **Tool changers and multi-toolhead printers**
 
 - **Print Status shows every toolhead's temperature** (#1818) - the nozzle chip on the

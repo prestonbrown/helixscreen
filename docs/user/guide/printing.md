@@ -393,7 +393,7 @@ Next to each percentage, the overlay shows what it means right now: how fast the
 
 > **Note:** Volumetric flow uses the filament diameter set in your printer's `[extruder]` section, and 1.75 mm when none is set.
 
-**Pressure advance.** The **PA** row shows the pressure advance the printer reports for the active extruder. Like speed and flow, a change lasts until the printer restarts or something else sets it (many slicers set it at the start of each print). While a [pressure advance test tower](calibration.md#pressure-advance-tuning-test-tower) is printing, a **Tuner** button appears in this row and takes you back to the full-screen tuner.
+**Pressure advance.** The **PA** row shows the pressure advance the printer reports for the active extruder. Like speed and flow, a change lasts until the printer restarts or something else sets it (many slicers set it at the start of each print). While a [pressure advance test tower](calibration.md#pressure-advance-tuning-test-tower) is printing, a **Tuner** button appears in this row and takes you back to the full-screen tuner. A line under the value says where the current pressure advance came from (the print file, a lane, the filament, the material, the printer default, or set by hand); see [Pressure advance per filament](filament-tracking.md#pressure-advance-per-filament).
 
 The overlay also holds the Z-Offset controls (see [Z-Offset / Baby Steps](#z-offset--baby-steps)).
 
