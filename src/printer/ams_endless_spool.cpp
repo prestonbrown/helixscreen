@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <map>
+#include <string_view>
 
 namespace helix::printer {
 
@@ -86,8 +87,10 @@ EndlessSpoolStatus endless_spool_status(const EndlessSpoolCapabilities& caps) {
         // runout would still stop the print, and saying "it will switch"
         // (the On sentence) is the false promise this state exists to retract.
         out.kind = EndlessSpoolStatusKind::OnWithoutBackup;
-        out.text = lv_tr("Endless Spool is on but no two slots hold matching filament, so nothing "
-                         "will switch on runout");
+        out.text = caps.backup_loaded_only
+                       ? lv_tr("Endless Spool is on, loaded spool has no backup")
+                       : lv_tr("Endless Spool is on but no two slots hold matching filament, so "
+                               "nothing will switch on runout");
         break;
     }
 
@@ -105,6 +108,98 @@ EndlessSpoolStatus endless_spool_status(const EndlessSpoolCapabilities& caps) {
         out.text += "\n" + reason;
     }
     return out;
+}
+
+EndlessSpoolChip endless_spool_chip(EndlessSpoolStatusKind kind, const EndlessSpoolConfig& config,
+                                    int slot_count,
+                                    const std::function<std::string(int)>& lane_name) {
+    EndlessSpoolChip chip;
+    switch (kind) {
+    case EndlessSpoolStatusKind::Hidden:
+        return chip;
+    case EndlessSpoolStatusKind::OnWithoutBackup:
+        chip.shown = true;
+        chip.text = lv_tr("No backup");
+        chip.tone = EndlessSpoolChipTone::Warn;
+        return chip;
+    case EndlessSpoolStatusKind::Off:
+        chip.shown = true;
+        chip.text = lv_tr("Off");
+        chip.tone = EndlessSpoolChipTone::Dim;
+        return chip;
+    case EndlessSpoolStatusKind::Unknown:
+        chip.shown = true;
+        chip.text = lv_tr("Unknown");
+        chip.tone = EndlessSpoolChipTone::Dim;
+        return chip;
+    case EndlessSpoolStatusKind::NeedsPlugin:
+        chip.shown = true;
+        chip.text = lv_tr("Unavailable");
+        chip.tone = EndlessSpoolChipTone::Dim;
+        return chip;
+    case EndlessSpoolStatusKind::On:
+        break;
+    }
+
+    // U+00B7 joins lanes that stand in for each other, U+00BB points a hand-off:
+    // both are in every text font's Latin-1 range.
+    constexpr const char* kTogether = "\xC2\xB7";
+    constexpr const char* kHandsOff = "\xC2\xBB";
+    const auto in_range = [slot_count](int slot) { return slot >= 0 && slot < slot_count; };
+    std::vector<std::string> pairings;
+    // In ordered groups a lane names only its first successor. Unordered groups list
+    // every member, so a hand-built config mixing both kinds may show more than
+    // endless_spool_backup_for() picks.
+    std::vector<bool> has_successor(slot_count > 0 ? static_cast<size_t>(slot_count) : 0, false);
+    for (const auto& group : config.groups) {
+        if (group.ordered) {
+            for (size_t i = 0; i + 1 < group.members.size(); ++i) {
+                const int from = group.members[i];
+                const int to = group.members[i + 1];
+                if (!in_range(from) || !in_range(to) || from == to ||
+                    has_successor[static_cast<size_t>(from)]) {
+                    continue;
+                }
+                has_successor[static_cast<size_t>(from)] = true;
+                pairings.push_back(lane_name(from) + kHandsOff + lane_name(to));
+            }
+            continue;
+        }
+        std::vector<int> members;
+        for (int member : group.members) {
+            if (in_range(member)) {
+                members.push_back(member);
+            }
+        }
+        std::sort(members.begin(), members.end());
+        members.erase(std::unique(members.begin(), members.end()), members.end());
+        if (members.size() < 2) {
+            continue;
+        }
+        std::string joined;
+        for (int member : members) {
+            joined += (joined.empty() ? "" : kTogether) + lane_name(member);
+        }
+        pairings.push_back(std::move(joined));
+    }
+    for (const auto& pairing : pairings) {
+        chip.text += (chip.text.empty() ? "" : " ") + pairing;
+    }
+    if (chip.text.size() > kEndlessChipTextMax) {
+        // Cut before a space or a U+00B7, never inside a separator or between a
+        // hand-off's two lanes.
+        constexpr std::string_view kMore = "...";
+        size_t cut = 0;
+        for (size_t i = 1; i + kMore.size() <= kEndlessChipTextMax; ++i) {
+            if (chip.text[i] == ' ' || chip.text.compare(i, 2, kTogether) == 0) {
+                cut = i;
+            }
+        }
+        chip.text.resize(cut);
+        chip.text += kMore;
+    }
+    chip.shown = !pairings.empty();
+    return chip;
 }
 
 EndlessSpoolConfig endless_spool_config_from_edges(const std::vector<int>& edges) {

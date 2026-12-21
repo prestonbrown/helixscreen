@@ -1922,17 +1922,6 @@
       },
       "inherits": "lv_obj"
     },
-    "endless_spool_arrows": {
-      "attributes": {
-        "slot_count": {
-          "type": "int"
-        },
-        "slot_width": {
-          "type": "int"
-        }
-      },
-      "inherits": "lv_obj"
-    },
     "ui_split_button": {
       "attributes": {
         "variant": {
@@ -3200,7 +3189,6 @@
     "spool_canvas",
     "filament_path_canvas",
     "system_path_canvas",
-    "endless_spool_arrows",
     "ui_split_button",
     "z_offset_indicator",
     "belt_gap_gauge",
@@ -4643,6 +4631,13 @@
     "keypad_width_small",
     "keypad_width_tiny",
     "keypad_width_xlarge",
+    "lane_chip_min_w",
+    "lane_disc",
+    "lane_disc_large",
+    "lane_disc_medium",
+    "lane_disc_micro",
+    "lane_disc_small",
+    "lane_disc_tiny",
     "language_flag_h",
     "language_flag_w",
     "layer_hint_room",
@@ -5196,6 +5191,7 @@
     "spool_body_shade",
     "spool_hub_bottom",
     "spool_hub_top",
+    "spool_tag_scanned_spool",
     "stats_section_width",
     "status_line_gap",
     "status_line_height",

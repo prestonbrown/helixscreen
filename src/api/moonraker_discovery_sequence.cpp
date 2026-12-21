@@ -61,6 +61,7 @@
 #include "sensor_manager.h"
 #include "sensor_state.h"
 #include "signal_macro_names.h"
+#include "spool_tag_providers.h"
 #include "standalone_dryer_providers.h"
 #include "stepper_resonance_calibration.h"
 #include "system/platform_tls.h"
@@ -839,7 +840,8 @@ void MoonrakerDiscoverySequence::on_klippy_gate(uint64_t seq, const json& server
         // connect has no other way to reach the recovery dialog.
         client_.poll_klippy_state_until_settled();
 
-        // Deferred (retryable) — notify_klippy_ready/shutdown will retry.
+        // Deferred (retryable): notify_klippy_ready retries, and so does the
+        // poll above once it sees Klippy settle.
         client_.emit_event(MoonrakerEventType::DISCOVERY_DEFERRED, reason, true);
         report_discovery_error(seq, reason);
         return;
@@ -1165,7 +1167,7 @@ void MoonrakerDiscoverySequence::query_timelapse_settings(uint64_t seq) {
             }
             spdlog::info("[Moonraker Client] Timelapse global enabled={} mode={}", enabled, mode);
             get_printer_state().set_timelapse_mode(mode);
-            get_printer_state().set_timelapse_default_enabled(enabled);
+            get_printer_state().set_timelapse_plugin_enabled(enabled);
         },
         [](const MoonrakerError& err) {
             spdlog::debug("[Moonraker Client] Timelapse settings fetch failed: {}", err.message);
@@ -1813,6 +1815,9 @@ json MoonrakerDiscoverySequence::build_subscription_objects(const PrinterDiscove
     // Standalone dryers read natively (their field lists, not whole objects).
     subscription_objects = helix::merge_subscription_objects(
         subscription_objects, helix::standalone_dryer::required_status_objects(hw));
+    // A spool tag source's whole object.
+    subscription_objects = helix::merge_subscription_objects(
+        subscription_objects, helix::spool_tags::required_status_objects(hw));
 
     // Power-loss recovery and the structured pause cause: each module owns
     // which fields its firmwares need, including fields on the core objects

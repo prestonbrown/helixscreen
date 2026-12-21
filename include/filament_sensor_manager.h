@@ -240,12 +240,15 @@ class FilamentSensorManager : public sensors::SensorManager {
     [[nodiscard]] bool has_real_runout() const;
 
     /**
-     * @brief Whether a runout sensor has reported filament since its discovery
+     * @brief Whether every runout sensor reading empty now reported filament
+     *        earlier, since its discovery
      *
-     * A reading, not a default: before the first status frame every sensor
-     * holds filament_detected=true, which says nothing about the spool.
+     * True means each empty sensor was seen loaded and then went empty: an edge,
+     * not a state found on arrival. False when no runout sensor reads empty.
+     * Only status frames count: before the first one every sensor holds
+     * filament_detected=true, which says nothing about the spool.
      */
-    [[nodiscard]] bool runout_sensor_reports_filament() const;
+    [[nodiscard]] bool empty_runout_sensors_were_loaded() const;
 
     /**
      * @brief Record that the idle runout dialog was raised for the active printer

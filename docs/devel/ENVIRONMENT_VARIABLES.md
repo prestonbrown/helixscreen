@@ -1195,20 +1195,19 @@ and the 3D preview can follow the print):
 ### `HELIX_SSAO`
 
 Control enhanced 2D G-code shading: per-segment directional lighting, a
-silhouette outline post-process, and anti-aliased line drawing (Wu's algorithm).
+silhouette outline post-process, and anti-aliased line drawing.
 
-The outline pass and the antialiasing are **separate flags** internally, because
-they cost very different amounts. `HELIX_SSAO` overrides both together so a
-forced comparison covers all of it; the device tier sets them independently.
+The outline pass and the antialiasing are separate flags internally.
+`HELIX_SSAO` overrides both together so a forced comparison covers all of it.
 
 | Property | Value |
 |----------|-------|
-| **Values** | `1` (force both on), `0` (force both off), unset (device tier decides) |
-| **Default** | Unconstrained: both on. Constrained: outline on, antialiasing off. |
+| **Values** | `1` (force both on), `0` (force both off), unset (both on) |
+| **Default** | Both on, on every device tier |
 | **File** | `include/gcode_ssao_policy.h`, `src/ui/gcode/ui_gcode_viewer.cpp`, `src/rendering/gcode_layer_renderer.cpp` |
 
-Only the exact strings `0` and `1` are honoured; anything else (including empty,
-`true`, `yes`) falls through to the tier.
+Only the exact strings `0` and `1` are honored; anything else (including empty,
+`true`, `yes`) falls through to the default.
 
 ```bash
 # Disable enhanced shading (use original flat rendering)
@@ -1219,16 +1218,17 @@ HELIX_SSAO=0 ./build/bin/helix-screen --test --gcode-file model.gcode -vv &
 
 **What it adds:**
 - **Normal-based directional shading:** Each extrusion segment is shaded based on its surface normal relative to a fixed upper-left light source, creating visible surface variation
-- **Anti-aliased lines:** Wu's line algorithm replaces Bresenham for smoother edges
+- **Anti-aliased lines:** each stroke covers every pixel by the fraction of its area it overlaps, at the extrusion's exact fractional width, instead of snapping to whole pixels
 - **Silhouette outline:** 1px darkened border on the alpha boundary of the model for edge definition
 
 **Performance.** The outline pass is ~2 ms per cache revalidation, measured on a
-real AD5M. The antialiasing is not minimal:
-Wu's algorithm measures about **6.1x** the aliased rasterization cost. On the 135,197-segment test plate
-that is roughly 29 ms aliased against 178 ms antialiased, and the adaptive
-controller settles at 49 layers per frame instead of 22 - so a preview appears
-about 2.2x faster with antialiasing off. That is why the constrained tier keeps
-the outline and drops the antialiasing rather than turning everything off.
+real AD5M. Antialiasing costs rasterization time once per cache build, spread
+over frames by the per-frame batch budget: on a 4-color test pie (11,712
+segments, 1.27 px lines) about 29M instructions against 5.6M aliased. It stays
+on for constrained devices because the aliased look is worst exactly there: a
+small preview puts extrusions near one pixel wide, and whole-pixel strokes then
+leave a gap or a double row every few lines, so a solid fill reads as a dotted
+moire.
 
 ---
 
@@ -1644,7 +1644,7 @@ single-column fills, not the pixels themselves.
 ### `HELIX_SWEEP_PREVIEW_OFF`
 
 Turn the live sweep preview off for one run: the Input Shaper panel and wizard step MEASURING
-charts and the Belt Tension chart draw nothing while the sweep runs, and the CSV curve appears
+charts and the Belt Balance chart draw nothing while the sweep runs, and the CSV curve appears
 at the end as it does without a stream. It exists for measuring what the preview costs on a
 board (the on/off CPU comparison in `BELT_TENSION.md` § Live preview), so it is a temporary
 override and not a setting. Logged once at info: `[LiveSweepPreview] HELIX_SWEEP_PREVIEW_OFF set`.
@@ -1676,7 +1676,7 @@ an incrementing sequence number so same-second events cannot collide:
 | **Default** | Unset |
 | **File** | `include/belt_capture.h`, `src/calibration/belt_capture.cpp`, `src/calibration/belt_listen_session.cpp` |
 
-Belt Tension's pluck mode runs a `BeltListenSession`, so a pluck session on the screen writes
+Belt Balance's pluck mode runs a `BeltListenSession`, so a pluck session on the screen writes
 here. The sweeps never pass through it.
 
 **Setting it on a device:** the launcher refuses directory keys from `helixscreen.env` (it

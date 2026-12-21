@@ -202,6 +202,28 @@ TEST_CASE_METHOD(LVGLTestFixture, "a bypass edit writes an RFC record and shows 
     CHECK(AmsState::instance().get_external_spool_info()->spoolman_id == 7);
 }
 
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "a bypass record keeps a multi-color spool's colors and echoes them",
+                 "[bypass][lane][refresh][pending]") {
+    MockPrinter printer;
+    OwnBypassStore store(printer);
+
+    SlotInfo spool = petg_spool();
+    spool.multi_color_hexes = "1E5AA8,c83d30";
+    spool.color_mode = "coaxial";
+    AmsState::instance().set_external_spool_info(spool);
+    settle();
+
+    const json written = printer.client.mock_db_get("lane_data", "lane1");
+    CHECK(written["colors"] == json::array({"#1E5AA8", "#C83D30"}));
+    CHECK(written["color_mode"] == "coaxial");
+    CHECK_FALSE(helix::ams::lane_sources(helix::ams::kBypassLaneId).pending.has_value());
+    const auto shown = AmsState::instance().get_external_spool_info();
+    REQUIRE(shown.has_value());
+    CHECK(shown->multi_color_hexes == "#1E5AA8,#C83D30");
+    CHECK(shown->color_mode == "coaxial");
+}
+
 TEST_CASE_METHOD(LVGLTestFixture, "a bypass record carries the spool's Orca filament id",
                  "[bypass][lane][refresh][orca]") {
     MockPrinter printer;
@@ -244,6 +266,33 @@ TEST_CASE_METHOD(LVGLTestFixture, "clearing the bypass spool deletes its record"
     CHECK_FALSE(AmsState::instance().get_external_spool_info().has_value());
     settle();
     CHECK(printer.client.mock_db_get("lane_data", "lane1").is_null());
+    CHECK_FALSE(AmsState::instance().get_external_spool_info().has_value());
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "an external spool with no material outlives its link",
+                 "[bypass][lane][external_spool][live_save]") {
+    MockPrinter printer;
+    OwnBypassStore store(printer);
+    SlotInfo spool;
+    spool.spoolman_id = 42;
+    spool.color_rgb = 0x2060C0;
+    spool.brand = "eSUN";
+    AmsState::instance().commit_external_spool_edit(spool);
+    settle();
+    REQUIRE(AmsState::instance().get_external_spool_info().value_or(SlotInfo{}).spoolman_id == 42);
+
+    spool.clear_spoolman_link();
+    AmsState::instance().commit_external_spool_edit(spool);
+    settle();
+    const auto left = AmsState::instance().get_external_spool_info();
+    REQUIRE(left.has_value());
+    CHECK(left->spoolman_id == 0);
+    CHECK(left->color_rgb == 0x2060C0u);
+    CHECK(left->brand == "eSUN");
+
+    // Nothing at all to say about it is the clear.
+    AmsState::instance().commit_external_spool_edit(SlotInfo{});
+    settle();
     CHECK_FALSE(AmsState::instance().get_external_spool_info().has_value());
 }
 

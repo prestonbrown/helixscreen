@@ -31,8 +31,9 @@ runs:
         JOBS: ${{ inputs.jobs }}
       run: |
         set -u
+        force=()
         for ((i=1; i<=ATTEMPTS; i++)); do
-          if git submodule update --init --recursive --jobs "$JOBS"; then
+          if git submodule update --init --recursive ${force[@]+"${force[@]}"} --jobs "$JOBS"; then
             echo "Submodules initialized on attempt $i"
             exit 0
           fi
@@ -40,6 +41,9 @@ runs:
             echo "::error::Submodule init failed after $ATTEMPTS attempts"
             exit 1
           fi
+          # A failed run leaves submodules cloned but not checked out, and a plain
+          # update skips one whose clone already points at the pinned commit.
+          force=(--force)
           sleep_secs=$(( i * 5 ))
           echo "::warning::Submodule init attempt $i failed; retrying in ${sleep_secs}s"
           sleep "$sleep_secs"

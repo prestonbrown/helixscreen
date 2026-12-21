@@ -15,9 +15,9 @@ void apply_spool_to_slot(helix::SlotInfo& info, const SpoolInfo& spool) {
     // A link replaces the slot's identity whole, so a field the spool does not
     // state lands blank rather than leaving the previous spool's value behind.
     const helix::ams::Observation stated = helix::ams::spool_identity_observation(spool);
-    info.spoolman_id = stated.spoolman_id.value_or(0);
     info.spoolman_filament_id = spool.filament_id;
     info.spoolman_vendor_id = stated.spoolman_vendor_id.value_or(0);
+    helix::set_spool_link(info, spool.link());
     info.spoolman_orca_filament_id = stated.spoolman_orca_filament_id.value_or(std::string{});
     info.material = stated.material.value_or(std::string{});
     info.brand = stated.brand.value_or(std::string{});

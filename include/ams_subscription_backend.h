@@ -18,6 +18,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <functional>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -121,6 +122,7 @@ class AmsSubscriptionBackend : public AmsBackend {
     // See filament_op_in_flight_ for why holding mutex_ across the busy check —
     // which is what the pre-NVI backends did — never achieved that.
     AmsError load_filament(int slot_index) final;
+    AmsError load_filament_measured(int slot_index) final;
     /// Refuses, sending nothing, a @p slot_index that is neither a slot
     /// validate_slot_index() accepts nor one of the unload sentinels
     /// (kActiveHeadSlot, kExternalSpoolSlot, kClearToolheadSlot), which reach
@@ -393,13 +395,6 @@ class AmsSubscriptionBackend : public AmsBackend {
     void handle_status_update(const nlohmann::json& notification,
                               helix::ReactorClock::LocalClock::time_point arrived);
 
-    /// The name a tag reader reports @p slot_index's lane by (SPEC.md §2.4:
-    /// lanes named as the producer names them); empty when the lane has none.
-    /// Called without mutex_. Defaults to lane_name().
-    [[nodiscard]] virtual std::string tag_lane_name(int slot_index) const {
-        return lane_name(slot_index);
-    }
-
     /// Klipper's eventtime (reactor clock, seconds) of the frame handle_status()
     /// is reading; 0 for a frame that carries none, such as the subscription's
     /// first snapshot.
@@ -446,6 +441,11 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// IS a tool change), forward to the sibling do_* rather than the public
     /// entry point, so the gate runs once.
     virtual AmsError do_load_filament(int slot_index) = 0;
+    /// Default refuses: a backend opts in with supports_measured_load().
+    virtual AmsError do_load_filament_measured(int slot_index) {
+        (void)slot_index;
+        return AmsErrorHelper::not_supported("Measured load");
+    }
     virtual AmsError do_unload_filament(int slot_index) = 0;
     virtual AmsError do_select_slot(int slot_index) = 0;
     virtual AmsError do_change_tool(int tool_number) = 0;
@@ -701,7 +701,7 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// firmware will store them (@p material normalized, @p color snapped, the
     /// weights rounded), so the edit stands until those echo rather than for
     /// the whole pending timeout. Only a field the pending edit holds, and
-    /// holds differently, is restated.
+    /// holds differently, is restated. Takes mutex_ when @p color is given.
     void restate_pending_as_stored(int slot_index, std::optional<uint32_t> color,
                                    const std::string& material,
                                    std::optional<float> remaining_weight_g = std::nullopt,
@@ -750,6 +750,11 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// in-memory map, the lane's records and the persisted record. @p slot, when non-null, also
     /// loses clear_override_fields(). Caller holds mutex_.
     void clear_override_locked(int slot_index, SlotInfo* slot);
+
+    /// Keep for take_dropped_local_links() the registry spool @p slot_index's record names,
+    /// if any. Every path that takes a link off a record without an edit calls it first.
+    /// Caller holds mutex_.
+    void note_local_link_dropped_locked(int slot_index);
 
     /// Blank on @p slot the fields a user override supplies and this
     /// backend's firmware never restates, so a clear shows in the very next
@@ -827,11 +832,27 @@ class AmsSubscriptionBackend : public AmsBackend {
     bool lane_records_unread_ = false;
     /// Reads filed since the store opened (lane_record_reads()).
     uint64_t lane_record_reads_ = 0;
-    /// Per slot, the translucency of an edit that moved the colour, on a
-    /// backend whose firmware states no alpha: the next colour the firmware
-    /// reports is that edit's echo, which keeps it rather than clearing it as
-    /// another filament's. Guarded by mutex_.
-    std::unordered_map<int, bool> translucency_awaiting_echo_;
+    /// What an edit that moved the color said beside it.
+    struct EditAwaitingEcho {
+        /// The color the firmware will state for the edit (0xRRGGBB): the
+        /// edit's own, or where the firmware snaps colors, the snapped one.
+        uint32_t color_rgb = 0;
+        /// Set only where the firmware states no alpha of its own.
+        std::optional<bool> translucent;
+        /// The color list and its mode. Held here because a record states no
+        /// list before it has a color, so a read of it back drops them.
+        std::string multi_color_hexes;
+        std::string color_mode;
+        /// When the edit's Pending record times out. A color stated later is
+        /// not its echo, whether the write failed, was never sent or got lost.
+        std::chrono::steady_clock::time_point deadline;
+    };
+    /// Per slot, the edit whose color the firmware has yet to echo. Only that
+    /// color, stated before the deadline, is the echo, and it keeps the edit's
+    /// color list and translucency; any other color is another filament's, or a
+    /// reading from before the edit, and clears them. Guarded by mutex_.
+    std::unordered_map<int, EditAwaitingEcho> edit_awaiting_echo_;
+    friend class Ad5xIfsTestAccess;
     /// One firmware write from record_once_written(): whether a Clear waits on it.
     struct FirmwareEditFate {
         bool clear_after = false;
@@ -847,7 +868,7 @@ class AmsSubscriptionBackend : public AmsBackend {
 
     /// The gated operations, so motion can be classified per METHOD in one
     /// place instead of per backend at every call site.
-    enum class FilamentOp { Load, Unload, SelectSlot, ChangeTool, ParkTool };
+    enum class FilamentOp { Load, LoadMeasured, Unload, SelectSlot, ChangeTool, ParkTool };
 
     /// Motion classification, stated ONCE for every backend.
     [[nodiscard]] bool op_moves_toolhead(FilamentOp op) const;

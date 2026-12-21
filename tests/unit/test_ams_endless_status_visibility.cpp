@@ -4,15 +4,9 @@
  * @file test_ams_endless_status_visibility.cpp
  * @brief Visibility gating of the ams_endless_status component.
  *
- * The component has two call sites with different contracts:
- *  - the spool editor always shows the line when there is something truthful
- *    to say (its job is explaining the greyed backup dropdown), and
- *  - the AMS panel passes hide_when_healthy so the healthy sentence ("will
- *    switch") is not permanently on screen; only attention kinds (Off, Unknown,
- *    NeedsPlugin, OnWithoutBackup) surface there.
- *
- * Hidden(0) hides the line everywhere: a printer without the mechanism has no
- * truthful sentence in either site.
+ * The spool editor shows the line whenever there is something truthful to say:
+ * its job is explaining the greyed backup dropdown. Hidden(0) hides it: a
+ * printer without the mechanism has no truthful sentence.
  */
 
 #include "../test_fixtures.h"
@@ -59,65 +53,25 @@ lv_obj_t* create_endless_status(XMLTestFixture& fixture, const char** attrs) {
 
 } // namespace
 
-TEST_CASE("ams_endless_status hides healthy state only when asked", "[ams][xml]") {
+TEST_CASE("ams_endless_status speaks in every state but Hidden", "[ams][xml]") {
     XMLTestFixture fixture;
 
-    // Subject init must precede XML creation so the component's bindings
-    // resolve (each SECTION re-runs this body; init is idempotent).
+    // Subject init must precede XML creation so the component's bindings resolve.
     endless_state_subject();
+    lv_obj_t* root = create_endless_status(fixture, nullptr);
 
-    SECTION("without hide_when_healthy (context-menu shape)") {
-        lv_obj_t* root = create_endless_status(fixture, nullptr);
+    set_endless_state(EndlessSpoolStatusKind::Hidden);
+    REQUIRE(lv_obj_is_hidden(root));
 
-        set_endless_state(EndlessSpoolStatusKind::Hidden);
-        REQUIRE(lv_obj_is_hidden(root));
-
-        set_endless_state(EndlessSpoolStatusKind::On);
-        REQUIRE_FALSE(lv_obj_is_hidden(root));
-
-        set_endless_state(EndlessSpoolStatusKind::Off);
-        REQUIRE_FALSE(lv_obj_is_hidden(root));
+    for (const auto kind :
+         {EndlessSpoolStatusKind::On, EndlessSpoolStatusKind::Off, EndlessSpoolStatusKind::Unknown,
+          EndlessSpoolStatusKind::NeedsPlugin, EndlessSpoolStatusKind::OnWithoutBackup}) {
+        CAPTURE(to_int(kind));
+        set_endless_state(kind);
+        CHECK_FALSE(lv_obj_is_hidden(root));
     }
 
-    SECTION("with hide_when_healthy (panel shape)") {
-        const char* attrs[] = {"hide_when_healthy", "1", nullptr};
-        lv_obj_t* root = create_endless_status(fixture, attrs);
-
-        // Healthy: nothing to demand of the user, so the panel hides the line.
-        set_endless_state(EndlessSpoolStatusKind::On);
-        REQUIRE(lv_obj_is_hidden(root));
-
-        // Attention kinds stay visible - they are the reason the prop exists.
-        set_endless_state(EndlessSpoolStatusKind::Off);
-        REQUIRE_FALSE(lv_obj_is_hidden(root));
-
-        set_endless_state(EndlessSpoolStatusKind::Unknown);
-        REQUIRE_FALSE(lv_obj_is_hidden(root));
-
-        set_endless_state(EndlessSpoolStatusKind::NeedsPlugin);
-        REQUIRE_FALSE(lv_obj_is_hidden(root));
-
-        // The honest degraded state (#1391) must NOT hide with the healthy
-        // line: it is an attention kind, and hiding it here is exactly the
-        // silence this must not produce.
-        set_endless_state(EndlessSpoolStatusKind::OnWithoutBackup);
-        REQUIRE_FALSE(lv_obj_is_hidden(root));
-
-        // No mechanism: hidden with or without the prop.
-        set_endless_state(EndlessSpoolStatusKind::Hidden);
-        REQUIRE(lv_obj_is_hidden(root));
-
-        // Reactive both directions, not just at creation.
-        set_endless_state(EndlessSpoolStatusKind::On);
-        REQUIRE(lv_obj_is_hidden(root));
-    }
-
-    SECTION("prop defaults to off") {
-        // Empty-string prop = unset = the context-menu contract: visible when On.
-        const char* attrs[] = {"hide_when_healthy", "", nullptr};
-        lv_obj_t* root = create_endless_status(fixture, attrs);
-
-        set_endless_state(EndlessSpoolStatusKind::On);
-        REQUIRE_FALSE(lv_obj_is_hidden(root));
-    }
+    // Reactive both directions, not just at creation.
+    set_endless_state(EndlessSpoolStatusKind::Hidden);
+    CHECK(lv_obj_is_hidden(root));
 }

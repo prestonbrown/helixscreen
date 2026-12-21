@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // One scale for the AMS unit view and its filament path: every element (the unit's art, the
-// tube, the linked-lanes bracket, the hub, the buffer capsule, the head, the sensors) is a fixed
+// tube, the hub, the buffer capsule, the head, the sensors) is a fixed
 // ratio of one unit derived from the column the view stands in, so the picture keeps its
 // proportions at every screen size and every unit on one screen shares the same head.
 
@@ -29,7 +29,6 @@ struct PathViewScale {
     int32_t hub_h = 0;          ///< hub box height
     int32_t cap_h = 0;          ///< buffer capsule height, never taller than the hub
     int32_t head_scale = 0;     ///< toolhead glyph scale
-    int32_t bracket_h = 0;      ///< linked-lanes bracket strip height
     int32_t hub_min_w = 0;      ///< hub box width before the lane fan widens it
     int32_t spool_max = 0;      ///< the largest spool the unit art draws at
     bool buffer_in_hub = false; ///< the buffer's state rides in the hub box, no capsule row

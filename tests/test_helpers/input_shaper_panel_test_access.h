@@ -20,7 +20,7 @@
 // normally only a full calibration run produces:
 //
 //  - save_restart_timeout_ms_ is the budget safe_multi_edit()'s health monitor
-//    polls for after FIRMWARE_RESTART. At the production 30s a test would sit
+//    polls for after the restart. At the production 30s a test would sit
 //    there for half a minute and then call back into a destroyed fixture.
 //  - x_result_ / y_result_ hold the console-side recommendation and the full
 //    fitted-shaper list.
@@ -40,7 +40,14 @@ class InputShaperPanelTestAccess {
     }
 
     static void set_restart_poll_interval(InputShaperPanel& p, std::chrono::milliseconds interval) {
-        p.config_editor_.set_restart_poll_interval(interval);
+        p.applier_.editor().set_restart_poll_interval(interval);
+    }
+
+    /// The shaper the config held when the run started: what decides between a live
+    /// SET_INPUT_SHAPER and a restart that loads a new section.
+    static void seed_config_before(InputShaperPanel& p, const InputShaperConfig& config) {
+        p.config_before_ = config;
+        p.has_config_before_ = true;
     }
 
     /// Seed one axis exactly as a finished calibration would leave it: the
@@ -65,6 +72,8 @@ class InputShaperPanelTestAccess {
         p.x_chart_.selected_shaper = -1;
         p.y_chart_.shaper_curves.clear();
         p.y_chart_.selected_shaper = -1;
+        p.config_before_ = InputShaperConfig{};
+        p.has_config_before_ = false;
     }
 
     /// The private entry point under test. handle_save_clicked() reaches it

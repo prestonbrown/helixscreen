@@ -220,6 +220,131 @@ TEST_CASE_METHOD(IndxFixture, "INDX Suite: change, park and load send INDX's own
     CHECK_THAT(c.sent().back(), Catch::Matchers::StartsWith("LOAD_FILAMENT TOOL=3 TEMP="));
 }
 
+namespace {
+
+/// A discovery whose @p macro template reads MEASURE.
+PrinterDiscovery discover_measuring(const std::string& macro) {
+    json objects = suite_objects();
+    if (macro != "LOAD_FILAMENT") {
+        objects.push_back("gcode_macro " + macro);
+    }
+    PrinterDiscovery hw = discover(objects);
+    const json config = {{"gcode_macro TOOL_POSITIONS", {{"variable_tool_count", "4"}}},
+                         {"gcode_macro " + macro,
+                          {{"gcode", "{% set measure = params.MEASURE|default(0)|int %}\nG4 P0"}}}};
+    MacroParamCache::instance().populate_from_configfile(config, hw.macros());
+    return hw;
+}
+
+const json kPetgPreset = {
+    {"gcode_macro LOAD_FILAMENT",
+     {{"filament_presets", {{"PETG", {{"temp", 240}, {"density", 1.27}, {"hc", 1.3}}}}}}}};
+
+/// The line one load sends with @p recorded on INDX's record of tool 1 and
+/// @p material on the lane.
+std::string load_line_for(const char* recorded, const char* material, bool measured = false,
+                          uint32_t color = 0) {
+    test::RegisteredBackend<SuiteIndx> harness;
+    SuiteIndx& b = *harness;
+    b.set_discovery(measured ? discover_measuring("_INDX_FIL_LOAD") : discover(suite_objects()));
+    b.feed(suite_frame());
+    b.feed(kPetgPreset);
+    SlotInfo lane = b.get_slot_info(1);
+    lane.material = material;
+    if (color != 0) {
+        lane.color_rgb = color;
+    }
+    REQUIRE(test::apply_edit(b, 1, lane).success());
+    json tools = tool_records();
+    if (recorded != nullptr) {
+        tools[1]["material"] = recorded;
+    }
+    b.feed(json{{"indx_api", {{"tools", tools}}}});
+    REQUIRE((measured ? b.load_filament_measured(1) : b.load_filament(1)).success());
+    return b.sent().back();
+}
+
+} // namespace
+
+TEST_CASE_METHOD(IndxFixture,
+                 "INDX Suite: a tool with a material recorded loads by INDX's question",
+                 "[ams][indx][suite]") {
+    // LOAD_FILAMENT refuses such a tool; INDX_LOAD asks to unload it first.
+    CHECK(load_line_for("PETG", "PETG") == "INDX_LOAD TOOL=1 TYPE=PETG");
+    CHECK_THAT(load_line_for("Unobtainium", "Unobtainium"),
+               Catch::Matchers::StartsWith("INDX_LOAD TOOL=1 TYPE=UNOBTAINIUM TEMP="));
+    CHECK(load_line_for(nullptr, "PETG") == "LOAD_FILAMENT TOOL=1 TYPE=PETG");
+}
+
+TEST_CASE_METHOD(IndxFixture, "INDX Suite: a batch load refuses a tool INDX would ask about",
+                 "[ams][indx][suite][batch]") {
+    SuiteIndx b;
+    b.set_discovery(discover(suite_objects()));
+    b.feed(suite_frame());
+    json tools = tool_records();
+    tools[2]["material"] = "PLA";
+    b.feed(json{{"indx_api", {{"tools", tools}}}});
+    const AmsError refused = b.load_filament_batch({1, 2});
+    CHECK(refused.result == AmsResult::WRONG_STATE);
+    CHECK_THAT(refused.user_msg, Catch::Matchers::ContainsSubstring("T2"));
+    // Empty tools get past it, to a send this backend has no API for.
+    CHECK(b.load_filament_batch({0, 1}).result != AmsResult::WRONG_STATE);
+}
+
+TEST_CASE_METHOD(IndxFixture, "INDX: Load and Measure is offered where the load macro measures",
+                 "[ams][indx][suite]") {
+    SuiteIndx plain;
+    plain.set_discovery(discover(suite_objects()));
+    plain.feed(suite_frame());
+    CHECK_FALSE(plain.supports_measured_load());
+    const size_t before = plain.sent().size();
+    CHECK_FALSE(plain.load_filament_measured(1).success());
+    CHECK(plain.sent().size() == before);
+
+    // The Suite records the measurement for the tool. The INDX Macros' own
+    // LOAD_FILAMENT applies it to the printer, and the next pickup drops it.
+    SuiteIndx suite;
+    suite.set_discovery(discover_measuring("_INDX_FIL_LOAD"));
+    CHECK(suite.supports_measured_load());
+    SuiteIndx macros;
+    macros.set_discovery(discover_measuring("LOAD_FILAMENT"));
+    CHECK_FALSE(macros.supports_measured_load());
+
+    // MEASURE=1 is taken for a recorded tool too.
+    CHECK(load_line_for(nullptr, "PETG", true) == "LOAD_FILAMENT TOOL=1 TYPE=PETG MEASURE=1");
+    CHECK(load_line_for("PETG", "PETG", true) == "LOAD_FILAMENT TOOL=1 TYPE=PETG MEASURE=1");
+}
+
+TEST_CASE_METHOD(IndxFixture, "INDX Suite: a load keeps the material and color INDX records",
+                 "[ams][indx][suite]") {
+    // INDX records TYPE and COLOR from the load line: CUSTOM and no color when
+    // they are left out.
+    CHECK(load_line_for(nullptr, "PETG", false, 0x2040C0) ==
+          "LOAD_FILAMENT TOOL=1 TYPE=PETG COLOR=2040c0");
+    CHECK(load_line_for("PETG", "PETG", false, 0x2040C0) ==
+          "INDX_LOAD TOOL=1 TYPE=PETG COLOR=2040c0");
+    CHECK(load_line_for("PETG", "PETG", true, 0x2040C0) ==
+          "LOAD_FILAMENT TOOL=1 TYPE=PETG COLOR=2040c0 MEASURE=1");
+    const std::string no_preset = load_line_for("PVA", "PVA", true, 0x2040C0);
+    CHECK_THAT(no_preset, Catch::Matchers::StartsWith("LOAD_FILAMENT TOOL=1 TYPE=PVA TEMP="));
+    CHECK_THAT(no_preset, Catch::Matchers::EndsWith(" COLOR=2040c0 MEASURE=1"));
+    // PCTG is in PETG's family: INDX's own word is not renamed to the preset.
+    CHECK_THAT(load_line_for("PCTG", "PCTG"),
+               Catch::Matchers::StartsWith("INDX_LOAD TOOL=1 TYPE=PCTG TEMP="));
+    CHECK(load_line_for(nullptr, "PCTG") == "LOAD_FILAMENT TOOL=1 TYPE=PETG");
+}
+
+TEST_CASE_METHOD(IndxFixture, "INDX: Load and Measure keeps the refusals of Load",
+                 "[ams][indx][suite]") {
+    SuiteIndx b;
+    b.set_discovery(discover_measuring("_INDX_FIL_LOAD"));
+    b.feed(suite_frame());
+    b.feed(json{{"gcode_macro TOOL_POSITIONS", {{"no_heat_tools", json::array({3})}}}});
+    const size_t before = b.sent().size();
+    CHECK_FALSE(b.load_filament_measured(3).success());
+    CHECK(b.sent().size() == before);
+}
+
 TEST_CASE_METHOD(IndxFixture, "INDX Suite: INDX's hints refuse, per tool and for the action",
                  "[ams][indx][suite]") {
     SuiteIndx b;

@@ -13,6 +13,7 @@
 #include "ui_modal.h"
 
 #include "json_utils.h"
+#include "local_spool_export.h"
 #include "rest_response.h"
 #include "ui/ui_widget_helpers.h"
 #if HELIX_HAS_LABEL_PRINTER
@@ -90,8 +91,35 @@ void SpoolmanOverlay::init_subjects() {
     });
 }
 
+void SpoolmanOverlay::handle_export_clicked() {
+    const LocalSpoolExportView view = current_local_spool_export();
+    // Only an offer, or a copy that stopped, can start; a running or finished one shows its
+    // progress or result.
+    if (view.phase != LocalSpoolExportView::Phase::Offer &&
+        view.phase != LocalSpoolExportView::Phase::Failed) {
+        return;
+    }
+    modal_confirm(
+        lv_tr("Copy local spools?"),
+        lv_tr("Every local spool is added to Spoolman, and lanes that hold one switch to its "
+              "Spoolman spool. Each local spool is archived once it is copied."),
+        ModalSeverity::Info, lv_tr("Copy"), [] {
+            start_local_spool_export([](const std::string& message) {
+                spdlog::warn("[SpoolmanOverlay] The copy was refused: {}", message);
+                ToastManager::instance().show(ToastSeverity::WARNING,
+                                              lv_tr("Couldn't start the copy to Spoolman"), 4000);
+            });
+        });
+}
+
 void SpoolmanOverlay::register_callbacks() {
     register_xml_callbacks({
+        {"on_spool_export_clicked",
+         [](lv_event_t*) { get_spoolman_overlay().handle_export_clicked(); }},
+        {"on_spool_tag_pick_here_changed",
+         [](lv_event_t* e) {
+             SettingsManager::instance().set_spool_tag_pick_here(event_checked(e));
+         }},
         {"on_ams_spoolman_sync_toggled",
          [](lv_event_t* e) {
              const bool is_checked = event_checked(e);

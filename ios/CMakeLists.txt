@@ -34,6 +34,9 @@ get_filename_component(PROJECT_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
 set(SDL_SHARED OFF CACHE BOOL "" FORCE)
 set(SDL_STATIC ON CACHE BOOL "" FORCE)
 set(SDL_TEST OFF CACHE BOOL "" FORCE)
+# SDL's HIDAPI game controller driver links CoreBluetooth, and App Store Connect then asks
+# for a Bluetooth permission text. The app reads no game controller.
+set(SDL_HIDAPI OFF CACHE BOOL "" FORCE)
 set(HELIX_SDL2_TARGET SDL2-static)
 set(HELIX_APP_KIND bundle)
 # Discovery browses through Network.framework (ios_mdns_discovery.mm): raw multicast

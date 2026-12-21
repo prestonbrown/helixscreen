@@ -18,6 +18,7 @@
 #include "printer_session.h"
 #include "process_guards.h"
 #include "remote_screen_service.h"
+#include "spool_save_queue.h"
 #include "system/crash_handler.h"
 #include "theme_manager.h"
 #include "volume_key_reader.h"
@@ -46,6 +47,9 @@ void Application::shutdown() {
     // during widget deletion, observer cleanup, or lv_deinit still produces
     // a crash.txt. Uninstalled at the very end of shutdown(), below.
 
+    // The preview sweep stops at its next pause; whatever is left goes next run.
+    m_preview_sweeper.stop();
+
     // Stop hot reloader thread before anything else
     if (m_hot_reloader) {
         m_hot_reloader->stop();
@@ -63,6 +67,9 @@ void Application::shutdown() {
     m_remote_control.stop();
 #endif
     helix::RemoteScreenService::instance().shutdown();
+
+    // Nothing can show a message any more: each spool change still on its way goes in the log.
+    helix::ui::SpoolSaveQueue::instance().abandon_all();
 
     helix::MemoryMonitor::instance().stop();
 

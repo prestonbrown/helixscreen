@@ -134,6 +134,11 @@ TEST_CASE("Any one identity field retains the lane", "[ams][lane_state]") {
         s.spoolman_id = 7;
         CHECK(lane_has_identity(s));
     }
+    SECTION("a registry spool alone") {
+        SlotInfo s;
+        s.local_spool_id = 7;
+        CHECK(lane_has_identity(s));
+    }
     SECTION("material alone") {
         SlotInfo s;
         s.material = "PLA";

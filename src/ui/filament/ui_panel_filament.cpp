@@ -2290,7 +2290,6 @@ void FilamentPanel::show_external_spool_edit_modal() {
         [](const helix::ui::AmsEditOverlay::EditResult& result) {
             if (result.saved) {
                 AmsState::instance().commit_external_spool_edit(result.slot_info);
-                NOTIFY_INFO(lv_tr("External spool updated"));
             }
         });
 }

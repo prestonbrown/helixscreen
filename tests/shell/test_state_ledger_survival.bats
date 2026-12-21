@@ -273,7 +273,7 @@ hooks_fixture() {
     mkdir -p "$PD"
     echo mine > "$INSTALL_DIR/config/.camera_migrated"
     cp "$RESTORE" "$INSTALL_DIR/config/restore-user-config.sh"
-    find "$BATS_TEST_TMPDIR" | sort > "$BATS_TEST_TMPDIR/before.list"
+    find "$BATS_TEST_TMPDIR" | LC_ALL=C sort > "$BATS_TEST_TMPDIR/before.list"
 
     HELIX_PD_HELIX_DIR="$PD" run sh "$INSTALL_DIR/config/restore-user-config.sh"
     [ "$status" -eq 0 ]
@@ -282,8 +282,8 @@ hooks_fixture() {
     [ "$(cat "$PD/.camera_migrated")" = "mine" ]
     [ -L "$INSTALL_DIR/config/.camera_migrated" ]
     # Every new path is inside the install dir or the printer_data it was given.
-    find "$BATS_TEST_TMPDIR" -not -name '*.list' | sort > "$BATS_TEST_TMPDIR/after.list"
-    run comm -13 "$BATS_TEST_TMPDIR/before.list" "$BATS_TEST_TMPDIR/after.list"
+    find "$BATS_TEST_TMPDIR" -not -name '*.list' | LC_ALL=C sort > "$BATS_TEST_TMPDIR/after.list"
+    run env LC_ALL=C comm -13 "$BATS_TEST_TMPDIR/before.list" "$BATS_TEST_TMPDIR/after.list"
     [ "$status" -eq 0 ]
     run sh -c 'printf "%s\n" "$1" | grep -v -e "^$2/" -e "^$3/"' _ "$output" "$INSTALL_DIR" "$PD"
     [ -z "$output" ]

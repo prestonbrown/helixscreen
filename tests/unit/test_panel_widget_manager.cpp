@@ -201,6 +201,8 @@ TEST_CASE("PanelWidgetManager coalesces multiple gate firings into one rebuild",
             PanelWidgetManager::instance().clear_gate_observers("test_panel");
             for (const auto& [subj, value] : saved)
                 lv_subject_set_int(subj, value);
+            // The owners' own observers queue on these writes.
+            helix::ui::UpdateQueue::instance().drain_until_empty();
         }
     } restore;
     if (auto* ks = lv_xml_get_subject(nullptr, "klippy_state"))

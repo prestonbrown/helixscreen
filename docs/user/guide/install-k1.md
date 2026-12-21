@@ -98,7 +98,7 @@ sh /usr/data/install.sh --local /usr/data/helixscreen-k1.zip
 - Stops the screen program that was running (Creality's own screen, GuppyScreen, or GrumpyScreen on Simple AF) and keeps it from starting at boot. On Simple AF, GrumpyScreen's boot script `/etc/init.d/S99grumpyscreen` stays on the printer but is no longer executable.
 - Keeps Creality's backend services running and starts them at every boot, so Creality Print and Creality Cloud keep working. On Simple AF those services were already removed by Simple AF.
 - Keeps SSH working: on stock firmware, SSH was started by the screen program the installer turns off, so the installer starts it on its own.
-- Installs HelixScreen to `/usr/data/helixscreen` with the boot service `/etc/init.d/S99helixscreen`, and adds HelixScreen to Moonraker's update manager so Fluidd or Mainsail can update it.
+- Installs HelixScreen to `/usr/data/helixscreen` with the boot service `/etc/init.d/S99helixscreen`, and adds HelixScreen to Moonraker's update manager so Fluidd or Mainsail can update it on the Stable channel.
 
 The installer warns if Moonraker does not seem to be running. If you see that warning, finish Step 3 first.
 
@@ -167,7 +167,7 @@ Both logs are kept outside the HelixScreen folder, so an update does not delete 
 ## Updating
 
 - **On the touchscreen:** **Settings > Updates**. See [Updates](settings/updates.md).
-- **From Fluidd or Mainsail**, if you have one: HelixScreen is listed in the update manager.
+- **From Fluidd or Mainsail**, if you have one: HelixScreen is listed in the update manager while you follow the Stable channel. On Beta or Dev, update from the touchscreen.
 - **Over SSH**, with the installer HelixScreen keeps in its own folder:
 
   ```bash

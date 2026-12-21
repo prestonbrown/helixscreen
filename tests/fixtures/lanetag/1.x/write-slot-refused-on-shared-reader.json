@@ -1,0 +1,31 @@
+{
+  "contract": "1.0",
+  "case": "A printer with one shared reader refuses a write that names a slot",
+  "status": {
+    "lanetag_klipper": {
+      "contract": "1.0",
+      "pending": false,
+      "state": "connected",
+      "write": null,
+      "slot_reader": false,
+      "slot_write": false
+    }
+  },
+  "calls": [
+    {
+      "method": "printer.lanetag_klipper.write",
+      "params": {
+        "material": "PLA",
+        "slot": 2
+      },
+      "error": true
+    }
+  ],
+  "after": {
+    "lanetag_klipper": {
+      "slot_write": false,
+      "write": null
+    }
+  },
+  "lane_data_written": false
+}

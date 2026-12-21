@@ -78,8 +78,8 @@ own apply on spool activation steps aside (decision P8).
 
 - Reader drivers, decoders, Spoolman binding, network readers: lanetag-klipper's.
 - A second codec in C++. HelixScreen never parses tag bytes; it consumes decoded summaries.
-- LaneTag Station Wi-Fi talked to directly, the scale, pressure advance per spool: these stay
-  in Dave's plugin and lanetag-klipper.
+- LaneTag Station Wi-Fi talked to directly, pressure advance per spool: these stay in Dave's
+  plugin and lanetag-klipper. The scale is a phase 4 item (see Phases).
 - IFS empty-blink, plugin swatch colors, slot-menu cap (fixed separately).
 
 ## Architecture
@@ -192,25 +192,29 @@ picker closes when `pending` goes null.
 
 ## Registry
 
-**Location (agreed):** a Moonraker DB namespace written from the Klipper side, like
-`lane_data` today. No Moonraker component. Screens read the namespace directly and change it
-only through lanetag's endpoints, so lanetag is its one writer.
+**Where it is defined:** lane-status-spec PR #16. SPEC.md section 6.1 holds the spool record and
+the export to Spoolman, section 6.2 the storage, owner, tag, weight and deduction rules.
+REFERENCE.md Part D section 1.5 holds lanetag's endpoints. This plan does not repeat them.
+
+**What HelixScreen needs to know from it:**
+- Namespace `local_spools`, tracker name `local`. The registry belongs to the printer;
+  `meta.owner` names the one program that writes it. lanetag-klipper is the only owner in 1.2.
+  HelixScreen can become an owner later without moving records or changing lane refs.
+- HelixScreen never writes the namespace. Every change goes through an endpoint.
+- `lanetag_klipper.registry` says what is allowed: `active` edits; `spoolman` reads and exports
+  only; `other_owner`, `unavailable` and `off` show nothing to edit.
+- `registry_revision` says when to refetch, with `spools` and `since`.
+- Weights are sent as `remaining_weight` or `gross_weight`; the owner works out `used_weight`.
+  HelixScreen never computes it, and never deducts.
 
 | Lives in lanetag-klipper | Stays in HelixScreen |
 |---|---|
-| Spool records without Spoolman (fields below) | Which spool is in which lane: the lane record (`lane_data` via `FilamentSlotOverrideStore`), referencing the spool as `{"tracker": "lanetag", "id": "<id>"}` (SPEC.md section 6 `spool` ref) |
-| Deduction, Klipper-side so it runs with the screen off: the active lane plus filament used on the platforms he models | Display, editing through the existing Spoolman views (renamed tracker-neutral, decision P2 below) |
-| UID lookup for its own scans (registry first when Spoolman is absent) | The feed-signal record, as an input for platforms lanetag does not model (below) |
-| Export to Spoolman | |
+| Spool records, tag lookup, deduction, export | Which spool is in which lane: the lane record (`lane_data` via `FilamentSlotOverrideStore`), with `spool: {"tracker": "local", "id": "<id>"}` |
+| `lanes`, for producers whose lane records cannot hold a `local` ref (AFC) | Telling lanetag about each link with `spool_lane`, since it cannot see AFC's |
+| | Display and editing through the existing spool views (decision P2) |
 
-Keep it light (the original anti-goals hold): a bounded table (cap, say 200 live spools;
-archived ones pruned oldest first), no per-print history rows, a weight write coalesced to at
-most once a minute while printing plus at job end. When Spoolman is present the registry steps
-aside entirely; Moonraker's `[spoolman]` stays the only deductor, so nothing counts twice.
-
-Registry API (names Dave's call): `spools` (list, compact), `spool` (get one), `spool_set`
-(create or edit), `spool_archive`, `export_spoolman`, and `registry_revision` in the
-`lanetag_klipper` status so screens refetch only on change. Never the spool list in status.
+**When a tag with no spool is assigned** and the registry is `active`, HelixScreen calls
+`create_spool` before `consumed`, so every scanned spool is remembered without a question.
 
 ### The feed-signal record, as it is today
 
@@ -247,61 +251,12 @@ The first signal whose current value maps wins. Limits that matter to lanetag:
 - **Spoolman-shaped:** `spool_id` cannot name a registry spool, and `lane` is an index.
 
 So as it stands it helps lanetag on multi-extruder toolchangers and INDX, and not on lane
-systems. For producers of the Lane Status Surface, `lane_status.current_lane` (SPEC.md
+systems. Deduction does not use it: the owner reads the lane record or `lanes` (SPEC.md section
+6.2). For producers of the Lane Status Surface, `lane_status.current_lane` (SPEC.md
 section 2.1) is the better signal. If Dave wants the record as an input, version 2 would add
 `lane_name` (the producer lane name, `tag_lane_name()`), `spool: {tracker, id}`, a signal for
 one-extruder lane backends from their own current-lane field, and writing without the
 HelixPrint plugin when the lanetag registry is active (open question P6).
-
-### First-cut field list
-
-Home (decision P10): the Lane Status Surface spec, as a tracker-neutral "local spool record"
-section beside section 6's spool ref, with the export-to-Spoolman mapping next to it. The
-spec draft (lane-status-spec PR #12, SPEC.md section 6.1)
-supersedes the table below where they differ: the record keeps Spoolman's spool object nesting
-and names (`filament.*`, `filament.vendor.*`, `color_hex` without `#`, ISO 8601 dates), `id`
-is a string, remaining weight is derived and not stored, and export bookkeeping such as a
-Spoolman id is a vendor-prefixed tracker key, not a spec field.
-
-| Field | Type | Spoolman source | Notes |
-|---|---|---|---|
-| `id` | int | spool `id` | Registry-assigned, never reused; tracker ref id is its string |
-| `registered`, `first_used`, `last_used` | float or null | spool, same names (ISO there) | |
-| `archived` | bool | spool `archived` | |
-| `vendor` | string or null | vendor `name` | |
-| `name` | string or null | filament `name` | Product name, e.g. "PLA+ Dark Blue" |
-| `material` | string | filament `material` | |
-| `color_hex` | string or null | filament `color_hex` | |
-| `multi_color_hexes`, `multi_color_direction` | list, string or null | filament, same names | `coaxial` / `longitudinal` |
-| `density` | float | filament `density` | Default from material |
-| `diameter` | float | filament `diameter` | Default 1.75 |
-| `extruder_temp`, `bed_temp` | int or null | filament `settings_extruder_temp`, `settings_bed_temp` | |
-| `filament_weight` | float or null | filament `weight` | Net weight of a full spool of this product |
-| `spool_weight` | float or null | spool `spool_weight` (else filament `spool_weight`, else vendor `empty_spool_weight`) | Tare |
-| `initial_weight` | float or null | spool `initial_weight` | Net filament at registration |
-| `used_weight` | float | spool `used_weight` | The one number deduction changes. Remaining = initial - used, derived as Spoolman does |
-| `location`, `lot_nr`, `comment` | string or null | spool, same names | |
-| **Extras** | | | |
-| `tags` | list of `{uid, format}` | Spoolman tag table (0.27+) or `card_uids` extra | Several stickers per spool; UID uppercase hex, no separators |
-| `orca_filament_id` | string or null | filament extra `orca_filament_id` (SPEC.md section 6) | Also the future key for `lanetag_pa` |
-| `last_lane`, `last_lane_at` | string, float or null | none (spool `location` gets a copy on export) | Advisory history; `lane_data` stays the truth for what is loaded now |
-| `source` | string | none | `tag`, `manual`, `import` |
-| `spoolman_id` | int or null | spool `id` after export | Makes export idempotent |
-| `updated` | float | none | Newest write wins between two editors |
-
-Left out on purpose: price, article number, external ids, per-print usage rows, and pressure
-advance. PA belongs to the product and the nozzle, not the spool, and already has `lanetag_pa`;
-when that key moves to a registry id, it should key on `orca_filament_id` (or a registry
-filament key derived from vendor, name, material and color) plus nozzle.
-
-**Export to Spoolman.** Vendor by `vendor` name, found or created. Filament by (vendor,
-`name`, `material`, `color_hex`), found or created, with density, diameter, weight, temps,
-colors, `spool_weight` and the `orca_filament_id` extra. Spool with `initial_weight`,
-`spool_weight`, `used_weight`, dates as ISO, `location`, `lot_nr`, `comment`, `archived`, tag
-UIDs into the tag table (or `card_uids` before 0.27), and an extra `lanetag_registry_id`.
-Then `spoolman_id` is written back, every `lane_data` record whose `spool` is
-`{"tracker": "lanetag", "id": "<id>"}` becomes `{"tracker": "spoolman", "id": "<spoolman_id>"}`
-with `spool_id` set, and the registry steps aside.
 
 ## Contract versioning
 
@@ -343,16 +298,16 @@ the default we send.
 
 ## Phases
 
-Order agreed with Dave: he ships contract 1.0 (items 1-5) first; then he and Preston settle the
-registry schema; then he builds the registry.
+Order agreed with Dave: he ships contract 1.0 (items 1-5) first, then the registry. HelixScreen
+writes the registry format (Preston, 2026-12-18) and Dave reviews it.
 
 | Phase | Ships | Needs from Dave | Target |
 |---|---|---|---|
 | 0. Contract | Contract section and vectors in the spec repo | Items 1-5 in a lanetag release with `contract: "1.0"`; the plugin's native check | Before our phase 1 lands |
 | 1. Read | Provider row, status parse, lease as `helixscreen-native`, picker, who-assigns rule, consumed call, slot-menu "Scan tag for this slot", reader row, toast, mock mode, PA step-aside under lanetag's override (P8) | Contract 1.0; the step-aside needs `pa_override` (a 1.x minor; missing reads as off) | 1.2 |
-| 2. Remember | Registry spools in the renamed spool views, lanes linked by tracker ref, remaining weight shown, export button | Registry schema (joint), registry + deduction + endpoints | 1.2 if Dave's lands by the 1.2 cut |
+| 2. Remember | Registry spools in the renamed spool views, lanes linked by tracker ref, remaining weight shown, export button | Review of lane-status-spec PR #16, then registry + deduction + endpoints | 1.2 if Dave's lands by the 1.2 cut |
 | 3. Write | "Write tag" in slot menu and lane editor, progress from `write` | `write` RPC (agreed) | 1.2 if it fits |
-| 4. Later | Box readers (CFS, ACE, U1) feed UIDs to the registry; multi-record format; per-lane LaneTag readers via `tags.lanes` | Format work | after 1.2 |
+| 4. Later | Box readers (CFS, ACE, U1) feed UIDs to the registry; multi-record format; per-lane LaneTag readers via `tags.lanes`; scale weight shown whenever a scale is attached, read from `lanetag_klipper.scale` | Format work; the `scale` field in a tagged release (reported over USB through a lanetag-bridge, no Station Wi-Fi; tested so far only with a Bluetooth scale on the bridge) | after 1.2 |
 
 Each phase is useful alone: phase 1 already beats the plugin on non-AFC backends and colors.
 
@@ -402,24 +357,24 @@ HelixScreen adds no listener; it calls Moonraker as an authenticated client. Not
 - **P6.** Feed-signal record v2 for lanetag (lane names, tracker refs, lane-system signals,
   written without HelixPrint), or point Dave at `lane_status.current_lane` and the native
   objects his platforms read? (Draft: ask Dave which platforms he needs it for first.)
-- **P9.** The local spool record in lane-status-spec PR #12 (SPEC.md section 6.1, which
-  supersedes the field table above) is a first cut for the joint schema talk: anything to add
-  or drop before it goes to Dave?
-
 **For Dave** (asks 1-6 of the first draft are agreed; see the table at the top)
 1. The consumed call's name and params: `{"lane", "uid"}` plus the linked spool ref?
 2. Both leases live (`helixscreen` from an old plugin, `helixscreen-native`): native takes the
    writer role and suppresses the plugin's picker, or does the plugin just keep its own?
 3. Contract versioning as proposed (REFERENCE.md section, `contract` field, shared vectors)?
-4. Registry: the local spool record and export mapping in lane-status-spec PR #12 (SPEC.md
-   section 6.1) as the starting point; cap and pruning;
-   namespace and key layout (one key per spool plus a meta key with `next_id` and revision).
+4. Registry: the three questions on lane-status-spec PR #16, and `format` and `owner` in `meta`
+   from his first release.
 5. Which platforms need the feed-signal record as a deduction input?
 6. A status field saying the PA override is on (`pa_override: bool` in `lanetag_klipper`), so
    HelixScreen knows when to step aside (decision P8). It can arrive in any 1.x minor: a
    missing `pa_override` reads as the override off.
 
 ## Decisions
+
+**Preston, 2026-12-18**
+- **Registry format:** HelixScreen leads it. Neutral: it belongs to the printer, with one owner at
+  a time, lanetag-klipper first.
+- **Tag weight without Spoolman:** an assign sets the lane's weight from the tag.
 
 **Preston, 2026-12-15**
 - **P1, picker:** on a pending scan the picker opens by itself on the screen holding the
@@ -444,4 +399,4 @@ HelixScreen adds no listener; it calls Moonraker as an authenticated client. Not
   field go in lanetag's REFERENCE.md section.
 
 **Preston, 2026-12-12**
-- **P2, spool panel:** registry spools may appear in the spool panel, but only once that panel is renamed to something tracker-neutral ("Filament Tracking" or "Filament Management"); it is not Spoolman-only any more. Phase 2 includes the rename (title, nav entry, settings label, docs, every locale).
+- **P2, spool panel:** registry spools may appear in the spool panel, but only once that panel is renamed to the tracker-neutral "Filament Management"; it is not Spoolman-only any more. Phase 2 includes the rename (title, nav entry, settings label, docs, every locale).

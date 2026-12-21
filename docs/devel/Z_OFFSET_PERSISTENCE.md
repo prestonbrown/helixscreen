@@ -333,6 +333,10 @@ No Save goes out from a filament workflow (prestonbrown/helixscreen#2234):
   holds the system (`ams_action_holds_system()`), `z_offset_save_motion_blocked`
   is 1, so every Save surface is disabled, and `save_dirty_offsets_shared()`
   refuses the save. A machine-wide save would restart Klipper under the load.
+- **A start macro that applies per-material offsets re-applies its own offset at every
+  print.** With Z Offset by Material on, the Save is that material's entry. With it off, the
+  Save folds only the Z steps made in HelixScreen (the pending delta) into the probe, through
+  `SET_GCODE_OFFSET Z=<delta>` then `Z_OFFSET_APPLY_PROBE`. See `docs/devel/MATERIAL_Z_OFFSET.md`.
 
 ---
 
@@ -371,12 +375,14 @@ or "Saved 1.250 mm, 1.230 mm after Save" once the session offset is non-zero
   `z_offset` where the probe holds Z0 (`PrinterState::z_offset_reference_is_probe()`),
   `stepper_z.position_endstop` otherwise, both from `configfile.settings`, so what
   Klipper loaded at startup.
-- **The projection** is saved minus the session offset on both kinds of printer:
-  `Z_OFFSET_APPLY_PROBE` stores `z_offset - homing_origin.z` and
-  `Z_OFFSET_APPLY_ENDSTOP` stores `position_endstop - homing_origin.z`. It moves
-  opposite to the buttons, which is why it is context and not the readout.
+- **The projection** is saved minus `folded_offset_microns()`, the amount the save itself
+  folds: the pending adjustment where the firmware sets part of the live offset, the
+  whole live offset elsewhere. `Z_OFFSET_APPLY_PROBE` stores `z_offset - folded` and
+  `Z_OFFSET_APPLY_ENDSTOP` stores `position_endstop - folded`. It moves opposite to the
+  buttons, which is why it is context and not the readout. A save that would fold
+  nothing reads just "Saved X mm".
 - **No line** where it would mislead: a `FIRMWARE_MANAGED` printer (no manual save),
-  saving turned off, per-tool Z offsets (a machine-wide value says nothing about the
+  saving turned off, Z offset by material on (a save writes the material's value, not the probe), per-tool Z offsets (a machine-wide value says nothing about the
   mounted tool), or no saved value read. A probe reading of 0 counts as not read:
   Beacon and Cartographer keep their offset in their own models, not a `z_offset` key.
 - **Not read:** `configfile.save_config_pending_items`. The app's own save sends

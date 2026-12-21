@@ -71,6 +71,7 @@
 #include "session_wiring.h"
 #include "settings_manager.h"
 #include "sound_manager.h"
+#include "spool_tag_service.h"
 #include "spoolman_active_spool_sync.h"
 #include "spoolman_catalog_search.h"
 #include "standalone_dryer.h"
@@ -771,6 +772,8 @@ void PrinterSession::teardown_printer_scope(TeardownScope scope, DisplayManager*
     // the next one, nor the api about to be destroyed.
     helix::material_zoffset::MaterialZOffsetState::instance().reset_printer_scope();
     helix::standalone_dryer::StandaloneDryerRegistry::instance().reset_printer_scope();
+    // The tag source's lease goes back while the api it leaves through still exists.
+    helix::spool_tags::detach_printer();
     if (m_moonraker && m_moonraker->api()) {
         helix::PowerDeviceState::instance().unsubscribe(*m_moonraker->api());
         helix::SensorState::instance().unsubscribe(*m_moonraker->api());

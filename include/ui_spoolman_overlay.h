@@ -139,6 +139,9 @@ class SpoolmanOverlay : public OverlayBase {
      */
     void refresh();
 
+    /// The Copy local spools to Spoolman row was tapped: ask once, then start the copy.
+    void handle_export_clicked();
+
     /**
      * @brief Set IMoonrakerAPI for database access
      *

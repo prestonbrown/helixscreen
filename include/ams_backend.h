@@ -1279,6 +1279,18 @@ class AmsBackend : public AmsCapabilityHost {
      */
     virtual AmsError load_filament(int slot_index) = 0;
 
+    /// Load @p slot_index as load_filament() does, measuring the heat the filament
+    /// takes from the nozzle on the way. Offered where supports_measured_load().
+    virtual AmsError load_filament_measured(int slot_index) {
+        (void)slot_index;
+        return AmsErrorHelper::not_supported("Measured load");
+    }
+
+    /// @return true if load_filament_measured() is implemented on this printer
+    [[nodiscard]] virtual bool supports_measured_load() const {
+        return false;
+    }
+
     /**
      * @brief Unload filament from a specific slot (async)
      *
@@ -2178,8 +2190,9 @@ class AmsBackend : public AmsCapabilityHost {
     }
 
     /// Write @p record as the bypass spool's lane record, or delete it when
-    /// @p record is null. A failed write withdraws the bypass lane's pending
-    /// edit; the read that follows a write files the echo.
+    /// @p record is null. A failed write or deletion withdraws the bypass lane's
+    /// pending edit; the read that follows a write files the echo, and a deletion
+    /// that lands acknowledges it.
     virtual void publish_external_spool_lane(const helix::ams::FilamentSlotOverride* record) {
         (void)record;
     }
@@ -2896,6 +2909,13 @@ class AmsBackend : public AmsCapabilityHost {
         return {};
     }
 
+    /// The name a tag reader reports @p slot_index's lane by (SPEC.md §2.4:
+    /// lanes named as the producer names them); empty when the lane has none.
+    /// Called without the backend's lock. Defaults to lane_name().
+    [[nodiscard]] virtual std::string tag_lane_name(int slot_index) const {
+        return lane_name(slot_index);
+    }
+
     /**
      * @brief The word this backend's hardware uses for the printing end.
      *
@@ -3087,7 +3107,22 @@ class AmsBackend : public AmsCapabilityHost {
         (void)keep_identity;
     }
 
+    /// The registry spools this backend took off its lanes by itself since the last call,
+    /// lane index to the registry's id: the filament was ejected, ran out or was replaced,
+    /// so no edit says the spool left.
+    [[nodiscard]] std::map<int, int> take_dropped_local_links() {
+        std::lock_guard<std::mutex> lock(dropped_local_links_mutex_);
+        return std::exchange(dropped_local_links_, {});
+    }
+
   protected:
+    /// Keep for take_dropped_local_links() that @p slot_index held registry spool
+    /// @p spool_id. Safe under the backend's own lock.
+    void note_dropped_local_link(int slot_index, int spool_id) {
+        std::lock_guard<std::mutex> lock(dropped_local_links_mutex_);
+        dropped_local_links_[slot_index] = spool_id;
+    }
+
     /**
      * @brief Send this backend's tool-mapping verb.
      *
@@ -3360,6 +3395,10 @@ class AmsBackend : public AmsCapabilityHost {
     /// tool_mapping_origin() reads an entry as the user's answer only while the
     /// live routing still agrees with it, so a table that moves on stops being
     /// vouched for by a choice it no longer reflects.
+    /// Innermost: nothing else is locked under it.
+    std::mutex dropped_local_links_mutex_;
+    std::map<int, int> dropped_local_links_;
+
     mutable std::mutex authored_mappings_mutex_;
     std::map<int, int> authored_mappings_;
 };

@@ -217,6 +217,7 @@ void MoonrakerClientMock::Impl::init(PrinterType type, double speedup_factor) {
         purifier_.present = !(top && std::string(top) == "0");
     }
     init_ff_vds_from_env();
+    init_lanetag_from_env();
     init_phase_stepping();
     panda_breath_auto_ = helix::env_flag("HELIX_MOCK_PANDA_BREATH_AUTO");
     if (const char* chamber = std::getenv("HELIX_MOCK_CHAMBER_TARGET"); chamber && *chamber) {
@@ -288,6 +289,7 @@ void MoonrakerClientMock::Impl::init(PrinterType type, double speedup_factor) {
     mock_internal::register_server_handlers(method_handlers_);
     mock_internal::register_queue_handlers(method_handlers_);
     mock_internal::register_plr_handlers(method_handlers_);
+    mock_internal::register_lanetag_handlers(method_handlers_);
     spdlog::debug("[MoonrakerClientMock] Registered {} RPC method handlers",
                   method_handlers_.size());
 
@@ -2227,6 +2229,7 @@ bool MoonrakerClientMock::Impl::cancel_print_internal() {
                   print_progress_.load() * 100.0);
 
     dispatch_print_state_notification("cancelled");
+    u1_reset_print_info();
     return true;
 }
 
@@ -2372,6 +2375,7 @@ void MoonrakerClientMock::Impl::complete_print_internal() {
     end_pa_tower();
     spdlog::info("[MoonrakerClientMock] Print complete!");
     dispatch_print_state_notification("complete");
+    u1_reset_print_info();
 }
 
 void MoonrakerClientMock::Impl::dispatch_print_state_notification(const std::string& state) {

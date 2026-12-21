@@ -17,6 +17,7 @@
 #include "plr_backend.h"
 #include "plr_plugin_rpc.h"
 #include "printer_state.h"
+#include "standing_print_options.h"
 #include "system/usage_actions.h"
 
 #include <spdlog/fmt/fmt.h>
@@ -57,11 +58,14 @@ PlrRecoveryPlan g_active_plan;
 // log_tag must be a string LITERAL: it is captured by pointer into a callback
 // that outlives this frame. Never pass plan.resume_gcode.c_str().
 void run_recovery_gcode(IMoonrakerAPI* api, const std::string& gcode, const char* fail_fmt_tr,
-                        const char* log_tag, uint32_t timeout_ms = 0) {
+                        const char* log_tag, uint32_t timeout_ms = 0, bool starts_job = false) {
     api->execute_gcode(
         gcode, [log_tag]() { spdlog::info("[PLR] {} accepted by firmware", log_tag); },
-        [fail_fmt_tr, log_tag](const MoonrakerError& err) {
+        [fail_fmt_tr, log_tag, starts_job](const MoonrakerError& err) {
             spdlog::error("[PLR] {} failed: {}", log_tag, err.message);
+            if (starts_job && !err.is_transport_loss()) {
+                helix::screen_start_ledger().withdraw_any();
+            }
             helix::ui::queue_update("ui_plr_prompt::recovery_error", [fail_fmt_tr, err]() {
                 // from_json_rpc already replaced any firmware error envelope
                 // in the message with its text.
@@ -112,8 +116,10 @@ void run_plr_resume(IMoonrakerAPI* api, const helix::PlrRecoveryPlan& plan) {
     // shell pipeline over the whole file before printing it), so a big file can
     // legitimately run past a minute. A timeout toast here would be a lie - the
     // firmware keeps executing the resume.
+    // The resume starts a job the firmware's history adds: it is this screen's.
+    helix::screen_start_ledger().note_any();
     run_recovery_gcode(api, plan.resume_gcode, lv_tr("Recovery failed: {}"), "Resume",
-                       IMoonrakerAPI::kMacroTimeoutMs);
+                       IMoonrakerAPI::kMacroTimeoutMs, /*starts_job=*/true);
 }
 
 void run_plr_discard(IMoonrakerAPI* api, const helix::PlrRecoveryPlan& plan) {

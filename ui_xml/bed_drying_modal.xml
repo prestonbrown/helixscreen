@@ -4,7 +4,7 @@
 <component>
   <!-- Start drying filament on the heated bed (prestonbrown/helixscreen#1730):
        pick a material (its bed temperature and length already capped for this
-       printer), optionally heat the chamber alongside (its dryer, or a plain
+       printer) or Custom with a temperature and length of the user's own, optionally heat the chamber alongside (its dryer, or a plain
        chamber heater without one), and acknowledge what
        the run does before Start enables. Backdrop created by the Modal system. -->
   <view name="bed_drying_modal"
@@ -12,6 +12,23 @@
     <lv_dropdown name="material_dropdown" width="100%" height="#input_height">
       <event_cb trigger="value_changed" callback="on_bed_drying_material_changed"/>
     </lv_dropdown>
+    <!-- The Custom choice's own bed temperature and length. -->
+    <lv_obj name="custom_row"
+            width="100%" height="content" flex_flow="row" style_pad_all="0" style_pad_gap="#space_sm" scrollable="false">
+      <bind_flag_if_eq subject="bed_drying_custom_shown" flag="hidden" ref_value="0"/>
+      <lv_dropdown name="custom_temp_dropdown"
+                   width="1" height="#input_height" flex_grow="1" bind_options="bed_drying_custom_temp_options"
+                   bind_value="bed_drying_custom_temp_index">
+        <event_cb trigger="value_changed" callback="on_bed_drying_custom_temp_changed"/>
+        <lv_dropdown-list style_max_height="40%"/>
+      </lv_dropdown>
+      <lv_dropdown name="custom_hours_dropdown"
+                   width="1" height="#input_height" flex_grow="1" bind_options="bed_drying_custom_hours_options"
+                   bind_value="bed_drying_custom_hours_index">
+        <event_cb trigger="value_changed" callback="on_bed_drying_custom_hours_changed"/>
+        <lv_dropdown-list style_max_height="40%"/>
+      </lv_dropdown>
+    </lv_obj>
     <!-- bed_drying_chamber_assist: 0 nothing heats the chamber, 1 its dryer, 2 a plain heater -->
     <!-- No side padding: the row's label lines up with the dropdown and the text below. -->
     <lv_obj name="appliance_row"

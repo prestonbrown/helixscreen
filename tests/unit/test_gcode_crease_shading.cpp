@@ -8,6 +8,7 @@
 #include "gcode_data_source.h"
 #include "gcode_layer_renderer.h"
 #include "gcode_streaming_controller.h"
+#include "gcode_viewer_watchdog.h"
 
 #include <cmath>
 #include <cstdint>
@@ -761,6 +762,291 @@ TEST_CASE_METHOD(LVGLTestFixture, "a solid-cache batch stops at the first layer 
     // A stopped clock lets one batch take every layer it is handed.
     GCodeLayerRendererTestAccess::freeze_batch_clock(r);
     CHECK(GCodeLayerRendererTestAccess::render_solid_batch(r, 3, 19, kCanvasPx, kCanvasPx) == 19);
+}
+
+namespace {
+
+/// An outer wall wound as a spiral of 1.5mm segments out to 25mm, its radius
+/// scaled by `scale`: one layer with far more segments than one clock check
+/// covers, each long enough on screen to take its own crease sample.
+std::vector<ToolpathSegment> spiral(float scale, float z) {
+    constexpr float kPitchMm = 2.5f;
+    constexpr float kStepMm = 1.5f;
+    std::vector<ToolpathSegment> out;
+    auto at = [&](float theta) {
+        const float r = scale * (3.0f + kPitchMm * theta / 6.2831853f);
+        return glm::vec2(30.0f + r * std::cos(theta), 30.0f + r * std::sin(theta));
+    };
+    float theta = 0.0f;
+    while (3.0f + kPitchMm * theta / 6.2831853f < 25.0f) {
+        const float r = 3.0f + kPitchMm * theta / 6.2831853f;
+        const float next = theta + kStepMm / r;
+        out.push_back(wall(at(theta), at(next), z));
+        theta = next;
+    }
+    return out;
+}
+
+/// Six dense layers, every other one wound 4% wider, so the step to each
+/// neighbour grows along the wall and the crease shade changes all along it:
+/// a cut that lost the walk's place would show.
+ParsedGCodeFile make_dense_tower() {
+    ParsedGCodeFile gcode;
+    for (int i = 0; i < 6; ++i) {
+        Layer layer;
+        layer.z_height = kLayerMm * static_cast<float>(i + 1);
+        layer.segments = spiral(i < 3 ? 1.0f : 1.06f, layer.z_height);
+        for (const auto& seg : layer.segments) {
+            gcode.global_bounding_box.expand(seg.start);
+            gcode.global_bounding_box.expand(seg.end);
+        }
+        gcode.layers.push_back(std::move(layer));
+    }
+    return gcode;
+}
+
+/// `layers` layers, each one straight wall of 3000 pieces of 0.01mm: a layer
+/// several batches long.
+ParsedGCodeFile make_piece_runs(int layers) {
+    ParsedGCodeFile gcode;
+    for (int i = 0; i < layers; ++i) {
+        Layer layer;
+        layer.z_height = kLayerMm * static_cast<float>(i + 1);
+        for (int k = 0; k < 3000; ++k) {
+            const float x = 10.0f + 0.01f * static_cast<float>(k);
+            layer.segments.push_back(wall({x, 20.0f}, {x + 0.01f, 20.0f}, layer.z_height));
+        }
+        for (const auto& seg : layer.segments) {
+            gcode.global_bounding_box.expand(seg.start);
+            gcode.global_bounding_box.expand(seg.end);
+        }
+        gcode.layers.push_back(std::move(layer));
+    }
+    return gcode;
+}
+
+/// Drive advance_cache() the way the preview timer does until the build is
+/// done; returns how many calls drew into the cache.
+int build_to(GCodeLayerRenderer& r, int layer) {
+    r.set_current_layer(layer);
+    int calls = 0;
+    for (int i = 0; i < 400 && r.needs_more_frames(); ++i) {
+        const int before = r.get_cached_up_to_layer();
+        const int partial_before = GCodeLayerRendererTestAccess::partial_layer(r);
+        r.advance_cache();
+        if (r.get_cached_up_to_layer() != before ||
+            GCodeLayerRendererTestAccess::partial_layer(r) != partial_before) {
+            ++calls;
+        }
+    }
+    return calls;
+}
+
+void attach_dense(GCodeLayerRenderer& r, const ParsedGCodeFile& gcode) {
+    r.set_gcode(&gcode);
+    r.set_ghost_mode(false);
+    r.set_canvas_size(kCanvasPx, kCanvasPx);
+    r.auto_fit();
+    GCodeLayerRendererTestAccess::pin_layers_per_frame(r, 100);
+}
+
+/// Count of pixels that differ between two finished caches.
+int differing_pixels(const GCodeLayerRenderer& a, const GCodeLayerRenderer& b,
+                     int size = kCanvasPx) {
+    int diff = 0;
+    for (int y = 0; y < size; ++y) {
+        for (int x = 0; x < size; ++x) {
+            if (GCodeLayerRendererTestAccess::cache_pixel(a, x, y) !=
+                GCodeLayerRendererTestAccess::cache_pixel(b, x, y)) {
+                ++diff;
+            }
+        }
+    }
+    return diff;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "a layer denser than the batch budget is drawn across frames to the same pixels",
+                 "[gcode][layer_renderer][budget]") {
+    const auto gcode = make_dense_tower();
+    REQUIRE(gcode.layers[0].segments.size() >
+            3 * GCodeLayerRendererTestAccess::segments_per_clock_check());
+
+    GCodeLayerRenderer whole;
+    attach_dense(whole, gcode);
+    GCodeLayerRendererTestAccess::freeze_batch_clock(whole);
+    build_to(whole, 5);
+    REQUIRE(whole.get_cached_up_to_layer() == 5);
+
+    // Every clock read moves 3ms against the 8ms box, so a batch stops a few
+    // clock checks into whichever layer it is drawing.
+    GCodeLayerRenderer cut;
+    attach_dense(cut, gcode);
+    GCodeLayerRendererTestAccess::step_batch_clock<3>(cut);
+    const int calls = build_to(cut, 5);
+    REQUIRE(cut.get_cached_up_to_layer() == 5);
+    CHECK(GCodeLayerRendererTestAccess::partial_layer(cut) == -1);
+    CHECK(calls > 6); // more batches than layers: some layer was split
+    CHECK(differing_pixels(whole, cut) == 0);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "a crease run cut by the batch budget keeps its shade",
+                 "[gcode][crease][layer_renderer][budget]") {
+    // Each layer is one long wall, which takes a crease sample, then a run of
+    // 0.02mm pieces continuing it. A piece is under kMinSamplePx on screen, so
+    // it carries the shade the walk already has. Layers 2 and 3 sit either side
+    // of a 4mm step, so that shade is a full crease. A batch cut inside the
+    // run must resume with the walk's shade, not start a fresh walk at 1.0.
+    ParsedGCodeFile gcode;
+    for (int i = 0; i < 6; ++i) {
+        Layer layer;
+        layer.z_height = kLayerMm * static_cast<float>(i + 1);
+        const float y = i < 3 ? 20.0f : 24.0f;
+        layer.segments.push_back(wall({10.0f, y}, {30.0f, y}, layer.z_height));
+        for (int k = 0; k < 600; ++k) {
+            const float x = 30.0f + 0.02f * static_cast<float>(k);
+            layer.segments.push_back(wall({x, y}, {x + 0.02f, y}, layer.z_height));
+        }
+        for (const auto& seg : layer.segments) {
+            gcode.global_bounding_box.expand(seg.start);
+            gcode.global_bounding_box.expand(seg.end);
+        }
+        gcode.layers.push_back(std::move(layer));
+    }
+
+    GCodeLayerRenderer whole;
+    attach_dense(whole, gcode);
+    GCodeLayerRendererTestAccess::freeze_batch_clock(whole);
+    build_to(whole, 5);
+    REQUIRE(whole.get_cached_up_to_layer() == 5);
+
+    GCodeLayerRenderer cut;
+    attach_dense(cut, gcode);
+    GCodeLayerRendererTestAccess::step_batch_clock<3>(cut);
+    const int calls = build_to(cut, 5);
+    REQUIRE(cut.get_cached_up_to_layer() == 5);
+    REQUIRE(calls > 6); // the layers were cut inside their runs
+    CHECK(differing_pixels(whole, cut) == 0);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "the viewer watchdog sees a layer drawn across batches as progress",
+                 "[gcode][layer_renderer][budget][watchdog]") {
+    // One layer of 3000 pieces takes several batches, so the cached layer
+    // count stands still between them while the build is healthy.
+    const auto gcode = make_piece_runs(2);
+    GCodeLayerRenderer r;
+    attach_dense(r, gcode);
+    GCodeLayerRendererTestAccess::step_batch_clock<3>(r);
+    r.set_current_layer(1);
+    // Past the warm-up frames, which draw nothing by design.
+    for (int i = 0; i < 10 && r.get_partial_layer_segments() == 0; ++i) {
+        r.advance_cache();
+    }
+    REQUIRE(r.get_partial_layer_segments() > 0);
+
+    using helix::gcode_viewer::WatchdogObservation;
+    int prev_cached = -2;
+    int streak = 0;
+    size_t prev_partial = 0;
+    int still_batches = 0;
+    int kicks = 0;
+    for (int i = 0; i < 100 && r.needs_more_frames(); ++i) {
+        r.advance_cache();
+        const int cached = r.get_cached_up_to_layer();
+        const size_t partial = r.get_partial_layer_segments();
+        if (cached == prev_cached && cached < 1) {
+            ++still_batches;
+        }
+        const WatchdogObservation obs{cached, 1,    prev_cached, 1,
+                                      streak, true, partial,     prev_partial};
+        const auto d = helix::gcode_viewer::watchdog_evaluate(obs, 30);
+        kicks += d.kick ? 1 : 0;
+        streak = d.stall_streak;
+        prev_cached = cached;
+        prev_partial = partial;
+    }
+    REQUIRE(r.get_cached_up_to_layer() == 1);
+    REQUIRE(still_batches >= 2);
+    CHECK(kicks == 0);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "a cache reset forgets the part-drawn layer",
+                 "[gcode][layer_renderer][budget]") {
+    // Layer 0 is cut, then the cache is reset under it. The next batch must
+    // draw layer 0 whole, not resume at the cut over a cleared canvas.
+    const auto gcode = make_dense_tower();
+    const lv_color_t kRed = lv_color_hex(0xFF0000);
+
+    GCodeLayerRenderer cut;
+    attach_dense(cut, gcode);
+    GCodeLayerRendererTestAccess::step_batch_clock<3>(cut);
+    REQUIRE(GCodeLayerRendererTestAccess::render_solid_batch(cut, 0, 0, kCanvasPx, kCanvasPx) ==
+            -1);
+    REQUIRE(GCodeLayerRendererTestAccess::partial_layer(cut) == 0);
+    GCodeLayerRendererTestAccess::freeze_batch_clock(cut);
+
+    GCodeLayerRenderer whole;
+    attach_dense(whole, gcode);
+    GCodeLayerRendererTestAccess::freeze_batch_clock(whole);
+
+    SECTION("an invalidate (a new extrusion color)") {
+        cut.set_extrusion_color(kRed);
+        whole.set_extrusion_color(kRed);
+        REQUIRE(GCodeLayerRendererTestAccess::render_solid_batch(cut, 0, 0, kCanvasPx, kCanvasPx) ==
+                0);
+        REQUIRE(GCodeLayerRendererTestAccess::render_solid_batch(whole, 0, 0, kCanvasPx,
+                                                                 kCanvasPx) == 0);
+        CHECK(differing_pixels(whole, cut) == 0);
+    }
+    SECTION("a new cache buffer (a resized canvas)") {
+        constexpr int kSmaller = kCanvasPx - 40;
+        REQUIRE(GCodeLayerRendererTestAccess::render_solid_batch(cut, 0, 0, kSmaller, kSmaller) ==
+                0);
+        REQUIRE(GCodeLayerRendererTestAccess::render_solid_batch(whole, 0, 0, kSmaller, kSmaller) ==
+                0);
+        CHECK(differing_pixels(whole, cut, kSmaller) == 0);
+    }
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "a batch that draws only part of a layer reports new pixels",
+                 "[gcode][layer_renderer][budget]") {
+    const auto gcode = make_piece_runs(1);
+    GCodeLayerRenderer r;
+    attach_dense(r, gcode);
+    GCodeLayerRendererTestAccess::step_batch_clock<3>(r);
+    REQUIRE(GCodeLayerRendererTestAccess::render_solid_batch(r, 0, 0, kCanvasPx, kCanvasPx) == -1);
+    const size_t first_cut = r.get_partial_layer_segments();
+    const uint32_t before = r.frame_version();
+    REQUIRE(GCodeLayerRendererTestAccess::render_solid_batch(r, 0, 0, kCanvasPx, kCanvasPx) == -1);
+    REQUIRE(r.get_partial_layer_segments() > first_cut);
+    CHECK(r.frame_version() != before);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "scrubbing back to the last whole layer drops the part-drawn one above it",
+                 "[gcode][layer_renderer][budget]") {
+    const auto gcode = make_dense_tower();
+
+    GCodeLayerRenderer cut;
+    attach_dense(cut, gcode);
+    GCodeLayerRendererTestAccess::step_batch_clock<3>(cut);
+    cut.set_current_layer(5);
+    for (int i = 0; i < 400 && GCodeLayerRendererTestAccess::partial_layer(cut) < 2; ++i) {
+        cut.advance_cache();
+    }
+    const int whole_layers = cut.get_cached_up_to_layer();
+    REQUIRE(GCodeLayerRendererTestAccess::partial_layer(cut) == whole_layers + 1);
+    build_to(cut, whole_layers);
+    REQUIRE(cut.get_cached_up_to_layer() == whole_layers);
+
+    GCodeLayerRenderer whole;
+    attach_dense(whole, gcode);
+    GCodeLayerRendererTestAccess::freeze_batch_clock(whole);
+    build_to(whole, whole_layers);
+    CHECK(differing_pixels(whole, cut) == 0);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "crease: toggling crease shading rebuilds the cache",

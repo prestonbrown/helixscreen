@@ -11,7 +11,6 @@
  */
 
 #include "ui_ams_slot.h"
-#include "ui_endless_spool_arrows.h"
 #include "ui_filament_path_canvas.h"
 
 #include "../lvgl_ui_test_fixture.h"
@@ -256,37 +255,4 @@ TEST_CASE_METHOD(LVGLUITestFixture, "FilamentPath: the canvas takes every lane u
         CHECK(get_data(path)->slot_count == kLargeRigLanes);
         lv_obj_delete(path);
     }
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "EndlessSpoolArrows: a backup between lanes past sixteen is drawn",
-                 "[ams][slot_ceiling][endless_spool]") {
-    constexpr int kSlotWidth = 30;
-    lv_obj_t* arrows = ui_endless_spool_arrows_create(test_screen());
-    REQUIRE(arrows != nullptr);
-    lv_obj_set_pos(arrows, 0, 0);
-    lv_obj_set_size(arrows, kLargeRigLanes * kSlotWidth, 60);
-    ui_endless_spool_arrows_set_slot_count(arrows, kLargeRigLanes);
-    ui_endless_spool_arrows_set_slot_width(arrows, kSlotWidth);
-    ui_endless_spool_arrows_set_slot_overlap(arrows, 0);
-    std::vector<int> edges(kLargeRigLanes, -1);
-    edges[kLastLane - 1] = kLastLane;
-    ui_endless_spool_arrows_set_groups(arrows,
-                                       helix::printer::endless_spool_config_from_edges(edges));
-    lv_obj_update_layout(test_screen());
-
-    lv_draw_buf_t* snap = lv_snapshot_take(arrows, LV_COLOR_FORMAT_ARGB8888);
-    REQUIRE(snap != nullptr);
-    int drawn = 0;
-    for (uint32_t y = 0; y < snap->header.h; ++y) {
-        const uint8_t* row = snap->data + y * snap->header.stride;
-        for (uint32_t x = 0; x < snap->header.w; ++x) {
-            if (row[x * 4 + 3] != 0) {
-                ++drawn;
-            }
-        }
-    }
-    lv_draw_buf_destroy(snap);
-    CHECK(drawn > 0);
-    lv_obj_delete(arrows);
 }

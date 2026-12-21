@@ -13,6 +13,8 @@
     <prop name="slot" type="string" default="0"/>
     <prop name="spool_size" type="string" default="24"/>
     <prop name="badge_size" type="string" default="10"/>
+    <!-- "column" stacks the text under the spool; the strip sets its own flow. -->
+    <prop name="flow" type="string" default="row"/>
   </api>
   <styles>
     <style name="cell_clear" bg_opa="0"/>
@@ -20,8 +22,8 @@
     <style name="active_cell" bg_color="#primary" bg_opa="50" radius="#border_radius_sm"/>
   </styles>
   <view name="spool_cell_${slot}"
-        extends="lv_obj" style_pad_all="0" style_border_width="0" scrollable="false" event_bubble="true"
-        style_pad_column="#space_xxs" style_pad_row="#space_xxs" style_flex_main_place="center"
+        extends="lv_obj" flex_flow="$flow" style_pad_all="0" style_border_width="0" scrollable="false"
+        event_bubble="true" style_pad_column="#space_xxs" style_pad_row="#space_xxs" style_flex_main_place="center"
         style_flex_cross_place="center" style_flex_track_place="center">
     <style name="cell_clear"/>
     <style name="active_cell" selector="user_2"/>

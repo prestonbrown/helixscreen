@@ -12,7 +12,6 @@
 #include "ui_ams_slot.h"
 #include "ui_bypass_spool_widget.h"
 #include "ui_effects.h"
-#include "ui_endless_spool_arrows.h"
 #include "ui_error_reporting.h"
 #include "ui_filament_path_canvas.h"
 #include "ui_filament_slot_picker.h"
@@ -39,6 +38,7 @@
 #include "printer_detector.h"
 #include "printer_print_state.h"
 #include "printer_state.h" // PrinterState, complete for get_print_lifecycle()
+#include "spool_save_queue.h"
 #include "src/ui/filament/ui_filament_path_plan.h"
 #include "theme_manager.h"
 #include "tool_change_request.h"
@@ -103,8 +103,6 @@ const tray::UnitShell* view_shell(int unit_index, bool has_dryer) {
 namespace {
 /// The unit the detail view lays out (ams_detail_create_slots()); -1 for a whole backend.
 int s_view_unit = -1;
-/// The rows its spools stand in (AmsSlotLayout::spool_rows).
-int s_spool_rows = 1;
 } // namespace
 
 bool unit_has_physical_tray(int unit_index) {
@@ -378,7 +376,6 @@ AmsDetailSlotResult ams_detail_create_slots(AmsDetailWidgets& w,
                                             void* user_data) {
     AmsDetailSlotResult result;
     s_view_unit = unit_index;
-    s_spool_rows = 1;
 
     if (!w.slot_grid)
         return result;
@@ -483,7 +480,6 @@ AmsDetailSlotResult ams_detail_create_slots(AmsDetailWidgets& w,
                                              helix::ui::ams_slot_hit_band(result.layout, i, count));
         }
     }
-    s_spool_rows = result.layout.spool_rows;
     stagger_spool_rows(slot_widgets, count, result.layout,
                        helix::ui::ams_detail_spool_size(available_width, count));
 
@@ -817,74 +813,6 @@ void set_lane_picking(const helix::ui::WidgetRef slot_widgets[], int n, const Un
         lv_obj_add_event_cb(drawing, helix::ui::ams_detail_view_long_pressed_cb,
                             LV_EVENT_LONG_PRESSED, nullptr);
     }
-}
-
-/// The linked-lanes bracket in the column the unit view @p container stands in; null where
-/// that column has none. Another panel's bracket on the same screen is never this view's.
-lv_obj_t* linked_lanes_bracket(lv_obj_t* container) {
-    lv_obj_t* column = helix::ui::ams_detail_layout::view_column(container);
-    return column ? lv_obj_find_by_name(column, "endless_arrows") : nullptr;
-}
-
-/// Anchors the linked-lanes bracket over the unit to its drawing: each lane's tick drops to its
-/// label's top. A lane with no label stops at the labels' row, so its tick never runs down over
-/// the unit; with no label on any lane, at its spool's top. With no drawing, or a unit whose
-/// lanes are not the system's first, the bracket keeps the slot row. Measured from
-/// @p container, whose top left is @p origin, so the ticks follow the unit.
-void anchor_linked_lanes(lv_obj_t* container, const helix::ui::WidgetRef slot_widgets[], int n,
-                         lv_point_t origin, const UnitViewArt* art) {
-    lv_obj_t* bracket = linked_lanes_bracket(container);
-    if (!bracket)
-        return;
-    int32_t x[kAmsDetailMaxSlots] = {}, y[kAmsDetailMaxSlots] = {};
-    int count = art ? n : 0;
-    for (int i = 0; i < count; ++i) {
-        const int global =
-            slot_widgets[i] ? (int)reinterpret_cast<intptr_t>(lv_obj_get_user_data(slot_widgets[i]))
-                            : -1;
-        if (global != i) {
-            count = 0;
-            break;
-        }
-        x[i] = (int32_t)std::lround(s_tray.label_x[i]);
-        y[i] = INT32_MIN;
-        lv_obj_t* label = ui_ams_slot_get_material_label(slot_widgets[i]);
-        if (label && s_tray.label_shown[i] && !lv_obj_is_hidden(label)) {
-            lv_area_t la;
-            lv_obj_get_coords(label, &la);
-            y[i] = la.y1 - 1 - origin.y;
-        }
-    }
-    // The labels' nearest row: the lowest label top.
-    int32_t row = INT32_MIN;
-    for (int i = 0; i < count; ++i)
-        row = std::max(row, y[i]);
-    for (int i = 0; i < count; ++i)
-        if (y[i] == INT32_MIN)
-            y[i] = row != INT32_MIN ? row : art->lane[i].y1;
-    helix::ui::endless_spool_arrows_set_lane_anchors(bracket, container, x, y, count);
-}
-
-/// Anchors the linked-lanes bracket over loose spools. Over two staggered rows each lane's tick
-/// runs down its slot row column to its own slot's top, a front lane's between two back spools,
-/// measured from @p container so it follows the row; one row ends every tick at the bracket's
-/// foot.
-void anchor_loose_lanes(lv_obj_t* container, const helix::ui::WidgetRef slot_widgets[], int n) {
-    lv_obj_t* bracket = linked_lanes_bracket(container);
-    if (!bracket)
-        return;
-    int32_t drop[kAmsDetailMaxSlots] = {};
-    const int count = s_spool_rows > 1 ? std::min(n, kAmsDetailMaxSlots) : 0;
-    lv_area_t c;
-    lv_obj_get_coords(container, &c);
-    for (int i = 0; i < count; ++i) {
-        if (lv_obj_t* slot = slot_widgets[i]) {
-            lv_area_t a;
-            lv_obj_get_coords(slot, &a);
-            drop[i] = a.y1 - c.y1 + lv_obj_get_style_pad_top(slot, LV_PART_MAIN) - 1;
-        }
-    }
-    helix::ui::endless_spool_arrows_set_lane_anchors(bracket, container, nullptr, drop, count);
 }
 
 } // namespace
@@ -1239,7 +1167,6 @@ void lay_out_tray(AmsDetailWidgets& w, const helix::ui::WidgetRef slot_widgets[]
         show_lane_humidity(slot_widgets, n, unit_lid_mode(unit_index));
         lv_obj_update_layout(container);
         place_env_pill_beside_spools(w.env_indicator, container, slot_widgets, n);
-        anchor_loose_lanes(container, slot_widgets, n);
         return;
     }
     lv_obj_set_hidden(w.slot_tray, false); // DECLARATIVE_OK: as above
@@ -1328,7 +1255,6 @@ void lay_out_tray(AmsDetailWidgets& w, const helix::ui::WidgetRef slot_widgets[]
             return;
         }
     }
-    anchor_linked_lanes(container, slot_widgets, n, origin, art);
     place_tool_badges();
     // A lane that fills or empties lays the labels out again (unit_view_lane_changed).
     for (int i = 0; i < n; ++i) {
@@ -1626,10 +1552,14 @@ bool ams_detail_setup_path_canvas(lv_obj_t* canvas, lv_obj_t* slot_grid, int uni
         int global_idx = i + slot_offset;
         helix::PathSegment slot_seg = backend->get_slot_filament_segment(global_idx);
         uint32_t color = 0x808080;
+        helix::SlotInfo slot_info;
         if (slot_seg != helix::PathSegment::NONE) {
-            color = backend->get_slot_info(global_idx).color_rgb;
+            slot_info = backend->get_slot_info(global_idx);
+            color = slot_info.color_rgb;
         }
         ui_filament_path_canvas_set_slot_filament(canvas, i, static_cast<int>(slot_seg), color);
+        ui_filament_path_canvas_set_slot_ink(canvas, i, slot_info.multi_color_hexes.c_str(),
+                                             slot_info.color_mode.c_str());
         const std::string caption = helix::ui::upstream_lane_caption(info, *backend, global_idx);
         ui_filament_path_canvas_set_slot_upstream(canvas, i,
                                                   caption.empty() ? nullptr : caption.c_str());
@@ -1784,38 +1714,32 @@ UnitLane unit_furthest_lane(const AmsBackend& backend, const AmsUnit& unit) {
     return lane;
 }
 
-bool clear_slot_spool(int slot) {
-    // This function is public and takes a raw slot index, so the bypass sentinel
-    // reaches it. The external spool is not one of the backend's lanes: it carries
-    // no number to name, apply_user_edit() refuses the index, and a printer with no
-    // filament system has one too, so it clears through its own store first.
-    if (slot == kExternalSpoolSlot) {
-        AmsState::instance().commit_external_spool_edit(SlotInfo{});
-        NOTIFY_INFO(lv_tr("External spool cleared"));
-        return true;
+std::string clear_slot_refusal(int slot) {
+    const AmsBackend* backend = AmsState::instance().get_backend();
+    if (slot == kExternalSpoolSlot || !backend) {
+        return {};
     }
-    auto* backend = helix::AmsState::instance().get_backend();
+    // The menu greys its Clear button for this case, but a caller can hold a
+    // menu built before the print started, so the guard here is the authority:
+    // the lane a job is drawing from is the lane whose material and colour the
+    // print's own surfaces are displaying (prestonbrown/helixscreen#1661).
+    if (clear_spool_blocked_by_print(get_printer_state().print_state().get_print_lifecycle(),
+                                     backend->slot_is_actively_loaded(slot))) {
+        return clear_spool_blocked_hint(helix::lane_noun_for(*backend, slot), slot);
+    }
+    return backend->clear_spool_refusal(slot);
+}
+
+AmsError start_slot_clear(int slot, SlotClear& clear) {
+    clear.slot = slot;
+    const AmsBackend* backend = AmsState::instance().get_backend();
     if (!backend) {
-        NOTIFY_WARNING(lv_tr("Multi-Filament System not available"));
-        return false;
+        return AmsError(AmsResult::NO_AMS_DETECTED, "no AMS backend",
+                        lv_tr("Multi-Filament System not available"));
     }
-    // The menu greys its Clear button for this case, but this function is
-    // public and its callers can hold a menu built before the print
-    // started, so the guard here is the authority: the lane a job is
-    // drawing from is the lane whose material and colour the print's own
-    // surfaces are displaying (prestonbrown/helixscreen#1661).
-    if (helix::ui::clear_spool_blocked_by_print(
-            get_printer_state().print_state().get_print_lifecycle(),
-            backend->slot_is_actively_loaded(slot))) {
-        NOTIFY_WARNING(
-            "{}", helix::ui::clear_spool_blocked_hint(helix::lane_noun_for(*backend, slot), slot));
-        return false;
-    }
-    // The menu greys Clear with this reason; a caller holding an older
-    // menu is refused here, quietly, since the reason is already shown.
-    if (const std::string refusal = backend->clear_spool_refusal(slot); !refusal.empty()) {
+    if (const std::string refusal = clear_slot_refusal(slot); !refusal.empty()) {
         spdlog::info("[AMS] Clear of slot {} refused: {}", slot, refusal);
-        return false;
+        return AmsError(AmsResult::WRONG_STATE, "clear refused", refusal, "", slot);
     }
 
     // Clear spool assignment: reset material/color/spool data, keep slot status.
@@ -1824,8 +1748,8 @@ bool clear_slot_spool(int slot) {
     // server-side is re-asserted into the UI on the next start. The
     // PRE-WIPE info is passed as `original` because the commit's unlink
     // arm keys off original.spoolman_id.
-    SlotInfo original = backend->get_slot_info(slot);
-    SlotInfo cleared = original;
+    clear.original = backend->get_slot_info(slot);
+    SlotInfo& cleared = clear.cleared = clear.original;
     cleared.material.clear();
     cleared.color_rgb = kAmsDefaultSlotColor;
     cleared.color_name.clear();
@@ -1841,29 +1765,60 @@ bool clear_slot_spool(int slot) {
     cleared.clear_spoolman_link();
     cleared.remaining_weight_g = -1;
     cleared.total_weight_g = -1;
-    auto error = AmsState::instance().commit_slot_edit(slot, original, cleared);
-    if (error.success() || error.partially_applied) {
-        helix::ui::offer_edit_follow_up(slot, original, cleared);
-        // The commit clears what an edit can state - and, unlinked, a
-        // colour pick, a typed weight or a colour name never engages as a
-        // clear, so the statement leaves the lane's standing user record
-        // holding them. Dropping that record whole is what makes the live
-        // lane read what a restart would show (prestonbrown/helixscreen#1661).
-        // A partial commit has already written HelixScreen's own layer and
-        // its message says so, so the record drops for it too.
-        // clear_slot_override() carries no server unlink and no ToolState
-        // clear, which is why it rides behind the commit, never instead
-        // of it. Backends whose firmware keeps its own per-slot profile
-        // clear that here too.
-        backend->clear_slot_override(slot);
+    return AmsState::instance().commit_slot_edit(slot, clear.original, cleared);
+}
+
+void finish_slot_clear(const SlotClear& clear) {
+    AmsBackend* backend = AmsState::instance().get_backend();
+    if (!backend) {
+        return;
     }
-    if (error.success()) {
-        NOTIFY_INFO(lv_tr("{} spool cleared"),
-                    helix::ui::active_tool_lane_label(helix::lane_noun_for(*backend, slot), slot));
-    } else {
+    helix::ui::offer_edit_follow_up(clear.slot, clear.original, clear.cleared);
+    // The commit clears what an edit can state - and, unlinked, a
+    // colour pick, a typed weight or a colour name never engages as a
+    // clear, so the statement leaves the lane's standing user record
+    // holding them. Dropping that record whole is what makes the live
+    // lane read what a restart would show (prestonbrown/helixscreen#1661).
+    // A partial commit has already written HelixScreen's own layer and
+    // its message says so, so the record drops for it too.
+    // clear_slot_override() carries no server unlink and no ToolState
+    // clear, which is why it rides behind the commit, never instead
+    // of it. Backends whose firmware keeps its own per-slot profile
+    // clear that here too.
+    backend->clear_slot_override(clear.slot);
+    NOTIFY_INFO(lv_tr("{} spool cleared"),
+                active_tool_lane_label(helix::lane_noun_for(*backend, clear.slot), clear.slot));
+}
+
+bool clear_slot_spool(int slot) {
+    if (const std::string refusal = clear_slot_refusal(slot); !refusal.empty()) {
+        NOTIFY_WARNING("{}", refusal);
+        return false;
+    }
+    // The external spool is not one of the backend's lanes: apply_user_edit()
+    // refuses its index, and a printer with no filament system has one too, so
+    // it clears through its own store.
+    if (slot == kExternalSpoolSlot) {
+        AmsState::instance().clear_external_spool(
+            [](helix::ams::PendingOutcome outcome, const std::string& reason) {
+                if (outcome == helix::ams::PendingOutcome::Echoed) {
+                    NOTIFY_INFO(lv_tr("External spool cleared"));
+                } else {
+                    NOTIFY_WARNING("{}", helix::ui::not_saved_message(outcome, reason));
+                }
+            });
+        return true;
+    }
+    SlotClear clear;
+    const AmsError error = start_slot_clear(slot, clear);
+    const bool cleared = error.success() || error.partially_applied;
+    if (cleared) {
+        finish_slot_clear(clear);
+    }
+    if (!error.success()) {
         notify_ams_error(error, lv_tr("Clear failed"));
     }
-    return error.success() || error.partially_applied;
+    return cleared;
 }
 
 bool ams_dispatch_backend_action(AmsContextMenu::MenuAction action, int slot, lv_obj_t* path_canvas,
@@ -1875,6 +1830,7 @@ bool ams_dispatch_backend_action(AmsContextMenu::MenuAction action, int slot, lv
     case MenuAction::RECOVER_POSITION:
     case MenuAction::CHECK_GATE:
     case MenuAction::PRELOAD:
+    case MenuAction::LOAD_MEASURED:
     case MenuAction::CLEAR_SPOOL:
     case MenuAction::MOUNT:
     case MenuAction::PARK:
@@ -1982,6 +1938,14 @@ bool ams_dispatch_backend_action(AmsContextMenu::MenuAction action, int slot, lv
         break;
     }
 
+    case MenuAction::LOAD_MEASURED: {
+        AmsError error = backend->load_filament_measured(slot);
+        if (error.result != AmsResult::SUCCESS) {
+            notify_ams_error(error, lv_tr("Load failed"));
+        }
+        break;
+    }
+
     case MenuAction::CLEAR_SPOOL:
         (void)clear_slot_spool(slot);
         break;
@@ -2001,13 +1965,13 @@ namespace {
 struct InsertOfferSnapshot {
     std::string material;
     uint32_t color_rgb = kAmsDefaultSlotColor;
-    int spoolman_id = 0;
+    LinkedSpool link;
 
     static InsertOfferSnapshot of(const SlotInfo& info) {
-        return {info.material, info.color_rgb, info.spoolman_id};
+        return {info.material, info.color_rgb, spool_link_of(info)};
     }
     bool operator==(const InsertOfferSnapshot& o) const {
-        return material == o.material && color_rgb == o.color_rgb && spoolman_id == o.spoolman_id;
+        return material == o.material && color_rgb == o.color_rgb && link == o.link;
     }
 };
 
@@ -2085,7 +2049,7 @@ void offer_clear_after_unverified_insert(int slot) {
     }
     // A lane with no details has nothing the new spool could contradict.
     const SlotInfo info = backend->get_slot_info(slot);
-    if (!info.has_filament_info() && info.spoolman_id <= 0) {
+    if (!info.has_filament_info() && !has_tracked_spool(info)) {
         return;
     }
     const auto snapshot = InsertOfferSnapshot::of(info);

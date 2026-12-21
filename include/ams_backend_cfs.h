@@ -23,6 +23,7 @@ namespace helix::printer {
 #include "ams_print_routing.h"
 #include "ams_slot_material_codes.h"
 #include "ams_spoolman_tag_links.h"
+#include "ams_step_model.h"
 #include "ams_subscription_backend.h"
 #include "async_lifetime_guard.h"
 #include "cfs_daemon_sync.h"
@@ -137,7 +138,8 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
                       public IPrintRouting,
                       public IPrintAreaIntrusion,
                       public ISpoolmanTagLinks,
-                      public helix::ISlotMaterialCodes {
+                      public helix::ISlotMaterialCodes,
+                      public helix::IStepOperation {
   public:
     AmsBackendCfs(IMoonrakerAPI* api, helix::IMoonrakerClient* client);
 
@@ -157,8 +159,25 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
         if (tag == helix::type_tag<helix::ISlotMaterialCodes>()) {
             return static_cast<helix::ISlotMaterialCodes*>(this);
         }
+        // Only a box that publishes `operation` has a step list to show; every
+        // other box keeps the coarse bar.
+        if (tag == helix::type_tag<helix::IStepOperation>() &&
+            box_operation_reported_.load(std::memory_order_relaxed)) {
+            return static_cast<helix::IStepOperation*>(this);
+        }
         return AmsSubscriptionBackend::capability(tag);
     }
+
+    /// The step list of the command the box module reports, in the order it
+    /// reports it; empty while none runs. @p op is not consulted: the module
+    /// names its own steps, and the sidebar's guess of the operation says less.
+    [[nodiscard]] helix::OperationStepModel
+    get_operation_step_model(StepOperationType op) const override;
+    /// AmsState's operation-phase subject, which carries the active step's index.
+    [[nodiscard]] lv_subject_t* get_operation_step_index_subject(StepOperationType op) override;
+    /// The operation the module's `kind` names while that command runs, so a panel
+    /// opened mid-run, a print's change and a macro's are all followed.
+    [[nodiscard]] std::optional<StepOperationType> running_step_operation() const override;
 
     /// The status objects the CFS backend pushes (`box`, `motor_control`).
     /// Empty unless @p hw detected CFS.
@@ -1128,6 +1147,9 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// holds mutex_.
     SlotInfo* bay_locked(int slot_index);
 
+    /// Whether @p edited is the bay as it stands, less the link to its spool. Takes mutex_.
+    [[nodiscard]] bool only_unlinks_bay(int slot_index, const SlotInfo& edited) const;
+
     /// Dispatch a load/unload/swap CR_BOX_* script with proper completion
     /// semantics: ensures the toolhead is homed, sends the gcode, and flips
     /// `system_info_.action` back to IDLE *only when Klipper finishes the
@@ -1540,6 +1562,89 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
         int baseline_target_deci = 0;      // extruder target when heating first completed
     };
     PhaseTracker phase_tracker_;
+
+    /// The module publishes `box.operation` (the key is present, null or not).
+    /// Written by handle_status on the main thread; read by capability() from any.
+    std::atomic<bool> box_operation_reported_{false};
+    /// The command the module reports now; nullopt between commands. Under mutex_.
+    std::optional<cfs::BoxOperation> box_operation_;
+    /// Moves whenever the step list the sidebar draws changes. Under mutex_.
+    int box_operation_revision_ = 0;
+    /// system_info_.action was raised for a command this app did not dispatch,
+    /// to the direction stored here. Under mutex_.
+    std::optional<AmsAction> box_operation_borrowed_action_;
+    /// Step names already logged as unknown, so each is logged once. Under mutex_.
+    std::set<std::string> box_unknown_steps_logged_;
+
+    /// The running command's temperature step lowers the nozzle to the print
+    /// temperature rather than raising it (the purge ran hotter). Latched when
+    /// the step turns active, cleared when the command ends. Under mutex_.
+    bool box_temperature_cooling_ = false;
+
+    /// What the status line says on the module's behalf.
+    enum class BoxNotice {
+        None,
+        PullPrompt, ///< the command waits for the user to pull the filament out
+        Stopped,    ///< a command stopped in a print: the module's own instruction
+        UserStop,   ///< a change outside a print ended for the user to act
+    };
+    /// The notice system_info_.operation_detail holds and its text, so only that
+    /// text is withdrawn. Under mutex_.
+    BoxNotice box_notice_ = BoxNotice::None;
+    std::string box_notice_detail_;
+    /// The stopped command's message as last applied. Under mutex_.
+    std::string box_stopped_message_;
+    /// The stopped command on show when the app dispatched its own is an earlier
+    /// one's (a pause the user answers with a load): its resent frames say nothing
+    /// about the new command. Cleared by a running frame, or by a stop whose
+    /// elapsed restarted (Operation.stop() resets it). Under mutex_.
+    bool box_stop_predates_dispatch_ = false;
+    /// A change's last running frame had a step only the user can do (pull the
+    /// External filament out, insert it) not yet done. The module raises its stop
+    /// in the same reactor slice that activates the step, so no running frame
+    /// shows it active: a change that ends while it is still ahead stopped there.
+    /// Under mutex_.
+    struct BoxUserStep {
+        cfs::BoxStepName step;
+        int target;
+    };
+    std::optional<BoxUserStep> box_user_step_;
+    /// `!! [BOX]:` lines seen (a copy the router synthesizes counts twice; only a
+    /// change matters), and the count at the last running frame. A command that fails outside a
+    /// print ends on a null operation with only its error line, sent after the command ended, to
+    /// tell it from a success or a stop for the user.
+    mutable std::atomic<uint32_t> box_error_lines_{0};
+    uint32_t box_error_lines_at_frame_ = 0;
+
+    /// Takes the `operation` value of a box frame: parses it, publishes the step
+    /// list and index, and borrows the busy action for a command the app did not
+    /// start. Main thread; takes mutex_.
+    void apply_box_operation(const nlohmann::json& operation);
+    /// Forgets the module's operation, as when the box speaks the stock schema.
+    /// Caller holds mutex_.
+    void drop_box_operation_locked();
+    /// The step the bar marks current: the active one, else the leading heat step
+    /// of a command that has begun none. An unload, a swap and an External change
+    /// turn the heater on, home, then activate heat; a primed resume moves to the
+    /// wastebin before it heats. -1 for none. Caller holds mutex_.
+    [[nodiscard]] int box_shown_step_locked() const;
+    /// Puts @p text on the status line as @p kind. Caller holds mutex_.
+    void set_box_notice_locked(BoxNotice kind, std::string text);
+    /// Withdraws the notice when it is @p kind. Caller holds mutex_.
+    void clear_box_notice_locked(BoxNotice kind);
+    /// Ends the app's own command or a borrowed one that stopped on box_user_step_.
+    /// A pull outside a print is the External -> bay change that wants a second
+    /// tap: the status line and a toast say so. Caller holds mutex_.
+    void settle_box_user_stop_locked();
+
+    /// A frame that reports no loaded slot leaves the current slot alone.
+    /// Caller holds mutex_.
+    [[nodiscard]] bool keeps_optimistic_slot_locked() const;
+    /// The module is running a command whose steps drive the action. Caller holds mutex_.
+    [[nodiscard]] bool box_operation_running_locked() const {
+        return box_operation_ && box_operation_->running;
+    }
+    [[nodiscard]] std::optional<AmsAction> step_action_locked() const override;
     // The verdict behind a phase-verification ERROR, so a later sensor edge can
     // tell whether it resolves that fault. Ok when no such fault is raised.
     PhaseVerdict phase_fault_ = PhaseVerdict::Ok;

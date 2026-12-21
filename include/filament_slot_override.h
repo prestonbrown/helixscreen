@@ -24,7 +24,11 @@ struct FilamentSlotOverride {
     int spoolman_id = 0;
     int spoolman_filament_id = 0;
     int spoolman_vendor_id = 0;
-    // The linked spool's OrcaSlicer preset id, from its Spoolman filament.
+    // The spool of the printer's own registry the lane holds, in place of a
+    // Spoolman one (set_spool_link()). Persistence: the record's `spool`,
+    // {"tracker": "local", "id": "<id>"}, with a null `spool_id`.
+    int local_spool_id = 0;
+    // The linked spool's OrcaSlicer preset id, from its tracker's filament.
     // Emitted as the lane_data record's `filament_id` ahead of the catalog
     // pick's, and dropped with the rest of the binding on unlink.
     std::string spoolman_orca_filament_id;
@@ -111,6 +115,19 @@ struct FilamentSlotOverride {
     // Whether a spool is in the lane, the record's `loaded` (Lane Status Surface §5).
     // Unset is unknown and writes null.
     std::optional<bool> loaded;
+    // The type and colour the firmware stated when the user cleared the lane, on
+    // firmware that keeps no "nothing" value (a Z-Mod head is always some type in
+    // some colour). The lane reads unset while the firmware states exactly this
+    // pair; any other statement, or a user edit, ends it. Persistence:
+    // `helix_cleared_over` {"filament_type", "color": "#RRGGBB"}, omitted when unset.
+    struct FirmwarePair {
+        std::string material;
+        uint32_t rgb = 0; ///< 24-bit
+        bool operator==(const FirmwarePair& other) const {
+            return material == other.material && (rgb & 0xFFFFFFu) == (other.rgb & 0xFFFFFFu);
+        }
+    };
+    std::optional<FirmwarePair> cleared_over;
 };
 
 // Effective (bed_temp, nozzle_temp) for an override. The struct stores

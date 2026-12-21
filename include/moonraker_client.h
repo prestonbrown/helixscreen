@@ -985,12 +985,22 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
         std::atomic<SteadyTicks> started_at{0}; ///< 0 = not polling
         std::atomic<uint64_t> generation{0};    ///< Bumped on every start and stop
         std::atomic<bool> in_flight{false};
+        /// Started by a discovery that deferred, rather than by Klippy going away.
+        std::atomic<bool> for_discovery{false};
+        /// That discovery can run now: the next health tick reruns it.
+        std::atomic<bool> rediscover{false};
     };
     std::shared_ptr<KlippyStatePoll> klippy_state_poll_ = std::make_shared<KlippyStatePoll>();
     static constexpr int kKlippyStatePollMaxMs = 120000;
 
     void start_klippy_state_poll();
     void stop_klippy_state_poll(const char* why);
+    /// Rerun a discovery that deferred on Klippy's state, once the poll has seen
+    /// it settle. notify_klippy_ready cannot be relied on for this: Moonraker can
+    /// send it while server.info still answers "startup", and never sends another.
+    /// Health-tick paced, so a server that keeps answering "startup" is asked
+    /// once per tick.
+    void rediscover_after_settle();
 
     // Object-destruction guard, and the only liveness guard this client has. Reset
     // ONLY in the destructor. The install-once WS trampolines capture a weak_ptr to

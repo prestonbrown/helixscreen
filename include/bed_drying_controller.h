@@ -133,6 +133,20 @@ class BedDryingController {
     /// takes (a ChamberAssist) and the heater form's label.
     void describe_chamber(const bed_drying::Material& material);
 
+    /// The start modal's choice @p index: a table row, or past them the Custom
+    /// choice with its saved values.
+    [[nodiscard]] bed_drying::Material choice(size_t index) const;
+    /// The start modal picked @p index: publish the chamber row and whether the
+    /// custom fields show.
+    void choose(size_t index);
+    /// Keep @p run, held to the custom bounds, as the Custom choice's values.
+    void set_custom(const bed_drying::CustomRun& run);
+    /// The start modal's custom temperature or length list picked @p index.
+    void pick_custom_temp(size_t index);
+    void pick_custom_hours(size_t index);
+    /// The highest custom bed temperature this printer takes.
+    [[nodiscard]] int custom_max_bed_c() const;
+
     /// Called once each time the bed has cooled enough to take the spools off.
     void set_on_ready_to_remove(std::function<void()> cb) {
         on_ready_to_remove_ = std::move(cb);
@@ -172,6 +186,20 @@ class BedDryingController {
     }
     lv_subject_t* get_chamber_text_subject() {
         return &bed_drying_chamber_text_;
+    }
+    /// 1 while the start modal's choice is Custom.
+    lv_subject_t* get_custom_shown_subject() {
+        return &bed_drying_custom_shown_;
+    }
+    /// The custom temperature list's options and its selected index.
+    lv_subject_t* get_custom_temp_options_subject() {
+        return &bed_drying_custom_temp_options_;
+    }
+    lv_subject_t* get_custom_temp_index_subject() {
+        return &bed_drying_custom_temp_index_;
+    }
+    lv_subject_t* get_custom_hours_index_subject() {
+        return &bed_drying_custom_hours_index_;
     }
 
   private:
@@ -214,8 +242,15 @@ class BedDryingController {
     helix::Subject bed_drying_ack_{};
     helix::Subject bed_drying_chamber_assist_{};
     helix::Subject bed_drying_chamber_text_{};
+    helix::Subject bed_drying_custom_shown_{};
+    helix::Subject bed_drying_custom_temp_options_{};
+    helix::Subject bed_drying_custom_temp_index_{};
+    helix::Subject bed_drying_custom_hours_options_{};
+    helix::Subject bed_drying_custom_hours_index_{};
     char text_buf_[96]{};
     char chamber_text_buf_[96]{};
+    char custom_temp_options_buf_[256]{};
+    char custom_hours_options_buf_[128]{};
 
     lv_timer_t* timer_ = nullptr;
     std::function<void()> on_ready_to_remove_;

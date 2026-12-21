@@ -4,6 +4,7 @@
 
 #include "ams_types.h"
 #include "lane_sources.h"
+#include "linked_spool.h"
 
 #include <cstdint>
 #include <optional>
@@ -40,6 +41,9 @@ struct ResolvedLane {
     std::optional<std::string> catalog_id;
     std::optional<std::string> product_name;
     std::optional<int> spoolman_id;
+    /// The linked spool of the printer's own registry. Always answered by resolve():
+    /// 0 is "none", and one set here leaves spoolman_id 0.
+    std::optional<int> local_spool_id;
     std::optional<int> spoolman_filament_id;
     std::optional<int> spoolman_vendor_id;
     std::optional<std::string> spoolman_orca_filament_id;
@@ -48,10 +52,15 @@ struct ResolvedLane {
     std::optional<float> total_weight_g;
 };
 
-/// The spool a lane is linked to: the id the strongest of Pending, Firmware
-/// and Record states, or 0 when none links one. Spoolman's own record never
-/// decides the link; it is a lookup keyed by this id.
-[[nodiscard]] int linked_spool_id(const LaneSources& sources);
+/// The spool a lane is linked to: the one the strongest of Pending, Firmware
+/// and Record names, or none. The tracker's own details never decide the link;
+/// they are a lookup keyed by it.
+[[nodiscard]] LinkedSpool linked_spool(const LaneSources& sources);
+
+/// The Spoolman spool a lane is linked to, or 0: none, or a registry spool.
+[[nodiscard]] inline int linked_spool_id(const LaneSources& sources) {
+    return linked_spool(sources).spoolman_id;
+}
 
 /// Apply the precedence table to a lane's sources. Pure: same inputs, same
 /// answer, no clock, no globals, no I/O.

@@ -77,8 +77,10 @@ struct SaveResult {
     bool created_new_spool = false;  ///< set when a new spool was POSTed
     bool repointed_filament = false; ///< set when PATCH spool changed filament_id
     int new_spool_id = 0;            ///< spool_id assigned on create (0 if unchanged)
-    int new_filament_id = 0;         ///< filament_id after find-or-create (0 if unchanged)
-    int new_vendor_id = 0;           ///< vendor_id after find-or-create (0 if unchanged)
+    /// filament_id after find-or-create (0 if unchanged). On a failed save: the filament of a
+    /// spool that was asked for, which Spoolman may have made without its answer arriving.
+    int new_filament_id = 0;
+    int new_vendor_id = 0; ///< vendor_id after find-or-create (0 if unchanged)
     /// The user took an existing record at the similar-filament offer; the
     /// spool now carries that record's identity rather than the typed one.
     std::optional<FilamentInfo> adopted;
@@ -204,7 +206,7 @@ class SpoolmanSlotSaver {
             return;
         }
         if (result.new_spool_id != 0) {
-            committed.spoolman_id = result.new_spool_id;
+            set_spool_link(committed, LinkedSpool::spoolman(result.new_spool_id));
         }
         if (result.new_filament_id != 0) {
             if (result.new_filament_id != committed.spoolman_filament_id) {

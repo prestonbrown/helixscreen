@@ -66,8 +66,9 @@ class EmptyFilamentColumnMenu : public BareContextMenu {
     void on_created(lv_obj_t* menu) override {
         // btn_preload and btn_clear_error are bound to subjects that outlive a test, so
         // they are hidden here rather than left to those subjects' current values.
-        for (const char* name : {"btn_load", "btn_unload", "btn_purge", "btn_gate_check",
-                                 "btn_preload", "btn_clear_error", "btn_mount", "btn_park"}) {
+        for (const char* name :
+             {"btn_load", "btn_unload", "btn_purge", "btn_gate_check", "btn_preload",
+              "btn_load_measured", "btn_clear_error", "btn_mount", "btn_park"}) {
             if (lv_obj_t* btn = lv_obj_find_by_name(menu, name))
                 lv_obj_set_hidden(btn, true);
         }

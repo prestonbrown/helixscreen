@@ -328,6 +328,20 @@ const std::vector<Row>& rows() {
         {"end_of_print_unload_tools", Mgr::Settings, true, "ams/end_of_print_unload_tools", false,
          0, 0, 255, "end_of_print_unload_tools", true, SETI(sm().set_end_of_print_unload_tools),
          GET(sm().get_end_of_print_unload_tools), SUBJ(sm().subject_end_of_print_unload_tools)},
+        {"timelapse_choice", Mgr::Settings, true, "timelapse/choice", false, 0, 0, 2,
+         "timelapse_choice", false,
+         [](int v) {
+             if (v == 0) {
+                 sm().clear_timelapse_choice();
+             } else {
+                 sm().set_timelapse_choice(v == 2);
+             }
+         },
+         []() -> int {
+             const auto choice = sm().get_timelapse_choice();
+             return choice ? (*choice ? 2 : 1) : 0;
+         },
+         SUBJ(sm().subject_timelapse_choice)},
         {"nozzle_high_flow_heads", Mgr::Settings, true, "nozzle/high_flow_heads", false, 0, 0, 255,
          "nozzle_high_flow_heads", true, SETI(sm().set_nozzle_high_flow_heads),
          GET(sm().get_nozzle_high_flow_heads), SUBJ(sm().subject_nozzle_high_flow_heads)},
@@ -405,6 +419,9 @@ const std::vector<Row>& rows() {
         {"host_terminal_warning_seen", Mgr::Settings, false, "/host_terminal/warning_seen", true, 0,
          0, 1, "host_terminal_warning_seen", true, SETB(sm().set_host_terminal_warning_seen),
          GET(sm().get_host_terminal_warning_seen), NOSUBJ},
+        {"spool_tag_pick_here", Mgr::Settings, true, "spool_tags/pick_here", true, 1, 0, 1,
+         "spool_tag_pick_here", true, SETB(sm().set_spool_tag_pick_here),
+         GET(sm().get_spool_tag_pick_here), SUBJ(sm().subject_spool_tag_pick_here)},
     };
     return r;
 }

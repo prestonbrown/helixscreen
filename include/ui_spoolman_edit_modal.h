@@ -7,10 +7,12 @@
 #include "ui_modal.h"
 
 #include "core/subject.h"
+#include "spool_source.h"
 #include "spoolman_types.h"
 #include "subject_managed_panel.h"
 
 #include <functional>
+#include <memory>
 #include <string>
 
 namespace helix {
@@ -58,6 +60,13 @@ class SpoolEditModal : public Modal {
     bool show_for_spool(lv_obj_t* parent, const SpoolInfo& spool, IMoonrakerAPI* api);
 
     /**
+     * @brief Show modal for editing a spool of any spool source
+     * @param source Where the spool lives; its capabilities decide which fields show
+     */
+    bool show_for_source(lv_obj_t* parent, const SpoolInfo& spool,
+                         std::shared_ptr<helix::ISpoolSource> source);
+
+    /**
      * @brief Set callback for when editing completes
      */
     void set_completion_callback(CompletionCallback callback);
@@ -79,7 +88,7 @@ class SpoolEditModal : public Modal {
     // State
     SpoolInfo original_spool_;
     SpoolInfo working_spool_;
-    IMoonrakerAPI* api_ = nullptr;
+    std::shared_ptr<helix::ISpoolSource> source_;
     CompletionCallback completion_callback_;
     ColorPickerModal color_picker_;
 
@@ -91,6 +100,10 @@ class SpoolEditModal : public Modal {
 
     // Subjects
     helix::Subject save_button_text_subject_{};
+    /// 1 = the source prices spools, else the Price field is hidden.
+    helix::Subject price_shown_subject_{};
+    /// 1 = a label can be printed for the spool.
+    helix::Subject labels_shown_subject_{};
     char save_button_text_buf_[16]{};
     char save_button_text_prev_buf_[16]{};
     // The title and the read-only info lines (data, so bound, never props)

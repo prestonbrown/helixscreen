@@ -1240,10 +1240,6 @@ CPP_SIMPLE_WIDGETS: dict[str, dict[str, Any]] = {
         "widgets": ["system_path_canvas"],
         "inherits": "lv_obj",
     },
-    "filament/ui_endless_spool_arrows.cpp": {
-        "widgets": ["endless_spool_arrows"],
-        "inherits": "lv_obj",
-    },
     "components/ui_split_button.cpp": {
         "widgets": ["ui_split_button"],
         "inherits": "lv_obj",

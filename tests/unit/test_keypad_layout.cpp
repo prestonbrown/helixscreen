@@ -317,3 +317,47 @@ TEST_CASE_METHOD(KeypadLayoutFixture,
         CHECK(display() == "4");
     }
 }
+
+TEST_CASE_METHOD(KeypadLayoutFixture, "A preset button sets its value and confirms it",
+                 "[keypad][keypad_layout]") {
+    ui_keypad_config_t config = {};
+    config.min_value = 0;
+    config.max_value = 100000;
+    config.unit_label = "g";
+    config.presets = {250.0f, 500.0f, 750.0f, 1000.0f};
+    config.callback = [](float value, void* ud) {
+        auto* self = static_cast<KeypadLayoutFixture*>(ud);
+        self->confirmed_ = value;
+        ++self->confirms_;
+    };
+    config.user_data = this;
+    ui_keypad_show(&config);
+    helix::ui::UpdateQueue::instance().drain();
+    lv_obj_t* keypad = lv_obj_find_by_name(lv_screen_active(), "keypad_panel");
+    REQUIRE(keypad != nullptr);
+    lv_obj_t* row = key(keypad, "keypad_presets");
+    REQUIRE(shown(keypad, "keypad_presets"));
+    REQUIRE(lv_obj_get_child_count(row) == 4);
+    // The presets share the row evenly and fill it.
+    lv_obj_update_layout(row);
+    const int w0 = lv_obj_get_width(lv_obj_get_child(row, 0));
+    int total = 0;
+    int widest_gap = 0;
+    for (uint32_t i = 0; i < 4; ++i) {
+        const int w = lv_obj_get_width(lv_obj_get_child(row, i));
+        widest_gap = std::max(widest_gap, std::abs(w - w0));
+        total += w;
+    }
+    CHECK(widest_gap <= 1);
+    CHECK(total >= lv_obj_get_content_width(row) - 3 * 16);
+
+    lv_obj_send_event(lv_obj_get_child(row, 2), LV_EVENT_CLICKED, nullptr);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(confirms_ == 1);
+    CHECK(confirmed_ == 750.0f);
+    CHECK_FALSE(ui_keypad_is_visible());
+
+    // A field with no presets shows no row.
+    lv_obj_t* plain = show(false);
+    CHECK_FALSE(shown(plain, "keypad_presets"));
+}

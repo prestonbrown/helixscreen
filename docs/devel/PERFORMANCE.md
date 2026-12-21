@@ -261,7 +261,8 @@ in "Open costs".
 ### For comparison
 
 GrumpyScreen, as its users quote it: about 5% at idle and 0.7% with the screen off, 5 MB
-of RAM. Whether that is one core or the whole machine is not stated.
+of RAM. Whether that is one core or the whole machine is not stated. Measured on a CC1,
+its RAM is 7-8 MB (see "Memory, measured on the CC1").
 
 ## Does the UI cause "Timer too close"? (Creator 5 Pro, 2026-11-06)
 
@@ -330,6 +331,137 @@ whose Klipper build and process priorities may differ.
 - A generated test file must re-send the layer Z after every `T<n>`: Z-Mod's tool change
   leaves the head wherever it docked.
 
+## Memory, measured on the CC1 (2026-12-17)
+
+These are the numbers behind the RAM figures in the README, the user FAQ and the website.
+In plain terms: HelixScreen holds about 15 MB of RAM once it has been running a while on a
+32-bit printer, and up to about 21 MB in its first minutes. About 5 MB of that is its own
+data (heap and stacks); more of its data may sit in swap, outside these figures. The rest is
+its program code, which the kernel can drop and read back from flash, so most of the difference between those figures is code the
+kernel has not reclaimed yet.
+
+**Method.** Same board, same day, one UI at a time, idle on Home with Klipper and Moonraker
+up and no print running.
+
+- Start each UI from the board's own init (`gui-switcher start`, or `start-stop-daemon` for
+  GrumpyScreen) and leave it idle 5 minutes.
+- **Fresh:** read `/proc/<pid>/status` (`VmRSS`, `RssAnon`, `RssFile`, `VmSwap`, `VmHWM`),
+  `/proc/<pid>/smaps_rollup` (`Pss`) and `MemAvailable`.
+- **Steady:** what stays resident once the kernel reclaims startup code. `MADV_PAGEOUT` the
+  binary's r-x segment with `process_madvise`, idle 120 s, and read the same fields. The
+  idle loop faults back the code it uses, with 64 kB fault-around.
+- **Own working memory** is `RssAnon + VmSwap`: memory nothing but this process can free.
+
+Board: Elegoo Centauri Carbon, armv7 (2 cores), 112 MB RAM with 230 MB zram swap, COSMOS
+26.10.1, 480x272 at 32 bpp. Taken right after a 92-minute print finished. HelixScreen main
+`3e88cf1bd1` was built release-style (`ENABLE_REMOTE_CONTROL=no`, no mocks) and run with
+the installed 1.2.0-alpha.8 launcher, so its `MALLOC_ARENA_MAX` was still 2.
+
+| kB | main, run 1 | main, run 2 | 1.2.0-alpha.8 dev build | GrumpyScreen 2.0.0 |
+|---|---:|---:|---:|---:|
+| `VmRSS`, fresh | 17,240 | 16,872 | 17,056 | 8,056 |
+| `RssAnon` | 4,640 | 4,876 | 4,416 | 3,124 |
+| `RssFile` | 12,088 | 11,484 | 12,128 | 4,420 |
+| `VmSwap` | 1,644 | 1,404 | 1,880 | 0 |
+| Own working memory (`RssAnon + VmSwap`) | 6,284 | 6,280 | 6,296 | 3,124 |
+| `Pss` | 17,232 | 16,864 | 17,044 | 7,040 |
+| `VmHWM` | 21,892 | 20,760 | 20,932 | 8,056 |
+| Threads | 12 | 12 | 13 | 2 |
+| System `MemAvailable` | 35,968 | 34,948 | 36,552 | 37,312 |
+| `VmRSS`, steady | 15,732 | 15,720 | 15,700 | 5,252 |
+| Binary text resident, steady | 11,332 | 11,284 | 10,832 | 1,656 |
+
+- **Main and alpha.8 are the same at idle**, within 0.1 MB of own working memory.
+- **GrumpyScreen uses about half:** 8 against 17 MB fresh, 3 against 6 MB of its own.
+  - It links libc and libstdc++ dynamically; those pages are shared, which is why its `Pss`
+    is 1 MB under its `VmRSS`. The pageout touched only its own 1.9 MB binary.
+  - Ours is one static binary of 17.7 MB of text.
+- **The board's state moves the fresh figure by 4 MB.** On 2026-12-16, with no print before
+  it, the 1.2.0-alpha.12 release read 20.9 MB fresh and GrumpyScreen 6.9 MB. After this
+  print, the page cache was already under pressure, so less startup code stayed mapped.
+  Compare UIs only within one session.
+- **After hours of uptime and a print** the alpha.8 build sat at 12.2 MB resident:
+  4.4 MB anonymous, 7.4 MB code, 4.6 MB in swap. The telemetry medians below (CC1 13 MB,
+  AD5M 15 MB) are this settled state.
+- **Steady code is about 11 MB** because the idle loop touches about 3.4 MB of code spread
+  across the binary, and fault-around maps each touched 64 kB window whole.
+
+### With hot-code ordering (trial, not in main)
+
+`feature/hot-code-grouping` links the code the idle screen uses next to each other, so the
+64 kB windows around each touched page hold mostly code that is needed. No release has it:
+quote the figures above for a shipped build.
+
+Same CC1, same commit linked both ways, steady state as defined above:
+
+| | Normal link | Hot-code link |
+|---|---:|---:|
+| `VmRSS` | 14.8 MB | 10.5 MB |
+| Binary text resident | 10.6 MB | 6.0 MB |
+
+- **As found after 10.7 hours up** (2026-12-18, hot-code build): `VmRSS` 10,320 kB, with
+  4,836 kB anonymous, 4,972 kB code and files, 4,600 kB in swap, and `VmHWM` 19,328 kB.
+  System `MemAvailable` was 29,248 kB.
+- **The first minutes after a start do not improve:** startup maps nearly all of the code
+  either way.
+- **Not measured:** whether Klipper and Moonraker fault less, and the AD5M.
+
+**Other boards, read-only, as found:**
+
+| Board | Build | Uptime | `VmRSS` | Anonymous | Code and files | Notes |
+|---|---|---:|---:|---:|---:|---|
+| Creality K1C (MIPS, 214 MB, 800x480) | 1.1.4 release | 10 h | 31.8 MB | 7.3 MB | 24.5 MB | 137 MB available, no swap used: nothing reclaims the code. Kernel 4.4 has no `smaps_rollup`, so this sums `/proc/<pid>/smaps` |
+| Raspberry Pi 4 (aarch64, 3.6 GB, 800x480) | 1.2.0-alpha.8 dev | 21 h | 94.5 MB | 29.6 MB | 64.9 MB | 64-bit, GPU driver libraries mapped |
+| BTT CB1 (aarch64, 1 GB, 800x480) | 1.2.0-alpha.8 dev | 20 h | 124.1 MB | 35.3 MB | 88.9 MB | 64-bit, GPU driver libraries mapped |
+
+On a board with free memory the kernel never reclaims the binary, so `VmRSS` there reads
+close to the full text size. That is why the K1C's 31.8 MB is far over the K1 fleet median
+of 17 MB below.
+
+**KlipperScreen:** about 50 MB `VmRSS`, Python and X server together, on a FlashForge
+Adventurer 5M Pro with Klipper Mod (2026-02-06, `af71b3e335`). It has not been measured on
+the CC1, so compare it with the AD5M's 15 MB telemetry median below. **GuppyScreen:** use the
+GrumpyScreen column, an actively developed fork of the same code.
+
+## Memory, measured on the Creator 5 Pro (2026-12-20)
+
+In plain terms: on a 256 MB Creator 5 Pro, starting HelixScreen lowers available memory by
+8 MB, and starting GrumpyScreen lowers it by 3 MB. HelixScreen needs about 5 MB more by that
+measure, or about 36 MB more if every resident page of its program code is counted.
+
+Board: Creator 5 Pro test unit, MIPS, 228 MB `MemTotal`, no swap, stock kernel 5.10.186,
+Z-Mod, 800x480. Idle on Home, no print. For each row: stop the UI, drop the page cache, wait
+25 s, read the no-screen baseline, start the UI, read at 75 s (the 30 s readings agree within
+0.3 MB).
+
+| MB (kB / 1000) | GrumpyScreen 0.0.9 | 1.1.0-rc.3 | 1.2.0-beta.1, run 1 | run 2 |
+|---|---:|---:|---:|---:|
+| **`MemAvailable` lost to the UI** | **2.8** | **12.5** | **8.3** | **8.0** |
+| `MemFree` lost to the UI | 7.8 | 55.8 | 59.4 | 58.5 |
+| `VmRSS`, UI process | 7.1 | 32.3 | 38.8 | 39.0 |
+| `RssAnon`, UI process | 2.9 | 9.9 | 7.0 | 7.1 |
+| `RssFile`, UI process | 4.2 | 22.4 | 31.8 | 31.8 |
+| `VmRSS`, watchdog and launcher | none | 4.7 | 4.0 | 4.0 |
+| `VmSize`, UI process | 10.7 | 52.5 | 64.4 | 64.5 |
+| `MemAvailable` with the UI up | 144.9 | 136.2 | 139.6 | 139.8 |
+
+- **`MemFree` is the wrong figure to quote.** It counts the page cache the start filled, about
+  46 MB for beta.1, as used. The kernel gives that back on demand.
+- **`MemAvailable` is the optimistic figure.** It treats clean program code as free, but the
+  idle loop needs some of it resident (about 11 MB on the CC1, above).
+- **rc.3 after 3.7 days up** read 32.4 MB `VmRSS`, 10.0 MB anonymous: no growth over a fresh
+  start.
+- **Hot-code ordering is not in either build.** Its list covers armv7 only, and this kernel
+  has no `/proc/<pid>/smaps` or `pagemap` to trace a MIPS one with.
+- The beta.1 runs had the HelixPrint plugin prompt open over Home, so they read slightly high.
+- **During a print** (a 1.2 development build, a four-color tool-changer print, sampled every
+  20 s for 4.4 min of printing): `VmRSS` 45.5-45.7 MB, `MemAvailable` 133.6-133.9 MB, CPU 9.6%
+  of one core (`utime` + `stime` over the window). Idle on Home just before it read 43.7 MB
+  `VmRSS` and 135.6 MB `MemAvailable`.
+- **Not measured here:** a long print, and OpenCreator's own kernel and services.
+- The GrumpyScreen release is a legacy-NaN binary that the stock kernel refuses. The run used
+  a copy with the NaN2008 bit set in its ELF header, code unchanged.
+
 ## Memory, from telemetry
 
 `memory_snapshot` events with more than 10 minutes of uptime, 2026-10-01 to 2026-11-06.
@@ -344,13 +476,27 @@ whose Klipper build and process priorities may differ.
 | cc1 | 114 MB | 13 / 15 MB | 36 / 30 MB |
 | ad5m | 107 MB | 15 / 18 MB | 37 / 34 MB |
 
-The AD5M and CC1 are the boards under memory pressure. Across all telemetry, 59 of 61
-Creator 5 devices report 472-473 MB (the other two are desktop installs). The fleet's
-Creator 5 Pro test unit is the exception at 228 MB with no swap: its U-Boot (the same
-2013.07 build the AD5X runs, which picks the kernel's `mem=` from the DRAM it detects)
-boots it with `mem=236M@0x0` only, where a 512 MB board also gets `mem=256M@0x30000000`.
-It is a 256 MB unit, or one whose second DRAM bank does not detect. Do not read its
-memory headroom as typical.
+The AD5M and CC1 are the boards under memory pressure. The
+Creator 5 ships with 512 MB or 256 MB. The fleet's Creator 5 Pro is a 256 MB unit: its U-Boot
+picks the kernel's `mem=` from the DRAM it detects and boots it with `mem=236M@0x0` only, where
+a 512 MB board also gets `mem=256M@0x30000000`.
+
+**Device ids are not printers on the Creator 5.** An id lost on an update or reinstall is made
+again, and 96 app runs reported under two ids. From 2026-10-01 to 2026-12-11, 86 ids carry
+OpenCreator's `C5_*` macros. Shared runs link them into at most 28 printers; model, RAM,
+language and the near-absence of overlapping runs suggest two to four. Do not count the 256 MB
+share from ids, and leave out the fleet's own unit and mock runs (macros such as `LED_PARTY`).
+
+Snapshots past 10 minutes of uptime in that period, releases of ours only, fleet unit left out:
+
+| Creator 5 firmware and RAM | Device ids | RSS, median / highest | Highest `VmHWM` | Lowest available |
+|---|---:|---:|---:|---:|
+| OpenCreator, 256 MB | 14 | 30 / 42 MB | 45 MB | 74 MB |
+| OpenCreator, 512 MB | 72 | 34 / 44 MB | 52 MB | 166 MB |
+| Z-Mod, 256 MB | 1 | 37 / 44 MB | 48 MB | 109 MB |
+
+The `creator5` platform (0.99.115, 0.99.118) is the Klipper4FlashForge fork, not ours: 34 ids,
+median-device RSS 41 MB, highest `VmHWM` 118 MB.
 
 ### What the AMS views keep after closing, 2026-11-22
 

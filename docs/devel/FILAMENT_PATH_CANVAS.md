@@ -265,6 +265,22 @@ walls. Detail lanes use `ThemeCache::tube_gauge` (`line_width_active + 2`).
 - Opaque passes round-join every segment and chord; translucent passes use
   butt caps at interior joints (no double-blending). First/last caps are round.
 
+### Multi-color filament
+
+A lane whose spool holds 2+ colors in a mode of `gradient` or `coaxial` (`SlotInfo::multi_color_hexes`,
+`::color_mode`) paints them inside its bore. `ui_filament_path_canvas_set_slot_ink()` hands the canvas
+a `FilamentInk` (`include/filament_ink.h`); `attach_lane_inks()` puts it on route *i* (lane *i*) and
+`stroke_layer()` paints the bore in the ink's first color, then `paint_filament_ink()` over it.
+Coaxial colors sit side by side across the strand and turn once every 60 px of route length
+(`ink_coaxial_rgb()`); a pixel that straddles two bands blends them by how much of each it covers,
+so the twist is antialiased. A gradient fades to the next color every 60 px. The period scales with
+the tube gauge (60 px at gauge 6). Walls, halo, bands and the empty and error states are untouched; a
+solid lane paints as before. The ink is cut into short pieces: about 30 line draws per 200 px of gradient tube and about
+150 per 200 px of coaxial tube at gauge 6 (a bend roughly doubles the coaxial count), so it
+lives in the cached tube layer and never in a per-frame draw. The detail canvas only: the
+overview canvas (`ui_system_path_canvas.cpp`) keeps one color per unit. `HELIX_MOCK_AMS_STATE=multicolor`
+shows it; `tests/unit/test_filament_ink.cpp` (`[filament-ink]`).
+
 ### Public interface
 
 ```cpp
@@ -745,10 +761,7 @@ each label in its own slot over its spool and no wider. Every spool takes a tap 
 drawn, and a back lane's tube where it passes the front row takes its own lane's: the front
 slots give up their edges beside their spools, and each back slot takes the strip under it
 (`AmsSlotHitBand::tube_drop`, `helix::ui::ams_slot_takes_tap()`), as a tube tap on the canvas
-below does. The linked-lanes bracket over the row drops each lane's tick to its own slot's
-top, a front lane's between two back spools (`anchor_loose_lanes()`,
-`helix::ui::endless_spool_arrows_set_lane_anchors()`), measured from the row so the ticks follow
-it as the panel lays it out and scrolls.
+below does.
 
 The canvas reads each lane's spool where the grid stands it: `ams_detail_sync_lane_entry()`
 measures every spool's flange, the lanes enter at the lowest, and each back lane's
@@ -777,7 +790,7 @@ canvas (the head row's columns, its share of the width for the head size, the by
 it inside the whole row instead, and the lanes, read live from their slots, keep their heads
 under them. The buffer covers the canvas alone, so scrolling costs no memory: each panel
 (`AmsPanel`, the overview's unit view) repaints the canvas on the row's `LV_EVENT_SCROLL`
-and moves the bypass spool and the endless-spool arrows with it.
+and moves the bypass spool with it.
 
 A drawn unit's row (a tray or the unit's own drawing) still fits its lanes to the width.
 The bypass card stands beside the drawing where it fits, else below it across the merge line,

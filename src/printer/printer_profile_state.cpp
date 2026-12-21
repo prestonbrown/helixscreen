@@ -12,6 +12,20 @@
 
 namespace helix {
 
+namespace {
+
+/// The database's option for a timelapse the firmware records itself.
+std::string firmware_timelapse_option_id(const PrePrintOptionSet& set) {
+    for (const auto& opt : set.options) {
+        if (opt.capability_key() == "timelapse") {
+            return opt.id;
+        }
+    }
+    return {};
+}
+
+} // namespace
+
 ZOffsetTuneHint resolve_z_offset_tune_hint(ZOffsetCalibrationStrategy strategy,
                                            bool external_persistence, bool db_persists,
                                            bool tool_change_resets, bool save_enabled,
@@ -115,7 +129,7 @@ void PrinterProfileState::deinit_subjects() {
 }
 
 bool PrinterProfileState::set_printer_type(const std::string& type, bool has_probe,
-                                           bool exclude_object_known, bool timelapse_available) {
+                                           bool exclude_object_known) {
     // Determine what the z-cal strategy would be for this type so we can
     // skip redundant updates (auto-detect often confirms the saved type).
     auto new_options = PrinterDetector::get_pre_print_option_set(type);
@@ -151,6 +165,7 @@ bool PrinterProfileState::set_printer_type(const std::string& type, bool has_pro
 
     printer_type_ = type;
     pre_print_option_set_ = new_options;
+    db_timelapse_option_id_ = firmware_timelapse_option_id(pre_print_option_set_);
     z_offset_calibration_strategy_ = new_strategy;
     z_offset_save_strategy_ = new_save_strategy;
     z_offset_tune_hint_value_ = new_hint;
@@ -164,8 +179,9 @@ bool PrinterProfileState::set_printer_type(const std::string& type, bool has_pro
         lv_subject_set_string(&printer_type_subject_, type.c_str());
     }
 
-    // Synthesize runtime-dependent options (timelapse) on top of the DB load.
-    apply_dynamic_options(exclude_object_known, timelapse_available);
+    // Runtime-dependent options on top of the DB load; the timelapse ones
+    // follow when the caller passes what records (PrinterState::apply_dynamic_options).
+    apply_dynamic_options(exclude_object_known, false, false);
 
     if (subjects_initialized_) {
         lv_subject_set_int(&z_offset_can_save_,
@@ -229,6 +245,11 @@ void PrinterProfileState::publish_z_offset_reapplied_per_head() {
     }
 }
 
+std::optional<bool> PrinterProfileState::firmware_option_value(const std::string& id) const {
+    auto it = firmware_option_defaults_.find(id);
+    return it == firmware_option_defaults_.end() ? std::nullopt : std::optional<bool>(it->second);
+}
+
 bool PrinterProfileState::merge_firmware_option_defaults(
     const std::map<std::string, bool>& defaults) {
     bool changed = false;
@@ -251,7 +272,9 @@ bool PrinterProfileState::clear_firmware_option_defaults() {
     return true;
 }
 
-void PrinterProfileState::apply_dynamic_options(bool exclude_object_known, bool timelapse_available,
+void PrinterProfileState::apply_dynamic_options(bool exclude_object_known,
+                                                bool plugin_records_timelapse,
+                                                bool timelapse_default,
                                                 const std::vector<skip_wrappers::Op>& skip_ops) {
     // Strip any previously synthesized dynamic options before re-adding so
     // this method is idempotent and handles capability changes (e.g.
@@ -302,38 +325,30 @@ void PrinterProfileState::apply_dynamic_options(bool exclude_object_known, bool 
         }
     }
 
-    // A printer whose firmware owns timelapse declares its own option for that
-    // capability in the database, and that option is the one that works: it
-    // writes a firmware preference, where the plugin row writes through
-    // Moonraker. Synthesising on top of it gives the user two timelapse
-    // toggles, and on firmware that ships a compatibility stub for the plugin
-    // API the synthesised one silently does nothing. The database wins.
-    firmware_owns_timelapse_ = pre_print_option_set_.declares_capability("timelapse");
-
-    // Timelapse: append when the moonraker-timelapse plugin reports available.
-    // Strategy is RuntimeCommand with sentinel values that
-    // PrintPreparationManager::start_print() recognizes (see the dispatch
-    // for command_enabled / command_disabled prefixed with "timelapse:").
-    // These are NOT gcode lines — start_print() routes them to
-    // `api_->timelapse().set_timelapse_enabled(...)`.
-    if (!firmware_owns_timelapse_ && timelapse_available) {
+    // Timelapse: append the moonraker-timelapse plugin's toggle when the plugin
+    // records this printer (timelapse::Recorder). Strategy is RuntimeCommand:
+    // PrintPreparationManager::start_print() hands its value to
+    // timelapse::note_start_choice(), which writes the plugin's global setting.
+    if (plugin_records_timelapse) {
         PrePrintOption tl;
         tl.id = "timelapse";
         tl.label_key = "Timelapse";
         tl.category = PrePrintCategory::Monitoring;
         tl.order = 100;
-        // Default reflects the global moonraker-timelapse `enabled` setting
-        // (seeded at discovery via PrinterState::set_timelapse_default_enabled). The plugin
-        // has no per-print concept — the toggle writes the global `enabled` at
-        // print start — so defaulting to a hardcoded false silently disabled a
-        // user's global timelapse on every print start (#1094).
-        tl.default_enabled = timelapse_default_enabled_;
         tl.strategy_kind = PrePrintStrategyKind::RuntimeCommand;
         PrePrintStrategyRuntimeCommand cmd;
         cmd.command_enabled = "timelapse:on";
         cmd.command_disabled = "timelapse:off";
         tl.strategy = cmd;
         pre_print_option_set_.options.push_back(std::move(tl));
+    }
+
+    // The timelapse option, the database's or the plugin's, starts at whether
+    // the next print records.
+    for (auto& opt : pre_print_option_set_.options) {
+        if (opt.capability_key() == "timelapse") {
+            opt.default_enabled = timelapse_default;
+        }
     }
 
     // Heat soak: the printer's soak macro, run ahead of the start macro with

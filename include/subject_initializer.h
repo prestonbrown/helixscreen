@@ -23,6 +23,8 @@ namespace helix {
 class TemperatureController;
 class BedDryingController;
 class StandingPrintOptionsController;
+class TimelapseChoiceKeeper;
+class ExternalPrintNozzleWarning;
 class ThemePalettePublisher;
 class CompanionStatusPublisher;
 class FilamentAccountingController;
@@ -162,6 +164,8 @@ class SubjectInitializer {
     std::unique_ptr<helix::ui::PlrOfferController> m_plr_offer_controller;
     std::unique_ptr<helix::ui::ChamberStallPrompt> m_chamber_stall_prompt;
     std::unique_ptr<helix::StandingPrintOptionsController> m_standing_print_options;
+    std::unique_ptr<helix::TimelapseChoiceKeeper> m_timelapse_choice_keeper;
+    std::unique_ptr<helix::ExternalPrintNozzleWarning> m_external_print_nozzle_warning;
     std::unique_ptr<helix::ThemePalettePublisher> m_theme_palette_publisher;
     std::unique_ptr<helix::CompanionStatusPublisher> m_companion_status_publisher;
     std::unique_ptr<helix::FilamentAccountingController> m_filament_accounting;

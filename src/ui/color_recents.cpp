@@ -66,8 +66,9 @@ void ColorRecents::remember_all(Kind kind, const std::vector<uint32_t>& picked) 
     auto colors = list(kind);
     for (auto it = picked.rbegin(); it != picked.rend(); ++it) {
         const uint32_t rgb = *it & 0xFFFFFF;
-        colors.erase(std::remove(colors.begin(), colors.end(), rgb), colors.end());
-        colors.insert(colors.begin(), rgb);
+        if (std::find(colors.begin(), colors.end(), rgb) == colors.end()) {
+            colors.insert(colors.begin(), rgb);
+        }
     }
     if (colors.size() > kCap) {
         colors.resize(kCap);

@@ -3624,6 +3624,7 @@ void AmsBackendAfc::forget_lane_spool_locked(int slot_index, const std::string& 
     // whoever declared it, goes, and the lane shows what AFC reports.
     spdlog::info("[AMS AFC] Lane {} (slot {}): remember_spool off, forgetting the ejected spool",
                  lane_name, slot_index);
+    note_local_link_dropped_locked(slot_index);
     helix::ams::clear_persisted_override(override_store_.get(), overrides_, slot_index,
                                          backend_log_tag());
     helix::ams::reset_lane_to_machine_readings(lane_id(slot_index));
@@ -6626,6 +6627,17 @@ std::optional<std::string> spool_temp_command(const std::string& lane_name, cons
 
 } // namespace
 
+std::string AmsBackendAfc::link_spool_refusal_locked() const {
+    return afc_spoolman_configured_ == false
+               ? lv_tr("AFC has no Spoolman. Set it up in Moonraker, then restart Klipper")
+               : "";
+}
+
+std::string AmsBackendAfc::link_spool_refusal() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return link_spool_refusal_locked();
+}
+
 AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
     // Set when the material could not be expressed as a G-code parameter. Reported
     // after every other write has gone out, so a name AFC cannot store costs the user
@@ -6647,11 +6659,11 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
         const int old_mapped_tool = entry->info.mapped_tool;
         // Without Spoolman, AFC drops SET_SPOOL_ID and answers OK, so the link
         // would only time out. Refused before anything is written.
-        if (info.spoolman_id > 0 && info.spoolman_id != old_spoolman_id &&
-            afc_spoolman_configured_ == false) {
+        if (const std::string refusal = link_spool_refusal_locked();
+            !refusal.empty() && info.spoolman_id > 0 && info.spoolman_id != old_spoolman_id) {
             return AmsError(AmsResult::COMMAND_FAILED,
                             "AFC has no Spoolman configured; SET_SPOOL_ID would be ignored",
-                            lv_tr("AFC has no Spoolman configured"), "");
+                            refusal, "");
         }
         if (slots_.write_edit(slot_index, info)) {
             spdlog::info("[AMS AFC] Updated slot {} info: {} {}", slot_index, info.material,
@@ -6942,7 +6954,7 @@ std::optional<helix::ams::TagReading> AmsBackendAfc::tag_reading(int slot_index)
 const char* AmsBackendAfc::next_spool_refusal() const {
     std::lock_guard<std::mutex> lock(mutex_);
     if (system_info_.spoolman_url.empty()) {
-        return TR_NOOP("AFC has no Spoolman configured");
+        return TR_NOOP("AFC has no Spoolman. Set it up in Moonraker, then restart Klipper");
     }
     return nullptr;
 }

@@ -134,6 +134,7 @@ translations:
   1 hour ago: há 1 hora
   1 layer: 1 camada
   1 line in helixscreen.env was ignored: '1 linha do helixscreen.env foi ignorada'
+  "1 local spool is not in Spoolman yet": "1 carretel local ainda não está no Spoolman"
   1 min: '1 min'
   1 min ago: há 1 min
   1 minute: 1 minuto
@@ -303,10 +304,13 @@ translations:
   A sheet of printer paper: 'Uma folha de papel de impressora'
   A shell on the machine running this screen: 'Um shell na máquina que executa esta tela'
   A spool may be tangled or the drive gear is jammed: Um carretel pode estar embaraçado ou a engrenagem de tração travada
+  "A spool needs a color.": "Um carretel precisa de uma cor."
+  "A spool needs a material.": "Um carretel precisa de um material."
   A spool's own price in Spoolman is used when it has one. These prices cover every other spool.: "O preço próprio de um carretel no Spoolman é usado quando ele tem um. Estes preços valem para qualquer outro carretel."
   A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the clearest reading.: 'Um zumbido constante em {:.0f} Hz coincide com a nota das correias (um ventilador?). Desligue os ventiladores para uma leitura mais clara.'
   ? A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen.
   : 'Um sistema que alimenta vários filamentos ao cabeçote, mostrado com o número de slots. Gerencie os slots na tela do sistema de filamento.'
+  'A tag read opens the lane picker on this screen. Off: another screen or the web page picks.': 'Uma etiqueta lida abre a escolha da lane nesta tela. Desligado: outra tela ou a página web escolhe.'
   ? A target of {1} °C was asked for, outside this heater's allowed range of {2} to {3} °C. Slicer start G-code for a hotter filament usually asks for it.
   : Foi pedida uma temperatura alvo de {1} °C, fora da faixa permitida deste aquecedor de {2} a {3} °C. Geralmente é o G-code inicial do fatiador para um filamento mais quente que pede isso.
   A temperature reading went outside its valid range.: 'Uma leitura de temperatura saiu da faixa válida.'
@@ -337,6 +341,7 @@ translations:
   AFC buffer: Buffer do AFC
   AFC failure reset complete: Reinício de falha AFC concluído
   AFC failure reset failed: Falha ao reiniciar erro AFC
+  AFC has no Spoolman. Set it up in Moonraker, then restart Klipper: 'O AFC não tem Spoolman. Configure-o no Moonraker e reinicie o Klipper'
   AFC has no tip forming routine set (form_tip_cmd): 'O AFC não tem uma rotina de formação de ponta definida (form_tip_cmd)'
   AFC has no tip forming section in its config: 'O AFC não tem uma seção de formação de ponta na configuração'
   AFC recovery complete: Recuperação AFC concluída
@@ -514,6 +519,7 @@ translations:
   Anonymous data to help improve HelixScreen: Dados anônimos para melhorar o HelixScreen
   Anonymous usage statistics: Estatísticas de uso anônimas
   Another client has been running a command for {} — try again when it finishes: 'Outro cliente está executando um comando há {} — tente novamente quando terminar'
+  Another config change is still being applied.: "Outra alteração de configuração ainda está sendo aplicada."
   Another extruder found. Is it a tool?: 'Outro extrusor encontrado. É uma ferramenta?'
   Another filament is already in the toolhead, so the Box will not feed {}.: Já há outro filamento no cabeçote, então a Caixa não vai alimentar {}.
   Another filament operation is heating the nozzle.: "Outra operação de filamento está aquecendo o bico."
@@ -706,10 +712,10 @@ translations:
   Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'A correia A soa bem mais grave. Toque as duas correias de novo no mesmo ponto para confirmar antes de ajustar qualquer coisa'
   Belt B: 'Correia B'
   Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'A correia B soa bem mais grave. Toque as duas correias de novo no mesmo ponto para confirmar antes de ajustar qualquer coisa'
-  Belt Tension: Tensão da correia
+  Belt Balance: 'Equilíbrio das correias'
+  Belt Balance needs a CoreXY printer. This one is {}.: 'O equilíbrio das correias precisa de uma impressora CoreXY. Esta é {}.'
   Belt Tension Check: Verificação de tensão da correia
-  Belt Tension needs a CoreXY printer. This one is {}.: 'A tensão da correia precisa de uma impressora CoreXY. Esta é {}.'
-  Belt compare: 'Comparar correias'
+  Belt balance: 'Equilíbrio das correias'
   Belt tension: "Tensão da correia"
   Belt tension and cutter calibration: "Tensão das correias e calibração do cortador"
   Belt tensioning completed: "Tensionamento das correias concluído"
@@ -924,6 +930,7 @@ translations:
   Calibration may still be running — response timed out: 'A calibração pode ainda estar em execução — tempo esgotado'
   Calibration move may still be running — printer connection was interrupted: 'O movimento de calibração pode ainda estar em execução — a conexão com a impressora foi interrompida'
   Calibration request not valid: 'Pedido de calibração inválido'
+  Calibration results are waiting to be saved; saving this restarts Klipper.: "Os resultados da calibração aguardam para ser guardados; guardar reinicia o Klipper."
   Calibration runs at {}, about {} min: A calibração corre a {}, cerca de {} min
   Calibration saved: Calibração salva
   Calibration saved but cannot apply on SDL display: Calibração salva mas não pode ser aplicada no display SDL
@@ -936,6 +943,7 @@ translations:
   Camera: Câmera
   Camera checks the bed is empty before each print: 'A câmera verifica se a mesa está vazia antes de cada impressão'
   Can't restart Klipper while a print is running.: Não é possível reiniciar o Klipper durante uma impressão.
+  Can't change this while a print is running.: "Não é possível alterar durante uma impressão."
   Can't connect — try forgetting and re-pairing the printer: Não foi possível conectar — tente esquecer e parear a impressora novamente
   Can't move filament while the print is paused: Não é possível mover o filamento com a impressão pausada
   Can't read filament RFID tag: Não é possível ler a etiqueta RFID do filamento
@@ -1265,9 +1273,10 @@ translations:
   Compare: 'Comparar'
   Compare belt paths with a resonance sweep: "Compare os caminhos das correias com uma varredura de ressonância"
   Compare belts: Comparar correias
+  Compare the belts with the Belt Balance tool, or measure the tension as your manual shows.: 'Compare as correias com a ferramenta Equilíbrio das correias ou meça a tensão conforme o manual.'
   Compare your belt paths: Compare os caminhos das correias
-  ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen.
-  : 'Compara os dois caminhos de correia de uma impressora CoreXY com o acelerômetro, para igualar a tensão. Execute na tela Tensão da correia.'
+  ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Balance screen.
+  : 'Compara os dois caminhos de correia de uma impressora CoreXY com o acelerômetro, para igualar a tensão. Execute na tela Equilíbrio das correias.'
   Compensation: 'Compensação'
   Compensation off: 'Compensação desligada'
   Compensation on: 'Compensação ligada'
@@ -1390,6 +1399,7 @@ translations:
   Controls: Controles
   Cool: Frio
   Cool Down: Resfriar
+  Cool nozzle: "Resfriar bico"
   Cool nozzle after filament ops: Resfriar bico após operações de filamento
   Cool-down: 'Resfriamento'
   Cooling: Resfriamento
@@ -1400,17 +1410,22 @@ translations:
   "Cooling the nozzle to standby while you check the print": "Resfriando o bico para espera enquanto você confere a impressão"
   Cooling without a fan; this takes longer.: "Resfriando sem ventoinha; isso leva mais tempo."
   Cooling {}...: Resfriando {}...
+  "Copied 1 spool to Spoolman": "1 carretel copiado para o Spoolman"
   Copied to clipboard!: Copiado para a área de transferência!
+  "Copied {} spools to Spoolman": "{} carretéis copiados para o Spoolman"
   Copy: "Copiar"
   Copy Command: Copiar Comando
   Copy Layout From Printer?: "Copiar o layout da impressora?"
   Copy failed - use SSH manually: Falha ao copiar - use SSH manualmente
   Copy it into this filament's slicer profile. The printer keeps nothing.: 'Copie-o para o perfil do fatiador deste filamento. A impressora não guarda nada.'
   Copy layout from printer: "Copiar layout da impressora"
+  "Copy local spools to Spoolman": "Copiar carretéis locais para o Spoolman"
+  "Copy local spools?": "Copiar carretéis locais?"
   Copy the pin name from the board's sample configuration, then restart Klipper.: Copie o nome do pino da configuração de exemplo da placa e reinicie o Klipper.
   Copying from USB: 'Copiando do USB'
   Copying from USB stopped responding: 'A cópia do USB parou de responder'
   Copying from USB...: 'Copiando do USB...'
+  "Copying {} of {}": "Copiando {} de {}"
   Corner roundness: Arredondamento dos cantos
   Corners differ by {} mm: "Os cantos diferem {} mm"
   Correct and Reprint: Corrigir e reimprimir
@@ -1433,6 +1448,8 @@ translations:
   "Learn the basics: the setup wizard, moving around the screens, and touch gestures.": "O básico: o assistente de configuração, a navegação entre telas e os gestos de toque."
   Load a new spool into {}, or turn on auto refill with a matching spool, then resume.: Carregue um novo carretel em {}, ou ative o reabastecimento automático com um carretel correspondente, e retome.
   Load all stopped: Carregamento de todos interrompido
+  Load and Measure: 'Carregar e medir'
+  "Load and purge": "Carregar e purgar"
   "Load and unload": "Carregar e descarregar"
   ? Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion.
   : Carregue ou descarregue em etapas menores, ou aumente max_extrude_only_distance na seção do extrusor. Verifique se o fatiador e o G-code inicial concordam sobre extrusão relativa ou absoluta.
@@ -1463,10 +1480,12 @@ translations:
   Use {}: "Usar {}"
   Used when a material has no entry: "Usado quando um material não tem entrada"
   "User Guide": "Guia do usuário"
+  'Your config could not be put back: {}': "Não foi possível restaurar a sua configuração: {}"
   "Your filament system": "Seu sistema de filamento"
   '{} could not be checked from Home - review it and tap Print': 'Não foi possível verificar {} pela tela inicial – revise e toque em Imprimir'
   Could not apply the new IPv4 settings.: 'Não foi possível aplicar as novas configurações IPv4.'
   Could not change printer.cfg: Não foi possível alterar printer.cfg
+  Could not check for unsaved calibration results. Try again.: "Não foi possível verificar resultados de calibração não salvos. Tente novamente."
   ? "Could not check webcam status.\nCheck printer connection."
   : "Não foi possível verificar status da webcam.\nVerifique a conexão da impressora."
   Could not confirm cancel: Não foi possível confirmar o cancelamento
@@ -1517,7 +1536,9 @@ translations:
   Could not start Bluetooth discovery: Não foi possível iniciar a descoberta Bluetooth
   Could not update filaments: Não foi possível atualizar os filamentos
   Could not verify Spoolman status. Moonraker may still be restarting.: Não foi possível verificar o status do Spoolman. O Moonraker pode ainda estar reiniciando.
-  Couldn't archive the spool in Spoolman: 'Não foi possível arquivar o carretel no Spoolman'
+  "Couldn't add the spool.": "Não foi possível adicionar o carretel."
+  "Couldn't add the spool. Nothing changed on this printer.": "Não foi possível adicionar o carretel. Nada mudou nesta impressora."
+  "Couldn't archive the spool": "Não foi possível arquivar o carretel"
   Couldn't assign the tool: Não foi possível atribuir a ferramenta
   Couldn't clear the printer's gate map: Não foi possível limpar o mapa de gates da impressora
   Couldn't load spools — tap to retry: Não foi possível carregar os carretéis — toque para tentar novamente
@@ -1526,8 +1547,10 @@ translations:
   Couldn't reach the release server, so v%s can't be verified or installed here.: "Não foi possível acessar o servidor de versões, então a v%s não pode ser verificada nem instalada aqui."
   Couldn't save the material name: 'Não foi possível salvar o nome do material'
   Couldn't save the printer's gate map: Não foi possível salvar o mapa de gates da impressora
+  "Couldn't save the spool. Nothing changed on this printer.": "Não foi possível salvar o carretel. Nada mudou nesta impressora."
   Couldn't save to Spoolman. Nothing changed on this printer.: Não foi possível salvar no Spoolman. Nada foi alterado nesta impressora.
   Couldn't set the backup: Não foi possível definir a reserva
+  "Couldn't start the copy to Spoolman": "Não foi possível iniciar a cópia para o Spoolman"
   'Country: {}': 'País: {}'
   Cover open: Tampa aberta
   Crash Report: Relatório de Falha
@@ -1862,6 +1885,7 @@ translations:
   Endless Spool change failed: 'Falha ao alterar o carretel infinito'
   Endless Spool is configured in its package, not from here: O carretel infinito é configurado no seu plugin, não aqui
   Endless Spool is on but no two slots hold matching filament, so nothing will switch on runout: O carretel infinito está ligado, mas nenhum par de slots tem filamento compatível, então nada trocará ao acabar o filamento
+  Endless Spool is on, loaded spool has no backup: 'O carretel infinito está ligado, o carretel carregado não tem reserva'
   Endless Spool is turned off: "O carretel infinito está desligado"
   Endless Spool is turned off on this MMU: 'O carretel infinito está desativado neste MMU'
   Endless Spool state unknown: Estado do carretel infinito desconhecido
@@ -1931,6 +1955,8 @@ translations:
   Everything else was saved. Change them in Spoolman.: Todo o resto foi salvo. Altere-os no Spoolman.
   Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /: 'Todo o resto foi salvo. Renomeie o material com uma única palavra usando letras, dígitos e + - _ . ( ) /'
   Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /: 'Todo o resto foi salvo. Renomeie o material usando letras, dígitos, espaços e + - _ . ( ) /'
+  ? Every local spool is added to Spoolman, and lanes that hold one switch to its Spoolman spool. Each local spool is archived once it is copied.
+  : "Cada carretel local é adicionado ao Spoolman, e as lanes que têm um passam a usar o carretel dele no Spoolman. Cada carretel local é arquivado depois de copiado."
   Every object is set to skip, so there is nothing to print: 'Todos os objetos estão marcados para pular, não há nada para imprimir'
   Every tool is picked up and parked in turn. The head ends empty. This takes a few minutes.: Cada ferramenta é pega e estacionada por vez. O cabeçote termina vazio. Isso leva alguns minutos.
   Every tool's offsets are measured again and replace the current ones. Save afterwards to keep the result.: Os offsets de todas as ferramentas são medidos novamente e substituem os atuais. Salve depois para manter o resultado.
@@ -1962,7 +1988,6 @@ translations:
   External Filament: Filamento Externo
   External Spool: Bobina externa
   External spool cleared: Bobina externa removida
-  External spool updated: Bobina externa atualizada
   Extr.: "Extr."
   Extra distance to move once sensors clear: 'Distância adicional a mover quando os sensores liberam'
   Extra prime to compensate ooze: Prime extra para compensar vazamento
@@ -2068,6 +2093,7 @@ translations:
   Failed to restart Klipper: 'Falha ao reiniciar o Klipper'
   Failed to restart Moonraker.: Falha ao reiniciar Moonraker.
   'Failed to restart: {}': 'Falha ao reiniciar: {}'
+  Failed to restore {}; its backup is kept in {}: "Não foi possível restaurar {}; o backup foi mantido em {}"
   'Failed to resume: {}': 'Falha ao retomar: {}'
   'Failed to rewrite G-code for Filament Mapping: {}': 'Falha ao reescrever G-code para o mapeamento de filamento: {}'
   Failed to save LED configuration: Falha ao salvar configuração de LED
@@ -2166,6 +2192,7 @@ translations:
   Filament Humidity: Umidade do Filamento
   Filament In The Toolhead: Filamento no cabeçote
   Filament Jam: 'Entupimento de filamento'
+  Filament Management: 'Gerenciamento de filamento'
   Filament Mapping: Mapeamento de Filamento
   Filament Mapping is not available on this device.: O mapeamento de filamento não está disponível neste dispositivo.
   Filament Mapping is unavailable: O mapeamento de filamento está indisponível
@@ -2592,6 +2619,7 @@ translations:
   Hold anywhere to cancel: Segure em qualquer lugar para cancelar
   Hold slicer prints that do not fit: 'Reter impressões do fatiador que não cabem'
   Hold the chamber light on after a pause, error or cancel: "Manter a luz da câmara acesa após uma pausa, erro ou cancelamento"
+  Hold the spool's tag to the reader: 'Aproxime a etiqueta do carretel do leitor'
   Hold to stop: Segure para parar
   Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.: Segure {} totalmente no cabeçote. A trava se fecha nela e ela passa a ser a ferramenta montada.
   Holding nozzle at {} to purge previous filament.: Mantendo o bico a {} para purgar o filamento anterior.
@@ -2728,6 +2756,10 @@ translations:
   Idle timeout in {}: 'Tempo limite de inatividade em {}'
   If Moonraker is local or your screen is attached to the printer directly, we'll connect automatically: Se o Moonraker for local ou sua tela estiver conectada diretamente à impressora, conectaremos automaticamente
   If Moonraker is local or your screen is attached to the printer, we'll connect automatically: Se o Moonraker for local ou sua tela estiver conectada à impressora, conectaremos automaticamente
+  Sliced for a {:g} mm nozzle; the printer has {:g} mm.: 'Fatiado para um bico de {:g} mm; a impressora tem {:g} mm.'
+  If a {:g} mm nozzle is fitted, set it in Settings > Printing > Toolhead.: 'Se um bico de {:g} mm estiver instalado, defina-o em Configurações > Impressão > Cabeçote.'
+  If the nozzles are fitted as the file says, set them in Settings > Printing > Toolhead.: 'Se os bicos instalados forem os do arquivo, defina-os em Configurações > Impressão > Cabeçote.'
+  The size is saved and takes effect at the next Klipper restart.: 'O tamanho foi salvo e passa a valer na próxima reinicialização do Klipper.'
   If the extruder has no tension lever, see your printer's manual.: "Se a extrusora não tiver alavanca de tensão, consulte o manual da impressora."
   Ignore: Ignorar
   Ignore the click that fires when you lift after scrolling: Ignora o clique que ocorre ao soltar após rolagem
@@ -2846,6 +2878,7 @@ translations:
   It runs on its own: 'Roda sozinho'
   It saves the result and restarts Klipper when it finishes.: 'Ao terminar, salva o resultado e reinicia o Klipper.'
   It starts with your {} macro.: Ela começa com a sua macro {}.
+  It will be hidden from this list.: 'Ficará oculto nesta lista.'
   It's a new spool: É um carretel novo
   It's a tool: 'É uma ferramenta'
   Its filament is a different color.: 'O filamento dele é de outra cor.'
@@ -2935,6 +2968,7 @@ translations:
   Klipper has no [virtual_sdcard] section.: "O Klipper não tem uma seção [virtual_sdcard]."
   'Klipper has not loaded the timelapse macros, so no frames are captured. Add this line to printer.cfg and restart Klipper:': 'O Klipper não carregou as macros de timelapse, então nenhum quadro é capturado. Adicione esta linha ao printer.cfg e reinicie o Klipper:'
   Klipper is halted — restart firmware to continue: O Klipper está parado — reinicie o firmware para continuar
+  Klipper is not ready.: "O Klipper não está pronto."
   Klipper modules: 'Módulos do Klipper'
   Klipper is restarting. Timelapse frames are captured from the next print.: 'O Klipper está reiniciando. Os quadros do timelapse são capturados a partir da próxima impressão.'
   Klipper may restart: O Klipper pode reiniciar
@@ -2942,8 +2976,10 @@ translations:
   : O Klipper no host foi atualizado, e o firmware de uma ou mais placas controladoras é mais antigo. A mensagem do Klipper abaixo lista as placas.
   Klipper or Moonraker may restart while it updates.: 'O Klipper ou o Moonraker podem reiniciar durante a atualização.'
   Klipper ready: Klipper pronto
+  'Klipper reported an error: {}': "O Klipper reportou um erro: {}"
   Klipper reserves 'default' for new calibrations. Choose another name.: "O Klipper reserva 'default' para novas calibrações. Escolha outro nome."
   Klipper restarting - macros activating: 'Reiniciando o Klipper - ativando macros'
+  Klipper restarting...: "Klipper reiniciando..."
   Klipper restarts before calibrating.: 'O Klipper reinicia antes de calibrar.'
   Klipper restarts, about 20 s: O Klipper reinicia, cerca de 20 s
   Klipper shut down: Klipper desligou
@@ -2952,6 +2988,7 @@ translations:
   : "O Klipper parou de informar o progresso. A análise pode ficar sem memória em impressoras pequenas e deixar o Klipper travado, onde um reinício de firmware não o alcança. Desligue e ligue a impressora (ou reinicie o Klipper via SSH) e tente novamente."
   Klipper stopped reporting progress. Its analysis can run out of memory on small printers; restart Klipper, then try again.: "O Klipper parou de informar o progresso. A análise pode ficar sem memória em impressoras pequenas; reinicie o Klipper e tente novamente."
   Klipper stopped while the printer was finishing a step, so the remaining steps did not run.: ''
+  Klipper was not ready {}s after the restart: "O Klipper não estava pronto {} s após o reinício"
   Klipper will restart to apply changes.: O Klipper será reiniciado para aplicar as alterações.
   Klipper will restart to apply new settings.: Klipper será reiniciado para aplicar as novas configurações.
   'Klipper: ': 'Klipper: '
@@ -2971,6 +3008,7 @@ translations:
   LOAD CELLS: 'CÉLULAS DE CARGA'
   LOADED: CARREGADO
   LOADING HEALTH: 'QUALIDADE DE CARREGAMENTO'
+  "LOCAL SPOOLS": "CARRETÉIS LOCAIS"
   LOCKED: BLOQUEADO
   LOT-2024-001: LOT-2024-001
   LOUD: 'BARULHENTO'
@@ -3344,7 +3382,6 @@ translations:
   Measure pressure advance: Medir pressure advance
   Measure pressure advance automatically: 'Mede o Pressure Advance automaticamente'
   Measure resonances: Medir ressonâncias
-  Measure the tension with the Belt Tension tool, or as your manual shows.: "Meça a tensão com a ferramenta Tensão da correia ou conforme o manual."
   Measure this zone first: "Meça esta zona primeiro"
   ? Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed.
   : Meça a partir da mesa. Cantos nítidos, sem bojo e sem falhas, indicam o K certo. Cada linha é uma faixa de altura e o K que a impressora informou enquanto a imprimia.
@@ -3396,8 +3433,8 @@ translations:
   ? Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it.
   : 'O Moonraker parou nesta impressora e o HelixScreen não pode reiniciá-lo aqui. Desligue e ligue novamente a impressora para reiniciá-lo.'
   Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect.: 'O Moonraker parou nesta impressora, então o HelixScreen não consegue alcançar o Klipper. Reinicie-o para reconectar.'
-  ? Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Spoolman screen.
-  : 'O Moonraker está conectado ao Spoolman, que registra seus carretéis e quanto filamento resta. Veja-os na tela Spoolman.'
+  ? Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Filament Management screen.
+  : 'O Moonraker está conectado ao Spoolman, que registra seus carretéis e quanto filamento resta. Veja-os na tela Gerenciamento de filamento.'
   Moonraker is not responding at {}. It runs on this printer, so check that the Klipper and Moonraker services started.: O Moonraker não está respondendo em {}. Ele roda nesta impressora, então verifique se os serviços Klipper e Moonraker foram iniciados.
   Moonraker isn't running on {}. Restart it on that machine, or turn the printer off and on again.: 'O Moonraker não está em execução em {}. Reinicie-o nessa máquina, ou desligue e ligue novamente a impressora.'
   Moonraker keeps a queue of prints to run one after another. View it in the job queue.: 'O Moonraker mantém uma fila de impressões para rodar uma após a outra. Veja na fila de trabalhos.'
@@ -3471,6 +3508,7 @@ translations:
   My Custom Theme: Meu Tema Personalizado
   My Panel: Meu Painel
   My Printer: Minha Impressora
+  My Spools: 'Minhas bobinas'
   NEW: 'NOVO'
   ? "NEW HIGH SCORE!\n{}\nTap to play again"
   : "NOVO RECORDE!\n{}\nToque para jogar de novo"
@@ -3635,6 +3673,7 @@ translations:
   No prints this week: Sem impressões esta semana
   No prints yet: Sem impressões ainda
   No profiles available: Nenhum perfil disponível
+  No reader found: 'Nenhum leitor encontrado'
   No reply from the gateway or the internet: "Sem resposta do gateway nem da internet"
   No sensor fitted for this distance: "Nenhum sensor instalado para esta distância"
   No sensors detected: Nenhum sensor detectado
@@ -3695,6 +3734,7 @@ translations:
   Not a tool: 'Não é uma ferramenta'
   "Not a tool: tool changes and per-tool filament won't include this extruder": 'Não é uma ferramenta: as trocas de ferramenta e o filamento por ferramenta não incluirão este extrusor'
   Not added: Não adicionado
+  'Not all of it was saved: {}': 'Nem tudo foi salvo: {}'
   Not available here. Update from a terminal.: Não disponível aqui. Atualize a partir de um terminal.
   Not available now: Indisponível no momento
   Not calibrated: Não calibrado
@@ -3723,7 +3763,12 @@ translations:
   Not sure: Não sei
   Not turned: 'Não girado'
   Not run: 'Não executado'
-  'Not saved: {}. Try again.': "Não salvo: {}. Tente novamente."
+  'Choose a material to save this.': 'Escolha um material para salvar.'
+  'Not saved: no material was chosen.': 'Não salvo: nenhum material foi escolhido.'
+  'Not saved: a different spool is here now.': 'Não salvo: agora há outro carretel aqui.'
+  'Not saved: the printer changed.': 'Não salvo: a impressora mudou.'
+  'Not saved: {} is still saving. Try again.': 'Não salvo: {} ainda está salvando. Tente novamente.'
+  'Not saved: {}.': 'Não salvo: {}.'
   Not set: Não definido
   'Not undone: the lane changed since that save.': 'Não desfeito: a lane mudou desde esse salvamento.'
   'Not undone: the printer changed since that save.': 'Não desfeito: a impressora mudou desde esse salvamento.'
@@ -3879,7 +3924,6 @@ translations:
   OpenAMS manages this spool's link: "O OpenAMS gerencia o vínculo deste carretel"
   This filament system has no tip forming to tune: 'Este sistema de filamento não tem formação de ponta para ajustar'
   This filament system keeps its own spool records: "Este sistema de filamento mantém os próprios registros de carretéis"
-  AFC has no Spoolman configured: "O AFC não tem o Spoolman configurado"
   Opened: Aberta
   Operation: 'Operação'
   Operation already in progress: Operação já em andamento
@@ -4017,12 +4061,15 @@ translations:
   Phomemo (Bluetooth): Phomemo (Bluetooth)
   Phomemo M110: Phomemo M110
   Phone: Telefone
+  Phone connected. Scan the code again to open the setup page.: 'Telefone conectado. Escaneie o código de novo para abrir a página de configuração.'
   Phone puts 1 2 3 on the top row, calculator puts 7 8 9 there: Telefone põe 1 2 3 na linha de cima, calculadora põe 7 8 9
   Photo unavailable: 'Foto indisponível'
   Pick: Escolher
   Pick Color: Escolher Cor
   Pick a lane that holds filament.: 'Escolha uma lane com filamento.'
   Pick how HelixScreen behaves. You can change any of these later in Settings.: 'Escolha como o HelixScreen se comporta. Você pode mudar tudo depois em Configurações.'
+  Pick lane: 'Escolher lane'
+  Pick the Lane Here: 'Escolher a lane aqui'
   Pick the best band: Escolha a melhor faixa
   Pick the material below: Escolha o material abaixo
   Pick up: 'Montar'
@@ -4355,6 +4402,10 @@ translations:
   Provide {}: 'Forneça {}'
   Pull: "Puxar"
   Pull now: "Puxe agora"
+  Pull out by hand: "Puxar à mão"
+  Pull the External filament out by hand, then load the slot again.: "Puxe o filamento externo à mão e carregue o slot novamente."
+  Pull the External filament out by hand, then load {} again.: "Puxe o filamento externo à mão e carregue {} novamente."
+  Pull the filament out by hand: "Puxe o filamento à mão"
   Pull the filament out of the toolhead by hand, then load again.: Puxe o filamento para fora do cabeçote à mão e carregue novamente.
   ? Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off, then put the strand back into its lane so the unit loads it for the next pass.
   : 'Puxe o filamento para fora da unidade se ainda não saiu e olhe a ponta. Corte a ponta formada e coloque o filamento de volta na lane para que a unidade o carregue para a próxima passagem.'
@@ -4384,6 +4435,7 @@ translations:
   Push the filament into the head until the extruder grabs it, then try again.: 'Empurre o filamento no cabeçote até o extrusor prendê-lo e tente novamente.'
   ? Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again.
   : Empurre o filamento em {} até o alimentador pegá-lo, corte a ponta reta e verifique se o sensor do slot não está preso, e tente novamente.
+  'Put it in:': 'Colocar em:'
   Put the build plate back on the bed.: 'Recoloque a placa na mesa.'
   Put the build plate back on, aligned, then retry.: 'Recoloque a placa, alinhada, e tente novamente.'
   Put the strand back into its lane so the unit loads it, then run the pass.: 'Coloque o filamento de volta na lane para que a unidade o carregue e então execute a passagem.'
@@ -4450,6 +4502,7 @@ translations:
   Re-syncs Happy Hare's tracked state with the hardware.: Ressincroniza o estado rastreado do Happy Hare com o hardware.
   Re-test: Testar novamente
   Reaches {:g} mm from the center, past this printer's {:g} mm radius.: 'Chega a {:g} mm do centro, além do raio de {:g} mm desta impressora.'
+  'Reader error: {}': 'Erro do leitor: {}'
   Reading a slot's RFID tag moves filament, and the toolhead is still loaded.: Ler a etiqueta RFID de um slot move o filamento, e o cabeçote ainda está carregado.
   Reading the current settings...: 'Lendo as configurações atuais...'
   Readings don't repeat: "As leituras não se repetem"
@@ -4623,6 +4676,7 @@ translations:
   Restart Firmware?: Reiniciar firmware?
   Restart HelixScreen: Reiniciar HelixScreen
   Restart Klipper: Reiniciar Klipper
+  Restart Klipper to save?: "Reiniciar o Klipper para salvar?"
   Restart Klipper without rebooting: Reiniciar o Klipper sem reiniciar o host
   Restart Klipper?: 'Reiniciar o Klipper?'
   Restart Moonraker: Reiniciar Moonraker
@@ -4826,6 +4880,7 @@ translations:
   Save Z-Offset?: Salvar Z-Offset?
   Save a support bundle: Guardar um pacote de suporte
   Save all: 'Salvar tudo'
+  Save and Restart: "Salvar e reiniciar"
   Save and restart Klipper: Salvar e reiniciar o Klipper
   Save as {} mesh?: "Salvar como malha de {}?"
   Save calibration: Salvar calibração
@@ -4857,16 +4912,21 @@ translations:
   "Saved {} mm, {} mm after Save": "Salvo {} mm, {} mm após salvar"
   Saved for {}. Every {} print starts with it.: 'Salvo para {}. Toda impressão em {} começa com ele.'
   Saved offset: "Offset salvo"
+  Saved on this printer only. Spoolman is offline, so price, location, lot and notes stay here unsaved.: 'Salvo apenas nesta impressora. O Spoolman está offline, então o preço, a localização, o lote e as notas ficam aqui sem salvar.'
+  'Saved on this printer only: Spoolman is offline.': 'Salvo apenas nesta impressora: o Spoolman está offline.'
   Saved to Spoolman, but the spool's price, location, lot and notes didn't save.: 'Salvo no Spoolman, mas o preço, a localização, o lote e as notas do carretel não foram salvos.'
   Saved to crash_report.txt (QR not available): Salvo em crash_report.txt (QR não disponível)
   Saved to printer configuration.: Salvo na configuração da impressora.
   Saved to the printer config. It survives a restart.: "Salvo na configuração da impressora. Permanece após reiniciar."
   Saved to {}. It applies whenever this filament becomes active.: Salvo em {}. É aplicado sempre que este filamento ficar ativo.
   Saved values, and whether to ask before running: 'Valores salvos e se deve perguntar antes de executar'
-  Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved.: 'Salvo. O Spoolman está offline, então o preço, a localização, o lote e as notas ficam aqui sem salvar.'
+  Saved, but Spoolman is offline, so price, location, lot and notes weren't.: 'Salvo, mas o Spoolman está offline, então o preço, a localização, o lote e as notas não foram salvos.'
+  Saved, but {} could not be cleared and still shows this spool.: 'Salvo, mas não foi possível limpar {}, que ainda mostra este carretel.'
+  Saved. It takes effect at the next Klipper restart.: "Salvo. Tem efeito na próxima reinicialização do Klipper."
   Saved. The Calibration screen shows the new results.: 'Salvo. A tela de calibração mostra os novos resultados.'
   Saves a camera photo after layer 2 and when each print ends, shown in print history.: 'Salva uma foto da câmera após a camada 2 e ao fim de cada impressão, exibida no histórico de impressão.'
   Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear.: Salva a posição da impressão cerca de uma vez por segundo para que a impressão possa ser retomada após uma queda de energia. Em um cartão SD isso aumenta o desgaste.
+  Saves to Klipper config and restarts Klipper.: "Salva na configuração do Klipper e reinicia o Klipper."
   Saves to Klipper config and restarts firmware.: Salva na configuração do Klipper e reinicia o firmware.
   'Saves to Spoolman spool #{}': 'Salva no carretel #{} do Spoolman'
   Saves when the filament operation finishes.: 'Salva quando a operação de filamento terminar.'
@@ -4899,14 +4959,18 @@ translations:
   Scan Label: Escanear Etiqueta
   Scan QR Code: Escanear Código QR
   Scan Spool QR Code: Escanear Código QR da Bobina
+  Scan Spool Tag: 'Ler etiqueta do carretel'
   Scan and select a Bluetooth printer first: Escaneie e selecione uma impressora Bluetooth primeiro
   Scan for Printers: Buscar Impressoras
+  ? Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
+  : 'Escaneie o código com a câmera do telefone para entrar em "{}", ou entre a partir de qualquer telefone ou computador. A página de configuração abre sozinha.'
   Scan the spool label with your barcode scanner: 'Escaneie a etiqueta do carretel com o leitor de código de barras'
   Scan with your phone to save these values: Escaneie com o telefone para salvar estes valores
   Scanner: Leitor
   ? Scanner bonded but didn't attach as a keyboard. Try turning the scanner off and on, then tap Pair again. If that fails, add ClassicBondedOnly=false to /etc/bluetooth/input.conf.
   : Scanner emparelhado, mas não conectou como teclado. Tente desligar e ligar o scanner, depois toque em Pair novamente. Se isso falhar, adicione ClassicBondedOnly=false em /etc/bluetooth/input.conf.
   Scanning for networks...: Escaneando redes...
+  Scanning is off: 'A leitura está desligada'
   Scanning...: Escaneando...
   'Score: 0': 'Pontuação: 0'
   'Score: {}': 'Pontuação: {}'
@@ -5036,11 +5100,13 @@ translations:
   Set %s to %s: 'Definir %s como %s'
   Set Active: Definir Ativo
   Set PIN: Definir PIN
+  Set Up WiFi: 'Configurar WiFi'
   Set a drying temperature and a duration, then start again.: Defina uma temperatura e uma duração de secagem e inicie novamente.
   Set and watch the bed temperature: Ajustar e acompanhar a temperatura da mesa
   Set and watch the chamber temperature: Ajustar e acompanhar a temperatura da câmara
   Set and watch the nozzle temperature: Ajustar e acompanhar a temperatura do bico
   Set both heights: "Defina as duas alturas"
+  Set by tag reader: 'Definido pelo leitor de etiquetas'
   Set duration between 1 and {} minutes: 'Defina uma duração entre 1 e {} minutos'
   Set how bright the screen is and when it rests. You can change any of these later in Settings.: 'Defina o brilho da tela e quando ela descansa. Você pode mudar tudo depois em Configurações.'
   Set local timezone for time display: Definir fuso horário local para exibição
@@ -5157,6 +5223,10 @@ translations:
   Sliced for a Different Setup: 'Fatiado para outra configuração'
   Sliced for a High Flow nozzle on T{}; the printer has a standard one.: 'Fatiado para um bico High Flow em T{}; a impressora tem um bico padrão.'
   Sliced for a standard nozzle on T{}; the printer has High Flow.: 'Fatiado para um bico padrão em T{}; a impressora tem High Flow.'
+  Sliced for a High Flow nozzle; the printer has a standard one.: 'Fatiado para um bico High Flow; a impressora tem um bico padrão.'
+  Sliced for a standard nozzle; the printer has High Flow.: 'Fatiado para um bico padrão; a impressora tem High Flow.'
+  The print changed while you were deciding, so nothing was canceled.: 'A impressão mudou enquanto você decidia, então nada foi cancelado.'
+  Klipper isn't ready, so the nozzle size can't be changed: 'O Klipper não está pronto, então o tamanho do bico não pode ser alterado'
   Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.: 'Fatiado para um bico de {:g} mm em T{}; a impressora tem {:g} mm.'
   Sliced for {}, not {}.: 'Fatiado para {}, não para {}.'
   Slicer: Fatiador
@@ -5183,6 +5253,7 @@ translations:
   Soft filament is never unloaded: "Filamento flexível nunca é descarregado"
   Software Updates: Atualizações de Software
   Solid: 'Sólido'
+  Some backup files could not be restored.: "Alguns ficheiros de cópia de segurança não puderam ser restaurados."
   Some filaments don't match the slicer's intent.: Alguns filamentos não correspondem à intenção do fatiador.
   'Some mapped slots are short on filament:': 'Alguns slots mapeados estão com pouco filamento:'
   Some settings will take effect after restart.: Algumas configurações terão efeito após reiniciar.
@@ -5217,15 +5288,20 @@ translations:
   Spool Info: Info da bobina
   Spool Not Found: 'Carretel não encontrado'
   Spool Size: Tamanho do Carretel
+  Spool Tag Reader: 'Leitor de etiquetas do carretel'
   Spool Weight (g): Peso do Carretel (g)
   Spool archived: Carretel arquivado
   Spool created successfully: Bobina criada com sucesso
   Spool deleted: Carretel excluído
+  'Spool detected: {}': 'Carretel detectado: {}'
+  "Spool is empty, archive it": "O carretel está vazio, arquivá-lo"
   Spool is empty, archive it in Spoolman: 'O carretel está vazio, arquivá-lo no Spoolman'
   Spool menu: 'Menu do carretel'
   Spool motor: Motor da bobina
   Spool saved: Carretel salvo
+  Spool scanned: 'Carretel escaneado'
   Spool switching per tool and lane: 'Troca de carretel por ferramenta e lane'
+  'Spool tag read: {}': 'Etiqueta do carretel lida: {}'
   Spool wt (g): Peso carretel (g)
   Spoolman: Spoolman
   Spoolman Details: 'Detalhes do Spoolman'
@@ -5248,10 +5324,10 @@ translations:
   Spoolman support is off in Happy Hare: "O suporte ao Spoolman está desligado no Happy Hare"
   Spoolman unavailable — filament weights may be stale: Spoolman indisponível — os pesos do filamento podem estar desatualizados
   Spoolman was not configured.: Spoolman não estava configurado.
-  'Spoolman: %zu Spool': 'Spoolman: %zu Bobina'
-  'Spoolman: %zu Spools': 'Spoolman: %zu Bobinas'
-  'Spoolman: %zu/%zu Spool': 'Spoolman: %zu/%zu Bobina'
-  'Spoolman: %zu/%zu Spools': 'Spoolman: %zu/%zu Bobinas'
+  '%zu Spool': '%zu Bobina'
+  '%zu Spools': '%zu Bobinas'
+  '%zu/%zu Spool': '%zu/%zu Bobina'
+  '%zu/%zu Spools': '%zu/%zu Bobinas'
   SpoolmanDB search failed: 'Falha na busca no SpoolmanDB'
   Spools: 'Carretéis'
   Spools Used on This Printer: Carretéis usados nesta impressora
@@ -5554,6 +5630,7 @@ translations:
   'That setting cannot be changed while a print is running': 'Essa configuração não pode ser alterada durante uma impressão'
   That size is already set: "Esse tamanho já está definido"
   That slot cannot stand in for this one: Esse slot não pode substituir este
+  "That spool is no longer in the registry.": "Esse carretel não está mais no registro."
   That tool is already loaded: Essa ferramenta já está carregada
   That toolhead can no longer take over the print: 'Esse cabeçote não pode mais continuar a impressão'
   That turn didn't register yet. Loosen {0} a little more.: "Esse giro ainda não apareceu. Afrouxe {0} um pouco mais."
@@ -5632,6 +5709,7 @@ translations:
   The buffer saw no movement for 16 seconds. Check for a blockage between the CFS and the extruder, or a stuck buffer: O buffer não detectou movimento por 16 segundos. Verifique se há obstrução entre o CFS e o extrusor, ou um buffer travado
   The build plate should be on the bed but reads as removed.: 'A placa deveria estar na mesa, mas aparece como retirada.'
   The calibration was asked for with invalid settings.: 'A calibração foi pedida com configurações inválidas.'
+  The calibration's results are still waiting to be saved. Saving your pick now restarts Klipper and drops them.: "Os resultados da calibração ainda aguardam para ser salvos. Salvar sua escolha agora reinicia o Klipper e os descarta."
   The camera did not confirm that timelapse recording started.: 'A câmera não confirmou o início da gravação do timelapse.'
   The camera saw filament stuck to the nozzle.: 'A câmera viu filamento grudado no bico.'
   The camera saw material where it should not be.: 'A câmera viu material onde não deveria haver.'
@@ -5645,9 +5723,15 @@ translations:
   'The chamber temperature reading is out of range: its sensor is loose or damaged.': 'A leitura da temperatura da câmara está fora da faixa: o sensor está solto ou danificado.'
   The chamber wait already ended; nothing was stopped.: 'A espera da câmara já terminou; nada foi parado.'
   The chamber's circulation fan is on but reads no speed.: 'O ventilador de circulação da câmara está ligado, mas não indica velocidade.'
+  "The change could not be checked: the printer's settings could not be read": "Não foi possível verificar a alteração: as definições da impressora não puderam ser lidas"
   ? The change takes effect after Klipper restarts. This will restart Klipper firmware. Any active operations will be interrupted.
   : A mudança tem efeito depois que o Klipper reiniciar. O firmware Klipper será reiniciado. Operações ativas serão interrompidas.
+  The change takes effect after Klipper restarts. This will restart Klipper. Any active operations will be interrupted.: "A mudança tem efeito depois que o Klipper reiniciar. O Klipper será reiniciado. Operações ativas serão interrompidas."
   'The change was not applied: the current settings could not be saved for a revert.': 'A alteração não foi aplicada: não foi possível salvar as configurações atuais para reverter.'
+  'The change was not applied: the printer still uses the old value': "A alteração não foi aplicada: a impressora continua a usar o valor anterior"
+  The change was not saved, and {} could not be put back. Its backup is kept in {}.: "A alteração não foi guardada e não foi possível restaurar {}. A cópia de segurança está em {}."
+  The change was not saved. Your config was not changed.: "A alteração não foi guardada. A sua configuração não foi modificada."
+  The change was not saved. Your config was put back.: "A alteração não foi guardada. A sua configuração foi restaurada."
   ? 'The coach listens for a message the printer sends as each strip starts, and this printer''s configuration does not load the module that sends it. Add this line to printer.cfg, restart Klipper, and try again: [respond]'
   : 'O treinador espera uma mensagem que a impressora envia no início de cada faixa, e a configuração desta impressora não carrega o módulo que a envia. Adicione esta linha ao printer.cfg, reinicie o Klipper e tente novamente: [respond]'
   The colors this head was printed in: 'As cores em que este cabeçote foi impresso'
@@ -5661,6 +5745,8 @@ translations:
   : A placa controladora não conseguiu acompanhar a taxa de passos pedida, geralmente porque micropassos altos se somam a uma velocidade alta, ou o host travou.
   The controller boards Klipper runs on. See their load in the system settings.: 'As placas controladoras em que o Klipper roda. Veja a carga delas nas configurações do sistema.'
   The cooling strokes run in the blue band. It belongs inside the heatsink.: 'Os cursos de resfriamento ocorrem na faixa azul. Ela deve ficar dentro do dissipador.'
+  "The copy did not finish": "A cópia não terminou"
+  "The copy did not finish: {}": "A cópia não terminou: {}"
   The corners, from above and the side. Measure up from the plate.: "Os cantos, vistos de cima e de lado. Meça para cima a partir da mesa."
   The curve draws in as the axis sweeps: 'A curva é desenhada durante a varredura do eixo'
   The cutter blade didn't return — check for filament wrapped around the cutting mechanism: A lâmina não retornou. Verifique se há filamento enrolado no mecanismo de corte
@@ -5768,6 +5854,7 @@ translations:
   The lane forgets this spool. The filament itself stays where it is.: 'A lane esquece este carretel. O filamento continua onde está.'
   The lane is empty and ready for a new spool.: 'A lane está vazia e pronta para um novo carretel.'
   The lane is loaded. Resume the print?: 'A lane está carregada. Retomar a impressão?'
+  The lane settings weren't changed, and the spool wasn't saved. Change the spool again to save it.: 'As configurações do lane não foram alteradas e o carretel não foi salvo. Altere o carretel novamente para salvá-lo.'
   The lane settings weren't changed, and the spool wasn't saved. Press Save to save the spool.: 'As configurações da lane não foram alteradas e o carretel não foi salvo. Toque em Salvar para salvar o carretel.'
   The lane settings weren't changed.: 'As configurações da lane não foram alteradas.'
   The lane that takes over when this one runs out: 'A lane que assume quando esta acaba'
@@ -5862,6 +5949,7 @@ translations:
   The printer can measure pressure advance on its own. Run it on the PA calibration screen.: 'A impressora pode medir o pressure advance por conta própria. Execute na tela Calibração de PA.'
   The printer can pause at a chosen layer, for a filament swap or an insert. Set the layer from the print preview.: 'A impressora pode pausar em uma camada escolhida, para trocar o filamento ou colocar um inserto. Defina a camada na pré-visualização da impressão.'
   The printer changed while you were deciding. Try again.: "A impressora mudou enquanto você decidia. Tente novamente."
+  The printer changed.: "A impressora mudou."
   The printer config has no section for this toolhead: "A configuração da impressora não tem seção para este cabeçote"
   The printer could not connect to one of its boards at startup.: 'A impressora não conseguiu se conectar a uma de suas placas na inicialização.'
   'The printer could not get the head ready: homing, picking up the head or heating the nozzle failed.': 'A impressora não conseguiu preparar o cabeçote: falhou o homing, a coleta do cabeçote ou o aquecimento do bico.'
@@ -5870,6 +5958,7 @@ translations:
   The printer did not change its bed check: 'A impressora não alterou a verificação da mesa'
   'The printer did not change its bed check: {}': 'A impressora não alterou a verificação da mesa: {}'
   The printer did not confirm the calibration.: "A impressora não confirmou a calibração."
+  The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again.: "A impressora não confirmou a alteração, por isso pode estar guardada ou não. Verifique a definição antes de guardar novamente."
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': 'A impressora não confirmou o início da impressão ({}). Ela ainda pode começar: verifique a impressora antes de iniciar de novo.'
   The printer did not finish the calibration.: "A impressora não concluiu a calibração."
   The printer did not report its toolhead limits.: 'A impressora não informou os limites do cabeçote.'
@@ -5957,6 +6046,7 @@ translations:
   The printer swaps between several toolheads. Manage the tools on the filament system screen.: 'A impressora alterna entre vários cabeçotes. Gerencie as ferramentas na tela do sistema de filamento.'
   The printer was stopped: 'A impressora foi parada'
   The printer's computer fell behind: O computador da impressora ficou para trás
+  The printer's config could not be read, so nothing was changed.: "Não foi possível ler a configuração da impressora, por isso nada foi alterado."
   The printer's firmware chooses where to switch on runout: O firmware da impressora escolhe para onde trocar ao acabar
   ? The remaining steps will not run. The printer finishes the command it is running first, and its heaters stay on until then.
   : "As etapas restantes não serão executadas. A impressora termina primeiro o comando em andamento, e os aquecedores ficam ligados até lá."
@@ -5983,6 +6073,10 @@ translations:
   The slot asked to eject still has its filament loaded in the toolhead.: O slot que deve ser ejetado ainda tem o filamento carregado no cabeçote.
   The slot chosen for this tool change has no filament at its inlet.: O slot escolhido para esta troca de ferramenta não tem filamento na entrada.
   The speed of one fan you choose: A velocidade de uma ventoinha escolhida
+  The spool could not be put back on {}.: 'Não foi possível devolver o carretel para {}.'
+  "The spool was added, but the lane didn't take it: {}.": 'O carretel foi adicionado, mas a lane não o aceitou: {}.'
+  The spool's record was saved, but a different spool is here now.: 'O registro do carretel foi salvo, mas agora há outro carretel aqui.'
+  "The spool's record was saved, but not the lane: {}.": 'O registro do carretel foi salvo, mas a lane não: {}.'
   The step didn't finish: "A etapa não terminou"
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: 'A máscara de sub-rede não é válida. Use um formato como 255.255.255.0 ou 24.'
   The temperature was changed elsewhere.: "A temperatura foi alterada em outro lugar."
@@ -6042,6 +6136,7 @@ translations:
   The update failed: 'A atualização falhou'
   The updater couldn't join WiFi. Try again when it's back.: 'O atualizador não conseguiu se conectar ao WiFi. Tente novamente quando ele voltar.'
   The updater stopped. Try the update again.: 'O atualizador parou. Tente a atualização novamente.'
+  The weight was saved on the lane, but not in the spool registry.: 'O peso foi salvo na lane, mas não no registro de carretéis.'
   'The {0} motor was not measured: {1}.': 'O motor {0} não foi medido: {1}.'
   'The update stopped reporting. Its result is unknown: check the printer before using it.': 'A atualização parou de informar. O resultado é desconhecido: verifique a impressora antes de usá-la.'
   The update's result is unknown: 'O resultado da atualização é desconhecido'
@@ -6116,6 +6211,7 @@ translations:
   : Este dispositivo tem muito pouca RAM. A calibração de ressonância consome muita memória e pode causar um erro "Timer Too Close". Continuar mesmo assim?
   'This display is too slow to listen to belts live: one pluck takes {:.0f} ms here, and it has {:.0f} ms.': 'Esta tela é lenta demais para ouvir as correias ao vivo: um dedilhado leva aqui {:.0f} ms, e há {:.0f} ms disponíveis.'
   This doesn't match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?: Isto não corresponde ao carretel do Spoolman vinculado. Adicionar como um novo carretel ou atualizar o vinculado para corresponder?
+  "This doesn't match the linked spool. Update it, or unlink and keep it on this slot?": "Não corresponde ao carretel vinculado. Atualizá-lo ou desvinculá-lo e mantê-lo neste slot?"
   This dryer cannot change a running cycle. It stops, then starts again at {} for {} h.: 'Este secador não pode alterar um ciclo em andamento. Ele para e começa de novo a {} por {} h.'
   This dryer cannot run while filament from the unit is loaded: 'Este secador não pode funcionar enquanto houver filamento da unidade carregado'
   Failed to start. See the Moonraker log.: "Falha ao iniciar. Veja o log do Moonraker."
@@ -6167,6 +6263,7 @@ translations:
   This print does not report layers, so no layer pause can be scheduled.: 'Esta impressão não informa camadas, então não é possível agendar uma pausa em uma camada.'
   This print needs about %.0fg but the spool has about %.0fg remaining. Start anyway?: Esta impressão precisa de cerca de %.0fg, mas o carretel tem cerca de %.0fg restantes. Iniciar mesmo assim?
   This print never reports layer {}.: 'Esta impressão nunca informa a camada {}.'
+  This printer can record timelapses. Turn recording on or off in the timelapse settings.: 'Esta impressora pode gravar timelapses. Ligue ou desligue a gravação nas configurações de timelapse.'
   This printer cannot calibrate tool offsets automatically: Esta impressora não consegue calibrar os offsets de ferramenta automaticamente
   This printer cannot stream the sweep to the screen: 'Esta impressora não consegue mostrar a varredura na tela'
   This printer doesn't accept that nozzle size: "Esta impressora não aceita esse tamanho de bico"
@@ -6179,6 +6276,7 @@ translations:
   This printer has no automatic unload. Cut the filament at the head and pull it out by hand.: Esta impressora não tem descarga automática. Corte o filamento no cabeçote e retire-o à mão.
   This printer has no nozzle force sensor.: 'Esta impressora não tem sensor de força no bico.'
   This printer has no such toolhead: "Esta impressora não tem esse cabeçote"
+  This printer has no timelapse recording: 'Esta impressora não tem gravação de timelapse'
   This printer has no timezone, so its clock reads UTC. Pick yours.: "Esta impressora não tem fuso horário, então o relógio mostra UTC. Escolha o seu."
   'This printer has no {} command, so the Z-offset cannot be saved.': 'Esta impressora não tem o comando {}, então o Z-offset não pode ser salvo.'
   'This printer keeps the Z offset on its own: nothing to save.': 'Esta impressora guarda o Offset Z sozinha: nada para salvar.'
@@ -6221,6 +6319,7 @@ translations:
   This slot feeds no tool: 'Este slot não alimenta nenhuma ferramenta'
   This spool ran out, so the CFS cannot pull the leftover filament back.: 'Este carretel acabou, então o CFS não consegue recolher o filamento restante.'
   This spool's details haven't loaded from Spoolman yet. Try Save again.: 'Os detalhes deste carretel ainda não foram carregados do Spoolman. Toque em Salvar novamente.'
+  This spool's details haven't loaded from Spoolman yet. Try again.: 'Os detalhes deste carretel ainda não foram carregados do Spoolman. Tente novamente.'
   This strip did not print.: Esta faixa não foi impressa.
   This system does not support bypass mode: 'Este sistema não oferece suporte ao modo bypass'
   This theme: Este tema
@@ -6413,6 +6512,7 @@ translations:
   Try Again: 'Tentar novamente'
   Try again: 'Tentar novamente'
   Try again in a moment.: 'Tente novamente em instantes.'
+  Try again.: 'Tente novamente.'
   Try again. If it keeps happening, reseat the accelerometer cable.: Tente novamente. Se continuar acontecendo, reassente o cabo do acelerômetro.
   Try higher: Tentar mais alto
   Try lower: Tentar mais baixo
@@ -6576,6 +6676,7 @@ translations:
   Update from a Terminal: Atualizar a partir de um terminal
   Update installed!: Atualização instalada!
   Update printer software and firmware: 'Atualize o software e o firmware da impressora'
+  "Update spool": "Atualizar carretel"
   Update the HelixPrint plugin to 1.5.0 to hide old PRINT_START calls.: 'Atualize o plugin HelixPrint para 1.5.0 para ocultar as chamadas antigas do PRINT_START.'
   'Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}.': 'Atualizar também o modelo do aquecedor INDX? {} agora contém {}: densidade {:.2f}, capacidade térmica {:.2f}.'
   Update the helper macros to save per material.: 'Atualize as macros de ajuda para salvar por material.'
@@ -6615,6 +6716,7 @@ translations:
   Use Hyperlapse: 'Usar Hyperlapse'
   Use Measured Color: 'Usar cor medida'
   Use New Address: 'Usar novo endereço'
+  Use Settings Instead: 'Usar Configurações'
   Use This Height: "Usar esta altura"
   Use Unload before Eject: 'Use Descarregar antes de Ejetar'
   Use as bypass: "Usar como bypass"
@@ -6739,8 +6841,8 @@ translations:
   What happens next: 'O que acontece a seguir'
   What happens when a print ends: 'O que acontece ao terminar uma impressão'
   What it does: O que faz
-  ? When a slicer uploads and starts a file that moves past this printer's travel, heats past its limits or uses a missing tool, keep the file but do not start it.
-  : 'Quando um fatiador envia e inicia um arquivo que vai além do curso desta impressora, aquece acima dos limites ou usa uma ferramenta que não existe, manter o arquivo mas não iniciá-lo.'
+  ? When a slicer uploads and starts a file that moves past this printer's travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it.
+  : 'Quando um fatiador envia e inicia um arquivo que vai além do curso desta impressora, aquece acima dos limites, usa uma ferramenta que não existe ou foi fatiado para outro tamanho de bico, manter o arquivo mas não iniciá-lo.'
   When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs.: Quando habilitado, apenas a macro é executada. Quando desabilitado, as temperaturas são definidas primeiro, depois a macro é executada.
   When it is safe, restart the firmware.: Quando for seguro, reinicie o firmware.
   When this spool runs out, printing continues from {}.: 'Quando este carretel acabar, a impressão continua a partir de {}.'
@@ -7075,6 +7177,7 @@ translations:
   one look at each tower: "uma olhada em cada torre"
   one restart: um reinício
   optional: opcional
+  or open {} in a browser: 'ou abra {} em um navegador'
   or type a macro name: ou digite um nome de macro
   over memory budget: acima do orçamento de memória
   paper test: 'teste do papel'
@@ -7119,6 +7222,7 @@ translations:
   tall: de altura
   target {}%: 'alvo {}%'
   target {}°: 'alvo {}°'
+  that place is no longer there: 'esse lugar não existe mais'
   the ACE can't store '%' in a material name: "o ACE não pode guardar '%' num nome de material"
   the ACE can't store an apostrophe in a material name: "o ACE não pode guardar um apóstrofo num nome de material"
   the ACE can't store control characters in a material name: "o ACE não pode guardar caracteres de controlo num nome de material"
@@ -7129,6 +7233,7 @@ translations:
   the extruder: o extrusor
   the left belt: "correia esquerda"
   the lower belt: "correia inferior"
+  the printer changed: 'a impressora mudou'
   the printer did not confirm it: "a impressora não confirmou"
   the printer refused it: "a impressora recusou"
   the right belt: "correia direita"
@@ -7194,6 +7299,7 @@ translations:
   '{} Settings': 'Configurações de {}'
   '{} Tools': '{} ferramentas'
   '{} accelerometers': '{} acelerômetros'
+  '{} already has filament recorded. Load it on its own.': '{} já tem filamento registrado. Carregue separadamente.'
   '{} and {}': '{} e {}'
   '{} and {} are both mapped here': '{} e {} estão ambos atribuídos aqui'
   ? '{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping.'
@@ -7294,6 +7400,7 @@ translations:
   '{} kept crashing the panel; pick a printer to connect': '{} travou a tela repetidamente; escolha uma impressora para conectar'
   '{} linked to Spoolman spool #{} from its tag': 'Vinculação de {} ao carretel #{} do Spoolman pela etiqueta'
   '{} loads': '{} carregamentos'
+  "{} local spools are not in Spoolman yet": "{} carretéis locais ainda não estão no Spoolman"
   '{} m': '{} m'
   '{} macro not configured': Macro {} não configurado
   '{} maintenance tasks are due': "{} tarefas de manutenção pendentes"
@@ -7361,11 +7468,13 @@ translations:
   '{} turn': "{} volta"
   '{} turns': "{} voltas"
   '{} updated': 'Atualização de {}'
+  '{} was left without its spool.': '{} ficou sem seu carretel.'
   '{} widgets': '{} widgets'
   '{} width sensor': 'Sensor de largura {}'
   ? '{} will switch to a slot whose filament type AND color both match the active spool and whose own port sensor reads filament present.'
   : '{} mudará para um slot cujo tipo de filamento E cor correspondam ao carretel ativo e cujo próprio sensor de porta detecte filamento presente.'
   '{} {:.0f}% of that value is kept.': '{} {:.0f}% desse valor é mantido.'
+  '{} {} scanned': '{} {} escaneado'
   '{} · pick what to run, then it runs on its own': '{} · escolha o que executar, depois funciona sozinho'
   '{} · {}': '{} · {}'
   '{} · {} firmware': '{} · firmware {}'
@@ -7374,8 +7483,15 @@ translations:
   '{} → {}: no filament loaded.': '{} → {}: nenhum filamento carregado.'
   "{}'s nozzle is still heating": 'O bico de {} ainda está aquecendo'
   '{}, {}': '{}, {}'
+  '{}. Your config could not be put back: {}': "{}. Não foi possível restaurar a sua configuração: {}"
+  '{}. Your config was put back, but Klipper did not come back ready. Restart it from the printer.': "{}. A sua configuração foi restaurada, mas o Klipper não voltou a ficar pronto. Reinicie-o a partir da impressora."
+  '{}. Your config was put back, but Klipper was not restarted: {}': "{}. A sua configuração foi restaurada, mas o Klipper não foi reiniciado: {}"
+  '{}. Your config was put back, but the restart did not go through. Restart Klipper from the printer.': "{}. A sua configuração foi restaurada, mas o reinício não foi concluído. Reinicie o Klipper a partir da impressora."
+  '{}. Your config was put back.': "{}. A sua configuração foi restaurada."
   '{}/{} · needs you': "{}/{} · precisa de você"
+  '{}: the second change was not saved': '{}: a segunda alteração não foi salva'
   "{}: the tag names Spoolman spool #{}, which doesn't exist": '{}: a etiqueta indica o carretel #{} do Spoolman, que não existe'
+  '{}: {}': '{}: {}'
   '{}: {} at {}°C': '{}: {} a {}°C'
   '{}:{:02} elapsed': '{}:{:02} decorrido'
   '{}% left': '{}% restante'

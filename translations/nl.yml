@@ -131,6 +131,7 @@ translations:
   1 hour ago: 1 uur geleden
   1 layer: 1 laag
   1 line in helixscreen.env was ignored: 1 regel in helixscreen.env is genegeerd
+  "1 local spool is not in Spoolman yet": "1 lokale spoel staat nog niet in Spoolman"
   1 min: 1 min
   1 min ago: 1 min geleden
   1 minute: 1 minuut
@@ -298,10 +299,13 @@ translations:
   A sheet of printer paper: Een vel printerpapier
   A shell on the machine running this screen: Een shell op de machine waarop dit scherm draait
   A spool may be tangled or the drive gear is jammed: Een spoel zit mogelijk in de knoop of het aandrijfwiel zit vast
+  "A spool needs a color.": "Een spoel heeft een kleur nodig."
+  "A spool needs a material.": "Een spoel heeft een materiaal nodig."
   A spool's own price in Spoolman is used when it has one. These prices cover every other spool.: De eigen prijs van een spoel in Spoolman wordt gebruikt als die er is. Deze prijzen gelden voor alle andere spoelen.
   A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the clearest reading.: Een constante brom op {:.0f} Hz valt samen met de toon van de riemen (een ventilator?). Zet ventilatoren uit voor de zuiverste meting.
   ? A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen.
   : Een systeem dat meerdere filamenten naar de printkop voert, met het aantal slots. Beheer de slots op het scherm filamentsysteem.
+  'A tag read opens the lane picker on this screen. Off: another screen or the web page picks.': 'Een gelezen tag opent de baankeuze op dit scherm. Uit: een ander scherm of de webpagina kiest.'
   ? A target of {1} °C was asked for, outside this heater's allowed range of {2} to {3} °C. Slicer start G-code for a hotter filament usually asks for it.
   : Er werd een doel van {1} °C gevraagd, buiten het toegestane bereik van deze verwarming van {2} tot {3} °C. Meestal vraagt de start-G-code van de slicer dit voor een heter filament.
   A temperature reading went outside its valid range.: Een temperatuurmeting viel buiten het geldige bereik.
@@ -332,6 +336,7 @@ translations:
   AFC buffer: AFC-buffer
   AFC failure reset complete: AFC-storing gereset
   AFC failure reset failed: AFC-storing resetten mislukt
+  AFC has no Spoolman. Set it up in Moonraker, then restart Klipper: 'AFC heeft geen Spoolman. Stel het in Moonraker in en herstart Klipper'
   AFC has no tip forming routine set (form_tip_cmd): AFC heeft geen tipvormroutine ingesteld (form_tip_cmd)
   AFC has no tip forming section in its config: AFC heeft geen tipvormsectie in de configuratie
   AFC recovery complete: AFC-herstel voltooid
@@ -515,6 +520,7 @@ translations:
   Anonymous data to help improve HelixScreen: Anonieme gegevens om HelixScreen te verbeteren
   Anonymous usage statistics: Anonieme gebruiksstatistieken
   Another client has been running a command for {} — try again when it finishes: Een andere client voert al {} een opdracht uit — probeer het opnieuw als die klaar is
+  Another config change is still being applied.: "Een andere configuratiewijziging wordt nog toegepast."
   Another extruder found. Is it a tool?: Nog een extruder gevonden. Is het een tool?
   Another filament is already in the toolhead, so the Box will not feed {}.: Er zit al een ander filament in de printkop, dus de Box voert {} niet toe.
   Another filament operation is heating the nozzle.: Een andere filamentbewerking verwarmt de nozzle.
@@ -706,10 +712,10 @@ translations:
   Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: Riem A meet veel lager. Tokkel beide riemen nogmaals op dezelfde plek om het te bevestigen voordat je iets verdraait
   Belt B: Riem B
   Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything: Riem B meet veel lager. Tokkel beide riemen nogmaals op dezelfde plek om het te bevestigen voordat je iets verdraait
-  Belt Tension: Riemspanning
+  Belt Balance: 'Riembalans'
+  Belt Balance needs a CoreXY printer. This one is {}.: 'Riembalans vereist een CoreXY-printer. Deze is {}.'
   Belt Tension Check: Riemspanning controleren
-  Belt Tension needs a CoreXY printer. This one is {}.: Riemspanning vereist een CoreXY-printer. Deze is {}.
-  Belt compare: Riemen vergelijken
+  Belt balance: 'Riembalans'
   Belt tension: Riemspanning
   Belt tension and cutter calibration: Riemspanning en snijderkalibratie
   Belt tensioning completed: Riemspanning afgerond
@@ -925,6 +931,7 @@ translations:
   Calibration may still be running — response timed out: Kalibratie loopt mogelijk nog — time-out bij antwoord
   Calibration move may still be running — printer connection was interrupted: Kalibratiebeweging loopt mogelijk nog — verbinding met printer is onderbroken
   Calibration request not valid: Kalibratieverzoek ongeldig
+  Calibration results are waiting to be saved; saving this restarts Klipper.: "Kalibratieresultaten wachten op opslaan; opslaan herstart Klipper."
   Calibration runs at {}, about {} min: Kalibratie draait op {}, ongeveer {} min
   Calibration saved: Kalibratie opgeslagen
   Calibration saved but cannot apply on SDL display: Kalibratie opgeslagen maar kan niet worden toegepast op SDL-scherm
@@ -937,6 +944,7 @@ translations:
   Camera: Camera
   Camera checks the bed is empty before each print: Camera controleert voor elke print of het bed leeg is
   Can't restart Klipper while a print is running.: Kan Klipper niet herstarten tijdens een print.
+  Can't change this while a print is running.: "Dit kan niet worden gewijzigd tijdens een print."
   Can't connect — try forgetting and re-pairing the printer: Kan geen verbinding maken — vergeet de printer en koppel hem opnieuw
   Can't move filament while the print is paused: Kan filament niet verplaatsen terwijl de print gepauzeerd is
   Can't read filament RFID tag: Kan RFID-tag van filament niet lezen
@@ -1264,9 +1272,10 @@ translations:
   Compare: Vergelijken
   Compare belt paths with a resonance sweep: Riempaden vergelijken met een resonantiesweep
   Compare belts: Riemen vergelijken
+  Compare the belts with the Belt Balance tool, or measure the tension as your manual shows.: 'Vergelijk de riemen met de tool Riembalans, of meet de spanning zoals je handleiding aangeeft.'
   Compare your belt paths: Vergelijk je riempaden
-  ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen.
-  : Vergelijkt de twee riempaden van een CoreXY-printer met de accelerometer, zodat je de spanning gelijk kunt maken. Voer het uit op het scherm Riemspanning.
+  ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Balance screen.
+  : 'Vergelijkt de twee riempaden van een CoreXY-printer met de accelerometer, zodat je de spanning gelijk kunt maken. Voer het uit op het scherm Riembalans.'
   Compensation: 'Compensatie'
   Compensation off: 'Compensatie uit'
   Compensation on: 'Compensatie aan'
@@ -1389,6 +1398,7 @@ translations:
   Controls: Bediening
   Cool: Koel
   Cool Down: Afkoelen
+  Cool nozzle: "Nozzle afkoelen"
   Cool nozzle after filament ops: Nozzle afkoelen na filamentacties
   Cool-down: Afkoelen
   Cooling: Koelen
@@ -1399,17 +1409,22 @@ translations:
   Cooling the nozzle to standby while you check the print: Nozzle afkoelen tot stand-by terwijl je de print controleert
   Cooling without a fan; this takes longer.: Afkoelen zonder ventilator; dit duurt langer.
   Cooling {}...: '{} afkoelen...'
+  "Copied 1 spool to Spoolman": "1 spoel gekopieerd naar Spoolman"
   Copied to clipboard!: Gekopieerd naar klembord!
+  "Copied {} spools to Spoolman": "{} spoelen gekopieerd naar Spoolman"
   Copy: Kopiëren
   Copy Command: Opdracht kopiëren
   Copy Layout From Printer?: Indeling van printer kopiëren?
   Copy failed - use SSH manually: Kopiëren mislukt - gebruik SSH handmatig
   Copy it into this filament's slicer profile. The printer keeps nothing.: Kopieer het naar het slicerprofiel van dit filament. De printer bewaart niets.
   Copy layout from printer: Indeling van printer kopiëren
+  "Copy local spools to Spoolman": "Lokale spoelen kopiëren naar Spoolman"
+  "Copy local spools?": "Lokale spoelen kopiëren?"
   Copy the pin name from the board's sample configuration, then restart Klipper.: Kopieer de pinnaam uit de voorbeeldconfiguratie van het board en herstart dan Klipper.
   Copying from USB: Kopiëren van USB
   Copying from USB stopped responding: Kopiëren van USB reageert niet meer
   Copying from USB...: Kopiëren van USB...
+  "Copying {} of {}": "Kopiëren: {} van {}"
   Corner roundness: Hoekafronding
   Corners differ by {} mm: Hoeken verschillen {} mm
   Correct and Reprint: Corrigeren en opnieuw printen
@@ -1432,6 +1447,8 @@ translations:
   'Learn the basics: the setup wizard, moving around the screens, and touch gestures.': 'Leer de basis: de installatiewizard, navigeren tussen schermen en aanraakgebaren.'
   Load a new spool into {}, or turn on auto refill with a matching spool, then resume.: Laad een nieuwe spoel in {} of zet automatisch bijvullen aan met een passende spoel, hervat dan.
   Load all stopped: Alles laden gestopt
+  Load and Measure: 'Laden en meten'
+  "Load and purge": "Laden en purgen"
   Load and unload: Laden en ontladen
   ? Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion.
   : Laad of ontlaad in kortere stappen, of verhoog max_extrude_only_distance in de extrudersectie. Controleer dat slicer en start-G-code het eens zijn over relatieve of absolute extrusie.
@@ -1462,10 +1479,12 @@ translations:
   Use {}: '{} gebruiken'
   Used when a material has no entry: Gebruikt als een materiaal geen invoer heeft
   User Guide: Gebruikershandleiding
+  'Your config could not be put back: {}': "Je configuratie kon niet worden teruggezet: {}"
   Your filament system: Je filamentsysteem
   '{} could not be checked from Home - review it and tap Print': '{} kon niet vanaf Home worden gecontroleerd - controleer het en tik op Printen'
   Could not apply the new IPv4 settings.: Kon de nieuwe IPv4-instellingen niet toepassen.
   Could not change printer.cfg: Kon printer.cfg niet wijzigen
+  Could not check for unsaved calibration results. Try again.: "Kon niet controleren op niet-opgeslagen kalibratieresultaten. Probeer het opnieuw."
   ? 'Could not check webcam status.
 
     Check printer connection.'
@@ -1517,7 +1536,9 @@ translations:
   Could not start Bluetooth discovery: Kon Bluetooth-detectie niet starten
   Could not update filaments: Kon filamenten niet bijwerken
   Could not verify Spoolman status. Moonraker may still be restarting.: Kon Spoolman-status niet verifiëren. Moonraker herstart mogelijk nog.
-  Couldn't archive the spool in Spoolman: Kon de spoel niet archiveren in Spoolman
+  "Couldn't add the spool.": "Kon de spoel niet toevoegen."
+  "Couldn't add the spool. Nothing changed on this printer.": "Kon de spoel niet toevoegen. Er is niets veranderd op deze printer."
+  "Couldn't archive the spool": "Kon de spoel niet archiveren"
   Couldn't assign the tool: Kon de tool niet toewijzen
   Couldn't clear the printer's gate map: Kon de gate-map van de printer niet wissen
   Couldn't load spools — tap to retry: Kon spoelen niet laden — tik om opnieuw te proberen
@@ -1526,8 +1547,10 @@ translations:
   Couldn't reach the release server, so v%s can't be verified or installed here.: Kon de releaseserver niet bereiken, dus v%s kan hier niet worden geverifieerd of geïnstalleerd.
   Couldn't save the material name: Kon de materiaalnaam niet opslaan
   Couldn't save the printer's gate map: Kon de gate-map van de printer niet opslaan
+  "Couldn't save the spool. Nothing changed on this printer.": "Kon de spoel niet opslaan. Er is niets veranderd op deze printer."
   Couldn't save to Spoolman. Nothing changed on this printer.: Kon niet opslaan in Spoolman. Er is niets gewijzigd op deze printer.
   Couldn't set the backup: Kon de back-up niet instellen
+  "Couldn't start the copy to Spoolman": "Kon het kopiëren naar Spoolman niet starten"
   'Country: {}': 'Land: {}'
   Cover open: Deksel open
   Crash Report: Crashrapport
@@ -1855,6 +1878,7 @@ translations:
   Endless Spool change failed: Wijzigen eindeloze spoel mislukt
   Endless Spool is configured in its package, not from here: Eindeloze spoel wordt in het eigen pakket geconfigureerd, niet hier
   Endless Spool is on but no two slots hold matching filament, so nothing will switch on runout: Eindeloze spoel staat aan, maar geen twee slots bevatten passend filament, dus bij runout wordt niets gewisseld
+  Endless Spool is on, loaded spool has no backup: 'Eindeloze spoel staat aan, de geladen spoel heeft geen reserve'
   Endless Spool is turned off: "Eindeloze spoel staat uit"
   Endless Spool is turned off on this MMU: Eindeloze spoel staat uit op deze MMU
   Endless Spool state unknown: Status eindeloze spoel onbekend
@@ -1924,6 +1948,8 @@ translations:
   Everything else was saved. Change them in Spoolman.: De rest is opgeslagen. Wijzig deze in Spoolman.
   Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /: 'De rest is opgeslagen. Hernoem het materiaal tot één woord met letters, cijfers en + - _ . ( ) /'
   Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /: De rest is opgeslagen. Hernoem het materiaal met letters, cijfers, spaties en + - _ . ( ) /
+  ? Every local spool is added to Spoolman, and lanes that hold one switch to its Spoolman spool. Each local spool is archived once it is copied.
+  : "Elke lokale spoel wordt aan Spoolman toegevoegd, en banen met een lokale spoel schakelen over naar de Spoolman-spoel. Elke lokale spoel wordt na het kopiëren gearchiveerd."
   Every object is set to skip, so there is nothing to print: Elk object staat op overslaan, dus er valt niets te printen
   Every tool is picked up and parked in turn. The head ends empty. This takes a few minutes.: Elke tool wordt om de beurt opgepakt en geparkeerd. De kop eindigt leeg. Dit duurt een paar minuten.
   Every tool's offsets are measured again and replace the current ones. Save afterwards to keep the result.: De offsets van elke tool worden opnieuw gemeten en vervangen de huidige. Sla daarna op om het resultaat te bewaren.
@@ -1955,7 +1981,6 @@ translations:
   External Filament: Extern filament
   External Spool: Externe spoel
   External spool cleared: Externe spoel gewist
-  External spool updated: Externe spoel bijgewerkt
   Extr.: Extr.
   Extra distance to move once sensors clear: Extra afstand nadat de sensoren vrij zijn
   Extra prime to compensate ooze: Extra primen om lekken te compenseren
@@ -2069,6 +2094,7 @@ translations:
   Failed to restart Klipper: Klipper herstarten mislukt
   Failed to restart Moonraker.: Moonraker herstarten mislukt.
   'Failed to restart: {}': 'Herstarten mislukt: {}'
+  Failed to restore {}; its backup is kept in {}: "{} kon niet worden hersteld; de back-up blijft staan in {}"
   'Failed to resume: {}': 'Hervatten mislukt: {}'
   'Failed to rewrite G-code for Filament Mapping: {}': 'G-code herschrijven voor filamenttoewijzing mislukt: {}'
   Failed to save LED configuration: LED-configuratie opslaan mislukt
@@ -2175,6 +2201,7 @@ translations:
   Filament Humidity: Filamentvochtigheid
   Filament In The Toolhead: Filament in de printkop
   Filament Jam: Filamentblokkade
+  Filament Management: 'Filamentbeheer'
   Filament Mapping: Filamenttoewijzing
   Filament Mapping is not available on this device.: Filamenttoewijzing is niet beschikbaar op dit apparaat.
   Filament Mapping is unavailable: Filamenttoewijzing is niet beschikbaar
@@ -2606,6 +2633,7 @@ translations:
   Hold anywhere to cancel: Houd ergens ingedrukt om te annuleren
   Hold slicer prints that do not fit: Slicerprints die niet passen vasthouden
   Hold the chamber light on after a pause, error or cancel: "Kamerverlichting aan laten na een pauze, fout of annulering"
+  Hold the spool's tag to the reader: 'Houd de tag van de spoel bij de lezer'
   Hold to stop: Ingedrukt houden om te stoppen
   Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.: Houd {} volledig op de kop. De vergrendeling klikt erop vast en het wordt de gemonteerde tool.
   Holding nozzle at {} to purge previous filament.: Nozzle wordt op {} gehouden om het vorige filament te purgen.
@@ -2741,6 +2769,10 @@ translations:
   Idle timeout in {}: 'Inactiviteitstime-out over {}'
   If Moonraker is local or your screen is attached to the printer directly, we'll connect automatically: Als Moonraker lokaal draait of je scherm direct op de printer is aangesloten, maken we automatisch verbinding
   If Moonraker is local or your screen is attached to the printer, we'll connect automatically: Als Moonraker lokaal draait of je scherm op de printer is aangesloten, maken we automatisch verbinding
+  Sliced for a {:g} mm nozzle; the printer has {:g} mm.: 'Geslicet voor een {:g} mm-nozzle; de printer heeft {:g} mm.'
+  If a {:g} mm nozzle is fitted, set it in Settings > Printing > Toolhead.: 'Is een {:g} mm-nozzle gemonteerd, stel die dan in bij Instellingen > Printen > Printkop.'
+  If the nozzles are fitted as the file says, set them in Settings > Printing > Toolhead.: 'Zijn de nozzles gemonteerd zoals het bestand aangeeft, stel ze dan in bij Instellingen > Printen > Printkop.'
+  The size is saved and takes effect at the next Klipper restart.: 'De maat is opgeslagen en gaat in bij de volgende herstart van Klipper.'
   If the extruder has no tension lever, see your printer's manual.: Heeft de extruder geen spanhendel, zie dan de handleiding van je printer.
   Ignore: Negeren
   Ignore the click that fires when you lift after scrolling: Negeer de klik die volgt als je na het scrollen loslaat
@@ -2863,6 +2895,7 @@ translations:
   It runs on its own: Het loopt vanzelf
   It saves the result and restarts Klipper when it finishes.: Het slaat het resultaat op en herstart Klipper als het klaar is.
   It starts with your {} macro.: Het begint met je {}-macro.
+  It will be hidden from this list.: 'Hij verdwijnt uit deze lijst.'
   It's a new spool: Het is een nieuwe spoel
   It's a tool: Het is een tool
   Its filament is a different color.: Het filament heeft een andere kleur.
@@ -2950,6 +2983,7 @@ translations:
   Klipper has no [virtual_sdcard] section.: Klipper heeft geen sectie [virtual_sdcard].
   'Klipper has not loaded the timelapse macros, so no frames are captured. Add this line to printer.cfg and restart Klipper:': 'Klipper heeft de timelapse-macro''s niet geladen, dus er worden geen frames vastgelegd. Voeg deze regel toe aan printer.cfg en herstart Klipper:'
   Klipper is halted — restart firmware to continue: Klipper is gestopt — herstart de firmware om door te gaan
+  Klipper is not ready.: "Klipper is niet gereed."
   Klipper is restarting. Timelapse frames are captured from the next print.: Klipper herstart. Timelapse-frames worden vanaf de volgende print vastgelegd.
   Klipper may restart: Klipper kan herstarten
   Klipper modules: Klipper-modules
@@ -2957,8 +2991,10 @@ translations:
   : Klipper op de host is bijgewerkt en de firmware op een of meer controllerboards is ouder. De melding van Klipper hieronder noemt de boards.
   Klipper or Moonraker may restart while it updates.: Klipper of Moonraker kan herstarten tijdens het bijwerken.
   Klipper ready: Klipper gereed
+  'Klipper reported an error: {}': "Klipper meldde een fout: {}"
   Klipper reserves 'default' for new calibrations. Choose another name.: Klipper reserveert 'default' voor nieuwe kalibraties. Kies een andere naam.
   Klipper restarting - macros activating: Klipper herstart - macro's worden geactiveerd
+  Klipper restarting...: "Klipper herstart..."
   Klipper restarts before calibrating.: Klipper herstart voor het kalibreren.
   Klipper restarts, about 20 s: Klipper herstart, ongeveer 20 s
   Klipper shut down: Klipper uitgeschakeld
@@ -2967,6 +3003,7 @@ translations:
   : Klipper meldt geen voortgang meer. De analyse kan op kleine printers het geheugen uitputten en Klipper laten vastlopen, waar een firmwareherstart het niet bereikt. Zet de printer uit en weer aan (of herstart Klipper via SSH) en probeer het opnieuw.
   Klipper stopped reporting progress. Its analysis can run out of memory on small printers; restart Klipper, then try again.: Klipper meldt geen voortgang meer. De analyse kan op kleine printers het geheugen uitputten; herstart Klipper en probeer het opnieuw.
   Klipper stopped while the printer was finishing a step, so the remaining steps did not run.: Klipper stopte terwijl de printer een stap afrondde, dus de resterende stappen zijn niet uitgevoerd.
+  Klipper was not ready {}s after the restart: "Klipper was {}s na de herstart niet gereed"
   Klipper will restart to apply changes.: Klipper herstart om de wijzigingen toe te passen.
   Klipper will restart to apply new settings.: Klipper herstart om de nieuwe instellingen toe te passen.
   'Klipper: ': 'Klipper: '
@@ -2986,6 +3023,7 @@ translations:
   LOAD CELLS: WEEGCELLEN
   LOADED: GELADEN
   LOADING HEALTH: 'LAADKWALITEIT'
+  "LOCAL SPOOLS": "LOKALE SPOELEN"
   LOCKED: VERGRENDELD
   LOT-2024-001: LOT-2024-001
   LOUD: LUID
@@ -3413,7 +3451,6 @@ translations:
   Measure pressure advance: Pressure advance meten
   Measure pressure advance automatically: Pressure advance automatisch meten
   Measure resonances: Resonanties meten
-  Measure the tension with the Belt Tension tool, or as your manual shows.: Meet de spanning met de tool Riemspanning, of zoals je handleiding aangeeft.
   Measure this zone first: Meet eerst deze zone
   ? Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed.
   : Meet vanaf de plaat omhoog. Scherpe hoeken zonder bolling en zonder gat geven de juiste K aan. Elke rij is een hoogtebereik met de K die de printer tijdens het printen meldde.
@@ -3469,8 +3506,8 @@ translations:
   ? Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it.
   : Moonraker is gestopt op deze printer en HelixScreen kan het hier niet herstarten. Zet de printer uit en weer aan om het te herstarten.
   Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect.: Moonraker is gestopt op deze printer, dus HelixScreen kan Klipper niet bereiken. Herstart het om opnieuw te verbinden.
-  ? Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Spoolman screen.
-  : Moonraker is verbonden met Spoolman, dat je spoelen bijhoudt en hoeveel filament er nog over is. Bekijk ze op het scherm Spoolman.
+  ? Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Filament Management screen.
+  : 'Moonraker is verbonden met Spoolman, dat je spoelen bijhoudt en hoeveel filament er nog over is. Bekijk ze op het scherm Filamentbeheer.'
   Moonraker is not responding at {}. It runs on this printer, so check that the Klipper and Moonraker services started.: Moonraker reageert niet op {}. Het draait op deze printer, dus controleer of de Klipper- en Moonraker-services zijn gestart.
   Moonraker isn't running on {}. Restart it on that machine, or turn the printer off and on again.: Moonraker draait niet op {}. Herstart het op die machine, of zet de printer uit en weer aan.
   Moonraker keeps a queue of prints to run one after another. View it in the job queue.: Moonraker houdt een wachtrij bij van prints die na elkaar worden uitgevoerd. Bekijk die in de printwachtrij.
@@ -3548,6 +3585,7 @@ translations:
   My Custom Theme: Mijn eigen thema
   My Panel: Mijn paneel
   My Printer: Mijn printer
+  My Spools: 'Mijn spoelen'
   NEW: NIEUW
   ? 'NEW HIGH SCORE!
 
@@ -3720,6 +3758,7 @@ translations:
   No prints this week: Geen prints deze week
   No prints yet: Nog geen prints
   No profiles available: Geen profielen beschikbaar
+  No reader found: 'Geen lezer gevonden'
   No reply from the gateway or the internet: Geen antwoord van de gateway of het internet
   No sensor fitted for this distance: Geen sensor aanwezig voor deze afstand
   No sensors detected: Geen sensoren gedetecteerd
@@ -3782,6 +3821,7 @@ translations:
   Not a tool: Geen tool
   'Not a tool: tool changes and per-tool filament won''t include this extruder': 'Geen tool: toolwissels en filament per tool gelden niet voor deze extruder'
   Not added: Niet toegevoegd
+  'Not all of it was saved: {}': 'Niet alles is opgeslagen: {}'
   Not available here. Update from a terminal.: Hier niet beschikbaar. Werk bij via een terminal.
   Not available now: Nu niet beschikbaar
   Not calibrated: Niet gekalibreerd
@@ -3810,7 +3850,12 @@ translations:
   Not sure: Weet niet
   Not turned: Niet gedraaid
   Not run: Niet uitgevoerd
-  'Not saved: {}. Try again.': 'Niet opgeslagen: {}. Probeer opnieuw.'
+  'Choose a material to save this.': 'Kies een materiaal om dit op te slaan.'
+  'Not saved: no material was chosen.': 'Niet opgeslagen: er is geen materiaal gekozen.'
+  'Not saved: a different spool is here now.': 'Niet opgeslagen: er zit hier nu een andere spoel.'
+  'Not saved: the printer changed.': 'Niet opgeslagen: de printer is gewijzigd.'
+  'Not saved: {} is still saving. Try again.': 'Niet opgeslagen: {} is nog aan het opslaan. Probeer opnieuw.'
+  'Not saved: {}.': 'Niet opgeslagen: {}.'
   Not set: Niet ingesteld
   'Not undone: the lane changed since that save.': 'Niet ongedaan gemaakt: de baan is gewijzigd sinds die opslag.'
   'Not undone: the printer changed since that save.': 'Niet ongedaan gemaakt: de printer is gewijzigd sinds die opslag.'
@@ -3965,7 +4010,6 @@ translations:
   OpenAMS manages this spool's link: OpenAMS beheert de koppeling van deze spoel
   This filament system has no tip forming to tune: Dit filamentsysteem heeft geen tipvorming om af te stellen
   This filament system keeps its own spool records: Dit filamentsysteem houdt zijn eigen spoelgegevens bij
-  AFC has no Spoolman configured: AFC heeft geen Spoolman geconfigureerd
   Opened: Geopend
   Operation: Bewerking
   Operation already in progress: Bewerking al bezig
@@ -4103,12 +4147,15 @@ translations:
   Phomemo (Bluetooth): Phomemo (Bluetooth)
   Phomemo M110: Phomemo M110
   Phone: Telefoon
+  Phone connected. Scan the code again to open the setup page.: 'Telefoon verbonden. Scan de code opnieuw om de instellingspagina te openen.'
   Phone puts 1 2 3 on the top row, calculator puts 7 8 9 there: Telefoon zet 1 2 3 bovenaan, rekenmachine zet daar 7 8 9
   Photo unavailable: Foto niet beschikbaar
   Pick: Kiezen
   Pick Color: Kleur kiezen
   Pick a lane that holds filament.: Kies een baan met filament.
   Pick how HelixScreen behaves. You can change any of these later in Settings.: Kies hoe HelixScreen zich gedraagt. Je kunt dit later allemaal wijzigen in Instellingen.
+  Pick lane: 'Kies baan'
+  Pick the Lane Here: 'Kies de baan hier'
   Pick the best band: Kies de beste band
   Pick the material below: Kies hieronder het materiaal
   Pick up: Oppakken
@@ -4445,6 +4492,10 @@ translations:
   Provide {}: Geef {}
   Pull: Trekken
   Pull now: Nu trekken
+  Pull out by hand: "Met de hand uittrekken"
+  Pull the External filament out by hand, then load the slot again.: "Trek het externe filament met de hand eruit en laad het slot opnieuw."
+  Pull the External filament out by hand, then load {} again.: "Trek het externe filament met de hand eruit en laad {} opnieuw."
+  Pull the filament out by hand: "Trek het filament met de hand eruit"
   Pull the filament out of the toolhead by hand, then load again.: Trek het filament met de hand uit de printkop en laad opnieuw.
   ? Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off, then put the strand back into its lane so the unit loads it for the next pass.
   : Trek de streng uit de unit als die er nog niet uit is en bekijk het uiteinde. Knip het gevormde uiteinde eraf en steek de streng terug in zijn baan, zodat de unit hem laadt voor de volgende doorgang.
@@ -4473,6 +4524,7 @@ translations:
   Push the filament into the head until the extruder grabs it, then try again.: Duw het filament in de printkop tot de extruder het pakt en probeer het opnieuw.
   ? Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again.
   : Duw het filament in {} tot de toevoer het pakt, knip het uiteinde recht af, controleer dat de sensor van het slot niet vastzit en probeer het opnieuw.
+  'Put it in:': 'Plaatsen in:'
   Put the build plate back on the bed.: Leg de printplaat terug op het bed.
   Put the build plate back on, aligned, then retry.: Leg de printplaat recht terug en probeer het opnieuw.
   Put the strand back into its lane so the unit loads it, then run the pass.: Steek de streng terug in zijn baan zodat de unit hem laadt en start dan de doorgang.
@@ -4539,6 +4591,7 @@ translations:
   Re-syncs Happy Hare's tracked state with the hardware.: Synchroniseert de door Happy Hare bijgehouden status opnieuw met de hardware.
   Re-test: Opnieuw testen
   Reaches {:g} mm from the center, past this printer's {:g} mm radius.: Reikt {:g} mm vanaf het midden, voorbij de straal van {:g} mm van deze printer.
+  'Reader error: {}': 'Lezerfout: {}'
   Reading a slot's RFID tag moves filament, and the toolhead is still loaded.: Het lezen van de RFID-tag van een slot beweegt filament, en de printkop is nog geladen.
   Reading the current settings...: Huidige instellingen lezen...
   Readings don't repeat: Metingen herhalen zich niet
@@ -4717,6 +4770,7 @@ translations:
   Restart Firmware?: Firmware herstarten?
   Restart HelixScreen: HelixScreen herstarten
   Restart Klipper: Klipper herstarten
+  Restart Klipper to save?: "Klipper herstarten om op te slaan?"
   Restart Klipper without rebooting: Klipper herstarten zonder reboot
   Restart Klipper?: Klipper herstarten?
   Restart Moonraker: Moonraker herstarten
@@ -4919,6 +4973,7 @@ translations:
   Save Z-Offset?: Z-offset opslaan?
   Save a support bundle: Supportbundel opslaan
   Save all: Alles opslaan
+  Save and Restart: "Opslaan en herstarten"
   Save and restart Klipper: Opslaan en Klipper herstarten
   Save as {} mesh?: Opslaan als {}-mesh?
   Save calibration: Kalibratie opslaan
@@ -4952,16 +5007,21 @@ translations:
   Saved {} mm, {} mm after Save: '{} mm opgeslagen, {} mm na Opslaan'
   Saved for {}. Every {} print starts with it.: Opgeslagen voor {}. Elke {}-print begint ermee.
   Saved offset: Opgeslagen offset
+  Saved on this printer only. Spoolman is offline, so price, location, lot and notes stay here unsaved.: 'Alleen op deze printer opgeslagen. Spoolman is offline, dus prijs, locatie, lot en notities blijven hier niet-opgeslagen staan.'
+  'Saved on this printer only: Spoolman is offline.': 'Alleen op deze printer opgeslagen: Spoolman is offline.'
   Saved to Spoolman, but the spool's price, location, lot and notes didn't save.: Opgeslagen in Spoolman, maar prijs, locatie, lot en notities van de spoel zijn niet opgeslagen.
   Saved to crash_report.txt (QR not available): Opgeslagen in crash_report.txt (QR niet beschikbaar)
   Saved to printer configuration.: Opgeslagen in printerconfiguratie.
   Saved to the printer config. It survives a restart.: Opgeslagen in de printerconfig. Het blijft na een herstart behouden.
   Saved to {}. It applies whenever this filament becomes active.: Opgeslagen op {}. Het wordt toegepast zodra dit filament actief wordt.
   Saved values, and whether to ask before running: Opgeslagen waarden, en of er gevraagd wordt voor het uitvoeren
-  Saved. Spoolman is offline, so price, location, lot and notes stay here unsaved.: Opgeslagen. Spoolman is offline, dus prijs, locatie, lot en notities blijven hier onopgeslagen.
+  Saved, but Spoolman is offline, so price, location, lot and notes weren't.: 'Opgeslagen, maar Spoolman is offline, dus prijs, locatie, lot en notities niet.'
+  Saved, but {} could not be cleared and still shows this spool.: 'Opgeslagen, maar {} kon niet worden gewist en toont deze spoel nog.'
+  Saved. It takes effect at the next Klipper restart.: "Opgeslagen. Werkt na de volgende herstart van Klipper."
   Saved. The Calibration screen shows the new results.: Opgeslagen. Het kalibratiescherm toont de nieuwe resultaten.
   Saves a camera photo after layer 2 and when each print ends, shown in print history.: Slaat na laag 2 en aan het eind van elke print een camerafoto op, te zien in de printgeschiedenis.
   Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear.: Slaat de printpositie ongeveer eens per seconde op zodat een print na een stroomstoring kan hervatten. Op een SD-kaart geeft dit extra slijtage.
+  Saves to Klipper config and restarts Klipper.: "Slaat op in de Klipper-configuratie en herstart Klipper."
   Saves to Klipper config and restarts firmware.: Slaat op in Klipper-config en herstart de firmware.
   'Saves to Spoolman spool #{}': 'Slaat op in Spoolman-spoel #{}'
   Saves when the filament operation finishes.: Wordt opgeslagen als de filamentactie klaar is.
@@ -4993,14 +5053,18 @@ translations:
   Scan Label: Label scannen
   Scan QR Code: QR-code scannen
   Scan Spool QR Code: QR-code spoel scannen
+  Scan Spool Tag: 'Spoeltag scannen'
   Scan and select a Bluetooth printer first: Scan en kies eerst een Bluetooth-printer
   Scan for Printers: Printers zoeken
+  ? Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
+  : 'Scan de code met de camera van je telefoon om verbinding te maken met "{}", of maak verbinding vanaf een telefoon of computer. De instellingspagina opent vanzelf.'
   Scan the spool label with your barcode scanner: Scan het spoellabel met je barcodescanner
   Scan with your phone to save these values: Scan met je telefoon om deze waarden op te slaan
   Scanner: Scanner
   ? Scanner bonded but didn't attach as a keyboard. Try turning the scanner off and on, then tap Pair again. If that fails, add ClassicBondedOnly=false to /etc/bluetooth/input.conf.
   : Scanner gekoppeld maar niet als toetsenbord verbonden. Zet de scanner uit en aan en tik opnieuw op Koppelen. Lukt dat niet, voeg dan ClassicBondedOnly=false toe aan /etc/bluetooth/input.conf.
   Scanning for networks...: Netwerken zoeken...
+  Scanning is off: 'Scannen staat uit'
   Scanning...: Zoeken...
   'Score: 0': 'Score: 0'
   'Score: {}': 'Score: {}'
@@ -5130,11 +5194,13 @@ translations:
   Set %s to %s: '%s instellen op %s'
   Set Active: Actief maken
   Set PIN: Pincode instellen
+  Set Up WiFi: 'WiFi instellen'
   Set a drying temperature and a duration, then start again.: Stel een droogtemperatuur en -duur in en start opnieuw.
   Set and watch the bed temperature: Bedtemperatuur instellen en volgen
   Set and watch the chamber temperature: Kamertemperatuur instellen en volgen
   Set and watch the nozzle temperature: Nozzletemperatuur instellen en volgen
   Set both heights: Beide hoogtes instellen
+  Set by tag reader: 'Ingesteld door taglezer'
   Set duration between 1 and {} minutes: Stel een duur in tussen 1 en {} minuten
   Set how bright the screen is and when it rests. You can change any of these later in Settings.: Stel de helderheid van het scherm in en wanneer het rust. Je kunt dit later wijzigen in Instellingen.
   Set local timezone for time display: Lokale tijdzone instellen voor tijdweergave
@@ -5251,6 +5317,10 @@ translations:
   Sliced for a Different Setup: Geslicet voor andere opstelling
   Sliced for a High Flow nozzle on T{}; the printer has a standard one.: Geslicet voor een High Flow-nozzle op T{}; de printer heeft een standaard nozzle.
   Sliced for a standard nozzle on T{}; the printer has High Flow.: Geslicet voor een standaard nozzle op T{}; de printer heeft High Flow.
+  Sliced for a High Flow nozzle; the printer has a standard one.: 'Geslicet voor een High Flow-nozzle; de printer heeft een standaard nozzle.'
+  Sliced for a standard nozzle; the printer has High Flow.: 'Geslicet voor een standaard nozzle; de printer heeft High Flow.'
+  The print changed while you were deciding, so nothing was canceled.: 'De print is veranderd terwijl u koos, dus er is niets geannuleerd.'
+  Klipper isn't ready, so the nozzle size can't be changed: 'Klipper is niet gereed, dus de nozzlemaat kan niet worden gewijzigd'
   Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.: Geslicet voor een {:g} mm-nozzle op T{}; de printer heeft {:g} mm.
   Sliced for {}, not {}.: Geslicet voor {}, niet {}.
   Slicer: Slicer
@@ -5277,6 +5347,7 @@ translations:
   Soft filament is never unloaded: Zacht filament wordt nooit ontladen
   Software Updates: Software-updates
   Solid: Effen
+  Some backup files could not be restored.: "Sommige back-upbestanden konden niet worden hersteld."
   Some filaments don't match the slicer's intent.: Sommige filamenten komen niet overeen met de slicer.
   'Some mapped slots are short on filament:': 'Sommige toegewezen slots hebben te weinig filament:'
   Some settings will take effect after restart.: Sommige instellingen werken pas na herstart.
@@ -5311,15 +5382,20 @@ translations:
   Spool Info: Spoelinfo
   Spool Not Found: Spoel niet gevonden
   Spool Size: Spoelgrootte
+  Spool Tag Reader: 'Spoeltaglezer'
   Spool Weight (g): Spoelgewicht (g)
   Spool archived: Spoel gearchiveerd
   Spool created successfully: Spoel aangemaakt
   Spool deleted: Spoel verwijderd
+  'Spool detected: {}': 'Spoel gedetecteerd: {}'
+  "Spool is empty, archive it": "Spoel is leeg, archiveer hem"
   Spool is empty, archive it in Spoolman: Spoel is leeg, archiveer hem in Spoolman
   Spool menu: Spoelmenu
   Spool motor: Spoelmotor
   Spool saved: Spoel opgeslagen
+  Spool scanned: 'Spoel gescand'
   Spool switching per tool and lane: Spoelwissel per tool en baan
+  'Spool tag read: {}': 'Spoeltag gelezen: {}'
   Spool wt (g): Spoelgew. (g)
   Spool {}: Spoel {}
   Spoolman: Spoolman
@@ -5343,10 +5419,10 @@ translations:
   Spoolman support is off in Happy Hare: Spoolman-ondersteuning staat uit in Happy Hare
   Spoolman unavailable — filament weights may be stale: Spoolman niet beschikbaar — filamentgewichten zijn mogelijk verouderd
   Spoolman was not configured.: Spoolman was niet geconfigureerd.
-  'Spoolman: %zu Spool': 'Spoolman: %zu spoel'
-  'Spoolman: %zu Spools': 'Spoolman: %zu spoelen'
-  'Spoolman: %zu/%zu Spool': 'Spoolman: %zu/%zu spoel'
-  'Spoolman: %zu/%zu Spools': 'Spoolman: %zu/%zu spoelen'
+  '%zu Spool': '%zu spoel'
+  '%zu Spools': '%zu spoelen'
+  '%zu/%zu Spool': '%zu/%zu spoel'
+  '%zu/%zu Spools': '%zu/%zu spoelen'
   SpoolmanDB search failed: Zoeken in SpoolmanDB mislukt
   Spools: Spoelen
   Spools Used on This Printer: Spoelen gebruikt op deze printer
@@ -5649,6 +5725,7 @@ translations:
   That setting cannot be changed while a print is running: Die instelling kan niet worden gewijzigd tijdens een print
   That size is already set: Die grootte is al ingesteld
   That slot cannot stand in for this one: Dat slot kan niet voor dit slot invallen
+  "That spool is no longer in the registry.": "Die spoel staat niet meer in het register."
   That tool is already loaded: Die tool is al geladen
   That toolhead can no longer take over the print: Die printkop kan de print niet meer overnemen
   That turn didn't register yet. Loosen {0} a little more.: Die draai is nog niet geregistreerd. Draai {0} nog iets losser.
@@ -5725,6 +5802,7 @@ translations:
   The buffer saw no movement for 16 seconds. Check for a blockage between the CFS and the extruder, or a stuck buffer: De buffer zag 16 seconden geen beweging. Controleer op een blokkade tussen de CFS en de extruder, of een vastzittende buffer
   The build plate should be on the bed but reads as removed.: De printplaat zou op het bed moeten liggen, maar staat als verwijderd.
   The calibration was asked for with invalid settings.: De kalibratie is aangevraagd met ongeldige instellingen.
+  The calibration's results are still waiting to be saved. Saving your pick now restarts Klipper and drops them.: "De resultaten van de kalibratie wachten nog op opslag. Als u uw keuze nu opslaat, herstart Klipper en vervallen ze."
   The camera did not confirm that timelapse recording started.: De camera bevestigde niet dat de timelapse-opname is gestart.
   The camera saw filament stuck to the nozzle.: De camera zag filament aan de nozzle plakken.
   The camera saw material where it should not be.: De camera zag materiaal waar het niet hoort.
@@ -5738,9 +5816,15 @@ translations:
   'The chamber temperature reading is out of range: its sensor is loose or damaged.': 'De kamertemperatuurmeting is buiten bereik: de sensor zit los of is beschadigd.'
   The chamber wait already ended; nothing was stopped.: Het wachten op de kamer was al afgelopen; er is niets gestopt.
   The chamber's circulation fan is on but reads no speed.: De circulatieventilator van de kamer staat aan maar meldt geen toerental.
+  "The change could not be checked: the printer's settings could not be read": "De wijziging kon niet worden gecontroleerd: de instellingen van de printer konden niet worden gelezen"
   ? The change takes effect after Klipper restarts. This will restart Klipper firmware. Any active operations will be interrupted.
   : De wijziging werkt na het herstarten van Klipper. Dit herstart de Klipper-firmware. Lopende handelingen worden onderbroken.
+  The change takes effect after Klipper restarts. This will restart Klipper. Any active operations will be interrupted.: "De wijziging werkt na het herstarten van Klipper. Dit herstart Klipper. Lopende handelingen worden onderbroken."
   'The change was not applied: the current settings could not be saved for a revert.': 'De wijziging is niet toegepast: de huidige instellingen konden niet worden bewaard om terug te zetten.'
+  'The change was not applied: the printer still uses the old value': "De wijziging is niet toegepast: de printer gebruikt nog steeds de oude waarde"
+  The change was not saved, and {} could not be put back. Its backup is kept in {}.: "De wijziging is niet opgeslagen en {} kon niet worden teruggezet. De back-up staat in {}."
+  The change was not saved. Your config was not changed.: "De wijziging is niet opgeslagen. Je configuratie is niet gewijzigd."
+  The change was not saved. Your config was put back.: "De wijziging is niet opgeslagen. Je configuratie is teruggezet."
   ? 'The coach listens for a message the printer sends as each strip starts, and this printer''s configuration does not load the module that sends it. Add this line to printer.cfg, restart Klipper, and try again: [respond]'
   : 'De coach wacht op een bericht dat de printer bij de start van elke strook stuurt, en de configuratie van deze printer laadt de module niet die het stuurt. Voeg deze regel toe aan printer.cfg, herstart Klipper en probeer het opnieuw: [respond]'
   The colors this head was printed in: De kleuren waarin deze kop geprint is
@@ -5754,6 +5838,8 @@ translations:
   : Het controllerbord kon de gevraagde stapsnelheid niet bijhouden, meestal doordat hoge microsteps samenvallen met een hoge snelheid, of de host haperde.
   The controller boards Klipper runs on. See their load in the system settings.: De controllerborden waarop Klipper draait. Bekijk hun belasting in de systeeminstellingen.
   The cooling strokes run in the blue band. It belongs inside the heatsink.: De koelslagen lopen in de blauwe zone. Die hoort binnen het koellichaam.
+  "The copy did not finish": "Het kopiëren is niet voltooid"
+  "The copy did not finish: {}": "Het kopiëren is niet voltooid: {}"
   The corners, from above and the side. Measure up from the plate.: De hoeken, van boven en van opzij. Meet omhoog vanaf de plaat.
   The curve draws in as the axis sweeps: De curve wordt getekend terwijl de as zwaait
   The cutter blade didn't return — check for filament wrapped around the cutting mechanism: Het snijmes keerde niet terug — controleer of er filament om het snijmechanisme gewikkeld zit
@@ -5862,6 +5948,7 @@ translations:
   The lane forgets this spool. The filament itself stays where it is.: De baan vergeet deze spoel. Het filament zelf blijft waar het is.
   The lane is empty and ready for a new spool.: De baan is leeg en klaar voor een nieuwe spoel.
   The lane is loaded. Resume the print?: De baan is geladen. Print hervatten?
+  The lane settings weren't changed, and the spool wasn't saved. Change the spool again to save it.: 'De baaninstellingen zijn niet gewijzigd en de spoel is niet opgeslagen. Wijzig de spoel opnieuw om hem op te slaan.'
   The lane settings weren't changed, and the spool wasn't saved. Press Save to save the spool.: De baaninstellingen zijn niet gewijzigd en de spoel is niet opgeslagen. Druk op Opslaan om de spoel op te slaan.
   The lane settings weren't changed.: De baaninstellingen zijn niet gewijzigd.
   The lane that takes over when this one runs out: De baan die het overneemt als deze leeg raakt
@@ -5953,6 +6040,7 @@ translations:
   The printer can measure pressure advance on its own. Run it on the PA calibration screen.: De printer kan pressure advance zelf meten. Start dit op het PA-kalibratiescherm.
   The printer can pause at a chosen layer, for a filament swap or an insert. Set the layer from the print preview.: De printer kan pauzeren op een gekozen laag, voor een filamentwissel of een inzetstuk. Stel de laag in vanuit de printvoorbeeldweergave.
   The printer changed while you were deciding. Try again.: De printer veranderde terwijl je aan het kiezen was. Probeer het opnieuw.
+  The printer changed.: "De printer is gewijzigd."
   The printer config has no section for this toolhead: De printerconfiguratie heeft geen sectie voor deze printkop
   The printer could not connect to one of its boards at startup.: De printer kon bij het opstarten geen verbinding maken met een van zijn borden.
   'The printer could not get the head ready: homing, picking up the head or heating the nozzle failed.': 'De printer kon de kop niet gereedmaken: homen, de kop oppakken of de nozzle opwarmen is mislukt.'
@@ -5961,6 +6049,7 @@ translations:
   The printer did not change its bed check: De printer heeft zijn bedcontrole niet gewijzigd
   'The printer did not change its bed check: {}': 'De printer heeft zijn bedcontrole niet gewijzigd: {}'
   The printer did not confirm the calibration.: De printer heeft de kalibratie niet bevestigd.
+  The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again.: "De printer bevestigde de wijziging niet, dus mogelijk is die wel opgeslagen. Controleer de instelling voordat je opnieuw opslaat."
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': 'De printer bevestigde niet dat de print is gestart ({}). Hij kan nog starten: controleer de printer voordat je hem opnieuw start.'
   The printer did not finish the calibration.: De printer heeft de kalibratie niet afgerond.
   The printer did not report its toolhead limits.: De printer heeft de limieten van zijn printkop niet gemeld.
@@ -6046,6 +6135,7 @@ translations:
   The printer swaps between several toolheads. Manage the tools on the filament system screen.: De printer wisselt tussen meerdere printkoppen. Beheer de tools op het scherm Filamentsysteem.
   The printer was stopped: De printer is gestopt
   The printer's computer fell behind: De computer van de printer liep achter
+  The printer's config could not be read, so nothing was changed.: "De configuratie van de printer kon niet worden gelezen, dus er is niets gewijzigd."
   The printer's firmware chooses where to switch on runout: De firmware van de printer kiest waarheen bij runout gewisseld wordt
   ? The remaining steps will not run. The printer finishes the command it is running first, and its heaters stay on until then.
   : De overige stappen worden niet uitgevoerd. De printer rondt eerst het lopende commando af, en zijn verwarmingen blijven tot dan aan.
@@ -6072,6 +6162,10 @@ translations:
   The slot asked to eject still has its filament loaded in the toolhead.: Het slot dat moet worden uitgeworpen heeft zijn filament nog geladen in de printkop.
   The slot chosen for this tool change has no filament at its inlet.: Het slot dat voor deze toolwissel is gekozen heeft geen filament bij de inlaat.
   The speed of one fan you choose: Het toerental van één gekozen ventilator
+  The spool could not be put back on {}.: 'De spoel kon niet worden teruggezet op {}.'
+  "The spool was added, but the lane didn't take it: {}.": 'De spoel is toegevoegd, maar de baan nam hem niet over: {}.'
+  The spool's record was saved, but a different spool is here now.: 'De gegevens van de spoel zijn opgeslagen, maar er zit hier nu een andere spoel.'
+  "The spool's record was saved, but not the lane: {}.": 'De gegevens van de spoel zijn opgeslagen, maar de baan niet: {}.'
   The step didn't finish: De stap is niet voltooid
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: Het subnetmasker is ongeldig. Gebruik een vorm als 255.255.255.0 of 24.
   The temperature was changed elsewhere.: De temperatuur is elders gewijzigd.
@@ -6131,6 +6225,7 @@ translations:
   The update failed: De update is mislukt
   The updater couldn't join WiFi. Try again when it's back.: 'De updater kon geen verbinding maken met WiFi. Probeer het opnieuw zodra het terug is.'
   The updater stopped. Try the update again.: 'De updater is gestopt. Probeer de update opnieuw.'
+  The weight was saved on the lane, but not in the spool registry.: 'Het gewicht is op de baan opgeslagen, maar niet in het spoelenregister.'
   'The {0} motor was not measured: {1}.': 'De {0}-motor is niet gemeten: {1}.'
   'The update stopped reporting. Its result is unknown: check the printer before using it.': 'De update meldt niets meer. Het resultaat is onbekend: controleer de printer voordat je hem gebruikt.'
   The update's result is unknown: Het resultaat van de update is onbekend
@@ -6212,6 +6307,7 @@ translations:
   'This display is too slow to listen to belts live: one pluck takes {:.0f} ms here, and it has {:.0f} ms.': 'Dit scherm is te traag om riemen live te beluisteren: één tokkel duurt hier {:.0f} ms, en er is {:.0f} ms beschikbaar.'
   This doesn't match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?: Dit komt niet overeen met de gekoppelde Spoolman-spoel. Toevoegen als nieuwe spoel, of de gekoppelde spoel bijwerken zodat hij overeenkomt?
   This doesn't match the linked Spoolman spool. Update it in Spoolman, or unlink and keep it on this slot?: Dit komt niet overeen met de gekoppelde Spoolman-spoel. Bijwerken in Spoolman, of ontkoppelen en op dit slot houden?
+  "This doesn't match the linked spool. Update it, or unlink and keep it on this slot?": "Dit komt niet overeen met de gekoppelde spoel. Bijwerken, of ontkoppelen en op dit slot houden?"
   This dryer cannot change a running cycle. It stops, then starts again at {} for {} h.: Deze droger kan een lopende cyclus niet wijzigen. Hij stopt en start dan opnieuw op {} gedurende {} u.
   This dryer cannot run while filament from the unit is loaded: Deze droger kan niet draaien zolang er filament uit de unit geladen is
   Failed to start. See the Moonraker log.: Starten mislukt. Zie het Moonraker-log.
@@ -6267,6 +6363,7 @@ translations:
   This print does not report layers, so no layer pause can be scheduled.: Deze print meldt geen lagen, dus er kan geen laagpauze worden ingepland.
   This print needs about %.0fg but the spool has about %.0fg remaining. Start anyway?: Deze print heeft ongeveer %.0fg nodig, maar de spoel heeft nog ongeveer %.0fg. Toch starten?
   This print never reports layer {}.: Deze print meldt laag {} nooit.
+  This printer can record timelapses. Turn recording on or off in the timelapse settings.: 'Deze printer kan timelapses opnemen. Zet opnemen aan of uit in de timelapse-instellingen.'
   This printer cannot calibrate tool offsets automatically: Deze printer kan tool-offsets niet automatisch kalibreren
   This printer cannot stream the sweep to the screen: Deze printer kan de sweep niet naar het scherm streamen
   This printer doesn't accept that nozzle size: Deze printer accepteert die nozzlediameter niet
@@ -6279,6 +6376,7 @@ translations:
   This printer has no automatic unload. Cut the filament at the head and pull it out by hand.: Deze printer heeft geen automatisch ontladen. Knip het filament bij de printkop af en trek het er handmatig uit.
   This printer has no nozzle force sensor.: Deze printer heeft geen krachtsensor in de nozzle.
   This printer has no such toolhead: Deze printer heeft zo'n printkop niet
+  This printer has no timelapse recording: 'Deze printer kan geen timelapses opnemen'
   This printer has no timezone, so its clock reads UTC. Pick yours.: Deze printer heeft geen tijdzone, dus de klok toont UTC. Kies de jouwe.
   This printer has no {} command, so the Z-offset cannot be saved.: Deze printer heeft geen {}-commando, dus de Z-offset kan niet worden opgeslagen.
   'This printer keeps the Z offset on its own: nothing to save.': 'Deze printer houdt de Z-offset zelf bij: niets op te slaan.'
@@ -6321,6 +6419,7 @@ translations:
   This slot feeds no tool: Dit slot voedt geen tool
   This spool ran out, so the CFS cannot pull the leftover filament back.: Deze spoel is leeg, dus de CFS kan het resterende filament niet terugtrekken.
   This spool's details haven't loaded from Spoolman yet. Try Save again.: De gegevens van deze spoel zijn nog niet uit Spoolman geladen. Probeer opnieuw op te slaan.
+  This spool's details haven't loaded from Spoolman yet. Try again.: 'De details van deze spoel zijn nog niet geladen uit Spoolman. Probeer het opnieuw.'
   This strip did not print.: Deze strook is niet geprint.
   This system does not support bypass mode: Dit systeem ondersteunt geen bypassmodus
   This theme: Dit thema
@@ -6523,6 +6622,7 @@ translations:
   Try Again: Opnieuw proberen
   Try again: Opnieuw proberen
   Try again in a moment.: Probeer het zo opnieuw.
+  Try again.: 'Probeer opnieuw.'
   Try again. If it keeps happening, reseat the accelerometer cable.: Probeer opnieuw. Blijft het gebeuren, plaats de accelerometerkabel dan opnieuw.
   Try higher: Probeer hoger
   Try lower: Probeer lager
@@ -6691,6 +6791,7 @@ translations:
   Update in Spoolman: Bijwerken in Spoolman
   Update installed!: Update geïnstalleerd!
   Update printer software and firmware: Printersoftware en firmware bijwerken
+  "Update spool": "Spoel bijwerken"
   Update the HelixPrint plugin to 1.5.0 to hide old PRINT_START calls.: Werk de HelixPrint-plug-in bij naar 1.5.0 om oude PRINT_START-aanroepen te verbergen.
   'Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}.': 'Ook het INDX-verwarmingsmodel bijwerken? {} heeft nu {}: dichtheid {:.2f}, warmtecapaciteit {:.2f}.'
   Update the helper macros to save per material.: Werk de hulpmacro's bij om per materiaal op te slaan.
@@ -6730,6 +6831,7 @@ translations:
   Use Hyperlapse: Hyperlapse gebruiken
   Use Measured Color: 'Gemeten kleur gebruiken'
   Use New Address: Nieuw adres gebruiken
+  Use Settings Instead: 'Gebruik in plaats daarvan Instellingen'
   Use This Height: Deze hoogte gebruiken
   Use Unload before Eject: Ontladen vóór uitwerpen gebruiken
   Use as bypass: Als bypass gebruiken
@@ -6855,8 +6957,8 @@ translations:
   What happens next: Wat er nu gebeurt
   What happens when a print ends: Wat er gebeurt als een print eindigt
   What it does: Wat het doet
-  ? When a slicer uploads and starts a file that moves past this printer's travel, heats past its limits or uses a missing tool, keep the file but do not start it.
-  : Als een slicer een bestand uploadt en start dat buiten het bereik van deze printer beweegt, boven de limieten verwarmt of een ontbrekende tool gebruikt, bewaar het bestand dan maar start het niet.
+  ? When a slicer uploads and starts a file that moves past this printer's travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it.
+  : 'Als een slicer een bestand uploadt en start dat buiten het bereik van deze printer beweegt, boven de limieten verwarmt, een ontbrekende tool gebruikt of voor een andere nozzlemaat is geslicet, bewaar het bestand dan maar start het niet.'
   When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs.: Indien ingeschakeld draait alleen de macro. Indien uitgeschakeld worden eerst de temperaturen ingesteld en daarna draait de macro.
   When it is safe, restart the firmware.: Herstart de firmware zodra het veilig is.
   When this spool runs out, printing continues from {}.: Als deze spoel op is, gaat het printen verder vanaf {}.
@@ -7192,6 +7294,7 @@ translations:
   one look at each tower: één blik op elke toren
   one restart: één herstart
   optional: optioneel
+  or open {} in a browser: 'of open {} in een browser'
   or type a macro name: of typ een macronaam
   over memory budget: boven geheugenbudget
   paper test: papiertest
@@ -7236,6 +7339,7 @@ translations:
   tall: hoog
   target {}%: doel {}%
   target {}°: doel {}°
+  that place is no longer there: 'die plek bestaat niet meer'
   the ACE can't store '%' in a material name: de ACE kan geen '%' in een materiaalnaam opslaan
   the ACE can't store an apostrophe in a material name: de ACE kan geen apostrof in een materiaalnaam opslaan
   the ACE can't store control characters in a material name: de ACE kan geen stuurtekens in een materiaalnaam opslaan
@@ -7246,6 +7350,7 @@ translations:
   the extruder: de extruder
   the left belt: de linkerriem
   the lower belt: de onderste riem
+  the printer changed: 'de printer is gewijzigd'
   the printer did not confirm it: de printer heeft het niet bevestigd
   the printer refused it: de printer heeft het geweigerd
   the right belt: de rechterriem
@@ -7311,6 +7416,7 @@ translations:
   '{} Settings': '{}-instellingen'
   '{} Tools': '{} tools'
   '{} accelerometers': '{} accelerometers'
+  '{} already has filament recorded. Load it on its own.': 'Voor {} is al filament geregistreerd. Laad het apart.'
   '{} and {}': '{} en {}'
   '{} and {} are both mapped here': '{} en {} zijn hier allebei toegewezen'
   ? '{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping.'
@@ -7411,6 +7517,7 @@ translations:
   '{} kept crashing the panel; pick a printer to connect': '{} liet het scherm steeds crashen; kies een printer om te verbinden'
   '{} linked to Spoolman spool #{} from its tag': '{} via zijn tag gekoppeld aan Spoolman-spoel #{}'
   '{} loads': '{} laadbeurten'
+  "{} local spools are not in Spoolman yet": "{} lokale spoelen staan nog niet in Spoolman"
   '{} m': '{} m'
   '{} macro not configured': '{}-macro niet geconfigureerd'
   '{} maintenance tasks are due': '{} onderhoudstaken aan de beurt'
@@ -7478,11 +7585,13 @@ translations:
   '{} turn': '{} slag'
   '{} turns': '{} slagen'
   '{} updated': '{} bijgewerkt'
+  '{} was left without its spool.': '{} bleef achter zonder spoel.'
   '{} widgets': '{} widgets'
   ? '{} will switch to a slot whose filament type AND color both match the active spool and whose own port sensor reads filament present.'
   : '{} wisselt naar een slot waarvan filamenttype ÉN kleur allebei overeenkomen met de actieve spoel en waarvan de eigen poortsensor filament detecteert.'
   '{} width sensor': '{}-breedtesensor'
   '{} {:.0f}% of that value is kept.': '{} Van die waarde blijft {:.0f}% over.'
+  '{} {} scanned': '{} {} gescand'
   '{} · pick what to run, then it runs on its own': '{} · kies wat moet lopen, daarna loopt het vanzelf'
   '{} · {}': '{} · {}'
   '{} · {} firmware': '{} · {}-firmware'
@@ -7491,8 +7600,15 @@ translations:
   '{} → {}: no filament loaded.': '{} → {}: geen filament geladen.'
   '{}''s nozzle is still heating': nozzle van {} warmt nog op
   '{}, {}': '{}, {}'
+  '{}. Your config could not be put back: {}': "{}. Je configuratie kon niet worden teruggezet: {}"
+  '{}. Your config was put back, but Klipper did not come back ready. Restart it from the printer.': "{}. Je configuratie is teruggezet, maar Klipper werd niet weer gereed. Herstart het vanaf de printer."
+  '{}. Your config was put back, but Klipper was not restarted: {}': "{}. Je configuratie is teruggezet, maar Klipper is niet herstart: {}"
+  '{}. Your config was put back, but the restart did not go through. Restart Klipper from the printer.': "{}. Je configuratie is teruggezet, maar de herstart is niet gelukt. Herstart Klipper vanaf de printer."
+  '{}. Your config was put back.': "{}. Je configuratie is teruggezet."
   '{}/{} · needs you': '{}/{} · heeft je nodig'
+  '{}: the second change was not saved': '{}: de tweede wijziging is niet opgeslagen'
   '{}: the tag names Spoolman spool #{}, which doesn''t exist': '{}: de tag noemt Spoolman-spoel #{}, die niet bestaat'
+  '{}: {}': '{}: {}'
   '{}: {} at {}°C': '{}: {} op {}°C'
   '{}:{:02} elapsed': '{}:{:02} verstreken'
   '{}% left': '{}% over'

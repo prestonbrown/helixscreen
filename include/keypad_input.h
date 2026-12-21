@@ -39,8 +39,19 @@ struct KeypadInput {
     /// Whether the sign key works. Only fields whose range reaches below zero set it.
     bool allow_sign = false;
 
+    /// The draft holds the field's current value, shown and untouched: the first
+    /// digit, point or sign replaces it, and backspace edits it.
+    bool showing_current = false;
+
     void clear() {
         buf[0] = '\0';
+        showing_current = false;
+    }
+
+    /// Show @p text, the field's current value, as the draft until a key is typed.
+    /// A value the keys could not type leaves the draft empty.
+    void show_current(const char* text) {
+        showing_current = type(text);
     }
 
     size_t length() const {
@@ -56,6 +67,8 @@ struct KeypadInput {
     bool append_digit(int digit) {
         if (digit < 0 || digit > 9)
             return false;
+        if (showing_current)
+            clear();
         if (mode == Mode::Ipv4)
             return append_ipv4_digit(digit);
 
@@ -86,6 +99,8 @@ struct KeypadInput {
 
     /// Append a decimal point. Only one allowed, and only when allow_dot.
     bool append_dot() {
+        if (showing_current)
+            clear();
         if (mode == Mode::Ipv4)
             return append_ipv4_dot();
         if (!allow_dot)
@@ -110,6 +125,8 @@ struct KeypadInput {
     bool toggle_sign() {
         if (!allow_sign || mode == Mode::Ipv4)
             return false;
+        if (showing_current)
+            clear();
         size_t len = length();
         if (negative()) {
             memmove(buf, buf + 1, len); // includes the terminator
@@ -151,6 +168,7 @@ struct KeypadInput {
 
     /// Remove the last character.
     bool backspace() {
+        showing_current = false;
         size_t len = length();
         if (len == 0)
             return false;

@@ -56,7 +56,7 @@ inline constexpr size_t kMaxEntries = 12;
 [[nodiscard]] std::vector<Entry> with_recent(std::vector<Entry> list, const Entry& entry,
                                              size_t max = kMaxEntries);
 
-/// The entry as a spool row: no Spoolman id, its color as hex.
+/// The entry as a spool row: no Spoolman id, its color as hex, its remaining weight unknown.
 [[nodiscard]] SpoolInfo as_spool(const Entry& entry);
 
 /// The history a stored value holds: entries without a material, and

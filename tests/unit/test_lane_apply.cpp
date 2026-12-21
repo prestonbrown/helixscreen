@@ -120,6 +120,20 @@ TEST_CASE("apply_resolved writes the resolver's fields and leaves the rest alone
     CHECK(slot.multi_color_hexes == "#111111,#222222");
 }
 
+TEST_CASE("apply_resolved writes a registry link and leaves a slot's untouched when none is stated",
+          "[lane][apply][local_spools]") {
+    SlotInfo slot;
+    ResolvedLane r;
+    r.local_spool_id = 7;
+    apply_resolved(slot, r);
+    CHECK(slot.local_spool_id == 7);
+    CHECK(slot.spoolman_id == 0);
+
+    ResolvedLane silent;
+    apply_resolved(slot, silent);
+    CHECK(slot.local_spool_id == 7);
+}
+
 TEST_CASE("apply_resolved writes a stated translucency and keeps the slot's when none is stated",
           "[lane][apply][translucent]") {
     SlotInfo slot;

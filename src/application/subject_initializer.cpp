@@ -47,9 +47,11 @@
 #include "ui_printer_status_icon.h"
 #include "ui_probe_overlay.h"
 #include "ui_settings_display.h"
+#include "ui_spool_tag_prompt.h"
 
 #include "active_print_render.h"
 #include "printer_network_state.h"
+#include "spool_tag_service.h"
 #include "standalone_dryer.h"
 #if !defined(HELIX_PLATFORM_ESP32)
 #include "ui_settings_firmware_update.h"
@@ -70,6 +72,7 @@
 #endif
 #include "companion_status_publisher.h"
 #include "core/update_queue.h"
+#include "external_print_nozzle_warning.h"
 #include "filament_accounting_controller.h"
 #include "filament_catalog.h"
 #include "filament_database.h"
@@ -98,6 +101,7 @@
 #include "standard_macros.h"
 #include "standing_print_options_controller.h"
 #include "theme_palette_publisher.h"
+#include "timelapse_choice_keeper.h"
 #if HELIX_HAS_CAMERA
 #include "camera_frame.h"
 #endif
@@ -207,6 +211,11 @@ void SubjectInitializer::init_core_and_state() {
     }
 
     init_ams_subjects();
+
+    // Spool tag source: availability and a change counter the slot menu and picker read.
+    helix::spool_tags::init_subjects();
+    helix::ui::start_spool_tag_prompt(helix::spool_tags::version_subject(),
+                                      helix::spool_tags::subjects_lifetime());
 
     // Z-offset save availability. Derived from PrinterState's strategy and
     // machine-wide offset plus ToolState's per-tool dirty flag, so it registers
@@ -569,6 +578,22 @@ void SubjectInitializer::init_observers(helix::IMoonrakerAPI* api) {
     // Standing print options: kept in Moonraker for the plugin's print hooks,
     // and sent by this screen at a foreign job start when the plugin cannot.
     m_standing_print_options = std::make_unique<helix::StandingPrintOptionsController>(api);
+
+    // A firmware that clears its timelapse setting after each print gets the
+    // user's choice back.
+    m_timelapse_choice_keeper = std::make_unique<helix::TimelapseChoiceKeeper>(api);
+
+    // A print another client started skips the start checks; its nozzle size is
+    // asked about here.
+    m_external_print_nozzle_warning = std::make_unique<helix::ExternalPrintNozzleWarning>(
+        api, [] { helix::AbortManager::instance().start_abort(); });
+    m_standing_print_options->set_external_job_handlers(
+        [warning = m_external_print_nozzle_warning.get()](const helix::HistoryJobEvent& event) {
+            warning->on_external_job(event.job_id, event.filename);
+        },
+        [warning = m_external_print_nozzle_warning.get()](const helix::HistoryJobEvent& event) {
+            warning->on_job_finished(event.job_id);
+        });
 
     // The theme palette in Moonraker, for a companion display matching this screen.
     m_theme_palette_publisher = std::make_unique<helix::ThemePalettePublisher>(api);

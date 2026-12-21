@@ -15,7 +15,6 @@ constexpr float kTubeUnits = 0.6f;
 constexpr float kSensorUnits = 0.5f;
 constexpr float kCapsuleOfHub = 0.75f;
 constexpr float kHeadUnits = 1.1f;
-constexpr float kBracketUnits = 2.1f;
 constexpr float kHubWidthUnits = 5.5f;
 constexpr float kSpoolUnits = 16.0f;
 constexpr float kHeadWidthPerScale = 3.4f;
@@ -47,7 +46,6 @@ PathViewScale path_view_scale(int32_t column_h, TubeLimits tube,
     const int32_t min_head_w = (int32_t)std::ceil(kHeadMinTubes * (float)s.tube_gauge);
     while (head_w(s.head_scale) < min_head_w && s.head_scale < 64)
         ++s.head_scale;
-    s.bracket_h = round_px(u * kBracketUnits);
     s.hub_min_w = round_px(u * kHubWidthUnits);
     s.spool_max = round_px(u * kSpoolUnits);
     s.badge_d = std::max(kPathBadgeMinPx, round_px(u * kPathBadgeUnits));

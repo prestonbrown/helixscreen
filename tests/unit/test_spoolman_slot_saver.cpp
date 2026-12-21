@@ -1292,6 +1292,22 @@ TEST_CASE("SpoolmanSlotSaver apply_save_result_identity: repoint to another fila
     CHECK(committed.spoolman_orca_filament_id.empty());
 }
 
+TEST_CASE(
+    "SpoolmanSlotSaver apply_save_result_identity: a new Spoolman spool replaces a registry link",
+    "[spoolman][slot_saver][local_spools]") {
+    SlotInfo committed = make_orca_linked_slot();
+    helix::set_spool_link(committed, helix::LinkedSpool::local(7));
+    SaveResult result;
+    result.success = true;
+    result.created_new_spool = true;
+    result.new_spool_id = 99;
+
+    SpoolmanSlotSaver::apply_save_result_identity(committed, result);
+
+    CHECK(committed.spoolman_id == 99);
+    CHECK(committed.local_spool_id == 0);
+}
+
 TEST_CASE("SpoolmanSlotSaver apply_save_result_identity: repoint to the same filament keeps the "
           "Orca id",
           "[spoolman][slot_saver]") {

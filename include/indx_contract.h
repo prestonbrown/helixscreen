@@ -304,6 +304,8 @@ struct Contract {
     bool has_set_spool = false;
     /// INDX_SET_MATERIAL is there to record a tool's material and color.
     bool has_set_material = false;
+    /// LOAD_FILAMENT takes MEASURE=1 (measured_load()).
+    bool has_measured_load = false;
 };
 
 /// The missing objects as one comma-separated line, for logs and the error.
@@ -311,6 +313,22 @@ struct Contract {
 
 /// Check the discovered objects against the contract.
 [[nodiscard]] Contract check_contract(const PrinterDiscovery& hw);
+
+/// Whether a load can measure the filament's heat capacity for its tool: the
+/// Suite's _INDX_FIL_LOAD, which LOAD_FILAMENT hands its parameters to, reads
+/// `MEASURE`. The INDX Macros' LOAD_FILAMENT reads it too but applies the
+/// result to the printer, not the tool, and the next pickup drops it, so it
+/// does not count. Reads the MacroParamCache, which discovery fills from
+/// configfile.
+[[nodiscard]] bool measured_load(const PrinterDiscovery& hw);
+
+/// @p material as the Suite takes it in TYPE=: the preset it names, else one
+/// upper-cased word; nullopt when it is neither.
+[[nodiscard]] std::optional<std::string>
+material_word(const std::string& material, const std::map<std::string, FilamentPreset>& presets);
+
+/// INDX's recorded material of @p tool (indx_api.tools); empty without a record.
+[[nodiscard]] std::string recorded_material(const Reading& state, int tool);
 
 /// Whether the printer's own tool-change macros switch the Spoolman active
 /// spool: a T<n> or CHANGE_TOOL template calling SET_ACTIVE_SPOOL. Reads the

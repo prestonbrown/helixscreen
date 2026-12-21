@@ -26,7 +26,9 @@ class ColorPickerPage : public OverlayBase {
   public:
     void open(lv_obj_t* parent_screen, uint32_t initial_rgb, const ColorPickerConfig& config,
               std::function<void(uint32_t rgb)> on_change, std::function<void()> on_close,
-              std::string host_controls = {});
+              std::string host_controls = {}, std::function<void(uint32_t rgb)> on_confirm = {});
+    /// The Confirm button was tapped: report the color, then leave the page.
+    void confirm();
 
     ColorPickerView& view() {
         return view_;
@@ -54,6 +56,7 @@ class ColorPickerPage : public OverlayBase {
     uint32_t initial_ = 0;
     std::function<void(uint32_t)> on_change_;
     std::function<void()> on_close_;
+    std::function<void(uint32_t)> on_confirm_;
     std::string host_controls_;
 };
 

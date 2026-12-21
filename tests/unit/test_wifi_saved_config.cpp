@@ -96,7 +96,7 @@ TEST_CASE("A symlink to persistent storage is remembered and mirrored",
           "[network][wifi][savedconfig][regression]") {
     // Reproduces the U1 shape: a config path that is a symlink onto durable
     // storage, which wpa_supplicant's rename() will later replace.
-    helix::test::ScopedTempDir dir("helix_durable_wpa");
+    helix::test::ScopedTempDir dir("helix_durable_wpa", helix::test::kDurableTempRoot);
     const std::string durable = dir.file("durable.conf");
     const std::string link = dir.file("link.conf");
 
@@ -166,7 +166,7 @@ TEST_CASE("An empty saved config is not mirrored over a good one",
           "[network][wifi][savedconfig][regression]") {
     // Copying an empty file onto the durable target would erase the user's
     // saved network — worse than doing nothing.
-    helix::test::ScopedTempDir dir("helix_durable_guard");
+    helix::test::ScopedTempDir dir("helix_durable_guard", helix::test::kDurableTempRoot);
     const std::string durable = dir.file("durable.conf");
     const std::string link = dir.file("link.conf");
 

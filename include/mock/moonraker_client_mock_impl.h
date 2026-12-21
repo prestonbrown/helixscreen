@@ -13,6 +13,7 @@
 #include "async_lifetime_guard.h"
 #include "axis.h"
 #include "helix_shared_callback.h"
+#include "mock/lanetag_mock_producer.h"
 #include "mock_persona.h"
 #include "moonraker_client.h"
 #include "moonraker_client_mock.h"
@@ -25,6 +26,7 @@
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <cstdlib>
 #include <deque>
 #include <functional>
 #include <map>
@@ -33,6 +35,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -489,6 +492,11 @@ class MoonrakerClientMock::Impl {
 
     /// stepper_z position_endstop as configfile.settings reports it.
     [[nodiscard]] nlohmann::json stepper_z_position_endstop() const;
+    /// The nozzle diameter configfile.settings reports: what a restart read from a written
+    /// config file, else the stock 0.4 mm.
+    [[nodiscard]] double extruder_nozzle_diameter() const {
+        return extruder_nozzle_diameter_.value_or(0.4);
+    }
     void set_extruder_cooling_fan(std::string fan) {
         extruder_cooling_fan_ = std::move(fan);
     }
@@ -951,7 +959,9 @@ class MoonrakerClientMock::Impl {
     struct FittedNozzle {
         double diameter_mm = 0.4;
         std::string volume_type = "standard";
-        bool operator==(const FittedNozzle&) const = default;
+        bool operator==(const FittedNozzle& o) const {
+            return diameter_mm == o.diameter_mm && volume_type == o.volume_type;
+        }
     };
 
     /// The fitted nozzle on head @p head (0-3); an empty one (0 mm, no type)
@@ -1283,6 +1293,8 @@ class MoonrakerClientMock::Impl {
     /// both settings and config: the upstream example RESUME, which runs
     /// MHC_RESUME. Empty for any other persona.
     [[nodiscard]] json medusa_config_sections() const;
+    /// The configfile sections an INDX printer lists.
+    [[nodiscard]] nlohmann::json indx_config_sections() const;
 
   private:
     /**
@@ -2241,6 +2253,8 @@ class MoonrakerClientMock::Impl {
     bool shaper_csv_writable_{true};   ///< When false, SHAPER_CALIBRATE skips writing the CSV
     std::string extruder_cooling_fan_; ///< Kalico-mode [extruder] cooling_fan; "" for none
     std::string extruder_control_;     ///< Kalico-mode [extruder] control; "" for the default
+    /// [extruder] nozzle_diameter as the last restart read it from a written config file.
+    std::optional<double> extruder_nozzle_diameter_;
     /// Config files the mock file API wrote since the last restart, by path.
     std::map<std::string, std::string> written_config_;
     std::mutex written_config_mutex_;
@@ -2423,9 +2437,8 @@ class MoonrakerClientMock::Impl {
     std::unique_ptr<IndxRig> indx_rig_;
     /// Read the HELIX_MOCK_INDX_* knobs.
     void read_indx_knobs();
-    /// Objects and configfile sections an INDX printer lists.
+    /// Objects an INDX printer lists.
     void append_indx_objects(nlohmann::json& objects) const;
-    [[nodiscard]] nlohmann::json indx_config_sections() const;
 
     /// Advance the armed swap by one notification interval. No-op when idle.
     void advance_medusa_swap();
@@ -2475,6 +2488,7 @@ class MoonrakerClientMock::Impl {
     /// which INNER_AUTO_REPLENISH_FILAMENT rewrites and reads.
     std::array<int, static_cast<size_t>(kU1Channels)> u1_map_table_{0, 1, 2, 3};
     bool u1_auto_replenish_{true};
+    bool u1_time_lapse_camera_{false};
     /// One U1 print-task line (SET_PRINT_FILAMENT_CONFIG, SET_PRINT_PREFERENCES,
     /// INNER_AUTO_REPLENISH_FILAMENT, T<n>), nullopt when it is none of them.
     std::optional<int> u1_snapswap_line(const std::string& gcode);
@@ -2625,9 +2639,11 @@ class MoonrakerClientMock::Impl {
     std::atomic<int> cfs_loaded_slot_{-1};
 
   public:
-    /// The toolhead switch sees filament exactly while a bay is loaded.
+    /// The toolhead switch sees filament exactly while a bay is loaded. The fork
+    /// K2 Plus frame (HELIX_MOCK_CFS_FORK=k2plus) publishes a loaded bay of its own.
     [[nodiscard]] bool cfs_toolhead_filament_detected() const {
-        return cfs_loaded_slot_.load() >= 0;
+        const char* fork = std::getenv("HELIX_MOCK_CFS_FORK");
+        return cfs_loaded_slot_.load() >= 0 || (fork && std::string_view(fork) == "k2plus");
     }
 
     // multiACE mock hardware (public: the frame builder is what the
@@ -2650,6 +2666,8 @@ class MoonrakerClientMock::Impl {
     bool is_mock_u1_snapswap() const;
     /// filament_detect, print_task_config, each head's pins and both feeder sides.
     [[nodiscard]] nlohmann::json u1_snapswap_status_json() const;
+    /// The firmware's reset_print_info() at a print's end: the timelapse setting clears.
+    void u1_reset_print_info();
     /// Every object the AMS mock hardware of this mode publishes (AFC, SnapSwap), else {}.
     [[nodiscard]] nlohmann::json mock_ams_hardware_status() const;
     /// mock_ams_hardware_status() into a status frame, field by field where the frame
@@ -2773,6 +2791,33 @@ class MoonrakerClientMock::Impl {
     FfVdsMode ff_vds_mode_ = FfVdsMode::Off;
     std::array<MockFfVdsChamber, 2> ff_vds_chambers_;
     nlohmann::json ff_vds_published_;
+
+  public:
+    /// lanetag-klipper's screen contract, selected by HELIX_MOCK_LANETAG: unset or 0 is
+    /// off (no `lanetag_klipper` object), 1 is on, "pa" also sets pressure advance itself,
+    /// "scan" starts with a tag waiting for a slot, "registry" serves a seeded local spool
+    /// registry and reports no Spoolman.
+    [[nodiscard]] bool lanetag_enabled() const {
+        return lanetag_on_;
+    }
+    /// The `lanetag_klipper` status object; empty when off.
+    nlohmann::json lanetag_status() const;
+    /// Moves the lanetag clock on by @p dt simulated seconds and publishes what changed.
+    void service_lanetag(double dt);
+    /// printer.lanetag_klipper.<endpoint>, publishing what it changed.
+    helix::mock::LanetagMockProducer::Reply call_lanetag(std::string_view endpoint,
+                                                         const nlohmann::json& params);
+
+  private:
+    void init_lanetag_from_env();
+    /// NFC_TEST_SCAN [UID=] [MATERIAL=] [COLOR=] [TITLE=] [SPOOL=]: a tag read.
+    GcodeResult gcode_lanetag(const std::string& gcode);
+    /// Sends the top-level keys of lanetag_status() that differ from the last push.
+    void publish_lanetag();
+    mutable std::mutex lanetag_mutex_;
+    bool lanetag_on_ = false;
+    helix::mock::LanetagMockProducer lanetag_;
+    nlohmann::json lanetag_published_;
 
   public:
     enum class MaterialZOffsetMock { None, StartPrintVars, HelixMacro };

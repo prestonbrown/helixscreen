@@ -1,0 +1,28 @@
+{
+  "contract": "1.0",
+  "case": "While HelixScreen's native lease is live, screen names it, even when another client claims or renews later",
+  "status": {
+    "lanetag_klipper": {"contract": "1.0", "pending": false, "screen": ""}
+  },
+  "calls": [
+    {
+      "method": "printer.lanetag_klipper.screen",
+      "params": {"client": "helixscreen", "lease": 90},
+      "result": {"screen": "helixscreen"}
+    },
+    {
+      "method": "printer.lanetag_klipper.screen",
+      "params": {"client": "helixscreen-native", "lease": 90},
+      "result": {"screen": "helixscreen-native"}
+    },
+    {
+      "method": "printer.lanetag_klipper.screen",
+      "params": {"client": "helixscreen", "lease": 90},
+      "result": {"screen": "helixscreen-native"}
+    }
+  ],
+  "after": {
+    "lanetag_klipper": {"screen": "helixscreen-native"}
+  },
+  "lane_data_written": false
+}

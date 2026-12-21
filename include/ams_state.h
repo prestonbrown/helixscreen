@@ -135,8 +135,9 @@ namespace helix {
 inline constexpr bool kPreprintSeedFollowsUserSetting = false;
 
 /// Who made a slot edit: the user in HelixScreen, or anything else (a tag, an
-/// import, a sync with Spoolman's active spool).
-enum class SlotEditOrigin { Automatic, User };
+/// import, a sync with Spoolman's active spool). Registry is the printer's own spool
+/// registry, which already knows which spool the lane holds and is not told again.
+enum class SlotEditOrigin { Automatic, User, Registry };
 
 /**
  * @brief A printer's own tool map, held while a print's remap is still on it.
@@ -403,6 +404,13 @@ class AmsState {
      * @return nullptr when none is registered
      */
     [[nodiscard]] AmsBackend* get_backend() const;
+
+    /**
+     * @brief The lane of the primary backend, other than @p except, linked to the spool
+     * @p link names (Spoolman or registry); -1 when none is, or @p link names none.
+     * Main thread only.
+     */
+    [[nodiscard]] int lane_holding_spool(const LinkedSpool& link, int except) const;
 
     /**
      * @brief A number that changes whenever the set of backends does
@@ -971,6 +979,21 @@ class AmsState {
     }
 
     /**
+     * @brief The AMS panel's Endless Spool chip (helix::printer::endless_spool_chip()):
+     * `ams_endless_chip_shown` (1 shown), `ams_endless_chip_text` and
+     * `ams_endless_chip_tone` (EndlessSpoolChipTone).
+     */
+    lv_subject_t* get_endless_chip_shown_subject() {
+        return &ams_endless_chip_shown_;
+    }
+    lv_subject_t* get_endless_chip_text_subject() {
+        return &ams_endless_chip_text_;
+    }
+    lv_subject_t* get_endless_chip_tone_subject() {
+        return &ams_endless_chip_tone_;
+    }
+
+    /**
      * @brief 1 while the active backend lets the user switch Endless Spool on
      * and off (EndlessSpoolCapabilities::switchable), else 0.
      *
@@ -1015,6 +1038,18 @@ class AmsState {
      */
     lv_subject_t* get_ams_operation_phase_subject() {
         return &ams_operation_phase_;
+    }
+
+    /**
+     * @brief Counter that moves when the backend's operation step list changes.
+     *
+     * Mirrors AmsSystemInfo::operation_steps_revision, set before the phase
+     * so an observer rebuilds its bar against the new list and then receives
+     * the index into it. Registered with subjects_; observe with
+     * get_subjects_lifetime().
+     */
+    lv_subject_t* get_ams_operation_steps_revision_subject() {
+        return &ams_operation_steps_revision_;
     }
 
     /**
@@ -2141,8 +2176,16 @@ class AmsState {
 
     /**
      * @brief Delete the bypass spool's record
+     *
+     * The spool is gone from the screen at once. A deletion that fails puts it back.
+     *
+     * @param done Hears how the deletion ended, on the main thread
      */
-    void clear_external_spool_info();
+    void clear_external_spool_info(helix::ams::PendingSettled done = {});
+
+    /// A person's Clear of the external spool: clear_external_spool_info(), and the server's
+    /// active spool with it where this is the one that feeds.
+    void clear_external_spool(helix::ams::PendingSettled done);
 
     /// Re-read the external spool and notify its subjects' observers, for a
     /// source filed on the bypass lane outside an edit (the meter, a load
@@ -2189,6 +2232,13 @@ class AmsState {
     AmsError commit_slot_edit(int slot_index, const SlotInfo& original, const SlotInfo& info,
                               SlotEditOrigin origin = SlotEditOrigin::Automatic);
 
+    /// Runs after a lane (kBypassSlotIndex: the external spool) took an edit, or lost its
+    /// spool with no edit, with what it held before and what it was given. One listener:
+    /// the link between lanes and the printer's spool registry. Main thread.
+    using LaneEditListener = std::function<void(int slot_index, const SlotInfo& before,
+                                                const SlotInfo& after, SlotEditOrigin origin)>;
+    void set_lane_edit_listener(LaneEditListener listener);
+
     /// The result of the last commit_slot_edit() on @p slot_index, taken (a
     /// second call answers nullopt). Lets the spool editor, which hands its
     /// edit to a caller's completion, learn whether the commit was refused.
@@ -2224,7 +2274,8 @@ class AmsState {
      * S6: invalidate the replaced link's identity cache entry on a link change
      * (mirrors commit_slot_edit).
      */
-    void commit_external_spool_edit(const SlotInfo& info);
+    void commit_external_spool_edit(const SlotInfo& info,
+                                    SlotEditOrigin origin = SlotEditOrigin::Automatic);
 
     /**
      * @brief Server-first variant for callers that must gate the local store
@@ -2489,8 +2540,9 @@ class AmsState {
      * helix::ui::queue_update().
      *
      * @param backend Active primary backend; nullptr resets the row to Hidden.
+     * @param total_slots The lane count of the sync's reading, which names the chip's lanes.
      */
-    void sync_endless_spool_from_backend(AmsBackend* backend);
+    void sync_endless_spool_from_backend(AmsBackend* backend, int total_slots);
 
     /** @brief Set up observer on HumiditySensorManager dryer humidity subject */
 
@@ -2548,6 +2600,9 @@ class AmsState {
     /// ILaneEmptySettle hears of it once the lane has read empty for the whole
     /// settle with Klipper ready; readings while Klipper is not ready are no edge.
     void sync_lanes_emptied(AmsBackend* backend, const AmsSystemInfo& info);
+    /// Tell the lane edit listener of each registry spool @p backend took off a lane by
+    /// itself (AmsBackend::take_dropped_local_links()).
+    void report_dropped_local_links(AmsBackend& backend);
     /// The settle ended: tell the backend about each lane that still reads
     /// empty. With Klipper not ready, re-arms the lanes instead.
     void finish_lanes_emptied();
@@ -2652,7 +2707,8 @@ class AmsState {
     /// S5+S7 store subset shared by both commit_external_spool_edit arms:
     /// persist non-empty records, erase empty ones (kills empty
     /// assigned=true records).
-    void apply_external_spool_store(const SlotInfo& info);
+    void apply_external_spool_store(const SlotInfo& info,
+                                    SlotEditOrigin origin = SlotEditOrigin::Automatic);
 
     /// Clear Moonraker's active spool only while it is @p spool_id: an unlink
     /// takes back its own spool, never one something else made active since.
@@ -2690,6 +2746,7 @@ class AmsState {
     helix::Subject ams_lane_records_ready_{};
     /// commit_slot_edit()'s last result, for take_slot_edit_result().
     std::optional<std::pair<int, AmsError>> last_slot_edit_;
+    LaneEditListener lane_edit_listener_;
     AmsError commit_slot_edit_unrecorded(int slot_index, const SlotInfo& original,
                                          const SlotInfo& info);
     /// The mounted tool last seen on a shared-heater backend, -2 before any.
@@ -2704,6 +2761,8 @@ class AmsState {
     /// Granular load/unload sub-phase (-1=none, 0=Home, 1=Select, 2=Heat,
     /// 3=Move). Snapmaker U1 only; registered with subjects_.
     helix::Subject ams_operation_phase_{};
+    /// AmsSystemInfo::operation_steps_revision. Registered with subjects_.
+    helix::Subject ams_operation_steps_revision_{};
     /// 1 while an active op's phase-progress feed has stalled (~8s) so the frozen
     /// live-temp number should read as "Working…"; 0 otherwise. AD5X IFS only.
     /// Registered with subjects_.
@@ -3018,6 +3077,11 @@ class AmsState {
     helix::Subject ams_endless_state_{};
     helix::Subject ams_endless_text_{};
     char ams_endless_text_buf_[384];
+    helix::Subject ams_endless_chip_shown_{};
+    helix::Subject ams_endless_chip_text_{};
+    char ams_endless_chip_text_buf_[helix::printer::kEndlessChipTextMax + 1];
+    helix::Subject ams_endless_chip_tone_{};
+    helix::Subject ams_endless_chip_compact_{};
     helix::Subject ams_endless_spool_switchable_{};
     helix::Subject ams_endless_spool_on_{};
 

@@ -48,7 +48,7 @@ inline constexpr float kAssumedFillLevel = 1.0f;
  * eject (#1071), so a lane with one is "assigned, not present".
  */
 [[nodiscard]] inline bool lane_has_identity(const SlotInfo& slot) {
-    return slot.spoolman_id > 0 || !slot.material.empty() || !slot.brand.empty() ||
+    return has_tracked_spool(slot) || !slot.material.empty() || !slot.brand.empty() ||
            !slot.spool_name.empty();
 }
 

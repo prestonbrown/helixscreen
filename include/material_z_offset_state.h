@@ -80,7 +80,8 @@ class MaterialZOffsetState {
     /// The printer-side switch is on while this screen's setting is off.
     [[nodiscard]] bool switch_disagrees() const;
     /// The start macro applies per-material offsets at print start whatever
-    /// the setting says, so no save may fold the live offset into the probe.
+    /// the setting says, so a save folds only the user's adjustment into the
+    /// probe, never the whole live offset.
     [[nodiscard]] bool start_macro_applies() const;
     /// The setting is on and the row can write: Saves go per material.
     [[nodiscard]] bool active() const;
@@ -101,8 +102,8 @@ class MaterialZOffsetState {
     void note_print_file(const std::string& first);
 
     /// Where a Save writes now, or nullopt for the machine-wide save. While
-    /// active() and no material can be named, an empty optional's sibling
-    /// save_withheld() is true and no save is offered at all.
+    /// active() and no material can be named, an empty optional's
+    /// sibling save_withheld() is true and no save is offered at all.
     [[nodiscard]] std::optional<SaveTarget> save_target() const;
     [[nodiscard]] bool save_withheld() const;
 

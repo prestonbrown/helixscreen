@@ -29,7 +29,7 @@ const char* belt_gate_message(BeltGate gate) {
     case BeltGate::DETECTING:
         return "Checking the printer...";
     case BeltGate::NOT_COREXY:
-        return "Belt Tension needs a CoreXY printer.";
+        return "Belt Balance needs a CoreXY printer.";
     case BeltGate::NOT_COLOCATED:
         return "This needs HelixScreen running on the printer itself";
     case BeltGate::PRINTING:

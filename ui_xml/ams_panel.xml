@@ -18,8 +18,8 @@
     <style name="left_portrait" height="0" flex_grow="1"/>
     <!-- The canvas tucks under the spool box's front edge, where the lanes enter it;
          deeper in portrait, where every pixel of height goes to the sidebar. -->
-    <!-- The bottom margin gives the endless-spool status below back the height the tuck takes:
-         the canvas reaches down into it only while that row is hidden. -->
+    <!-- The bottom margin hands back the height the tuck takes, so the canvas ends at the
+         column's foot. -->
     <style name="path_landscape" flex_grow="1" margin_top="-8" margin_bottom="8"/>
     <style name="path_portrait" height="0" flex_grow="1" margin_top="-12"/>
     <style name="waiting_landscape" flex_grow="1"/>
@@ -47,6 +47,8 @@
               width="100%" height="#ams_title_row_height" style_pad_left="#space_xs" style_pad_right="#space_sm"
               style_pad_top="0" style_pad_bottom="0" flex_flow="row" style_flex_main_place="start"
               style_flex_cross_place="center" style_flex_track_place="center" scrollable="false">
+        <!-- Bounds the Endless Spool chip's text to a share of the header -->
+        <event_cb trigger="size_changed" callback="on_ams_header_resized"/>
         <!-- Back button: flex_grow region covers arrow + title = large touch target -->
         <lv_obj name="back_button"
                 height="100%" flex_grow="1" style_pad_left="0" style_pad_right="0" style_pad_top="0"
@@ -84,6 +86,16 @@
         </lv_obj>
         <!-- Outside the back button so a long system name cannot push it off the header -->
         <ams_disconnected_chip name="system_disconnected_chip" disconnected="ams_all_units_disconnected"/>
+        <!-- Endless Spool: the lanes that back each other up, or why none will switch. In the
+             header, so the diagram below never moves with it. A tap shows the full sentence. -->
+        <activity_chip name="endless_chip"
+                       text_subject="ams_endless_chip_text" shown_subject="ams_endless_chip_shown"
+                       compact_subject="ams_endless_chip_compact" tone_subject="ams_endless_chip_tone"
+                       style_margin_left="#space_xs" style_margin_right="#space_xs">
+          <bind_flag_if_eq subject="ams_endless_chip_shown" flag="hidden" ref_value="0"/>
+          <event_cb trigger="clicked" callback="on_ams_endless_chip_clicked"/>
+          <icon src="infinity" size="xs" variant="secondary" clickable="false" event_bubble="true"/>
+        </activity_chip>
         <!-- Device operations, shown whenever Settings > Printing offers them too -->
         <header_action name="btn_ams_settings" icon="settings" callback="ams_sidebar_settings_clicked">
           <bind_flag_if_eq subject="ams_has_device_ops" flag="hidden" ref_value="0"/>
@@ -114,15 +126,9 @@
         <ui_card name="ams_unit_card"
                  width="100%" height="content" style_radius="4" style_pad_all="#space_sm" style_border_width="0"
                  scrollable="false">
-          <!-- Wrapper for layered tray + slots - uses flex column for proper arrow placement -->
           <lv_obj name="slot_area"
                   width="100%" height="content" style_pad_all="0" scrollable="false" flex_flow="column"
                   style_flex_main_place="start" style_flex_cross_place="center">
-            <!-- Endless Spool Arrows - shows backup relationships between slots
-                 Positioned at TOP of slot area, ABOVE the slots.
-                 Arrows show up-over-down connections between slots. -->
-            <endless_spool_arrows name="endless_arrows"
-                                  width="100%" height="45" clickable="false" scrollable="false" style_bg_opa="0"/>
             <!-- Slots wrapper - contains grid, tray, and labels with relative positioning -->
             <lv_obj name="slots_wrapper" width="100%" height="content" style_pad_all="0" scrollable="false">
               <!-- Shared spool grid + tray + labels component -->
@@ -164,13 +170,6 @@
                All vertical segments scale proportionally via Y ratios. -->
           <filament_path_canvas name="path_canvas" width="100%" flex_grow="1" bind_motion="filament_manual_motion"/>
         </lv_obj>
-        <!-- Endless-spool status: the sentence that explains the arrows above
-             (or their absence). Last child of the left column so it sits at the
-             panel bottom, under the path canvas. Attention-only: hide_when_healthy
-             keeps the healthy sentence off this panel - a runout WILL switch, and
-             there is nothing to act on - while Off/Unknown/NeedsPlugin still
-             surface. Self-hiding when the backend has no such mechanism. -->
-        <ams_endless_status name="endless_status" hide_when_healthy="1"/>
       </lv_obj>
       <!-- Portrait takes the diagram's height; landscape grows into the column. -->
       <lv_obj name="units_waiting"

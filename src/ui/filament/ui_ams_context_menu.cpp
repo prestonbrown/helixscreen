@@ -34,6 +34,7 @@
 #include "plugin_menu_context.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
+#include "spool_tag_controller.h"
 #include "spoolman_types.h"
 #include "system/usage_actions.h"
 #include "ui/ui_widget_helpers.h"
@@ -83,6 +84,7 @@ HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_bypass_shown_subject_;
 HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_bypass_text_subject_;
 HELIX_PSRAM_BSS char AmsContextMenu::slot_bypass_text_buf_[64];
 HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_gate_check_subject_;
+HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_load_measured_subject_;
 HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_eject_shown_subject_;
 HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_clear_shown_subject_;
 HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_spoolman_shown_subject_;
@@ -126,6 +128,8 @@ void AmsContextMenu::init_subjects() {
         UI_MANAGED_SUBJECT_STRING(slot_bypass_text_subject_, slot_bypass_text_buf_, "",
                                   "ams_slot_bypass_text", s_subjects);
         UI_MANAGED_SUBJECT_INT(slot_gate_check_subject_, 0, "ams_slot_gate_check", s_subjects);
+        UI_MANAGED_SUBJECT_INT(slot_load_measured_subject_, 0, "ams_slot_load_measured",
+                               s_subjects);
         UI_MANAGED_SUBJECT_INT(slot_eject_shown_subject_, 0, "ams_slot_eject_shown", s_subjects);
         UI_MANAGED_SUBJECT_INT(slot_clear_shown_subject_, 0, "ams_slot_clear_shown", s_subjects);
         UI_MANAGED_SUBJECT_INT(slot_spoolman_shown_subject_, 0, "ams_slot_spoolman_shown",
@@ -138,7 +142,11 @@ void AmsContextMenu::init_subjects() {
 void AmsContextMenu::publish_spoolman_rows() {
     auto* spoolman_subj = lv_xml_get_subject(nullptr, "printer_has_spoolman");
     const bool has_spoolman = spoolman_subj && lv_subject_get_int(spoolman_subj) == 1;
-    lv_subject_set_int(&slot_spoolman_shown_subject_, has_spoolman ? 1 : 0);
+    // Select Spool lists the spools of whichever source the printer has: Spoolman, or the
+    // local registry.
+    auto* source_subj = lv_xml_get_subject(nullptr, "spool_source_available");
+    const bool has_source = source_subj && lv_subject_get_int(source_subj) == 1;
+    lv_subject_set_int(&slot_spoolman_shown_subject_, has_source ? 1 : 0);
 #if defined(HELIX_PLATFORM_ESP32)
     // No camera on the v1 Core+AMS cut, so no QR scanner to open.
     lv_subject_set_int(&slot_scan_qr_shown_subject_, 0);
@@ -265,6 +273,7 @@ void AmsContextMenu::on_created(lv_obj_t* menu_obj) {
     lv_subject_set_int(&slot_purge_shown_subject_, 0);
     lv_subject_set_int(&slot_bypass_shown_subject_, 0);
     lv_subject_set_int(&slot_gate_check_subject_, 0);
+    lv_subject_set_int(&slot_load_measured_subject_, 0);
     lv_subject_set_int(&slot_eject_shown_subject_, 0);
     lv_subject_set_int(&slot_clear_shown_subject_, 0);
     publish_spoolman_rows();
@@ -328,7 +337,7 @@ void AmsContextMenu::on_created(lv_obj_t* menu_obj) {
         // btn_edit ("Edit Spool") is always shown so users can reopen the editor.
         auto ext_info = AmsState::instance().get_external_spool_info();
         bool has_assignment =
-            ext_info.has_value() && (ext_info->spoolman_id > 0 || !ext_info->material.empty());
+            ext_info.has_value() && (has_tracked_spool(*ext_info) || !ext_info->material.empty());
 
         lv_subject_set_int(&slot_clear_shown_subject_, has_assignment ? 1 : 0);
 
@@ -464,6 +473,13 @@ void AmsContextMenu::on_created(lv_obj_t* menu_obj) {
     // Show Check Gate button if backend supports it (e.g. Happy Hare)
     if (backend_ && backend_->supports_gate_check()) {
         lv_subject_set_int(&slot_gate_check_subject_, system_busy ? 1 : 2);
+    }
+
+    // Not gated on the tool being empty: measuring the filament already loaded is
+    // how a heater model warning about it is settled.
+    if (backend_ && backend_->supports_measured_load()) {
+        const bool blocked = system_busy || print_blocks_load || !acts.load.reason.empty();
+        lv_subject_set_int(&slot_load_measured_subject_, blocked ? 1 : 2);
     }
 
     // Preload moves filament only between spool and gate, but the firmware
@@ -638,6 +654,11 @@ void AmsContextMenu::handle_gate_check() {
     dispatch_ams_action(MenuAction::CHECK_GATE);
 }
 
+void AmsContextMenu::handle_load_measured() {
+    spdlog::info("[AmsContextMenu] Load and measure requested for slot {}", get_item_index());
+    dispatch_ams_action(MenuAction::LOAD_MEASURED);
+}
+
 void AmsContextMenu::handle_clear_fault() {
     spdlog::info("[AmsContextMenu] Clear error requested for slot {}", get_item_index());
     dispatch_ams_action(MenuAction::CLEAR_FAULT);
@@ -679,7 +700,7 @@ bool AmsContextMenu::decide_offers_pa_calibration(bool printer_measures_pa, bool
 }
 
 bool AmsContextMenu::should_show_clear_spool(const SlotInfo& slot) {
-    return slot.spoolman_id > 0 || !slot.material.empty();
+    return has_tracked_spool(slot) || !slot.material.empty();
 }
 
 AmsContextMenu::UnloadMode
@@ -830,6 +851,11 @@ void AmsContextMenu::handle_spoolman() {
     dispatch_ams_action(MenuAction::SPOOLMAN);
 }
 
+void AmsContextMenu::handle_scan_tag() {
+    spdlog::info("[AmsContextMenu] Scan tag requested for slot {}", get_item_index());
+    dispatch_ams_action(MenuAction::SCAN_TAG);
+}
+
 void AmsContextMenu::handle_scan_qr() {
     spdlog::info("[AmsContextMenu] Scan QR requested for slot {}", get_item_index());
     dispatch_ams_action(MenuAction::SCAN_QR);
@@ -846,6 +872,7 @@ void AmsContextMenu::register_callbacks() {
         {"ams_context_load_cb", on_load_cb},
         {"ams_context_unload_cb", on_unload_cb},
         {"ams_context_gate_check_cb", on_gate_check_cb},
+        {"ams_context_load_measured_cb", on_load_measured_cb},
         {"ams_context_eject_cb", on_eject_cb},
         {"ams_context_preload_cb", on_preload_cb},
         {"ams_context_mount_cb", on_mount_cb},
@@ -857,6 +884,7 @@ void AmsContextMenu::register_callbacks() {
         {"ams_context_mark_available_cb", on_mark_available_cb},
         {"ams_context_spoolman_cb", on_spoolman_cb},
         {"ams_context_scan_qr_cb", on_scan_qr_cb},
+        {"ams_context_scan_tag_cb", on_scan_tag_cb},
         {"ams_context_purge_cb", on_purge_cb},
         {"ams_context_bypass_toggle_cb", on_bypass_toggle_cb},
     });
@@ -899,6 +927,12 @@ void AmsContextMenu::on_gate_check_cb(lv_event_t* /*e*/) {
     auto* self = get_active_instance();
     if (self) {
         self->handle_gate_check();
+    }
+}
+
+void AmsContextMenu::on_load_measured_cb(lv_event_t* /*e*/) {
+    if (auto* self = get_active_instance()) {
+        self->handle_load_measured();
     }
 }
 
@@ -974,6 +1008,13 @@ void AmsContextMenu::on_spoolman_cb(lv_event_t* /*e*/) {
     }
 }
 
+void AmsContextMenu::on_scan_tag_cb(lv_event_t* /*e*/) {
+    auto* self = get_active_instance();
+    if (self) {
+        self->handle_scan_tag();
+    }
+}
+
 void AmsContextMenu::on_scan_qr_cb(lv_event_t* /*e*/) {
     auto* self = get_active_instance();
     if (self) {
@@ -1015,23 +1056,7 @@ void open_slot_editor(lv_obj_t* parent_screen, IMoonrakerAPI* api, int slot_inde
     get_ams_edit_overlay().show_for_slot(
         parent_screen, slot_index, backend->get_slot_info(slot_index), api,
         [](const AmsEditOverlay::EditResult& result) {
-            if (!result.saved || result.slot_index < 0) {
-                return;
-            }
-            AmsBackend* backend = AmsState::instance().get_backend();
-            if (!backend) {
-                return;
-            }
-            // Capture the pre-edit slot BEFORE the commit: its unlink arm (clear the
-            // server active spool) needs the old link.
-            SlotInfo original = backend->get_slot_info(result.slot_index);
-            AmsError err = AmsState::instance().commit_slot_edit(
-                result.slot_index, original, result.slot_info, SlotEditOrigin::User);
-            // The editor reports the outcome inline: it closes once the lane
-            // holds the edit and stays open saying why when it does not.
-            if (err.success() || err.partially_applied) {
-                offer_edit_follow_up(result.slot_index, original, result.slot_info);
-            }
+            AmsEditOverlay::commit_result_to_lane(result);
         },
         open_on_picker);
 }
@@ -1065,8 +1090,8 @@ void dispatch_slot_menu_action(const SlotMenuHost& host, AmsContextMenu::MenuAct
                                int slot) {
     using MenuAction = AmsContextMenu::MenuAction;
 
-    // EJECT / RECOVER_POSITION / CHECK_GATE / PRELOAD / CLEAR_SPOOL / CLEAR_FAULT /
-    // MARK_AVAILABLE are
+    // EJECT / RECOVER_POSITION / CHECK_GATE / PRELOAD / LOAD_MEASURED / CLEAR_SPOOL /
+    // CLEAR_FAULT / MARK_AVAILABLE are
     // pure backend calls; see ams_dispatch_backend_action().
     if (ams_dispatch_backend_action(
             action, slot, host.path_canvas ? host.path_canvas() : nullptr, [host](int s) {
@@ -1135,6 +1160,13 @@ void dispatch_slot_menu_action(const SlotMenuHost& host, AmsContextMenu::MenuAct
                                            info.nozzle_temp_max);
         }
 #endif
+        break;
+
+    case MenuAction::SCAN_TAG:
+        if (backend) {
+            helix::spool_tags::controller().arm(slot, backend->tag_lane_name(slot));
+            NOTIFY_INFO(lv_tr("Hold the spool's tag to the reader"));
+        }
         break;
 
     default:

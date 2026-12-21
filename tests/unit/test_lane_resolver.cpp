@@ -257,6 +257,20 @@ TEST_CASE("The link is the strongest of pending, firmware and record", "[lane][r
     CHECK(helix::ams::linked_spool_id(only_spoolman) == 0);
 }
 
+TEST_CASE("A registry link resolves like a Spoolman one, and the strongest source names it",
+          "[lane][resolver][local_spools]") {
+    helix::ams::LaneSources lane;
+    Observation record = from(ObservationSource::Record);
+    record.local_spool_id = 7;
+    lane.apply(record);
+    CHECK(helix::ams::resolve(lane).local_spool_id == 7);
+
+    Observation firmware = from(ObservationSource::Firmware);
+    firmware.local_spool_id = 8;
+    lane.apply(firmware);
+    CHECK(helix::ams::resolve(lane).local_spool_id == 8);
+}
+
 TEST_CASE("Spoolman's details count only for the spool the lane links", "[lane][resolver]") {
     helix::ams::LaneSources lane;
     Observation firmware = from(ObservationSource::Firmware);

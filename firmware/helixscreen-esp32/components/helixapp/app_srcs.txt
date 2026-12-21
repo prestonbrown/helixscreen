@@ -102,6 +102,7 @@ src/core/static_panel_registry.cpp
 src/core/static_subject_registry.cpp
 src/core/subject.cpp
 src/application/subject_initializer.cpp
+src/application/spool_tag_service.cpp
 src/core/color_utils.cpp
 src/printer/device_display_name.cpp
 src/core/format_utils.cpp
@@ -176,6 +177,9 @@ src/printer/ams_backend_ad5x_ifs.cpp
 src/printer/firmware_activity.cpp
 src/printer/firmware_lane_writer.cpp
 src/printer/ad5x_status_parse.cpp
+src/printer/spool_tag_providers.cpp
+src/printer/spool_tag_controller.cpp
+src/printer/native_objects.cpp
 src/printer/zmod_direct_feed.cpp
 src/printer/ams_backend_afc.cpp
 src/printer/ams_backend_afc_config_files.cpp
@@ -198,6 +202,7 @@ src/printer/qidi_status_parse.cpp
 src/printer/ams_backend_snapmaker.cpp
 src/printer/ams_backend_snapmaker_auto_load.cpp
 src/printer/ams_backend_toolchanger.cpp
+src/printer/toolchanger_fw_load.cpp
 src/printer/ams_endless_spool.cpp
 src/printer/ams_environment_zone.cpp
 src/printer/dryer_request.cpp
@@ -227,6 +232,7 @@ src/printer/lane_apply.cpp
 src/printer/lane_source_store.cpp
 src/printer/lane_status_parse.cpp
 src/printer/lane_tags.cpp
+src/printer/local_spool_ref.cpp
 src/printer/lane_translation.cpp
 src/printer/lane_binding.cpp
 src/printer/bed_dimensions.cpp
@@ -313,6 +319,9 @@ src/printer/printer_pending_restore.cpp
 src/printer/printer_print_state.cpp
 src/printer/printer_print_state_status.cpp
 src/printer/printer_profile_state.cpp
+src/printer/timelapse_recorder.cpp
+src/printer/printer_timelapse_state.cpp
+src/printer/timelapse_choice_keeper.cpp
 src/printer/printer_recovery_service.cpp
 src/printer/moonraker_service.cpp
 src/printer/printer_state.cpp
@@ -510,6 +519,7 @@ src/ui/components/helix_sparkline.cpp
 src/ui/print/job_queue_state.cpp
 src/ui/print/job_queue_start.cpp
 src/ui/print/queued_job_start.cpp
+src/ui/print/external_print_nozzle_warning.cpp
 src/ui/components/keyboard_layout_provider.cpp
 src/layout/layout_port.cpp
 src/ui/home/light_button_config.cpp
@@ -607,6 +617,9 @@ src/ui/print/print_control_view.cpp
 src/ui/calibration/save_config_restart.cpp
 # SaveConfigWatch asks it whether a save may skip the restart.
 src/printer/save_config_live.cpp
+# settings_apply: the one way a screen changes a Klipper setting (save, live command or RESTART).
+src/printer/setting_apply.cpp
+src/printer/setting_rules.cpp
 src/ui/screen_secrets.cpp
 src/ui/effects/scroll_blit.cpp
 src/ui/settings/setting_group.cpp
@@ -647,6 +660,7 @@ src/ui/filament/ui_indx_device_flows.cpp
 src/ui/filament/ui_snapmaker_device_flows.cpp
 src/ui/calibration/ui_snapmaker_nozzle_offset_overlay.cpp
 src/ui/filament/ui_guided_device_flow.cpp
+src/ui/filament/ui_ams_edit_filament_panel.cpp
 src/ui/filament/ui_ams_edit_follow_up.cpp
 src/ui/filament/ui_ams_edit_overlay.cpp
 src/ui/filament/ui_ams_lane_settings.cpp
@@ -668,6 +682,9 @@ src/ui/filament/ui_ams_sidebar.cpp
 src/ui/filament/ui_ams_slot.cpp
 src/ui/filament/spool_spin.cpp
 src/ui/filament/spool_assign.cpp
+src/ui/filament/spool_change.cpp
+src/ui/filament/spool_assigned_notice.cpp
+src/ui/filament/spool_save_queue.cpp
 src/ui/filament/ui_ams_slot_spin.cpp
 src/ui/filament/ui_spool_canvas_spin.cpp
 src/ui/filament/ui_buffer_slider.cpp
@@ -707,7 +724,6 @@ src/ui/filament/ui_guided_load_modal.cpp
 src/ui/components/ui_dialog.cpp
 src/ui/effects/ui_effects.cpp
 src/ui/ui_emergency_stop.cpp
-src/ui/filament/ui_endless_spool_arrows.cpp
 src/ui/print/ui_exclude_mode_controller.cpp
 src/ui/print/ui_exclude_object_badges.cpp
 src/ui/print/ui_exclude_object_map_view.cpp
@@ -725,6 +741,7 @@ src/ui/filament/filament_product_form.cpp
 src/ui/filament/ui_filament_product_edit_modal.cpp
 src/ui/filament/ui_filament_motion_glyph.cpp
 src/ui/filament/ui_filament_path_anim.cpp
+src/ui/filament/filament_ink.cpp
 src/ui/filament/ui_filament_path_canvas.cpp
 src/ui/filament/ui_filament_path_glyphs.cpp
 src/ui/filament/ui_filament_path_layers.cpp
@@ -732,6 +749,8 @@ src/ui/filament/ui_filament_path_plan.cpp
 src/ui/filament/ui_filament_path_topology.cpp
 src/ui/filament/ui_filament_runout_handler.cpp
 src/ui/filament/ui_filament_slot_picker.cpp
+src/ui/filament/ui_spool_tag_pick_modal.cpp
+src/ui/filament/ui_spool_tag_prompt.cpp
 src/core/gcode_filename.cpp
 src/core/gcode_params.cpp
 src/settings/display_format.cpp
@@ -747,6 +766,8 @@ src/ui/filament/ui_humidity_drop.cpp
 src/ui/components/ui_icon.cpp
 src/ui/components/ui_icon_picker.cpp
 src/ui/components/ui_info_qr_modal.cpp
+src/ui/modals/ui_wifi_setup_hint.cpp
+src/network/wifi_setup_qr.cpp
 src/ui/print/ui_job_queue_modal.cpp
 src/ui/controls/ui_jog_pad.cpp
 src/ui/ui_key_nav.cpp

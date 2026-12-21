@@ -126,6 +126,10 @@ struct ProjectionParams {
 /// @return Screen coordinates in pixels (origin at top-left of canvas)
 glm::ivec2 project(const ProjectionParams& params, float x, float y, float z = 0.0f);
 
+/// project() before it truncates to a pixel: where inside the pixel the point
+/// falls, for rasterizers that draw at sub-pixel precision.
+glm::vec2 project_continuous(const ProjectionParams& params, float x, float y, float z = 0.0f);
+
 /// Result of auto-fit computation.
 struct AutoFitResult {
     float scale = 1.0f;

@@ -136,6 +136,8 @@ static constexpr settings::PersistedSetting kSettings[] = {
     // Bit N = tool N unloads when a print ends.
     {"end_of_print_unload_tools", "ams/end_of_print_unload_tools", Scope::PerPrinter, false, 0, 0,
      255, "end_of_print_unload_tools"},
+    // 0 = not chosen, 1 = off, 2 = on (SettingsManager::kTimelapse*)
+    {"timelapse_choice", "timelapse/choice", Scope::PerPrinter, false, 0, 0, 2, "timelapse_choice"},
     // Bit N = extruder N has a High Flow nozzle (Klipper keeps no such setting).
     {"nozzle_high_flow_heads", "nozzle/high_flow_heads", Scope::PerPrinter, false, 0, 0, 255,
      "nozzle_high_flow_heads"},
@@ -205,6 +207,9 @@ static constexpr settings::PersistedSetting kSettings[] = {
     // The one-time warning the terminal shows the first time it opens.
     {"host_terminal_warning_seen", "/host_terminal/warning_seen", Scope::Global, true, 0, 0, 1,
      "host_terminal_warning_seen"},
+    // On: a tag read opens the lane picker here; off leaves it to another screen.
+    {"spool_tag_pick_here", "spool_tags/pick_here", Scope::PerPrinter, true, 1, 0, 1,
+     "spool_tag_pick_here"},
 };
 
 namespace {
@@ -440,6 +445,26 @@ bool SettingsManager::set_bed_drying_record(const helix::bed_drying::RunRecord& 
 
 bool SettingsManager::clear_bed_drying_record() {
     return set_bed_drying_record(helix::bed_drying::RunRecord{});
+}
+
+helix::bed_drying::CustomRun SettingsManager::get_bed_drying_custom() const {
+    helix::bed_drying::CustomRun run;
+    Config* config = Config::get_instance();
+    const json j = config->get<json>(config->df() + "bed_drying_custom", json::object());
+    if (j.is_object()) {
+        run.bed_c = helix::json_util::safe_int(j, "bed_c", run.bed_c);
+        run.hours = helix::json_util::safe_int(j, "hours", run.hours);
+    }
+    return run;
+}
+
+void SettingsManager::set_bed_drying_custom(const helix::bed_drying::CustomRun& run) {
+    Config* config = Config::get_instance();
+    config->set<json>(config->df() + "bed_drying_custom",
+                      json{{"bed_c", run.bed_c}, {"hours", run.hours}});
+    if (!config->save()) {
+        spdlog::warn("[SettingsManager] Could not save the custom bed drying values");
+    }
 }
 
 // MAINTENANCE METERS

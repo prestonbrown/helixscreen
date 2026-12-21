@@ -5,6 +5,7 @@
 #include "filament_slot_override.h"
 #include "json_fwd.h"
 #include "lane_observation.h"
+#include "linked_spool.h"
 
 #include <cstdint>
 #include <optional>
@@ -23,13 +24,16 @@ namespace helix::ams {
 /// person made.
 ///
 ///   - catalog_id and product_name arrive from the editor's auto-highlighted
-///     product, which is why AmsEditOverlay::is_dirty() excludes them too;
+///     product, which is why AmsEditOverlay::is_dirty() excludes them too,
+///     except on an edit that moves the material or brand, which states the
+///     product it carries (an empty one included);
 ///   - a cleared colour or weight lands on a sentinel (kAmsDefaultSlotColor, a
 ///     negative weight) that means "no reading", never a chosen value;
 ///   - on an edit that keeps a linked spool, material, brand, spool name and
 ///     Spoolman vendor id are the spool's statement, not the edit's.
 ///
-/// spoolman_id is engaged exactly when the binding changed, an unlink as 0. A
+/// spoolman_id and local_spool_id are engaged exactly when that link changed, an
+/// unlink as 0. A
 /// cleared text field or a zeroed id travels engaged-empty, and filing it
 /// withdraws the field's earlier pending value.
 ///
@@ -43,11 +47,15 @@ namespace helix::ams {
 /// record actually carries are observed: unknown is unset.
 [[nodiscard]] Observation record_observation(const FilamentSlotOverride& record);
 
+/// The spool an observation names: the link a Pending, Firmware or Record one states, or
+/// the spool a tracker's details describe.
+[[nodiscard]] LinkedSpool described_spool(const Observation& obs);
+
 /// @p edited with every field a linked spool owns taken from the spool.
 ///
-/// Applies to an edit that keeps the same positive spool id. Material, brand,
+/// Applies to an edit that keeps the same spool. Material, brand,
 /// spool name and Spoolman vendor id then come from @p spool_record, the lane's
-/// Spoolman record, where it names that spool and states the field, and from
+/// tracker's record, where it names that spool and states the field, and from
 /// @p original otherwise. Every other field, and every edit that changes or
 /// clears the binding, passes through as @p edited has it.
 [[nodiscard]] SlotInfo keep_spool_owned_identity(const SlotInfo& original, const SlotInfo& edited,
@@ -121,6 +129,23 @@ struct ColorReading {
 /// holds the producer's string asks read_lane_color; one whose only access to
 /// the colour is a decoded uint32_t asks this.
 [[nodiscard]] bool is_declarable_color(uint32_t rgb);
+
+/// The #RRGGBB entries of a comma-separated multi-color list, blanks and
+/// entries that are no color dropped. Reads every spelling a source uses:
+/// Spoolman's bare hex, RRGGBBAA, either case.
+[[nodiscard]] std::vector<std::string> split_colors(const std::string& csv);
+
+/// A filament's color list and mode as a lane record holds them.
+struct StoredColors {
+    std::string multi_color_hexes; ///< "#RRGGBB,#RRGGBB"; empty for one color
+    std::string color_mode;        ///< color_mode::normalize()d; empty for one color
+};
+
+/// What a record saved from @p slot states of its color list. A record holds a
+/// list only beside a color, and only of two or more colors. The edit and the
+/// record both spell the list this way, or the record never reads as the
+/// edit's echo.
+[[nodiscard]] StoredColors stored_colors(const SlotInfo& slot);
 
 /// The nearest colour to @p rgb that is_declarable_color accepts. A colour a
 /// user picks is a statement of intent, so a pick that lands exactly on the

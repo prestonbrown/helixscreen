@@ -400,12 +400,46 @@ AmsError AmsBackendMock::start() {
                     entry->info.color_name = lane.color_name;
                     entry->info.color_rgb = lane.rgb;
                     entry->info.multi_color_hexes = lane.multi;
-                    entry->info.spoolman_id = 0;
+                    set_spool_link(entry->info, LinkedSpool{});
                     entry->info.spool_name.clear();
                 }
             }
             emit_event(kEventSlotChanged);
             spdlog::info("[AMS Mock] Applied initial state scenario: finishes");
+        } else if (scenario == "multicolor") {
+            // Lane 1 holds a three-color coaxial spool, lane 2 a three-color gradient and lane 3
+            // a two-color coaxial one, each in its tube and on its spool.
+            struct MultiLane {
+                const char* color_name;
+                uint32_t rgb;
+                const char* multi;
+                const char* mode;
+            };
+            static constexpr MultiLane kLanes[] = {
+                {"Green Purple Red", 0x129153, "#129153,#6C2DA2,#C83D30", "coaxial"},
+                {"Green Purple Red", 0x129153, "#129153,#6C2DA2,#C83D30", "gradient"},
+                {"Red Blue", 0xE53935, "#E53935,#1E88E5", "coaxial"},
+            };
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                for (int i = 0; i < slots_.slot_count(); ++i) {
+                    auto* entry = slots_.get_mut(i);
+                    if (!entry) {
+                        continue;
+                    }
+                    const MultiLane& lane = kLanes[static_cast<size_t>(i) % std::size(kLanes)];
+                    entry->info.material = "PLA";
+                    entry->info.product_name = "PLA Multi-Color";
+                    entry->info.color_name = lane.color_name;
+                    entry->info.color_rgb = lane.rgb;
+                    entry->info.multi_color_hexes = lane.multi;
+                    entry->info.color_mode = lane.mode;
+                    set_spool_link(entry->info, LinkedSpool{});
+                    entry->info.spool_name.clear();
+                }
+            }
+            emit_event(kEventSlotChanged);
+            spdlog::info("[AMS Mock] Applied initial state scenario: multicolor");
         } else if (scenario == "translucent") {
             // The loaded lane holds a translucent red and the next a clear
             // filament, so every surface that paints a spool shows the
@@ -431,7 +465,7 @@ AmsError AmsBackendMock::start() {
                     entry->info.color_rgb = lane.rgb;
                     entry->info.multi_color_hexes.clear();
                     entry->info.translucent = true;
-                    entry->info.spoolman_id = 0;
+                    set_spool_link(entry->info, LinkedSpool{});
                     entry->info.spool_name.clear();
                 }
             }
@@ -1507,7 +1541,7 @@ void AmsBackendMock::force_slot_cleared(int slot_index) {
         entry->info.spool_name.clear();
         entry->info.color_name.clear();
         entry->info.color_rgb = 0;
-        entry->info.spoolman_id = 0;
+        set_spool_link(entry->info, LinkedSpool{});
         entry->info.total_weight_g = 0.0f;
         entry->info.remaining_weight_g = -1.0f;
     }

@@ -1201,6 +1201,53 @@ TEST_CASE("CFS runout invalidates the exhausted lane's remembered Spoolman link"
     }
 }
 
+TEST_CASE("CFS runout invalidates the exhausted lane's remembered registry link",
+          "[ams][cfs][filament_slot_override][local_spools]") {
+    CfsOverrideRig rig("cfs_runout_strips_local_link");
+    rig.poll(make_runout_seated_box(/*useup=*/0, /*active=*/"D"));
+
+    SlotInfo edit = rig.backend->get_slot_info(3);
+    edit.material = "ASA-CF";
+    edit.brand = "Elegoo";
+    helix::set_spool_link(edit, helix::LinkedSpool::local(7));
+    helix::test::edit_slot_as_user(*rig.backend, 3, edit);
+    REQUIRE(CfsTestAccess::get_override(*rig.backend, 3)->local_spool_id == 7);
+    REQUIRE(rig.backend->get_slot_info(3).local_spool_id == 7);
+
+    rig.poll(make_runout_seated_box(/*useup=*/1, /*active=*/"D"));
+    rig.poll(make_runout_removed_box(/*useup=*/1, /*active=*/"None"));
+
+    const auto ovr = CfsTestAccess::get_override(*rig.backend, 3);
+    REQUIRE(ovr.has_value());
+    CHECK(ovr->local_spool_id == 0);
+    CHECK(ovr->brand == "Elegoo");
+    CHECK(rig.backend->get_slot_info(3).local_spool_id == 0);
+    CHECK(rig.backend->get_slot_info(3).status == SlotStatus::EMPTY);
+}
+
+TEST_CASE("CFS: a record linked to a registry spool survives its bay reading EMPTY",
+          "[ams][cfs][filament_slot_override][local_spools]") {
+    CfsOverrideRig rig("cfs_local_link_empty_bay");
+    rig.poll(make_unbranded_bay_box("46"));
+    REQUIRE(rig.backend->get_slot_info(0).status == SlotStatus::AVAILABLE);
+
+    SlotInfo edit = rig.backend->get_slot_info(0);
+    helix::set_spool_link(edit, helix::LinkedSpool::local(7));
+    helix::test::edit_slot_as_user(*rig.backend, 0, edit);
+    const auto staged = CfsTestAccess::get_override(*rig.backend, 0);
+    REQUIRE(staged.has_value());
+    REQUIRE(staged->local_spool_id == 7);
+    REQUIRE(staged->brand.empty());
+    REQUIRE(staged->spool_name.empty());
+
+    rig.poll(make_unbranded_bay_box("-1"));
+    REQUIRE(rig.backend->get_slot_info(0).status == SlotStatus::EMPTY);
+
+    const auto kept = CfsTestAccess::get_override(*rig.backend, 0);
+    REQUIRE(kept.has_value());
+    CHECK(kept->local_spool_id == 7);
+}
+
 TEST_CASE("CFS: a weights-only edit is cleared when its bay reads EMPTY",
           "[ams][cfs][filament_slot_override]") {
     CfsOverrideRig rig("cfs_weights_only_empty_bay");
@@ -1302,4 +1349,57 @@ TEST_CASE("CFS runout backup: another loaded spool of the same group, or none",
         backend.fire_status(make_cfs_notification(make_runout_box(0)));
         CHECK_FALSE(backend.runout_backup_for(1).has_value());
     }
+}
+
+TEST_CASE("CFS flat: a re-described bay names its new product before the box restates it",
+          "[ams][cfs][lane_identity]") {
+    helix::test::RegisteredWired<CfsRemapHelper> backend_reg;
+    auto& backend = *backend_reg;
+    json box = make_flat_fork_box();
+    box["slots"][3]["material"] = "ABS";
+    box["slots"][3]["brand"] = "Elegoo";
+    box["slots"][3]["name"] = "ABS";
+    box["slots"][3]["color"] = "#1A1A1A";
+    backend.fire_status(make_cfs_notification(box));
+    REQUIRE(backend.get_slot_info(3).product_name == "ABS");
+
+    SlotInfo picked = backend.get_slot_info(3);
+    picked.material = "ASA";
+    picked.brand = "Polymaker";
+    picked.product_name = "PolyLite ASA";
+    picked.catalog_id.clear();
+    picked.spool_name.clear();
+    helix::test::edit_slot_as_user(backend, 3, picked);
+    // The box still says "ABS" until it restates the bay; the lane names what was picked.
+    const SlotInfo written = backend.get_slot_info(3);
+    CHECK(written.material == "ASA");
+    CHECK(written.brand == "Polymaker");
+    CHECK(written.product_name == "PolyLite ASA");
+}
+
+TEST_CASE("CFS flat: a pick with no product names the bay from its brand and material",
+          "[ams][cfs][lane_identity]") {
+    helix::test::RegisteredWired<CfsRemapHelper> backend_reg;
+    auto& backend = *backend_reg;
+    json box = make_flat_fork_box();
+    box["slots"][3]["material"] = "ASA";
+    box["slots"][3]["brand"] = "Elegoo";
+    box["slots"][3]["name"] = "ASA";
+    box["slots"][3]["color"] = "#1A1A1A";
+    backend.fire_status(make_cfs_notification(box));
+    REQUIRE(backend.get_slot_info(3).product_name == "ASA");
+
+    // My Spools' "Creality PLA": no product, no spool name.
+    SlotInfo picked = backend.get_slot_info(3);
+    picked.material = "PLA";
+    picked.brand = "Creality";
+    picked.product_name.clear();
+    picked.catalog_id.clear();
+    picked.spool_name.clear();
+    backend.captured.clear();
+    helix::test::edit_slot_as_user(backend, 3, picked);
+    REQUIRE(backend.captured.size() == 1);
+    // The box keeps its old NAME when sent an empty one, so the write names the bay.
+    CHECK(backend.captured[0].find(" NAME=\"Creality PLA\" ") != std::string::npos);
+    CHECK(backend.get_slot_info(3).product_name == "Creality PLA");
 }

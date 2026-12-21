@@ -15,6 +15,7 @@
 #include "printer_state.h"
 #include "printer_temperature_state.h"
 #include "replace_method_callback.h"
+#include "spool_tag_controller.h"
 #include "spoolman_manager.h"
 #include "spoolman_types.h"
 #include "tool_state.h"
@@ -57,11 +58,20 @@ void try_assign_active_spool_to_tool(const SpoolInfo& spool) {
     // link is written where that lane's identity lives (the backend's own link
     // path: firmware, macro variable or lane record).
     const auto lane = ams.lane_feeding_tool(ToolState::instance().active_tool_index());
-    if (!lane || lane->info.spoolman_id > 0)
+    if (!lane || has_tracked_spool(lane->info))
         return;
 
+    // Moonraker keeps one active spool, so it can still name the spool of a lane whose
+    // tool is docked. A spool is in one lane at a time.
+    const LinkedSpool link = LinkedSpool::spoolman(spool.id);
+    if (const int holder = AmsState::instance().lane_holding_spool(link, lane->slot); holder >= 0) {
+        spdlog::debug("[Application] Active spool {} not linked to lane {}: lane {} holds it",
+                      spool.id, lane->slot, holder);
+        return;
+    }
+
     SlotInfo linked = lane->info;
-    linked.spoolman_id = spool.id;
+    set_spool_link(linked, link);
     const AmsError err = ams.commit_slot_edit(lane->slot, lane->info, linked);
     if (!err.success()) {
         spdlog::debug("[Application] Active spool {} not linked to lane {}: {}", spool.id,
@@ -142,11 +152,14 @@ void apply_saved_pressure_advance(const SpoolInfo& spool) {
         spool.id, mounted, state.temperature_state().active_extruder_name());
     const bool printing = job_holds_machine(state.print_state().get_print_lifecycle());
     const bool nonlinear = state.temperature_state().extruder_pa_model(extruder).nonlinear();
-    if (!helix::pa::should_auto_apply_on_activation(printing, nonlinear, spool.pressure_advance)) {
+    const bool tag_reader_owns = helix::spool_tags::controller().owns_pressure_advance();
+    if (!helix::pa::should_auto_apply_on_activation(printing, nonlinear, spool.pressure_advance,
+                                                    tag_reader_owns)) {
         spdlog::info("[Application] Spool {} has K={:.4f} saved; not applied ({})", spool.id,
                      *spool.pressure_advance,
-                     printing ? "during a print"
-                              : "nonlinear pressure-advance model on " + extruder);
+                     printing          ? std::string("during a print")
+                     : tag_reader_owns ? std::string("the spool tag reader sets PA")
+                                       : "nonlinear pressure-advance model on " + extruder);
         return;
     }
     spdlog::info("[Application] Applying spool {}'s saved pressure advance {:.4f} to {}", spool.id,
@@ -167,6 +180,13 @@ void sync_from_status(ISpoolmanAPI& spoolman, bool connected, int active_spool_i
         spdlog::debug("[Application] External spool already matches active "
                       "Spoolman spool {}",
                       active_spool_id);
+        return;
+    }
+    // Finding Spoolman there is not someone picking a spool: a bypass linked to
+    // the printer's own registry keeps its link.
+    if (existing && spool_link_of(*existing).local_spool_id > 0) {
+        spdlog::debug("[Application] External spool is linked to the printer's registry, "
+                      "keeping it");
         return;
     }
 

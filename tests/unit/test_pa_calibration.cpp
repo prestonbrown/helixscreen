@@ -17,6 +17,7 @@
  * its RPC timeout is still running.
  */
 
+#include "../../include/flashforge_pa_sweep.h"
 #include "../../include/moonraker_advanced_api.h"
 #include "../../include/moonraker_api.h"
 #include "../../include/moonraker_client_mock.h"
@@ -549,6 +550,73 @@ TEST_CASE_METHOD(PaSweepRunFixture, "PA sweep run stopped mid-sweep restores and
     CHECK(pin("output_pin enable_pin_tmc_x") == 0.f);
     CHECK(pin("output_pin enable_pin_tmc_y") == 0.f);
     CHECK_FALSE(sent("SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.020000"));
+}
+
+TEST_CASE_METHOD(PaSweepRunFixture,
+                 "PA sweep run keeps the pre-run values on record until the printer has them back",
+                 "[pa_sweep]") {
+    nlohmann::json midway;
+    at_attempt_n_ = 2;
+    at_attempt_ = [this, &midway]() {
+        midway = mock_client_.mock_db_get(helix::flashforge::pa_sweep::kSavedStateNamespace,
+                                          helix::flashforge::pa_sweep::kSavedStateKey);
+    };
+    start();
+    REQUIRE(wait_until([this]() { return done_.load(); }, 20000));
+    // Mid-run the printer holds the sweep's values; the record holds the ones before it.
+    REQUIRE(midway.is_object());
+    CHECK(midway.value("extruder", "") == "extruder");
+    CHECK(midway.value("max_accel", 0.f) == 10000.f);
+    CHECK(midway.value("square_corner_velocity", 0.f) == 5.f);
+    // The restore came back clean, so nothing is left to undo.
+    CHECK(mock_client_
+              .mock_db_get(helix::flashforge::pa_sweep::kSavedStateNamespace,
+                           helix::flashforge::pa_sweep::kSavedStateKey)
+              .is_null());
+}
+
+TEST_CASE_METHOD(PaSweepRunFixture, "PA sweep run keeps the record when its restore fails",
+                 "[pa_sweep]") {
+    at_attempt_n_ = 1;
+    at_attempt_ = [this]() {
+        mock_client_.force_next_gcode_error(MoonrakerErrorType::TIMEOUT, "lost",
+                                            "RESTORE_GCODE_STATE");
+    };
+    start();
+    REQUIRE(wait_until([this]() { return done_.load(); }, 20000));
+    CHECK(mock_client_
+              .mock_db_get(helix::flashforge::pa_sweep::kSavedStateNamespace,
+                           helix::flashforge::pa_sweep::kSavedStateKey)
+              .is_object());
+}
+
+TEST_CASE_METHOD(PaSweepRunFixture, "PA sweep run does not start when its record cannot be written",
+                 "[pa_sweep]") {
+    mock_client_.fail_next("server.database.post_item");
+    start();
+    REQUIRE(wait_until([this]() { return done_.load(); }));
+    CHECK_FALSE(error_.empty());
+    CHECK_FALSE(sent("SAVE_GCODE_STATE"));
+    CHECK_FALSE(sent("G28"));
+}
+
+TEST_CASE_METHOD(PaSweepRunFixture, "PA sweep connect check drops a record when the latch is clear",
+                 "[pa_sweep]") {
+    mock_client_.mock_db_set(helix::flashforge::pa_sweep::kSavedStateNamespace,
+                             helix::flashforge::pa_sweep::kSavedStateKey,
+                             helix::flashforge::pa_sweep::saved_run_state_to_json(
+                                 {"extruder", {true, 20000.f, 7.f, 0.02f, 0.04f, 2.f}}));
+    helix::flashforge::pa_sweep::check_interrupted_run(
+        [this]() -> IMoonrakerAPI* { return api_.get(); }, []() {});
+    REQUIRE(wait_until(
+        [this]() {
+            helix::ui::UpdateQueue::instance().drain();
+            return !mock_client_
+                        .mock_db_get(helix::flashforge::pa_sweep::kSavedStateNamespace,
+                                     helix::flashforge::pa_sweep::kSavedStateKey)
+                        .is_object();
+        },
+        5000));
 }
 
 TEST_CASE_METHOD(PaSweepRunFixture, "PA sweep run sends the restore at once on disconnect",

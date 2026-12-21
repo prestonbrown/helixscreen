@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <iterator>
 
 namespace helix::printer {
 
@@ -143,6 +144,71 @@ std::optional<MotorControlDelta> parse_motor_control(const nlohmann::json& param
         d.motor_ready = ams::read_field<bool>(*it, "motor_ready");
     }
     return d;
+}
+
+std::optional<BoxOperation> parse_box_operation(const nlohmann::json& operation) {
+    if (!operation.is_object()) {
+        return std::nullopt;
+    }
+    BoxOperation parsed;
+    const std::string kind = json_util::safe_string(operation, "kind", "");
+    if (kind == "load") {
+        parsed.kind = BoxOperationKind::Load;
+    } else if (kind == "change") {
+        parsed.kind = BoxOperationKind::Change;
+    } else if (kind == "unload") {
+        parsed.kind = BoxOperationKind::Unload;
+    } else if (kind == "runout") {
+        parsed.kind = BoxOperationKind::Runout;
+    } else if (kind == "resume") {
+        parsed.kind = BoxOperationKind::Resume;
+    }
+    parsed.running = json_util::safe_string(operation, "state", "running") == "running";
+    parsed.message = json_util::safe_string(operation, "message", "");
+    parsed.target = json_util::safe_int(operation, "target", -1);
+    parsed.elapsed = json_util::safe_int(operation, "elapsed", 0);
+
+    const auto* steps = json_util::find_array(operation, "steps");
+    if (steps == nullptr) {
+        return parsed;
+    }
+    static constexpr struct {
+        const char* name;
+        BoxStepName step;
+    } kKnown[] = {
+        {"heat", BoxStepName::Heat},     {"cut", BoxStepName::Cut},
+        {"unload", BoxStepName::Unload}, {"pull", BoxStepName::Pull},
+        {"insert", BoxStepName::Insert}, {"load", BoxStepName::Load},
+        {"purge", BoxStepName::Purge},   {"temperature", BoxStepName::Temperature},
+        {"return", BoxStepName::Return},
+    };
+    bool all_pending = true;
+    for (const auto& entry : *steps) {
+        if (!entry.is_object()) {
+            continue;
+        }
+        const std::string name = json_util::safe_string(entry, "name", "");
+        const std::string step_state = json_util::safe_string(entry, "state", "");
+        const bool active = step_state == "active";
+        all_pending = all_pending && step_state == "pending";
+        const auto* known = std::find_if(std::begin(kKnown), std::end(kKnown),
+                                         [&](const auto& k) { return name == k.name; });
+        if (known == std::end(kKnown)) {
+            parsed.unknown_steps.push_back(name);
+            continue;
+        }
+        if (active && parsed.active_index < 0) {
+            parsed.active_index = static_cast<int>(parsed.steps.size());
+            if (const nlohmann::json* t = json_util::find_member(entry, "temperature");
+                t != nullptr && t->is_number()) {
+                parsed.active_temperature = t->get<double>();
+            }
+        }
+        parsed.steps.push_back(known->step);
+        parsed.done.push_back(step_state == "done");
+    }
+    parsed.nothing_started = all_pending && !parsed.steps.empty();
+    return parsed;
 }
 
 std::optional<ChuteWiperLine> parse_chute_wiper(const nlohmann::json& configfile_settings) {

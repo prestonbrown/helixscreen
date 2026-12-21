@@ -259,6 +259,32 @@ TEST_CASE("saved_offset_line: a save writes the saved value minus the session of
     CHECK(line->after_save_microns == 1250);
 }
 
+TEST_CASE("saved_offset_line: only the amount Save folds moves the projection",
+          "[zoffset][material_zoffset]") {
+    using helix::zoffset::folded_offset_microns;
+    using helix::zoffset::saved_offset_line;
+    constexpr int kSaved = 1250;
+    constexpr int kLive = -40;
+
+    // Start macro owns the live offset (adjustment-only fold), nothing adjusted
+    // since the app started: Save folds nothing, so the line promises nothing.
+    int folded = folded_offset_microns(true, kLive, 0);
+    CHECK(folded == 0);
+    auto line = saved_offset_line(manual_saves(), false, kSaved, folded);
+    REQUIRE(line);
+    CHECK(line->after_save_microns == 1250);
+
+    // The whole live offset is the user's adjustment: Save folds it all.
+    // Klipper's rule new = saved - folded gives 1250 - (-40) = 1290.
+    folded = folded_offset_microns(true, kLive, -40);
+    line = saved_offset_line(manual_saves(), false, kSaved, folded);
+    REQUIRE(line);
+    CHECK(line->after_save_microns == 1290);
+
+    // Without the macro's share the live offset is the fold.
+    CHECK(folded_offset_microns(false, kLive, 0) == -40);
+}
+
 TEST_CASE("saved_offset_line: no line where it would mislead", "[zoffset][1998]") {
     using helix::zoffset::saved_offset_line;
     auto firmware = manual_saves();

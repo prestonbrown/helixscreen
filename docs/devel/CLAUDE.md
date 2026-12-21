@@ -25,7 +25,7 @@ All developer documentation lives here. When working on features, look up the re
 | `RELEASE_PROCESS.md` | Release workflow, versioning |
 | `RELEASE_SIGNING.md` | Signed channel manifests: the `release-signing` environment and secrets, what the installer and update checker verify, rollout order |
 | `CHANGELOG_STYLE.md` | How `CHANGELOG.md` entries are written: user-facing voice, hyphen separator, bare `(#N)` links, daily vs milestone shapes. Read before drafting a release's changelog section |
-| `CHANGELOG_1_1_DRAFT.md` | Running 1.1 release notes for `main`; becomes the `## [1.1]` entry at release, then is deleted |
+| `CHANGELOG_1_2_DRAFT.md` | Running 1.2 release notes for `main`; becomes the `## [1.2.0]` entry at release, then is deleted. User-visible changes landing on `main` add an entry here |
 | `CI_CD_GUIDE.md` | CI pipeline, GitHub Actions |
 | `ANDROID_PLAY_STORE.md` | Play Store publishing pipeline, one-time setup, promotion flow |
 | `IOS.md` | The iOS app: simulator build, bundle layout, platform model, signing secrets and the TestFlight job, what it leaves out |
@@ -86,9 +86,9 @@ All developer documentation lives here. When working on features, look up the re
 | `INPUT_SHAPER.md` | Calibration panels, frequency response charts, CSV parser, PID |
 | `PRESSURE_ADVANCE_TUNING.md` | Pressure advance tuning by eye: tower, ramp, band picker, the Moonraker key slicers read; the shared banded session and test-print plumbing the First-Layer Coach also uses |
 | `MAX_VOLUMETRIC_FLOW.md` | Max volumetric flow per material and per head: where the limit comes from (user, catalog product, Orca type default, family, hotend cap), the flow formula, how the PA towers pick their speeds |
-| `BELT_TUNER.md` | Pluck-based belt tuner (Chordata's method: tone and twice the tone, background, toolhead taps, ring time). Belt Tension's Pluck mode. **Read its Validation status first: one machine** |
+| `BELT_TUNER.md` | Pluck-based belt tuner (Chordata's method: tone and twice the tone, background, toolhead taps, ring time). Belt Balance's Pluck mode. **Read its Validation status first: one machine** |
 | `MOTOR_RIPPLE_CHECK.md` | Vertical Artifact Check: motor ripple speed sweep, band rule, FlashForge compensation compare, print-start warning, mock stream |
-| `BELT_TENSION.md` | Belt Tension: `TEST_RESONANCES` sweep comparison, the Start gate, the guided tuning loop, mock knobs |
+| `BELT_TENSION.md` | Belt Balance: `TEST_RESONANCES` sweep comparison, the Start gate, the guided tuning loop, mock knobs |
 | `PREPRINT_PREDICTION.md` | ETA prediction engine, phase timing, weighted history |
 | `EXCLUDE_OBJECTS.md` | Object exclusion, per-object thumbnails, slicer setup, the read-only home tile and the map's Mini mode |
 | `PRINT_STATE_MACHINE.md` | Print lifecycle state machine: states, transitions, guards, resource lifecycle |

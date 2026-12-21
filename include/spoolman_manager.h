@@ -191,11 +191,16 @@ class SpoolmanManager {
      *
      * @param owner      The backend holding the slot
      * @param slot_index Slot the spool is linked on (0-based, global)
-     * @param spool      The record Spoolman returned
+     * @param spool      The record Spoolman, or the printer's registry, returned
      * @return whether the lane's Spoolman record changed
      */
     static bool apply_fetched_spool(helix::AmsBackend& owner, int slot_index,
                                     const SpoolInfo& spool);
+
+    /// Show @p spool's record on the slot linked to it, as apply_fetched_spool() does on the
+    /// current backend, or on the external spool (helix::ams::kBypassSlotIndex). A slot that
+    /// links another spool, or none, takes nothing from it.
+    static void show_spool_on_slot(int slot_index, const SpoolInfo& spool);
 
     /// Mark a spool id as unresolvable (Spoolman answered "no such spool").
     static void note_identity_unresolvable(int spool_id);

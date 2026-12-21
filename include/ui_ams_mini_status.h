@@ -128,6 +128,16 @@ void ui_ams_mini_status_init(void);
 
 namespace helix::ui {
 
+/**
+ * @brief Fill an ams_mini_spool_cell created outside the strip for @p slot
+ *
+ * Its lane badge, its material label and its remaining label (grams when known,
+ * else the percent), from helix::ui::lane_summary(), so the cell reads as the
+ * strip's cell for the same lane. The spool drawing renders itself. Both
+ * labels take @p text_w pixels, centered.
+ */
+void ams_spool_cell_fill(lv_obj_t* cell, int slot, int text_w);
+
 /// How the spool view uses the widget's height: the XML attribute `fill`.
 enum class AmsMiniFill {
     Off,  ///< "false": spools up to the home tray's 56px

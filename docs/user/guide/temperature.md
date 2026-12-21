@@ -209,7 +209,9 @@ On an enclosed printer with a heated bed, HelixScreen can dry filament on the bu
 
 The material list is **PLA**, **PLA Silk/CF**, **PETG**, **TPU** and **ABS/ASA/PC/PA**. Each runs for 12 hours at a bed temperature capped at 90°C and at your bed's maximum (70, 75, 85, 90 and 90°C with a bed that can reach them).
 
-If a chamber dryer is fitted, a switch reads **Run the chamber dryer too**. On a printer with a plain chamber heater and no dryer, it reads **Heat the chamber too** with a temperature. The chamber then holds a drying air temperature for the material, lower than the bed's (50°C for PLA, where the bed runs at 70°C), capped at the heater's maximum. It is turned off when the run ends unless you changed it yourself.
+Pick **Custom** to set your own: a bed temperature from 45°C to 90°C in 5° steps, capped at your bed's maximum, and a length from 1 to 48 hours. HelixScreen remembers the last custom values.
+
+If a chamber dryer is fitted, a switch reads **Run the chamber dryer too**. On a printer with a plain chamber heater and no dryer, it reads **Heat the chamber too** with a temperature. The chamber then holds a drying air temperature for the material, lower than the bed's (50°C for PLA, where the bed runs at 70°C; 20°C below the bed for **Custom**), capped at the heater's maximum. It is turned off when the run ends unless you changed it yourself.
 
 What happens next:
 

@@ -24,6 +24,7 @@
 #include "klipper_extruder_naming.h"
 #include "max_flow.h"
 #include "printer_state.h"
+#include "setting_rules.h"
 #include "settings_manager.h"
 #include "tool_state.h"
 #include "toolhead_art.h"
@@ -595,14 +596,32 @@ void ToolheadSettingsOverlay::run(const nozzle_size::ChangePlan& plan) {
             0, false, nullptr, /*caller_surfaces_errors=*/false);
         return;
     case Kind::ConfigEdit:
+    case Kind::ConfigThenCommand: {
         spdlog::info("[{}] [{}] {} = {}", get_name(), plan.section, plan.key, plan.value);
-        config_editor_.safe_multi_edit(
-            *api, plan.section, {{helix::system::ConfigEdit::Type::ADD_KEY, plan.key, plan.value}},
-            [token, this]() { token.defer("Toolhead::saved", [this]() { finish({}); }); },
-            [token, this](const std::string& err) {
-                token.defer("Toolhead::save_failed", [this, err]() { finish(err); });
-            });
+        const auto change = helix::settings_apply::rules::nozzle_size(plan);
+        if (!change || !applier_.apply(*api, *change, [this](const auto& result) {
+                using helix::settings_apply::Outcome;
+                switch (result.outcome) {
+                case Outcome::Applied:
+                    finish({});
+                    break;
+                case Outcome::SavedForNextRestart:
+                    ToastManager::instance().show(
+                        ToastSeverity::WARNING,
+                        lv_tr(helix::settings_apply::saved_for_next_restart_message()), 5000);
+                    populate();
+                    break;
+                case Outcome::Failed:
+                    finish(result.error);
+                    break;
+                }
+            })) {
+            // An earlier change is still in flight; the list shows what the printer has.
+            spdlog::warn("[{}] A nozzle change is already being applied", get_name());
+            populate();
+        }
         return;
+    }
     case Kind::VendorRpc: {
         AmsBackend* backend = AmsState::instance().get_backend();
         if (!backend) {

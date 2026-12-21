@@ -303,6 +303,8 @@ void AmsBackendToolChanger::register_zmod_marker_listener() {
                 line.find("Unload attempt for T") == std::string::npos &&
                 line.find("_T_IN") == std::string::npos &&
                 line.find("_T_OUT") == std::string::npos &&
+                line.find("emperature normalization") == std::string::npos &&
+                line.find("Loading filament at") == std::string::npos &&
                 line.find(": home") == std::string::npos &&
                 line.find(": HEAD") == std::string::npos &&
                 line.find("ERROR (both)") == std::string::npos &&
@@ -336,6 +338,14 @@ void AmsBackendToolChanger::on_zmod_marker_line(const std::string& line) {
             // action, the direction latch and the step bar's index, while its
             // absent fields leave the tool and dock state the object carries alone.
             apply_tool_sensor_locked(*reading);
+            if (pending_dispatch_action_.has_value() &&
+                system_info_.action != *pending_dispatch_action_) {
+                dispatch_saw_marker_ = true;
+            }
+            if (fw_load_.active()) {
+                fw_load_.apply(helix::toolchanger_addon::parse_fw_load_line(line));
+                publish_fw_load_locked();
+            }
             // A swap nothing of ours dispatched has no ack to end it. Opened
             // here, ended by end_marker_swap_on_idle_locked().
             const bool swapping = system_info_.action == AmsAction::SELECTING ||
@@ -347,6 +357,48 @@ void AmsBackendToolChanger::on_zmod_marker_line(const std::string& line) {
                 marker_swap_opened_at_ = feed_clock_();
             }
         }
+        poll_fw_load_heat();
+        emit_event(EVENT_STATE_CHANGED);
+        return;
+    }
+
+    // A line that is no swap marker can still say the load moved on ("Loading
+    // filament at ...").
+    if (const auto fw_event = helix::toolchanger_addon::parse_fw_load_line(line);
+        fw_event != helix::toolchanger_addon::FwLoadEvent::None) {
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            if (fw_load_.active()) {
+                fw_load_.apply(fw_event);
+                publish_fw_load_locked();
+            } else if (fw_event == helix::toolchanger_addon::FwLoadEvent::Loading &&
+                       !pending_dispatch_action_.has_value() && !feed_active_ &&
+                       !(frame_print_state_current_ && frame_print_state_ == "printing")) {
+                // A LOAD_FILAMENT typed into the console, or the second half of
+                // a pickup the console started. Nothing of ours dispatched it,
+                // so Klipper going idle ends it like any marker swap. Inside a
+                // running print Klipper stays busy until the job ends, so no
+                // idle would close it; a paused print's load (the M600 prompt's
+                // Load button) still opens one.
+                const bool idle = system_info_.action == AmsAction::IDLE;
+                const bool swapping = system_info_.action == AmsAction::SELECTING ||
+                                      system_info_.action == AmsAction::UNLOADING;
+                if (idle || (swapping && marker_swap_open_)) {
+                    system_info_.action = AmsAction::LOADING;
+                    system_info_.operation_detail.clear();
+                    fw_load_head_ = system_info_.current_tool;
+                    fw_load_.begin_console();
+                    fw_load_.apply(fw_event);
+                    publish_fw_load_locked();
+                    if (!marker_swap_open_) {
+                        marker_swap_open_ = true;
+                        marker_swap_saw_printing_ = klipper_printing_.value_or(true);
+                        marker_swap_opened_at_ = feed_clock_();
+                    }
+                }
+            }
+        }
+        poll_fw_load_heat();
         emit_event(EVENT_STATE_CHANGED);
         return;
     }
@@ -406,15 +458,114 @@ AmsType AmsBackendToolChanger::get_type() const {
 }
 
 void AmsBackendToolChanger::on_lane_records_read_locked() {
+    // A record read after the head's statement was filed: a head still stating
+    // what the lane was cleared over reads unset from now on, and a head that
+    // states anything else ends the record's unset state.
+    std::vector<int> superseded;
+    for (size_t i = 0; i < firmware_slot_values_.size(); ++i) {
+        const int slot = static_cast<int>(i);
+        const auto record = overrides_.find(slot);
+        if (record == overrides_.end() || !record->second.cleared_over ||
+            !firmware_slot_values_[i]) {
+            continue;
+        }
+        if (head_reads_unset_locked(slot)) {
+            file_head_statement_locked(slot, i < head_filament_.size() ? head_filament_[i]
+                                                                       : std::nullopt);
+        } else {
+            record->second.cleared_over.reset();
+            superseded.push_back(slot);
+        }
+    }
     // The record copies colour and material from the firmware once each read
     // lands, never from the frame that changed them: that frame schedules a
     // read because a tag reader may have rewritten the record, and a copy made
     // before it lands would save over the reader's spool.
+    std::vector<int> mirrored;
     for (size_t i = 0; i < firmware_identity_.size(); ++i) {
         if (const auto& stated = firmware_identity_[i]) {
-            mirror_firmware_identity_locked(static_cast<int>(i), stated->second, stated->first);
+            if (mirror_firmware_identity_locked(static_cast<int>(i), stated->second,
+                                                stated->first)) {
+                mirrored.push_back(static_cast<int>(i));
+            }
         }
     }
+    for (const int slot : superseded) {
+        if (override_store_ &&
+            std::find(mirrored.begin(), mirrored.end(), slot) == mirrored.end()) {
+            helix::ams::save_override_async(override_store_.get(), slot, overrides_[slot],
+                                            backend_log_tag(), "Override", lane_id(slot));
+        }
+    }
+}
+
+bool AmsBackendToolChanger::head_reads_unset_locked(int slot_index) const {
+    const auto record = overrides_.find(slot_index);
+    if (record == overrides_.end() || !record->second.cleared_over || slot_index < 0 ||
+        static_cast<size_t>(slot_index) >= firmware_slot_values_.size()) {
+        return false;
+    }
+    const auto& stated = firmware_slot_values_[static_cast<size_t>(slot_index)];
+    return stated && stated->rgb &&
+           *record->second.cleared_over ==
+               helix::ams::FilamentSlotOverride::FirmwarePair{stated->material, *stated->rgb};
+}
+
+void AmsBackendToolChanger::file_head_statement_locked(int slot_index,
+                                                       std::optional<bool> filament_present) {
+    const size_t i = static_cast<size_t>(slot_index);
+    if (slot_index < 0 || i >= firmware_slot_values_.size() || !firmware_slot_values_[i]) {
+        return;
+    }
+    const HeadStatement& stated = *firmware_slot_values_[i];
+    // The firmware has no "nothing set": the pair a cleared lane was cleared
+    // over is its stand-in for nothing, not a choice anyone made.
+    const bool unset = head_reads_unset_locked(slot_index);
+    // The firmware's statement of what this head holds, replaced whole each
+    // time it is filed.
+    helix::ams::Observation vendor(helix::ams::ObservationSource::Firmware);
+    if (!unset && !stated.material.empty()) {
+        vendor.material = stated.material;
+    }
+    if (!unset && stated.rgb) {
+        vendor.color_rgb = *stated.rgb;
+    }
+    helix::ams::ingest(lane_id(slot_index), vendor);
+    if (unset) {
+        if (SlotInfo* painted = cached_slot_locked(slot_index)) {
+            clear_override_fields(*painted);
+        }
+    }
+    // What the record copies at the next read (on_lane_records_read_locked):
+    // a head stating both, and not reported empty.
+    if (i >= firmware_identity_.size()) {
+        firmware_identity_.resize(i + 1);
+    }
+    firmware_identity_[i].reset();
+    if (!unset && stated.rgb && !stated.material.empty() && filament_present != false) {
+        firmware_identity_[i] = std::make_pair(stated.material, *stated.rgb);
+    }
+}
+
+void AmsBackendToolChanger::persist_clear_beside_firmware_locked(int slot_index,
+                                                                 const SlotInfo& info,
+                                                                 bool mark_unset) {
+    helix::ams::FilamentSlotOverride& staged =
+        helix::ams::stage_user_override(overrides_, slot_index, info);
+    const size_t i = static_cast<size_t>(slot_index);
+    if (mark_unset && slot_index >= 0 && i < firmware_slot_values_.size() &&
+        firmware_slot_values_[i] && firmware_slot_values_[i]->rgb &&
+        !firmware_slot_values_[i]->material.empty()) {
+        staged.cleared_over = helix::ams::FilamentSlotOverride::FirmwarePair{
+            firmware_slot_values_[i]->material, *firmware_slot_values_[i]->rgb};
+    }
+    if (override_store_) {
+        helix::ams::save_override_async(override_store_.get(), slot_index, staged,
+                                        backend_log_tag(), "Clear", lane_id(slot_index));
+    }
+    // The head's statement stops counting at once, before the record's echo.
+    file_head_statement_locked(slot_index,
+                               i < head_filament_.size() ? head_filament_[i] : std::nullopt);
 }
 
 void AmsBackendToolChanger::remember_lane_spool(int slot_index) {
@@ -639,6 +790,20 @@ OperationStepModel AmsBackendToolChanger::get_operation_step_model(StepOperation
 
     std::lock_guard<std::mutex> lock(mutex_);
 
+    if (fw_load_.active()) {
+        OperationStepModel fw_model;
+        int fw_index = 0;
+        for (const auto stage : fw_load_.stages()) {
+            fw_model.steps.push_back(
+                {lv_tr(helix::toolchanger_addon::fw_load_stage_label(stage)), fw_index,
+                 fw_load_.optional(static_cast<size_t>(fw_index)),
+                 /*live_temp=*/stage == helix::toolchanger_addon::FwLoadStage::Heat,
+                 helix::toolchanger_addon::fw_load_stage_action(stage)});
+            ++fw_index;
+        }
+        return fw_model;
+    }
+
     // A swap under way with no run of ours behind it (the Filament panel's
     // Pick up, another client's T<n> or park) is a tool change, whatever the
     // carriage held: its bar is the changer's own steps, not a filament op's.
@@ -695,7 +860,7 @@ OperationStepModel AmsBackendToolChanger::get_operation_step_model(StepOperation
 
 lv_subject_t* AmsBackendToolChanger::get_operation_step_index_subject(StepOperationType /*op*/) {
     std::lock_guard<std::mutex> lock(mutex_);
-    if (!mounts_to_feed_ && !feeder_state_reported_ && !direction_reported_) {
+    if (!mounts_to_feed_ && !feeder_state_reported_ && !direction_reported_ && !fw_load_.active()) {
         return nullptr;
     }
     // Same route the U1 uses: apply_tool_sensor_locked() writes the step index
@@ -707,6 +872,10 @@ lv_subject_t* AmsBackendToolChanger::get_operation_step_index_subject(StepOperat
 std::optional<StepOperationType> AmsBackendToolChanger::running_step_operation() const {
     // Main thread, like every feed_run_ access.
     if (!feed_run_) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (fw_load_.active()) {
+            return StepOperationType::LOAD_FRESH;
+        }
         return std::nullopt;
     }
     return feed_run_->request().load ? StepOperationType::LOAD_FRESH : StepOperationType::UNLOAD;
@@ -995,12 +1164,29 @@ void AmsBackendToolChanger::prepare_for_resume(int /*slot_index*/, ResumeReadyCa
 
 void AmsBackendToolChanger::handle_status(const nlohmann::json& params) {
     bool state_changed = false;
+    bool watch_head_heat = false;
     bool sensor_fault = false;
     std::string failure_toast;
     NoticeSeverity failure_severity = NoticeSeverity::WARNING;
 
     {
         std::lock_guard<std::mutex> lock(mutex_);
+
+        // A load the firmware runs ends its homing stage when every axis reads
+        // homed.
+        if (fw_load_.active()) {
+            if (const auto* head = json_util::find_object(params, "toolhead")) {
+                const auto axes = json_util::read_field<std::string>(*head, "homed_axes");
+                if (axes && axes->find('x') != std::string::npos &&
+                    axes->find('y') != std::string::npos && axes->find('z') != std::string::npos &&
+                    fw_load_.apply(helix::toolchanger_addon::FwLoadEvent::Homed)) {
+                    publish_fw_load_locked();
+                    state_changed = true;
+                }
+            }
+        }
+
+        watch_head_heat = fw_load_.heating();
 
         if (const auto* tc_data = json_util::find_object(params, "toolchanger")) {
             spdlog::trace("[AMS ToolChanger] Received toolchanger status update");
@@ -1097,6 +1283,12 @@ void AmsBackendToolChanger::handle_status(const nlohmann::json& params) {
             frame_print_state_current_ = true;
         }
     }
+    // The head's temperature arrives with the same frames, on the status
+    // thread; reading it waits for the main thread.
+    if (watch_head_heat) {
+        lifetime_.token().defer("AmsBackendToolChanger::fw_load_heat",
+                                [this]() { poll_fw_load_heat(); });
+    }
     flush_owed_heaters_off();
 
     // Emit event OUTSIDE the lock to avoid deadlock if the callback
@@ -1134,7 +1326,8 @@ bool AmsBackendToolChanger::end_marker_swap_on_idle_locked(const nlohmann::json&
     marker_swap_open_ = false;
     if (pending_dispatch_action_.has_value() || feed_active_ ||
         (system_info_.action != AmsAction::SELECTING &&
-         system_info_.action != AmsAction::UNLOADING)) {
+         system_info_.action != AmsAction::UNLOADING &&
+         system_info_.action != AmsAction::LOADING)) {
         return false;
     }
     spdlog::info("{} Swap the screen did not start has ended: {}", backend_log_tag(),
@@ -1143,6 +1336,7 @@ bool AmsBackendToolChanger::end_marker_swap_on_idle_locked(const nlohmann::json&
     system_info_.operation_detail.clear();
     system_info_.operation_phase = -1;
     step_action_.reset();
+    fw_load_.end();
     operation_confirmed_ = false;
     feeder_opened_this_operation_ = false;
     return true;
@@ -1402,31 +1596,13 @@ void AmsBackendToolChanger::apply_material_reading_locked(
         if (i >= firmware_slot_values_.size()) {
             firmware_slot_values_.resize(i + 1);
         }
-        std::pair<std::string, std::uint32_t> value{slot->material, slot->rgb.value_or(0)};
+        HeadStatement value{slot->material, slot->rgb};
         auto& seen = firmware_slot_values_[i];
         if (seen && *seen != value) {
             restated = true;
         }
         seen = std::move(value);
-        // The firmware's statement of what this head holds, replaced whole each
-        // time the frame carries it.
-        helix::ams::Observation vendor(helix::ams::ObservationSource::Firmware);
-        if (!slot->material.empty()) {
-            vendor.material = slot->material;
-        }
-        if (slot->rgb) {
-            vendor.color_rgb = *slot->rgb;
-        }
-        helix::ams::ingest(lane_id(static_cast<int>(i)), vendor);
-        // What the record copies at the next read (on_lane_records_read_locked):
-        // a head stating both, and not reported empty.
-        if (i >= firmware_identity_.size()) {
-            firmware_identity_.resize(i + 1);
-        }
-        firmware_identity_[i].reset();
-        if (slot->rgb && !slot->material.empty() && slot->filament_present != false) {
-            firmware_identity_[i] = std::make_pair(slot->material, *slot->rgb);
-        }
+        file_head_statement_locked(static_cast<int>(i), slot->filament_present);
         if (slot->filament_present) {
             set_reading(head_filament_, i, *slot->filament_present);
             filament_changed = true;
@@ -1918,6 +2094,8 @@ uint64_t AmsBackendToolChanger::begin_dispatch_locked(AmsAction action) {
     // drops it, so it can never resolve the operation now running.
     const uint64_t generation = ++dispatch_generation_;
     pending_dispatch_action_ = action;
+    dispatch_saw_marker_ = false;
+    fw_load_.end();
     controller_op_is_park_ = action == AmsAction::UNLOADING;
     // This dispatch's ack owns the action now.
     marker_swap_open_ = false;
@@ -1960,6 +2138,7 @@ void AmsBackendToolChanger::abandon_dispatch(uint64_t generation) {
             return;
         }
         pending_dispatch_action_.reset();
+        clear_dispatch_progress_locked();
         // A fault a frame raised meanwhile is the machine's answer and stays.
         if (ams_action_holds_system(system_info_.action)) {
             // A swap the controller reports running is someone else's (the
@@ -1981,6 +2160,69 @@ void AmsBackendToolChanger::abandon_dispatch(uint64_t generation) {
     emit_event(EVENT_STATE_CHANGED);
 }
 
+bool AmsBackendToolChanger::marker_dispatch_resolvable_locked() const {
+    if (!dispatch_saw_marker_ || feed_active_ || sensor_error_ ||
+        system_info_.action == AmsAction::ERROR) {
+        return false;
+    }
+    // A phase source that says idle ends its own operations: while its last
+    // word is a busy one, the operation is its.
+    return !(operation_idle_reported_ && operation_word_action(last_operation_word_).has_value());
+}
+
+void AmsBackendToolChanger::clear_dispatch_progress_locked() {
+    const bool showed_steps = dispatch_saw_marker_ || fw_load_.active();
+    dispatch_saw_marker_ = false;
+    fw_load_.end();
+    if (showed_steps) {
+        system_info_.operation_phase = -1;
+        step_action_.reset();
+        operation_confirmed_ = false;
+        feeder_opened_this_operation_ = false;
+    }
+}
+
+std::optional<AmsBackendToolChanger::HeadHeat> AmsBackendToolChanger::head_heat(int head) const {
+    if (!api_ || head < 0) {
+        return std::nullopt;
+    }
+    const auto& extruders = api_->printer_state().temperature_state().extruders();
+    const auto it = extruders.find(helix::mount_feed::heater_name(head));
+    if (it == extruders.end()) {
+        return std::nullopt;
+    }
+    return HeadHeat{it->second.temperature, it->second.target};
+}
+
+void AmsBackendToolChanger::poll_fw_load_heat() {
+    int head = -1;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (!fw_load_.heating()) {
+            return;
+        }
+        head = fw_load_head_;
+    }
+    const auto heat = head_heat(head);
+    // Within the 1 C Z-Mod's TEMPERATURE_WAIT allows below its target.
+    if (!heat || heat->target <= 0.0f || heat->temperature < heat->target - 2.0f) {
+        return;
+    }
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (!fw_load_.heating() || !fw_load_.apply(helix::toolchanger_addon::FwLoadEvent::Heated)) {
+            return;
+        }
+        publish_fw_load_locked();
+    }
+    emit_event(EVENT_STATE_CHANGED);
+}
+
+void AmsBackendToolChanger::publish_fw_load_locked() {
+    system_info_.operation_phase = fw_load_.index();
+    step_action_ = fw_load_.action();
+}
+
 void AmsBackendToolChanger::finalize_dispatch_after_macro(uint64_t generation) {
     bool changed = false;
     {
@@ -1996,8 +2238,12 @@ void AmsBackendToolChanger::finalize_dispatch_after_macro(uint64_t generation) {
         //     or an "error" one.
         // In all three the operation is already resolved or is still legitimately
         // running, and forcing IDLE would either lie or truncate it.
+        //
+        // Console markers (Z-Mod) move the action on their own while the macro
+        // runs; that is the macro narrating itself, not a takeover.
         if (generation != dispatch_generation_ || !pending_dispatch_action_.has_value() ||
-            system_info_.action != *pending_dispatch_action_) {
+            (system_info_.action != *pending_dispatch_action_ &&
+             !marker_dispatch_resolvable_locked())) {
             spdlog::debug("[AMS ToolChanger] Macro ack for dispatch #{} resolves nothing (current "
                           "action {}, generation {})",
                           generation, ams_action_to_string(system_info_.action),
@@ -2011,6 +2257,7 @@ void AmsBackendToolChanger::finalize_dispatch_after_macro(uint64_t generation) {
         spdlog::info("[AMS ToolChanger] Macro complete (gcode ack) with no toolchanger status "
                      "change -> IDLE");
         pending_dispatch_action_.reset();
+        clear_dispatch_progress_locked();
         system_info_.action = AmsAction::IDLE;
         system_info_.operation_detail.clear();
         changed = true;
@@ -2021,11 +2268,19 @@ void AmsBackendToolChanger::finalize_dispatch_after_macro(uint64_t generation) {
 }
 
 AmsError AmsBackendToolChanger::dispatch_operation(std::string gcode, AmsAction action,
-                                                   uint32_t timeout_ms) {
+                                                   uint32_t timeout_ms,
+                                                   std::optional<int> fw_load_head) {
     uint64_t generation;
+    // The G28 ensure_homed_then() sends, or the firmware's own homing.
+    const bool needs_home = fw_load_head.has_value() && !toolhead_homed();
     {
         std::lock_guard<std::mutex> lock(mutex_);
         generation = begin_dispatch_locked(action);
+        if (fw_load_head) {
+            fw_load_head_ = *fw_load_head;
+            fw_load_.begin(system_info_.current_tool == *fw_load_head, needs_home);
+            publish_fw_load_locked();
+        }
     }
     // Publish the optimistic action immediately, and OUTSIDE mutex_: the
     // filament panel's completion observer has to see the operation start
@@ -2900,7 +3155,9 @@ AmsError AmsBackendToolChanger::do_load_filament(int slot_index) {
     std::string cmd = tool_feed_.head_gcode[head];
     spdlog::info("[AMS ToolChanger] Feeding tool {} via {}: {}", slot_index,
                  tool_feed_.provider_name, cmd);
-    return dispatch_operation(std::move(cmd), AmsAction::LOADING);
+    return dispatch_operation(std::move(cmd), AmsAction::LOADING,
+                              IMoonrakerAPI::kAmsOperationTimeoutMs,
+                              zmod_c5_row_active() ? std::optional<int>(slot_index) : std::nullopt);
 }
 
 AmsError AmsBackendToolChanger::do_unload_filament(int slot_index) {
@@ -3112,6 +3369,7 @@ void AmsBackendToolChanger::on_klipper_restarted() {
     {
         std::lock_guard<std::mutex> lock(mutex_);
         pending_dispatch_action_.reset();
+        clear_dispatch_progress_locked();
         ++dispatch_generation_;
         // Whatever the controller was doing died with it.
         last_operation_word_.clear();
@@ -3199,6 +3457,14 @@ AmsError AmsBackendToolChanger::apply_user_edit(int slot_index, const SlotInfo& 
     std::string firmware_type;
     bool remap_refused = false;
     bool firmware_holds_identity = false;
+    // A Clear on a head whose firmware holds its identity. Where the firmware
+    // keeps no "nothing set" value, writing it a stand-in type and colour would
+    // show the user a filament they never chose, so nothing is written and the
+    // record says the lane is unset.
+    const bool clears = info.material.empty() && info.color_rgb == kAmsDefaultSlotColor &&
+                        info.spoolman_id == 0 && info.local_spool_id == 0;
+    bool firmware_clear = false;
+    std::string (*clear_gcode)(int) = nullptr;
     {
         std::lock_guard<std::mutex> lock(mutex_);
 
@@ -3207,6 +3473,8 @@ AmsError AmsBackendToolChanger::apply_user_edit(int slot_index, const SlotInfo& 
             return slot_valid;
         }
         firmware_holds_identity = firmware_holds_identity_locked();
+        firmware_clear = firmware_holds_identity && clears;
+        clear_gcode = material_source_.clear_gcode;
 
         // Decide the firmware write from the current slot reading. Only the
         // decision inputs are taken here: the material check below has to run
@@ -3214,7 +3482,7 @@ AmsError AmsBackendToolChanger::apply_user_edit(int slot_index, const SlotInfo& 
         if (!system_info_.units.empty() &&
             slot_index < static_cast<int>(system_info_.units[0].slots.size())) {
             const auto& slot = system_info_.units[0].slots[slot_index];
-            firmware_edit = firmware_holds_identity_locked() &&
+            firmware_edit = firmware_holds_identity_locked() && !firmware_clear &&
                             (slot.color_rgb != info.color_rgb || slot.material != info.material);
             if (firmware_edit) {
                 palette = *firmware_palette_;
@@ -3245,15 +3513,18 @@ AmsError AmsBackendToolChanger::apply_user_edit(int slot_index, const SlotInfo& 
             auto& slot = system_info_.units[0].slots[slot_index];
             const int old_mapped_tool = slot.mapped_tool;
             slot.assign_filament_fields(info);
+            const bool was_unset = head_reads_unset_locked(slot_index);
 
             // Tool mapping change: persist via ASSIGN_TOOL outside the lock.
             // slot.mapped_tool stores "which G-code tool number activates this physical
             // tool"; the gcode says "T<info.mapped_tool> now activates tool_names_[slot]".
-            if (info.mapped_tool != old_mapped_tool && tool_commands_.present) {
+            // An edit that states no number (-1) asks for no remap.
+            const bool remap = info.mapped_tool >= 0 && info.mapped_tool != old_mapped_tool;
+            if (remap && tool_commands_.present) {
                 // No ASSIGN_TOOL on this machine: the filament half of the edit
                 // lands and the tool number stays where the firmware has it.
                 remap_refused = true;
-            } else if (info.mapped_tool != old_mapped_tool && info.mapped_tool >= 0 &&
+            } else if (remap &&
                        info.mapped_tool < static_cast<int>(system_info_.tool_to_slot_map.size()) &&
                        slot_index < static_cast<int>(tool_names_.size())) {
                 // One pass for both directions: writing the two fields by
@@ -3269,8 +3540,19 @@ AmsError AmsBackendToolChanger::apply_user_edit(int slot_index, const SlotInfo& 
             // copies them from its echo. Saved BEFORE the remap's early
             // return, or an edit that also moved a tool number would send
             // ASSIGN_TOOL and drop the metadata.
-            if (firmware_holds_identity) {
+            if (firmware_clear) {
+                persist_clear_beside_firmware_locked(slot_index, info,
+                                                     /*mark_unset=*/clear_gcode == nullptr);
+            } else if (firmware_holds_identity) {
                 persist_record_beside_firmware_locked(slot_index, info);
+                if (was_unset) {
+                    // The edit ends the lane's unset state: the head's statement
+                    // counts again, and echoes an edit choosing what it states.
+                    file_head_statement_locked(
+                        slot_index, static_cast<size_t>(slot_index) < head_filament_.size()
+                                        ? head_filament_[static_cast<size_t>(slot_index)]
+                                        : std::nullopt);
+                }
             } else {
                 persist_user_record_locked(slot_index, info);
             }
@@ -3280,6 +3562,18 @@ AmsError AmsBackendToolChanger::apply_user_edit(int slot_index, const SlotInfo& 
     // Emit OUTSIDE the lock to avoid deadlock with callbacks, and ahead of the
     // remap's return so an edit that also moves a tool number is announced too.
     emit_event(kEventSlotChanged, std::to_string(slot_index));
+
+    if (firmware_clear) {
+        // An earlier colour edit's echo is no longer awaited.
+        forget_edit_awaiting_echo(slot_index);
+        if (clear_gcode != nullptr) {
+            AmsError sent = execute_gcode(clear_gcode(slot_index));
+            if (!sent.success()) {
+                sent.partially_applied = true;
+                return sent;
+            }
+        }
+    }
 
     if (firmware_edit) {
         // The colour is snapped to the firmware's own palette; the type was

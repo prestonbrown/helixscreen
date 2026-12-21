@@ -87,6 +87,45 @@ parse_filament_sensor(const nlohmann::json& params);
 [[nodiscard]] std::optional<ExtruderTempDelta> parse_extruder(const nlohmann::json& params);
 [[nodiscard]] std::optional<MotorControlDelta> parse_motor_control(const nlohmann::json& params);
 
+/// What the flat box module's `operation` object says a command is doing.
+enum class BoxOperationKind { Load, Change, Unload, Runout, Resume, Unknown };
+
+/// A step the module names. Steps with any other name are dropped from the
+/// list and reported in BoxOperation::unknown_steps.
+enum class BoxStepName { Heat, Cut, Unload, Pull, Insert, Load, Purge, Temperature, Return };
+
+struct BoxOperation {
+    BoxOperationKind kind = BoxOperationKind::Unknown;
+    /// "running"; any other state is a command stopped on the user or failed.
+    bool running = true;
+    /// The module's steps in order, skipped ones already left out.
+    std::vector<BoxStepName> steps;
+    /// Position in `steps` of the step marked active, -1 when none is (between
+    /// steps, or the active one carries a name this parse does not know).
+    int active_index = -1;
+    /// Names the parse dropped, in the order met.
+    std::vector<std::string> unknown_steps;
+    /// What a stopped command needs from the user (the module's recovery
+    /// instruction), empty while it runs or when the frame carries none.
+    std::string message;
+    /// Seconds since the command started, or since it stopped once stopped.
+    int elapsed = 0;
+    /// The slot the command loads, -1 when it names none (an unload).
+    int target = -1;
+    /// Per entry of `steps`: the module marked it done.
+    std::vector<bool> done;
+    /// The target temperature the active step states, if any.
+    std::optional<double> active_temperature;
+    /// Every listed step is still pending: the command has started and has not
+    /// begun a step yet (it homes first, with the heater already on).
+    bool nothing_started = false;
+};
+
+/// The `operation` value of a flat box frame. nullopt for null (no command
+/// running) and for anything that is not an object. The caller tells a frame
+/// that carries no `operation` key (nothing changed) from an explicit null.
+[[nodiscard]] std::optional<BoxOperation> parse_box_operation(const nlohmann::json& operation);
+
 /// Whether printer.cfg's saved RS-485 address table names a unit. The K2 keeps
 /// it in the SAVE_CONFIG block as `[auto_addr] mb_addr_table_uniids`, one entry
 /// per address (`[0]` for an empty one, the unit's uuid otherwise), and it is

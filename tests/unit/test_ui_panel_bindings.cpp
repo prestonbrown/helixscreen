@@ -34,6 +34,7 @@
 #include "printer_state.h"
 #include "temperature_service.h"
 #include "theme_manager.h"
+#include "timelapse_recorder.h"
 
 #include <string>
 
@@ -383,36 +384,57 @@ TEST_CASE_METHOD(XMLTestFixture, "controls_panel: all_homed drives btn_home_all 
 }
 
 TEST_CASE_METHOD(XMLTestFixture,
-                 "print_status_more_menu: the timelapse entry is hidden without the capability",
+                 "print_status_more_menu: the timelapse entry needs a change to reach the print",
                  "[ui][print_status_panel][bind_flag][.xml_required]") {
-    // A printer with no timelapse component must not be offered the entry;
-    // an inverted ref_value here offers an action that cannot work.
+    // A recorder that ignores a change until the next print must not offer a
+    // mid-print switch; an inverted ref_value here offers an action that cannot work.
     PrintStatusSubjects owner(state());
     REQUIRE(register_component("print_status_more_menu"));
-    set_xml_subject("timelapse_owner", static_cast<int>(TimelapseOwner::None));
+    set_xml_subject("timelapse_mid_print", 0);
     lv_obj_t* menu = create_component("print_status_more_menu");
     lv_obj_t* btn = require_named(menu, "btn_more_timelapse");
     CHECK(is_hidden(btn));
-
-    set_xml_subject("timelapse_owner", static_cast<int>(TimelapseOwner::Plugin));
+    set_xml_subject("timelapse_mid_print", 1);
     CHECK_FALSE(is_hidden(btn));
 
-    set_xml_subject("timelapse_owner", static_cast<int>(TimelapseOwner::Firmware));
-    CHECK(is_hidden(btn));
-
-    // The plugin settings row wants the plugin; the install row wants no owner at all.
+    // The settings row wants anything that records; the install row wants nothing that does.
     REQUIRE(register_component("settings_printing_overlay"));
     REQUIRE(register_component("advanced_panel"));
+    set_xml_subject("timelapse_recorder", static_cast<int>(timelapse::RecorderKind::Firmware));
     lv_obj_t* settings = require_named(create_component("settings_printing_overlay"),
                                        "container_timelapse_settings");
     lv_obj_t* install =
         lv_obj_get_parent(require_named(create_component("advanced_panel"), "row_timelapse_setup"));
-    CHECK(is_hidden(settings));
-    CHECK(is_hidden(install));
-    set_xml_subject("timelapse_owner", static_cast<int>(TimelapseOwner::Plugin));
     CHECK_FALSE(is_hidden(settings));
     CHECK(is_hidden(install));
-    set_xml_subject("timelapse_owner", static_cast<int>(TimelapseOwner::None));
+    set_xml_subject("timelapse_recorder", static_cast<int>(timelapse::RecorderKind::Plugin));
+    CHECK_FALSE(is_hidden(settings));
+    CHECK(is_hidden(install));
+    set_xml_subject("timelapse_recorder", static_cast<int>(timelapse::RecorderKind::None));
     CHECK(is_hidden(settings));
     CHECK_FALSE(is_hidden(install));
+}
+
+TEST_CASE_METHOD(
+    XMLTestFixture,
+    "timelapse_settings_overlay: capture settings show only for a recorder that has them",
+    "[ui][timelapse][bind_flag][.xml_required]") {
+    PrintStatusSubjects owner(state());
+    REQUIRE(register_component("timelapse_settings_overlay"));
+    set_xml_subject("timelapse_capture_settings", 0);
+    lv_obj_t* overlay = create_component("timelapse_settings_overlay");
+    lv_obj_t* enable = require_named(overlay, "row_timelapse_enable");
+    lv_obj_t* mode = require_named(overlay, "row_timelapse_mode");
+    lv_obj_t* framerate = require_named(overlay, "row_timelapse_framerate");
+    lv_obj_t* autorender = require_named(overlay, "row_timelapse_autorender");
+    CHECK_FALSE(is_hidden(enable));
+    CHECK(is_hidden(mode));
+    CHECK(is_hidden(framerate));
+    CHECK(is_hidden(autorender));
+
+    set_xml_subject("timelapse_capture_settings", 1);
+    CHECK_FALSE(is_hidden(enable));
+    CHECK_FALSE(is_hidden(mode));
+    CHECK_FALSE(is_hidden(framerate));
+    CHECK_FALSE(is_hidden(autorender));
 }

@@ -111,6 +111,9 @@ static json toolchanger_configfile_sections(const MoonrakerClientMock* self) {
              "Measures every tool's XYZ offset on the nozzle sensor. Clean all nozzles first."}};
     }
     sections.merge_patch(self->impl().medusa_config_sections());
+    if (self->impl().is_mock_indx()) {
+        sections.merge_patch(self->impl().indx_config_sections());
+    }
     // Every tool has its own [extruderN] heater section, as a real toolchanger's config
     // does; the nozzle size reads each head's diameter from it.
     if (self->impl().is_mock_toolchanger() || self->impl().is_mock_medusahc()) {
@@ -481,7 +484,7 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                     {"min_temp", self->impl().get_extruder_min_temp()},
                     {"max_temp", self->impl().get_extruder_max_temp()},
                     {"min_extrude_temp", self->impl().get_extruder_min_extrude_temp()},
-                    {"nozzle_diameter", 0.4}};
+                    {"nozzle_diameter", self->impl().extruder_nozzle_diameter()}};
                 if (is_mock_kalico() && self->impl().kalico_extruder_control() == "mpc") {
                     extruder_settings["control"] = "mpc";
                     extruder_settings["heater_power"] = 50.0;
@@ -745,6 +748,12 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
             if (objects.contains("ff_vds")) {
                 if (auto vds = self->impl().ff_vds_status(); !vds.empty()) {
                     status_obj["ff_vds"] = vds;
+                }
+            }
+            // lanetag-klipper (HELIX_MOCK_LANETAG).
+            if (objects.contains("lanetag_klipper")) {
+                if (auto tags = self->impl().lanetag_status(); !tags.empty()) {
+                    status_obj["lanetag_klipper"] = tags;
                 }
             }
             // The U1 top module's purifier, which reports the top fitted.
@@ -1149,6 +1158,12 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
             if (objects.contains("ff_vds")) {
                 if (auto vds = self->impl().ff_vds_status(); !vds.empty()) {
                     status_obj["ff_vds"] = vds;
+                }
+            }
+            // lanetag-klipper (HELIX_MOCK_LANETAG).
+            if (objects.contains("lanetag_klipper")) {
+                if (auto tags = self->impl().lanetag_status(); !tags.empty()) {
+                    status_obj["lanetag_klipper"] = tags;
                 }
             }
             // The U1 top module's purifier, which reports the top fitted.

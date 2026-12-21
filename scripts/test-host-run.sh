@@ -418,7 +418,7 @@ if [ -f $MANIFEST ]; then
     # ssh user's, which writes there through sudo or not at all.
     stale=\$(mktemp "${TMPDIR:-/tmp}/helix-mirror-stale.XXXXXX")
     trap 'rm -f "\$stale"' EXIT
-    comm -z -23 <(sort -z $MANIFEST) <(sort -z $MANIFEST.new) > "\$stale"
+    LC_ALL=C comm -z -23 <(LC_ALL=C sort -z $MANIFEST) <(LC_ALL=C sort -z $MANIFEST.new) > "\$stale"
     sudo -n xargs -0 -r rm -f -- < "\$stale" || true
     while IFS= read -r -d '' p; do
         case \$p in */*) ;; *) continue ;; esac
@@ -855,7 +855,9 @@ hold() {
         (
             # A status over 128 is a signal, which a killed process does not
             # print itself, so the log names it.
-            nohup \$_s bash -c 'bash "\$0/script" 9>&- > "\$0/log" 2>&1; rc=\$?; [ \$rc -le 128 ] || echo "✗ the job ended with status \$rc: something in it was stopped by signal \$((rc - 128))" >> "\$0/log"; echo \$rc > "\$0/rc.new"; mv "\$0/rc.new" "\$0/rc"' "$JOB_DIR" < /dev/null > /dev/null 2>&1 &
+            # The log is opened to append: the watchdog writes its reason there while
+            # the job still has it open.
+            nohup \$_s bash -c 'bash "\$0/script" 9>&- >> "\$0/log" 2>&1; rc=\$?; [ \$rc -le 128 ] || echo "✗ the job ended with status \$rc: something in it was stopped by signal \$((rc - 128))" >> "\$0/log"; echo \$rc > "\$0/rc.new"; mv "\$0/rc.new" "\$0/rc"' "$JOB_DIR" < /dev/null > /dev/null 2>&1 &
             echo \$! > "$JOB_DIR/pid"
         )
         # The watchdog runs in a session of its own, so nothing that kills the

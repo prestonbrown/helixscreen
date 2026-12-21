@@ -1,0 +1,85 @@
+{
+  "contract": "1.1",
+  "case": "A registry another program owns is not written",
+  "status": {
+    "lanetag_klipper": {
+      "contract": "1.1",
+      "pending": false,
+      "screen": "helixscreen-native",
+      "registry": "other_owner",
+      "registry_revision": 7
+    }
+  },
+  "registry_before": {
+    "meta": {
+      "format": "1.0",
+      "owner": "another-program",
+      "next_id": 4,
+      "revision": 7
+    },
+    "lanes": {},
+    "spool_3": {
+      "id": "3",
+      "registered": "2026-12-18T20:00:00Z",
+      "first_used": null,
+      "last_used": null,
+      "initial_weight": 1000,
+      "spool_weight": null,
+      "used_weight": 100,
+      "location": null,
+      "lot_nr": null,
+      "comment": null,
+      "archived": false,
+      "tags": [],
+      "last_lane": null,
+      "exported": null,
+      "updated": "2026-12-18T20:00:00Z",
+      "filament": {
+        "name": "PLA Basic",
+        "material": "PLA",
+        "density": 1.24,
+        "diameter": 1.75,
+        "weight": 1000,
+        "spool_weight": null,
+        "color_hex": "1E88E5",
+        "multi_color_hexes": null,
+        "multi_color_direction": null,
+        "settings_extruder_temp": null,
+        "settings_bed_temp": null,
+        "orca_filament_id": null,
+        "vendor": {
+          "name": "Example",
+          "empty_spool_weight": null
+        }
+      }
+    }
+  },
+  "calls": [
+    {
+      "method": "printer.lanetag_klipper.spool_set",
+      "params": {
+        "id": "3",
+        "set": {
+          "comment": "x"
+        }
+      },
+      "error": true
+    }
+  ],
+  "after": {
+    "lanetag_klipper": {
+      "registry": "other_owner"
+    }
+  },
+  "registry_after": {
+    "meta": {
+      "owner": "another-program",
+      "next_id": 4,
+      "revision": 7
+    },
+    "spool_3": {
+      "comment": null
+    }
+  },
+  "lane_data_written": false
+}

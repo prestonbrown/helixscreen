@@ -149,6 +149,22 @@ inline bool lower_current_thread_priority() noexcept {
 #endif
 }
 
+/// Put the calling thread, and only it, in the idle disk I/O class: its reads
+/// and writes go to the disk only when nothing else is waiting on it, so bulk
+/// file work never delays Klipper's or Moonraker's. Returns whether the class
+/// was set; false where the kernel has no I/O priorities (macOS, ESP32).
+inline bool lower_current_thread_io_priority() noexcept {
+#if defined(__linux__) && defined(SYS_ioprio_set)
+    constexpr int kIoprioWhoProcess = 1; // a thread id is a "process" to ioprio_set
+    constexpr int kIoprioClassIdle = 3;
+    constexpr int kIoprioClassShift = 13;
+    return ::syscall(SYS_ioprio_set, kIoprioWhoProcess, 0, kIoprioClassIdle << kIoprioClassShift) ==
+           0;
+#else
+    return false;
+#endif
+}
+
 /// make_thread() for background work that must yield the CPU to the UI and to
 /// Klipper: the thread lowers its own priority before running f.
 template <typename F, typename... Args> std::thread make_background_thread(F&& f, Args&&... args) {

@@ -111,6 +111,11 @@ class FilamentOpTracker {
                                                     bool printing);
     /// The user asked the filament system to cancel what it is doing.
     void note_cancel_requested();
+    /// Forget the operation under way without reporting it: the filament system
+    /// says it ended stopped, which is neither a success nor a failure of ours.
+    void discard() {
+        active_ = false;
+    }
     [[nodiscard]] bool active() const {
         return active_;
     }

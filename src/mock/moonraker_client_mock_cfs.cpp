@@ -11,11 +11,13 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <initializer_list>
 #include <mutex>
 #include <optional>
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <utility>
 
 using namespace helix;
 using mock_internal::effective_mock_ams_env;
@@ -30,10 +32,85 @@ bool MoonrakerClientMock::Impl::is_mock_cfs() const {
 
 namespace {
 
-// The community box.py's flat `box` frame (HELIX_MOCK_CFS_FORK=1): API revision 4
-// with BOX_PRINT_MAP, one slots[] entry per bay of each listed box, and the
-// external spool holder the firmware numbers past the last bay. Box 1 is always
-// on the bus: "none" in HELIX_MOCK_CFS_BOXES is the stock frame's alone.
+// One box.operation built from (name, state) steps, as box_change.py publishes it.
+nlohmann::json cfs_fork_operation(const char* kind, const char* state,
+                                  std::initializer_list<std::pair<const char*, const char*>> plan,
+                                  const char* message = nullptr) {
+    nlohmann::json steps = nlohmann::json::array();
+    for (const auto& [name, step_state] : plan) {
+        steps.push_back({{"name", name},
+                         {"state", step_state},
+                         {"done_mm", nullptr},
+                         {"total_mm", nullptr},
+                         {"estimated", false},
+                         {"temperature", nullptr}});
+    }
+    return {
+        {"kind", kind},  {"state", state},
+        {"source", 0},   {"target", 1},
+        {"elapsed", 0},  {"message", message ? nlohmann::json(message) : nlohmann::json(nullptr)},
+        {"steps", steps}};
+}
+
+// printer.box.operation for HELIX_MOCK_CFS_OPERATION. A step name: a swap's plan
+// (heat, cut, unload, load, heat, purge) with the first step of that name running
+// and the earlier ones done. "homing": the same swap started with no step begun.
+// "pull": an External unload waiting at its pull step. "waiting": a print's
+// External -> bay change stopped at its pull step with the module's instruction.
+// Unset or an unknown name: null, the module between commands.
+nlohmann::json cfs_fork_operation_json(const char* active) {
+    if (active == nullptr) {
+        return nullptr;
+    }
+    const std::string_view which(active);
+    if (which == "homing") {
+        return cfs_fork_operation("change", "running",
+                                  {{"heat", "pending"},
+                                   {"cut", "pending"},
+                                   {"unload", "pending"},
+                                   {"load", "pending"},
+                                   {"heat", "pending"},
+                                   {"purge", "pending"}});
+    }
+    if (which == "pull") {
+        return cfs_fork_operation("unload", "running",
+                                  {{"heat", "done"}, {"cut", "done"}, {"pull", "active"}});
+    }
+    if (which == "waiting") {
+        return cfs_fork_operation(
+            "change", "waiting",
+            {{"heat", "done"},
+             {"cut", "done"},
+             {"pull", "active"},
+             {"load", "pending"},
+             {"purge", "pending"},
+             {"temperature", "pending"},
+             {"return", "pending"}},
+            "Box 1, slot 2 is next. Pull the External filament out, then resume.");
+    }
+    static const char* const kPlan[] = {"heat", "cut", "unload", "load", "heat", "purge"};
+    int running = -1;
+    for (int i = 0; i < 6; ++i) {
+        if (which == kPlan[i]) {
+            running = i;
+            break;
+        }
+    }
+    if (running < 0) {
+        return nullptr;
+    }
+    const auto at = [running](int i) {
+        return i < running ? "done" : i == running ? "active" : "pending";
+    };
+    return cfs_fork_operation("change", "running",
+                              {{kPlan[0], at(0)},
+                               {kPlan[1], at(1)},
+                               {kPlan[2], at(2)},
+                               {kPlan[3], at(3)},
+                               {kPlan[4], at(4)},
+                               {kPlan[5], at(5)}});
+}
+
 // load_path.clog_detection for HELIX_MOCK_CFS_CLOG: "off" is the idle frame a
 // K2 Plus published (enabled, not counting), "counting" has the extruder 20 mm
 // into its 80 mm threshold, "tripped" past it. Unset or any other value: none.
@@ -58,7 +135,45 @@ std::optional<nlohmann::json> cfs_fork_clog_detection_json(const char* mode) {
     return clog;
 }
 
-nlohmann::json cfs_fork_box_status_json(const char* boxes) {
+// What box 1 holds in HELIX_MOCK_CFS_FORK=k2plus: a K2 Plus with named third-party
+// spools, lane 2 loaded and the swap plan empty (lanes 3 and 4 match, 2 has no twin).
+struct CfsMockLane {
+    const char* color;
+    const char* material;
+    const char* brand;
+    const char* name;
+};
+constexpr CfsMockLane kCfsK2PlusLanes[] = {{"#F2F2F2", "PLA", "Elegoo", "Rapid PLA+"},
+                                           {"#C12E1F", "PLA", "Creality", "PLA"},
+                                           {"#1A1A1A", "ASA", "Polymaker", "PolyLite ASA"},
+                                           {"#1A1A1A", "ASA", "Elegoo", "ASA"}};
+
+// HELIX_MOCK_CFS_RUNOUT lists the bays (0-based, comma-separated) the fork's swap
+// plan names for the loaded lane, in its order; the first is where a runout goes.
+nlohmann::json cfs_fork_runout_chain_json(const char* bays) {
+    nlohmann::json chain = nlohmann::json::array();
+    int bay = -1;
+    for (const char* c = bays; c != nullptr; ++c) {
+        if (*c >= '0' && *c <= '9') {
+            bay = (bay < 0 ? 0 : bay * 10) + (*c - '0');
+            continue;
+        }
+        if (bay >= 0) {
+            chain.push_back(bay);
+            bay = -1;
+        }
+        if (*c == '\0') {
+            break;
+        }
+    }
+    return chain;
+}
+
+// The community box.py's flat `box` frame (HELIX_MOCK_CFS_FORK=1): API revision 4
+// with BOX_PRINT_MAP, one slots[] entry per bay of each listed box, and the
+// external spool holder the firmware numbers past the last bay. Box 1 is always
+// on the bus: "none" in HELIX_MOCK_CFS_BOXES is the stock frame's alone.
+nlohmann::json cfs_fork_box_status_json(const char* boxes, bool k2plus) {
     static constexpr const char* kColors[] = {"#0E8E4F", "#F2F2F2", "#C12E1F", "#0A2989"};
     static constexpr const char* kMaterials[] = {"PLA", "PLA", "PETG", "ABS"};
     nlohmann::json slots = nlohmann::json::array();
@@ -74,14 +189,19 @@ nlohmann::json cfs_fork_box_status_json(const char* boxes) {
         for (int local = 0; local < 4; ++local) {
             const int index = (address - 1) * 4 + local;
             highest = std::max(highest, index);
+            const bool lane_k2 = k2plus && address == 1;
             slots.push_back({{"index", index},
                              {"external", false},
                              {"present", address == 1},
-                             {"loaded", false},
-                             {"material", address == 1 ? kMaterials[local] : ""},
-                             {"color", address == 1 ? kColors[local] : ""},
-                             {"brand", "Creality"},
-                             {"name", ""}});
+                             {"loaded", lane_k2 && local == 1},
+                             {"material", lane_k2        ? kCfsK2PlusLanes[local].material
+                                          : address == 1 ? kMaterials[local]
+                                                         : ""},
+                             {"color", lane_k2        ? kCfsK2PlusLanes[local].color
+                                       : address == 1 ? kColors[local]
+                                                      : ""},
+                             {"brand", lane_k2 ? kCfsK2PlusLanes[local].brand : "Creality"},
+                             {"name", lane_k2 ? kCfsK2PlusLanes[local].name : ""}});
         }
     }
     slots.push_back({{"index", highest + 1},
@@ -90,9 +210,22 @@ nlohmann::json cfs_fork_box_status_json(const char* boxes) {
                      {"loaded", false},
                      {"material", ""},
                      {"color", ""}});
-    nlohmann::json box = {{"api_version", 1},     {"api_revision", 4}, {"data_ready", true},
-                          {"driver_ready", true}, {"loaded_slot", -1}, {"state", "IDLE"},
-                          {"status", "OK"},       {"slots", slots}};
+    nlohmann::json box = {
+        {"api_version", 1},
+        {"api_revision", 4},
+        {"data_ready", true},
+        {"driver_ready", true},
+        {"loaded_slot", k2plus ? 1 : -1},
+        {"state", "IDLE"},
+        {"status", "OK"},
+        {"slots", slots},
+        {"operation", cfs_fork_operation_json(std::getenv("HELIX_MOCK_CFS_OPERATION"))}};
+    if (k2plus) {
+        box["runout_swap_enabled"] = true;
+        box["runout"] = {
+            {"chain", cfs_fork_runout_chain_json(std::getenv("HELIX_MOCK_CFS_RUNOUT"))},
+            {"loaded_slot", 1}};
+    }
     if (auto clog = cfs_fork_clog_detection_json(std::getenv("HELIX_MOCK_CFS_CLOG"))) {
         box["load_path"] = {{"clog_detection", *clog}};
     }
@@ -103,8 +236,9 @@ nlohmann::json cfs_fork_box_status_json(const char* boxes) {
 
 nlohmann::json MoonrakerClientMock::Impl::cfs_box_status_json() const {
     if (const char* fork = std::getenv("HELIX_MOCK_CFS_FORK");
-        fork && std::string_view(fork) == "1") {
-        return cfs_fork_box_status_json(std::getenv("HELIX_MOCK_CFS_BOXES"));
+        fork && (std::string_view(fork) == "1" || std::string_view(fork) == "k2plus")) {
+        return cfs_fork_box_status_json(std::getenv("HELIX_MOCK_CFS_BOXES"),
+                                        std::string_view(fork) == "k2plus");
     }
     // Stock K1 `box` frame: T1 = unit 1, one array entry per bay. Bay A
     // carries a spool; the others report the "none"/-1 sentinels. Same shape

@@ -80,6 +80,20 @@
                     one_line="true" clickable="false" scrollable="false"/>
       </lv_obj>
 
+      <!-- Quick values a field offers: one tap types and confirms. -->
+      <lv_obj name="keypad_presets"
+              width="100%" height="content" style_pad_all="0" style_pad_gap="#space_xs" style_bg_opa="0"
+              style_border_width="0" scrollable="false" clickable="false" flex_flow="row"
+              style_margin_bottom="#space_md" hidden="true">
+        <bind_flag_if cond="keypad_preset_count eq 0" flag="hidden"/>
+        <repeat count="keypad_preset_count">
+          <choice_chip width="1"
+                       height="#button_height" grow="1" index="${i}" label_subject="keypad_preset_label_${i}"
+                       callback="on_keypad_preset" radius="#border_radius" idle_style="outline_idle"
+                       selected_style="outline_selected" min_width="0" pad_hor="#space_sm"/>
+        </repeat>
+      </lv_obj>
+
       <!-- Button Grid: four rows share the height left under the display, so the
            keys grow with the screen instead of leaving it empty. Each row carries its
            gap as bottom padding rather than the containers using pad_row: flex_grow

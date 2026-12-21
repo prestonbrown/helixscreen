@@ -253,10 +253,7 @@ class AmsPanel : public PanelBase {
     ObserverGuard bypass_active_observer_; ///< Active ring follows bypass engage/disengage
     ObserverGuard filament_loaded_observer_;    ///< Bypass path follows the toolhead sensor
     ObserverGuard always_show_bypass_observer_; ///< Node follows the always-show setting
-    /// The endless-spool status line under the path showing or hiding re-fits the unit above it.
-    ObserverGuard endless_status_observer_;
-    int endless_status_shown_ = -1; ///< whether that line showed at the last layout; -1 unknown
-    bool slot_creation_pending_ = false; ///< Coalesces rapid slot count changes
+    bool slot_creation_pending_ = false;        ///< Coalesces rapid slot count changes
     /// The picks that took effect (helix::ui::unit_art_effective_picks) when the slots were laid
     /// out: a change lays them out again, since the drawing decides where the spools stand.
     std::map<std::string, std::string> laid_out_drawings_;
@@ -299,10 +296,6 @@ class AmsPanel : public PanelBase {
     static void on_lane_row_scrolled(lv_event_t* e);
     void detach_path_canvas_hooks();
 
-    // Endless Spool Arrows Canvas
-
-    lv_obj_t* endless_arrows_ = nullptr; ///< Endless spool backup chain visualization
-
     // Setup Helpers
 
     void setup_slots();
@@ -319,8 +312,6 @@ class AmsPanel : public PanelBase {
     /// Bypass support, its state or its always-show setting changed: the path takes the new
     /// bypass layout, then the spool is placed on it.
     void sync_bypass_path();
-    void setup_endless_arrows();
-    void update_endless_arrows_from_backend();
 
     /**
      * @brief Create slot widgets dynamically based on slot count

@@ -225,6 +225,13 @@ class GCodeLayerRenderer {
         return cached_up_to_layer_;
     }
 
+    /// Segments already drawn of the layer after get_cached_up_to_layer(), 0
+    /// when no layer is part-drawn. A dense layer is drawn across several
+    /// frames, and this is the progress the watchdog sees while it is.
+    size_t get_partial_layer_segments() const {
+        return partial_layer_.layer >= 0 ? partial_layer_.next_segment : 0;
+    }
+
     /**
      * @brief Set canvas dimensions
      * @param width Canvas width in pixels
@@ -788,11 +795,13 @@ class GCodeLayerRenderer {
 
     /// What the SSAO pass changed, so it can be taken back.
     ///
-    /// Cheaper than keeping a full-canvas ARGB8888 copy of the source. The pass
-    /// darkens the silhouette edge, and the edge is a perimeter: measured across a whole 218-layer
-    /// three-object print it peaked at 713 pixels, 4.3% of the filled pixels and
-    /// falling as the model densified. 713 entries is 6KB against the buffer's
-    /// 427KB.
+    /// The pass darkens the silhouette edge: 8 bytes per edge pixel against the
+    /// canvas's 4 bytes per pixel. A solid model's edge is a perimeter, a small
+    /// fraction of its pixels, but an antialiased thin stroke is nearly all
+    /// edge, so a dense fine-line preview can log as much as the canvas itself.
+    /// The hard bound is 1.6x the canvas: an edge pixel needs an outside
+    /// neighbor, and one outside pixel serves at most four, so at most 80% of
+    /// pixels are edges (gcode_ssao_policy.h states the same bound).
     ///
     /// An undo log rather than simply running in place, because the darkening is
     /// a MULTIPLY. Re-running it over its own output compounds (0.3 * 0.3), and
@@ -922,10 +931,12 @@ class GCodeLayerRenderer {
     void invalidate_cache();
     void ensure_cache(int width, int height);
     /// Render [from_layer, to_layer] into cache_buf_. Returns the highest layer
-    /// successfully rendered. In streaming mode, a layer that returns null
-    /// segments (load failed or cache miss with failed I/O) stops the run so
-    /// the next frame retries from that layer — silently advancing past a
-    /// missing layer would leave a permanent gap in the printed render.
+    /// completely rendered. A dense layer can outlast the batch budget on its
+    /// own, so the batch may stop inside a layer; partial_layer_ records where,
+    /// and the next call with that layer as from_layer resumes there. In streaming mode, a layer
+    /// that returns null segments (load failed or cache miss with failed I/O) stops the run so the
+    /// next frame retries from that layer — silently advancing past a missing layer would leave a
+    /// permanent gap in the printed render.
     int render_layers_to_cache(int from_layer, int to_layer);
     void blit_cache(lv_layer_t* target);
     void destroy_cache();
@@ -941,6 +952,22 @@ class GCodeLayerRenderer {
         crease::SampleSpacer spacer;
         float factor = 1.0f;
     };
+    /// A layer the batch box cut short: segments before `next_segment` are in
+    /// the cache, and the next batch draws the rest. Always the layer after
+    /// cached_up_to_layer_. The crease walk's spacer and shade carry over, so a
+    /// resumed run of short wall pieces keeps the shade it had. Its neighbor
+    /// lookup hints do not: a hinted lookup returns only a wall within snap
+    /// distance, which find_neighbour() reports as zero offset either way.
+    struct PartialLayer {
+        int layer = -1;
+        size_t next_segment = 0;
+        crease::SampleSpacer crease_spacer{crease::kSampleSpacingMm};
+        float crease_factor = 1.0f;
+    };
+    PartialLayer partial_layer_;
+    /// Segments drawn between reads of the batch clock inside one layer: a
+    /// clock read per segment would cost more than the thinnest segments do.
+    static constexpr size_t kSegmentsPerClockCheck = 128;
     /// Fill `cur` with the neighbouring layers' wall indexes for `layer_idx`.
     /// Returns false when a neighbour is not resident and `allow_load` is
     /// false: the layer should wait for the next frame.
@@ -1074,8 +1101,9 @@ class GCodeLayerRenderer {
     /// its run, so it is safe to call from there.
     helix::gcode::RasterTarget ghost_target() const;
 
-    /// Compute line width in pixels from extrusion width metadata and current scale
-    int get_extrusion_pixel_width() const;
+    /// Line width in pixels from extrusion width metadata and the current scale,
+    /// fractional below one pixel
+    float get_extrusion_pixel_width() const;
 };
 
 } // namespace gcode

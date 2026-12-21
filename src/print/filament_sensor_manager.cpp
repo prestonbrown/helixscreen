@@ -229,6 +229,7 @@ void FilamentSensorManager::on_discovered(const PrinterDiscovery& /*hw*/) {
         now.insert(sensor.klipper_name);
         // Values kept across a reconnect are a baseline, not a report.
         readings_[sensor.klipper_name].reported = false;
+        readings_[sensor.klipper_name].reported_loaded = false;
 
         // Auto-assign RUNOUT role if sensor name suggests it's a runout sensor
         // (e.g., "runout", "fsensor_runout", "runout_sensor"), only to a name
@@ -597,19 +598,13 @@ std::set<std::string> FilamentSensorManager::empty_runout_sensors_locked() const
     return empty;
 }
 
-bool FilamentSensorManager::runout_sensor_reports_filament() const {
+bool FilamentSensorManager::empty_runout_sensors_were_loaded() const {
     std::lock_guard<std::recursive_mutex> lock(mutex());
-    if (!master_enabled_) {
-        return false;
-    }
-    return std::any_of(entries_locked().begin(), entries_locked().end(),
-                       [this](const SensorEntry& sensor) {
-                           if (!monitors_runout(sensor)) {
-                               return false;
-                           }
-                           auto* st = state(sensor.klipper_name);
-                           return st && st->available && st->reported && st->filament_detected;
-                       });
+    const auto empty = empty_runout_sensors_locked();
+    return !empty.empty() && std::all_of(empty.begin(), empty.end(), [this](const std::string& n) {
+        auto* st = state(n);
+        return st && st->reported_loaded;
+    });
 }
 
 void FilamentSensorManager::acknowledge_idle_runout() {
@@ -1169,6 +1164,7 @@ void FilamentSensorManager::update_from_status(const json& status) {
             if (const auto detected =
                     helix::json_util::read_field<bool>(sensor_data, "filament_detected")) {
                 state.filament_detected = *detected;
+                state.reported_loaded = state.reported_loaded || *detected;
                 // Filament back on the sensor re-arms the idle dialog for it.
                 if (state.filament_detected && acked != idle_runout_acknowledged_.end()) {
                     acked->second.erase(sensor.klipper_name);

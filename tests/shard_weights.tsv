@@ -116,7 +116,7 @@
 0.137	AMS panel in portrait at 272x480: diagram on top, the sidebar below it
 0.113	AMS panel in portrait at 480x800: the weight follows the position
 0.206	AMS panel in portrait: an unload's steps show under the diagram
-0.066	AMS panel: an endless-spool backup between lanes past sixteen is shown
+0.066	AMS panel: the header chip names an endless-spool backup between lanes past sixteen
 1.150	AMS panel: in portrait the unit sizes down so the panel never scrolls
 1.029	AMS panel: the bypass spool on a virtual bypass follows the always-show setting
 0.056	AMS sidebar Load and Unload gate per direction on a batch backend
@@ -126,7 +126,6 @@
 0.665	AMS sidebar: in portrait the status line keeps its height as Cancel comes and goes
 0.052	AMS system_info: one reading until the backend changes
 0.398	AMS tool changer of 7 or 9 tools: staggered lanes, each tube down to its own head, clear of the front spools
-0.183	AMS tool changer of 7 tools: a linked-lanes mark drops to each lane's own row
 0.189	AMS tool changer: each tube hangs from just below its spool
 0.190	AMS tool changer: every lane's number badge stays inside its row
 0.347	AMS tool changer: one row while it holds every spool at full size, two staggered rows past that
@@ -146,7 +145,6 @@
 0.111	AMS unit at 480x272 with 8 lanes: labels in at most two rows, the whole toolhead
 0.174	AMS unit at 5, 7 and 8 lanes: the pill stands on the box end and badges stay on the box
 0.051	AMS unit detail: the unit is centered and its tubes drop from the spools
-0.060	AMS unit view: another panel's unit view leaves this panel's linked-lanes mark where it is
 0.089	AMS unit with a reading: spools in the box under one lid
 1.137	AMS unit with baked art: a tap anywhere down a lane opens that lane's slot
 1.408	AMS unit with baked art: an empty lane's badge carries its plus, a missing bay dims
@@ -157,7 +155,7 @@
 0.052	AMS unit: names never move a drawn unit's spools
 0.665	AMS unit: on a compact screen, labels too crowded for whole names read the base material
 3.168	AMS unit: the path fills the height below the unit, the head near its bottom
-2.273	AMS unit: with the endless-spool status shown, the path stops above it
+2.273	AMS unit: the diagram stands still whatever Endless Spool says
 0.060	AMS: a drop whose drain runs a queued open keeps the tree
 0.063	AMS: critical memory pressure drops the hidden panel
 0.091	AMS: critical memory pressure leaves the side band's tree

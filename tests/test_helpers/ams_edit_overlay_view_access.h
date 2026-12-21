@@ -19,6 +19,8 @@
 #include "moonraker_client_mock.h"
 #include "printer_capabilities_state.h"
 #include "printer_state.h"
+#include "spool_op_between.h"
+#include "spool_save_queue.h"
 #include "spoolman_manager.h"
 #include "spoolman_slot_saver.h"
 #include "spoolman_types.h"
@@ -75,7 +77,7 @@ class AmsEditOverlayViewTestAccess {
     }
     void set_cached_spools(std::vector<SpoolInfo> spools) {
         overlay_.cached_spools_ = std::move(spools);
-        overlay_.spools_from_spoolman_ = true;
+        overlay_.spools_from_tracker_ = true;
         // Mirror populate_picker's precompute so direct-drive tests exercise
         // the same filter path as production.
         overlay_.cached_searchables_.clear();
@@ -100,8 +102,11 @@ class AmsEditOverlayViewTestAccess {
     void call_enter_editor() {
         overlay_.enter_editor();
     }
+    /// Confirm the form. A test that staged another link with set_working_info() stands for the
+    /// control that names that operation.
     void call_handle_save() {
-        overlay_.handle_save();
+        overlay_.handle_save(
+            helix::test::op_between(overlay_.original_info_, overlay_.working_info_));
     }
     /// What a QR scan's result does to the open editor.
     void scan_spool(const SpoolInfo& spool) {
@@ -110,11 +115,72 @@ class AmsEditOverlayViewTestAccess {
     void tap_common_spool(size_t index) {
         overlay_.handle_common_spool(index);
     }
-    void step_remaining(float delta) {
-        overlay_.handle_remaining_step(delta);
+    static int subject_int(const char* name) {
+        return lv_subject_get_int(lv_xml_get_subject(nullptr, name));
+    }
+    void call_open_brand_panel() {
+        overlay_.open_brand_panel();
+    }
+    void call_brand_chip(int i) {
+        overlay_.handle_brand_chip(i);
+    }
+    void call_product_chip(int i) {
+        overlay_.handle_product_chip(i);
+    }
+    void call_confirm_panel() {
+        overlay_.confirm_brand_panel();
+    }
+    void show_save_problem(const char* message) {
+        overlay_.show_save_problem(message);
+    }
+    bool brand_panel_open() const {
+        return overlay_.brand_panel_open();
+    }
+    /// A widget of the Filament panel overlay (it is its own overlay over the editor).
+    lv_obj_t* panel_widget(const char* name) {
+        return lv_obj_find_by_name(lv_obj_get_screen(overlay_.overlay_root_), name);
+    }
+    int brand_selected() const {
+        return lv_subject_get_int(const_cast<lv_subject_t*>(&overlay_.brand_selected_subject_));
+    }
+    int product_selected() const {
+        return lv_subject_get_int(const_cast<lv_subject_t*>(&overlay_.product_selected_subject_));
+    }
+    size_t panel_product_count() const {
+        return overlay_.panel_products_.size();
+    }
+    const std::vector<std::string>& panel_brands() const {
+        return overlay_.panel_brands_;
+    }
+    void call_switch_lane(int index) {
+        overlay_.switch_lane(index);
+    }
+    void call_handle_link_to_spoolman() {
+        overlay_.handle_link_to_spoolman();
     }
     void call_assign_local() {
         overlay_.handle_assign_local();
+    }
+    void call_row_use(size_t row) {
+        overlay_.handle_row_use(row);
+    }
+    /// Clear Lane, confirmed.
+    void clear_lane() {
+        overlay_.send_clear(overlay_.clear_from_form());
+    }
+    void call_add_new_spool() {
+        overlay_.handle_add_new_spool();
+    }
+    /// The lane the spool on picker row @p row sits in, as the row says it.
+    std::string picker_row_detail(size_t row) {
+        lv_obj_t* list = widget("picker_spool_list");
+        lv_obj_t* item = list ? lv_obj_get_child(list, static_cast<int32_t>(row)) : nullptr;
+        lv_obj_t* label = item ? lv_obj_find_by_name(item, "row_detail") : nullptr;
+        return label ? lv_label_get_text(label) : "";
+    }
+    size_t picker_row_count() {
+        lv_obj_t* list = widget("picker_spool_list");
+        return list ? lv_obj_get_child_count(list) : 0;
     }
     void call_populate_picker() {
         overlay_.populate_picker();
@@ -206,7 +272,15 @@ class AmsEditOverlayViewTestAccess {
         overlay_.selection_moved_ = true;
         overlay_.stage_selection_into_working();
     }
+    /// Stages the weight without saving it.
     void call_apply_weight(float grams) {
+        overlay_.stage_weight(grams);
+    }
+    /// What a confirmed weight does: stage it and save it.
+    void call_set_page(int page) {
+        overlay_.set_page(page);
+    }
+    void confirm_weight(float grams) {
         overlay_.apply_weight(grams);
     }
     void set_tag(const helix::ams::TagReading& tag) {
@@ -284,15 +358,15 @@ class AmsEditOverlayViewTestAccess {
     bool is_dirty() {
         return overlay_.is_dirty();
     }
-    static bool save_is_disabled(int view, bool save_in_flight, bool dirty) {
-        return AmsEditOverlay::save_is_disabled(view, save_in_flight, dirty);
+    /// The form confirmed with "Different filament?" already answered "update the spool".
+    void save_to_record() {
+        SpoolChange change = overlay_.change_from_form(SpoolOp::Edit);
+        change.update_record = true;
+        send(std::move(change));
     }
-    int save_disabled() {
-        return lv_subject_get_int(&overlay_.save_disabled_subject_);
-    }
-    /// What the identity prompt's "It's a new spool" button runs.
-    void call_do_spoolman_save(helix::SpoolmanSlotSaver::LinkIntent intent) {
-        overlay_.do_spoolman_save(intent);
+    /// The form confirmed as a new Spoolman spool, whatever it is still missing.
+    void save_as_new_spool() {
+        send(overlay_.change_from_form(SpoolOp::CreateSpoolman));
     }
     void call_repopulate() {
         overlay_.repopulate();
@@ -378,9 +452,6 @@ class AmsEditOverlayViewTestAccess {
     void call_handle_weight_tap() {
         overlay_.handle_weight_tap();
     }
-    int save_op() {
-        return lv_subject_get_int(&overlay_.save_op_subject_);
-    }
     int save_state() {
         return lv_subject_get_int(&overlay_.save_state_subject_);
     }
@@ -398,15 +469,7 @@ class AmsEditOverlayViewTestAccess {
     }
     /// The slot a Save would commit now.
     SlotInfo saving() const {
-        return overlay_.capture_save().saving;
-    }
-    static std::string not_saved_message(helix::ams::PendingOutcome outcome,
-                                         const std::string& reason) {
-        return AmsEditOverlay::not_saved_message(outcome, reason);
-    }
-    void set_save_in_flight(bool in_flight) {
-        overlay_.save_in_flight_ = in_flight;
-        overlay_.update_sync_button_state();
+        return overlay_.change_from_form(SpoolOp::Edit).wanted;
     }
     /// What a cover (keypad, scanner pushed on top) does to screen-scoped work.
     void drop_screen_lifetime() {
@@ -434,6 +497,11 @@ class AmsEditOverlayViewTestAccess {
     }
 
   private:
+    void send(SpoolChange change) {
+        auto after = AmsEditOverlay::AfterSave::closing(!overlay_.keeps_editor_open());
+        after.session = overlay_.session_;
+        overlay_.send(std::move(change), after);
+    }
     AmsEditOverlay& overlay_;
 };
 
@@ -520,12 +588,6 @@ struct OverlayConsumerCommitFixture : EditorFixture {
     /// AmsOverviewPanel): capture the pre-edit slot BEFORE the commit — its
     /// unlink arm (clear the server active spool) needs the old link.
     void commit_like_consumer(const AmsEditOverlay::EditResult& r) {
-        if (!r.saved || r.slot_index < 0)
-            return;
-        AmsBackend* commit_backend = AmsState::instance().get_backend();
-        REQUIRE(commit_backend);
-        SlotInfo original = commit_backend->get_slot_info(r.slot_index);
-        AmsError err = AmsState::instance().commit_slot_edit(r.slot_index, original, r.slot_info);
-        REQUIRE(err.success());
+        AmsEditOverlay::commit_result_to_lane(r);
     }
 };

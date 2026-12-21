@@ -205,16 +205,15 @@ struct SpoolSize {
 /// weight starts at a full 1 kg spool.
 [[nodiscard]] SpoolSize size_for_reading(float remaining_g, float total_g);
 
-/// The Edit screen's - / + step.
-inline constexpr float kRemainingStepGrams = 10.0f;
+/// The size a filament from the lane history goes in at, over @p lane. The
+/// history keeps no spool's weight, so a lane holding a spool that reads a
+/// weight keeps it; an empty lane, or one reading none, takes @p staged, the
+/// size staged for the spool going in.
+[[nodiscard]] SpoolSize size_for_history_pick(const SlotInfo& lane, const SpoolSize& staged);
 
 /// A linked spool with less than this left is offered for archiving when its
 /// lane is cleared.
 inline constexpr float kArchiveBelowGrams = 20.0f;
-
-/// @p remaining_g moved by @p delta_g, kept at 0 or more and, when the spool's
-/// total is known, at most that total.
-[[nodiscard]] float step_remaining(float remaining_g, float delta_g, float total_g);
 
 /// Whether Undo of a save that put @p after on a lane still applies to the lane
 /// as it is @p now: the same spool link, material, brand and color.
@@ -224,5 +223,20 @@ inline constexpr float kArchiveBelowGrams = 20.0f;
 /// on the lane (its spool link, identity or weights), and so left something an
 /// Undo could put back.
 [[nodiscard]] bool save_changed_lane(const SlotInfo& before, const SlotInfo& after);
+
+/// @p spool with the filament identity @p lane states: material, brand, filament name and
+/// color. The weights are left alone: a lane's weight is written to the record by its own
+/// edit, so a record and its lane never take a weight from each other here.
+[[nodiscard]] SpoolInfo spool_edited_by_lane(const SpoolInfo& spool, const SlotInfo& lane);
+
+/// The spool a lane being added as new describes, for a source that makes spools from their
+/// fields: the lane's material, brand ("Generic" is none), filament name and color, its full
+/// weight (a full spool of kDefaultSpoolGrams when the lane states none) and what is left.
+[[nodiscard]] SpoolInfo spool_drafted_from_lane(const SlotInfo& lane);
+
+/// A number naming the tracked spool @p link points at: a Spoolman id as it is, a registry
+/// id negated, 0 for none. Two lanes, or a lane and a list row, hold the same spool exactly
+/// when their keys are equal and not 0.
+[[nodiscard]] int spool_key(const LinkedSpool& link);
 
 } // namespace helix::spool_assign

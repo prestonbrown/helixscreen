@@ -688,7 +688,7 @@ TEST_CASE_METHOD(Landscape800, "outcome shows reprint and keeps preview", "[prin
 TEST_CASE_METHOD(Landscape800, "more menu lists only available actions", "[print_status]") {
     lv_subject_t* webcam = lv_xml_get_subject(nullptr, "printer_has_webcam");
     lv_subject_t* leds = lv_xml_get_subject(nullptr, "led_controllable");
-    lv_subject_t* timelapse = lv_xml_get_subject(nullptr, "timelapse_owner");
+    lv_subject_t* timelapse = lv_xml_get_subject(nullptr, "timelapse_mid_print");
     REQUIRE(webcam != nullptr);
     REQUIRE(leds != nullptr);
     REQUIRE(timelapse != nullptr);
@@ -1036,7 +1036,7 @@ TEST_CASE_METHOD(Landscape800, "More shows only for two entries; a lone entry ge
                  "[print_status]") {
     lv_subject_t* webcam = lv_xml_get_subject(nullptr, "printer_has_webcam");
     lv_subject_t* leds = lv_xml_get_subject(nullptr, "led_controllable");
-    lv_subject_t* timelapse = lv_xml_get_subject(nullptr, "timelapse_owner");
+    lv_subject_t* timelapse = lv_xml_get_subject(nullptr, "timelapse_mid_print");
     REQUIRE(webcam != nullptr);
     REQUIRE(leds != nullptr);
     REQUIRE(timelapse != nullptr);

@@ -3,6 +3,8 @@
 
 #include "app_boot.h"
 #include "board_display.h"
+#include "boot_present_gate.h"
+#include "boot_splash_esp.h"
 #include "esp32s3/rom/cache.h"
 #include "esp_async_memcpy.h"
 #include "esp_attr.h"
@@ -29,6 +31,10 @@
 #include "soc/lcd_cam_struct.h"
 #include "src/xml/lv_xml.h"
 #include "touch_input.h"
+
+// The refill draws the splash with the cache off: its row decoder goes in IRAM.
+#define BOOT_SPLASH_RLE_ROW_ATTR IRAM_ATTR
+#include "boot_splash_rle.h"
 
 #include <pthread.h>
 #include <stdint.h>
@@ -111,8 +117,8 @@ static volatile uint32_t s_writer_waits;
 static volatile uint32_t s_writer_wait_ms;
 static volatile uint32_t s_tears;
 static volatile uint32_t s_presents;
-// The presenter has lit the backlight (board_display_reveal). Presenter task only.
-static bool s_lit;
+static bool s_presented_once;       // the first UI frame has replaced the splash. Presenter only.
+static volatile bool s_net_started; // WiFi's start has returned (boot_present_gate.h)
 
 // vsync semaphore: given by the on_vsync ISR every frame, taken by the presenter
 // to align each blit to a fresh frame top.
@@ -223,6 +229,18 @@ static void record_ipc_task(void* arg) {
     *(void**)arg = xTaskGetCurrentTaskHandle();
 }
 
+// The boot splash, run-length encoded in internal RAM (boot_splash_rle.h). While it is
+// set the refill draws every line from it and never reads the FB, so neither a flash
+// operation with the cache off nor a write into the FB shows on the panel. The first
+// present fills the whole FB, then asks for the switch (s_splash_leave); the refill
+// drops the splash at the next frame top, so the panel goes from a whole splash frame
+// to a whole UI frame. NULL when the splash did not fit: the refill reads the splash
+// the FB holds.
+static const boot_splash_rle_t* volatile s_splash;
+static volatile bool s_splash_leave;
+static void* s_splash_block;          // s_splash's allocation, freed once the refill let go
+static uint32_t s_splash_leave_wraps; // s_frame_complete_n when the switch was asked for
+
 static uint8_t* s_quiet_bufs[2];
 static volatile bool s_quiet;                 // an update screen is up
 static const uint8_t* volatile s_quiet_shown; // band the refill reads; NULL = the FB
@@ -244,6 +262,17 @@ static IRAM_ATTR bool on_bounce_empty(esp_lcd_panel_handle_t panel, void* bounce
                                       int len_bytes, void* user_ctx) {
     (void)panel;
     (void)user_ctx;
+    if (pos_px == 0 && s_splash_leave)
+        s_splash = NULL;
+    const boot_splash_rle_t* splash = s_splash;
+    if (splash) {
+        const int y0 = pos_px / BOARD_LCD_H_RES;
+        const int lines = len_bytes / (int)FB_STRIDE;
+        for (int l = 0; l < lines; l++)
+            boot_splash_rle_row(splash, (uint32_t)(y0 + l),
+                                (uint16_t*)((uint8_t*)bounce_buf + (size_t)l * FB_STRIDE));
+        return false;
+    }
     if (pos_px == 0) {
         if (!s_quiet) {
             s_quiet_shown = NULL;
@@ -511,6 +540,50 @@ static void fb_write_rows(int32_t y, int32_t rows, const uint8_t* src) {
     esp_cache_msync(dst, n, ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_UNALIGNED);
 }
 
+// Copy shadow rows [by, by+bh) into the FB: by DMA, else two-hop through the
+// internal band buffer, else direct.
+static void copy_band(int32_t by, int32_t bh) {
+    if (s_dma && dma_copy_band(by, bh))
+        return;
+    if (s_band) {
+        // hop 1: shadow(PSRAM) -> internal band (sequential read)
+        memcpy(s_band, s_shadow + (size_t)by * FB_STRIDE, (size_t)bh * FB_STRIDE);
+        // hop 2: internal band -> FB(PSRAM) (cache-buffered write)
+        fb_write_rows(by, bh, s_band);
+    } else {
+        fb_write_rows(by, bh, s_shadow + (size_t)by * FB_STRIDE);
+    }
+}
+
+// The first UI frame, while the refill still draws the splash from internal RAM:
+// nothing reads the FB, so the whole shadow goes in at full speed with no beam to
+// trail, then the refill switches at its next frame top. The whole frame rather than
+// the dirty band: every FB row the UI does not cover would still hold the splash.
+// Returns once the refill has switched (or a stalled panel let three waits pass), so
+// the next present trails a beam that reads the FB.
+static void splash_hand_over(void) {
+    for (int32_t by = 0; by < BOARD_LCD_V_RES; by += UI_BAND_LINES) {
+        const int32_t left = BOARD_LCD_V_RES - by;
+        copy_band(by, left < UI_BAND_LINES ? left : UI_BAND_LINES);
+    }
+    s_splash_leave_wraps = s_frame_complete_n;
+    s_splash_leave = true;
+    for (int i = 0; i < 3 && s_splash; i++)
+        xSemaphoreTake(s_vsync_sem, pdMS_TO_TICKS(50));
+}
+
+// Frees the splash once the refill has let go of it: two frame wraps after the switch
+// was asked for, it has made a frame-top choice without it and finished any line it
+// was drawing. Presenter task.
+static void splash_free_when_released(void) {
+    if (!s_splash_block || !s_splash_leave)
+        return;
+    if ((uint32_t)(s_frame_complete_n - s_splash_leave_wraps) < 2 || s_splash)
+        return;
+    heap_caps_free(s_splash_block);
+    s_splash_block = NULL;
+}
+
 // Blit shadow rows [y1, y2] (full width) to the FB. Two-hop through the internal
 // band buffer when available (see the s_band comment); direct otherwise.
 static void present_blit(int32_t y1, int32_t y2) {
@@ -540,12 +613,7 @@ static void present_blit(int32_t y1, int32_t y2) {
             }
             while (esp_timer_get_time() < start_after) {
             }
-            if (!s_dma || !dma_copy_band(by, bh)) {
-                // hop 1: shadow(PSRAM) -> internal band (sequential read)
-                memcpy(s_band, s_shadow + (size_t)by * FB_STRIDE, (size_t)bh * FB_STRIDE);
-                // hop 2: internal band -> FB(PSRAM) (cache-buffered write)
-                fb_write_rows(by, bh, s_band);
-            }
+            copy_band(by, bh);
             const int64_t over =
                 esp_timer_get_time() - scan_read_us(vsync_us, by, 1, READ_LEAD_MAX);
             if (over > late_us) {
@@ -572,11 +640,14 @@ static void present_blit(int32_t y1, int32_t y2) {
 // fresh vsync so the copy starts at frame top and outruns the beam.
 static void present_task(void* arg) {
     (void)arg;
+    int64_t first_ready_us = 0;
+    int64_t first_held_ms = -1;
     while (true) {
         if (s_stopping) {
             xSemaphoreGive(s_present_parked);
             vTaskSuspend(NULL);
         }
+        splash_free_when_released();
         portENTER_CRITICAL(&s_present_mux);
         bool have = s_frame_pending;
         portEXIT_CRITICAL(&s_present_mux);
@@ -586,6 +657,22 @@ static void present_task(void* arg) {
             // Tolerates empty vsyncs.
             xSemaphoreTake(s_vsync_sem, pdMS_TO_TICKS(50));
             continue;
+        }
+
+        // The splash stays until WiFi's start, which reads flash with the cache
+        // off, has returned (boot_present_gate.h): over the splash a cache-off
+        // window is invisible, over the first UI frame it is not. Frames rendered
+        // meanwhile merge into the pending one.
+        if (!s_presented_once) {
+            const int64_t now_us = esp_timer_get_time();
+            if (first_ready_us == 0)
+                first_ready_us = now_us;
+            if (!boot_first_present_may_start(s_net_started, first_ready_us, now_us,
+                                              BOOT_FIRST_PRESENT_MAX_HOLD_US)) {
+                xSemaphoreTake(s_vsync_sem, pdMS_TO_TICKS(50));
+                continue;
+            }
+            first_held_ms = (now_us - first_ready_us) / 1000;
         }
 
         // Take the shadow before the vsync wait, so the blit still starts at
@@ -611,14 +698,20 @@ static void present_task(void* arg) {
             y1 = 0;
         if (y2 > BOARD_LCD_V_RES - 1)
             y2 = BOARD_LCD_V_RES - 1;
-        if (y2 >= y1) {
+        if (s_splash && !s_splash_leave) {
+            const int64_t copy_us = esp_timer_get_time();
+            splash_hand_over();
+            s_presents++;
+            s_presented_once = true;
+            ESP_LOGI(TAG,
+                     "first frame: in the FB and on the panel in %lldms; held %lldms "
+                     "for WiFi's start (%s)",
+                     (long long)((esp_timer_get_time() - copy_us) / 1000), (long long)first_held_ms,
+                     s_net_started ? "returned" : "cap reached");
+        } else if (y2 >= y1) {
             present_blit(y1, y2);
             s_presents++;
-            // The first frame is on the panel: light it. Once only; it ramps.
-            if (!s_lit) {
-                s_lit = true;
-                board_display_reveal();
-            }
+            s_presented_once = true;
         }
         // Only under the shadow lock: ending an update screen frees the band
         // while holding it.
@@ -658,6 +751,10 @@ static void lvgl_glue_shutdown(void) {
     vTaskDelay(pdMS_TO_TICKS(PANEL_DRAIN_MS));
 }
 
+static void release_first_present(void) {
+    s_net_started = true;
+}
+
 static uint32_t tick_cb(void) {
     return (uint32_t)(esp_timer_get_time() / 1000);
 }
@@ -678,13 +775,41 @@ static void* ui_thread_main(void* arg) {
     s_panel = board_display_init();
 
     // The one scan-out FB, in PSRAM, 64-byte aligned like the driver's own (one
-    // data-cache line), zeroed so the panel shows black until the first present.
-    s_fb = heap_caps_aligned_calloc(64, 1, SHADOW_BYTES, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    // data-cache line). The boot splash is drawn into it first, before the asset
+    // check, the storage mount, lv_init and the shell.
+    s_fb = heap_caps_aligned_alloc(64, SHADOW_BYTES, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     if (!s_fb) {
         ESP_LOGE(TAG, "FATAL: no PSRAM framebuffer %uB (largest=%u)", (unsigned)SHADOW_BYTES,
                  (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM));
         abort();
     }
+    boot_splash_draw((uint16_t*)s_fb, BOARD_LCD_H_RES, BOARD_LCD_V_RES);
+    // The refill draws the splash from internal RAM (s_splash), so the boot's flash
+    // access with the cache off never shows on it.
+    {
+        const size_t bytes =
+            boot_splash_rle_size((const uint16_t*)s_fb, BOARD_LCD_H_RES, BOARD_LCD_V_RES);
+        if (bytes && bytes <= BOOT_SPLASH_RLE_MAX_BYTES)
+            s_splash_block = heap_caps_malloc(bytes, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+        if (s_splash_block)
+            s_splash = boot_splash_rle_encode((const uint16_t*)s_fb, BOARD_LCD_H_RES,
+                                              BOARD_LCD_V_RES, s_splash_block, bytes);
+        if (s_splash) {
+            ESP_LOGI(TAG, "splash: %uB of internal RAM until the first frame", (unsigned)bytes);
+        } else {
+            heap_caps_free(s_splash_block);
+            s_splash_block = NULL;
+            ESP_LOGW(TAG,
+                     "splash: %uB encoded, not held in internal RAM (free=%u); the panel reads "
+                     "it from the FB and repeats lines while flash runs",
+                     (unsigned)bytes, (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
+        }
+    }
+    // Written back now: the first present writes the FB by DMA behind the cache, and
+    // a dirty splash line evicted after that would land over the UI frame.
+    esp_cache_msync(s_fb, SHADOW_BYTES, ESP_CACHE_MSYNC_FLAG_DIR_C2M);
+    // NVS's start scans flash with the cache off: done before anything else wants it.
+    app_boot_prepare_flash();
     for (int core = 0; core < portNUM_PROCESSORS; core++) {
         if (esp_ipc_call_blocking(core, record_ipc_task, &s_ipc_task[core]) != ESP_OK)
             ESP_LOGW(TAG, "no IPC task handle for core %d", core);
@@ -698,6 +823,15 @@ static void* ui_thread_main(void* arg) {
                                                    .on_frame_buf_complete = on_frame_buf_complete,
                                                    .on_bounce_empty = on_bounce_empty};
     ESP_ERROR_CHECK(esp_lcd_rgb_panel_register_event_callbacks(s_panel, &lcd_cbs, NULL));
+
+    // Light the panel once the splash has gone out whole, two frame wraps after the
+    // refill started drawing it. Before any setting is read, so any supply reset
+    // lights it at the supply cap; the settings set the session's level later.
+    const uint32_t wraps = s_frame_complete_n;
+    for (int i = 0; i < 20 && (uint32_t)(s_frame_complete_n - wraps) < 2; i++)
+        vTaskDelay(pdMS_TO_TICKS(10));
+    board_display_backlight(app_boot_supply_ceiling_without_streak());
+    board_display_reveal();
 
     lv_init();
     lv_tick_set_cb(tick_cb);
@@ -747,6 +881,7 @@ static void* ui_thread_main(void* arg) {
     // enqueue the user-visible warning before it drains the warning queue.
     app_boot_set_touch_available(touch_input_init());
     app_boot_set_backlight(board_display_backlight_available() ? board_display_backlight : NULL);
+    app_boot_set_first_present_release(release_first_present);
 
     // Scrolls move the shadow's pixels and render only what scrolled in. The
     // copy runs row to row: the band is the presenter's, whose fallback copy

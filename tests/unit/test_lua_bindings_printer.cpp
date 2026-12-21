@@ -8,8 +8,10 @@
 #include "connection_state.h"
 #include "lua_bindings.h"
 #include "printer_state.h"
+#include "spool_tag_controller.h"
 
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
 
 using namespace helix::plugin;
 using namespace helix::plugin::test;
@@ -29,6 +31,29 @@ TEST_CASE_METHOD(XMLTestFixture, "printer.get maps the stable names",
     CHECK(b.t.global("bed") == "60.5");
     CHECK(b.t.global("state") == "printing");
     CHECK(b.t.global("conn") == "true");
+}
+
+TEST_CASE_METHOD(XMLTestFixture, "printer.native answers for any object this screen serves",
+                 "[plugin][bindings][printer][spool_tags]") {
+    BoundRuntime b({&install_printer_bindings});
+    auto& tags = helix::spool_tags::controller();
+    tags.attach([](const std::string&, const nlohmann::json&,
+                   std::function<void(const nlohmann::json&)> ok,
+                   std::function<void(const std::string&)>) { ok(nlohmann::json::object()); },
+                [](int, const helix::spool_tags::Scan&, auto) {});
+    REQUIRE(b.t.run(R"(before = helix.printer.native("lanetag_klipper"))"));
+    tags.update_from_status({{"lanetag_klipper", {{"contract", "1.0"}}}});
+    REQUIRE(b.t.run(R"(
+        after = helix.printer.native("lanetag_klipper")
+        other = helix.printer.native("nfc_reader")
+    )"));
+    tags.detach();
+    REQUIRE(b.t.run(R"(gone = helix.printer.native("lanetag_klipper"))"));
+    CHECK(b.t.global("before") == "false");
+    CHECK(b.t.global("after") == "true");
+    CHECK(b.t.global("other") == "false");
+    CHECK(b.t.global("gone") == "false");
+    CHECK_FALSE(b.t.run(R"(helix.printer.native(""))"));
 }
 
 TEST_CASE_METHOD(XMLTestFixture, "printer.get refuses names outside the table",

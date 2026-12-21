@@ -188,7 +188,22 @@ void AmsSubscriptionBackend::stop() {
     on_stopped();
 }
 
+void AmsSubscriptionBackend::note_local_link_dropped_locked(int slot_index) {
+    const auto it = overrides_.find(slot_index);
+    if (it != overrides_.end() && it->second.local_spool_id > 0) {
+        note_dropped_local_link(slot_index, it->second.local_spool_id);
+    }
+}
+
 void AmsSubscriptionBackend::clear_override_locked(int slot_index, SlotInfo* slot) {
+    note_local_link_dropped_locked(slot_index);
+    edit_awaiting_echo_.erase(slot_index);
+    // A record saying the lane is unset over the firmware's stand-in stays:
+    // deleted, it would bring the stand-in back as the lane's filament.
+    std::optional<helix::ams::FilamentSlotOverride::FirmwarePair> unset_over;
+    if (const auto held = overrides_.find(slot_index); held != overrides_.end()) {
+        unset_over = held->second.cleared_over;
+    }
     overrides_.erase(slot_index);
     // The next read counts as a change, so a clear that did not land repaints
     // the record it left.
@@ -201,7 +216,14 @@ void AmsSubscriptionBackend::clear_override_locked(int slot_index, SlotInfo* slo
         clear_override_fields(*slot);
     }
 
-    if (override_store_) {
+    if (unset_over) {
+        helix::ams::FilamentSlotOverride& kept = overrides_[slot_index];
+        kept.cleared_over = unset_over;
+        if (override_store_) {
+            helix::ams::save_override_async(override_store_.get(), slot_index, kept,
+                                            backend_log_tag(), "Clear", lane_id(slot_index));
+        }
+    } else if (override_store_) {
         // Capture by value: clear_async's Moonraker callback can fire after
         // the backend itself is gone.
         const std::string tag = backend_log_tag();
@@ -517,11 +539,7 @@ void AmsSubscriptionBackend::publish_external_spool_lane(
             overrides_.erase(it);
         }
     }
-    store->clear_async(index, [tag, index](bool ok, const std::string& err) {
-        if (!ok) {
-            spdlog::warn("{} deleting the bypass record at lane {} failed: {}", tag, index, err);
-        }
-    });
+    helix::ams::clear_override_async(store, index, tag, "Bypass spool", helix::ams::kBypassLaneId);
 }
 
 void AmsSubscriptionBackend::poll_lane_records() {
@@ -582,19 +600,29 @@ void AmsSubscriptionBackend::persist_record_beside_firmware_locked(int slot_inde
                                             : had_prior ? prior->second.translucent
                                                         : std::optional<bool>{};
 
-    if (!firmware_states_translucency()) {
-        // The firmware's echo of a new colour carries no alpha, and the mirror
-        // clears a translucency the colour change would otherwise orphan.
-        if (helix::ams::is_declarable_color(info.color_rgb) &&
-            (!color_set || (color & 0xFFFFFFu) != (info.color_rgb & 0xFFFFFFu))) {
-            translucency_awaiting_echo_[slot_index] = info.translucent;
-        } else {
-            translucency_awaiting_echo_.erase(slot_index);
+    // The firmware's echo of a new color carries no color list, and no alpha
+    // where it states none. The mirror clears both on a color change it does
+    // not know to be an edit's echo.
+    if (helix::ams::is_declarable_color(info.color_rgb) &&
+        (!color_set || (color & 0xFFFFFFu) != (info.color_rgb & 0xFFFFFFu))) {
+        EditAwaitingEcho awaiting;
+        awaiting.color_rgb = info.color_rgb & 0xFFFFFFu;
+        awaiting.deadline = std::chrono::steady_clock::now() + helix::ams::kPendingWriteTimeout;
+        if (!firmware_states_translucency()) {
+            awaiting.translucent = info.translucent;
         }
+        edit_awaiting_echo_[slot_index] = std::move(awaiting);
+    } else {
+        edit_awaiting_echo_.erase(slot_index);
     }
 
     helix::ams::FilamentSlotOverride& staged =
         helix::ams::stage_user_override(overrides_, slot_index, info);
+    if (const auto awaiting = edit_awaiting_echo_.find(slot_index);
+        awaiting != edit_awaiting_echo_.end()) {
+        awaiting->second.multi_color_hexes = staged.multi_color_hexes;
+        awaiting->second.color_mode = staged.color_mode;
+    }
     staged.color_rgb = color;
     staged.color_set = color_set;
     staged.translucent = translucent;
@@ -607,18 +635,22 @@ void AmsSubscriptionBackend::persist_record_beside_firmware_locked(int slot_inde
 
 void AmsSubscriptionBackend::lane_emptied(int slot_index, bool keep_identity) {
     std::lock_guard<std::mutex> lock(mutex_);
+    // A spool that left takes any edit still waiting for its echo with it.
+    edit_awaiting_echo_.erase(slot_index);
     const auto it = overrides_.find(slot_index);
     if (it == overrides_.end()) {
         return;
     }
-    // A spool that left takes any edit still waiting for its echo with it.
-    translucency_awaiting_echo_.erase(slot_index);
     if (!keep_identity) {
         // Lane Status Surface: an empty lane keeps its record, with nothing known. The
         // lane's sources and the painted slot let go of the spool at once, as
         // a clear does.
+        note_local_link_dropped_locked(slot_index);
         helix::ams::FilamentSlotOverride emptied;
         emptied.fingerprint = it->second.fingerprint;
+        // The stand-in pair a Clear hid stays hidden: dropped, the next
+        // statement of it would read as the lane's filament again.
+        emptied.cleared_over = it->second.cleared_over;
         it->second = emptied;
         helix::ams::reset_lane_to_machine_readings(lane_id(slot_index));
         if (SlotInfo* slot = cached_slot_locked(slot_index)) {
@@ -634,7 +666,7 @@ void AmsSubscriptionBackend::lane_emptied(int slot_index, bool keep_identity) {
 
 void AmsSubscriptionBackend::forget_edit_awaiting_echo(int slot_index) {
     std::lock_guard<std::mutex> lock(mutex_);
-    translucency_awaiting_echo_.erase(slot_index);
+    edit_awaiting_echo_.erase(slot_index);
 }
 
 bool AmsSubscriptionBackend::mirror_firmware_identity_locked(int slot_index, uint32_t color,
@@ -648,23 +680,31 @@ bool AmsSubscriptionBackend::mirror_firmware_identity_locked(int slot_index, uin
                              override_store_->holds_extras_only()))) {
         return false;
     }
-    // The first colour change after an edit that moved the colour is that
-    // edit's echo: it keeps the edit's translucency. Any later one, with no
-    // edit behind it, is another filament and clears it.
-    if (!translucent) {
-        const auto awaiting = translucency_awaiting_echo_.find(slot_index);
+    bool edit_echo = false;
+    if (const auto awaiting = edit_awaiting_echo_.find(slot_index);
+        awaiting != edit_awaiting_echo_.end() &&
+        awaiting->second.color_rgb == (color & 0xFFFFFFu) &&
+        std::chrono::steady_clock::now() < awaiting->second.deadline) {
         const auto record = overrides_.find(slot_index);
-        const bool color_moves = record == overrides_.end() || !record->second.color_set ||
-                                 (record->second.color_rgb & 0xFFFFFFu) != (color & 0xFFFFFFu);
-        if (awaiting != translucency_awaiting_echo_.end() && color_moves) {
-            translucent = awaiting->second;
-            translucency_awaiting_echo_.erase(awaiting);
+        edit_echo = record == overrides_.end() || !record->second.color_set ||
+                    (record->second.color_rgb & 0xFFFFFFu) != (color & 0xFFFFFFu);
+        if (edit_echo) {
+            if (!translucent) {
+                translucent = awaiting->second.translucent;
+            }
+            if (!awaiting->second.multi_color_hexes.empty()) {
+                helix::ams::FilamentSlotOverride& ovr = overrides_[slot_index];
+                ovr.multi_color_hexes = awaiting->second.multi_color_hexes;
+                ovr.color_mode = awaiting->second.color_mode;
+                ovr.colors_stated = true;
+            }
+            edit_awaiting_echo_.erase(awaiting);
         }
     }
     return helix::ams::mirror_firmware_to_lane_data(
         override_store_.get(), overrides_, slot_index, color, material,
         /*slot_has_filament=*/true, helix::ams::MirrorPolicy::OverwriteAlways, backend_log_tag(),
-        translucent);
+        translucent, /*keeps_color_list=*/edit_echo);
 }
 
 void AmsSubscriptionBackend::restate_pending_as_stored(int slot_index,
@@ -672,6 +712,13 @@ void AmsSubscriptionBackend::restate_pending_as_stored(int slot_index,
                                                        const std::string& material,
                                                        std::optional<float> remaining_weight_g,
                                                        std::optional<float> total_weight_g) {
+    if (color) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (const auto awaiting = edit_awaiting_echo_.find(slot_index);
+            awaiting != edit_awaiting_echo_.end()) {
+            awaiting->second.color_rgb = *color & 0xFFFFFFu;
+        }
+    }
     const helix::ams::LaneId lane = lane_id(slot_index);
     const auto pending = helix::ams::lane_sources(lane).pending;
     if (!pending.has_value()) {
@@ -900,6 +947,7 @@ AmsError AmsSubscriptionBackend::set_tool_mapping_impl(int tool_number, int slot
 bool AmsSubscriptionBackend::op_moves_toolhead(FilamentOp op) const {
     switch (op) {
     case FilamentOp::Load:
+    case FilamentOp::LoadMeasured:
     case FilamentOp::Unload:
     case FilamentOp::ChangeTool:
     case FilamentOp::ParkTool:
@@ -918,6 +966,7 @@ AmsError AmsSubscriptionBackend::claim_filament_op(FilamentOp op, bool check_sta
     AmsAction pending = AmsAction::LOADING;
     switch (op) {
     case FilamentOp::Load:
+    case FilamentOp::LoadMeasured:
         pending = AmsAction::LOADING;
         break;
     case FilamentOp::Unload:
@@ -982,7 +1031,7 @@ AmsError AmsSubscriptionBackend::run_filament_op(FilamentOp op, int arg,
     if (op_moves_toolhead(op)) {
         // Parking leaves no tool for a paused job to resume with, so a paused
         // job refuses it on every backend, whatever the others allow.
-        const AmsError e = op == FilamentOp::Load
+        const AmsError e = op == FilamentOp::Load || op == FilamentOp::LoadMeasured
                                ? refuse_load_if_printing()
                                : refuse_if_printing(/*paused_blocks=*/op == FilamentOp::ParkTool);
         if (!e.success()) {
@@ -1002,6 +1051,8 @@ AmsError AmsSubscriptionBackend::run_filament_op(FilamentOp op, int arg,
     switch (op) {
     case FilamentOp::Load:
         return do_load_filament(arg);
+    case FilamentOp::LoadMeasured:
+        return do_load_filament_measured(arg);
     case FilamentOp::Unload:
         // The three sentinels name a target each backend resolves itself; any
         // other index must name a slot, or a backend that unloads whatever is
@@ -1025,6 +1076,10 @@ AmsError AmsSubscriptionBackend::run_filament_op(FilamentOp op, int arg,
 
 AmsError AmsSubscriptionBackend::load_filament(int slot_index) {
     return run_filament_op(FilamentOp::Load, slot_index);
+}
+
+AmsError AmsSubscriptionBackend::load_filament_measured(int slot_index) {
+    return run_filament_op(FilamentOp::LoadMeasured, slot_index);
 }
 
 AmsError AmsSubscriptionBackend::unload_filament(int slot_index) {

@@ -764,6 +764,45 @@ TEST_CASE_METHOD(SnapmakerFixture,
 }
 
 TEST_CASE_METHOD(SnapmakerFixture,
+                 "Snapmaker writes back a record whose only spool is a registry one",
+                 "[ams][snapmaker][filament_record][record_drift][local_spools]") {
+    lv_init_safe();
+    FilamentRecordHarness h("drift_restore_local_spool");
+    h.frame(make_feed_status(0, "unload_finish", /*filament_detected=*/true));
+    SlotInfo declared = helix::test::polymaker_asa();
+    declared.brand.clear();
+    declared.spool_name.clear();
+    helix::set_spool_link(declared, helix::LinkedSpool::local(7));
+    helix::test::edit_slot_as_user(h.backend, 0, declared);
+    FilamentRecordHarness::drain();
+    h.frame(make_head_record(0, "ASA", "FF9800FF"));
+    h.printer.client.clear_gcode_script_history();
+
+    h.print("printing");
+    h.frame(make_head_record(0, "NONE", "FFFFFFFF"));
+    CHECK(h.config_writes().empty());
+
+    h.print("complete");
+    CHECK(h.config_writes().size() == 2);
+}
+
+TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker clearing a lane drops its registry link",
+                 "[ams][snapmaker][filament_record][local_spools]") {
+    lv_init_safe();
+    FilamentRecordHarness h("clear_local_spool");
+    h.frame(make_feed_status(0, "unload_finish", /*filament_detected=*/true));
+    SlotInfo declared = helix::test::polymaker_asa();
+    helix::set_spool_link(declared, helix::LinkedSpool::local(7));
+    helix::test::edit_slot_as_user(h.backend, 0, declared);
+    FilamentRecordHarness::drain();
+    REQUIRE(h.backend.get_slot_info(0).local_spool_id == 7);
+
+    h.backend.clear_slot_override(0);
+    FilamentRecordHarness::drain();
+    CHECK(h.backend.get_slot_info(0).local_spool_id == 0);
+}
+
+TEST_CASE_METHOD(SnapmakerFixture,
                  "Snapmaker writes a record back again when the firmware's clear overtook the "
                  "write",
                  "[ams][snapmaker][filament_record][record_drift]") {

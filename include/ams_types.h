@@ -8,6 +8,7 @@
 #include "filament_database.h"
 #include "filament_variants.h"
 #include "klipper_extruder_naming.h"
+#include "linked_spool.h"
 #include "spool_remaining_format.h"
 #include "translation_loader.h"
 
@@ -17,6 +18,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -1204,9 +1206,13 @@ struct SlotInfo {
     int spoolman_id = 0;          ///< Spoolman spool ID (0=not tracked)
     int spoolman_filament_id = 0; ///< Spoolman filament definition ID (0=unknown)
     int spoolman_vendor_id = 0;   ///< Spoolman vendor ID (0=unknown)
-    /// OrcaSlicer preset id the linked spool's filament names (empty=none)
+    /// OrcaSlicer preset id the linked spool's filament names (empty=none), whichever
+    /// tracker holds the spool
     std::string spoolman_orca_filament_id;
-    std::string spool_name;        ///< Spool name from Spoolman
+    /// The spool of the printer's own registry this slot holds (0=none), in place of a
+    /// Spoolman one: set_spool_link() keeps at most one of the two set.
+    int local_spool_id = 0;
+    std::string spool_name;        ///< Spool name from the linked spool's record
     float remaining_weight_g = -1; ///< Remaining filament weight in grams (-1=unknown)
     float total_weight_g = -1;     ///< Total spool weight in grams (-1=unknown)
 
@@ -1337,13 +1343,13 @@ struct SlotInfo {
 
     /**
      * @brief The identity fields: colour, material, brand, catalog pick,
-     * Spoolman link and weights, as a tuple of references into @p s
+     * spool link and weights, as a tuple of references into @p s
      */
     template <class S> static auto identity_fields(S& s) {
         return std::tie(s.color_rgb, s.color_name, s.material, s.brand, s.catalog_id,
-                        s.product_name, s.spool_name, s.spoolman_id, s.spoolman_filament_id,
-                        s.spoolman_vendor_id, s.spoolman_orca_filament_id, s.remaining_weight_g,
-                        s.total_weight_g);
+                        s.product_name, s.spool_name, s.spoolman_id, s.local_spool_id,
+                        s.spoolman_filament_id, s.spoolman_vendor_id, s.spoolman_orca_filament_id,
+                        s.remaining_weight_g, s.total_weight_g);
     }
 
     /**
@@ -1367,7 +1373,8 @@ struct SlotInfo {
     }
 
     /**
-     * @brief Drop every Spoolman handle from this slot
+     * @brief Unlink this slot: drop every handle of the spool it holds, Spoolman's or the
+     * printer registry's
      *
      * Zeroing only spoolman_id would leave spoolman_filament_id and
      * spoolman_vendor_id behind, and those stale handles would feed
@@ -1375,7 +1382,7 @@ struct SlotInfo {
      * spool this lane is no longer linked to.
      *
      * Locally-editable identity (brand / material / colour / weights) is
-     * deliberately KEPT: unlinking means "stop tracking this in Spoolman", not
+     * deliberately KEPT: unlinking means "stop tracking this spool here", not
      * "forget what is in the lane". catalog_id / product_name fall on the KEPT
      * side for the same reason and one stronger: the catalog pick comes from
      * assets/filaments.json, which has no Spoolman record behind it at all —
@@ -1390,7 +1397,7 @@ struct SlotInfo {
     }
 
     void clear_spoolman_link() {
-        spoolman_id = 0;
+        set_spool_link(*this, LinkedSpool{});
         spoolman_filament_id = 0;
         spoolman_vendor_id = 0;
         spoolman_orca_filament_id.clear();
@@ -1834,6 +1841,18 @@ struct AmsSystemInfo {
     ///     1 = Cut (unload) / Feed (load), 2 = Retract (unload) / Purge (load).
     /// Default -1.
     int operation_phase = -1;
+
+    /// Counts the changes to the step list a backend's get_operation_step_model()
+    /// answers, for a backend whose firmware reorders the list while an operation
+    /// runs (the CFS box module inserts and drops steps). AmsState mirrors it onto
+    /// ams_operation_steps_revision so a step bar built from an earlier list is
+    /// rebuilt. Other backends leave it 0.
+    int operation_steps_revision = 0;
+
+    /// The last operation the backend reported ended stopped on the user or
+    /// failed, not finished, so the idle that follows is not a success. Cleared
+    /// when the next operation starts.
+    bool operation_stopped = false;
 
     /// True when an operation is active but no phase-progress signal (temp-value
     /// change, head transition, motion, or phase change) has arrived within the
@@ -2391,6 +2410,10 @@ struct EndlessSpoolCapabilities {
     /// refused then rather than lost (Happy Hare 3's GROUPS=).
     bool edits_need_enabled = false;
 
+    /// The firmware names a backup for the loaded spool only. An empty answer
+    /// then says that spool has none, not that no lanes match one another.
+    bool backup_loaded_only = false;
+
     /// Proper noun of the package implementing the feature ("lessWaste",
     /// "bambufy"); empty when the backend or firmware implements it natively.
     /// A product name is never translated, which is why this is the one
@@ -2437,8 +2460,8 @@ struct EndlessSpoolGroup {
  * here rather than four arbitrary arrows. Projection down to
  * one-successor-per-slot, for consumers that can show only one backup per
  * slot, lives in exactly one place - endless_spool_backup_edges() /
- * endless_spool_backup_for(). The slot-row drawing takes the groups themselves
- * (helix::ui::endless_spool_marks()).
+ * endless_spool_backup_for(). The AMS panel's chip names the groups themselves
+ * (endless_spool_chip()).
  *
  * Overlapping groups are legal when `ordered`: AFC permits 0->2 and 1->2, which
  * is two ordered pairs sharing slot 2. An unordered relation is a partition.
@@ -2519,9 +2542,8 @@ enum class EndlessSpoolStatusKind : int {
     NeedsPlugin = 4, ///< The mechanism exists; its package is not installed.
     /// Switched on but nothing would switch: no two lanes currently group, so
     /// a runout will stop the print anyway (CFS same_material, #1391). MUST
-    /// NOT be On: the AMS panel hides kind On when healthy
-    /// (hide_when_healthy), and this state is exactly the sentence that panel
-    /// exists to surface.
+    /// NOT be On: the AMS panel's chip hides On with nothing paired, and this
+    /// state is the warning it exists to show.
     OnWithoutBackup = 5
 };
 
@@ -2558,6 +2580,39 @@ struct EndlessSpoolStatus {
  *    translation, so this costs no string.
  */
 [[nodiscard]] EndlessSpoolStatus endless_spool_status(const EndlessSpoolCapabilities& caps);
+
+/// The AMS panel's Endless Spool chip, in the activity chip's tone values.
+enum class EndlessSpoolChipTone : int {
+    Normal = 0, ///< Lanes back each other up
+    Warn = 2,   ///< On, but a runout would stop the print anyway
+    Dim = 3,    ///< Off, unknown or unavailable: nothing to fix from the chip
+};
+
+/// The longest chip text in bytes. A longer list of pairings ends at the last whole lane
+/// that fits, followed by "...".
+inline constexpr size_t kEndlessChipTextMax = 95;
+
+struct EndlessSpoolChip {
+    bool shown = false;
+    std::string text;
+    EndlessSpoolChipTone tone = EndlessSpoolChipTone::Normal;
+};
+
+/**
+ * @brief What the AMS panel's Endless Spool chip says.
+ *
+ * - On: the pairings, "1·3" for lanes that back each other up and "2»4" for a
+ *   lane that hands off to another; hidden when no two lanes pair. At most
+ *   kEndlessChipTextMax bytes, cut between lanes.
+ * - OnWithoutBackup: "No backup", warning.
+ * - Off, Unknown, NeedsPlugin: one word, dimmed. Tapping shows the full sentence.
+ * - Hidden: nothing.
+ *
+ * @param lane_name The lane's badge text for a global slot index.
+ */
+[[nodiscard]] EndlessSpoolChip endless_spool_chip(EndlessSpoolStatusKind kind,
+                                                  const EndlessSpoolConfig& config, int slot_count,
+                                                  const std::function<std::string(int)>& lane_name);
 
 enum class ActionType {
     BUTTON,   ///< Simple action button

@@ -3,6 +3,7 @@
 
 #include "ui_external_spool_menu.h"
 
+#include "ui_ams_detail.h"
 #include "ui_ams_edit_overlay.h"
 #include "ui_ams_sidebar.h"
 #include "ui_error_reporting.h"
@@ -55,7 +56,6 @@ void open_external_spool_editor(lv_obj_t* parent_screen, bool open_on_picker) {
         [](const AmsEditOverlay::EditResult& result) {
             if (result.saved) {
                 helix::AmsState::instance().commit_external_spool_edit(result.slot_info);
-                NOTIFY_INFO(lv_tr("External spool updated"));
             }
         },
         open_on_picker);
@@ -180,8 +180,7 @@ void show_external_spool_menu(lv_obj_t* parent_screen, lv_obj_t* anchor_widget,
         }
 
         case AmsContextMenu::MenuAction::CLEAR_SPOOL:
-            helix::AmsState::instance().commit_external_spool_edit(SlotInfo{});
-            NOTIFY_INFO(lv_tr("External spool cleared"));
+            (void)helix::ui::clear_slot_spool(helix::ui::kExternalSpoolSlot);
             break;
 
         case AmsContextMenu::MenuAction::CANCELLED:

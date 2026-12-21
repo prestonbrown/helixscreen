@@ -25,6 +25,7 @@
 #include "ams_nozzle_heat_command.h"
 #include "ams_print_area_intrusion.h"
 #include "ams_runout_grace.h"
+#include "ams_shared_spool_lanes.h"
 #include "ams_standing_fault.h"
 #include "ams_state_internal.h"
 #include "ams_status_line.h"
@@ -497,6 +498,9 @@ void AmsState::reset_backend_subjects() {
     // System, action and current-tool state: the sync path with an empty system.
     sync_system_subjects(AmsSystemInfo{});
     sync_shared_heater(nullptr, AmsSystemInfo{});
+#if HELIX_HAS_PATH_SENSORS
+    sync_path_sensors(nullptr, AmsSystemInfo{});
+#endif
     sync_lane_records_ready();
     // The action edge above belongs to no operation on the next printer.
     runout_grace_.reset();
@@ -562,7 +566,7 @@ void AmsState::reset_backend_subjects() {
     set_current_loaded_defaults(true);
     sync_dryer_from_backend();
     sync_clog_meter_from_info(AmsSystemInfo{});
-    sync_endless_spool_from_backend(nullptr);
+    sync_endless_spool_from_backend(nullptr, 0);
 
     // After the syncs above, which run update_fault_cause() on the empty
     // system: the next backend's first update sees the pause for the first time.
@@ -599,6 +603,22 @@ bool AmsState::active_spool_describes_bypass() const {
 
 AmsBackend* AmsState::get_backend() const {
     return registry_.get(0);
+}
+
+int AmsState::lane_holding_spool(const LinkedSpool& link, int except) const {
+    const AmsBackend* backend = get_backend();
+    if (backend == nullptr || !link.any()) {
+        return -1;
+    }
+    const LinkedSpool wanted = spool_link_of(link);
+    const AmsSystemInfo info = backend->get_system_info();
+    for (int i = 0; i < info.total_slots; ++i) {
+        const SlotInfo* lane = info.get_slot_global(i);
+        if (i != except && lane != nullptr && spool_link_of(*lane) == wanted) {
+            return i;
+        }
+    }
+    return -1;
 }
 
 bool AmsState::is_available() const {
@@ -701,6 +721,7 @@ void AmsState::sync_from_backend() {
     sync_tool_routing(backend, info);
 
     sync_lanes_emptied(backend, info);
+    report_dropped_local_links(*backend);
 
     hand_bypass_record_to_holder();
     run_legacy_spool_import();
@@ -728,7 +749,7 @@ void AmsState::sync_from_backend() {
 
     // Sync the endless-spool status line (backend-neutral; every backend answers
     // the same capability question)
-    sync_endless_spool_from_backend(backend);
+    sync_endless_spool_from_backend(backend, info.total_slots);
 
     spdlog::trace("[AMS State] Synced from backend - type={}, slots={}, action={}, segment={}",
                   ams_type_to_string(info.type), info.total_slots,
@@ -830,6 +851,11 @@ void AmsState::sync_system_subjects(const AmsSystemInfo& info) {
         spdlog::debug("[AmsState] sync_from_backend: action changed to {} ({})", new_action,
                       ams_action_to_string(static_cast<AmsAction>(new_action)));
         publish_action(static_cast<AmsAction>(new_action));
+    }
+    // The step list moves before the index into it, so a bar built from the old
+    // list is rebuilt and then told the new index.
+    if (lv_subject_get_int(&ams_operation_steps_revision_) != info.operation_steps_revision) {
+        lv_subject_set_int(&ams_operation_steps_revision_, info.operation_steps_revision);
     }
     // Granular firmware sub-phase (Snapmaker U1: Home/Select/Heat/Move). Most
     // backends leave operation_phase at -1, so this is a no-op for them.
@@ -1144,6 +1170,25 @@ bool klippy_reads_ready(int klippy_state) {
 }
 
 } // namespace
+
+void AmsState::set_lane_edit_listener(LaneEditListener listener) {
+    assert_main_thread();
+    lane_edit_listener_ = std::move(listener);
+}
+
+void AmsState::report_dropped_local_links(AmsBackend& backend) {
+    for (const auto& [slot_index, spool_id] : backend.take_dropped_local_links()) {
+        if (!lane_edit_listener_) {
+            continue;
+        }
+        const SlotInfo after = backend.get_slot_info(slot_index);
+        SlotInfo before = after;
+        set_spool_link(before, LinkedSpool::local(spool_id));
+        if (spool_link_of(before) != spool_link_of(after)) {
+            lane_edit_listener_(slot_index, before, after, SlotEditOrigin::Automatic);
+        }
+    }
+}
 
 void AmsState::sync_lanes_emptied(AmsBackend* backend, const AmsSystemInfo& info) {
     if (!backend->lane_record_is_only_identity()) {
@@ -1855,7 +1900,7 @@ void AmsState::on_backend_event(const std::string& event, const std::string& dat
     }
 }
 
-void AmsState::sync_endless_spool_from_backend(AmsBackend* backend) {
+void AmsState::sync_endless_spool_from_backend(AmsBackend* backend, int total_slots) {
     using helix::printer::EndlessSpoolCapabilities;
     using helix::printer::EndlessSpoolEnabled;
     using helix::printer::EndlessSpoolStatus;
@@ -1890,6 +1935,27 @@ void AmsState::sync_endless_spool_from_backend(AmsBackend* backend) {
     // independently rather than gated on the kind having moved.
     if (strcmp(lv_subject_get_string(&ams_endless_text_), status.text.c_str()) != 0) {
         lv_subject_set_string(&ams_endless_text_, status.text.c_str());
+    }
+
+    const int slot_count = backend != nullptr ? std::min(total_slots, helix::kAmsMaxSlots) : 0;
+    const helix::printer::EndlessSpoolConfig config =
+        backend != nullptr && status.kind == EndlessSpoolStatusKind::On
+            ? backend->get_endless_spool_config()
+            : helix::printer::EndlessSpoolConfig{};
+    const auto chip =
+        helix::printer::endless_spool_chip(status.kind, config, slot_count, [backend](int slot) {
+            const int number = helix::spool_display_number(*backend, slot);
+            return number >= 0 ? std::to_string(number) : std::string();
+        });
+    if (strcmp(lv_subject_get_string(&ams_endless_chip_text_), chip.text.c_str()) != 0) {
+        lv_subject_set_string(&ams_endless_chip_text_, chip.text.c_str());
+    }
+    const int tone = static_cast<int>(chip.tone);
+    if (lv_subject_get_int(&ams_endless_chip_tone_) != tone) {
+        lv_subject_set_int(&ams_endless_chip_tone_, tone);
+    }
+    if (lv_subject_get_int(&ams_endless_chip_shown_) != (chip.shown ? 1 : 0)) {
+        lv_subject_set_int(&ams_endless_chip_shown_, chip.shown ? 1 : 0);
     }
 }
 
@@ -2717,6 +2783,11 @@ bool AmsState::external_spool_feeds() const {
 AmsError AmsState::commit_slot_edit(int slot_index, const SlotInfo& original, const SlotInfo& info,
                                     SlotEditOrigin origin) {
     AmsError err = commit_slot_edit_unrecorded(slot_index, original, info);
+    // Before the result is kept: the listener may take the spool off another lane, which
+    // commits an edit of its own.
+    if (lane_edit_listener_ && (err.success() || err.partially_applied)) {
+        lane_edit_listener_(slot_index, original, info, origin);
+    }
     last_slot_edit_ = std::make_pair(slot_index, err);
     // A spool the user links while a tag is seated says which spool carries it.
     if (origin == SlotEditOrigin::User && tag_pairings_ && info.spoolman_id > 0 &&
@@ -2829,6 +2900,7 @@ void AmsState::sync_tag_spool_link(AmsBackend& backend, int slot_index, const Sl
         sighting.tag_spool_id = paired;
     }
     sighting.lane_spoolman_id = slot.spoolman_id;
+    sighting.lane_holds_local = spool_link_of(slot).local_spool_id > 0;
     const std::optional<int> want = tag_link_tracker_.observe(slot_index, sighting);
     if (!want) {
         return;

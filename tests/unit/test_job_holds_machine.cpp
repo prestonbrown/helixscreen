@@ -429,7 +429,12 @@ constexpr const char* kNoMachineControlFiles[] = {
     "ui_xml/ams_clear_lane_modal.xml",
     // A service counter's Reset zeroes a count the firmware keeps; nothing moves.
     "ui_xml/ams_counter_row.xml",
+    // Describing the spool in a lane: the Filament panel picks a brand and product, the strip
+    // moves the editor to another lane. Nothing they save heats or moves the printer.
+    "ui_xml/ams_edit_filament_panel.xml",
+    "ui_xml/components/ams_edit_lane_chip.xml",
     "ui_xml/components/ams_edit_multi_color.xml",
+    "ui_xml/components/ams_edit_pick_row.xml",
     "ui_xml/ams_context_menu.xml",
     "ui_xml/ams_current_tool.xml",
     "ui_xml/ams_edit_overlay.xml",
@@ -438,6 +443,8 @@ constexpr const char* kNoMachineControlFiles[] = {
     "ui_xml/ams_path_sensors_overlay.xml",
     // What a dryer's spool places hold: a label the user keeps, nothing sent to the printer.
     "ui_xml/components/dryer_spool_row.xml",
+    // A strip row picks which printed strip the First-Layer Coach judges; nothing is sent.
+    "ui_xml/components/first_layer_strip_map.xml",
     "ui_xml/dryer_spool_place_menu.xml",
     "ui_xml/ams_loading_error_modal.xml",
     "ui_xml/ams_overview_panel.xml",
@@ -626,6 +633,8 @@ constexpr const char* kNoMachineControlFiles[] = {
     "ui_xml/components/progress_bar_estimate.xml",
     "ui_xml/components/spaghetti_detection_modal.xml",
     "ui_xml/components/speed_flow_part.xml",
+    "ui_xml/components/spool_tag_lane_choice.xml",
+    "ui_xml/components/spool_tag_source_choice.xml",
     "ui_xml/components/storage_consumer_row.xml",
     "ui_xml/components/temp_carousel_page.xml",
     "ui_xml/components/temp_graph_config_modal.xml",
@@ -795,6 +804,7 @@ constexpr const char* kNoMachineControlFiles[] = {
     "ui_xml/settings_updates_overlay.xml",
     "ui_xml/shutdown_modal.xml",
     "ui_xml/spool_assign_row.xml",
+    "ui_xml/spool_tag_pick_modal.xml",
     "ui_xml/spool_wizard.xml",
     "ui_xml/spoolman_context_menu.xml",
     "ui_xml/spoolman_edit_modal.xml",

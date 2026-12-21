@@ -79,6 +79,19 @@ TEST_CASE("watchdog: progress since last tick resets the streak", "[gcode_viewer
     CHECK(d.stall_streak == 0);
 }
 
+TEST_CASE("watchdog: a layer drawn across frames is progress, not a stall",
+          "[gcode_viewer][watchdog]") {
+    // cached is still (40 -> 40) but the part-drawn layer above it grew.
+    WatchdogObservation obs{
+        /*cached=*/40,       /*target=*/855,       /*prev_cached=*/40,
+        /*prev_target=*/855, /*stall_streak=*/29,  /*visible=*/true,
+        /*partial=*/2048,    /*prev_partial=*/1024};
+    auto d = watchdog_evaluate(obs, kMaxStallKicks);
+    CHECK_FALSE(d.kick);
+    CHECK_FALSE(d.give_up);
+    CHECK(d.stall_streak == 0);
+}
+
 TEST_CASE("watchdog: gives up after max consecutive stalls and stops kicking",
           "[gcode_viewer][watchdog]") {
     // One more stall tick reaches the cap: stop force-invalidating and signal

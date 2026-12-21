@@ -90,7 +90,8 @@ json slot_context(const SlotInfo& slot, int global_index, const AmsUnit* unit,
 
 json spool_context(const SpoolInfo& spool) {
     json j = json::object();
-    if (spool.id > 0)
+    // Plugins read spool_id as Spoolman's; a spool of the printer's own registry has none.
+    if (spool.id > 0 && !spool.local_registry)
         j["spool_id"] = spool.id;
     put_nonempty(j, "material", spool.material);
     put_nonempty(j, "color", normalized_hex(spool.color_hex));

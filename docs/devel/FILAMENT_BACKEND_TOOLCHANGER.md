@@ -300,6 +300,14 @@ ghzserg/z_c5pro#1) the edit goes to the record alone, as on any tool changer.
   picked colour to the nearest palette entry (squared RGB distance,
   `include/color_utils.h#nearest_palette_key`, the same rule QIDI Box uses) before
   sending.
+- **Clear:** the firmware cannot store or report "nothing": `CHANGE_ZCOLOR TYPE=?` is stored as
+  PLA, and a stored `?` is reported as PLA. So a Clear sends no `CHANGE_ZCOLOR`
+  (`toolchanger_addon::MaterialSource::clear_gcode` is null); the lane record is rebuilt empty
+  and its `helix_cleared_over` names the type and colour the head stated at the Clear
+  (`FilamentSlotOverride::cleared_over`). The lane reads unset while the head states exactly
+  that pair, across restarts (`AmsBackendToolChanger::head_reads_unset_locked`). Any other
+  pair the firmware states, or a user edit of the lane, ends it. The Clear's record drop
+  (`clear_slot_override`) keeps that record.
 - **SILENT=1:** `CHANGE_ZCOLOR` with `HEX` and `TYPE` runs `GET_ZCOLOR` on the same
   command, which opens a Mainsail/Fluidd prompt unless `SILENT=1` is set. The command
   needs both `HEX` and `TYPE` to write without a prompt, so a colour-only edit sends the

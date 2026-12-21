@@ -421,6 +421,9 @@ TEST_CASE_METHOD(LaneFixture, "trimming a lane's edits keeps a waiter waiting",
     REQUIRE(pending().has_value());
     CHECK(pending()->color_rgb == 0x00FF00u);
     CHECK_FALSE(pending()->material.has_value());
+    // The waiter writes into this frame: it ends here, not in the fixture's teardown.
+    helix::ams::withdraw_pending(lane);
+    CHECK(heard == helix::ams::PendingOutcome::Failed);
 }
 
 TEST_CASE_METHOD(LaneFixture,

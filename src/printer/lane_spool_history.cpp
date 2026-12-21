@@ -69,7 +69,8 @@ SpoolInfo as_spool(const Entry& entry) {
     s.filament_name = entry.product_name;
     s.color_hex = helix::color_to_hex_string(entry.color_rgb);
     s.initial_weight_g = entry.total_weight_g;
-    s.remaining_weight_g = entry.total_weight_g;
+    // The entry names a filament a lane held, not a spool: what is left is unknown.
+    s.remaining_weight_g = SpoolInfo::kRemainingUnknown;
     return s;
 }
 

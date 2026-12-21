@@ -2294,7 +2294,7 @@ class BeltResonanceCollector : public std::enable_shared_from_this<BeltResonance
                 path));
             return;
         case calibration::ResonanceCsvError::MULTI_CHIP:
-            complete_error("More than one accelerometer reported. Belt Tension supports one.");
+            complete_error("More than one accelerometer reported. Belt Balance supports one.");
             return;
         case calibration::ResonanceCsvError::EMPTY:
         case calibration::ResonanceCsvError::NO_PSD_COLUMN:
@@ -2943,6 +2943,14 @@ void MoonrakerAdvancedAPI::measure_axes_noise(NoiseCheckCallback on_complete,
 
 void MoonrakerAdvancedAPI::get_input_shaper_config(InputShaperConfigCallback on_success,
                                                    ErrorCallback on_error) {
+    // A shaper applied live is not in the config file's view until Klipper restarts.
+    if (const auto applied = get_printer_state().calibration_state().applied_input_shaper()) {
+        spdlog::debug("[Moonraker API] Input shaper config: the one applied since the restart");
+        if (on_success) {
+            on_success(*applied);
+        }
+        return;
+    }
     spdlog::debug("[Moonraker API] Querying input shaper configuration");
 
     // Query configfile to get saved input_shaper settings from printer.cfg

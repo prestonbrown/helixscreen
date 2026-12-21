@@ -77,7 +77,7 @@ namespace {
 /// ties them. A field added to that struct has no name here, so the
 /// static_assert below stops the build and whoever added it has to say which
 /// backends are expected to file it.
-constexpr std::array<const char*, 18> kFieldNames = {"present",
+constexpr std::array<const char*, 19> kFieldNames = {"present",
                                                      "tool_docked",
                                                      "color_rgb",
                                                      "multi_color_hexes",
@@ -90,6 +90,7 @@ constexpr std::array<const char*, 18> kFieldNames = {"present",
                                                      "catalog_id",
                                                      "product_name",
                                                      "spoolman_id",
+                                                     "local_spool_id",
                                                      "spoolman_filament_id",
                                                      "spoolman_vendor_id",
                                                      "spoolman_orca_filament_id",

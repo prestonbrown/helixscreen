@@ -95,6 +95,10 @@ class TagProvenance {
 /// every other field untouched: what "Reset to tag" saves.
 [[nodiscard]] SlotInfo reset_to_tag(const SlotInfo& slot, const TagReading& tag);
 
+/// @p slot holding the spool @p tag was just scanned from: reset_to_tag(), and a
+/// weight the tag states is also what is left, since nothing has metered the spool yet.
+[[nodiscard]] SlotInfo place_tagged_spool(const SlotInfo& slot, const TagReading& tag);
+
 /// Keep what one frame of a slot's tag reader states as that slot's reading,
 /// for a box whose record states the tag through a firmware observation.
 /// @p nozzle_min / @p nozzle_max are the range the backend's tables give the

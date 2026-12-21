@@ -121,6 +121,10 @@ TEST_CASE("is_loopback_host names this machine's loopback only", "[host_identity
     CHECK(helix::is_loopback_host("LocalHost"));
     CHECK(helix::is_loopback_host("127.0.0.1"));
     CHECK(helix::is_loopback_host("::1"));
+    CHECK(helix::is_loopback_host("127.0.0.2"));
+    CHECK(helix::is_loopback_host("127.255.255.254"));
+    CHECK_FALSE(helix::is_loopback_host("127.example.com"));
+    CHECK_FALSE(helix::is_loopback_host("1127.0.0.1"));
     CHECK_FALSE(helix::is_loopback_host("192.168.1.5"));
     CHECK_FALSE(helix::is_loopback_host("localhost.example.com"));
 }

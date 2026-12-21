@@ -8,6 +8,7 @@
 #include "filament_display_name.h"
 #include "filament_variants.h" // FilamentFinish, filament_finish_of
 #include "lane_observation.h"
+#include "linked_spool.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -117,10 +118,10 @@ struct FilamentInfo {
 };
 
 /**
- * @brief Filament spool information from Spoolman
+ * @brief Filament spool information from Spoolman, or from the printer's own spool registry
  */
 struct SpoolInfo {
-    int id = 0;           ///< Spoolman spool ID
+    int id = 0;           ///< The spool's id in its tracker; link() says which
     int filament_id = 0;  ///< Spoolman filament definition ID (for filament-level edits)
     int vendor_id = 0;    ///< Spoolman vendor ID (for vendor updates)
     std::string vendor;   ///< Filament vendor (e.g., "Hatchbox", "Prusament")
@@ -135,6 +136,10 @@ struct SpoolInfo {
                                    ///< (e.g., "#D4AF37,#C0C0C0,#B87333" for gold/silver/copper)
     /// Spoolman's multi_color_direction: "longitudinal" or "coaxial", empty for one color.
     std::string multi_color_direction;
+    /// remaining_weight_g of a spool whose remaining weight is not known (a local spool
+    /// with neither an initial nor a filament weight). A real remaining weight is never
+    /// negative.
+    static constexpr double kRemainingUnknown = -1.0;
     double remaining_weight_g = 0; ///< Remaining filament weight in grams
     double remaining_length_m = 0; ///< Remaining filament length in meters
     double spool_weight_g = 0;     ///< Empty spool weight in grams
@@ -165,12 +170,16 @@ struct SpoolInfo {
     /// not usable (is_usable_orca_filament_id).
     std::string orca_filament_id;
 
+    /// The spool is the printer registry's (spool_registry::parse_record()), so `id` is not
+    /// a Spoolman id.
+    bool local_registry = false;
+
     /**
      * @brief Get remaining percentage
      * @return Percentage of filament remaining (0-100)
      */
     [[nodiscard]] double remaining_percent() const {
-        if (initial_weight_g <= 0)
+        if (initial_weight_g <= 0 || !remaining_known())
             return 0;
         return (remaining_weight_g / initial_weight_g) * 100.0;
     }
@@ -181,7 +190,17 @@ struct SpoolInfo {
      * @return true if remaining weight is below threshold
      */
     [[nodiscard]] bool is_low(double threshold_grams = 100.0) const {
-        return remaining_weight_g < threshold_grams;
+        return remaining_known() && remaining_weight_g < threshold_grams;
+    }
+
+    /// The link a lane holding this spool carries.
+    [[nodiscard]] helix::LinkedSpool link() const {
+        return local_registry ? helix::LinkedSpool::local(id) : helix::LinkedSpool::spoolman(id);
+    }
+
+    /// Whether remaining_weight_g states a weight; false for kRemainingUnknown.
+    [[nodiscard]] bool remaining_known() const {
+        return remaining_weight_g >= 0;
     }
 
     /**
@@ -382,7 +401,7 @@ inline bool SpoolInfo::is_translucent() const {
 namespace helix::ams {
 
 /**
- * @brief What a Spoolman spool record states about a filament's identity
+ * @brief What a tracker's spool record states about a filament's identity
  *
  * The one mapping from a spool record's fields onto the identity fields a slot
  * and a lane carry. apply_spool_to_slot() writes it onto a slot, and
@@ -401,8 +420,10 @@ namespace helix::ams {
  */
 inline helix::ams::Observation spool_identity_observation(const SpoolInfo& spool) {
     helix::ams::Observation stated(helix::ams::ObservationSource::Spoolman);
-    if (spool.id > 0) {
-        stated.spoolman_id = spool.id;
+    if (const helix::LinkedSpool link = spool.link(); link.local_spool_id > 0) {
+        stated.local_spool_id = link.local_spool_id;
+    } else if (link.spoolman_id > 0) {
+        stated.spoolman_id = link.spoolman_id;
     }
     if (spool.filament_id > 0) {
         stated.spoolman_filament_id = spool.filament_id;

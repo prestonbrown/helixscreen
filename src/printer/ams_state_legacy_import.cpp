@@ -9,12 +9,14 @@
 
 #include "ams_state.h"
 #include "ams_state_internal.h"
+#include "app_globals.h"
 #include "config.h"
 #include "core/file_io.h"
 #include "core/update_queue.h"
 #include "helix_fs.h"
 #include "i_moonraker_api.h"
 #include "legacy_spool_import.h"
+#include "runtime_config.h"
 #include "system/helix_paths.h"
 
 #include <spdlog/spdlog.h>
@@ -37,6 +39,11 @@ void AmsState::start_legacy_spool_import(const std::string& tool_spools_path) {
     assert_main_thread();
     legacy_import_ = LegacyImport{};
     legacy_import_.generation = ++legacy_import_generations_;
+    if (const RuntimeConfig* runtime = get_runtime_config();
+        runtime != nullptr && runtime->test_state_meets_real_printer()) {
+        spdlog::info("{} skipped: the test config's spool links are mock data", kTag);
+        return;
+    }
     legacy_import_.printer_id = legacy_printer_id();
 
     // The 1.0 bypass spool, parked by the v34 config migration.
@@ -118,13 +125,13 @@ void AmsState::run_legacy_spool_import() {
                     legacy_import_.owed[tool] = spool_id;
                     continue;
                 }
-                if (lane->info.spoolman_id > 0) {
+                if (has_tracked_spool(lane->info)) {
                     continue;
                 }
                 const helix::ams::LaneId lane_id = backend->lane_id(lane->slot);
                 const std::uint64_t filed_before = helix::ams::pending_filings(lane_id);
                 SlotInfo linked = lane->info;
-                linked.spoolman_id = spool_id;
+                set_spool_link(linked, LinkedSpool::spoolman(spool_id));
                 const AmsError err = commit_slot_edit(lane->slot, lane->info, linked);
                 if (!err.success()) {
                     spdlog::info("{} tool {} spool {} -> lane {}: {}; kept for the next connect",

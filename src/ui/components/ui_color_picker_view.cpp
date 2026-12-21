@@ -365,8 +365,10 @@ void ColorPickerView::publish_all() {
     for (size_t i = 0; i < palette.size() && i < kMaxCells; ++i) {
         s_cells.set_color(i, palette[i]);
     }
-    const std::string caption =
-        config_.strip_caption.empty() ? std::string(lv_tr("Recent")) : config_.strip_caption;
+    // Lane colors lead a strip that one caption cannot name both halves of: it has none.
+    const std::string caption = config_.lead_colors             ? std::string()
+                                : config_.strip_caption.empty() ? std::string(lv_tr("Recent"))
+                                                                : config_.strip_caption;
     lv_subject_set_string(&s_subjects->strip_caption, caption.c_str());
     lv_subject_set_int(&s_subjects->tab, static_cast<int>(tab_));
     lv_subject_set_int(&s_subjects->strip_editing, strip_editing_ ? 1 : 0);
@@ -476,8 +478,22 @@ void ColorPickerView::load_strip() {
             }
         }
         strip_ = std::move(unique);
+        lead_count_ = 0;
     } else {
-        strip_ = ColorRecents::list(recents_kind(config_.strip));
+        strip_.clear();
+        if (config_.lead_colors) {
+            for (uint32_t c : config_.lead_colors()) {
+                if (std::find(strip_.begin(), strip_.end(), c) == strip_.end()) {
+                    strip_.push_back(c);
+                }
+            }
+        }
+        lead_count_ = strip_.size();
+        for (uint32_t c : ColorRecents::list(recents_kind(config_.strip))) {
+            if (std::find(strip_.begin(), strip_.end(), c) == strip_.end()) {
+                strip_.push_back(c);
+            }
+        }
     }
     if (strip_.size() > kMaxChips) {
         strip_.resize(kMaxChips);
@@ -535,9 +551,12 @@ void ColorPickerView::pick_chip(int index) {
     }
     const uint32_t rgb = strip_[static_cast<size_t>(index)];
     if (strip_editing_) {
+        if (static_cast<size_t>(index) < lead_count_) {
+            return; // a lane's color is not a recent
+        }
         ColorRecents::remove(recents_kind(config_.strip), rgb);
         load_strip();
-        if (strip_.empty()) {
+        if (strip_.size() <= lead_count_) {
             finish_strip_edit();
         }
         return;
@@ -547,7 +566,7 @@ void ColorPickerView::pick_chip(int index) {
 
 void ColorPickerView::hold_chip(int index) {
     if (!strip_removable() || strip_editing_ || index < 0 ||
-        static_cast<size_t>(index) >= strip_.size()) {
+        static_cast<size_t>(index) >= strip_.size() || static_cast<size_t>(index) < lead_count_) {
         return;
     }
     strip_editing_ = true;

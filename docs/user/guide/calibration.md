@@ -4,7 +4,7 @@ HelixScreen provides built-in tools for the most common Klipper calibration task
 
 > **Looking for touchscreen calibration?** See the [Touch Calibration Guide](touch-calibration.md).
 
-Every calibration here that moves the toolhead (Bed Mesh, Screws Tilt, Z Offset, Probe Accuracy, Quad Gantry Level and Z-Tilt, Pressure Advance, Input Shaper, Belt Tension, Tool and Nozzle Offsets, Vertical Artifact Compensation and Check, and Cold Pull) first checks whether your last print may still be on the bed. If it may, HelixScreen asks **Is the bed clear?** before anything moves. Remove the print and tap **Cleared**, which also tells the home screen the bed is clear. When the bed is already known clear, the calibration starts straight away.
+Every calibration here that moves the toolhead (Bed Mesh, Screws Tilt, Z Offset, Probe Accuracy, Quad Gantry Level and Z-Tilt, Pressure Advance, Input Shaper, Belt Balance, Tool and Nozzle Offsets, Vertical Artifact Compensation and Check, and Cold Pull) first checks whether your last print may still be on the bed. If it may, HelixScreen asks **Is the bed clear?** before anything moves. Remove the print and tap **Cleared**, which also tells the home screen the bed is clear. When the bed is already known clear, the calibration starts straight away.
 
 ---
 
@@ -243,7 +243,7 @@ Tune vibration compensation for smoother, faster prints:
 6. View the **frequency response chart**; tap a shaper's chip to select it - the chart highlights what that shaper would leave behind
 7. Review the **comparison table** showing recommended shaper and alternatives (frequency, vibration reduction, smoothing)
 8. Check the **change summary** under the table: it shows what was active before the run ("ei @ 69.8 Hz -> mzv @ 53.8 Hz") and, when the chart has data, how much vibration the old setting would leave on today's measurements versus the new one ("Old setting on today's data: 8.4% residual - now: 7.8%")
-9. Tap **Save**. One button does both jobs: it writes your selected shaper for each axis to the Klipper config and restarts the printer's firmware, so the new setting is active immediately and persists across reboots.
+9. Tap **Save**. One button does both jobs: it writes your selected shaper for each axis to the Klipper config and applies it at once, without restarting. If the config had no input shaper section yet, Klipper restarts once to load it.
 
 ![Mid-sweep: the compact header shows progress and Stop, and the live chart draws the vibration as the frequencies climb (step 5)](../../images/screenshot-shaper-sweep.png)
 ![After the sweep: the header counts analysis seconds while the finished live chart stays on screen (step 5)](../../images/screenshot-shaper-analysis.png)
@@ -294,7 +294,7 @@ View and control your Z probe from **Advanced > Probe Management**. HelixScreen 
 | **Z-Offset Cal** | Opens the interactive Z-offset calibration panel |
 | **Bed Mesh** | Opens the bed mesh calibration panel |
 
-**Configuration:** Tap any config row (X/Y offset, samples, speed, retract distance, tolerance) to edit probe settings directly — changes are saved to your Klipper config with a firmware restart.
+**Configuration:** Tap any config row (X/Y offset, samples, speed, retract distance, tolerance) to edit probe settings directly — changes are saved to your Klipper config and Klipper restarts.
 
 ---
 
@@ -512,18 +512,18 @@ Cut the formed end off, then push the filament back into its lane so the unit lo
 Leaving without saving puts AFC's own values back. If you leave while the filament is moving, that happens once the move ends.
 ---
 
-## Belt Tension
+## Belt Balance
 
 > Added in 1.1.
 
-For CoreXY printers: compares the tension of the two belt paths. The screen offers two ways to do it:
+For CoreXY printers: compares the tension of the two belt paths. It balances the belts against each other and gives no tension figure. The screen offers two ways to do it:
 
 - **Sweep** drives each belt path with the motors and measures how it responds, so both paths get the same excitation every run. It runs on its own and takes about 5 minutes. See [Running a Sweep](#running-a-sweep).
 - **Pluck** listens while you pluck each front belt by hand and compares the two tones. It homes the printer and runs the belts once around first, then stays quiet while you pluck, and takes about 2 minutes. See [Plucking the Belts](#plucking-the-belts).
 
 ### Requirements
 
-The **Belt compare** tile appears under **Advanced > Calibration** on a CoreXY printer whose Klipper config has an accelerometer. **Sweep belts** and **Pluck belts** stay disabled until all of these hold:
+The **Belt balance** tile appears under **Advanced > Calibration** on a CoreXY printer whose Klipper config has an accelerometer. **Sweep belts** and **Pluck belts** stay disabled until all of these hold:
 
 - A **CoreXY** printer. The check compares the two diagonals only a CoreXY has, so it is unavailable on other kinematics
 - An **accelerometer** configured in Klipper, and exactly one. When more than one accelerometer reports during the sweep, the check stops with a message rather than guess which one to compare
@@ -533,10 +533,10 @@ The **Belt compare** tile appears under **Advanced > Calibration** on a CoreXY p
 
 ### Running a Sweep
 
-1. Navigate to **Advanced > Calibration > Belt compare**
+1. Navigate to **Advanced > Calibration > Belt balance**
 2. The screen shows two cards, **Sweep** and **Pluck**. The Sweep card shows the frequency range the sweep will cover. If a requirement is not met, the reason appears above the cards
 
-   ![Belt Tension before a check: the Sweep and Pluck cards](../../images/user/calibration-belt-compare.png)
+   ![Belt Balance before a check: the Sweep and Pluck cards](../../images/user/calibration-belt-compare.png)
 
 3. Tap **Sweep belts**. The printer homes first if it needs to, runs three quick laps to settle the belts, then sweeps each belt path in turn: the toolhead moves back and forth along one diagonal while the accelerometer listens, then the other. Two full sweeps take about 5 minutes at Klipper's default settings - keep clear of the printer while it moves. Each path's curve draws live on the chart while it sweeps, as on the [Input Shaper live chart](#the-live-chart), and Klipper's analysis replaces it when the sweep ends
 4. Both curves appear on one chart, each path in its own color
@@ -578,7 +578,7 @@ When the results show the paths differ, **Tune Belts** (**Fine-tune** if they al
 
 Before every sweep that can follow a belt adjustment, the toolhead runs three quick laps around the bed. A turned tensioner first changes only the stretch of belt next to it; the laps spread the change around the whole belt so the reading reflects it. On a printer with several toolheads the laps stay in the middle of the bed, clear of the parked tools.
 
-The laps stay inside the printer's travel and over the area your bed mesh probes. The cog at the top of the Belt Tension screen opens **Settling laps**:
+The laps stay inside the printer's travel and over the area your bed mesh probes. The cog at the top of the Belt Balance screen opens **Settling laps**:
 
 - **Run settling laps**: turn off if the toolhead cannot lap your bed safely. Settle the belts another way first, for example with motors-sync.
 - **Front clearance**: how far the laps keep from the front of the travel. **Auto** keeps 50 mm clear on an all-wheel-drive printer (one with `[stepper_x1]` or `[stepper_y1]`), whose front motors sit by the front frame, and adds nothing otherwise.
@@ -644,7 +644,7 @@ The matched band and the other limits are provisional while they are being check
 
 Each belt rings at its own pitch when plucked, like a guitar string: a tighter belt rings higher. Matched belts ring at the same pitch. The accelerometer on the toolhead hears that tone, so HelixScreen can compare the two front belts without a sweep.
 
-1. Navigate to **Advanced > Calibration > Belt compare** and tap **Pluck belts**. Confirm the bed is clear if asked
+1. Navigate to **Advanced > Calibration > Belt balance** and tap **Pluck belts**. Confirm the bed is clear if asked
 2. **Settling the belts.** The printer homes if it needs to, runs the belts once around, and parks the toolhead at the spot it measures resonances from (`[resonance_tester]`'s probe point). The motors stay on: a motor left free lets the whole belt loop ring at a lower pitch than the stretch you pluck, so readings with the motors off are wrong
 3. **Listening to the room.** Keep your hands off the printer for 3 seconds. HelixScreen records the quiet first, so that a fan's steady hum is never read as a belt. If a fan hums close to the belts' note, a warning suggests turning fans off
 4. **Tap the toolhead three times** with a knuckle, lightly. This teaches HelixScreen the toolhead's own ringing, so it is never mistaken for a belt. A dot fills for each tap it hears. You can tap **Skip taps**: on many printers the toolhead rings nothing anyway
@@ -713,7 +713,7 @@ The values come from what the printer reported while each band printed, so if yo
 
 **The result screen** shows the value you chose, with the value from before. A warning card reminds you to clear pressure advance in your slicer's filament profile, because a slicer that sets it overwrites this value at every print. The buttons are:
 
-- **Save to Config** writes **Pressure advance** into the extruder's section of `printer.cfg` (with a backup) and restarts Klipper.
+- **Save to Config** writes **Pressure advance** into the extruder's section of `printer.cfg` (with a backup) and applies it at once. Klipper does not restart.
 - **Save for <material>** stores it for that material only (see below).
 - **Save to Spool** appears when Spoolman is connected and a spool is active. It stores the value on that spool's filament. See [Pressure advance per filament](filament-tracking.md#pressure-advance-per-filament).
 - **Keep for Now** leaves the value live until Klipper restarts. Klipper forgets an applied value at the next restart unless you save it or enter it as **Pressure advance** in your slicer's filament profile.
@@ -758,7 +758,7 @@ While a tower prints, the tower on the left fills in and the screen shows **Pass
 
 The tuner switches the extruder to the nonlinear model for the session; nothing is written to `printer.cfg` until the end, where the result screen lists each tuned value with what it was, and you choose:
 
-- **Save to Config** writes the values to the extruder's section of `printer.cfg` (with a backup), comments out `pressure_advance`, and restarts Klipper.
+- **Save to Config** writes the values to the extruder's section of `printer.cfg` (with a backup), comments out `pressure_advance`, and applies them at once. Klipper does not restart.
 - **Save for <material>** stores them for that material only (above).
 - **Keep for Now** keeps them until the next restart.
 - **Discard** puts back the model and values the extruder had before.
@@ -813,7 +813,7 @@ Load the filament you print with most, and clear the bed.
 
    ![First-Layer Coach judging: one strip at a time beside the three drawings](../../images/user/calibration-first-layer-coach-judging.png)
 
-   Use the arrows to move between strips and tap **This one is best** on the one you like. A strip you backed off on can't be picked: it is the too-low one, and the strip before it is the lowest you can pick.
+   Use the arrows, or tap a strip in the list, to move between strips, and tap **This one is best** on the one you like. A strip you backed off on can't be picked: it is the too-low one, and the strip before it is the lowest you can pick.
 7. The chosen offset is applied at once. Then:
    - **Fine-tune it** (after a coarse pass) prints six strips in 0.025 mm steps around your pick. **Try higher** or **Try lower** appears when the best strip was at the end of the pass.
    - **Save** keeps the offset after a restart, the same way **Save** does on the Z-offset screen. Where that saves into `printer.cfg`, Klipper restarts, so it waits until no print is running and asks first. A printer that keeps its Z offset on its own has nothing to save.
@@ -894,7 +894,7 @@ A heater that was switched between PID and MPC as part of the run skips the choi
 
 ## Calibration Run Screens
 
-The calibration screens that move or heat the printer on their own (heater calibration, Z offset, tool offsets, belt tension, input shaper, motor ripple, screws tilt and the nozzle-offset and chute calibrations on printers that have them) share a few behaviors:
+The calibration screens that move or heat the printer on their own (heater calibration, Z offset, tool offsets, belt balance, input shaper, motor ripple, screws tilt and the nozzle-offset and chute calibrations on printers that have them) share a few behaviors:
 
 - **The emergency stop button is shown** for as long as the printer is moving or heating on its own, including a start that only waits for the machine to answer. It disappears when the step finishes, fails or is canceled.
 - **The screen stays awake** while your hands are on the printer, such as the paper test of the Z offset, a belt adjustment, or a nozzle-cleaning prompt, so the screensaver or dimming does not hide the instructions. Screens that run unattended do not hold it.

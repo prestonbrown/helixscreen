@@ -3,7 +3,6 @@
 
 #include "active_spool_widget.h"
 
-#include "ui_ams_edit_follow_up.h"
 #include "ui_ams_edit_overlay.h"
 #include "ui_error_reporting.h"
 #include "ui_event_safety.h"
@@ -204,23 +203,8 @@ void ActiveSpoolWidget::handle_clicked() {
             SlotInfo slot = backend->get_slot_info(current);
             helix::ui::get_ams_edit_overlay().show_for_slot(
                 parent_screen_, current, slot, api_,
-                [current](const helix::ui::AmsEditOverlay::EditResult& result) {
-                    if (!result.saved) {
-                        return;
-                    }
-                    AmsBackend* be = AmsState::instance().get_backend();
-                    if (!be) {
-                        return;
-                    }
-                    // Capture the pre-edit slot BEFORE the commit — its unlink
-                    // arm (clear the server active spool) needs the old link.
-                    SlotInfo original = be->get_slot_info(current);
-                    AmsError err = AmsState::instance().commit_slot_edit(
-                        current, original, result.slot_info, SlotEditOrigin::User);
-                    // The editor reports the outcome inline.
-                    if (err.success() || err.partially_applied) {
-                        helix::ui::offer_edit_follow_up(current, original, result.slot_info);
-                    }
+                [](const helix::ui::AmsEditOverlay::EditResult& result) {
+                    helix::ui::AmsEditOverlay::commit_result_to_lane(result);
                 });
             return;
         }

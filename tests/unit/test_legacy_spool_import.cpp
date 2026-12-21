@@ -10,6 +10,7 @@
 #include "../test_helpers/backend_user_edit.h"
 #include "../test_helpers/mock_printer.h"
 #include "../test_helpers/scoped_config_write_counter.h"
+#include "../test_helpers/scoped_runtime_config.h"
 #include "../test_helpers/toolchanger_test_access.h"
 #include "../test_helpers/unique_temp_dir.h"
 #include "ams_backend_mock.h"
@@ -211,6 +212,41 @@ TEST_CASE_METHOD(LVGLTestFixture,
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
+                 "a 1.0 tool link does not replace a lane already linked to a registry spool",
+                 "[legacy_import][toolchanger][lane_truth][local_spools]") {
+    MockPrinter printer;
+    printer.client.mock_db_set(legacy::kToolSpoolsDbNamespace, legacy::kToolSpoolsDbKey,
+                               one_oh_tool_spools()["printers"]["default"]);
+    printer.client.mock_db_set(
+        "lane_data", "T1", json{{"lane", "1"}, {"spool", json{{"tracker", "local"}, {"id", "7"}}}});
+    const std::string dir = test::unique_temp_dir("helix_legacy_import_local");
+    fs::create_directories(dir);
+    const std::string file_path = fs::join_path(dir, legacy::kToolSpoolsFile);
+    REQUIRE(text_io::write_file_atomic(file_path, one_oh_tool_spools().dump()));
+
+    AmsOnPrinter scope(printer);
+    auto& ams = AmsState::instance();
+    test::RegisteredBackend<RecordBackedChanger> reg(&printer.api);
+    ToolChangerTestAccess::call_on_started(*reg);
+    settle();
+    REQUIRE(reg->get_slot_info(1).local_spool_id == 7);
+
+    ams.start_legacy_spool_import(file_path);
+    settle();
+    ams.sync_from_backend();
+    settle();
+
+    // T0 had no link, so its 1.0 link lands; T1's registry spool stands.
+    CHECK(printer.client.mock_db_get("lane_data", "T0")["spool_id"] == 12);
+    CHECK(printer.client.mock_db_get("lane_data", "T1")["spool_id"].is_null());
+    CHECK(reg->get_slot_info(1).local_spool_id == 7);
+    CHECK(reg->get_slot_info(1).spoolman_id == 0);
+
+    fs::remove(file_path);
+    fs::remove(dir);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
                  "a finished 1.0 tool import deletes the store copy behind the link, for good",
                  "[legacy_import][toolchanger][lane_truth][2085]") {
     MockPrinter printer;
@@ -364,6 +400,50 @@ TEST_CASE_METHOD(LVGLTestFixture,
         CHECK(rec["filament_type"] == "PETG");
     }
     CHECK(config->try_get_json(config->df() + legacy::kLegacyExternalSpoolPath) == nullptr);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "a --test config's bypass spool never reaches a real printer",
+                 "[legacy_import][bypass][lane_truth]") {
+    // --test keeps settings-test.json, where mock runs park mock Spoolman's
+    // spool #1 as a 1.0 bypass spool.
+    const bool real_moonraker = GENERATE(false, true);
+    ScopedRuntimeConfig scoped_config;
+    get_runtime_config()->test_mode = true;
+    get_runtime_config()->use_real_moonraker = real_moonraker;
+
+    MockPrinter printer;
+    Config* config = Config::get_instance();
+    REQUIRE(config != nullptr);
+    const std::string parked = config->df() + legacy::kLegacyExternalSpoolPath;
+    struct Unpark {
+        Config* config;
+        ~Unpark() {
+            nlohmann::json& filament = config->get_json(config->df() + "filament");
+            if (filament.is_object()) {
+                filament.erase("legacy_external_spool");
+            }
+        }
+    } unpark{config};
+    config->get_json(parked) = json{{"assigned", true},
+                                    {"brand", "Polymaker"},
+                                    {"material", "PLA"},
+                                    {"spool_name", "Polymaker PLA - Jet Black"},
+                                    {"spoolman_id", 1}};
+
+    AmsOnPrinter scope(printer);
+    auto& ams = AmsState::instance();
+    ams.refresh_bypass_record();
+    settle();
+    ams.start_legacy_spool_import("/nonexistent/tool_spools.json");
+    settle();
+
+    const json rec = printer.client.mock_db_get("lane_data", "lane1");
+    if (real_moonraker) {
+        CHECK_FALSE(rec.is_object());
+    } else {
+        REQUIRE(rec.is_object());
+        CHECK(rec["spool_id"] == 1);
+    }
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,

@@ -6,6 +6,7 @@
 #include "async_lifetime_guard.h"
 #include "cli_args.h"
 #include "core/observer_guard.h"
+#include "gcode_preview_sweep.h"
 #include "gcode_response_routing.h"
 #include "lvgl/lvgl.h"
 #include "main_loop_handler.h"
@@ -156,6 +157,8 @@ class Application {
 
     std::unique_ptr<DisplayManager> m_display;
     std::unique_ptr<helix::XmlHotReloader> m_hot_reloader;
+    /// Deletes the preview copies an earlier run left, in the background.
+    helix::gcode::StalePreviewSweeper m_preview_sweeper;
     /// Hardware volume keys on a framebuffer or DRM display; null elsewhere.
     std::unique_ptr<helix::input::VolumeKeyReader> m_volume_keys;
 

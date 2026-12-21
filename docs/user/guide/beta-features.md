@@ -62,7 +62,7 @@ The iPhone and iPad app gets betas through Apple's TestFlight. There is no chann
 
 ### BigTreeTech K-Touch
 
-The [browser flasher](https://helixscreen.org/flash/) installs the newest stable firmware. For the beta firmware, download the K-Touch zip from the beta's release page and flash it from a terminal, as in [Updating the K-Touch](install-esp32.md#updating).
+The [browser flasher](https://helixscreen.org/flash/) offers the current beta beside the stable release. Pick **Beta** and leave **Erase the panel first** unticked to keep the panel's WiFi and settings; going back to stable works the same way. A panel that already runs a beta gets the newest beta selected for it.
 
 ---
 
@@ -113,7 +113,7 @@ HelixScreen also has a hidden switch for features that are not ready to show eve
 
 To turn it on or off, tap **Current Version** seven times in **Settings > Help & About > About**. Each tap has to come within two seconds of the one before, the screen counts down the last three, and a message reads **Beta features: ON** or **Beta features: OFF**. You can also set `"beta_features": true` in `settings.json`.
 
-No feature needs the switch right now. Everything it once held is available to everyone: the Dev update channel, the sound system, the calibration tools (PID, MPC, input shaper, Z offset, probe management, belt tension, pressure advance and tool offsets), the spool wizard, the G-code console, timelapse, the macro browser, pausing at a layer, choosing lanes to dry, the HelixPrint plugin prompt and multi-printer management.
+No feature needs the switch right now. Everything it once held is available to everyone: the Dev update channel, the sound system, the calibration tools (PID, MPC, input shaper, Z offset, probe management, belt balance, pressure advance and tool offsets), the spool wizard, the G-code console, timelapse, the macro browser, pausing at a layer, choosing lanes to dry, the HelixPrint plugin prompt and multi-printer management.
 
 ---
 

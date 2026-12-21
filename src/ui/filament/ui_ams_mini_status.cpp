@@ -112,23 +112,20 @@ enum class AmsMiniMode { BAR, SPOOL };
  * per-slot subjects inside each cell's embedded ams_lane_spool widget, so
  * they carry no cache here.
  */
-struct SpoolCellData {
-    helix::ui::LaneState lane_state = helix::ui::LaneState::Empty;
-    std::string material;       // "" => label reads "--"
-    int remaining_pct = -1;     // actual % remaining; -1 = unknown (blank label)
-    bool active = false;        // actively-loaded lane (success-colored badge)
-    int slot = -1;              // global slot index; -1 = the cell's own position
-    int mapped_tool = -1;       // the tool this lane feeds; -1 = none
-    bool tool_override = false; // the user remapped that tool
-    float remaining_g = -1.0f;  // grams left; < 0 = unknown
+namespace helix::ui {
+namespace {
+struct SpoolCellData : LaneSummary {
+    int slot = -1; // global slot index; -1 = the cell's own position
 
     bool operator==(const SpoolCellData& o) const {
-        return lane_state == o.lane_state && material == o.material &&
-               remaining_pct == o.remaining_pct && active == o.active && slot == o.slot &&
-               mapped_tool == o.mapped_tool && tool_override == o.tool_override &&
-               remaining_g == o.remaining_g;
+        return state == o.state && material == o.material && remaining_pct == o.remaining_pct &&
+               active == o.active && slot == o.slot && mapped_tool == o.mapped_tool &&
+               tool_override == o.tool_override && remaining_g == o.remaining_g;
     }
 };
+} // namespace
+} // namespace helix::ui
+using helix::ui::SpoolCellData;
 
 /**
  * @brief Per-unit row info for multi-unit stacked display
@@ -802,7 +799,7 @@ static void apply_spools_card_surface(AmsMiniStatusData* data) {
  * reserves room for cannot drift from what actually gets drawn.
  */
 static const char* spool_material_text(const SpoolCellData& cd) {
-    return helix::ui::lane_material_text(cd.lane_state, cd.material.c_str());
+    return helix::ui::lane_material_text(cd.state, cd.material.c_str());
 }
 
 /**
@@ -900,6 +897,35 @@ static lv_obj_t* create_spool_cell(lv_obj_t* parent, int slot_index, int spool_s
     snprintf(nm, sizeof(nm), "spool_badge_%d", slot_index);
     ams_draw::set_lane_badge_number(lv_obj_find_by_name(cell, nm), spool_badge_number(slot_index));
     return cell;
+}
+
+void helix::ui::ams_spool_cell_fill(lv_obj_t* cell, int slot, int text_w) {
+    if (!cell || slot < 0)
+        return;
+    const helix::ui::LaneSummary lane = helix::ui::lane_summary(slot);
+    const bool ghosted = lane.state == helix::ui::LaneState::Ghosted;
+    char nm[32];
+    // DECLARATIVE_OK: measured layout, the width the strip gives its own cells.
+    snprintf(nm, sizeof(nm), "spool_text_%d", slot);
+    if (lv_obj_t* col = lv_obj_find_by_name(cell, nm))
+        lv_obj_set_width(col, text_w);
+    snprintf(nm, sizeof(nm), "spool_material_%d", slot);
+    if (lv_obj_t* mat = lv_obj_find_by_name(cell, nm)) {
+        lv_obj_set_width(mat, text_w);
+        lv_label_set_long_mode(mat, LV_LABEL_LONG_MODE_DOTS);
+    }
+    snprintf(nm, sizeof(nm), "spool_badge_%d", slot);
+    ams_draw::set_lane_badge_number(lv_obj_find_by_name(cell, nm), spool_badge_number(slot));
+    ams_draw::set_lane_badge_active(lv_obj_find_by_name(cell, nm), lane.active);
+    snprintf(nm, sizeof(nm), "spool_material_%d", slot);
+    helix::ui::set_row_label_text(cell, nm,
+                                  helix::ui::lane_material_text(lane.state, lane.material.c_str()));
+    if (lv_obj_t* mat = lv_obj_find_by_name(cell, nm))
+        lv_obj_set_state(mat, LV_STATE_USER_1, ghosted);
+    snprintf(nm, sizeof(nm), "spool_pct_%d", slot);
+    helix::ui::set_row_label_text(cell, nm, helix::ui::lane_remaining_text(lane, true).c_str());
+    if (lv_obj_t* pct = lv_obj_find_by_name(cell, nm))
+        lv_obj_set_state(pct, LV_STATE_USER_1, ghosted);
 }
 
 /// Draw @p label in @p font when the grid chose a face other than the label's
@@ -1382,7 +1408,7 @@ static int widest_meta_line(const GridInputs& in, const lv_font_t* font) {
     int widest = 0;
     for (const SpoolCellData& cd : in.data->spool_cells) {
         int w = 0;
-        if (cd.remaining_pct >= 0 && cd.lane_state != helix::ui::LaneState::Empty) {
+        if (cd.remaining_pct >= 0 && cd.state != helix::ui::LaneState::Empty) {
             lv_point_t size;
             lv_text_get_size(&size, (std::to_string(cd.remaining_pct) + "%").c_str(), font, 0, 0,
                              LV_COORD_MAX, LV_TEXT_FLAG_NONE);
@@ -1903,7 +1929,7 @@ static bool rebuild_spools(AmsMiniStatusData* data) {
         const bool show_text = text_w > 0;
         // Ghost the whole text group together: a full-strength percent beside a
         // dimmed material would read as two different lanes.
-        const bool ghosted = cd.lane_state == helix::ui::LaneState::Ghosted;
+        const bool ghosted = cd.state == helix::ui::LaneState::Ghosted;
         lv_obj_t* col = cell_part(cell, "spool_text_%d", slot);
         if (col) {
             lv_obj_set_width(col, text_w);
@@ -1952,19 +1978,15 @@ static bool rebuild_spools(AmsMiniStatusData* data) {
         if (pct) {
             // Grams left when the lane knows them and they fit beside the chip;
             // else the percent.
-            std::string remaining;
-            // An empty lane says so in its name; "0 g" under it adds nothing.
-            const bool empty = cd.lane_state == helix::ui::LaneState::Empty;
-            if (!empty && cd.remaining_pct >= 0)
-                remaining = std::to_string(cd.remaining_pct) + "%";
-            if (!empty && cd.remaining_g >= 0.0f && meta_font) {
+            bool grams_fit = false;
+            if (cd.remaining_g >= 0.0f && meta_font) {
                 const std::string grams = helix::format_spool_grams(cd.remaining_g);
                 lv_point_t size;
                 lv_text_get_size(&size, grams.c_str(), meta_font, 0, 0, LV_COORD_MAX,
                                  LV_TEXT_FLAG_NONE);
-                if (size.x + chip_w <= text_w)
-                    remaining = grams;
+                grams_fit = size.x + chip_w <= text_w;
             }
+            std::string remaining = helix::ui::lane_remaining_text(cd, grams_fit);
             // A percent that cannot sit beside the chip gives way to it: the
             // spool already draws how full it is.
             if (!remaining.empty() && chip_w > 0 && meta_font) {
@@ -2251,7 +2273,7 @@ void ui_ams_mini_status_set_slot_label(lv_obj_t* obj, int slot_index, const char
     c.remaining_pct = remaining_pct;
     // No classification source on this path: a lane carrying a material reads
     // as present, an empty one as Empty (the label rule's two visible halves).
-    c.lane_state = c.material.empty() ? helix::ui::LaneState::Empty : helix::ui::LaneState::Present;
+    c.state = c.material.empty() ? helix::ui::LaneState::Empty : helix::ui::LaneState::Present;
 }
 
 /** Timer callback for deferred refresh */
@@ -2415,40 +2437,16 @@ static void sync_from_ams_state(AmsMiniStatusData* data) {
     // Spool-mode label/badge cache (uncapped, so the wide spool view sees
     // every lane on multi-unit systems). The spool graphic, fill, ghosting
     // and error dot are NOT collected: each cell's embedded ams_lane_spool
-    // renders them from the per-slot subjects. The lane classification and
-    // the active-loaded flag are read from those same subjects rather than
-    // re-derived here, so the strip's labels and its graphics cannot disagree
-    // about one lane (out-of-range lanes have no subject and read
-    // Empty/inactive, ams_slot's fallback).
+    // renders them from the per-slot subjects, which lane_summary() reads too.
     data->spool_cells.clear();
     data->spool_cells.reserve(static_cast<size_t>(slot_count));
     for (int i = 0; i < slot_count; ++i) {
         if (info.slot_absent(i)) {
             continue;
         }
-        helix::SlotInfo slot = backend->get_slot_info(i);
-        int rem = -1;
-        float p = slot.get_remaining_percent();
-        if (p >= 0.0f)
-            rem = static_cast<int>(p + 0.5f);
-
-        lv_subject_t* lane_state_subject =
-            helix::AmsState::instance().get_slot_lane_state_subject(i);
-        lv_subject_t* active_subject =
-            helix::AmsState::instance().get_slot_active_loaded_subject(i);
-
         SpoolCellData& c = data->spool_cells.emplace_back();
+        static_cast<helix::ui::LaneSummary&>(c) = helix::ui::lane_summary(i);
         c.slot = i;
-        c.lane_state =
-            lane_state_subject
-                ? static_cast<helix::ui::LaneState>(lv_subject_get_int(lane_state_subject))
-                : helix::ui::LaneState::Empty;
-        c.material = slot.material;
-        c.remaining_pct = rem;
-        c.active = active_subject && lv_subject_get_int(active_subject) != 0;
-        c.mapped_tool = slot.mapped_tool;
-        c.tool_override = slot.tool_mapping_override;
-        c.remaining_g = slot.remaining_weight_g;
     }
 
     // On the AMS panel's path (its rule), and in use or holding a spool.

@@ -148,6 +148,10 @@ class FirstLayerCoachOverlay : public OverlayBase {
     void judge_step_for_test(int direction) {
         judge_step(direction);
     }
+    /// A tap on the map's row for 0-based @p strip.
+    void judge_strip_for_test(int strip) {
+        judge_strip(strip);
+    }
     int judged_for_test() const {
         return judged_;
     }
@@ -216,6 +220,8 @@ class FirstLayerCoachOverlay : public OverlayBase {
     // judging / result
     void open_judging();
     void judge_step(int direction);
+    /// Move the judging to 0-based @p strip, as a tap on the map does.
+    void judge_strip(int strip);
     void refresh_judging();
     void pick();
     void show_result();

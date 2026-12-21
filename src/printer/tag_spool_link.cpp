@@ -24,7 +24,7 @@ std::optional<int> TagSpoolLinkTracker::observe(int slot_index, const TagSpoolSi
     const int id = *sighting.tag_spool_id;
     if (first_sight) {
         lane.seen = id;
-        if (sighting.lane_spoolman_id == 0) {
+        if (sighting.lane_spoolman_id == 0 && !sighting.lane_holds_local) {
             lane.want = id;
         }
     } else if (lane.seen != id) {

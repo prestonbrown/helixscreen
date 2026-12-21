@@ -1,0 +1,28 @@
+{
+  "contract": "1.0",
+  "case": "Without a native lease, screen names the client that claimed last, and the earlier claim returns when that one ends",
+  "status": {
+    "lanetag_klipper": {"contract": "1.0", "pending": false, "screen": ""}
+  },
+  "calls": [
+    {
+      "method": "printer.lanetag_klipper.screen",
+      "params": {"client": "helixscreen", "lease": 90},
+      "result": {"screen": "helixscreen"}
+    },
+    {
+      "method": "printer.lanetag_klipper.screen",
+      "params": {"client": "otherscreen", "lease": 90},
+      "result": {"screen": "otherscreen"}
+    },
+    {
+      "method": "printer.lanetag_klipper.screen",
+      "params": {"client": "otherscreen", "lease": 0},
+      "result": {"screen": "helixscreen"}
+    }
+  ],
+  "after": {
+    "lanetag_klipper": {"screen": "helixscreen"}
+  },
+  "lane_data_written": false
+}

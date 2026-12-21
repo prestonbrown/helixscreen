@@ -231,6 +231,8 @@ class AmsOperationSidebar {
 
     // Observers
     ObserverGuard action_observer_;
+    // Moves when the backend's step list changes mid-operation.
+    ObserverGuard steps_revision_observer_;
     ObserverGuard current_slot_observer_;
     ObserverGuard active_tool_observer_;
     ObserverGuard extruder_temp_observer_;
@@ -353,6 +355,10 @@ class AmsOperationSidebar {
     // LOADING optimistically at gcode dispatch (CFS, ACE, AD5x), and even firmware-driven
     // backends can fire the next phase before the printer leaves heating.
     void refresh_heat_step_display();
+    /// Rebuilds the step bar when the backend's step list no longer matches the
+    /// bar on screen. A list that went empty (the operation ended) keeps the bar:
+    /// the action observer hides it.
+    void rebuild_steps_if_list_changed();
     bool is_extruder_below_target() const;
 
     /// The temperature @p op on @p slot_index heats for (helix::ui::preheat_material_for_op());

@@ -15,6 +15,7 @@
 #include "mount_feed_sequence.h"
 #include "notice.h"
 #include "toolchanger_addon.h"
+#include "toolchanger_fw_load.h"
 
 #include <chrono>
 #include <cstdint>
@@ -138,6 +139,12 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     /// reads "Printing" before it counts as over: a real swap moves the
     /// toolhead within seconds, which turns idle_timeout to Printing.
     static constexpr std::chrono::seconds kMarkerSwapQuietGrace{30};
+
+    /// A head's heater, as the printer reports it: temperature and target.
+    struct HeadHeat {
+        float temperature = 0.0f;
+        float target = 0.0f;
+    };
 
     /// Constant capability answers; see BackendTraits.
     static constexpr BackendTraits kTraits = [] {
@@ -691,8 +698,24 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     /// from the firmware. Caller holds mutex_.
     [[nodiscard]] bool firmware_holds_identity_locked() const;
 
-    /// Copy each head's firmware colour and material into its record.
+    /// Copy each head's firmware colour and material into its record, and end
+    /// each record's unset state the firmware has stated past.
     void on_lane_records_read_locked() override;
+
+    /// Whether head @p slot_index's record says the lane is unset over exactly
+    /// the type and colour the firmware states for it now
+    /// (FilamentSlotOverride::cleared_over). Caller holds mutex_.
+    [[nodiscard]] bool head_reads_unset_locked(int slot_index) const;
+    /// File head @p slot_index's last firmware statement on its lane, and what
+    /// the record copies from it at the next read: no type or colour while
+    /// head_reads_unset_locked(). Caller holds mutex_.
+    void file_head_statement_locked(int slot_index, std::optional<bool> filament_present);
+    /// A Clear on a head whose firmware holds its identity: the record is
+    /// rebuilt from @p info, and where the firmware has no "nothing set" value
+    /// (@p mark_unset) it says the lane is unset over the firmware's statement.
+    /// Caller holds mutex_.
+    void persist_clear_beside_firmware_locked(int slot_index, const SlotInfo& info,
+                                              bool mark_unset);
     [[nodiscard]] std::optional<AmsAction> step_action_locked() const override {
         return step_action_;
     }
@@ -709,9 +732,11 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     /// Send a tool operation: set @p action optimistically, dispatch @p gcode
     /// through ensure_homed_then(), and resolve on the macro's ack, waiting up
     /// to @p timeout_ms for it. Caller must NOT hold mutex_ and must have
-    /// passed check_preconditions().
+    /// passed check_preconditions(). @p fw_load_head names the head a load the
+    /// firmware runs itself feeds, so the step bar can follow its stages.
     AmsError dispatch_operation(std::string gcode, AmsAction action,
-                                uint32_t timeout_ms = IMoonrakerAPI::kAmsOperationTimeoutMs);
+                                uint32_t timeout_ms = IMoonrakerAPI::kAmsOperationTimeoutMs,
+                                std::optional<int> fw_load_head = std::nullopt);
 
   private:
     // Mount-to-feed (mount_feed_sequence.h)
@@ -992,9 +1017,20 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     std::optional<std::vector<std::string>> firmware_valid_types_;
     std::optional<std::vector<std::pair<int, std::uint32_t>>> firmware_palette_;
     bool firmware_slots_seen_ = false;
-    /// Each head's material and colour as the firmware last stated them, so a
-    /// frame restating them is not taken for a change.
-    std::vector<std::optional<std::pair<std::string, std::uint32_t>>> firmware_slot_values_;
+    /// A head's material and colour as the firmware stated them.
+    struct HeadStatement {
+        std::string material;
+        std::optional<std::uint32_t> rgb;
+        bool operator==(const HeadStatement& other) const {
+            return material == other.material && rgb == other.rgb;
+        }
+        bool operator!=(const HeadStatement& other) const {
+            return !(*this == other);
+        }
+    };
+    /// Each head's statement as the firmware last made it, so a frame restating
+    /// it is not taken for a change. Under mutex_.
+    std::vector<std::optional<HeadStatement>> firmware_slot_values_;
     /// Per head, the material and colour the firmware states for a head that
     /// holds filament; what on_lane_records_read_locked() copies into the
     /// record. Under mutex_.
@@ -1281,6 +1317,36 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     /// dispatch has been resolved — by its ack, by klipper-toolchanger taking
     /// the operation over, or by a newer dispatch superseding it.
     std::optional<AmsAction> pending_dispatch_action_;
+
+    /// True once a console marker moved the action while a dispatch was pending
+    /// (Z-Mod narrates its swaps; the macro's ack is the only end it gives).
+    /// Guarded by mutex_.
+    bool dispatch_saw_marker_ = false;
+
+    /// The stages of a Z-Mod load the firmware runs itself. Guarded by mutex_.
+    helix::toolchanger_addon::FwLoadSteps fw_load_;
+
+    /// The head a firmware load heats and feeds, -1 when unknown. Guarded by mutex_.
+    int fw_load_head_ = -1;
+
+    /// Nullopt when the heater is unknown. Main thread.
+    [[nodiscard]] virtual std::optional<HeadHeat> head_heat(int head) const;
+
+    /// Lights the load stage once the heating stage's head has reached its
+    /// target. Main thread; must NOT hold mutex_.
+    void poll_fw_load_heat();
+
+    /// Whether the pending dispatch's action was moved by console markers and
+    /// nothing that really owns the operation has taken it over. Caller holds
+    /// mutex_.
+    [[nodiscard]] bool marker_dispatch_resolvable_locked() const;
+
+    /// Forget the progress a dispatch showed: marker flag, firmware load stages
+    /// and the step they lit. Caller holds mutex_.
+    void clear_dispatch_progress_locked();
+
+    /// Publish the firmware load's lit stage as the step. Caller holds mutex_.
+    void publish_fw_load_locked();
 
     /// Monotonic dispatch counter. The ack carries the generation it was issued
     /// under, so an ack that lands after a newer dispatch resolves nothing.

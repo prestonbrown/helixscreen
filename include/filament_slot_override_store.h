@@ -40,6 +40,9 @@ inline LaneKeyStyle lane_key_style_for(AmsType t) {
     return is_tool_changer(t) ? LaneKeyStyle::Tool : LaneKeyStyle::Lane;
 }
 
+/// The `lane_name` a record HelixScreen writes for @p slot_index carries.
+[[nodiscard]] std::string record_lane_name(int slot_index, LaneKeyStyle style);
+
 /// The Lane Status Surface version and writer name HelixScreen's records carry
 /// (Lane Status Surface §5).
 inline constexpr const char* kLaneDataLssVersion = "0.1";
@@ -86,10 +89,10 @@ struct ExtrasFields {
 };
 
 /// The record an extras namespace stores: only what the firmware cannot hold
-/// (colour name, catalog pick, and whichever of @p fields the firmware does
-/// not hold) and HelixScreen's bookkeeping. A spool id, material
-/// or colour in it is ignored on read and never written: the firmware's value
-/// is the lane's.
+/// (colour name, catalog pick, the link to a spool of the printer's registry,
+/// and whichever of @p fields the firmware does not hold) and HelixScreen's
+/// bookkeeping. A Spoolman id, material or colour in it is ignored on read and
+/// never written: the firmware's value is the lane's.
 [[nodiscard]] FilamentSlotOverride extras_only(const FilamentSlotOverride& o,
                                                ExtrasFields fields = {});
 
@@ -266,6 +269,12 @@ void save_override_async(FilamentSlotOverrideStore* store, int slot_index,
                          const FilamentSlotOverride& record, const std::string& tag,
                          const char* noun, LaneId lane = kInvalidLaneId);
 
+/// Schedule @p store's deletion of @p slot_index's record. How it ends is how @p lane's pending
+/// edit ends, unless a later edit has been filed since: acknowledged, or withdrawn with the
+/// reason.
+void clear_override_async(FilamentSlotOverrideStore* store, int slot_index, const std::string& tag,
+                          const char* noun, LaneId lane);
+
 /// Snapshot @p overrides' record for @p slot_index under @p mutex and persist
 /// it through save_override_async(). A slot with no staged record saves
 /// nothing.
@@ -314,14 +323,16 @@ enum class MirrorPolicy {
 /// save the resulting record. Caller MUST hold the backend's mutex protecting
 /// `overrides`. No-op (false) for an empty slot or when the policy leaves
 /// nothing to change. Pure black is a colour, not "no signal". `store` may be
-/// null, leaving only the in-memory record to move. Returns true iff the
-/// record changed.
+/// null, leaving only the in-memory record to move. @p keeps_color_list: this
+/// color is the echo of an edit, so the record's color list is that edit's and
+/// stays. Returns true iff the record changed.
 bool mirror_firmware_to_lane_data(FilamentSlotOverrideStore* store,
                                   std::unordered_map<int, FilamentSlotOverride>& overrides,
                                   int slot_index, uint32_t firmware_color,
                                   const std::string& firmware_material, bool slot_has_filament,
                                   MirrorPolicy policy, const std::string& log_tag,
-                                  std::optional<bool> firmware_translucent = std::nullopt);
+                                  std::optional<bool> firmware_translucent = std::nullopt,
+                                  bool keeps_color_list = false);
 
 /// Discard a slot's stored record, in memory and on the printer. No-op when
 /// the slot has no entry. Caller MUST hold the backend's mutex protecting
@@ -337,7 +348,7 @@ void persist_override_weight(FilamentSlotOverrideStore* store,
                              int slot_index, float remaining_weight_g, float total_weight_g,
                              const std::string& log_tag);
 
-/// Amend a linked slot's stored record with what Spoolman now states for the
+/// Amend a linked slot's stored record with what its tracker now states for the
 /// spool it links. Caller MUST hold the backend's mutex protecting
 /// `overrides`. Returns true when a field moved, which is also when the record
 /// is saved.
