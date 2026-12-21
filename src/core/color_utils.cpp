@@ -97,6 +97,8 @@ std::string describe_color(uint32_t rgb) {
     float h, s, l;
     rgb_to_hsl(rgb, h, s, l);
 
+    // Cyan sits on 180 degrees; past about 195 a color reads as blue
+    // (#1E88E5 at 208, #2196F3 at 207).
     Hue hue = kPink;
     if (h < 15.0f || h >= 345.0f) {
         hue = kRed;
@@ -108,9 +110,9 @@ std::string describe_color(uint32_t rgb) {
         hue = kLime;
     } else if (h < 163.0f) {
         hue = kGreen;
-    } else if (h < 193.0f) {
+    } else if (h < 175.0f) {
         hue = kTeal;
-    } else if (h < 210.0f) {
+    } else if (h < 195.0f) {
         hue = kCyan;
     } else if (h <= 240.0f) {
         hue = kBlue;

@@ -268,6 +268,20 @@ TEST_CASE("describe_color: basic colors", "[color][describe]") {
     }
 }
 
+TEST_CASE("describe_color: hues between green and blue", "[color][describe]") {
+    auto hue_word = [](uint32_t rgb) {
+        const std::string name = helix::describe_color(rgb);
+        return name.substr(name.rfind(' ') + 1);
+    };
+    CHECK(hue_word(0x1E88E5) == "Blue"); // clear blue, hue 208
+    CHECK(hue_word(0x2196F3) == "Blue"); // hue 207
+    CHECK(hue_word(0x1E90FF) == "Blue"); // hue 210
+    CHECK(hue_word(0x00FFFF) == "Cyan"); // hue 180
+    CHECK(hue_word(0x00BCD4) == "Cyan"); // hue 187
+    CHECK(hue_word(0x009688) == "Teal"); // hue 174
+    CHECK(hue_word(0x00C853) == "Green");
+}
+
 TEST_CASE("describe_color: grayscale", "[color][describe]") {
     REQUIRE(helix::describe_color(0xFFFFFF) == "White");
     REQUIRE(helix::describe_color(0x000000) == "Deep Black");
