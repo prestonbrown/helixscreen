@@ -233,8 +233,9 @@ whole, `null` between commands, and a frame without the key leaves it as it was
   synth below, unchanged. A stock unit frame takes the capability back.
 - **Model and index:** the model is the list as reported, minus step names this build does not
   know (logged once), and `operation_phase` is the active step's position in it. A command
-  that has begun no step and plans `heat` first marks that step: the module turns the heater
-  on and homes before it activates `heat` (`src/printer/ams_backend_cfs.cpp#box_shown_step_locked`). Both are
+  that has begun no step and plans `heat` first marks that step: an unload, a swap and an
+  External change turn the heater on and home before they activate `heat` (a primed resume
+  moves to the wastebin first) (`src/printer/ams_backend_cfs.cpp#box_shown_step_locked`). Both are
   written in one frame. `AmsSystemInfo::operation_steps_revision` moves when the list changes
   and the sidebar rebuilds its bar then; advancing within a list leaves the bar alone, and a
   list that empties at the end keeps the bar until the action goes idle.

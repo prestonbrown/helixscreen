@@ -1624,8 +1624,9 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// Caller holds mutex_.
     void drop_box_operation_locked();
     /// The step the bar marks current: the active one, else the leading heat step
-    /// of a command that has begun none (the module turns the heater on, then
-    /// homes, then activates heat). -1 for none. Caller holds mutex_.
+    /// of a command that has begun none. An unload, a swap and an External change
+    /// turn the heater on, home, then activate heat; a primed resume moves to the
+    /// wastebin before it heats. -1 for none. Caller holds mutex_.
     [[nodiscard]] int box_shown_step_locked() const;
     /// Puts @p text on the status line as @p kind. Caller holds mutex_.
     void set_box_notice_locked(BoxNotice kind, std::string text);
