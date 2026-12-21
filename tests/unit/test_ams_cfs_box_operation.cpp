@@ -927,10 +927,9 @@ json external_to_bay_at(size_t active) {
     return operation("change", "running", steps);
 }
 
-constexpr const char* kPullThenLoad = "Pull the External filament out by hand, then load ";
-
-bool starts_with(const std::string& s, const std::string& prefix) {
-    return s.rfind(prefix, 0) == 0;
+/// The instruction to pull the External filament out and load the slot again.
+bool asks_pull_then_load(const std::string& text) {
+    return text.rfind("Pull the External filament out by hand, then load ", 0) == 0;
 }
 
 } // namespace
@@ -953,18 +952,18 @@ TEST_CASE_METHOD(OperationFixture,
 
     CHECK(published_action() == AmsAction::IDLE);
     CHECK(backend().get_system_info().operation_stopped);
-    CHECK(starts_with(status_line(), kPullThenLoad));
+    CHECK(asks_pull_then_load(status_line()));
     REQUIRE(notices.all().size() == 1);
-    CHECK(starts_with(notices.all()[0].message, kPullThenLoad));
+    CHECK(asks_pull_then_load(notices.all()[0].message));
 
     // The null frame that follows says nothing new.
     feed(box_frame(json{{"operation", nullptr}}));
     CHECK(notices.all().size() == 1);
-    CHECK(starts_with(status_line(), kPullThenLoad));
+    CHECK(asks_pull_then_load(status_line()));
 
     // The second tap starts the next command, and the instruction is done.
     feed_operation(operation("change", "running", {{"load", "active"}, {"purge", "pending"}}));
-    CHECK_FALSE(starts_with(status_line(), kPullThenLoad));
+    CHECK_FALSE(asks_pull_then_load(status_line()));
 }
 
 TEST_CASE_METHOD(OperationFixture,
@@ -979,7 +978,7 @@ TEST_CASE_METHOD(OperationFixture,
 
     CHECK(published_action() == AmsAction::IDLE);
     CHECK(backend().get_system_info().operation_stopped);
-    CHECK(starts_with(status_line(), kPullThenLoad));
+    CHECK(asks_pull_then_load(status_line()));
     CHECK(notices.all().size() == 1);
 }
 
