@@ -3014,6 +3014,7 @@
   <translation tag="Load a matching spool, or load any slot by hand and resume." ko="일치하는 스풀을 로드하거나 아무 슬롯이나 수동으로 로드한 후 재개하세요."/>
   <translation tag="Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one" ko="이 슬롯에 새 스풀을 로드하거나 일치하는 스풀로 전환되도록 자동 리필(Auto-Refill)을 켜세요"/>
   <translation tag="Load a new spool into {}, or turn on auto refill with a matching spool, then resume." ko="{}에 새 스풀을 로드하거나 일치하는 스풀로 자동 리필을 켠 후 재개하세요."/>
+  <translation tag="Load a spool into the lane first" ko="먼저 레인에 스풀을 넣으세요"/>
   <translation tag="Load all stopped" ko="전체 로드 중지됨"/>
   <translation tag="Load and Measure" ko="로드 후 측정"/>
   <translation tag="Load and purge" ko="로드 및 퍼지"/>
@@ -3507,6 +3508,7 @@
   <translation tag="No jobs in queue" ko="대기열에 작업 없음"/>
   <translation tag="No lane holds filament" ko="필라멘트가 들어 있는 레인이 없습니다"/>
   <translation tag="No lane holds filament, so none can be pulled back. Clearing cuts the filament in the extruder and withdraws it." ko="필라멘트가 들어 있는 레인이 없어 뒤로 되감을 수 없습니다. 비우기를 실행하면 익스트루더 내부의 필라멘트를 절단한 후 빼냅니다."/>
+  <translation tag="No lane to save to" ko="저장할 레인이 없습니다"/>
   <translation tag="No macro devices configured" ko="구성된 매크로 장치 없음"/>
   <translation tag="No macros available" ko="사용 가능한 매크로 없음"/>
   <translation tag="No matches in SpoolmanDB" ko="SpoolmanDB에서 일치하는 항목 없음"/>
@@ -4761,6 +4763,8 @@
   <translation tag="Saved to crash_report.txt (QR not available)" ko="crash_report.txt에 저장됨 (QR 코드 사용 불가)"/>
   <translation tag="Saved to printer configuration." ko="프린터 구성에 저장되었습니다."/>
   <translation tag="Saved to the printer config. It survives a restart." ko="프린터 구성에 저장되었습니다. 재시작 후에도 유지됩니다."/>
+  <translation tag="Saved to {} and its Spoolman filament." ko="{}와(과) 해당 Spoolman 필라멘트에 저장되었습니다."/>
+  <translation tag="Saved to {}." ko="{}에 저장되었습니다."/>
   <translation tag="Saved to {}. It applies whenever this filament becomes active." ko="{}에 저장되었습니다. 이 필라멘트가 활성화될 때마다 적용됩니다."/>
   <translation tag="Saved values, and whether to ask before running" ko="저장된 값 및 실행 전 확인 창 표시 여부"/>
   <translation tag="Saved {} mm" ko="{} mm 저장됨"/>
@@ -4775,6 +4779,7 @@
   <translation tag="Saves to Klipper config and restarts Klipper." ko="Klipper 설정에 저장하고 Klipper를 재시작합니다."/>
   <translation tag="Saves to Klipper config and restarts firmware." ko="Klipper 구성에 저장하고 펌웨어를 재시작합니다."/>
   <translation tag="Saves to Spoolman spool #{}" ko="Spoolman 스풀 #{}에 저장"/>
+  <translation tag="Saves to {}." ko="{}에 저장됩니다."/>
   <translation tag="Saves when the filament operation finishes." ko="필라멘트 작업이 완료되면 저장됩니다."/>
   <translation tag="Saves when the filament operation on {} finishes." ko="{}의 필라멘트 작업이 완료되면 저장됩니다."/>
   <translation tag="Saves when the load finishes." ko="로드가 완료되면 저장됩니다."/>
@@ -4966,6 +4971,8 @@
   <translation tag="Set up" ko="설정"/>
   <translation tag="Set up your label printer in Settings" ko="설정에서 라벨 프린터를 구성하세요"/>
   <translation tag="Set what is really selected and loaded. Nothing moves." ko="실제로 선택되고 로드된 상태를 수동으로 지정합니다. 모터는 움직이지 않습니다."/>
+  <translation tag="Sets the default for every filament on this extruder, and restarts Klipper." ko="이 익스트루더의 모든 필라멘트에 대한 기본값을 설정하고 Klipper를 다시 시작합니다."/>
+  <translation tag="Sets the default for every filament on this extruder. A spool&apos;s or lane&apos;s saved value replaces it while that spool is loaded." ko="이 익스트루더의 모든 필라멘트에 대한 기본값을 설정합니다. 스풀이나 레인에 저장된 값은 해당 스풀이 장착된 동안 이 값을 대체합니다."/>
   <translation tag="Sets the printer up for work by hand.&#10;&#10;- The chamber light turns on and stays on.&#10;- Heaters turn off and the motors are released.&#10;- The toolhead stays powered: switch the printer off before unplugging anything.&#10;- Tap Service Mode again to leave." ko="프린터를 손으로 작업할 수 있도록 준비합니다.&#10;&#10;- 챔버 조명이 켜지고 계속 켜져 있습니다.&#10;- 히터가 꺼지고 모터 고정이 해제됩니다.&#10;- 툴헤드에는 전원이 계속 공급됩니다. 무엇이든 분리하기 전에 프린터 전원을 끄세요.&#10;- 종료하려면 서비스 모드를 다시 탭하세요."/>
   <translation tag="Setting the nozzle height" ko="노즐 높이 설정 중"/>
   <translation tag="Settings" ko="설정"/>

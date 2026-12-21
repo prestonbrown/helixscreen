@@ -1440,6 +1440,7 @@ translations:
   "Klipper: {}": "Klipper: {}"
   "Learn the basics: the setup wizard, moving around the screens, and touch gestures.": "Kurulum sihirbazı, ekranlar arasında gezinme ve dokunma hareketleri gibi temel özellikleri öğrenin."
   "Load a new spool into {}, or turn on auto refill with a matching spool, then resume.": "{} bölümüne yeni bir makara takın veya uyumlu makaradan otomatik takviyeyi açıp baskıyı sürdürün."
+  Load a spool into the lane first: 'Önce kanala bir makara yerleştirin'
   "Load all stopped": "Tüm yükleme işlemleri durdu"
   Load and Measure: 'Yükle ve Ölç'
   "Load and purge": "Yükle ve Nozul Temizle"
@@ -3585,6 +3586,7 @@ translations:
   "No jobs in queue": "Kuyrukta iş yok"
   "No lane holds filament": "Hiçbir kanalda filament yok"
   "No lane holds filament, so none can be pulled back. Clearing cuts the filament in the extruder and withdraws it.": "Hiçbir kanalda filament yok; bu nedenle geri çekilecek filament bulunmuyor. Temizleme işlemi, ekstrüderdeki filamenti kesip geri çeker."
+  No lane to save to: 'Kaydedilecek kanal yok'
   "No macro devices configured": "Yapılandırılmış makro cihazı yok"
   "No macros available": "Kullanılabilir makro yok"
   "No matches in SpoolmanDB": "SpoolmanDB'de eşleşme bulunamadı"
@@ -4854,6 +4856,8 @@ translations:
   "Saved to crash_report.txt (QR not available)": "crash_report.txt dosyasına kaydedildi (QR kullanılamıyor)"
   "Saved to printer configuration.": "Yazıcı yapılandırmasına kaydedildi."
   "Saved to the printer config. It survives a restart.": "Yazıcı yapılandırmasına kaydedildi. Yeniden başlatmadan sonra da korunur."
+  Saved to {} and its Spoolman filament.: '{} konumuna ve Spoolman filamentine kaydedildi.'
+  Saved to {}.: '{} konumuna kaydedildi.'
   "Saved to {}. It applies whenever this filament becomes active.": "{} konumuna kaydedildi. Bu filament etkin olduğunda uygulanır."
   "Saved values, and whether to ask before running": "Kaydedilen değerler ve çalıştırmadan önce onay istenip istenmeyeceği"
   Saved, but Spoolman is offline, so price, location, lot and notes weren't.: 'Kaydedildi, ancak Spoolman çevrimdışı olduğundan fiyat, konum, parti numarası ve notlar kaydedilmedi.'
@@ -4865,6 +4869,7 @@ translations:
   Saves to Klipper config and restarts Klipper.: "Klipper yapılandırmasına kaydeder ve Klipper'ı yeniden başlatır."
   "Saves to Klipper config and restarts firmware.": "Klipper yapılandırmasına kaydeder ve firmware’i yeniden başlatır."
   "Saves to Spoolman spool #{}": "Spoolman makarası #{} için kaydeder"
+  Saves to {}.: '{} konumuna kaydedilecek.'
   "Saves when the filament operation finishes.": "Filament işlemi tamamlandığında kaydeder."
   "Saves when the filament operation on {} finishes.": "{} üzerindeki filament işlemi tamamlandığında kaydeder."
   "Saves when the load finishes.": "Yükleme tamamlandığında kaydeder."
@@ -5058,6 +5063,9 @@ translations:
   "Set up": "Kur"
   "Set up your label printer in Settings": "Etiket yazıcınızı Ayarlar'dan kurun"
   "Set what is really selected and loaded. Nothing moves.": "Gerçekte seçili ve yüklü olanı belirtin. Herhangi bir hareket gerçekleşmez."
+  Sets the default for every filament on this extruder, and restarts Klipper.: 'Bu ekstrüderdeki tüm filamentler için varsayılanı ayarlar ve Klipper''ı yeniden başlatır.'
+  ? Sets the default for every filament on this extruder. A spool's or lane's saved value replaces it while that spool is loaded.
+  : 'Bu ekstrüderdeki tüm filamentler için varsayılanı ayarlar. Bir makara veya kanal için kaydedilen değer, o makara yüklü olduğu sürece bunun yerine geçer.'
   ? "Sets the printer up for work by hand.\n\n- The chamber light turns on and stays on.\n- Heaters turn off and the motors are released.\n- The toolhead stays powered: switch the printer off before unplugging anything.\n- Tap Service Mode again to leave."
   : "Yazıcıyı elle çalışmaya hazırlar.\n\n- Kabin ışığı yanar ve açık kalır.\n- Isıtıcılar kapanır ve motorlar serbest bırakılır.\n- Baskı kafası enerjili kalır: herhangi bir şeyi çıkarmadan önce yazıcıyı kapatın.\n- Çıkmak için Servis Modu'na tekrar dokunun."
   "Setting the nozzle height": "Nozul yüksekliği ayarlanıyor"

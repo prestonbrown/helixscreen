@@ -1447,6 +1447,7 @@ translations:
   'Klipper: {}': "Klipper: {}"
   "Learn the basics: the setup wizard, moving around the screens, and touch gestures.": "Die Grundlagen: der Einrichtungsassistent, die Navigation zwischen den Bildschirmen und Touch-Gesten."
   Load a new spool into {}, or turn on auto refill with a matching spool, then resume.: Eine neue Spule in {} laden oder das automatische Nachfüllen mit einer passenden Spule aktivieren, dann fortsetzen.
+  Load a spool into the lane first: 'Zuerst eine Spule in die Spur legen'
   Load all stopped: Laden gestoppt
   Load and Measure: 'Laden und messen'
   "Load and purge": "Laden und Spülen"
@@ -3638,6 +3639,7 @@ translations:
   No jobs in queue: Keine Aufträge in der Warteschlange
   No lane holds filament: 'Keine Spur enthält Filament'
   No lane holds filament, so none can be pulled back. Clearing cuts the filament in the extruder and withdraws it.: 'Keine Spur enthält Filament, also kann keine zurückgezogen werden. Beim Leeren wird das Filament im Extruder abgeschnitten und herausgezogen.'
+  No lane to save to: 'Keine Spur zum Speichern'
   No macro devices configured: Keine Makro-Geräte konfiguriert
   No macros available: Keine Makros verfügbar
   No matches in SpoolmanDB: 'Keine Treffer in SpoolmanDB'
@@ -4918,6 +4920,8 @@ translations:
   Saved to crash_report.txt (QR not available): In crash_report.txt gespeichert (QR nicht verfügbar)
   Saved to printer configuration.: In Druckerkonfiguration gespeichert.
   Saved to the printer config. It survives a restart.: "In der Druckerkonfiguration gespeichert. Der Wert bleibt nach einem Neustart erhalten."
+  Saved to {} and its Spoolman filament.: 'Auf {} und im zugehörigen Spoolman-Filament gespeichert.'
+  Saved to {}.: 'Auf {} gespeichert.'
   Saved to {}. It applies whenever this filament becomes active.: Auf {} gespeichert. Der Wert wird angewendet, sobald dieses Filament aktiv wird.
   Saved values, and whether to ask before running: 'Gespeicherte Werte und ob vor dem Ausführen gefragt wird'
   Saved, but Spoolman is offline, so price, location, lot and notes weren't.: 'Gespeichert, aber Spoolman ist offline, daher Preis, Standort, Los und Notizen nicht.'
@@ -4929,6 +4933,7 @@ translations:
   Saves to Klipper config and restarts Klipper.: "Speichert in der Klipper-Konfiguration und startet Klipper neu."
   Saves to Klipper config and restarts firmware.: Speichert in Klipper-Konfiguration und startet Firmware neu.
   'Saves to Spoolman spool #{}': 'Speichert in Spoolman-Spule #{}'
+  Saves to {}.: 'Speichert auf {}.'
   Saves when the filament operation finishes.: 'Wird gespeichert, wenn der Filamentvorgang abgeschlossen ist.'
   Saves when the filament operation on {} finishes.: 'Wird gespeichert, wenn der Filamentvorgang an {} abgeschlossen ist.'
   Saves when the load finishes.: 'Wird gespeichert, wenn das Laden abgeschlossen ist.'
@@ -5126,6 +5131,9 @@ translations:
   Set up: Einrichten
   Set up your label printer in Settings: Etikettendrucker in Einstellungen einrichten
   Set what is really selected and loaded. Nothing moves.: 'Festlegen, was wirklich ausgewählt und geladen ist. Nichts bewegt sich.'
+  Sets the default for every filament on this extruder, and restarts Klipper.: 'Legt den Standard für jedes Filament dieses Extruders fest und startet Klipper neu.'
+  ? Sets the default for every filament on this extruder. A spool's or lane's saved value replaces it while that spool is loaded.
+  : 'Legt den Standard für jedes Filament dieses Extruders fest. Der gespeicherte Wert einer Spule oder Spur ersetzt ihn, solange diese Spule geladen ist.'
   ? "Sets the printer up for work by hand.\n\n- The chamber light turns on and stays on.\n- Heaters turn off and the motors are released.\n- The toolhead stays powered: switch the printer off before unplugging anything.\n- Tap Service Mode again to leave."
   : "Bereitet den Drucker für Arbeiten von Hand vor.\n\n- Das Kammerlicht geht an und bleibt an.\n- Die Heizungen gehen aus und die Motoren werden freigegeben.\n- Der Werkzeugkopf bleibt mit Strom versorgt: Schalte den Drucker aus, bevor du etwas absteckst.\n- Zum Beenden erneut auf Servicemodus tippen."
   Setting the nozzle height: Düsenhöhe wird festgelegt

@@ -3014,6 +3014,7 @@
   <translation tag="Load a matching spool, or load any slot by hand and resume." zh="请加载匹配的料盘，或手动加载任意槽位后恢复。"/>
   <translation tag="Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one" zh="请在此槽位装入新料盘，或开启自动续料以切换到匹配的料盘"/>
   <translation tag="Load a new spool into {}, or turn on auto refill with a matching spool, then resume." zh="请在 {} 中装入新料盘，或开启自动续料并使用匹配的料盘，然后恢复。"/>
+  <translation tag="Load a spool into the lane first" zh="请先将料盘放入耗材通道"/>
   <translation tag="Load all stopped" zh="全部装载已停止"/>
   <translation tag="Load and Measure" zh="加载并测量"/>
   <translation tag="Load and purge" zh="加载并排料"/>
@@ -3507,6 +3508,7 @@
   <translation tag="No jobs in queue" zh="队列中无任务"/>
   <translation tag="No lane holds filament" zh="没有耗材通道装有耗材"/>
   <translation tag="No lane holds filament, so none can be pulled back. Clearing cuts the filament in the extruder and withdraws it." zh="没有耗材通道有耗材，所以无法回抽。清空会切断挤出机里的耗材并将其抽出。"/>
+  <translation tag="No lane to save to" zh="没有可保存的耗材通道"/>
   <translation tag="No macro devices configured" zh="未配置宏设备"/>
   <translation tag="No macros available" zh="无可用宏"/>
   <translation tag="No matches in SpoolmanDB" zh="SpoolmanDB 中无匹配项"/>
@@ -4761,6 +4763,8 @@
   <translation tag="Saved to crash_report.txt (QR not available)" zh="已保存到 crash_report.txt（二维码不可用）"/>
   <translation tag="Saved to printer configuration." zh="已保存到打印机配置。"/>
   <translation tag="Saved to the printer config. It survives a restart." zh="已保存到打印机配置。重启后仍然有效。"/>
+  <translation tag="Saved to {} and its Spoolman filament." zh="已保存到{}及其Spoolman耗材。"/>
+  <translation tag="Saved to {}." zh="已保存到{}。"/>
   <translation tag="Saved to {}. It applies whenever this filament becomes active." zh="已保存到{}。每当该耗材启用时都会应用。"/>
   <translation tag="Saved values, and whether to ask before running" zh="保存的值,以及运行前是否询问"/>
   <translation tag="Saved {} mm" zh="已保存 {} mm"/>
@@ -4775,6 +4779,7 @@
   <translation tag="Saves to Klipper config and restarts Klipper." zh="保存到 Klipper 配置并重启 Klipper。"/>
   <translation tag="Saves to Klipper config and restarts firmware." zh="保存到 Klipper 配置并重启固件。"/>
   <translation tag="Saves to Spoolman spool #{}" zh="保存到 Spoolman 料盘 #{}"/>
+  <translation tag="Saves to {}." zh="将保存到{}。"/>
   <translation tag="Saves when the filament operation finishes." zh="耗材操作完成后保存。"/>
   <translation tag="Saves when the filament operation on {} finishes." zh="{} 的耗材操作完成后保存。"/>
   <translation tag="Saves when the load finishes." zh="装载完成后保存。"/>
@@ -4966,6 +4971,8 @@
   <translation tag="Set up" zh="设置"/>
   <translation tag="Set up your label printer in Settings" zh="在设置中配置标签打印机"/>
   <translation tag="Set what is really selected and loaded. Nothing moves." zh="设置实际选择和加载的状态。不会移动任何部件。"/>
+  <translation tag="Sets the default for every filament on this extruder, and restarts Klipper." zh="设置此挤出机上所有耗材的默认值，并重启Klipper。"/>
+  <translation tag="Sets the default for every filament on this extruder. A spool&apos;s or lane&apos;s saved value replaces it while that spool is loaded." zh="设置此挤出机上所有耗材的默认值。料盘或耗材通道已保存的值会在该料盘装载期间取代它。"/>
   <translation tag="Sets the printer up for work by hand.&#10;&#10;- The chamber light turns on and stays on.&#10;- Heaters turn off and the motors are released.&#10;- The toolhead stays powered: switch the printer off before unplugging anything.&#10;- Tap Service Mode again to leave." zh="为手动作业准备打印机。&#10;&#10;- 腔体灯打开并保持常亮。&#10;- 加热器关闭，电机释放。&#10;- 工具头仍然通电：拔出任何部件前请先关闭打印机电源。&#10;- 再次点按检修模式即可退出。"/>
   <translation tag="Setting the nozzle height" zh="正在设置喷嘴高度"/>
   <translation tag="Settings" zh="设置"/>

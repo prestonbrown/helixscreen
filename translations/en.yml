@@ -1450,6 +1450,7 @@ translations:
   'Klipper: {}': 'Klipper: {}'
   "Learn the basics: the setup wizard, moving around the screens, and touch gestures.": "Learn the basics: the setup wizard, moving around the screens, and touch gestures."
   Load a new spool into {}, or turn on auto refill with a matching spool, then resume.: Load a new spool into {}, or turn on auto refill with a matching spool, then resume.
+  Load a spool into the lane first: Load a spool into the lane first
   Load all stopped: Load all stopped
   Load and Measure: Load and Measure
   "Load and purge": "Load and purge"
@@ -3617,6 +3618,7 @@ translations:
   No jobs in queue: No jobs in queue
   No lane holds filament: No lane holds filament
   No lane holds filament, so none can be pulled back. Clearing cuts the filament in the extruder and withdraws it.: No lane holds filament, so none can be pulled back. Clearing cuts the filament in the extruder and withdraws it.
+  No lane to save to: No lane to save to
   No macro devices configured: No macro devices configured
   No macros available: No macros available
   No matches in SpoolmanDB: No matches in SpoolmanDB
@@ -4894,6 +4896,8 @@ translations:
   Saved to crash_report.txt (QR not available): Saved to crash_report.txt (QR not available)
   Saved to printer configuration.: Saved to printer configuration.
   Saved to the printer config. It survives a restart.: Saved to the printer config. It survives a restart.
+  Saved to {} and its Spoolman filament.: Saved to {} and its Spoolman filament.
+  Saved to {}.: Saved to {}.
   Saved to {}. It applies whenever this filament becomes active.: Saved to {}. It applies whenever this filament becomes active.
   Saved values, and whether to ask before running: Saved values, and whether to ask before running
   Saved, but Spoolman is offline, so price, location, lot and notes weren't.: Saved, but Spoolman is offline, so price, location, lot and notes weren't.
@@ -4905,6 +4909,7 @@ translations:
   Saves to Klipper config and restarts Klipper.: Saves to Klipper config and restarts Klipper.
   Saves to Klipper config and restarts firmware.: Saves to Klipper config and restarts firmware.
   'Saves to Spoolman spool #{}': 'Saves to Spoolman spool #{}'
+  Saves to {}.: Saves to {}.
   Saves when the filament operation finishes.: Saves when the filament operation finishes.
   Saves when the filament operation on {} finishes.: Saves when the filament operation on {} finishes.
   Saves when the load finishes.: Saves when the load finishes.
@@ -5101,6 +5106,9 @@ translations:
   Set up: Set up
   Set up your label printer in Settings: Set up your label printer in Settings
   Set what is really selected and loaded. Nothing moves.: Set what is really selected and loaded. Nothing moves.
+  Sets the default for every filament on this extruder, and restarts Klipper.: Sets the default for every filament on this extruder, and restarts Klipper.
+  ? Sets the default for every filament on this extruder. A spool's or lane's saved value replaces it while that spool is loaded.
+  : Sets the default for every filament on this extruder. A spool's or lane's saved value replaces it while that spool is loaded.
   ? "Sets the printer up for work by hand.\n\n- The chamber light turns on and stays on.\n- Heaters turn off and the motors are released.\n- The toolhead stays powered: switch the printer off before unplugging anything.\n- Tap Service Mode again to leave."
   : "Sets the printer up for work by hand.\n\n- The chamber light turns on and stays on.\n- Heaters turn off and the motors are released.\n- The toolhead stays powered: switch the printer off before unplugging anything.\n- Tap Service Mode again to leave."
   Setting the nozzle height: Setting the nozzle height

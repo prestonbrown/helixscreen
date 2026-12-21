@@ -3014,6 +3014,7 @@
   <translation tag="Load a matching spool, or load any slot by hand and resume." nl="Laad een passende spoel, of laad een willekeurig slot met de hand en hervat."/>
   <translation tag="Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one" nl="Laad een nieuwe spoel in dit slot, of zet Auto-Refill aan om naar een passende te wisselen"/>
   <translation tag="Load a new spool into {}, or turn on auto refill with a matching spool, then resume." nl="Laad een nieuwe spoel in {} of zet automatisch bijvullen aan met een passende spoel, hervat dan."/>
+  <translation tag="Load a spool into the lane first" nl="Plaats eerst een spoel in de baan"/>
   <translation tag="Load all stopped" nl="Alles laden gestopt"/>
   <translation tag="Load and Measure" nl="Laden en meten"/>
   <translation tag="Load and purge" nl="Laden en purgen"/>
@@ -3507,6 +3508,7 @@
   <translation tag="No jobs in queue" nl="Geen opdrachten in de wachtrij"/>
   <translation tag="No lane holds filament" nl="Geen baan bevat filament"/>
   <translation tag="No lane holds filament, so none can be pulled back. Clearing cuts the filament in the extruder and withdraws it." nl="Geen baan bevat filament, dus er kan niets worden teruggetrokken. Vrijmaken knipt het filament in de extruder af en trekt het terug."/>
+  <translation tag="No lane to save to" nl="Geen baan om op te slaan"/>
   <translation tag="No macro devices configured" nl="Geen macro-apparaten geconfigureerd"/>
   <translation tag="No macros available" nl="Geen macro&apos;s beschikbaar"/>
   <translation tag="No matches in SpoolmanDB" nl="Geen resultaten in SpoolmanDB"/>
@@ -4761,6 +4763,8 @@
   <translation tag="Saved to crash_report.txt (QR not available)" nl="Opgeslagen in crash_report.txt (QR niet beschikbaar)"/>
   <translation tag="Saved to printer configuration." nl="Opgeslagen in printerconfiguratie."/>
   <translation tag="Saved to the printer config. It survives a restart." nl="Opgeslagen in de printerconfig. Het blijft na een herstart behouden."/>
+  <translation tag="Saved to {} and its Spoolman filament." nl="Opgeslagen op {} en het bijbehorende Spoolman-filament."/>
+  <translation tag="Saved to {}." nl="Opgeslagen op {}."/>
   <translation tag="Saved to {}. It applies whenever this filament becomes active." nl="Opgeslagen op {}. Het wordt toegepast zodra dit filament actief wordt."/>
   <translation tag="Saved values, and whether to ask before running" nl="Opgeslagen waarden, en of er gevraagd wordt voor het uitvoeren"/>
   <translation tag="Saved {} mm" nl="{} mm opgeslagen"/>
@@ -4775,6 +4779,7 @@
   <translation tag="Saves to Klipper config and restarts Klipper." nl="Slaat op in de Klipper-configuratie en herstart Klipper."/>
   <translation tag="Saves to Klipper config and restarts firmware." nl="Slaat op in Klipper-config en herstart de firmware."/>
   <translation tag="Saves to Spoolman spool #{}" nl="Slaat op in Spoolman-spoel #{}"/>
+  <translation tag="Saves to {}." nl="Wordt opgeslagen op {}."/>
   <translation tag="Saves when the filament operation finishes." nl="Wordt opgeslagen als de filamentactie klaar is."/>
   <translation tag="Saves when the filament operation on {} finishes." nl="Wordt opgeslagen als de filamentactie op {} klaar is."/>
   <translation tag="Saves when the load finishes." nl="Wordt opgeslagen als het laden klaar is."/>
@@ -4966,6 +4971,8 @@
   <translation tag="Set up" nl="Instellen"/>
   <translation tag="Set up your label printer in Settings" nl="Stel je labelprinter in via Instellingen"/>
   <translation tag="Set what is really selected and loaded. Nothing moves." nl="Stel in wat echt geselecteerd en geladen is. Er beweegt niets."/>
+  <translation tag="Sets the default for every filament on this extruder, and restarts Klipper." nl="Stelt de standaardwaarde in voor elk filament op deze extruder en start Klipper opnieuw."/>
+  <translation tag="Sets the default for every filament on this extruder. A spool&apos;s or lane&apos;s saved value replaces it while that spool is loaded." nl="Stelt de standaardwaarde in voor elk filament op deze extruder. De opgeslagen waarde van een spoel of baan vervangt die zolang die spoel geladen is."/>
   <translation tag="Sets the printer up for work by hand.&#10;&#10;- The chamber light turns on and stays on.&#10;- Heaters turn off and the motors are released.&#10;- The toolhead stays powered: switch the printer off before unplugging anything.&#10;- Tap Service Mode again to leave." nl="Maakt de printer klaar voor handwerk.&#10;&#10;- De kamerverlichting gaat aan en blijft aan.&#10;- De verwarming gaat uit en de motoren worden vrijgegeven.&#10;- De printkop blijft onder stroom: zet de printer uit voordat je iets loskoppelt.&#10;- Tik opnieuw op Servicemodus om af te sluiten."/>
   <translation tag="Setting the nozzle height" nl="Nozzlehoogte instellen"/>
   <translation tag="Settings" nl="Instellingen"/>

@@ -1446,6 +1446,7 @@ translations:
   'Klipper: {}': 'Klipper: {}'
   "Learn the basics: the setup wizard, moving around the screens, and touch gestures.": '설정 마법사, 화면 이동, 터치 제스처 등 기본 사용법을 익힙니다.'
   Load a new spool into {}, or turn on auto refill with a matching spool, then resume.: '{}에 새 스풀을 로드하거나 일치하는 스풀로 자동 리필을 켠 후 재개하세요.'
+  Load a spool into the lane first: '먼저 레인에 스풀을 넣으세요'
   Load all stopped: '전체 로드 중지됨'
   Load and Measure: '로드 후 측정'
   "Load and purge": "로드 및 퍼지"
@@ -3614,6 +3615,7 @@ translations:
   No jobs in queue: '대기열에 작업 없음'
   No lane holds filament: '필라멘트가 들어 있는 레인이 없습니다'
   No lane holds filament, so none can be pulled back. Clearing cuts the filament in the extruder and withdraws it.: '필라멘트가 들어 있는 레인이 없어 뒤로 되감을 수 없습니다. 비우기를 실행하면 익스트루더 내부의 필라멘트를 절단한 후 빼냅니다.'
+  No lane to save to: '저장할 레인이 없습니다'
   No macro devices configured: '구성된 매크로 장치 없음'
   No macros available: '사용 가능한 매크로 없음'
   No matches in SpoolmanDB: 'SpoolmanDB에서 일치하는 항목 없음'
@@ -4891,6 +4893,8 @@ translations:
   Saved to crash_report.txt (QR not available): 'crash_report.txt에 저장됨 (QR 코드 사용 불가)'
   Saved to printer configuration.: '프린터 구성에 저장되었습니다.'
   Saved to the printer config. It survives a restart.: '프린터 구성에 저장되었습니다. 재시작 후에도 유지됩니다.'
+  Saved to {} and its Spoolman filament.: '{}와(과) 해당 Spoolman 필라멘트에 저장되었습니다.'
+  Saved to {}.: '{}에 저장되었습니다.'
   Saved to {}. It applies whenever this filament becomes active.: '{}에 저장되었습니다. 이 필라멘트가 활성화될 때마다 적용됩니다.'
   Saved values, and whether to ask before running: '저장된 값 및 실행 전 확인 창 표시 여부'
   Saved, but Spoolman is offline, so price, location, lot and notes weren't.: '저장되었지만 Spoolman이 오프라인 상태이므로 가격, 위치, 로트 번호 및 메모는 저장되지 않았습니다.'
@@ -4902,6 +4906,7 @@ translations:
   Saves to Klipper config and restarts Klipper.: "Klipper 설정에 저장하고 Klipper를 재시작합니다."
   Saves to Klipper config and restarts firmware.: 'Klipper 구성에 저장하고 펌웨어를 재시작합니다.'
   'Saves to Spoolman spool #{}': 'Spoolman 스풀 #{}에 저장'
+  Saves to {}.: '{}에 저장됩니다.'
   Saves when the filament operation finishes.: '필라멘트 작업이 완료되면 저장됩니다.'
   Saves when the filament operation on {} finishes.: '{}의 필라멘트 작업이 완료되면 저장됩니다.'
   Saves when the load finishes.: '로드가 완료되면 저장됩니다.'
@@ -5098,6 +5103,9 @@ translations:
   Set up: '설정'
   Set up your label printer in Settings: '설정에서 라벨 프린터를 구성하세요'
   Set what is really selected and loaded. Nothing moves.: '실제로 선택되고 로드된 상태를 수동으로 지정합니다. 모터는 움직이지 않습니다.'
+  Sets the default for every filament on this extruder, and restarts Klipper.: '이 익스트루더의 모든 필라멘트에 대한 기본값을 설정하고 Klipper를 다시 시작합니다.'
+  ? Sets the default for every filament on this extruder. A spool's or lane's saved value replaces it while that spool is loaded.
+  : '이 익스트루더의 모든 필라멘트에 대한 기본값을 설정합니다. 스풀이나 레인에 저장된 값은 해당 스풀이 장착된 동안 이 값을 대체합니다.'
   ? "Sets the printer up for work by hand.\n\n- The chamber light turns on and stays on.\n- Heaters turn off and the motors are released.\n- The toolhead stays powered: switch the printer off before unplugging anything.\n- Tap Service Mode again to leave."
   : "프린터를 손으로 작업할 수 있도록 준비합니다.\n\n- 챔버 조명이 켜지고 계속 켜져 있습니다.\n- 히터가 꺼지고 모터 고정이 해제됩니다.\n- 툴헤드에는 전원이 계속 공급됩니다. 무엇이든 분리하기 전에 프린터 전원을 끄세요.\n- 종료하려면 서비스 모드를 다시 탭하세요."
   Setting the nozzle height: '노즐 높이 설정 중'

@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/mock_printer.h"
+#include "ams_backend_mock.h"
+#include "ams_state.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "moonraker_api.h"
@@ -9,6 +12,7 @@
 #include "moonraker_client_mock_spoolman.h"
 #include "pa_result_store.h"
 #include "printer_state.h"
+#include "tool_state.h"
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
@@ -161,4 +165,85 @@ TEST_CASE_METHOD(StoreFixture, "publishing keeps the record's other filaments", 
     CHECK(rec["filaments"]["3"]["k"].get<double>() == Catch::Approx(0.03));
     CHECK(rec["filaments"]["7"]["k"].get<double>() == Catch::Approx(0.0812));
     CHECK(rec["last"]["source"] == "measured:helix_gauge");
+}
+
+namespace {
+
+/// Three lanes into one extruder, over a database the lane records are written to.
+struct LaneSaveFixture : StoreFixture {
+    MockPrinter db;
+    helix::ToolState& tools = helix::ToolState::instance();
+
+    LaneSaveFixture() {
+        AmsState::instance().clear_backends();
+        AmsState::instance().set_moonraker_api(&db.api);
+        tools.deinit_subjects();
+        tools.init_subjects(false);
+        auto mock = std::make_unique<AmsBackendMock>(3);
+        mock->set_operation_delay(0);
+        AmsState::instance().set_backend(std::move(mock));
+        AmsState::instance().init_subjects(true);
+        AmsState::instance().sync_from_backend();
+        helix::ToolTopology topology;
+        topology.tool_count = 3;
+        topology.active_tool = 0;
+        topology.tool_to_slot = {0, 1, 2};
+        topology.tool_extruder = {"extruder", "extruder", "extruder"};
+        tools.set_ams_topology(topology);
+    }
+    ~LaneSaveFixture() override {
+        helix::ui::UpdateQueue::instance().drain();
+        AmsState::instance().clear_backends();
+        helix::ui::UpdateQueue::instance().drain();
+        AmsState::instance().set_moonraker_api(nullptr);
+        tools.deinit_subjects();
+    }
+
+    SlotInfo lane(int slot) {
+        return AmsState::instance().get_backend()->get_slot_info(slot);
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(LaneSaveFixture, "a result saves to the lane feeding the tool",
+                 "[pa_result_store][lane_pa]") {
+    const auto target = lane_for_result(1);
+    REQUIRE(target.has_value());
+    CHECK(target->slot == 1);
+    CHECK_FALSE(target->label.empty());
+
+    const AmsError err = save_to_lane(1, 0.0425f, 0.6, "calibration");
+    REQUIRE(err.success());
+    const SlotInfo saved = lane(1);
+    CHECK(saved.pressure_advance == std::optional<float>(0.0425f));
+    CHECK(saved.pressure_advance_nozzle_mm == std::optional<double>(0.6));
+    CHECK(saved.pressure_advance_source == "calibration");
+    // Only that lane.
+    CHECK_FALSE(lane(0).pressure_advance.has_value());
+    CHECK_FALSE(lane(2).pressure_advance.has_value());
+}
+
+TEST_CASE_METHOD(LaneSaveFixture, "a result with no lane to hold it is refused",
+                 "[pa_result_store][lane_pa]") {
+    CHECK_FALSE(lane_for_result(7).has_value());
+    const AmsError err = save_to_lane(7, 0.04f, std::nullopt, "calibration");
+    CHECK_FALSE(err.success());
+    CHECK(err.result == AmsResult::SLOT_NOT_AVAILABLE);
+    for (int slot = 0; slot < 3; ++slot) {
+        CHECK_FALSE(lane(slot).pressure_advance.has_value());
+    }
+}
+
+TEST_CASE_METHOD(LaneSaveFixture, "a K no lane may hold is refused", "[pa_result_store][lane_pa]") {
+    CHECK_FALSE(save_to_lane(1, 3.5f, std::nullopt, "calibration").success());
+    CHECK_FALSE(lane(1).pressure_advance.has_value());
+}
+
+TEST_CASE("the save note names where the result went", "[pa_result_store][lane_pa]") {
+    LaneTarget lane{1, "Lane 2"};
+    CHECK(saved_note(lane, "PolyLite PLA") == "Saved to Lane 2 and its Spoolman filament.");
+    CHECK(saved_note(lane, "") == "Saved to Lane 2.");
+    CHECK(saved_note(std::nullopt, "PolyLite PLA").find("PolyLite PLA") != std::string::npos);
+    CHECK(saved_note(std::nullopt, "").empty());
 }

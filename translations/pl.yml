@@ -1449,6 +1449,7 @@ translations:
   'Klipper: {}': 'Klipper: {}'
   'Learn the basics: the setup wizard, moving around the screens, and touch gestures.': 'Poznaj podstawy: kreator konfiguracji, poruszanie się po ekranach i gesty dotykowe.'
   Load a new spool into {}, or turn on auto refill with a matching spool, then resume.: Załaduj nową szpulę do {} albo włącz automatyczne doładowanie z pasującą szpulą, potem wznów.
+  Load a spool into the lane first: 'Najpierw włóż szpulę do toru'
   Load all stopped: Ładowanie wszystkich zatrzymane
   Load and Measure: 'Ładuj i mierz'
   "Load and purge": "Ładowanie i płukanie"
@@ -3717,6 +3718,7 @@ translations:
   No jobs in queue: Brak zadań w kolejce
   No lane holds filament: 'Żaden tor nie ma filamentu'
   No lane holds filament, so none can be pulled back. Clearing cuts the filament in the extruder and withdraws it.: Żaden tor nie ma filamentu, więc nie ma czego cofać. Czyszczenie przetnie filament w ekstruderze i go wycofa.
+  No lane to save to: 'Brak toru do zapisu'
   No macro devices configured: Nie skonfigurowano urządzeń makr
   No macros available: Brak dostępnych makr
   No matches in SpoolmanDB: Brak dopasowań w SpoolmanDB
@@ -5007,6 +5009,8 @@ translations:
   Saved to crash_report.txt (QR not available): Zapisano w crash_report.txt (QR niedostępny)
   Saved to printer configuration.: Zapisano w konfiguracji drukarki.
   Saved to the printer config. It survives a restart.: Zapisano w konfiguracji drukarki. Przetrwa restart.
+  Saved to {} and its Spoolman filament.: 'Zapisano w {} i w powiązanym filamencie Spoolman.'
+  Saved to {}.: 'Zapisano w {}.'
   Saved to {}. It applies whenever this filament becomes active.: Zapisano w {}. Obowiązuje zawsze, gdy ten filament jest aktywny.
   Saved values, and whether to ask before running: Zapisane wartości i czy pytać przed uruchomieniem
   Saved, but Spoolman is offline, so price, location, lot and notes weren't.: 'Zapisano, ale Spoolman jest offline, więc cena, lokalizacja, partia i notatki nie zostały zapisane.'
@@ -5018,6 +5022,7 @@ translations:
   Saves to Klipper config and restarts Klipper.: "Zapisuje w konfiguracji Klippera i restartuje Klippera."
   Saves to Klipper config and restarts firmware.: Zapisuje do konfiguracji Klippera i restartuje firmware.
   'Saves to Spoolman spool #{}': 'Zapisuje do szpuli Spoolman #{}'
+  Saves to {}.: 'Zapisze w {}.'
   Saves when the filament operation finishes.: Zapisze po zakończeniu operacji na filamencie.
   Saves when the filament operation on {} finishes.: Zapisze po zakończeniu operacji na filamencie w {}.
   Saves when the load finishes.: Zapisze po zakończeniu ładowania.
@@ -5214,6 +5219,9 @@ translations:
   Set up: Skonfiguruj
   Set up your label printer in Settings: Skonfiguruj drukarkę etykiet w Ustawieniach
   Set what is really selected and loaded. Nothing moves.: Ustaw, co jest naprawdę wybrane i załadowane. Nic się nie poruszy.
+  Sets the default for every filament on this extruder, and restarts Klipper.: 'Ustawia wartość domyślną dla każdego filamentu na tym ekstruderze i uruchamia ponownie Klipper.'
+  ? Sets the default for every filament on this extruder. A spool's or lane's saved value replaces it while that spool is loaded.
+  : 'Ustawia wartość domyślną dla każdego filamentu na tym ekstruderze. Wartość zapisana dla szpuli lub toru zastępuje ją, dopóki ta szpula jest załadowana.'
   ? "Sets the printer up for work by hand.\n\n- The chamber light turns on and stays on.\n- Heaters turn off and the motors are released.\n- The toolhead stays powered: switch the printer off before unplugging anything.\n- Tap Service Mode again to leave."
   : "Przygotowuje drukarkę do pracy ręcznej.\n\n- Oświetlenie komory włącza się i pozostaje włączone.\n- Grzałki wyłączają się, a silniki zostają zwolnione.\n- Głowica pozostaje zasilana: wyłącz drukarkę przed odłączeniem czegokolwiek.\n- Dotknij ponownie Tryb serwisowy, aby wyjść."
   Setting the nozzle height: Ustawianie wysokości dyszy

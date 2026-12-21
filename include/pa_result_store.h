@@ -10,6 +10,7 @@
 // record. Callbacks run on the API's thread; a screen wraps them in its own
 // lifetime guard before touching UI.
 
+#include "ams_error.h"
 #include "moonraker_error.h"
 #include "pa_tuning.h"
 #include "spoolman_types.h"
@@ -17,6 +18,7 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <string_view>
 
 namespace helix {
 class IMoonrakerAPI;
@@ -41,6 +43,43 @@ SpoolLookup classify_spool(const std::optional<SpoolInfo>& spool);
 /// The Spoolman spool on the lane feeding `tool`, or 0 when no lane feeds it
 /// or the lane names no spool. Main thread.
 int spool_feeding_tool(int tool);
+
+/// The lane a result for @p tool can be saved to: the lane feeding the tool, while it holds a
+/// spool. `label` names it as the backend does ("Lane 2"). Main thread.
+struct LaneTarget {
+    int slot = -1;
+    std::string label;
+};
+std::optional<LaneTarget> lane_for_result(int tool);
+
+/// The nozzle diameter on @p extruder as the printer reports it or its config states, or
+/// nothing while unknown: the size a K found there belongs to.
+std::optional<double> nozzle_on(const std::string& extruder);
+
+/// The lane feeding `tool` (lane_for_result), with `k` found on `nozzle_mm` set on it through
+/// commit_slot_edit(). Returns the commit's error, or SLOT_NOT_AVAILABLE when no lane holding
+/// a spool feeds the tool. Main thread.
+AmsError save_to_lane(int tool, float k, std::optional<double> nozzle_mm, std::string_view source);
+
+/// The note a screen shows once a result is saved: names the lane and/or the Spoolman filament
+/// it went to. Both empty is an empty note.
+std::string saved_note(const std::optional<LaneTarget>& lane, const std::string& filament_name);
+
+/// What a screen does with Save to Spool's outcome. All run on the thread that finished the
+/// step; a screen wraps them in its own lifetime guard.
+struct SaveCallbacks {
+    /// Everything that was asked for is written; `note` says where.
+    std::function<void(const std::string& note)> saved;
+    /// The Spoolman write failed; the lane, if any, was already written.
+    std::function<void(const MoonrakerError&)> spoolman_failed;
+    /// The lane refused the edit; nothing was written.
+    std::function<void()> lane_refused;
+};
+
+/// Save `k` to the lane feeding `tool` (source "calibration", on `nozzle_mm`) and, when `spool`
+/// has a filament, to that Spoolman filament. Either target alone is enough. Main thread.
+void save_result(IMoonrakerAPI* api, int tool, float k, std::optional<double> nozzle_mm,
+                 const std::optional<SpoolInfo>& spool, SaveCallbacks callbacks);
 
 /// The spool a result belongs to: `tool_spool_id` when the printer assigns
 /// spools per tool (> 0), Spoolman's active spool otherwise. `done` gets the

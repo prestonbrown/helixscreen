@@ -3074,6 +3074,7 @@
   <translation tag="Load a matching spool, or load any slot by hand and resume." pl="Załaduj pasującą szpulę albo załaduj dowolny slot ręcznie i wznów."/>
   <translation tag="Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one" pl="Załaduj nową szpulę do tego slotu albo włącz Auto-Refill, aby przełączyć na pasującą"/>
   <translation tag="Load a new spool into {}, or turn on auto refill with a matching spool, then resume." pl="Załaduj nową szpulę do {} albo włącz automatyczne doładowanie z pasującą szpulą, potem wznów."/>
+  <translation tag="Load a spool into the lane first" pl="Najpierw włóż szpulę do toru"/>
   <translation tag="Load all stopped" pl="Ładowanie wszystkich zatrzymane"/>
   <translation tag="Load and Measure" pl="Ładuj i mierz"/>
   <translation tag="Load and purge" pl="Ładowanie i płukanie"/>
@@ -3567,6 +3568,7 @@
   <translation tag="No jobs in queue" pl="Brak zadań w kolejce"/>
   <translation tag="No lane holds filament" pl="Żaden tor nie ma filamentu"/>
   <translation tag="No lane holds filament, so none can be pulled back. Clearing cuts the filament in the extruder and withdraws it." pl="Żaden tor nie ma filamentu, więc nie ma czego cofać. Czyszczenie przetnie filament w ekstruderze i go wycofa."/>
+  <translation tag="No lane to save to" pl="Brak toru do zapisu"/>
   <translation tag="No macro devices configured" pl="Nie skonfigurowano urządzeń makr"/>
   <translation tag="No macros available" pl="Brak dostępnych makr"/>
   <translation tag="No matches in SpoolmanDB" pl="Brak dopasowań w SpoolmanDB"/>
@@ -4833,6 +4835,8 @@
   <translation tag="Saved to crash_report.txt (QR not available)" pl="Zapisano w crash_report.txt (QR niedostępny)"/>
   <translation tag="Saved to printer configuration." pl="Zapisano w konfiguracji drukarki."/>
   <translation tag="Saved to the printer config. It survives a restart." pl="Zapisano w konfiguracji drukarki. Przetrwa restart."/>
+  <translation tag="Saved to {} and its Spoolman filament." pl="Zapisano w {} i w powiązanym filamencie Spoolman."/>
+  <translation tag="Saved to {}." pl="Zapisano w {}."/>
   <translation tag="Saved to {}. It applies whenever this filament becomes active." pl="Zapisano w {}. Obowiązuje zawsze, gdy ten filament jest aktywny."/>
   <translation tag="Saved values, and whether to ask before running" pl="Zapisane wartości i czy pytać przed uruchomieniem"/>
   <translation tag="Saved {} mm" pl="Zapisano {} mm"/>
@@ -4847,6 +4851,7 @@
   <translation tag="Saves to Klipper config and restarts Klipper." pl="Zapisuje w konfiguracji Klippera i restartuje Klippera."/>
   <translation tag="Saves to Klipper config and restarts firmware." pl="Zapisuje do konfiguracji Klippera i restartuje firmware."/>
   <translation tag="Saves to Spoolman spool #{}" pl="Zapisuje do szpuli Spoolman #{}"/>
+  <translation tag="Saves to {}." pl="Zapisze w {}."/>
   <translation tag="Saves when the filament operation finishes." pl="Zapisze po zakończeniu operacji na filamencie."/>
   <translation tag="Saves when the filament operation on {} finishes." pl="Zapisze po zakończeniu operacji na filamencie w {}."/>
   <translation tag="Saves when the load finishes." pl="Zapisze po zakończeniu ładowania."/>
@@ -5038,6 +5043,8 @@
   <translation tag="Set up" pl="Skonfiguruj"/>
   <translation tag="Set up your label printer in Settings" pl="Skonfiguruj drukarkę etykiet w Ustawieniach"/>
   <translation tag="Set what is really selected and loaded. Nothing moves." pl="Ustaw, co jest naprawdę wybrane i załadowane. Nic się nie poruszy."/>
+  <translation tag="Sets the default for every filament on this extruder, and restarts Klipper." pl="Ustawia wartość domyślną dla każdego filamentu na tym ekstruderze i uruchamia ponownie Klipper."/>
+  <translation tag="Sets the default for every filament on this extruder. A spool&apos;s or lane&apos;s saved value replaces it while that spool is loaded." pl="Ustawia wartość domyślną dla każdego filamentu na tym ekstruderze. Wartość zapisana dla szpuli lub toru zastępuje ją, dopóki ta szpula jest załadowana."/>
   <translation tag="Sets the printer up for work by hand.&#10;&#10;- The chamber light turns on and stays on.&#10;- Heaters turn off and the motors are released.&#10;- The toolhead stays powered: switch the printer off before unplugging anything.&#10;- Tap Service Mode again to leave." pl="Przygotowuje drukarkę do pracy ręcznej.&#10;&#10;- Oświetlenie komory włącza się i pozostaje włączone.&#10;- Grzałki wyłączają się, a silniki zostają zwolnione.&#10;- Głowica pozostaje zasilana: wyłącz drukarkę przed odłączeniem czegokolwiek.&#10;- Dotknij ponownie Tryb serwisowy, aby wyjść."/>
   <translation tag="Setting the nozzle height" pl="Ustawianie wysokości dyszy"/>
   <translation tag="Settings" pl="Ustawienia"/>

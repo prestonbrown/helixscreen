@@ -1447,6 +1447,7 @@ translations:
   'Klipper: {}': "Klipper: {}"
   "Learn the basics: the setup wizard, moving around the screens, and touch gestures.": "了解基本操作：设置向导、在界面间切换以及触摸手势。"
   Load a new spool into {}, or turn on auto refill with a matching spool, then resume.: 请在 {} 中装入新料盘，或开启自动续料并使用匹配的料盘，然后恢复。
+  Load a spool into the lane first: '请先将料盘放入耗材通道'
   Load all stopped: '全部装载已停止'
   Load and Measure: '加载并测量'
   "Load and purge": "加载并排料"
@@ -3638,6 +3639,7 @@ translations:
   No jobs in queue: 队列中无任务
   No lane holds filament: '没有耗材通道装有耗材'
   No lane holds filament, so none can be pulled back. Clearing cuts the filament in the extruder and withdraws it.: '没有耗材通道有耗材，所以无法回抽。清空会切断挤出机里的耗材并将其抽出。'
+  No lane to save to: '没有可保存的耗材通道'
   No macro devices configured: 未配置宏设备
   No macros available: 无可用宏
   No matches in SpoolmanDB: 'SpoolmanDB 中无匹配项'
@@ -4918,6 +4920,8 @@ translations:
   Saved to crash_report.txt (QR not available): 已保存到 crash_report.txt（二维码不可用）
   Saved to printer configuration.: 已保存到打印机配置。
   Saved to the printer config. It survives a restart.: "已保存到打印机配置。重启后仍然有效。"
+  Saved to {} and its Spoolman filament.: '已保存到{}及其Spoolman耗材。'
+  Saved to {}.: '已保存到{}。'
   Saved to {}. It applies whenever this filament becomes active.: 已保存到{}。每当该耗材启用时都会应用。
   Saved values, and whether to ask before running: '保存的值,以及运行前是否询问'
   Saved, but Spoolman is offline, so price, location, lot and notes weren't.: '已保存，但 Spoolman 离线，因此价格、位置、批次和备注未保存。'
@@ -4929,6 +4933,7 @@ translations:
   Saves to Klipper config and restarts Klipper.: "保存到 Klipper 配置并重启 Klipper。"
   Saves to Klipper config and restarts firmware.: 保存到 Klipper 配置并重启固件。
   'Saves to Spoolman spool #{}': '保存到 Spoolman 料盘 #{}'
+  Saves to {}.: '将保存到{}。'
   Saves when the filament operation finishes.: '耗材操作完成后保存。'
   Saves when the filament operation on {} finishes.: '{} 的耗材操作完成后保存。'
   Saves when the load finishes.: '装载完成后保存。'
@@ -5126,6 +5131,9 @@ translations:
   Set up: 设置
   Set up your label printer in Settings: 在设置中配置标签打印机
   Set what is really selected and loaded. Nothing moves.: '设置实际选择和加载的状态。不会移动任何部件。'
+  Sets the default for every filament on this extruder, and restarts Klipper.: '设置此挤出机上所有耗材的默认值，并重启Klipper。'
+  ? Sets the default for every filament on this extruder. A spool's or lane's saved value replaces it while that spool is loaded.
+  : '设置此挤出机上所有耗材的默认值。料盘或耗材通道已保存的值会在该料盘装载期间取代它。'
   ? "Sets the printer up for work by hand.\n\n- The chamber light turns on and stays on.\n- Heaters turn off and the motors are released.\n- The toolhead stays powered: switch the printer off before unplugging anything.\n- Tap Service Mode again to leave."
   : "为手动作业准备打印机。\n\n- 腔体灯打开并保持常亮。\n- 加热器关闭，电机释放。\n- 工具头仍然通电：拔出任何部件前请先关闭打印机电源。\n- 再次点按检修模式即可退出。"
   Setting the nozzle height: 正在设置喷嘴高度

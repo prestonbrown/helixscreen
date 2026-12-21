@@ -775,12 +775,12 @@ void PACalibrationPanel::on_result(float k) {
 
 void PACalibrationPanel::store_result(const std::string& provider_id) {
     result_spool_.reset();
-    lv_subject_set_int(&can_save_spool_, 0);
-    lv_subject_set_string(&spool_text_, "");
+    lane_target_ = helix::pa::lane_for_result(result_tool_);
+    lv_subject_set_int(&can_save_spool_, lane_target_ ? 1 : 0);
+    lv_subject_set_string(&spool_text_, spool_status_text(std::nullopt).c_str());
     if (!api_) {
         return;
     }
-    lv_subject_set_string(&spool_text_, lv_tr("Looking for the active spool..."));
 
     helix::pa::SavedK saved;
     saved.k = result_k_;
@@ -806,46 +806,52 @@ void PACalibrationPanel::store_result(const std::string& provider_id) {
                     return;
                 }
                 result_spool_ = spool;
-                switch (found) {
-                case helix::pa::SpoolLookup::Found:
-                    lv_subject_set_string(
-                        &spool_text_,
-                        fmt::format(fmt::runtime(lv_tr("Active spool: {}")), spool->display_name())
-                            .c_str());
-                    lv_subject_set_int(&can_save_spool_, 1);
-                    break;
-                case helix::pa::SpoolLookup::NoSpool:
-                    lv_subject_set_string(&spool_text_, lv_tr("No active Spoolman spool."));
-                    break;
-                case helix::pa::SpoolLookup::Unavailable:
-                    lv_subject_set_string(&spool_text_, "");
-                    break;
-                }
+                lv_subject_set_string(&spool_text_, spool_status_text(found).c_str());
+                lv_subject_set_int(&can_save_spool_,
+                                   lane_target_ || found == helix::pa::SpoolLookup::Found ? 1 : 0);
             }));
 }
 
+std::string
+PACalibrationPanel::spool_status_text(std::optional<helix::pa::SpoolLookup> found) const {
+    const std::string lane_text =
+        lane_target_ ? fmt::format(fmt::runtime(lv_tr("Saves to {}.")), lane_target_->label)
+                     : std::string();
+    if (!found) {
+        return api_ ? (lane_text.empty() ? std::string(lv_tr("Looking for the active spool..."))
+                                         : lane_text)
+                    : lane_text;
+    }
+    switch (*found) {
+    case helix::pa::SpoolLookup::Found:
+        return fmt::format(fmt::runtime(lv_tr("Active spool: {}")), result_spool_->display_name());
+    case helix::pa::SpoolLookup::NoSpool:
+        return lane_text.empty() ? std::string(lv_tr("No active Spoolman spool.")) : lane_text;
+    case helix::pa::SpoolLookup::Unavailable:
+        return lane_text;
+    }
+    return {};
+}
+
 void PACalibrationPanel::save_to_spool() {
-    if (state_ != COMPLETE || !api_ || !result_spool_ || result_spool_->filament_id <= 0) {
+    const bool has_filament = result_spool_ && result_spool_->filament_id > 0;
+    if (state_ != COMPLETE || (!lane_target_ && (!api_ || !has_filament))) {
         return;
     }
     lv_subject_set_int(&can_save_spool_, 0);
-    const std::string name = result_spool_->display_name();
-    helix::pa::save_to_filament(
-        *api_, result_spool_->filament_id, result_k_, lv_tr("Pressure advance"),
-        object_lifetime_.bg_cb(
-            "PACalibrationPanel::spool_saved",
-            [this, name]() {
-                lv_subject_set_string(
-                    &spool_text_, fmt::format(fmt::runtime(lv_tr("Saved to {}. It applies whenever "
-                                                                 "this filament becomes active.")),
-                                              name)
-                                      .c_str());
-            }),
-        object_lifetime_.bg_cb(
-            "PACalibrationPanel::spool_save_failed", [this](const MoonrakerError& err) {
-                lv_subject_set_int(&can_save_spool_, 1);
-                helix::notify_error_tr(TR_NOOP("Failed to save to Spoolman: {}"), err);
-            }));
+    helix::pa::SaveCallbacks done;
+    done.saved =
+        object_lifetime_.bg_cb("PACalibrationPanel::spool_saved", [this](const std::string& note) {
+            lv_subject_set_string(&spool_text_, note.c_str());
+        });
+    done.spoolman_failed = object_lifetime_.bg_cb(
+        "PACalibrationPanel::spool_save_failed", [this](const MoonrakerError& err) {
+            lv_subject_set_int(&can_save_spool_, 1);
+            helix::notify_error_tr(TR_NOOP("Failed to save to Spoolman: {}"), err);
+        });
+    done.lane_refused = [this]() { lv_subject_set_int(&can_save_spool_, 1); };
+    helix::pa::save_result(api_, result_tool_, result_k_, helix::pa::nozzle_on(selected_heater()),
+                           has_filament ? result_spool_ : std::nullopt, std::move(done));
 }
 
 void PACalibrationPanel::on_error(const std::string& message) {

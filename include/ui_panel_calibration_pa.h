@@ -11,6 +11,7 @@
 #include "overlay_base.h"
 #include "pa_calibration.h"
 #include "pa_calibration_run.h"
+#include "pa_result_store.h"
 #include "spoolman_types.h"
 #include "subject_managed_panel.h"
 
@@ -281,6 +282,8 @@ class PACalibrationPanel : public OverlayBase {
     /// clients, and offer Save to Spool when the spool can hold it.
     void store_result(const std::string& provider_id);
     void save_to_spool();
+    /// The line under Save to Spool: what the spool lookup found, and the lane it also writes to.
+    std::string spool_status_text(std::optional<helix::pa::SpoolLookup> found) const;
 
     /// Split a firmware refusal into a short title and the verbatim detail.
     /// The machine's own sentence is the most valuable text on the screen when
@@ -329,6 +332,8 @@ class PACalibrationPanel : public OverlayBase {
     std::string filament_material_;
     /// The spool the result belongs to, when Spoolman named one.
     std::optional<SpoolInfo> result_spool_;
+    /// The lane Save to Spool writes to, when one feeds the measured tool and holds a spool.
+    std::optional<helix::pa::LaneTarget> lane_target_;
 
     /// The run in progress, whatever kind the printer needs. Its stop() ends it
     /// at the next safe point and sends what the printer is owed.

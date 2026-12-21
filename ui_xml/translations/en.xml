@@ -3014,6 +3014,7 @@
   <translation tag="Load a matching spool, or load any slot by hand and resume." en="Load a matching spool, or load any slot by hand and resume."/>
   <translation tag="Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one" en="Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one"/>
   <translation tag="Load a new spool into {}, or turn on auto refill with a matching spool, then resume." en="Load a new spool into {}, or turn on auto refill with a matching spool, then resume."/>
+  <translation tag="Load a spool into the lane first" en="Load a spool into the lane first"/>
   <translation tag="Load all stopped" en="Load all stopped"/>
   <translation tag="Load and Measure" en="Load and Measure"/>
   <translation tag="Load and purge" en="Load and purge"/>
@@ -3507,6 +3508,7 @@
   <translation tag="No jobs in queue" en="No jobs in queue"/>
   <translation tag="No lane holds filament" en="No lane holds filament"/>
   <translation tag="No lane holds filament, so none can be pulled back. Clearing cuts the filament in the extruder and withdraws it." en="No lane holds filament, so none can be pulled back. Clearing cuts the filament in the extruder and withdraws it."/>
+  <translation tag="No lane to save to" en="No lane to save to"/>
   <translation tag="No macro devices configured" en="No macro devices configured"/>
   <translation tag="No macros available" en="No macros available"/>
   <translation tag="No matches in SpoolmanDB" en="No matches in SpoolmanDB"/>
@@ -4761,6 +4763,8 @@
   <translation tag="Saved to crash_report.txt (QR not available)" en="Saved to crash_report.txt (QR not available)"/>
   <translation tag="Saved to printer configuration." en="Saved to printer configuration."/>
   <translation tag="Saved to the printer config. It survives a restart." en="Saved to the printer config. It survives a restart."/>
+  <translation tag="Saved to {} and its Spoolman filament." en="Saved to {} and its Spoolman filament."/>
+  <translation tag="Saved to {}." en="Saved to {}."/>
   <translation tag="Saved to {}. It applies whenever this filament becomes active." en="Saved to {}. It applies whenever this filament becomes active."/>
   <translation tag="Saved values, and whether to ask before running" en="Saved values, and whether to ask before running"/>
   <translation tag="Saved {} mm" en="Saved {} mm"/>
@@ -4775,6 +4779,7 @@
   <translation tag="Saves to Klipper config and restarts Klipper." en="Saves to Klipper config and restarts Klipper."/>
   <translation tag="Saves to Klipper config and restarts firmware." en="Saves to Klipper config and restarts firmware."/>
   <translation tag="Saves to Spoolman spool #{}" en="Saves to Spoolman spool #{}"/>
+  <translation tag="Saves to {}." en="Saves to {}."/>
   <translation tag="Saves when the filament operation finishes." en="Saves when the filament operation finishes."/>
   <translation tag="Saves when the filament operation on {} finishes." en="Saves when the filament operation on {} finishes."/>
   <translation tag="Saves when the load finishes." en="Saves when the load finishes."/>
@@ -4966,6 +4971,8 @@
   <translation tag="Set up" en="Set up"/>
   <translation tag="Set up your label printer in Settings" en="Set up your label printer in Settings"/>
   <translation tag="Set what is really selected and loaded. Nothing moves." en="Set what is really selected and loaded. Nothing moves."/>
+  <translation tag="Sets the default for every filament on this extruder, and restarts Klipper." en="Sets the default for every filament on this extruder, and restarts Klipper."/>
+  <translation tag="Sets the default for every filament on this extruder. A spool&apos;s or lane&apos;s saved value replaces it while that spool is loaded." en="Sets the default for every filament on this extruder. A spool&apos;s or lane&apos;s saved value replaces it while that spool is loaded."/>
   <translation tag="Sets the printer up for work by hand.&#10;&#10;- The chamber light turns on and stays on.&#10;- Heaters turn off and the motors are released.&#10;- The toolhead stays powered: switch the printer off before unplugging anything.&#10;- Tap Service Mode again to leave." en="Sets the printer up for work by hand.&#10;&#10;- The chamber light turns on and stays on.&#10;- Heaters turn off and the motors are released.&#10;- The toolhead stays powered: switch the printer off before unplugging anything.&#10;- Tap Service Mode again to leave."/>
   <translation tag="Setting the nozzle height" en="Setting the nozzle height"/>
   <translation tag="Settings" en="Settings"/>

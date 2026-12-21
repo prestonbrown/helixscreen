@@ -1446,6 +1446,7 @@ translations:
   'Klipper: {}': 'Klipper: {}'
   'Learn the basics: the setup wizard, moving around the screens, and touch gestures.': 'Leer de basis: de installatiewizard, navigeren tussen schermen en aanraakgebaren.'
   Load a new spool into {}, or turn on auto refill with a matching spool, then resume.: Laad een nieuwe spoel in {} of zet automatisch bijvullen aan met een passende spoel, hervat dan.
+  Load a spool into the lane first: 'Plaats eerst een spoel in de baan'
   Load all stopped: Alles laden gestopt
   Load and Measure: 'Laden en meten'
   "Load and purge": "Laden en purgen"
@@ -3723,6 +3724,7 @@ translations:
   No jobs in queue: Geen opdrachten in de wachtrij
   No lane holds filament: Geen baan bevat filament
   No lane holds filament, so none can be pulled back. Clearing cuts the filament in the extruder and withdraws it.: Geen baan bevat filament, dus er kan niets worden teruggetrokken. Vrijmaken knipt het filament in de extruder af en trekt het terug.
+  No lane to save to: 'Geen baan om op te slaan'
   No macro devices configured: Geen macro-apparaten geconfigureerd
   No macros available: Geen macro's beschikbaar
   No matches in SpoolmanDB: Geen resultaten in SpoolmanDB
@@ -5013,6 +5015,8 @@ translations:
   Saved to crash_report.txt (QR not available): Opgeslagen in crash_report.txt (QR niet beschikbaar)
   Saved to printer configuration.: Opgeslagen in printerconfiguratie.
   Saved to the printer config. It survives a restart.: Opgeslagen in de printerconfig. Het blijft na een herstart behouden.
+  Saved to {} and its Spoolman filament.: 'Opgeslagen op {} en het bijbehorende Spoolman-filament.'
+  Saved to {}.: 'Opgeslagen op {}.'
   Saved to {}. It applies whenever this filament becomes active.: Opgeslagen op {}. Het wordt toegepast zodra dit filament actief wordt.
   Saved values, and whether to ask before running: Opgeslagen waarden, en of er gevraagd wordt voor het uitvoeren
   Saved, but Spoolman is offline, so price, location, lot and notes weren't.: 'Opgeslagen, maar Spoolman is offline, dus prijs, locatie, lot en notities niet.'
@@ -5024,6 +5028,7 @@ translations:
   Saves to Klipper config and restarts Klipper.: "Slaat op in de Klipper-configuratie en herstart Klipper."
   Saves to Klipper config and restarts firmware.: Slaat op in Klipper-config en herstart de firmware.
   'Saves to Spoolman spool #{}': 'Slaat op in Spoolman-spoel #{}'
+  Saves to {}.: 'Wordt opgeslagen op {}.'
   Saves when the filament operation finishes.: Wordt opgeslagen als de filamentactie klaar is.
   Saves when the filament operation on {} finishes.: Wordt opgeslagen als de filamentactie op {} klaar is.
   Saves when the load finishes.: Wordt opgeslagen als het laden klaar is.
@@ -5220,6 +5225,9 @@ translations:
   Set up: Instellen
   Set up your label printer in Settings: Stel je labelprinter in via Instellingen
   Set what is really selected and loaded. Nothing moves.: Stel in wat echt geselecteerd en geladen is. Er beweegt niets.
+  Sets the default for every filament on this extruder, and restarts Klipper.: 'Stelt de standaardwaarde in voor elk filament op deze extruder en start Klipper opnieuw.'
+  ? Sets the default for every filament on this extruder. A spool's or lane's saved value replaces it while that spool is loaded.
+  : 'Stelt de standaardwaarde in voor elk filament op deze extruder. De opgeslagen waarde van een spoel of baan vervangt die zolang die spoel geladen is.'
   ? "Sets the printer up for work by hand.\n\n- The chamber light turns on and stays on.\n- Heaters turn off and the motors are released.\n- The toolhead stays powered: switch the printer off before unplugging anything.\n- Tap Service Mode again to leave."
   : "Maakt de printer klaar voor handwerk.\n\n- De kamerverlichting gaat aan en blijft aan.\n- De verwarming gaat uit en de motoren worden vrijgegeven.\n- De printkop blijft onder stroom: zet de printer uit voordat je iets loskoppelt.\n- Tik opnieuw op Servicemodus om af te sluiten."
   Setting the nozzle height: Nozzlehoogte instellen

@@ -3014,6 +3014,7 @@
   <translation tag="Load a matching spool, or load any slot by hand and resume." es="Carga una bobina compatible, o carga cualquier ranura a mano y reanuda."/>
   <translation tag="Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one" es="Cargue una bobina nueva en esta ranura, o active el rellenado automático para cambiar a una equivalente"/>
   <translation tag="Load a new spool into {}, or turn on auto refill with a matching spool, then resume." es="Carga una bobina nueva en {}, o activa el rellenado automático con una bobina compatible, y reanuda."/>
+  <translation tag="Load a spool into the lane first" es="Coloque primero una bobina en el carril"/>
   <translation tag="Load all stopped" es="Carga de todo detenida"/>
   <translation tag="Load and Measure" es="Cargar y medir"/>
   <translation tag="Load and purge" es="Cargar y purgar"/>
@@ -3507,6 +3508,7 @@
   <translation tag="No jobs in queue" es="Sin trabajos en cola"/>
   <translation tag="No lane holds filament" es="Ningún carril tiene filamento"/>
   <translation tag="No lane holds filament, so none can be pulled back. Clearing cuts the filament in the extruder and withdraws it." es="Ningún carril tiene filamento, así que no se puede retraer ninguno. Al vaciar se corta el filamento del extrusor y se extrae."/>
+  <translation tag="No lane to save to" es="No hay carril donde guardar"/>
   <translation tag="No macro devices configured" es="No hay dispositivos de macro configurados"/>
   <translation tag="No macros available" es="No hay macros disponibles"/>
   <translation tag="No matches in SpoolmanDB" es="Sin resultados en SpoolmanDB"/>
@@ -4761,6 +4763,8 @@
   <translation tag="Saved to crash_report.txt (QR not available)" es="Guardado en crash_report.txt (QR no disponible)"/>
   <translation tag="Saved to printer configuration." es="Guardado en la configuración de la impresora."/>
   <translation tag="Saved to the printer config. It survives a restart." es="Guardado en la configuración de la impresora. Se conserva tras reiniciar."/>
+  <translation tag="Saved to {} and its Spoolman filament." es="Guardado en {} y en su filamento de Spoolman."/>
+  <translation tag="Saved to {}." es="Guardado en {}."/>
   <translation tag="Saved to {}. It applies whenever this filament becomes active." es="Guardado en {}. Se aplica cada vez que este filamento se activa."/>
   <translation tag="Saved values, and whether to ask before running" es="Valores guardados y si se debe preguntar antes de ejecutar"/>
   <translation tag="Saved {} mm" es="Guardado {} mm"/>
@@ -4775,6 +4779,7 @@
   <translation tag="Saves to Klipper config and restarts Klipper." es="Guarda en la configuración de Klipper y reinicia Klipper."/>
   <translation tag="Saves to Klipper config and restarts firmware." es="Guarda en la configuración de Klipper y reinicia el firmware."/>
   <translation tag="Saves to Spoolman spool #{}" es="Se guarda en la bobina #{} de Spoolman"/>
+  <translation tag="Saves to {}." es="Se guardará en {}."/>
   <translation tag="Saves when the filament operation finishes." es="Se guarda cuando termina la operación de filamento."/>
   <translation tag="Saves when the filament operation on {} finishes." es="Se guarda cuando termina la operación de filamento en {}."/>
   <translation tag="Saves when the load finishes." es="Se guarda cuando termina la carga."/>
@@ -4966,6 +4971,8 @@
   <translation tag="Set up" es="Configurar"/>
   <translation tag="Set up your label printer in Settings" es="Configure su impresora de etiquetas en Ajustes"/>
   <translation tag="Set what is really selected and loaded. Nothing moves." es="Indica qué está realmente seleccionado y cargado. Nada se mueve."/>
+  <translation tag="Sets the default for every filament on this extruder, and restarts Klipper." es="Establece el valor predeterminado para todos los filamentos de este extrusor y reinicia Klipper."/>
+  <translation tag="Sets the default for every filament on this extruder. A spool&apos;s or lane&apos;s saved value replaces it while that spool is loaded." es="Establece el valor predeterminado para todos los filamentos de este extrusor. El valor guardado de una bobina o carril lo sustituye mientras esa bobina esté cargada."/>
   <translation tag="Sets the printer up for work by hand.&#10;&#10;- The chamber light turns on and stays on.&#10;- Heaters turn off and the motors are released.&#10;- The toolhead stays powered: switch the printer off before unplugging anything.&#10;- Tap Service Mode again to leave." es="Prepara la impresora para trabajar a mano.&#10;&#10;- La luz de cámara se enciende y permanece encendida.&#10;- Los calentadores se apagan y los motores se liberan.&#10;- El cabezal sigue con corriente: apaga la impresora antes de desconectar nada.&#10;- Toca Modo de servicio de nuevo para salir."/>
   <translation tag="Setting the nozzle height" es="Ajustando la altura de la boquilla"/>
   <translation tag="Settings" es="Ajustes"/>

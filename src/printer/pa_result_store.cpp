@@ -4,11 +4,18 @@
 #include "pa_result_store.h"
 
 #include "ams_state.h"
+#include "app_globals.h"
+#include "display_numbering.h"
 #include "i_moonraker_api.h"
+#include "klipper_extruder_naming.h"
+#include "lane_pressure_advance.h"
+#include "nozzle_size.h"
+#include "printer_state.h"
 
 #include <spdlog/spdlog.h>
 
 #include <ctime>
+#include <fmt/format.h>
 
 namespace helix::pa {
 
@@ -19,6 +26,88 @@ SpoolLookup classify_spool(const std::optional<SpoolInfo>& spool) {
 int spool_feeding_tool(int tool) {
     const auto lane = AmsState::instance().lane_feeding_tool(tool);
     return lane && lane->info.spoolman_id > 0 ? lane->info.spoolman_id : 0;
+}
+
+std::optional<LaneTarget> lane_for_result(int tool) {
+    auto& ams = AmsState::instance();
+    const auto lane = ams.lane_feeding_tool(tool);
+    const AmsBackend* backend = ams.get_backend();
+    if (!lane || backend == nullptr || !lane->info.is_present()) {
+        return std::nullopt;
+    }
+    return LaneTarget{lane->slot, ui::backend_lane_label(*backend, lane->slot)};
+}
+
+std::optional<double> nozzle_on(const std::string& extruder) {
+    return nozzle_size::head_nozzle(nozzle_size::inputs_from_state(get_printer_state()),
+                                    tool_number_for_extruder(extruder).value_or(0));
+}
+
+AmsError save_to_lane(int tool, float k, std::optional<double> nozzle_mm, std::string_view source) {
+    auto& ams = AmsState::instance();
+    const auto target = lane_for_result(tool);
+    if (!target || !lane_pa::valid_k(k)) {
+        return AmsError(AmsResult::SLOT_NOT_AVAILABLE,
+                        "no lane holding a spool feeds tool " + std::to_string(tool),
+                        lv_tr("No lane to save to"), lv_tr("Load a spool into the lane first"));
+    }
+    const auto lane = ams.lane_feeding_tool(tool);
+    SlotInfo edited = lane->info;
+    edited.pressure_advance = k;
+    edited.pressure_advance_nozzle_mm = nozzle_mm;
+    edited.pressure_advance_source = std::string(source);
+    return ams.commit_slot_edit(lane->slot, lane->info, edited, SlotEditOrigin::User);
+}
+
+std::string saved_note(const std::optional<LaneTarget>& lane, const std::string& filament_name) {
+    if (lane && !filament_name.empty()) {
+        return fmt::format(fmt::runtime(lv_tr("Saved to {} and its Spoolman filament.")),
+                           lane->label);
+    }
+    if (lane) {
+        return fmt::format(fmt::runtime(lv_tr("Saved to {}.")), lane->label);
+    }
+    if (!filament_name.empty()) {
+        return fmt::format(fmt::runtime(lv_tr("Saved to {}. It applies whenever this filament "
+                                              "becomes active.")),
+                           filament_name);
+    }
+    return {};
+}
+
+void save_result(IMoonrakerAPI* api, int tool, float k, std::optional<double> nozzle_mm,
+                 const std::optional<SpoolInfo>& spool, SaveCallbacks callbacks) {
+    const auto lane = lane_for_result(tool);
+    if (lane) {
+        const AmsError err = save_to_lane(tool, k, nozzle_mm, "calibration");
+        if (!err.success()) {
+            ui::notify_ams_error(err, "Save pressure advance to lane");
+            if (callbacks.lane_refused) {
+                callbacks.lane_refused();
+            }
+            return;
+        }
+    }
+    const bool to_filament = api != nullptr && spool && spool->filament_id > 0;
+    const std::string name = to_filament ? spool->display_name() : std::string();
+    if (!to_filament) {
+        if (callbacks.saved) {
+            callbacks.saved(saved_note(lane, name));
+        }
+        return;
+    }
+    save_to_filament(
+        *api, spool->filament_id, k, lv_tr("Pressure advance"),
+        [lane, name, saved = callbacks.saved]() {
+            if (saved) {
+                saved(saved_note(lane, name));
+            }
+        },
+        [failed = callbacks.spoolman_failed](const MoonrakerError& err) {
+            if (failed) {
+                failed(err);
+            }
+        });
 }
 
 namespace {

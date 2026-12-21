@@ -1447,6 +1447,7 @@ translations:
   'Klipper: {}': "Klipper: {}"
   "Learn the basics: the setup wizard, moving around the screens, and touch gestures.": "Lo básico: el asistente de configuración, cómo moverse entre pantallas y los gestos táctiles."
   Load a new spool into {}, or turn on auto refill with a matching spool, then resume.: Carga una bobina nueva en {}, o activa el rellenado automático con una bobina compatible, y reanuda.
+  Load a spool into the lane first: 'Coloque primero una bobina en el carril'
   Load all stopped: Carga de todo detenida
   Load and Measure: 'Cargar y medir'
   "Load and purge": "Cargar y purgar"
@@ -3638,6 +3639,7 @@ translations:
   No jobs in queue: Sin trabajos en cola
   No lane holds filament: 'Ningún carril tiene filamento'
   No lane holds filament, so none can be pulled back. Clearing cuts the filament in the extruder and withdraws it.: 'Ningún carril tiene filamento, así que no se puede retraer ninguno. Al vaciar se corta el filamento del extrusor y se extrae.'
+  No lane to save to: 'No hay carril donde guardar'
   No macro devices configured: No hay dispositivos de macro configurados
   No macros available: No hay macros disponibles
   No matches in SpoolmanDB: 'Sin resultados en SpoolmanDB'
@@ -4918,6 +4920,8 @@ translations:
   Saved to crash_report.txt (QR not available): Guardado en crash_report.txt (QR no disponible)
   Saved to printer configuration.: Guardado en la configuración de la impresora.
   Saved to the printer config. It survives a restart.: "Guardado en la configuración de la impresora. Se conserva tras reiniciar."
+  Saved to {} and its Spoolman filament.: 'Guardado en {} y en su filamento de Spoolman.'
+  Saved to {}.: 'Guardado en {}.'
   Saved to {}. It applies whenever this filament becomes active.: Guardado en {}. Se aplica cada vez que este filamento se activa.
   Saved values, and whether to ask before running: 'Valores guardados y si se debe preguntar antes de ejecutar'
   Saved, but Spoolman is offline, so price, location, lot and notes weren't.: 'Guardado, pero Spoolman está desconectado, así que el precio, la ubicación, el lote y las notas no.'
@@ -4929,6 +4933,7 @@ translations:
   Saves to Klipper config and restarts Klipper.: "Guarda en la configuración de Klipper y reinicia Klipper."
   Saves to Klipper config and restarts firmware.: Guarda en la configuración de Klipper y reinicia el firmware.
   'Saves to Spoolman spool #{}': 'Se guarda en la bobina #{} de Spoolman'
+  Saves to {}.: 'Se guardará en {}.'
   Saves when the filament operation finishes.: 'Se guarda cuando termina la operación de filamento.'
   Saves when the filament operation on {} finishes.: 'Se guarda cuando termina la operación de filamento en {}.'
   Saves when the load finishes.: 'Se guarda cuando termina la carga.'
@@ -5126,6 +5131,9 @@ translations:
   Set up: Configurar
   Set up your label printer in Settings: Configure su impresora de etiquetas en Ajustes
   Set what is really selected and loaded. Nothing moves.: 'Indica qué está realmente seleccionado y cargado. Nada se mueve.'
+  Sets the default for every filament on this extruder, and restarts Klipper.: 'Establece el valor predeterminado para todos los filamentos de este extrusor y reinicia Klipper.'
+  ? Sets the default for every filament on this extruder. A spool's or lane's saved value replaces it while that spool is loaded.
+  : 'Establece el valor predeterminado para todos los filamentos de este extrusor. El valor guardado de una bobina o carril lo sustituye mientras esa bobina esté cargada.'
   ? "Sets the printer up for work by hand.\n\n- The chamber light turns on and stays on.\n- Heaters turn off and the motors are released.\n- The toolhead stays powered: switch the printer off before unplugging anything.\n- Tap Service Mode again to leave."
   : "Prepara la impresora para trabajar a mano.\n\n- La luz de cámara se enciende y permanece encendida.\n- Los calentadores se apagan y los motores se liberan.\n- El cabezal sigue con corriente: apaga la impresora antes de desconectar nada.\n- Toca Modo de servicio de nuevo para salir."
   Setting the nozzle height: Ajustando la altura de la boquilla

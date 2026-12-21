@@ -3014,6 +3014,7 @@
   <translation tag="Load a matching spool, or load any slot by hand and resume." tr="Eşleşen bir makara takın veya herhangi bir yuvayı elle yükleyip baskıya devam edin."/>
   <translation tag="Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one" tr="Bu yuvaya yeni bir makara takın veya eşleşen makaraya geçmek için otomatik takviyeyi açın"/>
   <translation tag="Load a new spool into {}, or turn on auto refill with a matching spool, then resume." tr="{} bölümüne yeni bir makara takın veya uyumlu makaradan otomatik takviyeyi açıp baskıyı sürdürün."/>
+  <translation tag="Load a spool into the lane first" tr="Önce kanala bir makara yerleştirin"/>
   <translation tag="Load all stopped" tr="Tüm yükleme işlemleri durdu"/>
   <translation tag="Load and Measure" tr="Yükle ve Ölç"/>
   <translation tag="Load and purge" tr="Yükle ve Nozul Temizle"/>
@@ -3507,6 +3508,7 @@
   <translation tag="No jobs in queue" tr="Kuyrukta iş yok"/>
   <translation tag="No lane holds filament" tr="Hiçbir kanalda filament yok"/>
   <translation tag="No lane holds filament, so none can be pulled back. Clearing cuts the filament in the extruder and withdraws it." tr="Hiçbir kanalda filament yok; bu nedenle geri çekilecek filament bulunmuyor. Temizleme işlemi, ekstrüderdeki filamenti kesip geri çeker."/>
+  <translation tag="No lane to save to" tr="Kaydedilecek kanal yok"/>
   <translation tag="No macro devices configured" tr="Yapılandırılmış makro cihazı yok"/>
   <translation tag="No macros available" tr="Kullanılabilir makro yok"/>
   <translation tag="No matches in SpoolmanDB" tr="SpoolmanDB&apos;de eşleşme bulunamadı"/>
@@ -4761,6 +4763,8 @@
   <translation tag="Saved to crash_report.txt (QR not available)" tr="crash_report.txt dosyasına kaydedildi (QR kullanılamıyor)"/>
   <translation tag="Saved to printer configuration." tr="Yazıcı yapılandırmasına kaydedildi."/>
   <translation tag="Saved to the printer config. It survives a restart." tr="Yazıcı yapılandırmasına kaydedildi. Yeniden başlatmadan sonra da korunur."/>
+  <translation tag="Saved to {} and its Spoolman filament." tr="{} konumuna ve Spoolman filamentine kaydedildi."/>
+  <translation tag="Saved to {}." tr="{} konumuna kaydedildi."/>
   <translation tag="Saved to {}. It applies whenever this filament becomes active." tr="{} konumuna kaydedildi. Bu filament etkin olduğunda uygulanır."/>
   <translation tag="Saved values, and whether to ask before running" tr="Kaydedilen değerler ve çalıştırmadan önce onay istenip istenmeyeceği"/>
   <translation tag="Saved {} mm" tr="{} mm kaydedildi"/>
@@ -4775,6 +4779,7 @@
   <translation tag="Saves to Klipper config and restarts Klipper." tr="Klipper yapılandırmasına kaydeder ve Klipper&apos;ı yeniden başlatır."/>
   <translation tag="Saves to Klipper config and restarts firmware." tr="Klipper yapılandırmasına kaydeder ve firmware’i yeniden başlatır."/>
   <translation tag="Saves to Spoolman spool #{}" tr="Spoolman makarası #{} için kaydeder"/>
+  <translation tag="Saves to {}." tr="{} konumuna kaydedilecek."/>
   <translation tag="Saves when the filament operation finishes." tr="Filament işlemi tamamlandığında kaydeder."/>
   <translation tag="Saves when the filament operation on {} finishes." tr="{} üzerindeki filament işlemi tamamlandığında kaydeder."/>
   <translation tag="Saves when the load finishes." tr="Yükleme tamamlandığında kaydeder."/>
@@ -4966,6 +4971,8 @@
   <translation tag="Set up" tr="Kur"/>
   <translation tag="Set up your label printer in Settings" tr="Etiket yazıcınızı Ayarlar&apos;dan kurun"/>
   <translation tag="Set what is really selected and loaded. Nothing moves." tr="Gerçekte seçili ve yüklü olanı belirtin. Herhangi bir hareket gerçekleşmez."/>
+  <translation tag="Sets the default for every filament on this extruder, and restarts Klipper." tr="Bu ekstrüderdeki tüm filamentler için varsayılanı ayarlar ve Klipper&apos;ı yeniden başlatır."/>
+  <translation tag="Sets the default for every filament on this extruder. A spool&apos;s or lane&apos;s saved value replaces it while that spool is loaded." tr="Bu ekstrüderdeki tüm filamentler için varsayılanı ayarlar. Bir makara veya kanal için kaydedilen değer, o makara yüklü olduğu sürece bunun yerine geçer."/>
   <translation tag="Sets the printer up for work by hand.&#10;&#10;- The chamber light turns on and stays on.&#10;- Heaters turn off and the motors are released.&#10;- The toolhead stays powered: switch the printer off before unplugging anything.&#10;- Tap Service Mode again to leave." tr="Yazıcıyı elle çalışmaya hazırlar.&#10;&#10;- Kabin ışığı yanar ve açık kalır.&#10;- Isıtıcılar kapanır ve motorlar serbest bırakılır.&#10;- Baskı kafası enerjili kalır: herhangi bir şeyi çıkarmadan önce yazıcıyı kapatın.&#10;- Çıkmak için Servis Modu&apos;na tekrar dokunun."/>
   <translation tag="Setting the nozzle height" tr="Nozul yüksekliği ayarlanıyor"/>
   <translation tag="Settings" tr="Ayarlar"/>
