@@ -28,6 +28,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
+import helix_gcode_reader
 import helix_printer_cfg
 
 COMPANIONS_FEATURE = "klipper_companions"
@@ -196,6 +197,37 @@ def ensure_include(config_dir: str, job_active: bool = False,
     return added
 
 
+PENDING_MARKER = ".helix_restart_pending"
+
+
+def _marker_path(config_dir: str) -> Path:
+    return Path(config_dir) / PENDING_MARKER
+
+
+def write_pending_marker(config_dir: str, message: str) -> None:
+    """Record that Klipper holds an older SAVE_CONFIG block than printer.cfg
+    until it restarts, where a Moonraker restart cannot lose it."""
+    helix_gcode_reader.atomic_write_text(str(_marker_path(config_dir)),
+                                         json.dumps({"message": message}))
+
+
+def read_pending_marker(config_dir: str) -> Optional[str]:
+    """The message of a pending restart, or None."""
+    try:
+        record = json.loads(_marker_path(config_dir).read_text())
+    except (OSError, ValueError):
+        return None
+    message = record.get("message") if isinstance(record, dict) else None
+    return message if isinstance(message, str) and message else None
+
+
+def clear_pending_marker(config_dir: str) -> None:
+    try:
+        _marker_path(config_dir).unlink()
+    except OSError:
+        pass
+
+
 def read_text(path: Path) -> str:
     with open(str(path), encoding="utf-8") as f:
         return f.read()
@@ -322,7 +354,11 @@ class CompanionManager:
         klipper_path = info.get("klipper_path") or None
         error = info.get("state_message", "") if info.get("state") == "error" else ""
         objects: Optional[List[str]] = None
-        job_active = False
+        # Klipper reads printer.cfg while it starts, before Moonraker reports
+        # it started: a block edit made then is never read by that run, and the
+        # run's own copy of the old block would overwrite it. Edits wait for
+        # ready, like they wait for a job.
+        job_active = info.get("state") == "startup"
         if info.get("state") == "ready":
             try:
                 objects = list(await apis.get_object_list())
@@ -358,6 +394,7 @@ class CompanionManager:
                 entry["restart_pending"] = False
                 entry.pop("restart_required", None)
                 entry.pop("message", None)
+            clear_pending_marker(config_dir)
         block_edit = None
         for action in actions:
             kind = action[0]
@@ -407,12 +444,18 @@ class CompanionManager:
                 self.state[c.name]["reason"] = None
         restarting = any(a[0] == "restart" for a in actions)
         if block_edit is not None and block_edit.message() and not restarting:
+            try:
+                write_pending_marker(config_dir, block_edit.message())
+            except OSError:
+                logging.exception("HelixPrint: could not record the pending Klipper restart")
+        pending = read_pending_marker(config_dir)
+        if pending is not None:
             # Klipper must restart before a SAVE_CONFIG, or the edit is lost;
             # the screen offers its own restart on this flag. A restart this
             # sync already sent needs no offer.
             for entry in self.state.values():
                 entry["restart_required"] = True
-                entry["message"] = block_edit.message()
+                entry["message"] = pending
         if self.status() != before:
             self.helix.notify_features_changed()
 

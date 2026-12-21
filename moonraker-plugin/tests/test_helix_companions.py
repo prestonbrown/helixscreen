@@ -465,3 +465,37 @@ async def test_a_block_edit_in_a_sync_that_restarts_klipper_asks_for_no_second_r
     assert apis.gcode == ["RESTART"]
     assert cfg.read_text().count("<--") == 1  # the block was merged
     assert "restart_required" not in manager.status()["helix_pa_gauge"]
+
+
+@pytest.mark.asyncio
+async def test_sync_during_klippy_startup_leaves_the_block_alone(tmp_path):
+    # Klipper read printer.cfg before Moonraker reports it started: an edit now
+    # is never read by that run, and the clear at klippy_started would hide it.
+    manager, cfg, config = _split_manager(tmp_path, "standby")
+    await manager.sync()
+    broken = "[printer]\n" + _SPLIT
+    cfg.write_text(broken)
+    manager.helix.klippy_apis.info["state"] = "startup"
+    await manager.sync()
+    assert cfg.read_text() == broken
+    manager.helix.klippy_apis.info["state"] = "ready"
+    await manager.sync()
+    assert cfg.read_text() != broken
+
+
+@pytest.mark.asyncio
+async def test_the_pending_restart_survives_a_moonraker_restart_until_klippy_starts(tmp_path):
+    manager, cfg, config = _split_manager(tmp_path, "standby")
+    await manager.sync()
+    cfg.write_text("[printer]\n" + _SPLIT)
+    await manager.sync()
+    assert manager.status()["helix_pa_gauge"]["restart_required"] is True
+    # A new process: no memory of the edit, a repaired file.
+    reborn = hc.CompanionManager(manager.helix, plugin_dir=manager.plugin_dir)
+    await reborn.sync()
+    assert reborn.status()["helix_pa_gauge"]["restart_required"] is True
+    await reborn._on_klippy_started()
+    assert "restart_required" not in reborn.status()["helix_pa_gauge"]
+    again = hc.CompanionManager(manager.helix, plugin_dir=manager.plugin_dir)
+    await again.sync()
+    assert "restart_required" not in again.status()["helix_pa_gauge"]
