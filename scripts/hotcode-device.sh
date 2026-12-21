@@ -8,9 +8,9 @@
 #
 #   snap                one record: helix-screen status, smaps_rollup, text RSS,
 #                       meminfo, and klippy/moonraker major faults
-#   refault             snap; clear_refs and MADV_PAGEOUT the text; text RSS at
-#                       +1 s, +8 s, +120 s; snap. The steady-state number
-#   trace SECS OUT      MADV_PAGEOUT the text and drop the binary from page cache,
+#   refault             snap; clear_refs, page the text out and drop it from page
+#                       cache; text RSS at +1 s, +8 s, +120 s; snap. The steady state
+#   trace SECS OUT      page the text out and drop the binary from page cache,
 #                       idle SECS, write the text segment's pagemap to OUT. Run it
 #                       on a process started with read_ahead_kb=0 (ra-set), or
 #                       readahead fills the window and every page looks touched
@@ -18,41 +18,136 @@
 #   faults              one timestamped line of major faults and text RSS, for a
 #                       long idle run sampled every few minutes
 #
+# Paging out uses process_madvise(MADV_PAGEOUT) where the kernel has it (5.10+), and on
+# MIPS kernels without it (the K1 series, 4.4) runs madvise(MADV_DONTNEED) inside the app
+# under ptrace, which stops it for a few milliseconds.
+#
 # Read-only for the printer: nothing here moves, heats or talks to Klipper; the
 # only state it changes is our own process's page residency and read_ahead_kb,
 # which `ra-set` puts back when the caller asks.
 
 ts() { date '+%Y-%m-%dT%H:%M:%S%z'; }
+BLK=${HOTCODE_BLOCK_DEV:-mmcblk0}
+# read_ahead_kb is set before the app starts: a running app keeps the value it opened with.
+case "$1" in
+  ra-get) cat /sys/block/"$BLK"/queue/read_ahead_kb; exit ;;
+  ra-set) echo "$2" > /sys/block/"$BLK"/queue/read_ahead_kb && echo "$(ts) read_ahead_kb=$(cat /sys/block/"$BLK"/queue/read_ahead_kb)"; exit ;;
+esac
 P=$(pidof helix-screen | tr ' ' '\n' | head -n 1)
 [ -n "$P" ] || { echo "$(ts) no helix-screen running" >&2; exit 1; }
 SEG=$(grep -m1 ' r-xp .*helix-screen' /proc/"$P"/maps | cut -d' ' -f1)
 A=${SEG%-*}; B=${SEG#*-}
 KB=$(( (0x$B - 0x$A) / 1024 ))
-BLK=${HOTCODE_BLOCK_DEV:-mmcblk0}
 
-textrss() { awk -v s="$A" '$1 ~ "^"s"-" {f=1; next} f && /^Rss:/ {print $2; exit}' /proc/"$P"/smaps; }
+# Kernels without CONFIG_PROC_PAGE_MONITOR (the Creator 5 Pro) have no smaps: text is "-"
+# there, and RssFile in `faults` is the nearest figure (the binary is the only big file map).
+textrss() { [ -r /proc/"$P"/smaps ] || { echo -; return; }; awk -v s="$A" '$1 ~ "^"s"-" {f=1; next} f && /^Rss:/ {print $2; exit}' /proc/"$P"/smaps; }
 majflt() { p=$(pgrep -f "$1" | head -n 1); [ -n "$p" ] && cut -d' ' -f12 /proc/"$p"/stat || echo -; }
 
+# Page the text out and drop the binary's unmapped pages from page cache.
 pageout() {
   python3 - "$P" "$A" "$KB" <<'EOF'
-import ctypes, sys
+import ctypes, os, signal, sys
 pid, start, kb = int(sys.argv[1]), int(sys.argv[2], 16), int(sys.argv[3])
 libc = ctypes.CDLL(None, use_errno=True)
-fd = libc.syscall(434, pid, 0)                       # pidfd_open
-if fd < 0:
+mips = os.uname().machine.startswith('mips')
+base = 4000 if mips else 0                             # o32 numbers start at 4000
+def drop():
+    fd = os.open('/proc/%d/exe' % pid, os.O_RDONLY)
+    os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_DONTNEED)
+    os.close(fd)
+fd = libc.syscall(base + 434, pid, 0)                  # pidfd_open
+if fd >= 0:
+    class Iov(ctypes.Structure):
+        _fields_ = [('b', ctypes.c_void_p), ('l', ctypes.c_size_t)]
+    v = Iov(start, kb * 1024)
+    r = libc.syscall(base + 440, fd, ctypes.byref(v), 1, 21, 0)  # process_madvise(MADV_PAGEOUT)
+    e = ctypes.get_errno()
+    drop()
+    sys.exit(print('process_madvise', r, 'errno', e))
+if not mips:
     sys.exit('pidfd_open errno %d' % ctypes.get_errno())
-class Iov(ctypes.Structure):
-    _fields_ = [('b', ctypes.c_void_p), ('l', ctypes.c_size_t)]
-v = Iov(start, kb * 1024)
-r = libc.syscall(440, fd, ctypes.byref(v), 1, 21, 0)  # process_madvise(MADV_PAGEOUT)
-print('process_madvise', r, 'errno', ctypes.get_errno())
+# Kernels before 5.10 (the K1 series runs 4.4) have no process_madvise. Every thread is
+# stopped under ptrace; once one of the main thread's syscalls returns, that syscall
+# instruction runs again as madvise(MADV_DONTNEED) on the text, and every register goes
+# back. The page cache drop happens while all threads are still stopped, so nothing
+# maps a page back (with its fault-around neighbors) in between.
+libc.ptrace.restype = ctypes.c_long
+libc.ptrace.argtypes = [ctypes.c_long, ctypes.c_long, ctypes.c_void_p, ctypes.c_void_p]
+PEEKTEXT, PEEKUSER, POKEUSER, ATTACH, DETACH, SYSCALL, SETOPTIONS = 1, 3, 6, 16, 17, 24, 0x4200
+PC = 64
+REGS = [i for i in range(1, 32) if i not in (26, 27)] + [PC, 67, 68]   # GPRs, pc, hi, lo
+def pt(req, tid, addr=0, data=0):
+    ctypes.set_errno(0)
+    r = libc.ptrace(req, tid, addr, data)
+    e = ctypes.get_errno()
+    if e and (r == -1 or req in (PEEKTEXT, PEEKUSER)):
+        raise OSError(e, 'ptrace %d: %s' % (req, os.strerror(e)))
+    return r & 0xffffffff
+def stop(tid):
+    st = os.waitpid(tid, 0x40000000)[1]                # __WALL
+    if not os.WIFSTOPPED(st):
+        sys.exit('helix-screen thread %d left during ptrace: status %#x' % (tid, st))
+    return os.WSTOPSIG(st)
+held, saved, syscall_stop, inside = [], None, signal.SIGTRAP | 0x80, False
+try:
+    for t in [pid] + sorted(int(t) for t in os.listdir('/proc/%d/task' % pid) if int(t) != pid):
+        try:
+            pt(ATTACH, t)
+        except OSError:
+            continue                                   # the thread ended
+        held.append(t)
+        sig = stop(t)
+        if t == pid:
+            first = sig
+            continue
+        while sig != signal.SIGSTOP:                   # deliver what came first, wait for our stop
+            pt(7, t, 0, sig)                           # PTRACE_CONT
+            sig = stop(t)
+    pt(SETOPTIONS, pid, 0, 1)                          # PTRACE_O_TRACESYSGOOD
+    deliver = 0 if first == signal.SIGSTOP else first
+    for _ in range(2000):
+        pt(SYSCALL, pid, 0, deliver)
+        sig = stop(pid)
+        deliver = 0 if sig in (signal.SIGSTOP, syscall_stop) else sig
+        if sig != syscall_stop:
+            continue
+        inside = not inside
+        if inside:
+            continue
+        pc = pt(PEEKUSER, pid, PC)
+        if pt(PEEKUSER, pid, 7) and pt(PEEKUSER, pid, 2) in (512, 513, 514, 516):
+            continue                                   # -ERESTART*: the kernel reruns it
+        if pt(PEEKTEXT, pid, pc - 4) & 0xfc00003f != 0x0c:  # the instruction before pc is syscall
+            continue
+        saved = {r: pt(PEEKUSER, pid, r) for r in REGS}
+        break
+    if saved is None:
+        sys.exit('ptrace: no syscall returned')
+    for r, v in ((2, base + 218), (4, start), (5, kb * 1024), (6, 4), (7, 0), (PC, pc - 4)):
+        pt(POKEUSER, pid, r, v)                        # madvise(start, len, MADV_DONTNEED)
+    pt(SYSCALL, pid); stop(pid); pt(SYSCALL, pid); stop(pid)
+    res, err = pt(PEEKUSER, pid, 2), pt(PEEKUSER, pid, 7)
+    drop()
+    print('ptrace madvise', res, 'error' if err else 'ok', 'threads stopped', len(held))
+finally:
+    for r, v in (saved or {}).items():
+        pt(POKEUSER, pid, r, v)
+    for t in held:
+        pt(DETACH, t)
 EOF
+}
+
+# Twice: whatever the app maps again while the first round runs, the second drops.
+coldtext() {
+  echo "$(ts) $(pageout)"
+  echo "$(ts) $(pageout)"
 }
 
 snap() {
   echo "### $(ts) pid=$P etime=$(( $(cut -d' ' -f1 /proc/uptime | cut -d. -f1) - $(cut -d' ' -f22 /proc/"$P"/stat) / 100 ))s exe_md5=$(md5sum /proc/"$P"/exe | cut -c1-12)"
   grep -E '^(VmRSS|RssAnon|RssFile|RssShmem|VmSwap|VmHWM|Threads):' /proc/"$P"/status | tr -s ' \t' ' ' | tr '\n' ';'; echo
-  grep -E '^(Rss|Pss|Referenced|Anonymous|Swap):' /proc/"$P"/smaps_rollup | tr -s ' \t' ' ' | tr '\n' ';'; echo
+  [ -r /proc/"$P"/smaps_rollup ] && { grep -E '^(Rss|Pss|Referenced|Anonymous|Swap):' /proc/"$P"/smaps_rollup | tr -s ' \t' ' ' | tr '\n' ';'; echo; }
   echo "text: $SEG rss=$(textrss)"
   grep -E '^(MemTotal|MemFree|MemAvailable|Cached|SwapFree|AnonPages|Mapped):' /proc/meminfo | tr -s ' ' | tr '\n' ';'; echo
   echo "majflt: klippy=$(majflt klippy) moonraker=$(majflt moonraker) helix=$(cut -d' ' -f12 /proc/"$P"/stat)"
@@ -63,7 +158,7 @@ case "$1" in
   refault)
     snap
     echo 1 > /proc/"$P"/clear_refs
-    echo "$(ts) $(pageout)"
+    coldtext
     echo "$(ts) after pageout: text=$(textrss)"
     sleep 1;   echo "$(ts) +1s: text=$(textrss)"
     sleep 7;   echo "$(ts) +8s: text=$(textrss)"
@@ -73,8 +168,7 @@ case "$1" in
     SECS=$2; OUT=$3
     if [ -z "$SECS" ] || [ -z "$OUT" ]; then echo "usage: trace SECS OUT" >&2; exit 2; fi
     echo "$(ts) read_ahead_kb=$(cat /sys/block/"$BLK"/queue/read_ahead_kb) text=$(textrss)"
-    echo "$(ts) $(pageout)"
-    python3 -c "import os, sys; fd = os.open(sys.argv[1], os.O_RDONLY); os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_DONTNEED)" "/proc/$P/exe"
+    coldtext
     echo "$(ts) dropped from page cache, text=$(textrss); idle $SECS s"
     sleep "$SECS"
     python3 - "$P" "$A" "$B" "$OUT" <<'EOF'
@@ -89,9 +183,7 @@ print('pages', n, 'present', sum(1 for i in range(n) if struct.unpack_from('<Q',
       'seg_start', '%x' % a)
 EOF
     echo "$(ts) text=$(textrss)" ;;
-  ra-get) cat /sys/block/"$BLK"/queue/read_ahead_kb ;;
-  ra-set) echo "$2" > /sys/block/"$BLK"/queue/read_ahead_kb && echo "$(ts) read_ahead_kb=$(cat /sys/block/"$BLK"/queue/read_ahead_kb)" ;;
   faults)
-    echo "$(ts) majflt klippy=$(majflt klippy) moonraker=$(majflt moonraker) helix=$(cut -d' ' -f12 /proc/"$P"/stat) text=$(textrss) $(grep -E '^(pgmajfault|pswpin|workingset_refault_file) ' /proc/vmstat | tr '\n' ' ')$(grep MemAvailable /proc/meminfo | tr -s ' ')" ;;
+    echo "$(ts) majflt klippy=$(majflt klippy) moonraker=$(majflt moonraker) helix=$(cut -d' ' -f12 /proc/"$P"/stat) text=$(textrss) $(grep -E '^(RssAnon|RssFile):' /proc/"$P"/status | tr -s ' \t' ' ' | tr '\n' ' ')$(grep -E '^(pgmajfault|pswpin|workingset_refault_file) ' /proc/vmstat | tr '\n' ' ')$(grep MemAvailable /proc/meminfo | tr -s ' ')" ;;
   *) echo "usage: $0 snap|refault|trace SECS OUT|ra-get|ra-set KB|faults" >&2; exit 2 ;;
 esac
