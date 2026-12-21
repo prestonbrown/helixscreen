@@ -22,6 +22,7 @@
 #include "test_helpers/happy_hare_test_access.h"
 
 #include <algorithm>
+#include <cctype>
 
 #include "../catch_amalgamated.hpp"
 
@@ -1184,6 +1185,36 @@ TEST_CASE("Endless spool chip: names which lanes back each other up",
         cfg.groups.push_back(unordered_group({-1, 3}));
         CHECK(chip_for(cfg).text == "1\xC2\xB7"
                                     "3");
+    }
+
+    SECTION("a list longer than the chip holds ends at a whole lane") {
+        // Sixty-four lanes: every separator is two bytes, so the text runs far past the cap.
+        std::vector<int> all(64);
+        for (int i = 0; i < 64; ++i) {
+            all[static_cast<size_t>(i)] = i;
+        }
+        const bool ordered = GENERATE(false, true);
+        CAPTURE(ordered);
+        EndlessSpoolConfig cfg;
+        cfg.groups.push_back(ordered ? ordered_group(all) : unordered_group(all));
+        const std::string text = chip_for(cfg, 64).text;
+        CHECK(text.size() <= kEndlessChipTextMax);
+        REQUIRE(text.size() > 3);
+        CHECK(text.substr(text.size() - 3) == "...");
+        // A lane's number ends the list: no cut separator, and no hand-off missing its target.
+        const std::string kept = text.substr(0, text.size() - 3);
+        CHECK(std::isdigit(static_cast<unsigned char>(kept.back())));
+        if (ordered) {
+            CHECK(kept.substr(kept.rfind(' ') + 1).find("\xC2\xBB") != std::string::npos);
+        }
+        // Kept as written, up to the cut.
+        const std::string full = ordered ? "1\xC2\xBB"
+                                           "2 2\xC2\xBB"
+                                           "3"
+                                         : "1\xC2\xB7"
+                                           "2\xC2\xB7"
+                                           "3";
+        CHECK(kept.substr(0, full.size()) == full);
     }
 
     SECTION("with nothing paired, a working Endless Spool shows no chip") {

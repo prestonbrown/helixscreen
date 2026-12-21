@@ -2589,6 +2589,10 @@ enum class EndlessSpoolChipTone : int {
     Dim = 3,    ///< Off, unknown or unavailable: nothing to fix from the chip
 };
 
+/// The longest chip text in bytes. A longer list of pairings ends at the last whole lane
+/// that fits, followed by "...".
+inline constexpr size_t kEndlessChipTextMax = 95;
+
 struct EndlessSpoolChip {
     bool shown = false;
     std::string text;
@@ -2599,7 +2603,8 @@ struct EndlessSpoolChip {
  * @brief What the AMS panel's Endless Spool chip says.
  *
  * - On: the pairings, "1·3" for lanes that back each other up and "2»4" for a
- *   lane that hands off to another; hidden when no two lanes pair.
+ *   lane that hands off to another; hidden when no two lanes pair. At most
+ *   kEndlessChipTextMax bytes, cut between lanes.
  * - OnWithoutBackup: "No backup", warning.
  * - Off, Unknown, NeedsPlugin: one word, dimmed. Tapping shows the full sentence.
  * - Hidden: nothing.

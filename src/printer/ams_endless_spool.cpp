@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <map>
+#include <string_view>
 
 namespace helix::printer {
 
@@ -181,6 +182,19 @@ EndlessSpoolChip endless_spool_chip(EndlessSpoolStatusKind kind, const EndlessSp
     }
     for (const auto& pairing : pairings) {
         chip.text += (chip.text.empty() ? "" : " ") + pairing;
+    }
+    if (chip.text.size() > kEndlessChipTextMax) {
+        // Cut before a space or a U+00B7, never inside a separator or between a
+        // hand-off's two lanes.
+        constexpr std::string_view kMore = "...";
+        size_t cut = 0;
+        for (size_t i = 1; i + kMore.size() <= kEndlessChipTextMax; ++i) {
+            if (chip.text[i] == ' ' || chip.text.compare(i, 2, kTogether) == 0) {
+                cut = i;
+            }
+        }
+        chip.text.resize(cut);
+        chip.text += kMore;
     }
     chip.shown = !pairings.empty();
     return chip;

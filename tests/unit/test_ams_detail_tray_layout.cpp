@@ -1395,6 +1395,35 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
 }
 
 TEST_CASE_METHOD(AmsTrayPanelFixture,
+                 "AMS panel: a chain longer than the chip holds is published once",
+                 "[ams][endless_spool][endless_chip]") {
+    constexpr int kLanes = 20;
+    build("off", kLanes);
+    AmsBackend* backend = AmsState::instance().get_backend();
+    REQUIRE(backend != nullptr);
+    for (int lane = 0; lane + 1 < kLanes; ++lane) {
+        REQUIRE(backend->set_endless_spool_backup(lane, lane + 1).success());
+    }
+    AmsState::instance().sync_from_backend();
+    process_lvgl(10);
+    lv_subject_t* text = AmsState::instance().get_endless_chip_text_subject();
+    REQUIRE(std::string(lv_subject_get_string(text)).size() > 3);
+    CHECK(std::string(lv_subject_get_string(text))
+              .substr(std::string(lv_subject_get_string(text)).size() - 3) == "...");
+
+    static int notified = 0;
+    notified = 0;
+    lv_observer_t* watch =
+        lv_subject_add_observer(text, [](lv_observer_t*, lv_subject_t*) { ++notified; }, nullptr);
+    const int on_add = notified;
+    AmsState::instance().sync_from_backend();
+    AmsState::instance().sync_from_backend();
+    process_lvgl(10);
+    CHECK(notified == on_add);
+    lv_observer_delete(watch);
+}
+
+TEST_CASE_METHOD(AmsTrayPanelFixture,
                  "AMS unit: a lane that fills or empties shows or drops its label at once",
                  "[ams][tray][ui_integration][over-lane][lane-label-live]") {
     const bool art = GENERATE(false, true);
