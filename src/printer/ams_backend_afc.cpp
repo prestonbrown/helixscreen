@@ -5000,10 +5000,11 @@ void AmsBackendAfc::apply_lane_data(const std::vector<afc::LaneDataRecord>& reco
             }
         } else {
             // No lane claims this tool (yet), or the mapping is still the
-            // identity placeholder initialize_slots() seeded. Park the whole
-            // payload: the DB query is one-shot, so the record must survive
-            // until a firmware-asserted mapping arrives — apply_lane_status()
-            // replays it.
+            // identity placeholder initialize_slots() seeded. Until the first
+            // status frame that maps lanes, the whole payload parks: the DB
+            // query is one-shot, so the record must survive for
+            // apply_lane_status() to replay. After that frame it is dropped
+            // (lane_data_parking_closed_).
             has_unresolved_tool_key = true;
         }
     }
