@@ -209,6 +209,8 @@ void AmsState::init_subjects(bool register_xml) {
         helix::xml::register_subject_in_current_scope("ams_endless_chip_text",
                                                       &ams_endless_chip_text_);
     INIT_SUBJECT_INT(ams_endless_chip_tone, 0, subjects_, register_xml);
+    // activity_chip needs a compact subject; the header chip is never compact.
+    INIT_SUBJECT_INT(ams_endless_chip_compact, 0, subjects_, register_xml);
     INIT_SUBJECT_INT(ams_endless_spool_switchable, 0, subjects_, register_xml);
     INIT_SUBJECT_INT(ams_endless_spool_on, 0, subjects_, register_xml);
     INIT_SUBJECT_INT(ams_has_device_ops, 0, subjects_, register_xml);
@@ -877,6 +879,8 @@ void AmsState::register_xml_subject_names() {
                                                   &ams_endless_chip_shown_);
     helix::xml::register_subject_in_current_scope("ams_endless_chip_text", &ams_endless_chip_text_);
     helix::xml::register_subject_in_current_scope("ams_endless_chip_tone", &ams_endless_chip_tone_);
+    helix::xml::register_subject_in_current_scope("ams_endless_chip_compact",
+                                                  &ams_endless_chip_compact_);
     helix::xml::register_subject_in_current_scope("ams_endless_spool_switchable",
                                                   &ams_endless_spool_switchable_);
     helix::xml::register_subject_in_current_scope("ams_endless_spool_on", &ams_endless_spool_on_);

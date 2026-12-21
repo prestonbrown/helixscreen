@@ -1620,6 +1620,10 @@ TEST_CASE_METHOD(PagesFixture, "a firmware-kept runout reads on the summary, rea
         REQUIRE(access.shown("lane_line"));
         CHECK(lane_line() == "Continues from " + third + " on runout");
         CHECK_FALSE(access.shown("lane_line_chevron"));
+        // A tap opens nothing, so the row is not named for the Endless Spool switch.
+        REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "ams_edit_lane_tap")) ==
+                static_cast<int>(helix::spool_assign::LaneTap::None));
+        CHECK(access.subject_text("ams_edit_lane_title") != lv_tr("Endless Spool"));
     }
     SECTION("on, without one: pauses") {
         mock->backup = -1;

@@ -2542,9 +2542,8 @@ enum class EndlessSpoolStatusKind : int {
     NeedsPlugin = 4, ///< The mechanism exists; its package is not installed.
     /// Switched on but nothing would switch: no two lanes currently group, so
     /// a runout will stop the print anyway (CFS same_material, #1391). MUST
-    /// NOT be On: the AMS panel hides kind On when healthy
-    /// (hide_when_healthy), and this state is exactly the sentence that panel
-    /// exists to surface.
+    /// NOT be On: the AMS panel's chip hides On with nothing paired, and this
+    /// state is the warning it exists to show.
     OnWithoutBackup = 5
 };
 

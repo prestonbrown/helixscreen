@@ -1459,11 +1459,12 @@ void AmsEditOverlay::update_lane_line() {
     const spool_assign::LaneTap tap =
         spool_assign::lane_tap(tool_editable || backup_editable, refill_switchable);
     lv_subject_set_int(&lane_tap_subject_, static_cast<int>(tap));
-    // The row is named for what a tap opens: the lane's own settings, or,
-    // where no lane setting can change, the unit's Endless Spool switch.
-    const std::string title = tap == spool_assign::LaneTap::LanePage
-                                  ? fmt::format(fmt::runtime(lv_tr("{} Settings")), noun_text(noun))
-                                  : std::string(lv_tr("Endless Spool"));
+    // A row that opens the unit's Endless Spool switch is named for it; every other
+    // row, whether it opens the lane's page or nothing, is the lane's settings.
+    const std::string title =
+        tap == spool_assign::LaneTap::RefillToggle
+            ? std::string(lv_tr("Endless Spool"))
+            : fmt::format(fmt::runtime(lv_tr("{} Settings")), noun_text(noun));
     snprintf(lane_title_buf_, sizeof(lane_title_buf_), "%s", title.c_str());
     lv_subject_set_string(&lane_title_subject_, lane_title_buf_);
     if (!runout.empty()) {

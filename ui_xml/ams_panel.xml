@@ -87,12 +87,10 @@
         <!-- Outside the back button so a long system name cannot push it off the header -->
         <ams_disconnected_chip name="system_disconnected_chip" disconnected="ams_all_units_disconnected"/>
         <!-- Endless Spool: the lanes that back each other up, or why none will switch. In the
-             header, so the diagram below never moves with it. A tap shows the full sentence.
-             compact_subject must name a subject; the tone never holds a compact CalloutMode
-             (1 or 5), so the chip keeps its regular font. -->
+             header, so the diagram below never moves with it. A tap shows the full sentence. -->
         <activity_chip name="endless_chip"
                        text_subject="ams_endless_chip_text" shown_subject="ams_endless_chip_shown"
-                       compact_subject="ams_endless_chip_tone" tone_subject="ams_endless_chip_tone"
+                       compact_subject="ams_endless_chip_compact" tone_subject="ams_endless_chip_tone"
                        style_margin_left="#space_xs" style_margin_right="#space_xs">
           <bind_flag_if_eq subject="ams_endless_chip_shown" flag="hidden" ref_value="0"/>
           <event_cb trigger="clicked" callback="on_ams_endless_chip_clicked"/>

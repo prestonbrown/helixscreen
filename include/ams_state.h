@@ -3081,6 +3081,7 @@ class AmsState {
     helix::Subject ams_endless_chip_text_{};
     char ams_endless_chip_text_buf_[helix::printer::kEndlessChipTextMax + 1];
     helix::Subject ams_endless_chip_tone_{};
+    helix::Subject ams_endless_chip_compact_{};
     helix::Subject ams_endless_spool_switchable_{};
     helix::Subject ams_endless_spool_on_{};
 

@@ -147,7 +147,9 @@ EndlessSpoolChip endless_spool_chip(EndlessSpoolStatusKind kind, const EndlessSp
     constexpr const char* kHandsOff = "\xC2\xBB";
     const auto in_range = [slot_count](int slot) { return slot >= 0 && slot < slot_count; };
     std::vector<std::string> pairings;
-    // A lane keeps only its first successor, as endless_spool_backup_for() does.
+    // In ordered groups a lane names only its first successor. Unordered groups list
+    // every member, so a hand-built config mixing both kinds may show more than
+    // endless_spool_backup_for() picks.
     std::vector<bool> has_successor(slot_count > 0 ? static_cast<size_t>(slot_count) : 0, false);
     for (const auto& group : config.groups) {
         if (group.ordered) {
