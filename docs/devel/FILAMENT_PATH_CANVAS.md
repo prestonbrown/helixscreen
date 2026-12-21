@@ -761,10 +761,7 @@ each label in its own slot over its spool and no wider. Every spool takes a tap 
 drawn, and a back lane's tube where it passes the front row takes its own lane's: the front
 slots give up their edges beside their spools, and each back slot takes the strip under it
 (`AmsSlotHitBand::tube_drop`, `helix::ui::ams_slot_takes_tap()`), as a tube tap on the canvas
-below does. The linked-lanes bracket over the row drops each lane's tick to its own slot's
-top, a front lane's between two back spools (`anchor_loose_lanes()`,
-`helix::ui::endless_spool_arrows_set_lane_anchors()`), measured from the row so the ticks follow
-it as the panel lays it out and scrolls.
+below does.
 
 The canvas reads each lane's spool where the grid stands it: `ams_detail_sync_lane_entry()`
 measures every spool's flange, the lanes enter at the lowest, and each back lane's
@@ -793,7 +790,7 @@ canvas (the head row's columns, its share of the width for the head size, the by
 it inside the whole row instead, and the lanes, read live from their slots, keep their heads
 under them. The buffer covers the canvas alone, so scrolling costs no memory: each panel
 (`AmsPanel`, the overview's unit view) repaints the canvas on the row's `LV_EVENT_SCROLL`
-and moves the bypass spool and the endless-spool arrows with it.
+and moves the bypass spool with it.
 
 A drawn unit's row (a tray or the unit's own drawing) still fits its lanes to the width.
 The bypass card stands beside the drawing where it fits, else below it across the merge line,

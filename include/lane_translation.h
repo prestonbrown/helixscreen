@@ -24,7 +24,9 @@ namespace helix::ams {
 /// person made.
 ///
 ///   - catalog_id and product_name arrive from the editor's auto-highlighted
-///     product, which is why AmsEditOverlay::is_dirty() excludes them too;
+///     product, which is why AmsEditOverlay::is_dirty() excludes them too,
+///     except on an edit that moves the material or brand, which states the
+///     product it carries (an empty one included);
 ///   - a cleared colour or weight lands on a sentinel (kAmsDefaultSlotColor, a
 ///     negative weight) that means "no reading", never a chosen value;
 ///   - on an edit that keeps a linked spool, material, brand, spool name and

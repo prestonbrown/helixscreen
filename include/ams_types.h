@@ -18,6 +18,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -2459,8 +2460,8 @@ struct EndlessSpoolGroup {
  * here rather than four arbitrary arrows. Projection down to
  * one-successor-per-slot, for consumers that can show only one backup per
  * slot, lives in exactly one place - endless_spool_backup_edges() /
- * endless_spool_backup_for(). The slot-row drawing takes the groups themselves
- * (helix::ui::endless_spool_marks()).
+ * endless_spool_backup_for(). The AMS panel's chip names the groups themselves
+ * (endless_spool_chip()).
  *
  * Overlapping groups are legal when `ordered`: AFC permits 0->2 and 1->2, which
  * is two ordered pairs sharing slot 2. An unordered relation is a partition.
@@ -2541,9 +2542,8 @@ enum class EndlessSpoolStatusKind : int {
     NeedsPlugin = 4, ///< The mechanism exists; its package is not installed.
     /// Switched on but nothing would switch: no two lanes currently group, so
     /// a runout will stop the print anyway (CFS same_material, #1391). MUST
-    /// NOT be On: the AMS panel hides kind On when healthy
-    /// (hide_when_healthy), and this state is exactly the sentence that panel
-    /// exists to surface.
+    /// NOT be On: the AMS panel's chip hides On with nothing paired, and this
+    /// state is the warning it exists to show.
     OnWithoutBackup = 5
 };
 
@@ -2559,8 +2559,6 @@ enum class EndlessSpoolStatusKind : int {
 struct EndlessSpoolStatus {
     EndlessSpoolStatusKind kind = EndlessSpoolStatusKind::Hidden;
     std::string text; ///< Empty iff kind == Hidden.
-    /// `text` up to its newline: the sentence without the restriction reason.
-    std::string headline;
 };
 
 /**
@@ -2582,6 +2580,39 @@ struct EndlessSpoolStatus {
  *    translation, so this costs no string.
  */
 [[nodiscard]] EndlessSpoolStatus endless_spool_status(const EndlessSpoolCapabilities& caps);
+
+/// The AMS panel's Endless Spool chip, in the activity chip's tone values.
+enum class EndlessSpoolChipTone : int {
+    Normal = 0, ///< Lanes back each other up
+    Warn = 2,   ///< On, but a runout would stop the print anyway
+    Dim = 3,    ///< Off, unknown or unavailable: nothing to fix from the chip
+};
+
+/// The longest chip text in bytes. A longer list of pairings ends at the last whole lane
+/// that fits, followed by "...".
+inline constexpr size_t kEndlessChipTextMax = 95;
+
+struct EndlessSpoolChip {
+    bool shown = false;
+    std::string text;
+    EndlessSpoolChipTone tone = EndlessSpoolChipTone::Normal;
+};
+
+/**
+ * @brief What the AMS panel's Endless Spool chip says.
+ *
+ * - On: the pairings, "1·3" for lanes that back each other up and "2»4" for a
+ *   lane that hands off to another; hidden when no two lanes pair. At most
+ *   kEndlessChipTextMax bytes, cut between lanes.
+ * - OnWithoutBackup: "No backup", warning.
+ * - Off, Unknown, NeedsPlugin: one word, dimmed. Tapping shows the full sentence.
+ * - Hidden: nothing.
+ *
+ * @param lane_name The lane's badge text for a global slot index.
+ */
+[[nodiscard]] EndlessSpoolChip endless_spool_chip(EndlessSpoolStatusKind kind,
+                                                  const EndlessSpoolConfig& config, int slot_count,
+                                                  const std::function<std::string(int)>& lane_name);
 
 enum class ActionType {
     BUTTON,   ///< Simple action button

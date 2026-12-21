@@ -1397,6 +1397,7 @@ translations:
   Controls: Bediening
   Cool: Koel
   Cool Down: Afkoelen
+  Cool nozzle: "Nozzle afkoelen"
   Cool nozzle after filament ops: Nozzle afkoelen na filamentacties
   Cool-down: Afkoelen
   Cooling: Koelen
@@ -4485,6 +4486,10 @@ translations:
   Provide {}: Geef {}
   Pull: Trekken
   Pull now: Nu trekken
+  Pull out by hand: "Met de hand uittrekken"
+  Pull the External filament out by hand, then load the slot again.: "Trek het externe filament met de hand eruit en laad het slot opnieuw."
+  Pull the External filament out by hand, then load {} again.: "Trek het externe filament met de hand eruit en laad {} opnieuw."
+  Pull the filament out by hand: "Trek het filament met de hand eruit"
   Pull the filament out of the toolhead by hand, then load again.: Trek het filament met de hand uit de printkop en laad opnieuw.
   ? Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off, then put the strand back into its lane so the unit loads it for the next pass.
   : Trek de streng uit de unit als die er nog niet uit is en bekijk het uiteinde. Knip het gevormde uiteinde eraf en steek de streng terug in zijn baan, zodat de unit hem laadt voor de volgende doorgang.

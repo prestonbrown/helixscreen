@@ -268,6 +268,25 @@ TEST_CASE("describe_color: basic colors", "[color][describe]") {
     }
 }
 
+TEST_CASE("describe_color: hues between green and blue", "[color][describe]") {
+    auto hue_word = [](uint32_t rgb) {
+        const std::string name = helix::describe_color(rgb);
+        return name.substr(name.rfind(' ') + 1);
+    };
+    CHECK(hue_word(0x1E88E5) == "Blue"); // clear blue, hue 208
+    CHECK(hue_word(0x2196F3) == "Blue"); // hue 207
+    CHECK(hue_word(0x1E90FF) == "Blue"); // hue 210
+    // Teal and cyan share hues; a dark one, or a light one leaning green, is teal.
+    CHECK(hue_word(0x00FFFF) == "Cyan"); // hue 180, lightness 50
+    CHECK(hue_word(0x00CED1) == "Cyan"); // dark turquoise: hue 181, lightness 41
+    CHECK(hue_word(0x00BCD4) == "Cyan"); // hue 187
+    CHECK(hue_word(0x26C6DA) == "Cyan"); // hue 187, saturation 71
+    CHECK(hue_word(0x008080) == "Teal"); // HTML teal: hue 180, lightness 25
+    CHECK(hue_word(0x009688) == "Teal"); // hue 174
+    CHECK(hue_word(0x20B2AA) == "Teal"); // light sea green: hue 177, lightness 41
+    CHECK(hue_word(0x00C853) == "Green");
+}
+
 TEST_CASE("describe_color: grayscale", "[color][describe]") {
     REQUIRE(helix::describe_color(0xFFFFFF) == "White");
     REQUIRE(helix::describe_color(0x000000) == "Deep Black");

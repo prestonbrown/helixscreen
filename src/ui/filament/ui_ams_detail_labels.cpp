@@ -214,12 +214,11 @@ const helix::ui::PathViewScale& refresh_view_scale(lv_obj_t* from) {
     if (h != s_logged_column) {
         s_logged_column = h;
         spdlog::debug("[AmsDetail] View scale: column {} unit {:.2f} tube {} sensor_r {} hub_h {} "
-                      "cap_h {} head {} (w {}) bracket {} hub_min_w {} spool_max {} in_hub {} "
+                      "cap_h {} head {} (w {}) hub_min_w {} spool_max {} in_hub {} "
                       "badge {} label {}",
                       h, scale.unit, scale.tube_gauge, scale.sensor_r, scale.hub_h, scale.cap_h,
-                      scale.head_scale, head_glyph_width(scale.head_scale), scale.bracket_h,
-                      scale.hub_min_w, scale.spool_max, scale.buffer_in_hub, scale.badge_d,
-                      scale.label_font_px);
+                      scale.head_scale, head_glyph_width(scale.head_scale), scale.hub_min_w,
+                      scale.spool_max, scale.buffer_in_hub, scale.badge_d, scale.label_font_px);
     }
     return s_view_scale;
 }
@@ -1359,17 +1358,8 @@ void helix::ui::ams_detail_place_bypass_spool(lv_obj_t* canvas, BypassSpoolWidge
 bool helix::ui::ams_detail_sync_lane_entry(lv_obj_t* canvas, lv_obj_t* slot_grid) {
     if (!canvas)
         return false;
-    {
-        // The path and the linked-lanes bracket take the view's scale.
-        const helix::ui::PathViewScale& scale = refresh_view_scale(canvas);
-        ui_filament_path_canvas_set_view_scale(canvas, scale);
-        lv_obj_t* column = view_column(canvas);
-        lv_obj_t* bracket = column ? lv_obj_find_by_name(column, "endless_arrows") : nullptr;
-        if (bracket && scale.bracket_h > 0 && lv_obj_get_height(bracket) != scale.bracket_h) {
-            // DECLARATIVE_OK: measured layout; the bracket's height is a share of the column
-            lv_obj_set_height(bracket, scale.bracket_h);
-        }
-    }
+    // The path takes the view's scale.
+    ui_filament_path_canvas_set_view_scale(canvas, refresh_view_scale(canvas));
     int32_t offset = INT32_MIN;
     // How far above the lowest spool's flanges each loose lane leaves its own: a back row's.
     int32_t loose_rise[kAmsDetailMaxSlots] = {};

@@ -25,6 +25,7 @@
 #include "ams_nozzle_heat_command.h"
 #include "ams_print_area_intrusion.h"
 #include "ams_runout_grace.h"
+#include "ams_shared_spool_lanes.h"
 #include "ams_standing_fault.h"
 #include "ams_state_internal.h"
 #include "ams_status_line.h"
@@ -565,7 +566,7 @@ void AmsState::reset_backend_subjects() {
     set_current_loaded_defaults(true);
     sync_dryer_from_backend();
     sync_clog_meter_from_info(AmsSystemInfo{});
-    sync_endless_spool_from_backend(nullptr);
+    sync_endless_spool_from_backend(nullptr, 0);
 
     // After the syncs above, which run update_fault_cause() on the empty
     // system: the next backend's first update sees the pause for the first time.
@@ -748,7 +749,7 @@ void AmsState::sync_from_backend() {
 
     // Sync the endless-spool status line (backend-neutral; every backend answers
     // the same capability question)
-    sync_endless_spool_from_backend(backend);
+    sync_endless_spool_from_backend(backend, info.total_slots);
 
     spdlog::trace("[AMS State] Synced from backend - type={}, slots={}, action={}, segment={}",
                   ams_type_to_string(info.type), info.total_slots,
@@ -1899,7 +1900,7 @@ void AmsState::on_backend_event(const std::string& event, const std::string& dat
     }
 }
 
-void AmsState::sync_endless_spool_from_backend(AmsBackend* backend) {
+void AmsState::sync_endless_spool_from_backend(AmsBackend* backend, int total_slots) {
     using helix::printer::EndlessSpoolCapabilities;
     using helix::printer::EndlessSpoolEnabled;
     using helix::printer::EndlessSpoolStatus;
@@ -1935,8 +1936,26 @@ void AmsState::sync_endless_spool_from_backend(AmsBackend* backend) {
     if (strcmp(lv_subject_get_string(&ams_endless_text_), status.text.c_str()) != 0) {
         lv_subject_set_string(&ams_endless_text_, status.text.c_str());
     }
-    if (strcmp(lv_subject_get_string(&ams_endless_headline_), status.headline.c_str()) != 0) {
-        lv_subject_set_string(&ams_endless_headline_, status.headline.c_str());
+
+    const int slot_count = backend != nullptr ? std::min(total_slots, helix::kAmsMaxSlots) : 0;
+    const helix::printer::EndlessSpoolConfig config =
+        backend != nullptr && status.kind == EndlessSpoolStatusKind::On
+            ? backend->get_endless_spool_config()
+            : helix::printer::EndlessSpoolConfig{};
+    const auto chip =
+        helix::printer::endless_spool_chip(status.kind, config, slot_count, [backend](int slot) {
+            const int number = helix::spool_display_number(*backend, slot);
+            return number >= 0 ? std::to_string(number) : std::string();
+        });
+    if (strcmp(lv_subject_get_string(&ams_endless_chip_text_), chip.text.c_str()) != 0) {
+        lv_subject_set_string(&ams_endless_chip_text_, chip.text.c_str());
+    }
+    const int tone = static_cast<int>(chip.tone);
+    if (lv_subject_get_int(&ams_endless_chip_tone_) != tone) {
+        lv_subject_set_int(&ams_endless_chip_tone_, tone);
+    }
+    if (lv_subject_get_int(&ams_endless_chip_shown_) != (chip.shown ? 1 : 0)) {
+        lv_subject_set_int(&ams_endless_chip_shown_, chip.shown ? 1 : 0);
     }
 }
 

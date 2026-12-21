@@ -1344,6 +1344,7 @@
   <translation tag="Controls" en="Controls"/>
   <translation tag="Cool" en="Cool"/>
   <translation tag="Cool Down" en="Cool Down"/>
+  <translation tag="Cool nozzle" en="Cool nozzle"/>
   <translation tag="Cool nozzle after filament ops" en="Cool nozzle after filament ops"/>
   <translation tag="Cool-down" en="Cool-down"/>
   <translation tag="Cooling" en="Cooling"/>
@@ -4251,6 +4252,10 @@
   <translation tag="Provide {}" en="Provide {}"/>
   <translation tag="Pull" en="Pull"/>
   <translation tag="Pull now" en="Pull now"/>
+  <translation tag="Pull out by hand" en="Pull out by hand"/>
+  <translation tag="Pull the External filament out by hand, then load the slot again." en="Pull the External filament out by hand, then load the slot again."/>
+  <translation tag="Pull the External filament out by hand, then load {} again." en="Pull the External filament out by hand, then load {} again."/>
+  <translation tag="Pull the filament out by hand" en="Pull the filament out by hand"/>
   <translation tag="Pull the filament out of the toolhead by hand, then load again." en="Pull the filament out of the toolhead by hand, then load again."/>
   <translation tag="Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off, then put the strand back into its lane so the unit loads it for the next pass." en="Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off, then put the strand back into its lane so the unit loads it for the next pass."/>
   <translation tag="Pulled" en="Pulled"/>

@@ -27,6 +27,7 @@
 #include "filament_catalog.h"
 #include "filament_favorites.h"
 #include "filament_variants.h"
+#include "lane_spool_history.h"
 #include "lane_translation.h"
 #include "material_settings_manager.h"
 #include "moonraker_client_mock_spoolman.h"
@@ -1198,6 +1199,13 @@ TEST_CASE_METHOD(PagesFixture,
         open(1, backend->get_slot_info(1));
         CHECK(access.subject_text("ams_edit_material_line") == "ASA · " + color);
     }
+    SECTION("a spool name that already says the brand names it once") {
+        lane.brand = "Polymaker";
+        lane.spool_name = "Polymaker PolyLite ASA Jet Black";
+        REQUIRE(helix::test::apply_edit(*backend, 1, lane).success());
+        open(1, backend->get_slot_info(1));
+        CHECK(access.subject_text("ams_edit_product_line") == "Polymaker PolyLite ASA Jet Black");
+    }
     SECTION("the empty page's last-held lines follow the same rule") {
         lane.brand = "Polymaker";
         lane.product_name = "PolyLite ASA";
@@ -1612,6 +1620,10 @@ TEST_CASE_METHOD(PagesFixture, "a firmware-kept runout reads on the summary, rea
         REQUIRE(access.shown("lane_line"));
         CHECK(lane_line() == "Continues from " + third + " on runout");
         CHECK_FALSE(access.shown("lane_line_chevron"));
+        // A tap opens nothing, so the row is not named for the Endless Spool switch.
+        REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "ams_edit_lane_tap")) ==
+                static_cast<int>(helix::spool_assign::LaneTap::None));
+        CHECK(access.subject_text("ams_edit_lane_title") != lv_tr("Endless Spool"));
     }
     SECTION("on, without one: pauses") {
         mock->backup = -1;
@@ -1628,6 +1640,8 @@ TEST_CASE_METHOD(PagesFixture, "a firmware-kept runout reads on the summary, rea
         CHECK(access.shown("lane_line_chevron"));
         CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "ams_edit_lane_tap")) ==
               static_cast<int>(helix::spool_assign::LaneTap::RefillToggle));
+        // It opens the unit's Endless Spool switch, so it is named for that, not the lane.
+        CHECK(access.subject_text("ams_edit_lane_title") == lv_tr("Endless Spool"));
     }
     SECTION("unsupported: no row") {
         mock->caps.availability = EndlessSpoolAvailability::Unsupported;
@@ -1747,5 +1761,94 @@ TEST_CASE_METHOD(PagesFixture, "a lane change never moves an edit in progress or
         CHECK(access.page() == AmsEditOverlay::kPageSummary);
     }
     ModalStack::instance().clear();
+    close_editor_overlay();
+}
+
+namespace {
+/// A lane-history row of the New Spool list whose name reads @p name, or nullptr.
+lv_obj_t* history_row(AmsEditOverlayViewTestAccess& access, const std::string& name) {
+    lv_obj_t* list = access.widget("picker_spool_list");
+    REQUIRE(list != nullptr);
+    for (uint32_t i = 0; i < lv_obj_get_child_count(list); ++i) {
+        lv_obj_t* row = lv_obj_get_child(list, static_cast<int32_t>(i));
+        lv_obj_t* label = lv_obj_find_by_name(row, "row_name");
+        if (label && name == lv_label_get_text(label)) {
+            return row;
+        }
+    }
+    return nullptr;
+}
+} // namespace
+
+TEST_CASE_METHOD(PagesFixture,
+                 "a filament from My Spools on a lane that holds a spool takes its own name",
+                 "[ams_edit_overlay][pages][spool-assign][history]") {
+    set_spoolman_available(false);
+    helix::test::ToastLog toasts;
+    // The lane holds a 750 g spool its user just re-described as ABS, which the
+    // firmware keeps as the spool's name.
+    SlotInfo lane = backend->get_slot_info(3);
+    lane.material = "ABS";
+    lane.brand = "Elegoo";
+    lane.spool_name = "ABS";
+    lane.color_rgb = 0x1A1A1A;
+    lane.remaining_weight_g = 750;
+    lane.total_weight_g = 1000;
+    lane.status = SlotStatus::AVAILABLE;
+    REQUIRE(helix::test::apply_edit(*backend, 3, lane).success());
+    backend->force_slot_status(3, SlotStatus::AVAILABLE);
+    AmsState::instance().sync_from_backend();
+
+    SlotInfo held;
+    held.material = "ASA";
+    held.brand = "Polymaker";
+    held.product_name = "PolyLite ASA";
+    held.color_rgb = 0x1A1A1A;
+    held.total_weight_g = 1000;
+    helix::lane_spool_history::record(api, held);
+    for (int i = 0; i < 6; ++i) {
+        settle();
+    }
+
+    open(3, backend->get_slot_info(3));
+    REQUIRE(access.page() == AmsEditOverlay::kPageSummary);
+    access.click("btn_my_spools");
+    for (int i = 0; i < 4; ++i) {
+        settle();
+    }
+    REQUIRE(access.page() == AmsEditOverlay::kPageList);
+    lv_obj_t* row = history_row(access, "Polymaker PolyLite ASA");
+    REQUIRE(row != nullptr);
+    // The history knows no spool's weight, so its row claims none.
+    CHECK(std::string(lv_label_get_text(lv_obj_find_by_name(row, "row_detail")))
+              .find(lv_tr("Full")) == std::string::npos);
+    lv_obj_send_event(lv_obj_find_by_name(row, "row_use"), LV_EVENT_CLICKED, nullptr);
+    for (int i = 0; i < 4; ++i) {
+        settle();
+    }
+
+    REQUIRE(result.has_value());
+    const SlotInfo now = backend->get_slot_info(3);
+    CHECK(now.material == "ASA");
+    CHECK(now.brand == "Polymaker");
+    CHECK(now.product_name == "PolyLite ASA");
+    CHECK(now.spool_name != "ABS");
+    // The spool in the lane is the one re-described: it keeps its 750 g.
+    CHECK(now.remaining_weight_g == Catch::Approx(750));
+    CHECK(now.total_weight_g == Catch::Approx(1000));
+    REQUIRE_FALSE(toasts.shown.empty());
+    CHECK(toasts.shown.back().message.find("PolyLite ASA") != std::string::npos);
+    CHECK(toasts.shown.back().message.find("ABS") == std::string::npos);
+    close_editor_overlay();
+}
+
+TEST_CASE_METHOD(PagesFixture, "the spool list is titled as the button that opens it",
+                 "[ams_edit_overlay][pages]") {
+    open(1, describe_lane(*backend, 1, "PLA"));
+    REQUIRE(access.page() == AmsEditOverlay::kPageSummary);
+    access.click("btn_my_spools");
+    settle();
+    REQUIRE(access.page() == AmsEditOverlay::kPageList);
+    CHECK(std::string(lv_label_get_text(access.widget("header_title"))) == lv_tr("My Spools"));
     close_editor_overlay();
 }

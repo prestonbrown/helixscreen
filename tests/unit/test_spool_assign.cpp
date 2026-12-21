@@ -181,6 +181,37 @@ TEST_CASE("Assign Spool's size starts from what the lane reads", "[spool-assign]
     check(size_for_reading(500, 500), kPartialChip, 500, 500);   // full, but no chip's size
 }
 
+TEST_CASE("a filament from the lane history keeps the weight of the spool it re-describes",
+          "[spool-assign][history]") {
+    const SpoolSize staged{0, 1000, 1000};
+    SlotInfo lane;
+    lane.material = "ASA";
+    lane.status = SlotStatus::AVAILABLE;
+    lane.remaining_weight_g = 750;
+    lane.total_weight_g = 1000;
+    SpoolSize got = size_for_history_pick(lane, staged);
+    CHECK(got.remaining_g == Catch::Approx(750));
+    CHECK(got.total_g == Catch::Approx(1000));
+
+    // A lane reading no weight, and an empty lane, take the staged size.
+    lane.remaining_weight_g = -1;
+    lane.total_weight_g = -1;
+    CHECK(size_for_history_pick(lane, {kPartialChip, 400, 1000}).remaining_g == Catch::Approx(400));
+    lane.remaining_weight_g = 750;
+    lane.total_weight_g = 1000;
+    lane.status = SlotStatus::EMPTY;
+    CHECK(size_for_history_pick(lane, staged).remaining_g == Catch::Approx(1000));
+}
+
+TEST_CASE("a lane history row states no remaining weight", "[spool-assign][history]") {
+    helix::lane_spool_history::Entry entry;
+    entry.material = "ASA";
+    entry.total_weight_g = 1000;
+    const SpoolInfo row = helix::lane_spool_history::as_spool(entry);
+    CHECK_FALSE(row.remaining_known());
+    CHECK(row.initial_weight_g == Catch::Approx(1000));
+}
+
 TEST_CASE("lane history keeps the latest filament first, once, and caps its length",
           "[spool-assign]") {
     using helix::lane_spool_history::Entry;

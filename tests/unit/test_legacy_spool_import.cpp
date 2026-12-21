@@ -10,6 +10,7 @@
 #include "../test_helpers/backend_user_edit.h"
 #include "../test_helpers/mock_printer.h"
 #include "../test_helpers/scoped_config_write_counter.h"
+#include "../test_helpers/scoped_runtime_config.h"
 #include "../test_helpers/toolchanger_test_access.h"
 #include "../test_helpers/unique_temp_dir.h"
 #include "ams_backend_mock.h"
@@ -399,6 +400,50 @@ TEST_CASE_METHOD(LVGLTestFixture,
         CHECK(rec["filament_type"] == "PETG");
     }
     CHECK(config->try_get_json(config->df() + legacy::kLegacyExternalSpoolPath) == nullptr);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "a --test config's bypass spool never reaches a real printer",
+                 "[legacy_import][bypass][lane_truth]") {
+    // --test keeps settings-test.json, where mock runs park mock Spoolman's
+    // spool #1 as a 1.0 bypass spool.
+    const bool real_moonraker = GENERATE(false, true);
+    ScopedRuntimeConfig scoped_config;
+    get_runtime_config()->test_mode = true;
+    get_runtime_config()->use_real_moonraker = real_moonraker;
+
+    MockPrinter printer;
+    Config* config = Config::get_instance();
+    REQUIRE(config != nullptr);
+    const std::string parked = config->df() + legacy::kLegacyExternalSpoolPath;
+    struct Unpark {
+        Config* config;
+        ~Unpark() {
+            nlohmann::json& filament = config->get_json(config->df() + "filament");
+            if (filament.is_object()) {
+                filament.erase("legacy_external_spool");
+            }
+        }
+    } unpark{config};
+    config->get_json(parked) = json{{"assigned", true},
+                                    {"brand", "Polymaker"},
+                                    {"material", "PLA"},
+                                    {"spool_name", "Polymaker PLA - Jet Black"},
+                                    {"spoolman_id", 1}};
+
+    AmsOnPrinter scope(printer);
+    auto& ams = AmsState::instance();
+    ams.refresh_bypass_record();
+    settle();
+    ams.start_legacy_spool_import("/nonexistent/tool_spools.json");
+    settle();
+
+    const json rec = printer.client.mock_db_get("lane_data", "lane1");
+    if (real_moonraker) {
+        CHECK_FALSE(rec.is_object());
+    } else {
+        REQUIRE(rec.is_object());
+        CHECK(rec["spool_id"] == 1);
+    }
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,

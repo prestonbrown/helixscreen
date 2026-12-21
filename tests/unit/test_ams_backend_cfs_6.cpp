@@ -1350,3 +1350,56 @@ TEST_CASE("CFS runout backup: another loaded spool of the same group, or none",
         CHECK_FALSE(backend.runout_backup_for(1).has_value());
     }
 }
+
+TEST_CASE("CFS flat: a re-described bay names its new product before the box restates it",
+          "[ams][cfs][lane_identity]") {
+    helix::test::RegisteredWired<CfsRemapHelper> backend_reg;
+    auto& backend = *backend_reg;
+    json box = make_flat_fork_box();
+    box["slots"][3]["material"] = "ABS";
+    box["slots"][3]["brand"] = "Elegoo";
+    box["slots"][3]["name"] = "ABS";
+    box["slots"][3]["color"] = "#1A1A1A";
+    backend.fire_status(make_cfs_notification(box));
+    REQUIRE(backend.get_slot_info(3).product_name == "ABS");
+
+    SlotInfo picked = backend.get_slot_info(3);
+    picked.material = "ASA";
+    picked.brand = "Polymaker";
+    picked.product_name = "PolyLite ASA";
+    picked.catalog_id.clear();
+    picked.spool_name.clear();
+    helix::test::edit_slot_as_user(backend, 3, picked);
+    // The box still says "ABS" until it restates the bay; the lane names what was picked.
+    const SlotInfo written = backend.get_slot_info(3);
+    CHECK(written.material == "ASA");
+    CHECK(written.brand == "Polymaker");
+    CHECK(written.product_name == "PolyLite ASA");
+}
+
+TEST_CASE("CFS flat: a pick with no product names the bay from its brand and material",
+          "[ams][cfs][lane_identity]") {
+    helix::test::RegisteredWired<CfsRemapHelper> backend_reg;
+    auto& backend = *backend_reg;
+    json box = make_flat_fork_box();
+    box["slots"][3]["material"] = "ASA";
+    box["slots"][3]["brand"] = "Elegoo";
+    box["slots"][3]["name"] = "ASA";
+    box["slots"][3]["color"] = "#1A1A1A";
+    backend.fire_status(make_cfs_notification(box));
+    REQUIRE(backend.get_slot_info(3).product_name == "ASA");
+
+    // My Spools' "Creality PLA": no product, no spool name.
+    SlotInfo picked = backend.get_slot_info(3);
+    picked.material = "PLA";
+    picked.brand = "Creality";
+    picked.product_name.clear();
+    picked.catalog_id.clear();
+    picked.spool_name.clear();
+    backend.captured.clear();
+    helix::test::edit_slot_as_user(backend, 3, picked);
+    REQUIRE(backend.captured.size() == 1);
+    // The box keeps its old NAME when sent an empty one, so the write names the bay.
+    CHECK(backend.captured[0].find(" NAME=\"Creality PLA\" ") != std::string::npos);
+    CHECK(backend.get_slot_info(3).product_name == "Creality PLA");
+}

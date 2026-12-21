@@ -12,7 +12,6 @@
 #include "ui_ams_slot.h"
 #include "ui_bypass_spool_widget.h"
 #include "ui_effects.h"
-#include "ui_endless_spool_arrows.h"
 #include "ui_error_reporting.h"
 #include "ui_filament_path_canvas.h"
 #include "ui_filament_slot_picker.h"
@@ -104,8 +103,6 @@ const tray::UnitShell* view_shell(int unit_index, bool has_dryer) {
 namespace {
 /// The unit the detail view lays out (ams_detail_create_slots()); -1 for a whole backend.
 int s_view_unit = -1;
-/// The rows its spools stand in (AmsSlotLayout::spool_rows).
-int s_spool_rows = 1;
 } // namespace
 
 bool unit_has_physical_tray(int unit_index) {
@@ -379,7 +376,6 @@ AmsDetailSlotResult ams_detail_create_slots(AmsDetailWidgets& w,
                                             void* user_data) {
     AmsDetailSlotResult result;
     s_view_unit = unit_index;
-    s_spool_rows = 1;
 
     if (!w.slot_grid)
         return result;
@@ -484,7 +480,6 @@ AmsDetailSlotResult ams_detail_create_slots(AmsDetailWidgets& w,
                                              helix::ui::ams_slot_hit_band(result.layout, i, count));
         }
     }
-    s_spool_rows = result.layout.spool_rows;
     stagger_spool_rows(slot_widgets, count, result.layout,
                        helix::ui::ams_detail_spool_size(available_width, count));
 
@@ -818,74 +813,6 @@ void set_lane_picking(const helix::ui::WidgetRef slot_widgets[], int n, const Un
         lv_obj_add_event_cb(drawing, helix::ui::ams_detail_view_long_pressed_cb,
                             LV_EVENT_LONG_PRESSED, nullptr);
     }
-}
-
-/// The linked-lanes bracket in the column the unit view @p container stands in; null where
-/// that column has none. Another panel's bracket on the same screen is never this view's.
-lv_obj_t* linked_lanes_bracket(lv_obj_t* container) {
-    lv_obj_t* column = helix::ui::ams_detail_layout::view_column(container);
-    return column ? lv_obj_find_by_name(column, "endless_arrows") : nullptr;
-}
-
-/// Anchors the linked-lanes bracket over the unit to its drawing: each lane's tick drops to its
-/// label's top. A lane with no label stops at the labels' row, so its tick never runs down over
-/// the unit; with no label on any lane, at its spool's top. With no drawing, or a unit whose
-/// lanes are not the system's first, the bracket keeps the slot row. Measured from
-/// @p container, whose top left is @p origin, so the ticks follow the unit.
-void anchor_linked_lanes(lv_obj_t* container, const helix::ui::WidgetRef slot_widgets[], int n,
-                         lv_point_t origin, const UnitViewArt* art) {
-    lv_obj_t* bracket = linked_lanes_bracket(container);
-    if (!bracket)
-        return;
-    int32_t x[kAmsDetailMaxSlots] = {}, y[kAmsDetailMaxSlots] = {};
-    int count = art ? n : 0;
-    for (int i = 0; i < count; ++i) {
-        const int global =
-            slot_widgets[i] ? (int)reinterpret_cast<intptr_t>(lv_obj_get_user_data(slot_widgets[i]))
-                            : -1;
-        if (global != i) {
-            count = 0;
-            break;
-        }
-        x[i] = (int32_t)std::lround(s_tray.label_x[i]);
-        y[i] = INT32_MIN;
-        lv_obj_t* label = ui_ams_slot_get_material_label(slot_widgets[i]);
-        if (label && s_tray.label_shown[i] && !lv_obj_is_hidden(label)) {
-            lv_area_t la;
-            lv_obj_get_coords(label, &la);
-            y[i] = la.y1 - 1 - origin.y;
-        }
-    }
-    // The labels' nearest row: the lowest label top.
-    int32_t row = INT32_MIN;
-    for (int i = 0; i < count; ++i)
-        row = std::max(row, y[i]);
-    for (int i = 0; i < count; ++i)
-        if (y[i] == INT32_MIN)
-            y[i] = row != INT32_MIN ? row : art->lane[i].y1;
-    helix::ui::endless_spool_arrows_set_lane_anchors(bracket, container, x, y, count);
-}
-
-/// Anchors the linked-lanes bracket over loose spools. Over two staggered rows each lane's tick
-/// runs down its slot row column to its own slot's top, a front lane's between two back spools,
-/// measured from @p container so it follows the row; one row ends every tick at the bracket's
-/// foot.
-void anchor_loose_lanes(lv_obj_t* container, const helix::ui::WidgetRef slot_widgets[], int n) {
-    lv_obj_t* bracket = linked_lanes_bracket(container);
-    if (!bracket)
-        return;
-    int32_t drop[kAmsDetailMaxSlots] = {};
-    const int count = s_spool_rows > 1 ? std::min(n, kAmsDetailMaxSlots) : 0;
-    lv_area_t c;
-    lv_obj_get_coords(container, &c);
-    for (int i = 0; i < count; ++i) {
-        if (lv_obj_t* slot = slot_widgets[i]) {
-            lv_area_t a;
-            lv_obj_get_coords(slot, &a);
-            drop[i] = a.y1 - c.y1 + lv_obj_get_style_pad_top(slot, LV_PART_MAIN) - 1;
-        }
-    }
-    helix::ui::endless_spool_arrows_set_lane_anchors(bracket, container, nullptr, drop, count);
 }
 
 } // namespace
@@ -1240,7 +1167,6 @@ void lay_out_tray(AmsDetailWidgets& w, const helix::ui::WidgetRef slot_widgets[]
         show_lane_humidity(slot_widgets, n, unit_lid_mode(unit_index));
         lv_obj_update_layout(container);
         place_env_pill_beside_spools(w.env_indicator, container, slot_widgets, n);
-        anchor_loose_lanes(container, slot_widgets, n);
         return;
     }
     lv_obj_set_hidden(w.slot_tray, false); // DECLARATIVE_OK: as above
@@ -1329,7 +1255,6 @@ void lay_out_tray(AmsDetailWidgets& w, const helix::ui::WidgetRef slot_widgets[]
             return;
         }
     }
-    anchor_linked_lanes(container, slot_widgets, n, origin, art);
     place_tool_badges();
     // A lane that fills or empties lays the labels out again (unit_view_lane_changed).
     for (int i = 0; i < n; ++i) {

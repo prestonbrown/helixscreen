@@ -724,7 +724,6 @@ src/ui/filament/ui_guided_load_modal.cpp
 src/ui/components/ui_dialog.cpp
 src/ui/effects/ui_effects.cpp
 src/ui/ui_emergency_stop.cpp
-src/ui/filament/ui_endless_spool_arrows.cpp
 src/ui/print/ui_exclude_mode_controller.cpp
 src/ui/print/ui_exclude_object_badges.cpp
 src/ui/print/ui_exclude_object_map_view.cpp

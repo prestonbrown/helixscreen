@@ -105,8 +105,10 @@ void report_label_alone(const std::shared_ptr<helix::LabelOutcomeHold>& hold) {
 void show_assigned_toast(const AssignedSpool& spool,
                          const std::shared_ptr<helix::LabelOutcomeHold>& hold) {
     const SlotInfo& after = spool.after;
-    const std::string name =
-        helix::compose_filament_label(after.brand, after.spool_name, after.material, " ");
+    // Named as the editor's Filament field names it: the spool's own name, else its product.
+    const std::string name = helix::compose_filament_label(
+        after.brand, after.spool_name.empty() ? after.product_name : after.spool_name,
+        after.material, " ");
     const std::string message = spool.place + ": " + name;
     std::string base_detail;
     if (spool.created && after.spoolman_id > 0) {

@@ -1425,7 +1425,7 @@
   ["ams_device_ops_system_info", false],
   ["ams_edit_identity_text", false],
   ["ams_edit_spoolman_id", false],
-  ["ams_endless_headline", false],
+  ["ams_endless_chip_text", false],
   ["ams_endless_text", false],
   ["ams_env_comfort_0_text", false],
   ["ams_env_comfort_1_text", false],

@@ -1398,6 +1398,7 @@ translations:
   Controls: Controles
   Cool: Frío
   Cool Down: Enfriar
+  Cool nozzle: "Enfriar boquilla"
   Cool nozzle after filament ops: Enfriar boquilla tras cargar/descargar
   Cool-down: 'Enfriamiento'
   Cooling: Enfriamiento
@@ -4395,6 +4396,10 @@ translations:
   Provide {}: 'Proporcione {}'
   Pull: "Tirar"
   Pull now: "Tire ahora"
+  Pull out by hand: "Sacar a mano"
+  Pull the External filament out by hand, then load the slot again.: "Saca a mano el filamento externo y vuelve a cargar la ranura."
+  Pull the External filament out by hand, then load {} again.: "Saca a mano el filamento externo y vuelve a cargar {}."
+  Pull the filament out by hand: "Saca el filamento a mano"
   Pull the filament out of the toolhead by hand, then load again.: Saca a mano el filamento del cabezal y vuelve a cargar.
   ? Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off, then put the strand back into its lane so the unit loads it for the next pass.
   : 'Saque el filamento de la unidad si aún no está fuera y mire su extremo. Corte el extremo formado y vuelva a meter el filamento en su carril para que la unidad lo cargue para la siguiente pasada.'

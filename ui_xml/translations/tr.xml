@@ -1344,6 +1344,7 @@
   <translation tag="Controls" tr="Kontroller"/>
   <translation tag="Cool" tr="Soğut"/>
   <translation tag="Cool Down" tr="Soğut"/>
+  <translation tag="Cool nozzle" tr="Nozulu Soğut"/>
   <translation tag="Cool nozzle after filament ops" tr="Filament işlemlerinden sonra nozulu soğut"/>
   <translation tag="Cool-down" tr="Soğuma"/>
   <translation tag="Cooling" tr="Soğutma"/>
@@ -4251,6 +4252,10 @@
   <translation tag="Provide {}" tr="{} girin"/>
   <translation tag="Pull" tr="Çek"/>
   <translation tag="Pull now" tr="Şimdi çek"/>
+  <translation tag="Pull out by hand" tr="Elle çıkarın"/>
+  <translation tag="Pull the External filament out by hand, then load the slot again." tr="Harici filamenti elle çıkarın, ardından yuvayı yeniden yükleyin."/>
+  <translation tag="Pull the External filament out by hand, then load {} again." tr="Harici filamenti elle çıkarın, ardından {} yeniden yükleyin."/>
+  <translation tag="Pull the filament out by hand" tr="Filamenti elle çıkarın"/>
   <translation tag="Pull the filament out of the toolhead by hand, then load again." tr="Filamenti baskı kafasından elle çıkarın, ardından yeniden yükleyin."/>
   <translation tag="Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off, then put the strand back into its lane so the unit loads it for the next pass." tr="Filament henüz dışarı çıkmadıysa üniteden çekip çıkarın ve ucunu inceleyin. Şekillendirilmiş ucu kesin, ardından bir sonraki deneme için ünitenin yüklemesi amacıyla filamenti kanalına geri yerleştirin."/>
   <translation tag="Pulled" tr="Çekildi"/>

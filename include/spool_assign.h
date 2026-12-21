@@ -205,6 +205,12 @@ struct SpoolSize {
 /// weight starts at a full 1 kg spool.
 [[nodiscard]] SpoolSize size_for_reading(float remaining_g, float total_g);
 
+/// The size a filament from the lane history goes in at, over @p lane. The
+/// history keeps no spool's weight, so a lane holding a spool that reads a
+/// weight keeps it; an empty lane, or one reading none, takes @p staged, the
+/// size staged for the spool going in.
+[[nodiscard]] SpoolSize size_for_history_pick(const SlotInfo& lane, const SpoolSize& staged);
+
 /// A linked spool with less than this left is offered for archiving when its
 /// lane is cleared.
 inline constexpr float kArchiveBelowGrams = 20.0f;

@@ -97,6 +97,9 @@ std::string describe_color(uint32_t rgb) {
     float h, s, l;
     rgb_to_hsl(rgb, h, s, l);
 
+    // Teal and cyan share hues around 180 degrees: a dark one (#008080) is teal, and so
+    // is a light one leaning green (#20B2AA at 177); the rest is cyan (#00CED1 at 181).
+    // Past about 195 a color reads as blue (#1E88E5 at 208, #2196F3 at 207).
     Hue hue = kPink;
     if (h < 15.0f || h >= 345.0f) {
         hue = kRed;
@@ -108,10 +111,8 @@ std::string describe_color(uint32_t rgb) {
         hue = kLime;
     } else if (h < 163.0f) {
         hue = kGreen;
-    } else if (h < 193.0f) {
-        hue = kTeal;
-    } else if (h < 210.0f) {
-        hue = kCyan;
+    } else if (h < 195.0f) {
+        hue = (l >= 40.0f && h >= 178.0f) ? kCyan : kTeal;
     } else if (h <= 240.0f) {
         hue = kBlue;
     } else if (h < 260.0f) {

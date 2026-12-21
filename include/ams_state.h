@@ -979,11 +979,18 @@ class AmsState {
     }
 
     /**
-     * @brief `ams_endless_text` up to its newline: the sentence without the
-     * restriction reason, for a panel with room for one line.
+     * @brief The AMS panel's Endless Spool chip (helix::printer::endless_spool_chip()):
+     * `ams_endless_chip_shown` (1 shown), `ams_endless_chip_text` and
+     * `ams_endless_chip_tone` (EndlessSpoolChipTone).
      */
-    lv_subject_t* get_endless_headline_subject() {
-        return &ams_endless_headline_;
+    lv_subject_t* get_endless_chip_shown_subject() {
+        return &ams_endless_chip_shown_;
+    }
+    lv_subject_t* get_endless_chip_text_subject() {
+        return &ams_endless_chip_text_;
+    }
+    lv_subject_t* get_endless_chip_tone_subject() {
+        return &ams_endless_chip_tone_;
     }
 
     /**
@@ -2533,8 +2540,9 @@ class AmsState {
      * helix::ui::queue_update().
      *
      * @param backend Active primary backend; nullptr resets the row to Hidden.
+     * @param total_slots The lane count of the sync's reading, which names the chip's lanes.
      */
-    void sync_endless_spool_from_backend(AmsBackend* backend);
+    void sync_endless_spool_from_backend(AmsBackend* backend, int total_slots);
 
     /** @brief Set up observer on HumiditySensorManager dryer humidity subject */
 
@@ -3069,8 +3077,11 @@ class AmsState {
     helix::Subject ams_endless_state_{};
     helix::Subject ams_endless_text_{};
     char ams_endless_text_buf_[384];
-    helix::Subject ams_endless_headline_{};
-    char ams_endless_headline_buf_[384];
+    helix::Subject ams_endless_chip_shown_{};
+    helix::Subject ams_endless_chip_text_{};
+    char ams_endless_chip_text_buf_[helix::printer::kEndlessChipTextMax + 1];
+    helix::Subject ams_endless_chip_tone_{};
+    helix::Subject ams_endless_chip_compact_{};
     helix::Subject ams_endless_spool_switchable_{};
     helix::Subject ams_endless_spool_on_{};
 

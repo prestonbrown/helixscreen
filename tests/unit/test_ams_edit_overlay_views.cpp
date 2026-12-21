@@ -5230,6 +5230,42 @@ TEST_CASE_METHOD(SaveAckFixture, "a confirmed weight saves at once and keeps the
     close_editor_overlay();
 }
 
+TEST_CASE_METHOD(SaveAckFixture, "the Remaining keypad opens on the weight the summary shows",
+                 "[ams_edit_overlay][save_ack][keypad]") {
+    AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());
+    save_petg(access);
+    settle();
+    // Spoolman weights are fractional; the field takes whole grams.
+    access.confirm_weight(640.4f);
+    settle();
+    REQUIRE(access.subject_text("ams_edit_remaining_text") == "640 g");
+    ui_keypad_init(lv_screen_active());
+    access.call_handle_weight_tap();
+    UpdateQueue::instance().drain();
+    REQUIRE(ui_keypad_is_visible());
+    CHECK(std::string(lv_subject_get_string(lv_xml_get_subject(nullptr, "keypad_display"))) ==
+          "640");
+
+    SECTION("Set alone keeps it") {
+        lv_obj_t* set = lv_obj_find_by_name(lv_screen_active(), "btn_set");
+        REQUIRE(set != nullptr);
+        lv_obj_send_event(set, LV_EVENT_CLICKED, nullptr);
+        UpdateQueue::instance().drain();
+        process_lvgl(400);
+        UpdateQueue::instance().drain();
+        settle();
+        CHECK(backend->get_slot_info(1).remaining_weight_g == Catch::Approx(640.0f));
+    }
+    SECTION("Back leaves it") {
+        ui_keypad_hide();
+        UpdateQueue::instance().drain();
+        process_lvgl(400);
+        settle();
+        CHECK(backend->get_slot_info(1).remaining_weight_g == Catch::Approx(640.4f));
+    }
+    close_editor_overlay();
+}
+
 TEST_CASE_METHOD(SaveAckFixture, "Back from the Remaining keypad saves nothing",
                  "[ams_edit_overlay][save_ack][live_save][keypad]") {
     AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());

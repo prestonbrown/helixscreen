@@ -1776,8 +1776,8 @@ menu's **Select Spool**, and the sidebar for an unlinked lane when Spoolman is s
 opens the New Spool list, and Back from it returns to the page the lane would have
 opened on. The title follows the page (`update_page_title()`): the lane in the backend's
 noun on the summary and the empty page, with its unit when there is more than one
-("Lane 3 · Turtle 1"); **New Spool**, **Filament**, "Lane 3 Settings" and **Spoolman
-Details** on the others. The external spool's editor runs with `slot_index_ == -2`,
+("Lane 3 · Turtle 1"); **My Spools** on the New Spool list, **Filament**, "Lane 3
+Settings" and **Spoolman Details** on the others. The external spool's editor runs with `slot_index_ == -2`,
 titled "External Filament", with no lane settings.
 
 The header's actions are `header_action`s: **Confirm** on the Filament panel, and **Scan
@@ -1810,7 +1810,9 @@ the size raises the size with it (`stage_weight()`).
 Rows open more. The **Slot Settings** row (over what the lane does now: "Feeds T0 ·
 Pauses on runout", "Continues from Lane 4 on runout") shows only where a Feeds Tool or
 Runout Backup row would be both shown and editable (`update_lane_line()`, and the
-`bind_flag_if` on `lane_line`). **Add to Spoolman** ("Track this spool's weight there")
+`bind_flag_if` on `lane_line`). Where no lane setting can change but the firmware states
+what a runout does, the row is titled **Endless Spool**; a tap opens the unit's Endless
+Spool switch where there is one (`spool_assign::lane_tap()`). **Add to Spoolman** ("Track this spool's weight there")
 shows where Spoolman is set up and the lane is not linked; see [Add to
 Spoolman](#add-to-spoolman) below. A linked lane shows **Spoolman Details** in the same
 place. When both show they share one line, so the page still fits.
@@ -1947,8 +1949,10 @@ row does the same; a row with no Use button (the lane's own spool) ignores the t
   (§ "Saving"). A lane a print draws from, or whose clear is refused, stops the move before
   anything is written, and the row's **Use** is disabled for a spool the print draws from.
 - A Spoolman spool links the lane (`apply_spool_to_slot()`); a lane-history entry
-  describes the lane with no link, at the size staged for it, and a catalog id it carries
-  brings its product's temperatures back.
+  describes the lane with no link and a catalog id it carries brings its product's
+  temperatures back. The history keeps no spool's weight, so a lane holding a spool keeps
+  the weight it reads and an empty one takes the size staged for it
+  (`spool_assign::size_for_history_pick()`); a history row states no weight.
 - The editor commits and closes (`commit_and_close()`).
 
 The list's states ride `edit_picker_state`: loading, a failed fetch (a tap on it
@@ -3224,43 +3228,21 @@ backup", and a clique does not say that. A ring gives every member exactly one s
 visits the whole group, which is the closest a one-target-per-source view can get to "any
 member substitutes for any other".
 
-**The slot-row drawing takes groups, not edges.** `ui_endless_spool_arrows`
-(`src/ui/filament/ui_endless_spool_arrows.cpp`) is handed the whole `EndlessSpoolConfig` by
-`AmsPanel::update_endless_arrows_from_backend()` (`ui_endless_spool_arrows_set_groups`) and
-decides per group what to draw. The decision is the pure function
-`helix::ui::endless_spool_marks(config, slot_count)`, tested in `test_ams_endless_spool.cpp`
-(`[marks]`) without LVGL; the draw callback only paints its output.
+**The AMS panel's chip takes groups, not edges.** The panel header carries one Endless
+Spool chip (`endless_chip` in `ui_xml/ams_panel.xml`, an `activity_chip`). It stands in the
+header so the diagram below never moves when it shows or hides. AmsState fills its subjects
+(`ams_endless_chip_shown`, `_text`, `_tone`) from `helix::printer::endless_spool_chip()`, a
+pure function tested in `test_ams_endless_spool.cpp` (`[endless_chip]`):
 
-| Group | Mark |
+| State | Chip |
 |-------|------|
-| Unordered (Happy Hare gate group, ACE groups) | A **bracket**: one bar from the leftmost to the rightmost member, a tick down to each member ending in a dot. No arrowheads: the members are interchangeable |
-| Ordered (AFC `SET_RUNOUT`, AD5X) | One routed **arrow** per hand-off, up from the source, over, down into an arrowhead at the target. A slot keeps only its first successor, as in the projection |
+| On, lanes paired | The pairings by badge number: `1·3` for an unordered group (interchangeable lanes, ascending), `2»4` per hand-off of an ordered group. A lane keeps only its first successor, as in the projection |
+| On, nothing paired | Hidden |
+| On, loaded spool has no backup | "No backup", warning |
+| Off, Unknown, needs a package | "Off", "Unknown", "Unavailable", dimmed |
 
-Every hop of an ordered group must read on its own, so no two arrows share a column or a
-bar. Each arrow end takes a **lane** beside its slot centre. A slot is the source of at most
-one arrow (the first-successor rule), which leaves one lane left of the centre; an arrowhead
-lands one lane right of it, and a second arrowhead into the same slot one lane further right.
-A slot that is both the target of one hop and the source of the next therefore shows two
-lines. Bracket ticks stay centred.
-
-`endless_spool_marks()` also takes `EndlessSpoolMarkLimits`, what the canvas can hold, and
-turns lanes into pixels itself (`EndlessSpoolColumn::offset_px`): the painter passes the
-theme's `space_md` as the lane width, the slot spacing, and the deepest height level the
-canvas fits. Lanes narrow on a crowded row so an end stays inside its slot's half of the
-spacing, except that where two arrowheads share a slot a lane never narrows below what two
-of the smallest heads need. An arrowhead is full size unless it shares its slot, in which
-case its half-width (`head_px`) shrinks so the two heads never overlap.
-
-Marks whose bars overlap horizontally, lanes included, take different height levels. Wider
-spans are placed first, and a mark always sits below every mark whose extent contains its
-own, so a nested group sits under the group spanning it. Within that, each mark takes the
-first level from the top that no overlapping mark holds, so a chain alternates between two
-levels. Past the deepest level the canvas fits, marks share that bar, and the crossing gaps
-are placed from those clamped levels. Every line is solid, and a bar is broken for a few
-pixels wherever another mark's vertical passes through it, never reaching the bar's own
-junctions, so interleaved groups (`{1,3}` and `{2,4}`) read as two groups rather than one.
-All marks use `text_muted` and no per-group tint, because a tint would read as filament
-colour. Members at or beyond the slot count, and slots past 16, are not drawn.
+A tap shows the full `ams_endless_text` sentence in a toast. The spool editor keeps the
+sentence as a line of its own (`ams_endless_status`).
 
 ### The status line
 
@@ -3294,14 +3276,14 @@ Wording rules, all pinned by tests in `test_ams_endless_spool.cpp`:
 - A non-empty `provider` is attributed parenthetically ("… on runout (bambufy)"). A proper
   noun needs no translation, so this costs no string.
 
-**Where it renders, and where it deliberately does not.** Two homes, one component
-(`ui_xml/components/ams_endless_status.xml`, which registers on first use, wherever it is nested). The component is entirely
-subject-driven and needs no C++ of its own.
+**Where it renders, and where it deliberately does not.** As a line, in one home
+(`ui_xml/components/ams_endless_status.xml`, which registers on first use, wherever it is
+nested); the component is entirely subject-driven and needs no C++ of its own. The AMS panel
+shows the sentence only on a tap of its header chip, so the diagram never changes height with it.
 
 | Surface | Why |
 |---------|-----|
-| AMS panel, inside `slot_area` under the slots | It explains the arrows at the top of that same container. Growth is absorbed by `path_container`, which is `flex_grow="1"` and whose canvas scales. Note it goes in `slot_area`, not directly in `ams_unit_card`: the card has no `flex_flow`, so a second child there stacks *on top of* the slots |
-| Spool editor (`AmsEditOverlay`), on the Lane Settings page under `backup_dropdown_row` | Where the disabled-or-absent backup dropdown actually is. The page is reached from the summary's Lane Settings row, which shows only where Feeds Tool or Runout Backup can change, so on stock CFS (no per-slot relation, no mapping write) the panel's line is the one that explains runout behavior |
+| Spool editor (`AmsEditOverlay`), on the Lane Settings page under `backup_dropdown_row` | Where the disabled-or-absent backup dropdown actually is. The page is reached from the summary's Lane Settings row, which shows only where Feeds Tool or Runout Backup can change, so on stock CFS (no per-slot relation, no mapping write) the panel's chip is the one that explains runout behavior |
 
 **Not on the filament panel**, despite it being the obvious second home. Its `left_column` is a
 fixed height budget with `temp_graph_card` as the flexible remainder
@@ -3309,15 +3291,6 @@ fixed height budget with `temp_graph_card` as the flexible remainder
 entirely by the temperature graph. Measured with a two-line status: 172 -> 76 px at LARGE,
 118 -> 30 px at MEDIUM; and at MICRO it does not fit at all (`spool_card` is 74 px there, 48 of
 it `ams_manage_row`).
-
-**Measured at 480x272 (MICRO).** Label width 259 px in the AMS card, 15 px per line. Every
-headline fits one line in all nine languages. Four of the five restriction texts need two lines
-in `ru` and `es`, two do in `fr`, two in `pt`, one in `de`; `en`, `it` and `zh` fit all five on
-one line, `ja` needs two for one. Worst total is therefore 3 lines / 45 px, which takes
-`path_canvas` from 112 to 97 px with `scroll_bottom` staying negative: nothing clips, because
-`long_mode="wrap"` cannot clip. The Russian `Unknown` headline was shortened to
-"Резервная катушка: состояние неизвестно" precisely to hold that 3-line ceiling; at its
-original length the worst case was 4 lines / 60 px and `path_canvas` fell to 82 px.
 
 ### What the base owns, what a backend supplies
 

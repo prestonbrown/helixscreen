@@ -325,6 +325,18 @@ struct RuntimeConfig {
 #endif
 
     /**
+     * @brief Check if a test-mode run is talking to a real printer
+     *
+     * --test keeps its own config (settings-test.json) and local files, which
+     * mock runs fill with mock spools. A run with --real-moonraker must carry
+     * none of that onto the printer, where it would read as the printer's own.
+     * @return true under --test with --real-moonraker
+     */
+    bool test_state_meets_real_printer() const {
+        return test_mode && use_real_moonraker;
+    }
+
+    /**
      * @brief Check if we're in any form of test mode
      * @return true if test mode is enabled
      */

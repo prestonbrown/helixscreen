@@ -490,3 +490,28 @@ TEST_CASE("KeypadInput types a whole value key by key", "[keypad]") {
     CHECK(kp.type("-3"));
     CHECK(kp.value() == -3.0f);
 }
+
+TEST_CASE("KeypadInput showing the current value until a key is typed", "[keypad]") {
+    KeypadInput input;
+    input.max_int_digits = 5;
+    input.show_current("750");
+    REQUIRE(std::string(input.text()) == "750");
+    CHECK(input.value() == 750.0f);
+
+    SECTION("a digit replaces it") {
+        input.append_digit(5);
+        CHECK(std::string(input.text()) == "5");
+        input.append_digit(0);
+        CHECK(std::string(input.text()) == "50");
+    }
+    SECTION("a point replaces it") {
+        input.append_dot();
+        CHECK(std::string(input.text()) == ".");
+    }
+    SECTION("backspace edits it") {
+        input.backspace();
+        CHECK(std::string(input.text()) == "75");
+        input.append_digit(1);
+        CHECK(std::string(input.text()) == "751");
+    }
+}

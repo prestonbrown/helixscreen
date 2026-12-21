@@ -176,20 +176,13 @@ std::string format_spool_size(float grams) {
     return fmt::format("{:.0f} g", grams);
 }
 
-/// "Polymaker PolyTerra", or "Generic PETG": the brand and the product, with the
-/// material after them unless they already name it (or @p with_material is off); the
-/// material alone when there is no brand.
+/// "Polymaker PolyTerra", or "Generic PETG": the brand and the product, each left
+/// off where the spool's name already says it, then the material unless they name it
+/// (or @p with_material is off); the material alone when there is no brand.
 std::string product_line_of(const SlotInfo& info, bool with_material = true) {
     const std::string& product = !info.spool_name.empty() ? info.spool_name : info.product_name;
-    std::string line = info.brand;
-    if (!product.empty()) {
-        line += (line.empty() ? "" : " ") + product;
-    }
-    if (with_material && !info.material.empty() &&
-        !spool_assign::product_names_material(line, info.material)) {
-        line += (line.empty() ? "" : " ") + info.material;
-    }
-    return line;
+    return helix::compose_filament_label(info.brand, product,
+                                         with_material ? info.material : std::string());
 }
 
 /// Whether a lane holds filament to show: a swatch is hollow where it does not.
@@ -1378,7 +1371,8 @@ void AmsEditOverlay::update_page_title() {
     std::string title;
     switch (page) {
     case kPageList:
-        title = lv_tr("New Spool");
+        // Named as the button that opens it: the user's spools, whichever goes in.
+        title = lv_tr("My Spools");
         break;
     case kPageFilament:
         title = lv_tr("Filament");
@@ -1419,12 +1413,9 @@ void AmsEditOverlay::update_lane_line() {
         lane_working_.backup >= 0 ? lane_label(noun, lane_working_.backup) : std::string();
 
     // The summary's row: "Lane Settings" over "Assigned T0 · Pauses on runout".
+    // The XML shows it only where a lane setting can change or a runout is stated.
     // The tool number is the lane's mapping, which G-code T0 loads; on a rig of
     // several heads it names no head.
-    // The XML shows it only where a lane setting can change.
-    const std::string title = fmt::format(fmt::runtime(lv_tr("{} Settings")), noun_text(noun));
-    snprintf(lane_title_buf_, sizeof(lane_title_buf_), "%s", title.c_str());
-    lv_subject_set_string(&lane_title_subject_, lane_title_buf_);
     std::string line;
     if (tool_row) {
         line = lane_working_.tool >= 0
@@ -1465,9 +1456,17 @@ void AmsEditOverlay::update_lane_line() {
         refill_switchable = caps.switchable && !runout.empty();
     }
     lv_subject_set_int(&runout_stated_subject_, !backup_editable && !runout.empty() ? 1 : 0);
-    lv_subject_set_int(&lane_tap_subject_,
-                       static_cast<int>(spool_assign::lane_tap(tool_editable || backup_editable,
-                                                               refill_switchable)));
+    const spool_assign::LaneTap tap =
+        spool_assign::lane_tap(tool_editable || backup_editable, refill_switchable);
+    lv_subject_set_int(&lane_tap_subject_, static_cast<int>(tap));
+    // A row that opens the unit's Endless Spool switch is named for it; every other
+    // row, whether it opens the lane's page or nothing, is the lane's settings.
+    const std::string title =
+        tap == spool_assign::LaneTap::RefillToggle
+            ? std::string(lv_tr("Endless Spool"))
+            : fmt::format(fmt::runtime(lv_tr("{} Settings")), noun_text(noun));
+    snprintf(lane_title_buf_, sizeof(lane_title_buf_), "%s", title.c_str());
+    lv_subject_set_string(&lane_title_subject_, lane_title_buf_);
     if (!runout.empty()) {
         line += (line.empty() ? "" : " · ") + runout;
     }
@@ -2012,7 +2011,8 @@ void AmsEditOverlay::render_spool_list(const std::string& filter) {
         if (spool.id > 0) {
             detail = "#" + std::to_string(spool.id);
         }
-        // An unused spool reads "Full"; a used one, what is left.
+        // An unused spool reads "Full"; a used one, what is left; one whose weight
+        // nobody knows, nothing.
         if (spool.initial_weight_g > 0 &&
             spool.remaining_weight_g >= spool.initial_weight_g - 0.5) {
             detail += (detail.empty() ? "" : " · ") + std::string(lv_tr("Full"));
@@ -2053,7 +2053,9 @@ void AmsEditOverlay::render_spool_list(const std::string& filter) {
                                       spool.is_translucent());
             const double total = spool.initial_weight_g;
             ui_spool_canvas_set_fill_level(
-                canvas, total > 0 ? static_cast<float>(spool.remaining_weight_g / total) : 1.0f);
+                canvas, total > 0 && spool.remaining_known()
+                            ? static_cast<float>(spool.remaining_weight_g / total)
+                            : 1.0f);
         }
     }
 
@@ -2115,9 +2117,11 @@ void AmsEditOverlay::handle_row_use(size_t row) {
             working_info_.catalog_id = ef->id;
         }
         working_info_.product_name = spool.filament_name;
-        // A spool going in is the size the chips say.
-        working_info_.total_weight_g = size_total_g_;
-        working_info_.remaining_weight_g = size_remaining_g_;
+        // The history names a filament, not a spool: the lane's own spool keeps its weight.
+        const spool_assign::SpoolSize size = spool_assign::size_for_history_pick(
+            original_info_, {size_chip_, size_remaining_g_, size_total_g_});
+        working_info_.total_weight_g = size.total_g;
+        working_info_.remaining_weight_g = size.remaining_g;
     }
     SpoolChange change = change_from_form(spool.id > 0 ? SpoolOp::Take : SpoolOp::Untracked);
     working_info_ = form;
@@ -3654,6 +3658,8 @@ void AmsEditOverlay::handle_weight_tap() {
                                  .user_data = this};
     // A spool's usual remaining weights: one tap sets one.
     config.presets = {250.0f, 500.0f, 750.0f, 1000.0f};
+    // Opens on the weight the summary shows, so Set alone keeps it.
+    config.show_initial = true;
     // The keypad hides what is on the screen beside the editor as it closes, an open list
     // included, so a weight that waits for its material opens the list after that.
     config.on_confirm = [this, token = object_lifetime_.token()](float) {

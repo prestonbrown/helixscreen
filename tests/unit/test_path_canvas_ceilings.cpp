@@ -9,7 +9,6 @@
  * an over-range one that is stored as given reads past them at draw time.
  */
 
-#include "ui_endless_spool_arrows.h"
 #include "ui_filament_path_canvas.h"
 #include "ui_spool_canvas.h"
 #include "ui_system_path_canvas.h"
@@ -34,23 +33,6 @@ using helix::ui::syspath::SystemPathData;
 namespace {
 
 constexpr int kLastSegment = kPathSegmentCount - 1;
-
-/// Pixels with any opacity in a snapshot of @p obj.
-int drawn_pixels(lv_obj_t* obj) {
-    lv_draw_buf_t* snap = lv_snapshot_take(obj, LV_COLOR_FORMAT_ARGB8888);
-    REQUIRE(snap != nullptr);
-    int drawn = 0;
-    for (uint32_t y = 0; y < snap->header.h; ++y) {
-        const uint8_t* row = snap->data + y * snap->header.stride;
-        for (uint32_t x = 0; x < snap->header.w; ++x) {
-            if (row[x * 4 + 3] != 0) {
-                ++drawn;
-            }
-        }
-    }
-    lv_draw_buf_destroy(snap);
-    return drawn;
-}
 
 } // namespace
 
@@ -114,35 +96,4 @@ TEST_CASE_METHOD(LVGLTestFixture, "SpoolCanvas: a fill level above full stores f
     ui_spool_canvas_set_fill_level(canvas, 1.75f);
     CHECK(ui_spool_canvas_get_fill_level(canvas) == 1.0f);
     lv_obj_delete(canvas);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "EndlessSpoolArrows: a slot count past the ceiling draws no lane beyond it",
-                 "[endless_spool][canvas_ceiling]") {
-    constexpr int kSlotWidth = 30;
-    constexpr int kCount = kAmsMaxSlots + 1;
-    lv_obj_t* arrows = ui_endless_spool_arrows_create(test_screen());
-    REQUIRE(arrows != nullptr);
-    lv_obj_set_pos(arrows, 0, 0);
-    lv_obj_set_size(arrows, kCount * kSlotWidth, 60);
-    ui_endless_spool_arrows_set_slot_count(arrows, kCount);
-    ui_endless_spool_arrows_set_slot_width(arrows, kSlotWidth);
-    ui_endless_spool_arrows_set_slot_overlap(arrows, 0);
-
-    std::vector<int> edges(kCount, -1);
-    SECTION("a backup between the last two lanes under the ceiling is drawn") {
-        edges[kAmsMaxSlots - 2] = kAmsMaxSlots - 1;
-        ui_endless_spool_arrows_set_groups(arrows,
-                                           helix::printer::endless_spool_config_from_edges(edges));
-        lv_obj_update_layout(test_screen());
-        CHECK(drawn_pixels(arrows) > 0);
-    }
-    SECTION("a backup into the lane past the ceiling is not") {
-        edges[kAmsMaxSlots - 1] = kAmsMaxSlots;
-        ui_endless_spool_arrows_set_groups(arrows,
-                                           helix::printer::endless_spool_config_from_edges(edges));
-        lv_obj_update_layout(test_screen());
-        CHECK(drawn_pixels(arrows) == 0);
-    }
-    lv_obj_delete(arrows);
 }
