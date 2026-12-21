@@ -12,6 +12,10 @@
 #include "ui_ipv4_revert_retry.h"
 #include "ui_keyboard_manager.h"
 #include "ui_nav_manager.h"
+#include "ui_overlay_temp_graph.h"
+#include "ui_panel_ams.h"
+#include "ui_panel_ams_overview.h"
+#include "ui_panel_motion.h"
 #include "ui_panel_print_select.h"
 #include "ui_touch_calibration_overlay.h"
 #include "ui_update_notify_modal.h"
@@ -21,6 +25,7 @@
 #include "ui_wizard_touch_calibration.h"
 
 #include "ams_backend.h"
+#include "ams_state.h"
 #include "app_globals.h"
 #include "application.h"
 #include "audio_settings_manager.h"
@@ -39,6 +44,8 @@
 #include "memory_utils.h"
 #include "moonraker_api.h"
 #include "moonraker_manager.h"
+#include "overlay_prewarm.h"
+#include "overlay_retention.h"
 #include "printer_capabilities_state.h"
 #include "printer_state.h"
 #include "refresh_period_hold.h"
@@ -516,6 +523,33 @@ void Application::init_monitoring_services() {
             });
         }
     });
+
+    // Closed overlays keep their trees within a RAM budget, so a reopen skips
+    // the build; warning pressure gives them all back.
+    helix::ui::OverlayRetention::instance().enable();
+
+    // The screens opened most, built in quiet moments after boot so their first
+    // open skips the build. Each step is one screen.
+    auto& prewarm = helix::ui::OverlayPrewarm::instance();
+    prewarm.add("Filament manage view", [] {
+        auto* backend = AmsState::instance().get_backend();
+        if (!backend) {
+            return;
+        }
+        const AmsSystemInfo info = backend->get_system_info();
+        if (info.unit_count() == 0) {
+            return;
+        }
+        if (helix::ui::ams_view_for(info) == helix::ui::AmsView::Overview) {
+            (void)get_global_ams_overview_panel();
+        } else {
+            (void)get_global_ams_panel();
+        }
+    });
+    prewarm.add("Motion", [] { get_global_motion_panel().prebuild(lv_screen_active()); });
+    prewarm.add("Temperature Graph",
+                [] { get_global_temp_graph_overlay().prebuild(lv_screen_active()); });
+    prewarm.start();
 
     // Return the heap those responders freed to the OS, once per rise to
     // warning or critical. Freed heap stays in glibc's arenas otherwise, so RSS

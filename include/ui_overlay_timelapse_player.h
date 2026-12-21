@@ -64,6 +64,10 @@ class TimelapsePlayerOverlay : public OverlayBase {
     bool destroy_on_close() const override {
         return true;
     }
+    /// The tree holds the last video's frame and its full-screen draw buffer.
+    bool keep_tree_when_closed() const override {
+        return false;
+    }
 
     lv_obj_t* create(lv_obj_t* parent) override;
     void on_activate() override;

@@ -200,7 +200,7 @@ class MotionPanel : public OverlayBase {
     const char* xml_component() const override {
         return "motion_panel";
     }
-    /// Freed on close; the next open rebuilds it.
+    /// Freed on close, or kept for a fast reopen (OverlayRetention).
     bool destroy_on_close() const override {
         return true;
     }

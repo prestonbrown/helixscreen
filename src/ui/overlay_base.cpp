@@ -13,6 +13,7 @@
 #include "ui_utils.h"
 
 #include "core/update_queue.h"
+#include "overlay_retention.h"
 #include "system/crash_handler.h"
 #include "ui/ui_widget_helpers.h"
 
@@ -59,6 +60,7 @@ OverlayBase* OverlayBase::from_event_of_kind(lv_event_t* e, std::size_t kind) {
 
 OverlayBase::~OverlayBase() {
     open_overlays().remove(this);
+    helix::ui::OverlayRetention::instance().forget(this);
 
     // Fallback unregister in case cleanup() wasn't called. A no-op once
     // NavigationManager is destroyed (static destruction order at shutdown).
@@ -97,6 +99,7 @@ void OverlayBase::on_view_hidden() {
 void OverlayBase::cleanup() {
     spdlog::trace("[OverlayBase] cleanup() - {}", get_name());
     open_overlays().remove(this);
+    helix::ui::OverlayRetention::instance().forget(this);
     lifetime_.invalidate();
     object_lifetime_.invalidate();
     cleanup_called_ = true;
@@ -129,8 +132,11 @@ bool OverlayBase::show(lv_obj_t* parent_screen) {
     if (shown_root_ && !shown_root_ref_ && !overlay_root_) {
         spdlog::debug("[{}] shown root was deleted externally - re-creating", get_name());
         shown_root_ = nullptr;
+        helix::ui::OverlayRetention::instance().forget(this);
         on_ui_destroyed();
     }
+    // A kept tree is in use again: it leaves the kept set and is pushed as it is.
+    helix::ui::OverlayRetention::instance().forget(this);
 
     const bool builds_tree = !overlay_root_;
     if (builds_tree) {
@@ -144,19 +150,24 @@ bool OverlayBase::show(lv_obj_t* parent_screen) {
         }
         overlay_root_ = root;
         open_overlays().add(this);
-        if (destroy_on_close()) {
-            if (nav.has_overlay_close_callback(overlay_root_)) {
-                report_foreign_close_callback();
-            }
-            helix::nav::on_close(overlay_root_, [this, tok = object_lifetime_.token()] {
-                if (!tok.expired()) {
-                    on_dismissed();
-                    destroy_overlay_ui();
-                }
-            });
+        if (destroy_on_close() && nav.has_overlay_close_callback(overlay_root_)) {
+            report_foreign_close_callback();
         }
     } else if (!destroy_on_close() && nav.has_overlay_close_callback(overlay_root_)) {
         report_foreign_close_callback();
+    }
+    // Close callbacks fire once, so a kept tree shown again arms its own. One
+    // still pending is this overlay's, from an open whose slide-out is running.
+    if (destroy_on_close() && !nav.has_overlay_close_callback(overlay_root_)) {
+        helix::nav::on_close(overlay_root_, [this, tok = object_lifetime_.token()] {
+            if (tok.expired()) {
+                return;
+            }
+            on_dismissed();
+            if (!helix::ui::OverlayRetention::instance().retain_closed(*this)) {
+                destroy_overlay_ui();
+            }
+        });
     }
 
     shown_root_ = overlay_root_;
@@ -168,10 +179,40 @@ bool OverlayBase::show(lv_obj_t* parent_screen) {
     return true;
 }
 
+bool OverlayBase::prebuild(lv_obj_t* parent_screen) {
+    if (overlay_root_ || !destroy_on_close() || !keep_tree_when_closed() || !parent_screen) {
+        return false;
+    }
+    auto& retention = helix::ui::OverlayRetention::instance();
+    if (!retention.current_budget().allows_any()) {
+        return false;
+    }
+    parent_screen_ = parent_screen;
+    ensure_subjects();
+    register_callbacks(); // XML callback slots are last-write-wins
+    lv_obj_t* root = create(parent_screen_);
+    if (!root) {
+        spdlog::warn("[{}] prebuild: create() failed", get_name());
+        return false;
+    }
+    overlay_root_ = root;
+    open_overlays().add(this);
+    // Registered as a closed tree is, so a theme or layout rebuild reaches it.
+    helix::nav::register_overlay(overlay_root_, this);
+    if (!retention.retain_closed(*this)) {
+        destroy_overlay_ui();
+        return false;
+    }
+    spdlog::debug("[{}] prebuilt for its first open", get_name());
+    return true;
+}
+
 bool OverlayBase::embed(lv_obj_t* container) {
     if (!container) {
         return false;
     }
+    // A closed tree kept for a fast reopen gives way to the page.
+    drop_kept_tree();
     if (overlay_root_) {
         spdlog::debug("[{}] embed refused: its tree is built ({})", get_name(),
                       embedded_ ? "embedded" : "on the stack");
@@ -279,7 +320,25 @@ bool OverlayBase::raise_to_top(int attempts_left) {
     return true;
 }
 
+bool OverlayBase::drop_kept_tree() {
+    if (!overlay_root_ || !helix::ui::OverlayRetention::instance().is_retained(this)) {
+        return false;
+    }
+    destroy_overlay_ui();
+    return true;
+}
+
 void OverlayBase::destroy_overlay_ui(lv_obj_t*& cached_panel) {
+    teardown_tree(cached_panel, false);
+}
+
+void OverlayBase::release_kept_tree() {
+    lv_obj_t* no_cache = nullptr;
+    teardown_tree(no_cache, true);
+}
+
+void OverlayBase::teardown_tree(lv_obj_t*& cached_panel, bool unless_reshown) {
+    helix::ui::OverlayRetention::instance().forget(this);
     auto hooks = helix::ui::TeardownHooks::after([this]() {
         shown_root_ = nullptr;
         shown_root_ref_ = nullptr;
@@ -287,6 +346,11 @@ void OverlayBase::destroy_overlay_ui(lv_obj_t*& cached_panel) {
         on_ui_destroyed();
     });
     hooks.owner = teardown_owner_.token();
+    if (unless_reshown) {
+        hooks.keep_after_drain = [this]() {
+            return overlay_root_ && helix::nav::is_in_stack(overlay_root_);
+        };
+    }
     helix::ui::teardown_overlay_ui(overlay_root_, get_name(), helix::ui::TeardownDelete::Deferred,
                                    &cached_panel, std::move(hooks));
 }

@@ -15,12 +15,14 @@
  * new tree and leaves the first one pushed with nothing updating it.
  */
 
+#include "ui_color_picker_page.h"
 #include "ui_fan_control_overlay.h"
 #include "ui_nav_manager.h"
 #include "ui_panel_motion.h"
 #include "ui_utils.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/kept_overlay_trees.h"
 #include "../test_helpers/widget_in_tree.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
@@ -336,4 +338,65 @@ TEST_CASE_METHOD(LVGLUITestFixture, "fan overlay cleanup runs no queued callback
     CHECK(FanControlOverlayTestAccess::dial_count(overlay) == 0);
     helix::ui::UpdateQueue::instance().drain();
     CHECK(ran);
+}
+
+// A closed overlay keeps its tree while memory allows, and the next open pushes
+// that tree unbuilt: what changed while it was closed must still show.
+
+TEST_CASE_METHOD(LVGLUITestFixture, "a kept fan overlay shows a fan found while it was closed",
+                 "[overlays][fan_control][overlay-root-reuse][overlay_retention]") {
+    FreshOverlays fresh;
+    helix::test::KeptOverlayTrees kept;
+    state().fan_state().init_fans({"fan"});
+    seed_nav_panels(test_screen());
+
+    auto& overlay = get_fan_control_overlay();
+    lv_obj_t* first = helix::open_fan_control_overlay(test_screen());
+    REQUIRE(first != nullptr);
+    process_lvgl(100);
+    helix::ui::UpdateQueue::instance().drain();
+    const size_t dials = FanControlOverlayTestAccess::dial_count(overlay);
+
+    NavigationManager::instance().go_back();
+    process_lvgl(600);
+    helix::ui::UpdateQueue::instance().drain();
+    REQUIRE(overlay.get_root() == first);
+
+    state().fan_state().init_fans({"fan", "fan_generic chamber"});
+    helix::ui::UpdateQueue::instance().drain();
+
+    REQUIRE(helix::open_fan_control_overlay(test_screen()) == first);
+    process_lvgl(100);
+    for (int i = 0; i < 3; ++i) {
+        helix::ui::UpdateQueue::instance().drain();
+        lv_timer_handler();
+    }
+    CHECK(FanControlOverlayTestAccess::dial_count(overlay) == dials + 1);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture, "a reopened color page holds one picker",
+                 "[overlays][color_picker][overlay-root-reuse][overlay_retention]") {
+    FreshOverlays fresh;
+    helix::test::KeptOverlayTrees kept;
+    seed_nav_panels(test_screen());
+    auto& page = helix::ui::get_color_picker_page();
+    const auto open_and_count = [&](uint32_t rgb) {
+        page.open(test_screen(), rgb, helix::ui::ColorPickerConfig{}, nullptr, nullptr);
+        process_lvgl(100);
+        helix::ui::UpdateQueue::instance().drain();
+        lv_obj_t* body = lv_obj_find_by_name(page.get_root(), "cpp_body");
+        REQUIRE(body != nullptr);
+        return lv_obj_get_child_count(body);
+    };
+
+    const uint32_t first = open_and_count(0xFF0000);
+    REQUIRE(first > 0);
+    NavigationManager::instance().go_back();
+    process_lvgl(600);
+    helix::ui::UpdateQueue::instance().drain();
+
+    CHECK(open_and_count(0x00FF00) == first);
+    NavigationManager::instance().go_back();
+    process_lvgl(600);
+    helix::ui::UpdateQueue::instance().drain();
 }
