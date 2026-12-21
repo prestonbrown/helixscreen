@@ -156,7 +156,9 @@ helix_capabilities = _load_sibling("helix_capabilities")
 # Dependencies first: helix_3mf, helix_analysis and helix_plr import these by name.
 helix_file_queue = _load_sibling("helix_file_queue")
 helix_gcode_reader = _load_sibling("helix_gcode_reader")
-# Dependencies first: helix_plr and helix_companions import it by name.
+# Dependencies first: helix_printer_cfg imports helix_config, and helix_plr and
+# helix_companions import helix_printer_cfg, by name.
+helix_config = _load_sibling("helix_config")
 helix_printer_cfg = _load_sibling("helix_printer_cfg")
 helix_3mf = _load_sibling("helix_3mf")
 helix_plr_scan = _load_sibling("helix_plr_scan")
@@ -166,7 +168,6 @@ helix_plr = _load_sibling("helix_plr")
 helix_analysis = _load_sibling("helix_analysis")
 helix_fitcheck = _load_sibling("helix_fitcheck")
 helix_journal = _load_sibling("helix_journal")
-helix_config = _load_sibling("helix_config")
 helix_edits = _load_sibling("helix_edits")
 helix_print_hooks = _load_sibling("helix_print_hooks")
 helix_companions = _load_sibling("helix_companions")
