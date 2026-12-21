@@ -46,7 +46,7 @@ The answer is a short block of text. Look for `"state": "ready"`. If Moonraker d
 2. Downloads the matching release package. Printers that cannot download over HTTPS, such as the Adventurer 5M, are given instructions to copy the package over from a computer instead.
 3. Stops and disables other screen programs that would fight over the display, such as KlipperScreen, GuppyScreen or the printer's stock screen.
 4. Installs into the platform's install folder, keeping your settings when it replaces an older install.
-5. Sets up the service that starts HelixScreen at boot, adds HelixScreen to Moonraker's update manager, and starts it.
+5. Sets up the service that starts HelixScreen at boot, adds HelixScreen to Moonraker's update manager (listed on the Stable channel only), and starts it.
 
 When it finishes, the installer prints a short summary that names the **Config** folder, and on printers where HelixScreen starts at the next reboot, the **Service** and **App log**. Keep that summary: it is the quickest answer to "where did it go?"
 
@@ -270,7 +270,7 @@ Then check:
 
 - **Other screen programs are switched off.** The installer stops and disables screen programs such as KlipperScreen, and adds a small override that keeps them from starting while HelixScreen is installed. Check with `systemctl is-enabled KlipperScreen` (expect `disabled`). Uninstalling HelixScreen turns them back on.
 - **KIAUH.** If KIAUH is installed, the installer adds a HelixScreen entry to KIAUH's extensions (in `~/kiauh/kiauh/extensions/helixscreen`). Start KIAUH with `~/kiauh/kiauh.sh` and open its Extensions menu to see it. `--skip-kiauh-registration` leaves KIAUH alone.
-- **Update manager.** The installer adds an `[update_manager helixscreen]` section to `moonraker.conf`, so Mainsail and Fluidd can show HelixScreen updates.
+- **Update manager.** The installer adds an `[update_manager helixscreen]` section to `moonraker.conf`, so Mainsail and Fluidd can show HelixScreen updates. They list it only on the Stable channel; on Beta or Dev, update from **Settings > Updates**.
 - **Restart:** `sudo systemctl restart helixscreen`
 
 ### Adventurer 5M with Forge-X
