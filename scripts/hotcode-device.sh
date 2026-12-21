@@ -97,6 +97,7 @@ def pt(req, tid, addr=0, data=0):
         raise OSError(e, 'ptrace %d: %s' % (req, os.strerror(e)))
     return r & 0xffffffff
 held, saved, syscall_stop, inside, running = [], None, signal.SIGTRAP | 0x80, False, False
+injected = False
 def go(req, data=0):
     global running
     pt(req, pid, 0, data)
@@ -109,6 +110,16 @@ def stop(tid):
     if tid == pid:
         running = False
     return os.WSTOPSIG(st)
+def next_syscall_stop(deliver=0):
+    """Run the main thread to its next syscall entry or exit stop, passing on any signal."""
+    global inside
+    while True:
+        go(SYSCALL, deliver)
+        sig = stop(pid)
+        if sig == syscall_stop:
+            inside = not inside
+            return
+        deliver = 0 if sig == signal.SIGSTOP else sig  # our attach and cleanup stops end here
 def attach(t):
     try:
         pt(ATTACH, t)
@@ -129,12 +140,8 @@ try:
     pt(SETOPTIONS, pid, 0, 1)                          # PTRACE_O_TRACESYSGOOD
     deliver = 0 if first == signal.SIGSTOP else first
     for _ in range(2000):
-        go(SYSCALL, deliver)
-        sig = stop(pid)
-        deliver = 0 if sig in (signal.SIGSTOP, syscall_stop) else sig
-        if sig != syscall_stop:
-            continue
-        inside = not inside
+        next_syscall_stop(deliver)
+        deliver = 0
         if inside:
             continue
         pc = pt(PEEKUSER, pid, PC)
@@ -150,7 +157,9 @@ try:
         attach(t)
     for r, v in ((2, base + 218), (4, start), (5, kb * 1024), (6, 4), (7, 0), (PC, pc - 4)):
         pt(POKEUSER, pid, r, v)                        # madvise(start, len, MADV_DONTNEED)
-    go(SYSCALL); stop(pid); go(SYSCALL); stop(pid)
+    injected = True
+    next_syscall_stop()                                # madvise's entry
+    next_syscall_stop()                                # and its exit
     res, err = pt(PEEKUSER, pid, 2), pt(PEEKUSER, pid, 7)
     drop()
     print('ptrace madvise', res, 'error' if err else 'ok', 'threads stopped', len(held))
@@ -162,7 +171,12 @@ finally:
     try:
         if running and pid in held:                    # stop the main thread again to restore it
             libc.syscall(base + 266, pid, pid, signal.SIGSTOP)   # tgkill
-            stop(pid)
+            if stop(pid) == syscall_stop:              # it reached a syscall stop first
+                inside = not inside
+        # Registers restored at madvise's entry stop would rerun it with the app's own
+        # arguments: finish it first (it only drops our text), then restore at its exit.
+        while injected and inside:
+            next_syscall_stop()
         for r, v in (saved or {}).items():
             pt(POKEUSER, pid, r, v)
     except (Abort, OSError) as e:
