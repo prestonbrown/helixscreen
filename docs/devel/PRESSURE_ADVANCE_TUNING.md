@@ -17,7 +17,8 @@ firmware-measured calibration is a separate screen (`include/ui_panel_calibratio
 | `ui_xml/components/tune_pa_row.xml` | The Tune overlay's live K row, both orientations |
 | `src/printer/printer_temperature_state.cpp` | Parses `extruder*.pressure_advance` / `smooth_time`; `extruder_pressure_advance` subject (K x 10000, -1 unknown) |
 | `src/api/moonraker_spoolman_api.cpp#set_spoolman_filament_extra_number` | Writes the Spoolman filament extra field, defining it first |
-| `src/printer/spoolman_active_spool_sync.cpp#apply_saved_pressure_advance` | Applies a spool's saved K when it becomes active |
+| `src/printer/lane_pa_applier.cpp#on_lanes_changed` | Applies a lane's K (else its filament's) when the lane starts feeding an extruder, and for Spoolman's active spool (`on_spoolman_spool`) |
+| `src/printer/lane_pressure_advance.cpp#decide_activation` | The one decision: lane K, else filament K, and why nothing applies |
 
 ## How a run works
 

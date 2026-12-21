@@ -19,6 +19,7 @@
 #include "filament_temperature_source.h"
 #include "hardware_setup_prompter.h"
 #include "hardware_validator.h"
+#include "lane_pa_applier.h"
 #include "nozzle_size.h"
 #include "power_device_state.h"
 #include "printer_calibration_state.h"
@@ -121,6 +122,9 @@ void telemetry_step(DiscoveryContext& ctx) {
 // now and whenever it changes.
 void spoolman_sync_step(DiscoveryContext& ctx) {
     spoolman_sync::attach(ctx.client, ctx.api.spoolman());
+    // The lane's own pressure advance applies where a lane starts feeding, with or without
+    // Spoolman.
+    helix::lane_pa::applier().attach();
 }
 
 // Start automatic update checks (15s initial delay, then every 24h).
