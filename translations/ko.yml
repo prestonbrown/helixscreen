@@ -6662,6 +6662,7 @@ translations:
   Upload the file again.: '파일을 다시 업로드하세요.'
   Upload the file again. If it happens again, the storage may be failing.: '파일을 다시 업로드하세요. 문제가 반복되면 저장 장치 결함일 수 있습니다.'
   Upload unavailable in this build: '이 빌드에서는 업로드 기능을 사용할 수 없습니다'
+  Uploading...: '업로드 중...'
   Upper belt: '상단 벨트'
   Uptime: '가동 시간'
   Use: '사용'
