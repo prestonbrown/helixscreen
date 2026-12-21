@@ -118,6 +118,10 @@ class DisplaySleepController {
 
     void enter_sleep(int timeout_sec);
 
+    /// Moves an Android sleep under way between the overlay and host sleep when Android
+    /// starts or stops keeping the panel awake (an unplug under "Stay awake").
+    void follow_host_never_sleeps(bool host_never_sleeps);
+
     /// Undoes enter_sleep()'s panel output (unblank / power on / overlay removal), before
     /// the post-wake repaint so the framebuffer is ready when LVGL paints.
     void restore_display_output();
@@ -175,6 +179,9 @@ class DisplaySleepController {
     bool m_keep_screen_on = true;
     /// Android window brightness override is at its minimum (kiosk overlay sleep).
     bool m_window_dimmed = false;
+
+    /// When an Android sleep last asked whether Android keeps the panel awake.
+    uint32_t m_never_sleeps_checked_ms = 0;
 
     /// HelixActivity.onResume() counter captured at host-sleep entry.
     int m_resume_seq_at_sleep = 0;
