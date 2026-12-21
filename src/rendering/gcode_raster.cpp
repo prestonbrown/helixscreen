@@ -134,6 +134,12 @@ inline int floor_to_int(float v) {
     return i;
 }
 
+/// `v` limited to [lo, hi], with NaN taken as `lo`: every float that reaches
+/// floor_to_int() goes through here, so the cast is always in range.
+inline float clamp_to(float v, float lo, float hi) {
+    return v > lo ? (v < hi ? v : hi) : lo;
+}
+
 } // namespace
 
 /// A stroke of `width` pixels between continuous points, each pixel covered by
@@ -147,6 +153,9 @@ inline int floor_to_int(float v) {
 /// share their joint pixel instead of each painting it in full.
 size_t detail::line_coverage(const RasterTarget& t, float x0, float y0, float x1, float y1,
                              uint32_t argb, float width) {
+    if (!std::isfinite(x0) || !std::isfinite(y0) || !std::isfinite(x1) || !std::isfinite(y1)) {
+        return 0; // a projection that failed has no place to draw
+    }
     const bool steep = std::abs(y1 - y0) > std::abs(x1 - x0);
     if (steep) {
         std::swap(x0, y0);
@@ -171,8 +180,8 @@ size_t detail::line_coverage(const RasterTarget& t, float x0, float y0, float x1
     // cost tracks what is visible however wide or long the stroke is.
     const float major_size = static_cast<float>(steep ? t.h : t.w);
     const float minor_size = static_cast<float>(steep ? t.w : t.h);
-    const int first = floor_to_int(std::max(x0, -1.0f));
-    const int last = floor_to_int(std::min(x1, major_size));
+    const int first = floor_to_int(clamp_to(x0, -1.0f, major_size));
+    const int last = floor_to_int(clamp_to(x1, -1.0f, major_size));
     for (int col = first; col <= last; ++col) {
         const float from = std::max(x0, static_cast<float>(col));
         const float to = std::min(x1, static_cast<float>(col + 1));
@@ -183,9 +192,11 @@ size_t detail::line_coverage(const RasterTarget& t, float x0, float y0, float x1
         const float center = y0 + gradient * (0.5f * (from + to) - x0);
         const float lo = center - half;
         const float hi = center + half;
-        const float row_end = std::min(hi, minor_size + 1.0f);
-        for (int row = floor_to_int(std::max(lo, -1.0f)); static_cast<float>(row) < row_end;
-             ++row) {
+        // NaN (an infinite width, or a center that overflowed) clamps both
+        // ends to -1 and walks no rows.
+        const float row_end = clamp_to(hi, -1.0f, minor_size + 1.0f);
+        for (int row = floor_to_int(clamp_to(lo, -1.0f, minor_size));
+             static_cast<float>(row) < row_end; ++row) {
             const float overlap =
                 std::min(hi, static_cast<float>(row + 1)) - std::max(lo, static_cast<float>(row));
             plot_fractional(t, steep, col, row, rgb, overlap * run);

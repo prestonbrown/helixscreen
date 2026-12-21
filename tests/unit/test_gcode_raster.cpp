@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <utility>
 #include <vector>
 
@@ -892,6 +893,40 @@ TEST_CASE("a stroke far wider than the surface covers all of it and nothing else
             for (int x = 0; x < 16; ++x) {
                 CAPTURE(x, y);
                 REQUIRE(s.channel(x, y, 3) == 255);
+            }
+        }
+        REQUIRE(s.guard_band_clean());
+    }
+}
+
+TEST_CASE("a stroke with huge or NaN coordinates draws nothing and stays in range",
+          "[gcode_raster]") {
+    // Past +-2^31 a float has no int to truncate to, so an unclamped cast is
+    // undefined behavior; a NaN compares false and slips through std::max.
+    const float nan = std::nanf("");
+    const float inf = std::numeric_limits<float>::infinity();
+    struct Case {
+        float x0, y0, x1, y1, width;
+    };
+    const Case cases[] = {
+        {1e30f, 1e30f, 3e30f, 2e30f, 2.0f},     // far off the high side
+        {-3e30f, -1e30f, -1e30f, -2e30f, 2.0f}, // far off the low side
+        {1e30f, 5.0f, 2e30f, 5.5f, 2.0f},       // high columns, rows on the surface
+        {2.0f, 1e30f, 10.0f, 1e30f, 2.0f},      // columns on the surface, high rows
+        {nan, 5.0f, 10.0f, 5.0f, 2.0f},         {2.0f, nan, 10.0f, 5.0f, 2.0f},
+        {2.0f, 5.0f, 10.0f, nan, 2.0f},         {2.0f, 5.0f, inf, 5.0f, 2.0f},
+        {2.0f, 5.0f, 10.0f, 6.0f, nan},
+    };
+    for (const Case& c : cases) {
+        CAPTURE(c.x0, c.y0, c.x1, c.y1, c.width);
+        Surface s(16, 12);
+        const size_t visited =
+            detail::line_coverage(s.target(), c.x0, c.y0, c.x1, c.y1, kOpaqueWhite, c.width);
+        REQUIRE(visited <= (16 + 2) * (12 + 2));
+        for (int y = 0; y < 12; ++y) {
+            for (int x = 0; x < 16; ++x) {
+                CAPTURE(x, y);
+                REQUIRE(s.channel(x, y, 3) == 0);
             }
         }
         REQUIRE(s.guard_band_clean());
