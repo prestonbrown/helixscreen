@@ -5,6 +5,7 @@
 
 #include "core/update_queue.h"
 #include "lvgl/src/core/lv_global.h" // img_cache: no public reader of its size
+#include "lvgl/src/misc/cache/instance/lv_image_cache.h"
 #include "lvgl/src/misc/cache/lv_cache.h"
 #include "memory_monitor.h"
 #include "memory_utils.h"
@@ -12,6 +13,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
 
 namespace helix {
 
@@ -49,6 +51,19 @@ inline uint32_t image_cache_budget_bytes(std::optional<long> env_kb, const Memor
 /// warning, none from there on.
 inline uint32_t image_cache_bytes_at(uint32_t budget, MemoryPressureLevel level) {
     return level >= MemoryPressureLevel::warning ? 0 : budget;
+}
+
+/// Forgets LVGL's decoded copy of the file at `lvgl_path` ("A:..."), on the main thread, so
+/// the next draw reads what is on disk now. LVGL keys the copy by path alone: a file
+/// rewritten under the same path keeps showing the old pixels until this runs. Call it
+/// from the thread that rewrote the file; it queues itself when that is not the main one,
+/// ahead of any callback queued after it.
+inline void drop_decoded_image(std::string lvgl_path) {
+    ui::run_on_main("drop_decoded_image", [path = std::move(lvgl_path)]() {
+        if (lv_is_initialized()) {
+            lv_image_cache_drop(path.c_str());
+        }
+    });
 }
 
 /// Sets LVGL's decoded-image cache to `bytes`. Shrinking it frees what no longer fits
