@@ -625,10 +625,7 @@ SaveAvailability current_save_availability() {
     // answer and the XML bindings are computed from the same input.
     facts.manual_save_supported =
         lv_subject_get_int(ps.profile_state().get_z_offset_can_save_subject()) != 0;
-    facts.global_dirty =
-        folds_adjustment_only(ps)
-            ? ps.motion_state().get_pending_z_offset_delta() != 0
-            : lv_subject_get_int(ps.motion_state().get_gcode_z_offset_subject()) != 0;
+    facts.global_dirty = folded_offset_microns() != 0;
     facts.tools_dirty =
         lv_subject_get_int(helix::ToolState::instance().get_any_tool_offset_dirty_subject()) == 1;
     facts.save_enabled = save_enabled();
@@ -1168,8 +1165,7 @@ std::string adjustment_fold_gcode(PrinterState* ps, ZOffsetCalibrationStrategy s
         return {};
     }
     return fmt::format("SET_GCODE_OFFSET Z={:.3f}",
-                       static_cast<double>(ps->motion_state().get_pending_z_offset_delta()) /
-                           1000.0);
+                       static_cast<double>(folded_offset_microns()) / 1000.0);
 }
 
 /// SAVE_CONFIG for tool parameters already staged in Klipper, from the main thread.
