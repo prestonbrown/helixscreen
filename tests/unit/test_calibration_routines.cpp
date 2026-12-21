@@ -1388,3 +1388,17 @@ TEST_CASE_METHOD(RoutineFixture,
     settle();
     CHECK(progress.size() == before);
 }
+
+TEST_CASE_METHOD(RoutineFixture, "scripted: a lost cutter command does not take the bar back to 0",
+                 "[calibration_routines][cutter_progress]") {
+    api.hold = true;
+    run(routine_of("cutter"), 0);
+    settle();
+    console(client, "// Cut calibration: probing X=-7.0000");
+    settle();
+    REQUIRE(progress.back().percent == 44);
+
+    api.held[0].err(MoonrakerError::timeout("printer.gcode.script", api.held[0].timeout_ms));
+    settle();
+    CHECK(progress.back().percent >= 44);
+}

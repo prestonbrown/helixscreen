@@ -257,7 +257,7 @@ void ScriptedStep::command_lost(const RoutineAction& a, bool connection_lost) {
                  connection_lost ? "lost with the connection" : "unanswered",
                  seconds_since(sent_at_));
     overdue_ = true;
-    report(lv_tr("Waiting for the printer to finish"));
+    report(lv_tr("Waiting for the printer to finish"), progress_fraction_);
     if (connection_lost) {
         host_.when_reconnected(session_at_send_, [this, tok = lifetime_.token(), a]() {
             tok.defer("ScriptedStep::reconnected", [this, a]() {
