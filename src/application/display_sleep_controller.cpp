@@ -303,8 +303,8 @@ void DisplaySleepController::follow_host_never_sleeps(bool host_never_sleeps) {
     }
     if (next == SleepMechanism::HostSleep) {
         // The overlay and the dim stay up; Android's own timeout now powers the panel off.
-#ifdef HELIX_SANDBOXED_APP_BUILD
-        m_resume_seq_at_sleep = host_resume_seq();
+#ifdef __ANDROID__
+        m_resume_seq_at_sleep = android_get_resume_seq();
 #endif
         set_keep_screen_on(false);
     } else {
