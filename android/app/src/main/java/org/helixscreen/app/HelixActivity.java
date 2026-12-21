@@ -109,7 +109,7 @@ public class HelixActivity extends SDLActivity {
     private static volatile boolean sKeepScreenOn = true;
 
     /**
-     * True while a kiosk sleep wants the backlight at its minimum. Static and
+     * True while an overlay sleep wants the backlight at its minimum. Static and
      * re-applied from {@link #onResume} for the same reason as {@link #sKeepScreenOn}.
      */
     private static volatile boolean sWindowDim = false;
@@ -547,14 +547,14 @@ public class HelixActivity extends SDLActivity {
 
     /**
      * True when Android will never turn the panel off on its own, so Display Sleep
-     * must darken it itself: kiosk mode is on, "Stay awake" covers the power source
-     * the tablet is plugged into, or the screen timeout is set to never. Read at
+     * must darken it itself: "Stay awake" covers the power source the tablet is
+     * plugged into, or the screen timeout is set to never. Read at
      * every sleep entry so a settings change takes effect without a restart.
      */
     public static boolean hostNeverSleeps() {
         final android.content.Context ctx = SDLActivity.getContext();
         if (ctx == null) return false;
-        final String reason = neverSleepsReason(isKioskMode(ctx), stayOnWhilePluggedSources(ctx),
+        final String reason = neverSleepsReason(stayOnWhilePluggedSources(ctx),
                 pluggedSources(ctx), screenOffTimeoutMs(ctx));
         if (!java.util.Objects.equals(reason, sNeverSleepsReason)) {
             sNeverSleepsReason = reason;
@@ -579,24 +579,11 @@ public class HelixActivity extends SDLActivity {
      * @param pluggedSources the source powering the tablet now, 0 on battery
      * @param screenOffTimeoutMs Settings.System.SCREEN_OFF_TIMEOUT, negative if unknown
      */
-    static String neverSleepsReason(boolean kiosk, int stayOnSources, int pluggedSources,
+    static String neverSleepsReason(int stayOnSources, int pluggedSources,
                                     long screenOffTimeoutMs) {
-        if (kiosk) return "kiosk mode";
         if ((stayOnSources & pluggedSources) != 0) return "stay awake while plugged in";
         if (screenOffTimeoutMs >= NEVER_SCREEN_OFF_TIMEOUT_MS) return "screen timeout never";
         return null;
-    }
-
-    /** True when kiosk mode is on: the KioskHome alias is enabled. */
-    private static boolean isKioskMode(android.content.Context ctx) {
-        try {
-            return ctx.getPackageManager().getComponentEnabledSetting(
-                    new android.content.ComponentName(ctx, "org.helixscreen.app.KioskHome"))
-                    == PackageManager.COMPONENT_ENABLED_STATE_ENABLED;
-        } catch (RuntimeException e) {
-            Log.w("HelixScreen", "isKioskMode failed", e);
-            return false;
-        }
     }
 
     private static int stayOnWhilePluggedSources(android.content.Context ctx) {
@@ -624,7 +611,7 @@ public class HelixActivity extends SDLActivity {
 
     /**
      * Drop the window brightness override to its minimum (true) or restore the
-     * system brightness (false). Used by kiosk sleep, where the panel stays on so
+     * system brightness (false). Used by overlay sleep, where the panel stays on so
      * touch keeps working.
      */
     public static void setWindowDim(final boolean dim) {
