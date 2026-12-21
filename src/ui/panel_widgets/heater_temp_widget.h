@@ -8,8 +8,7 @@
 
 #include "async_lifetime_guard.h"
 #include "heater_type.h"
-#include "src/ui/panel_widgets/full_page_host.h"
-#include "src/ui/panel_widgets/tiled_panel_widget.h"
+#include "src/ui/panel_widgets/full_page_tile_widget.h"
 
 #include <string>
 
@@ -29,7 +28,7 @@ namespace helix {
 // subjects to observe, which icon/button names the XML uses, and which overlay
 // mode to open. That difference is captured by Config, so there is exactly one
 // implementation instead of three near-identical copies.
-class HeaterTempWidget : public TiledPanelWidget {
+class HeaterTempWidget : public FullPageTileWidget {
   public:
     // Resolves the per-heater subjects from PrinterState. Captureless lambdas
     // convert to these plain function pointers, so each Config is a trivial,
@@ -55,15 +54,6 @@ class HeaterTempWidget : public TiledPanelWidget {
     void detach() override;
     void on_activate() override;
     void on_deactivate() override;
-    void on_size_changed(int colspan, int rowspan, int width_px, int height_px) override;
-
-  protected:
-    void on_hooked_root_deleted() override;
-
-  public:
-    const FullPageHost& full_page() const {
-        return full_page_;
-    }
 
     // Shared XML event callback. All three heater components register their
     // distinct callback names (temp_clicked_cb / bed_temp_clicked_cb /
@@ -76,12 +66,6 @@ class HeaterTempWidget : public TiledPanelWidget {
     PrinterState& printer_state_;
     TemperatureService* temp_control_panel_;
     Config cfg_;
-    /// The heater's temperature overlay, hosted in place when this instance
-    /// covers an extra page.
-    FullPageHost full_page_;
-
-    lv_obj_t* widget_obj_ = nullptr;
-    lv_obj_t* parent_screen_ = nullptr;
 
     helix::ui::HeaterIconBinder icon_binder_;
 

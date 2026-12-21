@@ -2408,8 +2408,6 @@ CardDimensions PrintSelectPanel::calculate_card_dimensions() {
     lv_obj_update_layout(card_view_container_);
     int32_t container_width = lv_obj_get_content_width(card_view_container_);
     int32_t available_height = lv_obj_get_content_height(card_view_container_);
-    sized_for_w_ = container_width;
-    sized_for_h_ = available_height;
     spdlog::trace("[{}] Card container content height: {}px", get_name(), available_height);
 
     CardDimensions dims;
@@ -2524,6 +2522,11 @@ void PrintSelectPanel::populate_card_view(bool preserve_scroll) {
 
     CardDimensions dims = calculate_card_dimensions();
     card_view_->populate(file_list_, dims, preserve_scroll);
+    // Only a populate lays the cards out, so only it records the box they fit.
+    // The other measurements (prebuild, scroll, refresh) leave the cards as
+    // they are, and recording there would hide a resize from the next check.
+    sized_for_w_ = lv_obj_get_content_width(card_view_container_);
+    sized_for_h_ = lv_obj_get_content_height(card_view_container_);
 
     spdlog::trace("[{}] Card view populated with {} files", get_name(), file_list_.size());
 }

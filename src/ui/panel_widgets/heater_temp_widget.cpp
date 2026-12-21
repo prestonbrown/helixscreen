@@ -94,78 +94,61 @@ std::string heater_full_page_function(const HeaterTempWidget::Config& config) {
 // scaled.
 HeaterTempWidget::HeaterTempWidget(PrinterState& printer_state, TemperatureService* temp_panel,
                                    const Config& config, const std::string& instance_id)
-    : TiledPanelWidget(instance_id.empty() ? std::string(config.widget_id) : instance_id,
-                       TileSizing::Content{"88.8 / 888\u00B0C", "88.8\u00B0C", "", true,
-                                           config.heater == HeaterType::Nozzle ? "8" : "",
-                                           /*label_always_drawn=*/false, TileSizing::IconBox::Glyph,
-                                           /*icon_animates=*/true}),
-      printer_state_(printer_state), temp_control_panel_(temp_panel), cfg_(config),
-      full_page_(
-          sizing_, heater_full_page_function(config),
+    : FullPageTileWidget(
+          instance_id.empty() ? std::string(config.widget_id) : instance_id,
+          TileSizing::Content{"88.8 / 888\u00B0C", "88.8\u00B0C", "", true,
+                              config.heater == HeaterType::Nozzle ? "8" : "",
+                              /*label_always_drawn=*/false, TileSizing::IconBox::Glyph,
+                              /*icon_animates=*/true},
+          heater_full_page_function(config),
           []() -> OverlayBase& { return get_global_temp_graph_overlay(); },
           [mode = config.mode](FullPageContent&, lv_obj_t* container) {
               return get_global_temp_graph_overlay().embed_in(mode, container);
-          }) {}
+          }),
+      printer_state_(printer_state), temp_control_panel_(temp_panel), cfg_(config) {}
 
 HeaterTempWidget::~HeaterTempWidget() {
     detach();
 }
 
 void HeaterTempWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
-    widget_obj_ = widget_obj;
-    parent_screen_ = parent_screen;
-
     // Bind the heating icon animator. The binder owns its own temperature
     // observers, so this widget keeps none of its own just to feed an icon tint.
-    icon_binder_.bind(widget_obj_, printer_state_, cfg_.heater);
+    icon_binder_.bind(widget_obj, printer_state_, cfg_.heater);
     icon_binder_.set_on_screen(false); // on_activate() starts the pulse
-    full_page_.attach(widget_obj);
-    install_delete_hook(widget_obj);
+    FullPageTileWidget::attach(widget_obj, parent_screen);
 
     spdlog::debug("{} Attached", cfg_.log_tag);
 }
 
 void HeaterTempWidget::detach() {
     lifetime_.invalidate();
-    uninstall_delete_hook();
-    full_page_.detach();
+    FullPageTileWidget::detach();
     icon_binder_.unbind();
-
-    widget_obj_ = nullptr;
-    parent_screen_ = nullptr;
 
     spdlog::debug("{} Detached", cfg_.log_tag);
 }
 
-void HeaterTempWidget::on_hooked_root_deleted() {
-    full_page_.on_tile_deleted();
-}
-
 void HeaterTempWidget::on_activate() {
     icon_binder_.set_on_screen(true);
-    full_page_.activate();
+    FullPageTileWidget::on_activate();
 }
 
 void HeaterTempWidget::on_deactivate() {
     icon_binder_.set_on_screen(false);
-    full_page_.deactivate();
-}
-
-void HeaterTempWidget::on_size_changed(int colspan, int rowspan, int width_px, int height_px) {
-    TiledPanelWidget::on_size_changed(colspan, rowspan, width_px, height_px);
-    full_page_.set_placement(fills_extra_page(), page_index());
+    FullPageTileWidget::on_deactivate();
 }
 
 void HeaterTempWidget::handle_temp_clicked() {
     // A full page already shows the controls the tap would open.
-    if (full_page_.is_full_page()) {
+    if (showing_full_page()) {
         return;
     }
-    if (jump_to_full_page(full_page_.function())) {
+    if (jump_to_full_page(full_page().function())) {
         return;
     }
     spdlog::info("{} Temperature icon clicked - opening temp graph overlay", cfg_.log_tag);
-    get_global_temp_graph_overlay().open(cfg_.mode, parent_screen_);
+    get_global_temp_graph_overlay().open(cfg_.mode, parent_screen());
 }
 
 void HeaterTempWidget::clicked_cb(lv_event_t* e) {
