@@ -483,3 +483,18 @@ TEST_CASE_METHOD(AnalysisLoaderFixture, "no record, no sidecar",
     }
     CHECK(got->empty());
 }
+
+TEST_CASE("a record says whether the file sets pressure advance itself",
+          "[plugin_file_analysis][lane_pa]") {
+    json rec = record_json();
+    const auto parsed = [&rec] {
+        return helix::parse_file_analysis_reply(ready(rec)).record->sets_pressure_advance;
+    };
+    CHECK_FALSE(parsed().has_value());
+    rec["sets_pressure_advance"] = true;
+    CHECK(parsed() == std::optional<bool>(true));
+    rec["sets_pressure_advance"] = false;
+    CHECK(parsed() == std::optional<bool>(false));
+    rec["sets_pressure_advance"] = "yes";
+    CHECK_FALSE(parsed().has_value());
+}

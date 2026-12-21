@@ -206,4 +206,9 @@ void apply_stored_flow(const ChangePlan& plan);
 /// PrinterInputs as the running app knows the printer.
 [[nodiscard]] PrinterInputs inputs_from_state(PrinterState& state);
 
+/// head_nozzle() of the head @p extruder (a Klipper extruder name) as the running app knows
+/// it; nullopt while unknown.
+[[nodiscard]] std::optional<double> nozzle_on_extruder(PrinterState& state,
+                                                       const std::string& extruder);
+
 } // namespace helix::nozzle_size

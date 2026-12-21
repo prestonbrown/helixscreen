@@ -39,8 +39,7 @@ std::optional<LaneTarget> lane_for_result(int tool) {
 }
 
 std::optional<double> nozzle_on(const std::string& extruder) {
-    return nozzle_size::head_nozzle(nozzle_size::inputs_from_state(get_printer_state()),
-                                    tool_number_for_extruder(extruder).value_or(0));
+    return nozzle_size::nozzle_on_extruder(get_printer_state(), extruder);
 }
 
 AmsError save_to_lane(int tool, float k, std::optional<double> nozzle_mm, std::string_view source) {

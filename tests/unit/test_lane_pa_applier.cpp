@@ -13,6 +13,7 @@
 #include "app_globals.h"
 #include "config.h"
 #include "core/update_queue.h"
+#include "file_analysis.h"
 #include "klippy_state.h"
 #include "lane_pa_applier.h"
 #include "moonraker_api.h"
@@ -25,8 +26,10 @@
 #include "tool_state.h"
 #include "tune_controller.h"
 
+#include <chrono>
 #include <filesystem>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -301,4 +304,130 @@ TEST_CASE_METHOD(HubFixture, "selecting another lane on a shared extruder applie
     applier().on_lanes_changed();
     REQUIRE(sent.calls.size() == 2);
     CHECK(sent.calls[1].second == Catch::Approx(0.04f));
+}
+
+namespace {
+
+/// What the companion's table receives.
+struct Scripts {
+    std::vector<std::string> sent;
+    Scripts() {
+        applier().set_script_sender([this](const std::string& gcode) { sent.push_back(gcode); });
+    }
+    ~Scripts() {
+        applier().set_script_sender({});
+    }
+};
+
+helix::FileAnalysisRecord record_using(std::initializer_list<int> tools,
+                                       std::optional<bool> sets_pa) {
+    helix::FileAnalysisRecord record;
+    for (const int tool : tools) {
+        helix::FileAnalysisTool t;
+        t.tool = tool;
+        record.tools.push_back(t);
+    }
+    record.sets_pressure_advance = sets_pa;
+    return record;
+}
+
+struct TableFixture : HubFixture {
+    Scripts scripts;
+
+    TableFixture() {
+        applier().update_from_status({{"helix_lane_pa", {{"available", true}}}});
+        edit_lane(0, [](SlotInfo& s) {
+            s.spoolman_id = 0;
+            s.pressure_advance = 0.045f;
+        });
+        edit_lane(1, [](SlotInfo& s) {
+            s.spoolman_id = 0;
+            s.pressure_advance = 0.0625f;
+        });
+    }
+    ~TableFixture() override {
+        applier().update_from_status({{"helix_lane_pa", {{"available", false}}}});
+    }
+
+    /// Hand the job's analysis over and let the lookups behind the table come back.
+    void load(const std::string& file, const helix::FileAnalysisRecord& record) {
+        applier().on_analysis(&db.api, file, record);
+        for (int i = 0; i < 20 && scripts.sent.empty(); ++i) {
+            pump();
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        pump();
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(TableFixture, "a file that leaves pressure advance alone gets each lane's row",
+                 "[lane_pa][lane_table]") {
+    load("benchy.gcode", record_using({0, 1}, false));
+    REQUIRE(scripts.sent.size() == 3);
+    CHECK(scripts.sent[0] == "HELIX_PA_TABLE CLEAR=1");
+    CHECK(scripts.sent[1] ==
+          "HELIX_PA_TABLE FILE=benchy.gcode LANE=0 EXTRUDER=extruder PA=0.04500");
+    CHECK(scripts.sent[2] ==
+          "HELIX_PA_TABLE FILE=benchy.gcode LANE=1 EXTRUDER=extruder PA=0.06250");
+}
+
+TEST_CASE_METHOD(TableFixture, "a file name with a space travels in quotes",
+                 "[lane_pa][lane_table]") {
+    load("two part.gcode", record_using({0}, false));
+    REQUIRE(scripts.sent.size() == 2);
+    CHECK(scripts.sent[1] ==
+          "HELIX_PA_TABLE FILE=\"two part.gcode\" LANE=0 EXTRUDER=extruder PA=0.04500");
+}
+
+TEST_CASE_METHOD(TableFixture, "no table when the file owns pressure advance or says nothing",
+                 "[lane_pa][lane_table]") {
+    SECTION("the file sets it") {
+        applier().on_analysis(&db.api, "benchy.gcode", record_using({0, 1}, true));
+    }
+    SECTION("the analysis does not say") {
+        applier().on_analysis(&db.api, "benchy.gcode", record_using({0, 1}, std::nullopt));
+    }
+    SECTION("a name that cannot travel in a command") {
+        applier().on_analysis(&db.api, "a;b.gcode", record_using({0, 1}, false));
+    }
+    SECTION("the companion is not there") {
+        applier().update_from_status({{"helix_lane_pa", {{"available", false}}}});
+        applier().on_analysis(&db.api, "benchy.gcode", record_using({0, 1}, false));
+    }
+    for (int i = 0; i < 5; ++i) {
+        pump();
+    }
+    CHECK(scripts.sent.empty());
+}
+
+TEST_CASE_METHOD(TableFixture, "a K edited while the job runs resends only its row",
+                 "[lane_pa][lane_table]") {
+    load("benchy.gcode", record_using({0, 1}, false));
+    REQUIRE(scripts.sent.size() == 3);
+    scripts.sent.clear();
+
+    edit_lane(1, [](SlotInfo& s) { s.pressure_advance = 0.07f; });
+    applier().on_lanes_changed();
+    REQUIRE(scripts.sent.size() == 1);
+    CHECK(scripts.sent[0] ==
+          "HELIX_PA_TABLE FILE=benchy.gcode LANE=1 EXTRUDER=extruder PA=0.07000");
+
+    // Nothing changed since: nothing is sent again.
+    applier().on_lanes_changed();
+    CHECK(scripts.sent.size() == 1);
+}
+
+TEST_CASE_METHOD(TableFixture, "a lane on a nonlinear extruder gets no row",
+                 "[lane_pa][lane_table]") {
+    get_printer_state().temperature_state().init_extruders({"extruder"});
+    get_printer_state().update_from_status(
+        {{"extruder", {{"pressure_advance_model", "tanh"}, {"pressure_advance", 0.02}}}});
+    pump();
+    load("benchy.gcode", record_using({0, 1}, false));
+    for (int i = 0; i < 5; ++i) {
+        pump();
+    }
+    CHECK(scripts.sent.empty());
 }

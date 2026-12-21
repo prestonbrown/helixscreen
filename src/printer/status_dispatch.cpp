@@ -4,6 +4,9 @@
 #include "status_dispatch.h"
 
 #include "app_globals.h"
+#if !defined(HELIX_PLATFORM_ESP32)
+#include "lane_pa_applier.h"
+#endif
 #include "led/led_controller.h"
 #include "material_z_offset_state.h"
 #include "printer_fan_state.h"
@@ -26,6 +29,9 @@ void dispatch_status_frame(const StatusFrame& frame, std::optional<uint64_t> kli
                                            klippy_epoch, frame.whole_objects);
     ToolState::instance().update_from_status(status);
     material_zoffset::MaterialZOffsetState::instance().update_from_status(status);
+#if !defined(HELIX_PLATFORM_ESP32)
+    lane_pa::applier().update_from_status(status);
+#endif
     standalone_dryer::StandaloneDryerRegistry::instance().update_from_status(status);
     spool_tags::controller().update_from_status(status);
 

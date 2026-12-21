@@ -49,7 +49,7 @@
 #include "lane_pressure_advance.h"
 #include "lane_spool_history.h"
 #include "lane_translation.h"
-#include "pa_result_store.h"
+#include "nozzle_size.h"
 #include "printer_discovery.h"
 #include "printer_print_state.h"
 #include "spool_assign.h"
@@ -3136,7 +3136,8 @@ std::string AmsEditOverlay::stage_pressure_advance(std::optional<float> k) {
     }
     if (k) {
         working_info_.pressure_advance = *k;
-        working_info_.pressure_advance_nozzle_mm = helix::pa::nozzle_on(lane_extruder());
+        working_info_.pressure_advance_nozzle_mm =
+            helix::nozzle_size::nozzle_on_extruder(get_printer_state(), lane_extruder());
         working_info_.pressure_advance_source = "user";
     } else {
         working_info_.clear_pressure_advance();

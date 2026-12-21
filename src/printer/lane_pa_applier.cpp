@@ -5,11 +5,18 @@
 #include "ams_state.h"
 #include "app_globals.h"
 #include "core/observer_factory.h"
+#include "core/update_queue.h"
+#include "file_analysis.h"
 #include "i_moonraker_api.h"
+#include "i_moonraker_client.h"
 #include "i_moonraker_sub_apis.h"
+#include "json_utils.h"
 #include "klipper_extruder_naming.h"
+#include "material_z_offset_state.h"
 #include "nozzle_size.h"
 #include "pa_tuning.h"
+#include "print_lifecycle_state.h"
+#include "printer_plugin_status_state.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "printer_temperature_state.h"
@@ -18,6 +25,8 @@
 #include "tune_controller.h"
 
 #include <spdlog/spdlog.h>
+
+#include "hv/json.hpp"
 
 namespace helix::lane_pa {
 
@@ -36,6 +45,25 @@ void LanePaApplier::set_sender(Sender sender) {
     sender_ = std::move(sender);
 }
 
+void LanePaApplier::set_script_sender(ScriptSender sender) {
+    script_sender_ = std::move(sender);
+}
+
+std::map<std::string, std::pair<std::string, float>> LanePaApplier::sent_rows() const {
+    return job_ ? job_->sent : std::map<std::string, std::pair<std::string, float>>{};
+}
+
+void LanePaApplier::update_from_status(const nlohmann::json& status) {
+    const nlohmann::json* object = json_util::find_member(status, "helix_lane_pa");
+    if (object == nullptr) {
+        return;
+    }
+    if (const nlohmann::json* available = json_util::find_member(*object, "available");
+        available != nullptr && available->is_boolean()) {
+        companion_available_ = available->get<bool>();
+    }
+}
+
 void LanePaApplier::attach() {
     detach();
     auto& ams = AmsState::instance();
@@ -45,6 +73,11 @@ void LanePaApplier::attach() {
         slots_observer_ = observe<int>(ams.get_slots_version_subject(), this, changed,
                                        ams.get_subjects_lifetime());
     }
+    auto& print = get_printer_state().print_state();
+    state_observer_ = observe<int>(
+        print.get_print_lifecycle_subject(), this,
+        [](LanePaApplier* self, int) { self->on_print_state_changed(); },
+        get_printer_state().get_subjects_lifetime());
     if (tools.subjects_initialized()) {
         tool_observer_ = observe<int>(tools.get_active_tool_subject(), this, changed,
                                       tools.get_subjects_lifetime());
@@ -54,7 +87,10 @@ void LanePaApplier::attach() {
 void LanePaApplier::detach() {
     slots_observer_.reset();
     tool_observer_.reset();
+    state_observer_.reset();
     lifetime_.invalidate();
+    job_.reset();
+    ++job_generation_;
     seen_.clear();
     baselined_ = false;
 }
@@ -90,6 +126,12 @@ void LanePaApplier::on_lanes_changed() {
         feeding.local_spool_id = link.local_spool_id;
         now[extruder] = feeding;
         lane_of[extruder] = lane->info;
+    }
+
+    // A K saved or edited while a job runs resends its row; the table is only data, so it is
+    // safe under a print.
+    if (job_ && job_->table_started) {
+        send_table();
     }
 
     if (!baselined_) {
@@ -145,9 +187,7 @@ void LanePaApplier::apply(const std::string& extruder, const SlotInfo* lane, int
         in.lane = LaneK{*lane->pressure_advance, lane->pressure_advance_nozzle_mm};
     }
     in.filament_k = filament_k;
-    in.nozzle_mm =
-        helix::nozzle_size::head_nozzle(helix::nozzle_size::inputs_from_state(state),
-                                        helix::tool_number_for_extruder(extruder).value_or(0));
+    in.nozzle_mm = helix::nozzle_size::nozzle_on_extruder(state, extruder);
     in.live_k = state.temperature_state().extruder_pressure_advance(extruder);
 
     const Decision decision = decide_activation(in);
@@ -170,6 +210,309 @@ void LanePaApplier::apply(const std::string& extruder, const SlotInfo* lane, int
     spdlog::info("[LanePaApplier] {}: K={:.4f} from the {} to {}", why, *decision.k,
                  source_name(decision.source), extruder);
     send(extruder, *decision.k);
+}
+
+namespace {
+
+/// The name the companion's rows key a lane by: what the backend's lane-change status names as
+/// loaded (the AFC lane name, the Happy Hare gate, the toolchanger tool name, the CFS slot and
+/// the ACE tool number). Empty for a backend the companion has no row for.
+std::string lane_key(const AmsBackend& backend, int slot, int tool) {
+    switch (backend.get_type()) {
+    case AmsType::AFC:
+        return backend.tag_lane_name(slot);
+    case AmsType::HAPPY_HARE:
+    case AmsType::CFS:
+        return std::to_string(slot);
+    case AmsType::ACE:
+        return std::to_string(tool);
+    case AmsType::TOOL_CHANGER: {
+        const auto& tools = ToolState::instance().tools();
+        return tool >= 0 && static_cast<size_t>(tool) < tools.size()
+                   ? tools[static_cast<size_t>(tool)].name
+                   : std::string();
+    }
+    default:
+        return {};
+    }
+}
+
+/// A file name Klipper's parameter reader hands over whole: no quote, comment, escape or
+/// control character. A space is carried in double quotes.
+std::optional<std::string> script_file_param(const std::string& file) {
+    if (file.empty()) {
+        return std::nullopt;
+    }
+    for (const char c : file) {
+        if (c == '"' || c == '\'' || c == '\\' || c == '#' || c == ';' ||
+            static_cast<unsigned char>(c) < 0x20) {
+            return std::nullopt;
+        }
+    }
+    return file.find(' ') == std::string::npos ? file : "\"" + file + "\"";
+}
+
+} // namespace
+
+void LanePaApplier::send_script(const std::string& gcode) {
+    if (script_sender_) {
+        script_sender_(gcode);
+        return;
+    }
+    IMoonrakerAPI* api = get_moonraker_api();
+    if (api == nullptr) {
+        return;
+    }
+    api->execute_gcode(
+        gcode, nullptr,
+        [gcode](const MoonrakerError& err) {
+            spdlog::warn("[LanePaApplier] {} failed: {}", gcode, err.message);
+        },
+        0, /*silent=*/true, nullptr, /*caller_surfaces_errors=*/false);
+}
+
+void LanePaApplier::on_job_start(IMoonrakerAPI* api, const std::string& filename) {
+    if (api == nullptr) {
+        return;
+    }
+    considered_file_ = filename;
+    if (!companion_available_) {
+        spdlog::debug("[LanePaApplier] No lane table for {}: the companion is not available",
+                      filename);
+        return;
+    }
+    if (!script_file_param(filename)) {
+        spdlog::info("[LanePaApplier] No lane table for {}: its name cannot travel in a command",
+                     filename);
+        return;
+    }
+    if (file_analysis_source(get_printer_state().plugin_status_state().plugin_feature(
+                                 kFileAnalysisFeature, kFileAnalysisMinVersion),
+                             filename) != FileAnalysisSource::Plugin) {
+        spdlog::debug("[LanePaApplier] No lane table for {}: no analysis to say what it sets",
+                      filename);
+        return;
+    }
+    const uint64_t generation = ++job_generation_;
+    job_.reset();
+    const LifetimeToken token = lifetime_.token();
+    request_file_analysis(
+        api, filename, [this, token, api, filename, generation](FileAnalysisReply reply) {
+            token.defer("lane_pa::analysis", [this, api, filename, generation,
+                                              reply = std::move(reply)]() {
+                if (generation != job_generation_) {
+                    return;
+                }
+                if (reply.status != FileAnalysisReply::Status::Ready || !reply.record) {
+                    spdlog::info("[LanePaApplier] No lane table for {}: no analysis yet", filename);
+                    return;
+                }
+                on_analysis(api, filename, *reply.record);
+            });
+        });
+}
+
+void LanePaApplier::on_analysis(IMoonrakerAPI* api, const std::string& filename,
+                                const FileAnalysisRecord& record) {
+    if (!companion_available_ || !script_file_param(filename)) {
+        return;
+    }
+    if (record.sets_pressure_advance != std::optional<bool>(false)) {
+        spdlog::info("[LanePaApplier] No lane table for {}: {}", filename,
+                     record.sets_pressure_advance
+                         ? "the file sets pressure advance itself"
+                         : "the analysis does not say whether it sets pressure advance");
+        return;
+    }
+    std::set<int> tools;
+    for (const FileAnalysisTool& tool : record.tools) {
+        tools.insert(tool.tool);
+    }
+    begin_job(api, filename, tools);
+}
+
+void LanePaApplier::on_print_state_changed() {
+    const PrintState state = get_printer_state().print_state().get_print_lifecycle();
+    if (job_) {
+        if (job_holds_machine(state)) {
+            job_->seen_holding = true;
+        } else if (job_->seen_holding) {
+            // The job is over; the companion drops its own table with it.
+            job_.reset();
+            ++job_generation_;
+        }
+    }
+    if (!job_holds_machine(state)) {
+        considered_file_.clear();
+    }
+    if (state != PrintState::Printing) {
+        return;
+    }
+    const std::string& file = get_printer_state().print_state().get_effective_print_filename();
+    if (job_ || file.empty() || file == considered_file_) {
+        return;
+    }
+    // A job the screen did not start.
+    on_job_start(get_moonraker_api(), file);
+}
+
+void LanePaApplier::begin_job(IMoonrakerAPI* api, const std::string& file,
+                              const std::set<int>& tools) {
+    JobTable job;
+    job.file = file;
+    job.tools = tools;
+    job_ = std::move(job);
+    const uint64_t generation = job_generation_;
+    auto& ams = AmsState::instance();
+
+    // What the lanes cannot say alone: each Spoolman filament's K, and each extruder's
+    // configured K. The table is sent once all of it is back.
+    auto pending = std::make_shared<int>(1);
+    const LifetimeToken token = lifetime_.token();
+    const auto settled = [this, token, pending, generation]() {
+        if (--*pending > 0) {
+            return;
+        }
+        token.defer("lane_pa::table", [this, generation]() {
+            if (generation == job_generation_ && job_) {
+                send_table();
+            }
+        });
+    };
+    std::set<std::string> extruders;
+    std::set<int> spools;
+    for (const int tool : tools) {
+        const auto lane = ams.lane_feeding_gcode_tool(tool);
+        if (!lane) {
+            continue;
+        }
+        const auto& tool_list = ToolState::instance().tools();
+        extruders.insert(tool >= 0 && static_cast<size_t>(tool) < tool_list.size()
+                             ? tool_list[static_cast<size_t>(tool)].effective_heater()
+                             : std::string("extruder"));
+        if (lane->info.spoolman_id > 0 && !lane->info.pressure_advance.has_value()) {
+            spools.insert(lane->info.spoolman_id);
+        }
+    }
+    *pending += static_cast<int>(spools.size()) + 1;
+    for (const int spool_id : spools) {
+        api->spoolman().get_spoolman_spool(
+            spool_id,
+            [this, token, spool_id, generation, settled](const std::optional<SpoolInfo>& spool) {
+                const std::optional<float> k = spool ? spool->pressure_advance : std::nullopt;
+                token.defer("lane_pa::filament_k", [this, spool_id, generation, k, settled]() {
+                    if (generation == job_generation_ && job_ && k) {
+                        job_->filament_k[spool_id] = *k;
+                    }
+                    settled();
+                });
+            },
+            [token, settled](const MoonrakerError&) {
+                token.defer("lane_pa::filament_k_failed", [settled]() { settled(); });
+            },
+            true);
+    }
+    api->get_client().send_jsonrpc(
+        "printer.objects.query",
+        {{"objects", {{"configfile", nlohmann::json::array({"settings"})}}}},
+        [this, token, generation, extruders, settled](const nlohmann::json& response) {
+            std::map<std::string, float> found;
+            const nlohmann::json* settings =
+                json_util::find_path(response, "result", "status", "configfile", "settings");
+            for (const std::string& extruder : extruders) {
+                const nlohmann::json* section =
+                    settings != nullptr
+                        ? json_util::find_member(*settings, text_io::to_lower(extruder))
+                        : nullptr;
+                const nlohmann::json* k = section != nullptr
+                                              ? json_util::find_member(*section, "pressure_advance")
+                                              : nullptr;
+                if (k != nullptr && k->is_number()) {
+                    found[extruder] = k->get<float>();
+                }
+            }
+            token.defer("lane_pa::config_k",
+                        [this, generation, found = std::move(found), settled]() {
+                            if (generation == job_generation_ && job_) {
+                                job_->config_k = found;
+                            }
+                            settled();
+                        });
+        },
+        [token, settled](const MoonrakerError&) {
+            token.defer("lane_pa::config_k_failed", [settled]() { settled(); });
+        },
+        0, /*silent=*/true);
+    settled();
+}
+
+void LanePaApplier::send_table() {
+    if (!job_ || !companion_available_) {
+        return;
+    }
+    auto& ams = AmsState::instance();
+    auto& state = get_printer_state();
+    const AmsBackend* backend = ams.get_backend();
+    if (backend == nullptr) {
+        return;
+    }
+    const auto& tool_list = ToolState::instance().tools();
+    std::vector<TableInput> inputs;
+    for (const int tool : job_->tools) {
+        const auto lane = ams.lane_feeding_gcode_tool(tool);
+        if (!lane || !lane->info.is_present()) {
+            continue;
+        }
+        TableInput input;
+        input.lane = lane_key(*backend, lane->slot, tool);
+        if (input.lane.empty()) {
+            continue;
+        }
+        input.extruder = tool >= 0 && static_cast<size_t>(tool) < tool_list.size()
+                             ? tool_list[static_cast<size_t>(tool)].effective_heater()
+                             : std::string("extruder");
+        input.in.nonlinear_model =
+            state.temperature_state().extruder_pa_model(input.extruder).nonlinear();
+        input.in.owned_elsewhere = helix::spool_tags::controller().owns_pressure_advance();
+        if (lane->info.pressure_advance.has_value()) {
+            input.in.lane =
+                LaneK{*lane->info.pressure_advance, lane->info.pressure_advance_nozzle_mm};
+        }
+        if (const auto cached = job_->filament_k.find(lane->info.spoolman_id);
+            cached != job_->filament_k.end()) {
+            input.in.filament_k = cached->second;
+        }
+        input.in.nozzle_mm = helix::nozzle_size::nozzle_on_extruder(state, input.extruder);
+        input.material_k =
+            material_zoffset::MaterialZOffsetState::instance().pa_k_for(lane->info.material);
+        if (const auto config = job_->config_k.find(input.extruder);
+            config != job_->config_k.end()) {
+            input.config_k = config->second;
+        }
+        inputs.push_back(std::move(input));
+    }
+    const std::vector<TableRow> rows = build_table(inputs, JobFacts{false, job_->file});
+    if (rows.empty()) {
+        spdlog::info("[LanePaApplier] No lane rows for {}", job_->file);
+        return;
+    }
+    const std::string file = *script_file_param(job_->file);
+    if (!job_->table_started) {
+        send_script("HELIX_PA_TABLE CLEAR=1");
+        job_->table_started = true;
+    }
+    for (const TableRow& row : rows) {
+        const auto sent = job_->sent.find(row.lane);
+        if (sent != job_->sent.end() && sent->second.first == row.extruder &&
+            std::fabs(sent->second.second - row.k) < kSameKTolerance) {
+            continue;
+        }
+        job_->sent[row.lane] = {row.extruder, row.k};
+        spdlog::info("[LanePaApplier] Lane {} -> K={:.4f} on {} ({})", row.lane, row.k,
+                     row.extruder, row.source);
+        send_script(fmt::format("HELIX_PA_TABLE FILE={} LANE={} EXTRUDER={} PA={:.5f}", file,
+                                row.lane, row.extruder, row.k));
+    }
 }
 
 void LanePaApplier::fetch_filament_k_then_apply(const std::string& extruder, int slot,

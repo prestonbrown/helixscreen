@@ -1792,6 +1792,12 @@ json MoonrakerDiscoverySequence::build_subscription_objects(const PrinterDiscove
         }
     }
 
+    // The lane table companion: whether it can apply a lane's K at each change.
+    if (const auto& objects = hw.printer_objects();
+        std::find(objects.begin(), objects.end(), "helix_lane_pa") != objects.end()) {
+        subscription_objects["helix_lane_pa"] = json::array({"available"});
+    }
+
     // The per-material Z offset table and what the start macro last applied.
     // An object already subscribed keeps its field list (bed_mesh carries
     // profiles). See include/material_z_offset.h.

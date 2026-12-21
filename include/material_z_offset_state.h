@@ -137,6 +137,9 @@ class MaterialZOffsetState {
     [[nodiscard]] bool pa_enabled() const;
     /// Store the setting and switch the macro to match.
     void set_pa_enabled(IMoonrakerAPI* api, bool on);
+    /// The K the saved entry for @p material holds, while pressure advance by material is on
+    /// and the entry runs a linear model; nullopt otherwise.
+    [[nodiscard]] std::optional<float> pa_k_for(const std::string& material) const;
     /// Persist @p entry for @p material through @p api and turn the feature
     /// on. @p done runs on the main thread with a user-facing message.
     void save_pa(IMoonrakerAPI* api, const std::string& material, const material_pa::Entry& entry,

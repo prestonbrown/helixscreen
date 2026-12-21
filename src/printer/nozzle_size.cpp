@@ -233,6 +233,10 @@ PrinterInputs inputs_from_state(PrinterState& state) {
     return in;
 }
 
+std::optional<double> nozzle_on_extruder(PrinterState& state, const std::string& extruder) {
+    return head_nozzle(inputs_from_state(state), tool_number_for_extruder(extruder).value_or(0));
+}
+
 namespace {
 
 ChangePlan refuse(const char* reason) {

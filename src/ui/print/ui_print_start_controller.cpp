@@ -36,6 +36,9 @@
 #include "input_sensor_manager.h"
 #include "json_utils.h"
 #include "lvgl.h"
+#if !defined(HELIX_PLATFORM_ESP32)
+#include "lane_pa_applier.h"
+#endif
 #include "material_z_offset_state.h"
 #include "pre_start_exclude.h"
 #include "print_3mf.h"
@@ -297,6 +300,11 @@ void PrintStartController::execute_print_start() {
 
         helix::material_zoffset::MaterialZOffsetState::instance().note_screen_start(
             api_, primary_material, gcode::join_gcode_path(path, filename_to_print));
+#if !defined(HELIX_PLATFORM_ESP32)
+        // The job's lane table goes to the companion beside the material hint.
+        helix::lane_pa::applier().on_job_start(api_,
+                                               gcode::join_gcode_path(path, filename_to_print));
+#endif
 
         if (timelapse_choice == helix::GateChoice::TimelapseOff && api_) {
             // Owed before the start sends enabled=False, so the flag comes back

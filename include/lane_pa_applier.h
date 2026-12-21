@@ -4,17 +4,23 @@
 
 #include "async_lifetime_guard.h"
 #include "core/observer_guard.h"
+#include "json_fwd.h"
 #include "lane_pressure_advance.h"
 #include "spoolman_types.h"
 
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
+#include <set>
 #include <string>
+#include <utility>
 
 namespace helix {
 struct SlotInfo;
-}
+struct FileAnalysisRecord;
+class IMoonrakerAPI;
+} // namespace helix
 
 namespace helix::lane_pa {
 
@@ -50,6 +56,32 @@ class LanePaApplier {
     /// Replace where K goes; an empty function restores the Moonraker send. For tests.
     void set_sender(Sender sender);
 
+    /// Fold a status frame in: the lane table companion's `available`.
+    void update_from_status(const nlohmann::json& status);
+    [[nodiscard]] bool companion_available() const {
+        return companion_available_;
+    }
+
+    /// The screen is starting @p filename (gcodes-relative): load the job's lane table into the
+    /// Klipper companion so each lane's K applies at its change. Nothing is loaded when the
+    /// companion is missing, the file sets pressure advance itself, or its analysis is not
+    /// there to say. Rows are a table only: loading one changes no K.
+    void on_job_start(IMoonrakerAPI* api, const std::string& filename);
+
+    /// What @p filename's analysis says: with a file that leaves pressure advance to the
+    /// printer, build the table and send it. Public for the tests; on_job_start() calls it.
+    void on_analysis(IMoonrakerAPI* api, const std::string& filename,
+                     const FileAnalysisRecord& record);
+
+    /// A job began on the printer without this screen starting it: load its table the same way.
+    void on_print_state_changed();
+
+    /// Where the companion's G-code goes; an empty function restores the Moonraker send. For tests.
+    using ScriptSender = std::function<void(const std::string&)>;
+    void set_script_sender(ScriptSender sender);
+    /// The rows the table last sent for the running job, by lane name ("" extruder when none).
+    [[nodiscard]] std::map<std::string, std::pair<std::string, float>> sent_rows() const;
+
   private:
     LanePaApplier() = default;
 
@@ -73,8 +105,30 @@ class LanePaApplier {
     void fetch_filament_k_then_apply(const std::string& extruder, int slot, int spoolman_id,
                                      const std::string& why);
 
+    /// The running or about-to-run job's table and what it was built from.
+    struct JobTable {
+        std::string file;
+        std::set<int> tools;                   ///< G-code tools the file prints with
+        std::map<std::string, float> config_k; ///< extruder -> its configured K
+        std::map<int, float> filament_k;       ///< Spoolman spool id -> its filament's K
+        std::map<std::string, std::pair<std::string, float>> sent; ///< lane -> (extruder, K)
+        bool table_started = false;                                ///< CLEAR sent, rows may follow
+        bool seen_holding = false; ///< the printer has held a job for it
+    };
+    void begin_job(IMoonrakerAPI* api, const std::string& file, const std::set<int>& tools);
+    /// Build the table from the lanes as they stand and send the rows that changed.
+    void send_table();
+    void send_script(const std::string& gcode);
+
     ObserverGuard slots_observer_;
     ObserverGuard tool_observer_;
+    ObserverGuard state_observer_;
+    bool companion_available_ = false;
+    std::optional<JobTable> job_;
+    /// The file on_job_start last looked at, until its job ends: a resume does not look again.
+    std::string considered_file_;
+    uint64_t job_generation_ = 0;
+    ScriptSender script_sender_;
     std::map<std::string, Feeding> seen_;
     bool baselined_ = false;
     Sender sender_;

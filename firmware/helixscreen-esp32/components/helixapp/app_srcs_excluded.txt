@@ -173,6 +173,7 @@ src/printer/ams_backend_mock_identity.cpp  # NOT the blanket rule: this one IS c
 src/printer/detection_manager.cpp  # not in the v1 Core+AMS cut
 src/printer/detection_source_table.cpp  # not in the v1 Core+AMS cut
 src/printer/lan_client_authorization.cpp  # not in the v1 Core+AMS cut
+src/printer/lane_pa_applier.cpp  # the lane PA applier and its job table need the Spoolman sync, which this cut leaves out
 src/printer/macro_fan_analyzer.cpp  # not in the v1 Core+AMS cut
 src/printer/macro_manager.cpp  # not in the v1 Core+AMS cut
 src/printer/pa_result_store.cpp  # not in the v1 Core+AMS cut
