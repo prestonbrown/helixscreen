@@ -49,7 +49,7 @@ DEFAULT_WARN_BELOW = 85.0
 # .isra.N, .lto_priv.N) take the armv7 link from 13 to 27 minutes. Exact names
 # are hash lookups. The counters are per name and almost always 0, so they rarely move.
 _SAFE_SECTION = re.compile(r'^\.[A-Za-z0-9_.$]+$')
-_SAFE_FILE = re.compile(r'^\*[A-Za-z0-9_.+\-]*(\.a:[A-Za-z0-9_.+\-]+\.o)?$')
+_SAFE_FILE = re.compile(r'^\*[A-Za-z0-9_.+\-]*(\.a:[A-Za-z0-9_.+\-]+\.l?o)?$')
 _ARCHIVE_MEMBER = re.compile(r'^(?:.*/)?([^/(]+\.a)\((.+)\)$')
 
 

@@ -197,6 +197,12 @@ def test_libstdcxx_member_is_carried():
     assert skipped == 0 and "*libstdc++.a:string-inst.o(.text._ZNSs4swapERSs)" in script
 
 
+def test_musl_member_is_carried():
+    # musl's libc.a names its members .lo
+    script, skipped = hotcode.generate_ld([entry("*libc.a:vfprintf.lo(.text.printf_core)")])
+    assert skipped == 0 and "*libc.a:vfprintf.lo(.text.printf_core)" in script
+
+
 # ---- coverage -------------------------------------------------------------
 
 LINKED_MAP = f"""\
