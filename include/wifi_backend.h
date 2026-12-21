@@ -708,6 +708,12 @@ class WifiBackend : public helix::net::Ipv4Configurable {
      */
     virtual bool supports_5ghz() const = 0;
 
+    /// True only when the radio reported it has no 5 GHz band. A backend that
+    /// cannot tell, or whose detection failed, answers false.
+    virtual bool radio_known_24ghz_only() const {
+        return false;
+    }
+
     /// True when get_status() fills ConnectionStatus::frequency_mhz while connected.
     /// A backend that cannot says so, so a missing band is not read as "no band change".
     virtual bool reports_frequency() const {

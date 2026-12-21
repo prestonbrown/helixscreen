@@ -50,6 +50,7 @@ class TestableNMBackend : public WifiBackendNetworkManager {
     using WifiBackendNetworkManager::parse_profile_ssid;
     using WifiBackendNetworkManager::parse_scan_output;
     using WifiBackendNetworkManager::parse_wifi_profile_uuids;
+    using WifiBackendNetworkManager::profile_holds_own_settings;
     using WifiBackendNetworkManager::saved_join_failure;
     using WifiBackendNetworkManager::split_nmcli_fields;
     using WifiBackendNetworkManager::validate_input;
@@ -189,6 +190,10 @@ struct FakeNmcliDir {
 
         std::string script = R"SH(#!/bin/sh
 if [ "$4" = "connection" ]; then
+  if [ "$6" = "--active" ]; then
+    [ -n "$NMCLI_CONN_DIR" ] && cat "$NMCLI_CONN_DIR/active" 2>/dev/null
+    exit 0
+  fi
   [ -n "$NMCLI_CONN_DIR" ] && cat "$NMCLI_CONN_DIR/${7:-list}" 2>/dev/null
   exit 0
 fi
@@ -295,7 +300,8 @@ exit 0
         std::string list = "802-3-ethernet:0b1c2d3e-0000-4000-8000-000000000001\n";
         for (const auto& [uuid, ssid] : profiles) {
             list += "802-11-wireless:" + uuid + "\n";
-            std::ofstream(conn_dir + "/" + uuid) << "802-11-wireless.ssid:" << ssid << "\n";
+            std::ofstream(conn_dir + "/" + uuid)
+                << "802-11-wireless.ssid:" << ssid << "\nipv4.method:auto\n";
         }
         std::ofstream(conn_dir + "/list") << list;
     }
@@ -303,6 +309,16 @@ exit 0
     /// More `key:value` lines a profile read answers with (set_profiles first).
     void add_profile_detail(const std::string& uuid, const std::string& lines) {
         std::ofstream(dir + "/conn/" + uuid, std::ios::app) << lines;
+    }
+
+    /// A profile read that answers with the SSID alone, as a failed read would.
+    void make_profile_unreadable(const std::string& uuid, const std::string& ssid) {
+        std::ofstream(dir + "/conn/" + uuid) << "802-11-wireless.ssid:" << ssid << "\n";
+    }
+
+    /// `connection show --active` lists `uuid` as up on `device`.
+    void set_active(const std::string& uuid, const std::string& device) {
+        std::ofstream(dir + "/conn/active", std::ios::app) << uuid << ":" << device << "\n";
     }
 
     /// Every connect saves a profile with this uuid, failed or not, as nmcli
@@ -510,6 +526,23 @@ TEST_CASE("NM backend: a typed password that fails on a saved profile retries on
         CHECK(join() == std::vector<std::string>{first});
     }
 
+    SECTION("a profile that cannot be read is never replaced") {
+        fake.make_profile_unreadable(kHomeUuid, "Home");
+        fake.fail_first_with(kActivationFailed);
+        CHECK(join() == std::vector<std::string>{first});
+    }
+
+    SECTION("a profile up on another radio is left alone") {
+        const char* kOtherRadio = "5f1c2d3e-aaaa-4bbb-8ccc-0123456789ae";
+        fake.set_profiles({{kHomeUuid, "Home"}, {kOtherRadio, "Home"}});
+        fake.set_active(kOtherRadio, "wlan1");
+        fake.fail_first_with(kActivationFailed);
+        const auto log = join();
+        CHECK(connected.load());
+        REQUIRE(log.size() == 3);
+        CHECK(log[2] == std::string("connection delete uuid ") + kHomeUuid);
+    }
+
     SECTION("another radio's profile for the SSID is left alone") {
         const char* kOtherRadio = "5f1c2d3e-aaaa-4bbb-8ccc-0123456789ae";
         fake.set_profiles({{kHomeUuid, "Home"}, {kOtherRadio, "Home"}});
@@ -520,6 +553,39 @@ TEST_CASE("NM backend: a typed password that fails on a saved profile retries on
         CHECK(connected.load());
         REQUIRE(log.size() == 3);
         CHECK(log[2] == std::string("connection delete uuid ") + kHomeUuid);
+    }
+}
+
+TEST_CASE("NM backend: a profile with settings of its own is not replaceable",
+          "[network][nm][wifi_saved]") {
+    const std::map<std::string, std::string> dhcp{{"connection.interface-name", ""},
+                                                  {"connection.autoconnect", "yes"},
+                                                  {"connection.autoconnect-priority", "0"},
+                                                  {"ipv4.method", "auto"},
+                                                  {"ipv4.addresses", ""},
+                                                  {"ipv4.gateway", ""},
+                                                  {"ipv4.dns", ""},
+                                                  {"ipv4.routes", ""},
+                                                  {"ipv6.method", "auto"},
+                                                  {"ipv6.addresses", ""},
+                                                  {"802-11-wireless.cloned-mac-address", ""}};
+    CHECK_FALSE(TestableNMBackend::profile_holds_own_settings(dhcp));
+    const std::vector<std::pair<std::string, std::string>> own{
+        {"ipv4.method", "manual"},
+        {"ipv4.addresses", "192.168.1.50/24"},
+        {"ipv4.gateway", "192.168.1.1"},
+        {"ipv4.dns", "1.1.1.1"},
+        {"ipv4.routes", "10.0.0.0/8 192.168.1.2"},
+        {"ipv6.method", "manual"},
+        {"ipv6.addresses", "fd00::5/64"},
+        {"802-11-wireless.cloned-mac-address", "02:11:22:33:44:55"},
+        {"connection.autoconnect", "no"},
+        {"connection.autoconnect-priority", "10"}};
+    for (const auto& [key, value] : own) {
+        CAPTURE(key, value);
+        auto fields = dhcp;
+        fields[key] = value;
+        CHECK(TestableNMBackend::profile_holds_own_settings(fields));
     }
 }
 

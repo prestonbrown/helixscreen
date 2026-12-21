@@ -120,6 +120,7 @@ WiFiError WifiBackendNetworkManager::start() {
         try {
             std::string props = exec_nmcli("-t -f WIFI-PROPERTIES device show " + wifi_interface_);
             supports_5ghz_cached_ = wifi_parse_nm_wifi_properties_has_5ghz(props);
+            bool says_no_5ghz = props.find("5GHZ:no") != std::string::npos;
 
             // Fallback: try iw if nmcli didn't give us a clear answer
             if (!supports_5ghz_cached_) {
@@ -127,7 +128,10 @@ WiFiError WifiBackendNetworkManager::start() {
                 const std::string iw_output =
                     helix::run_capture("iw phy phy0 info 2>/dev/null", iw_exit);
                 supports_5ghz_cached_ = wifi_parse_iw_phy_has_5ghz(iw_output);
+                says_no_5ghz = says_no_5ghz || (iw_exit == 0 && !supports_5ghz_cached_ &&
+                                                iw_output.find(" MHz") != std::string::npos);
             }
+            known_24ghz_only_ = !supports_5ghz_cached_ && says_no_5ghz;
         } catch (const std::exception& e) {
             spdlog::warn("[WifiBackend] NM: Error detecting 5GHz support: {}", e.what());
             // Keep cached = false (safe default)
@@ -446,6 +450,7 @@ void WifiBackendNetworkManager::note_scanned_bands(const std::vector<WiFiNetwork
         std::any_of(networks.begin(), networks.end(),
                     [](const WiFiNetwork& net) { return (net.band_mask & WIFI_BAND_5GHZ) != 0; })) {
         supports_5ghz_cached_ = true;
+        known_24ghz_only_ = false;
         spdlog::debug("[WifiBackend] NM: 5GHz support detected from scan results");
     }
 }
@@ -990,6 +995,9 @@ void WifiBackendNetworkManager::connect_thread_func(std::string ssid, std::strin
                 try_nmcli_connect(ssid, password, is_hidden, fresh_name, retry_time);
             if (fresh.exit_code == 0) {
                 attempt = fresh;
+                if (!connect_active_) {
+                    return; // canceled: the old profiles stay
+                }
                 size_t deleted = 0;
                 for (const auto& uuid : replaced) {
                     deleted += delete_connection_profile("uuid", uuid) ? 1 : 0;
@@ -1074,47 +1082,68 @@ void WifiBackendNetworkManager::connect_thread_func(std::string ssid, std::strin
     request_status_refresh();
 }
 
-bool WifiBackendNetworkManager::profile_holds_own_ipv4(const std::string& output) {
+std::map<std::string, std::string>
+WifiBackendNetworkManager::parse_terse_fields(const std::string& output) {
+    std::map<std::string, std::string> fields;
     std::istringstream stream(output);
     std::string line;
     while (std::getline(stream, line)) {
-        const auto fields = split_nmcli_fields(line);
-        if (fields.size() < 2) {
+        const auto parts = split_nmcli_fields(line);
+        if (parts.size() < 2) {
             continue;
         }
-        if (fields[0] == "ipv4.method" && !fields[1].empty() && fields[1] != "auto") {
-            return true;
+        std::string value = parts[1];
+        for (size_t i = 2; i < parts.size(); ++i) {
+            value += ":" + parts[i];
         }
-        if (fields[0] == "ipv4.dns" && !fields[1].empty()) {
-            return true;
-        }
+        fields[parts[0]] = value;
     }
-    return false;
+    return fields;
 }
 
-std::string WifiBackendNetworkManager::profile_interface(const std::string& output) {
-    std::istringstream stream(output);
-    std::string line;
-    while (std::getline(stream, line)) {
-        const auto fields = split_nmcli_fields(line);
-        if (fields.size() >= 2 && fields[0] == "connection.interface-name") {
-            return fields[1];
+bool WifiBackendNetworkManager::profile_holds_own_settings(
+    const std::map<std::string, std::string>& fields) {
+    auto value = [&fields](const char* key) {
+        const auto it = fields.find(key);
+        return it == fields.end() ? std::string() : it->second;
+    };
+    for (const char* key :
+         {"ipv4.addresses", "ipv4.gateway", "ipv4.dns", "ipv4.routes", "ipv6.addresses"}) {
+        if (!value(key).empty()) {
+            return true;
         }
     }
-    return {};
+    const std::string v4 = value("ipv4.method");
+    const std::string v6 = value("ipv6.method");
+    const std::string mac = value("802-11-wireless.cloned-mac-address");
+    const std::string priority = value("connection.autoconnect-priority");
+    return (v4 != "auto" && !v4.empty()) || v6 == "manual" ||
+           (!mac.empty() && mac != "permanent" && mac != "preserve") ||
+           value("connection.autoconnect") == "no" || (!priority.empty() && priority != "0");
 }
 
 bool WifiBackendNetworkManager::replaceable_profiles(const std::vector<std::string>& uuids,
                                                      std::vector<std::string>& replaced) {
     replaced.clear();
+    const NmcliResult active = exec_nmcli_full("-t -f UUID,DEVICE connection show --active");
+    if (active.exit_code != 0) {
+        return false;
+    }
+    const auto active_on = parse_terse_fields(active.stdout_output);
     for (const auto& uuid : uuids) {
-        const std::string out = exec_nmcli(
-            "-t -f connection.interface-name,ipv4.method,ipv4.dns connection show uuid " + uuid);
-        const std::string iface = profile_interface(out);
-        if (!iface.empty() && iface != wifi_interface_) {
+        const NmcliResult read = exec_nmcli_full(std::string("-t -f ") + kProfileSettingFields +
+                                                 " connection show uuid " + uuid);
+        const auto fields = parse_terse_fields(read.stdout_output);
+        if (read.exit_code != 0 || fields.count("ipv4.method") == 0) {
+            return false; // unread is not "no settings of its own"
+        }
+        const auto bound = fields.find("connection.interface-name");
+        const auto device = active_on.find(uuid);
+        if ((bound != fields.end() && !bound->second.empty() && bound->second != wifi_interface_) ||
+            (device != active_on.end() && device->second != wifi_interface_)) {
             continue; // another radio's profile: neither ours to replace nor in the way
         }
-        if (profile_holds_own_ipv4(out)) {
+        if (profile_holds_own_settings(fields)) {
             return false;
         }
         replaced.push_back(uuid);
@@ -1378,6 +1407,10 @@ std::optional<WifiBackend::ConnectionStatus> WifiBackendNetworkManager::poll_sta
                   status.awaiting_ipv4, status.signal_strength);
 
     return status;
+}
+
+bool WifiBackendNetworkManager::radio_known_24ghz_only() const {
+    return known_24ghz_only_;
 }
 
 bool WifiBackendNetworkManager::supports_5ghz() const {

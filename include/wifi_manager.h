@@ -305,6 +305,9 @@ class WiFiManager {
      */
     bool supports_5ghz();
 
+    /// The radio reported it has no 5 GHz band (WifiBackend::radio_known_24ghz_only).
+    bool radio_known_24ghz_only();
+
     /// WifiBackend::reports_frequency().
     bool reports_frequency();
 

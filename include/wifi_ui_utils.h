@@ -103,12 +103,14 @@ enum class JoinFailureHint {
 /// Which hint a failed join to `network` (nullptr: not in the last scan) gets.
 /// Only failures the network's setup can explain get one: a refused
 /// permission, a stalled daemon or an out-of-range network do not.
+/// `radio_24ghz_only`: the radio reported it has no 5 GHz band
+/// (WiFiManager::radio_known_24ghz_only), not merely that none was detected.
 JoinFailureHint wifi_join_failure_hint(WiFiResult result, const WiFiNetwork* network,
-                                       bool supports_5ghz);
+                                       bool radio_24ghz_only);
 
 /// wifi_join_failure_hint() for the network named `ssid` in `scanned`.
 JoinFailureHint wifi_join_failure_hint(WiFiResult result, const std::vector<WiFiNetwork>& scanned,
-                                       const std::string& ssid, bool supports_5ghz);
+                                       const std::string& ssid, bool radio_24ghz_only);
 
 /// `message`, followed on its own line by the translated hint when there is one.
 std::string wifi_with_join_hint(const std::string& message, JoinFailureHint hint);
