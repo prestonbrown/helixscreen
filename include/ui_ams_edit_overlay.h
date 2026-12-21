@@ -302,8 +302,10 @@ class AmsEditOverlay : public OverlayBase {
     int size_chip_ = 0;
     float size_remaining_g_ = spool_assign::kDefaultSpoolGrams;
     float size_total_g_ = spool_assign::kDefaultSpoolGrams;
-    /// Assign Spool's list load is in flight; a cover that drops it re-arms it.
+    /// Assign Spool's list load is in flight.
     bool picker_pending_ = false;
+    /// A cover dropped that load while it was in flight; the next activation re-arms it.
+    bool picker_dropped_ = false;
     /// The lane history behind cached_spools_ (without Spoolman), index for index.
     std::vector<lane_spool_history::Entry> history_entries_;
     /// What the rendered list was built from, so a form tap that changes
