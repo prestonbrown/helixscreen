@@ -1424,6 +1424,47 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
 }
 
 TEST_CASE_METHOD(AmsTrayPanelFixture,
+                 "AMS panel: a long Endless Spool chip leaves the title and the gear their room",
+                 "[ams][endless_chip][ui_integration]") {
+    const bool small = GENERATE(false, true);
+    CAPTURE(small);
+    helix::test::ScopedGeometry scoped(small ? 480 : 800, small ? 272 : 480);
+    constexpr int kLanes = 20;
+    build("off", kLanes);
+    AmsBackend* backend = AmsState::instance().get_backend();
+    REQUIRE(backend != nullptr);
+    for (int lane = 0; lane + 1 < kLanes; ++lane) {
+        REQUIRE(backend->set_endless_spool_backup(lane, lane + 1).success());
+    }
+    AmsState::instance().sync_from_backend();
+    process_lvgl(20);
+    lv_obj_update_layout(lv_screen_active());
+
+    lv_obj_t* header = lv_obj_find_by_name(panel_obj_, "overlay_header");
+    lv_obj_t* chip = lv_obj_find_by_name(panel_obj_, "endless_chip");
+    lv_obj_t* gear = lv_obj_find_by_name(panel_obj_, "btn_ams_settings");
+    lv_obj_t* title = lv_obj_find_by_name(panel_obj_, "system_name_label");
+    REQUIRE(header != nullptr);
+    REQUIRE(chip != nullptr);
+    REQUIRE(gear != nullptr);
+    REQUIRE(title != nullptr);
+    REQUIRE_FALSE(lv_obj_is_hidden(chip));
+    lv_area_t h, c, g, t;
+    lv_obj_get_coords(header, &h);
+    lv_obj_get_coords(chip, &c);
+    lv_obj_get_coords(gear, &g);
+    lv_obj_get_coords(title, &t);
+    // The text is longer than the header: unbounded, the chip alone would fill it.
+    lv_obj_t* label = lv_obj_find_by_name(chip, "chip_text");
+    const char* text = lv_subject_get_string(AmsState::instance().get_endless_chip_text_subject());
+    REQUIRE(helix::ui::text_width(text, lv_obj_get_style_text_font(label, LV_PART_MAIN)) >
+            lv_area_get_width(&h));
+    CHECK(g.x2 <= h.x2);
+    CHECK(c.x2 <= g.x1);
+    CHECK(lv_area_get_width(&t) >= lv_area_get_width(&h) / 5);
+}
+
+TEST_CASE_METHOD(AmsTrayPanelFixture,
                  "AMS unit: a lane that fills or empties shows or drops its label at once",
                  "[ams][tray][ui_integration][over-lane][lane-label-live]") {
     const bool art = GENERATE(false, true);

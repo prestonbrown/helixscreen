@@ -83,6 +83,26 @@ static constexpr int kAllUnits = -1;
 // Lazy registration flag - widgets and XML registered on first use
 static bool s_ams_widgets_registered = false;
 
+namespace {
+
+/// The share of the header the Endless Spool chip's text may take. The title gives way
+/// first, and a long list ends in dots before it can push the settings button off.
+constexpr int kEndlessChipHeaderShareDivisor = 4;
+
+void bound_endless_chip_text(lv_obj_t* header) {
+    lv_obj_t* label = lv_obj_find_by_name(header, "chip_text");
+    if (label == nullptr) {
+        return;
+    }
+    const int32_t max_w = lv_obj_get_width(header) / kEndlessChipHeaderShareDivisor;
+    if (max_w > 0 && lv_obj_get_style_max_width(label, LV_PART_MAIN) != max_w) {
+        // DECLARATIVE_OK: measured from the header's own width
+        lv_obj_set_style_max_width(label, max_w, LV_PART_MAIN);
+    }
+}
+
+} // namespace
+
 /**
  * @brief Register AMS widgets and XML component (lazy, called once on first use)
  *
@@ -128,11 +148,14 @@ void ensure_ams_widgets_registered() {
     helix::ui::ams_dryer_entry_register_callbacks();
     // The header's Endless Spool chip is one word; a tap shows the whole sentence.
     register_xml_callbacks(
-        {{"on_ams_endless_chip_clicked", [](lv_event_t*) {
+        {{"on_ams_endless_chip_clicked",
+          [](lv_event_t*) {
               ToastManager::instance().show(
                   ToastSeverity::INFO,
                   lv_subject_get_string(AmsState::instance().get_endless_text_subject()), 6000);
-          }}});
+          }},
+         {"on_ams_header_resized",
+          [](lv_event_t* e) { bound_endless_chip_text(lv_event_get_current_target_obj(e)); }}});
 
     // Context menu callbacks registered by helix::ui::AmsContextMenu class
     // Slot editor and color picker callbacks registered by helix::ui::AmsEditOverlay class
@@ -463,6 +486,10 @@ void AmsPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
     // name are bound to the ams_system_logo / ams_system_name subjects.
     setup_slots();
     setup_path_canvas();
+    if (lv_obj_t* header = lv_obj_find_by_name(panel_, "overlay_header")) {
+        lv_obj_update_layout(header);
+        bound_endless_chip_text(header);
+    }
 
     // Setup bypass spool holder (left column, below path canvas)
     setup_bypass_spool();
