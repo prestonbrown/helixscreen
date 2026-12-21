@@ -7,7 +7,10 @@
  * Run with: ./build/bin/helix-tests "[overlay_prewarm]"
  */
 
+#include "../lvgl_test_fixture.h"
+#include "../test_helpers/kept_overlay_trees.h"
 #include "overlay_prewarm.h"
+#include "overlay_retention.h"
 
 #include "../catch_amalgamated.hpp"
 
@@ -73,4 +76,40 @@ TEST_CASE("prewarm builds one queued screen per tick, in order", "[overlay_prewa
     CHECK(built == "ab");
     CHECK_FALSE(prewarm.tick(quiet()));
     prewarm.stop();
+}
+
+TEST_CASE("a board that keeps no closed trees runs no prewarm", "[overlay_prewarm]") {
+    SECTION("below the good RAM tier, retention is never possible") {
+        helix::MemoryInfo small;
+        small.total_kb = 110 * 1024;
+        small.available_kb = small.free_kb = 60 * 1024;
+        CHECK_FALSE(helix::ui::overlay_retention_possible(small));
+        helix::MemoryInfo k2;
+        k2.total_kb = 493 * 1024;
+        k2.available_kb = k2.free_kb = 40 * 1024; // low now, but not for good
+        CHECK(helix::ui::overlay_retention_possible(k2));
+    }
+    SECTION("start() with retention off drops the steps and polls nothing") {
+        auto& prewarm = OverlayPrewarm::instance();
+        prewarm.stop();
+        REQUIRE_FALSE(helix::ui::OverlayRetention::instance().may_ever_retain());
+        prewarm.add("a", [] {});
+        prewarm.start();
+        CHECK_FALSE(prewarm.polling());
+        CHECK(prewarm.pending() == 0);
+        prewarm.stop();
+    }
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "a board that keeps closed trees polls for a quiet moment",
+                 "[overlay_prewarm]") {
+    helix::test::KeptOverlayTrees kept;
+    auto& prewarm = OverlayPrewarm::instance();
+    prewarm.stop();
+    prewarm.add("a", [] {});
+    prewarm.start();
+    CHECK(prewarm.polling());
+    CHECK(prewarm.pending() == 1);
+    prewarm.stop();
+    CHECK_FALSE(prewarm.polling());
 }

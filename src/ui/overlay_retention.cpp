@@ -29,8 +29,12 @@ OverlayRetentionBudget system_budget() {
 
 } // namespace
 
+bool overlay_retention_possible(const MemoryInfo& mem) {
+    return kRetainClosedOverlays && mem.is_good_device();
+}
+
 OverlayRetentionBudget overlay_retention_budget(const MemoryInfo& mem, MemoryPressureLevel level) {
-    if (!kRetainClosedOverlays || !mem.is_good_device() || mem.is_low_memory() ||
+    if (!overlay_retention_possible(mem) || mem.is_low_memory() ||
         level >= MemoryPressureLevel::warning) {
         return {};
     }
@@ -142,6 +146,13 @@ OverlayRetentionBudget OverlayRetention::current_budget() const {
         return {};
     }
     return budget_source_ ? budget_source_() : system_budget();
+}
+
+bool OverlayRetention::may_ever_retain() const {
+    if (!enabled_) {
+        return false;
+    }
+    return budget_source_ || overlay_retention_possible(get_system_memory_info());
 }
 
 bool OverlayRetention::retain_closed(OverlayBase& overlay) {

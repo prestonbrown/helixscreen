@@ -39,6 +39,10 @@ struct OverlayRetentionBudget {
     }
 };
 
+/// Whether a board with @p mem can keep a closed tree at any pressure: never on
+/// the ESP32 or below the good RAM tier.
+bool overlay_retention_possible(const MemoryInfo& mem);
+
 /// The budget for the memory the system has now: none below the good RAM
 /// tier, while available memory is low, or under warning pressure or worse;
 /// otherwise a share of total RAM.
@@ -130,6 +134,8 @@ class OverlayRetention {
     /// system one (meminfo + MemoryMonitor).
     void set_budget_source(BudgetSource source);
     OverlayRetentionBudget current_budget() const;
+    /// False when no budget this session can grant will ever keep a tree.
+    bool may_ever_retain() const;
 
   private:
     OverlayRetention() = default;
