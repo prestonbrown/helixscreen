@@ -66,9 +66,14 @@ if fd >= 0:
     v = Iov(start, kb * 1024)
     r = libc.syscall(base + 440, fd, ctypes.byref(v), 1, 21, 0)  # process_madvise(MADV_PAGEOUT)
     e = ctypes.get_errno()
-    drop()
-    sys.exit(print('process_madvise', r, 'errno', e))
-if not mips:
+    if r >= 0:
+        drop()
+        print('process_madvise', r)
+        sys.exit(0)
+    # MIPS kernels 5.3-5.9 have pidfd_open but no process_madvise: those take the ptrace path.
+    if not (mips and e == 38):                         # ENOSYS
+        sys.exit('process_madvise failed: errno %d' % e)
+elif not mips:
     sys.exit('pidfd_open errno %d' % ctypes.get_errno())
 if os.environ.get('HOTCODE_PTRACE') != '1':
     sys.exit('no process_madvise on this kernel; HOTCODE_PTRACE=1 pages out under ptrace '
@@ -212,9 +217,12 @@ EOF
 }
 
 # Twice: whatever the app maps again while the first round runs, the second drops.
+# A failed pageout ends the command: a trace of text still mapped reads as all touched.
 coldtext() {
-  echo "$(ts) $(pageout)"
-  echo "$(ts) $(pageout)"
+  for round in 1 2; do
+    out=$(pageout) || { echo "$(ts) pageout failed (round $round): $out" >&2; exit 1; }
+    echo "$(ts) $out"
+  done
 }
 
 snap() {
