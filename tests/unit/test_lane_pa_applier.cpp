@@ -742,3 +742,15 @@ TEST_CASE("each backend's lane is keyed the way the companion reads its status",
         CHECK(lane_key(cfs, 2, 0).empty());
     }
 }
+
+TEST_CASE_METHOD(HubFixture, "the companion is the current printer's", "[lane_pa][lane_table]") {
+    applier().update_from_status({{"helix_lane_pa", {{"available", true}}}});
+    SECTION("attaching keeps what this printer's status said") {
+        applier().attach();
+        CHECK(applier().companion_available());
+    }
+    SECTION("leaving the printer forgets it") {
+        applier().detach();
+        CHECK_FALSE(applier().companion_available());
+    }
+}

@@ -70,7 +70,10 @@ void LanePaApplier::update_from_status(const nlohmann::json& status) {
 }
 
 void LanePaApplier::attach() {
+    // The printer's status may have named the companion before discovery attaches.
+    const bool companion = companion_available_;
     detach();
+    companion_available_ = companion;
     auto& ams = AmsState::instance();
     auto& tools = ToolState::instance();
     const auto changed = [](LanePaApplier* self, int) { self->on_lanes_changed(); };
@@ -105,6 +108,8 @@ void LanePaApplier::detach() {
     state_observer_.reset();
     preparing_observer_.reset();
     lifetime_.invalidate();
+    // The next printer says for itself whether it has the companion.
+    companion_available_ = false;
     job_.reset();
     job_sets_pa_.reset();
     ++job_generation_;
