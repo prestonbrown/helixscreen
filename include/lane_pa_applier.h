@@ -70,9 +70,10 @@ class LanePaApplier {
     /// @p proceed is the screen's print start. It runs once, on the main thread, after the
     /// table's last script is acknowledged, so the companion's rows are in before PRINT_START
     /// reads them; at once when there is no table to load, and after kTableWaitMs at the
-    /// latest.
+    /// latest. A held start that is dropped instead (detach(), a later on_job_start(), a job
+    /// started elsewhere) never runs @p proceed; @p dropped runs in its place.
     void on_job_start(IMoonrakerAPI* api, const std::string& filename,
-                      std::function<void()> proceed = {});
+                      std::function<void()> proceed = {}, std::function<void()> dropped = {});
 
     /// The longest a print start waits for the lane table.
     static constexpr uint32_t kTableWaitMs = 4000;
@@ -146,15 +147,26 @@ class LanePaApplier {
     void send_script(const std::string& gcode, std::function<void()> done = {});
     /// Run the print start that on_job_start() is holding, if any.
     void release_start();
+    /// End the print start that on_job_start() is holding, if any, without running it.
+    void drop_start();
 
-    /// The print start on_job_start() holds back; fires once, from whichever of the table's
-    /// acknowledgment or the timer gets there first.
+    /// The print start on_job_start() holds back. It ends once: fired by whichever of the
+    /// table's acknowledgment or the timer gets there first, or dropped.
     struct StartGate {
         std::function<void()> proceed;
+        std::function<void()> dropped;
         void fire() {
+            dropped = nullptr;
             if (auto go = std::move(proceed)) {
                 proceed = nullptr;
                 go();
+            }
+        }
+        void drop() {
+            proceed = nullptr;
+            if (auto end = std::move(dropped)) {
+                dropped = nullptr;
+                end();
             }
         }
     };

@@ -88,7 +88,8 @@ void LanePaApplier::attach() {
 }
 
 void LanePaApplier::detach() {
-    release_start();
+    // The printer is going: a held start must never reach it, nor the next one.
+    drop_start();
     slots_observer_.reset();
     tool_observer_.reset();
     state_observer_.reset();
@@ -311,12 +312,21 @@ void LanePaApplier::release_start() {
     }
 }
 
+void LanePaApplier::drop_start() {
+    if (auto gate = std::move(start_gate_)) {
+        start_gate_ = nullptr;
+        gate->drop();
+    }
+}
+
 void LanePaApplier::on_job_start(IMoonrakerAPI* api, const std::string& filename,
-                                 std::function<void()> proceed) {
-    release_start();
+                                 std::function<void()> proceed, std::function<void()> dropped) {
+    // A start still held belongs to a job this one replaces.
+    drop_start();
     if (proceed) {
         start_gate_ = std::make_shared<StartGate>();
         start_gate_->proceed = std::move(proceed);
+        start_gate_->dropped = std::move(dropped);
     }
     if (api == nullptr) {
         release_start();

@@ -600,6 +600,33 @@ TEST_CASE_METHOD(StartFixture,
     CHECK(started == 1);
 }
 
+TEST_CASE_METHOD(StartFixture, "a held print start that is dropped never runs",
+                 "[lane_pa][lane_table]") {
+    scripts.hold = true;
+    int started = 0;
+    int dropped = 0;
+    applier().on_job_start(&db.api, "benchy.gcode", [&]() { ++started; }, [&]() { ++dropped; });
+    wait_for_table();
+    REQUIRE(scripts.sent.size() == 3);
+
+    SECTION("the printer goes") {
+        applier().detach();
+    }
+    SECTION("a job started elsewhere takes the printer") {
+        applier().on_job_start(&db.api, "other.gcode");
+    }
+    CHECK(dropped == 1);
+    CHECK(started == 0);
+
+    // Neither the late acknowledgments nor the wait running out start it.
+    for (auto& ack : scripts.unacked) {
+        ack();
+    }
+    process_lvgl(helix::lane_pa::LanePaApplier::kTableWaitMs + 100);
+    CHECK(started == 0);
+    CHECK(dropped == 1);
+}
+
 TEST_CASE_METHOD(HubFixture,
                  "at idle the configured K is known, so the source line names the config",
                  "[lane_pa][pa_source]") {

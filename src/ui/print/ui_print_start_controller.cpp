@@ -276,8 +276,8 @@ void PrintStartController::execute_print_start() {
     const std::optional<helix::GateChoice> timelapse_choice = timelapse_choice_;
     timelapse_choice_.reset();
 
-    auto start_now = [this, ps, prep_manager, filename_to_print, path = path_, thumbnail_path,
-                      on_started, on_cancelled, update_button, show_detail, exclude_picks,
+    auto start_now = [this, ps, filename_to_print, path = path_, thumbnail_path, on_started,
+                      on_cancelled, update_button, show_detail, exclude_picks,
                       scan_key = file_scan_key(), start_params, primary_material,
                       timelapse_choice]() {
         // Navigate to print status panel IMMEDIATELY (optimistic navigation)
@@ -375,9 +375,20 @@ void PrintStartController::execute_print_start() {
                     }
                 });
         };
-        auto begin_start = [this, ps, prep_manager, filename_to_print, path, thumbnail_path,
-                            on_started, exclude_picks, scan_key, start_params, timelapse_choice,
+        // The start can be held past this controller and its prep manager; it runs only
+        // while the controller lives, and finds the prep manager again when it does.
+        const helix::LifetimeToken tok = lifetime_.token();
+        auto begin_start = [this, tok, ps, filename_to_print, path, thumbnail_path, on_started,
+                            exclude_picks, scan_key, start_params, timelapse_choice,
                             preparing_epoch, on_completion]() {
+            if (tok.expired()) {
+                return;
+            }
+            auto* prep_manager = active_prep_manager();
+            if (prep_manager == nullptr) {
+                on_completion(false, "");
+                return;
+            }
             if (lv_subject_get_int(ps->print_state().get_preparing_epoch_subject()) !=
                 preparing_epoch) {
                 spdlog::info("[PrintStartController] Start of {} abandoned - no longer being "
@@ -441,8 +452,14 @@ void PrintStartController::execute_print_start() {
 #if !defined(HELIX_PLATFORM_ESP32)
         // The job's lane table goes to the companion beside the material hint, and the
         // start waits for its acknowledgment: PRINT_START reads the table.
-        helix::lane_pa::applier().on_job_start(
-            api_, gcode::join_gcode_path(path, filename_to_print), std::move(begin_start));
+        // A start the applier drops (the printer going, another job taking it) ends here.
+        helix::lane_pa::applier().on_job_start(api_,
+                                               gcode::join_gcode_path(path, filename_to_print),
+                                               std::move(begin_start), [tok, on_completion]() {
+                                                   if (!tok.expired()) {
+                                                       on_completion(false, "");
+                                                   }
+                                               });
 #else
         begin_start();
 #endif

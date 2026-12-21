@@ -304,3 +304,20 @@ TEST_CASE_METHOD(HeldStartFixture, "Stop during the lane table wait keeps the pr
     CHECK(print_starts == 0);
     CHECK(cancelled == 1);
 }
+
+TEST_CASE_METHOD(HeldStartFixture, "a start held for the lane table ends when the printer goes",
+                 "[print_start_controller][lane_pa]") {
+    PrintStartControllerTestAccess::execute(*controller);
+    drain();
+
+    SECTION("the applier detaches: the start reports canceled") {
+        helix::lane_pa::applier().detach();
+        drain();
+        CHECK(cancelled == 1);
+    }
+    SECTION("the controller is gone first: nothing is left to report to") {
+        controller.reset();
+    }
+    outwait_table();
+    CHECK(print_starts == 0);
+}
