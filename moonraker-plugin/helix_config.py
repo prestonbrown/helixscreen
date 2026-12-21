@@ -377,26 +377,60 @@ def repair_autosave(text: str) -> AutosaveRepair:
 _OPTION_RE = re.compile(r"^([A-Za-z0-9_.]+)\s*[:=]")
 
 
-def autosave_values(text: str) -> Dict[str, Dict[str, str]]:
-    """The options Klipper reads from the SAVE_CONFIG block of `text`
-    ({section: {option: value}}, as the loaded `configfile` config shows them):
-    the block's own, minus any option the regular config above the header also
-    defines, where Klipper keeps the regular value. Empty without a readable
-    block."""
-    lines = [l.rstrip("\r\n") for l in text.splitlines(True)]
-    start = find_autosave_header(lines)
-    if start is None or split_autosave(lines) is None:
-        return {}
-    regular: Set[Tuple[str, str]] = set()
+def included_options(config_dir: Path, text: str,
+                     depth: int = 5) -> Set[Tuple[str, str]]:
+    """The (section, option) names defined by the files `text` includes
+    (`[include <glob>]`, relative to `config_dir`, followed to `depth` levels):
+    where Klipper holds the included value, the block's own is not loaded."""
+    found: Set[Tuple[str, str]] = set()
+    if depth <= 0:
+        return found
     section = None
-    for line in lines[:start]:
+    for line in text.splitlines():
+        stripped = line.split("#", 1)[0].rstrip()
+        if stripped.startswith("["):
+            section = stripped.strip("[] ")
+            if section.startswith("include "):
+                pattern = section[len("include "):].strip()
+                for path in sorted(glob.glob(os.path.join(str(config_dir), pattern))):
+                    try:
+                        with open(path, encoding="utf-8") as f:
+                            body = f.read()
+                    except (OSError, UnicodeDecodeError):
+                        continue
+                    found |= _defined_options(body)
+                    found |= included_options(Path(os.path.dirname(path)), body, depth - 1)
+                section = None
+    return found
+
+
+def _defined_options(text: str) -> Set[Tuple[str, str]]:
+    """The (section, option) names `text` defines, as Klipper reads them."""
+    out: Set[Tuple[str, str]] = set()
+    section = None
+    for line in text.splitlines():
         stripped = line.split("#", 1)[0].rstrip()
         if stripped.startswith("["):
             section = stripped.strip("[] ")
         elif section is not None and not line[:1].isspace():
             m = _OPTION_RE.match(stripped)
             if m:
-                regular.add((section, m.group(1).lower()))
+                out.add((section, m.group(1).lower()))
+    return out
+
+
+def autosave_values(text: str,
+                    skip: Optional[Set[Tuple[str, str]]] = None) -> Dict[str, Dict[str, str]]:
+    """The options Klipper reads from the SAVE_CONFIG block of `text`
+    ({section: {option: value}}, as the loaded `configfile` config shows them):
+    the block's own, minus any option the regular config above the header also
+    defines (or `skip` names, the options an included file defines), where
+    Klipper keeps the regular value. Empty without a readable block."""
+    lines = [l.rstrip("\r\n") for l in text.splitlines(True)]
+    start = find_autosave_header(lines)
+    if start is None or split_autosave(lines) is None:
+        return {}
+    regular = _defined_options("\n".join(lines[:start])) | (skip or set())
     body = [l[4:].split("#", 1)[0] for l in lines[start + len(AUTOSAVE_HEADER_LINES):]
             if _is_autosave_line(l)]
     parser = configparser.RawConfigParser(strict=False, inline_comment_prefixes=(";", "#"))
