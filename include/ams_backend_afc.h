@@ -1647,6 +1647,15 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     // the replay itself if records still resolve to nothing.
     std::optional<std::vector<afc::LaneDataRecord>> pending_tool_lane_data_;
 
+    // Set at the end of the first status frame that mapped lanes; from then on
+    // nothing parks and the parked payload is gone. A T(n) record describes the
+    // lane that held T(n) when AFC wrote it, and AFC moves tools between lanes
+    // (SET_MAP, print-start mapping). Replayed against a later mapping it paints
+    // the tool's old lane onto its new one, and the lane's own status frame,
+    // which carries the same identity fields, never restates them to correct it.
+    // Reset with the registry in initialize_slots().
+    bool lane_data_parking_closed_ = false;
+
     // Lanes whose tool mapping the FIRMWARE asserted via a lane "map" field.
     // initialize_slots() seeds a 1:1 identity placeholder, and a T(n)-keyed
     // lane_data join that trusted it could paint another lane's spool onto a
