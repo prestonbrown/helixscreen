@@ -3,8 +3,10 @@ name: esp32-build
 on:
   pull_request:
     branches-ignore: ["release/1.0"]
+  # train/** runs the build before a release-line push, so a batch's image size is
+  # known before it reaches release/1.1.
   push:
-    branches: [main, "release/**", "!release/1.0"]
+    branches: [main, "train/**", "release/**", "!release/1.0"]
   # release.yml calls this to ship the firmware. A non-empty release_tag adds a
   # packaging step and uploads the zip as release-esp32-ktouch, which the
   # release and upload-r2 jobs pick up with every other release-* artifact.
