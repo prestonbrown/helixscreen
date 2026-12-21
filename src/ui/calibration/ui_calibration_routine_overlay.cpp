@@ -331,7 +331,7 @@ void CalibrationRoutineOverlay::on_progress(const cal::StepProgress& p) {
     lv_subject_set_int(&art_, 0);
     lv_subject_set_int(&busy_subj_, 1);
     lv_subject_set_int(&primary_hidden_, 1);
-    set_text(detail_, "");
+    set_text(detail_, p.detail);
     holds_.apply({/*machine_busy=*/true, /*hands_on=*/false});
 }
 

@@ -1264,3 +1264,127 @@ TEST_CASE_METHOD(LVGLTestFixture,
     REQUIRE(history.resume());
     CHECK(*history.resume() == ResumePoint{"cutter", 0, 1});
 }
+
+// ---------------------------------------------------------------------------
+// The cutter search's progress, from the console lines of a real K2 run
+// ---------------------------------------------------------------------------
+
+namespace {
+
+const ProgressSource& cutter_progress() {
+    const auto r = routine_of("cutter");
+    REQUIRE(r.variants[0].actions[0].progress);
+    return *r.variants[0].actions[0].progress;
+}
+
+constexpr ProgressRange kCutterRange{-5.0, -9.5};
+
+} // namespace
+
+TEST_CASE("routines: the cutter search is placed by the stroke's X between the range ends",
+          "[calibration_routines][cutter_progress]") {
+    const auto& src = cutter_progress();
+    auto at = [&](const char* line) { return progress_fraction(src, line, kCutterRange); };
+
+    CHECK(*at("// Cut calibration: probing X=-5.0000") == Catch::Approx(0.0));
+    CHECK(*at("// Cut calibration: probing X=-7.0000") == Catch::Approx(2.0 / 4.5));
+    CHECK(*at("// Cut calibration: probing X=-9.1000") == Catch::Approx(4.1 / 4.5));
+    CHECK(*at("// Cut calibration complete: first_hit_x=-9.0000 second_hit_x=-9.1000 "
+              "cut_pos_offset=0.4000 saved_cut_pos_x=-8.7000") == 1.0);
+}
+
+TEST_CASE("routines: lines that are not strokes place nothing",
+          "[calibration_routines][cutter_progress]") {
+    const auto& src = cutter_progress();
+    for (const char* line : {"// Cut calibration: first protection hit at X=-9.0000",
+                             "// Cut calibration: second protection hit at X=-9.1000",
+                             "// Config update without restart successful",
+                             "// Cut calibration saved cut_pos_x=-8.7000",
+                             "// Klipper state: Ready", "// Cut calibration: probing X=", ""}) {
+        INFO(line);
+        CHECK_FALSE(progress_fraction(src, line, kCutterRange));
+    }
+    CHECK_FALSE(progress_fraction(src, "// Cut calibration: probing X=-7.0", {-5.0, -5.0}));
+}
+
+TEST_CASE("routines: a stroke past either end of the range stays within 0 to 1",
+          "[calibration_routines][cutter_progress]") {
+    const auto& src = cutter_progress();
+    CHECK(*progress_fraction(src, "// Cut calibration: probing X=-12.0", kCutterRange) == 1.0);
+    CHECK(*progress_fraction(src, "// Cut calibration: probing X=-1.0", kCutterRange) == 0.0);
+}
+
+TEST_CASE("routines: the cutter's range is read from the box config, else the fallbacks",
+          "[calibration_routines][cutter_progress]") {
+    const auto& src = cutter_progress();
+    SECTION("text values, as configfile.config holds them") {
+        const auto r = progress_range(
+            src, json{{"box", {{"pre_cut_cal_pos_x", "-4.0"}, {"check_cut_pos_x_min", "-8.0"}}}});
+        CHECK(r.start == -4.0);
+        CHECK(r.end == -8.0);
+    }
+    SECTION("number values, as configfile.settings holds them") {
+        const auto r = progress_range(
+            src, json{{"box", {{"pre_cut_cal_pos_x", -4.0}, {"check_cut_pos_x_min", -8.0}}}});
+        CHECK(r.start == -4.0);
+        CHECK(r.end == -8.0);
+    }
+    SECTION("no box section") {
+        const auto r = progress_range(src, json::object());
+        CHECK(r.start == -5.0);
+        CHECK(r.end == -9.5);
+    }
+    SECTION("one key missing") {
+        const auto r = progress_range(src, json{{"box", {{"pre_cut_cal_pos_x", "-4.0"}}}});
+        CHECK(r.start == -4.0);
+        CHECK(r.end == -9.5);
+    }
+}
+
+TEST_CASE_METHOD(RoutineFixture, "scripted: the cutter search's strokes move the progress",
+                 "[calibration_routines][cutter_progress]") {
+    api.hold = true;
+    run(routine_of("cutter"), 0);
+    settle();
+    REQUIRE(progress.size() == 1);
+    CHECK(progress.back().percent == 0);
+
+    console(client, "// Cut calibration: probing X=-7.0000");
+    settle();
+    REQUIRE(progress.size() == 2);
+    CHECK(progress.back().percent == 44);
+    CHECK(progress.back().detail == "Cut calibration: probing X=-7.0000");
+
+    // A line that places nothing leaves the bar and the detail where they were.
+    console(client, "// Cut calibration: first protection hit at X=-9.0000");
+    console(client, "// Klipper state: Ready");
+    settle();
+    CHECK(progress.size() == 2);
+
+    // A stroke that reads further back never moves the bar backward.
+    console(client, "// Cut calibration: probing X=-6.0000");
+    settle();
+    CHECK(progress.size() == 3);
+    CHECK(progress.back().percent == 44);
+
+    console(client, "// Cut calibration: probing X=-9.1000");
+    settle();
+    CHECK(progress.back().percent == 91);
+
+    console(client, "// Cut calibration complete: first_hit_x=-9.0000 second_hit_x=-9.1000 "
+                    "cut_pos_offset=0.4000 saved_cut_pos_x=-8.7000");
+    settle();
+    CHECK(progress.back().percent == 100);
+}
+
+TEST_CASE_METHOD(RoutineFixture,
+                 "scripted: an action without a progress source ignores stroke lines",
+                 "[calibration_routines][cutter_progress]") {
+    api.hold = true;
+    run(routine_of("belt_tension"), 0);
+    settle();
+    const size_t before = progress.size();
+    console(client, "// Cut calibration: probing X=-7.0000");
+    settle();
+    CHECK(progress.size() == before);
+}

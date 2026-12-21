@@ -222,8 +222,14 @@ runs any of it.
 | Kalico K2 port | `motor_calibration` | per motor (X, Y; Z and Z1 with a `stepper_z1`): `M84`, the hands-on prompt (printhead to the middle, bed to the bottom), `MOTOR_CALIBRATE AXIS=<m>`, and the same again at once when the firmware answers "Calibration should be run with the printhead in the middle and the bed at the bottom."; done on "MOTOR_CALIBRATE: completed" |
 | | `extruder_calibration` | `MOTOR_CALIBRATE AXIS=E STAGE=encoder`, a power cycle, Continue, `MOTOR_CALIBRATE AXIS=E STAGE=offset` |
 | | `belt_tension` | `BELT_TENSION`, or `BELT_TENSION AXES=X` / `AXES=Y` |
-| | `cutter` | `CALIBRATE_CUT_POS` |
+| | `cutter` | `CALIBRATE_CUT_POS`; its bar follows the firmware's `Cut calibration: probing X=<x>` lines between `[box] pre_cut_cal_pos_x` and `check_cut_pos_x_min` (fallbacks -5.0 and -9.5), 100% on `Cut calibration complete` |
 | | `probe_scan_calibration` | mixed probe mode (`[prtouch]` and `[cartographer]`): `G28`, `PRTOUCH_SCAN_CALIBRATE` |
+
+**Progress inside one command.** A `RoutineAction` may carry a `ProgressSource` (its console-line
+prefix, its done prefix, and the config keys holding the two ends of the range it counts across).
+`ScriptedStep` then reports `(finished actions + fraction of this one) / actions`, with the matched
+line as `StepProgress::detail`; the fraction never moves backward. An action with none, every other
+routine and any firmware row without one, counts finished actions only.
 
 **Running one.** Every routine tile on the Calibration screen calls `on_firmware_routine_clicked`
 with its step id. `CalibrationRoutineOverlay` shows the routine's intro (`calibration_intro`: what
