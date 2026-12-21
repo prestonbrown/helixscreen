@@ -2834,6 +2834,7 @@
   <translation tag="Joining Wi-Fi disconnects the wired network." ru="Подключение к Wi-Fi отключает проводную сеть."/>
   <translation tag="Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small." ru="Оцените переднюю сторону, быструю. Отметьте высоту, где она выглядит чище всего; осветите её сбоку, различия невелики."/>
   <translation tag="Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest." ru="Оцените левую сторону, где башня переключается между медленной и быстрой печатью. Отметьте высоту, где эти переходы выглядят чище всего."/>
+  <translation tag="Just calibrated it? Restart Klipper to load the position." ru="Только что откалибровали? Перезапустите Klipper, чтобы загрузить положение."/>
   <translation tag="Just now" ru="Только что"/>
   <translation tag="Just queued" ru="Только что в очереди"/>
   <translation tag="K so far" ru="Текущее K"/>

@@ -2774,6 +2774,7 @@
   <translation tag="Joining Wi-Fi disconnects the wired network." en="Joining Wi-Fi disconnects the wired network."/>
   <translation tag="Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small." en="Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small."/>
   <translation tag="Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest." en="Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest."/>
+  <translation tag="Just calibrated it? Restart Klipper to load the position." en="Just calibrated it? Restart Klipper to load the position."/>
   <translation tag="Just now" en="Just now"/>
   <translation tag="Just queued" en="Just queued"/>
   <translation tag="K so far" en="K so far"/>

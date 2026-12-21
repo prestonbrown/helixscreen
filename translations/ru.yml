@@ -2901,6 +2901,7 @@ translations:
   ? Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small.
   : "Оцените переднюю сторону, быструю. Отметьте высоту, где она выглядит чище всего; осветите её сбоку, различия невелики."
   Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest.: "Оцените левую сторону, где башня переключается между медленной и быстрой печатью. Отметьте высоту, где эти переходы выглядят чище всего."
+  Just calibrated it? Restart Klipper to load the position.: "Только что откалибровали? Перезапустите Klipper, чтобы загрузить положение."
   Just now: Только что
   Just queued: 'Только что в очереди'
   K so far: 'Текущее K'

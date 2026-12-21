@@ -308,7 +308,10 @@ whole, `null` between commands, and a frame without the key leaves it as it was
   saying to pull the filament out by hand and calibrate. configfile changes only on a Klipper
   restart (Kalico builds `configfile.settings` once, at config load), so a cutter calibration
   recorded this session (`CalibrationHistory`) or CALIBRATE_CUT_POS's console line "Cut
-  calibration saved cut_pos_x=..." from any client lifts it too.
+  calibration saved cut_pos_x=..." from any client lifts it too. A calibration from before the
+  app started is unseen until Klipper restarts, so the reason also names that restart. No signal
+  tells a Klipper restart the app missed from one it saw, so the app keeps no calibration across
+  its own restarts: keeping one could lift the gate over a position that was reverted.
 - **Current slot:** a frame that reports no loaded bay clears the current slot while the module
   runs a command, except for a fresh load or resume the app dispatched, whose target slot is the
   app's until the box names it. Without `operation` the old rule holds (kept while the action is

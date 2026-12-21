@@ -2901,6 +2901,7 @@ translations:
   ? Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small.
   : "评判正面，即快速侧。记下它看起来最干净的高度；从侧面打光，差别很小。"
   Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest.: "评判左侧，即测试塔在慢速和快速之间切换的位置。记下这些变化看起来最干净的高度。"
+  Just calibrated it? Restart Klipper to load the position.: "刚校准过？请重启 Klipper 以载入该位置。"
   Just now: 刚刚
   Just queued: '刚刚加入队列'
   K so far: '当前 K 值'

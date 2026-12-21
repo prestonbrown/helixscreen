@@ -2885,6 +2885,7 @@ translations:
   ? Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small.
   : '고속 구간인 전면을 확인하세요. 측면에서 빛을 비춰 가장 깔끔하게 출력된 높이를 기록하세요(차이가 미세합니다).'
   Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest.: '타워에서 저속과 고속이 전환되는 왼쪽 면을 확인하세요. 전환 구간이 가장 깔끔하게 출력된 높이를 기록하세요.'
+  Just calibrated it? Restart Klipper to load the position.: "방금 보정했나요? 위치를 불러오려면 Klipper를 재시작하세요."
   Just now: '방금 전'
   Just queued: '방금 대기열에 추가됨'
   K so far: '현재 K 값'

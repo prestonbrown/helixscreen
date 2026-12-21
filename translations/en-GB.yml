@@ -2892,6 +2892,7 @@ translations:
   ? Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small.
   : ''
   Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest.: ''
+  Just calibrated it? Restart Klipper to load the position.: ''
   Just now: ''
   Just queued: ''
   K so far: ''

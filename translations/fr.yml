@@ -2923,6 +2923,7 @@ translations:
   ? Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small.
   : "Jugez l'avant, le côté rapide. Notez la hauteur où il paraît le plus propre ; éclairez-le de côté, les différences sont faibles."
   Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest.: "Jugez le côté gauche, où la tour passe du lent au rapide. Notez la hauteur où ces changements paraissent les plus propres."
+  Just calibrated it? Restart Klipper to load the position.: "Vous venez de le calibrer ? Redémarrez Klipper pour charger la position."
   Just now: À l'instant
   Just queued: 'Tout juste mis en file'
   K so far: 'K actuel'

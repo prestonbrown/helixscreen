@@ -2834,6 +2834,7 @@
   <translation tag="Joining Wi-Fi disconnects the wired network." pl="Połączenie z Wi-Fi rozłącza sieć przewodową."/>
   <translation tag="Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small." pl="Oceniaj przód, stronę szybką. Zanotuj wysokość, gdzie wygląda najczyściej; oświetl z boku, różnice są małe."/>
   <translation tag="Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest." pl="Oceniaj lewą stronę, gdzie wieża przełącza się między wolnym a szybkim. Zanotuj wysokość, gdzie te zmiany wyglądają najczyściej."/>
+  <translation tag="Just calibrated it? Restart Klipper to load the position." pl="Właśnie skalibrowany? Uruchom ponownie Klippera, aby wczytać pozycję."/>
   <translation tag="Just now" pl="Przed chwilą"/>
   <translation tag="Just queued" pl="Właśnie dodano do kolejki"/>
   <translation tag="K so far" pl="Dotychczasowe K"/>

@@ -2415,8 +2415,11 @@ std::string AmsBackendCfs::uncalibrated_cutter_reason() const {
         return {};
     }
     // CALIBRATE_CUT_POS refuses while filament is loaded, so it comes out by hand.
-    return lv_tr("The cutter is not calibrated. Pull the filament out of the toolhead by hand, "
-                 "then run Calibration > Cutter position.");
+    // A calibration from before this app started is in effect but unseen until
+    // Klipper restarts: configfile is the only record of it.
+    return std::string(lv_tr("The cutter is not calibrated. Pull the filament out of the toolhead "
+                             "by hand, then run Calibration > Cutter position.")) +
+           " " + lv_tr("Just calibrated it? Restart Klipper to load the position.");
 }
 
 HeadFilamentOps AmsBackendCfs::head_filament_ops(int head) const {

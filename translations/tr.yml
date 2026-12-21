@@ -2867,6 +2867,7 @@ translations:
   ? "Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small."
   : "Ön yüzün hızlı tarafını inceleyin. En temiz göründüğü yüksekliği belirleyin; yandan ışık tutun, farklar küçüktür."
   "Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest.": "Kulenin yavaş ve hızlı bölüm arasında geçiş yaptığı sol yüzü inceleyin. Bu geçişlerin en temiz göründüğü yüksekliği belirleyin."
+  Just calibrated it? Restart Klipper to load the position.: "Az önce kalibre ettiniz mi? Konumu yüklemek için Klipper'ı yeniden başlatın."
   "Just now": "Az önce"
   "Just queued": "Az önce sıraya eklendi"
   "K so far": "Şimdiye kadarki K"

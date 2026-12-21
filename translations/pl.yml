@@ -2921,6 +2921,7 @@ translations:
   ? Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small.
   : Oceniaj przód, stronę szybką. Zanotuj wysokość, gdzie wygląda najczyściej; oświetl z boku, różnice są małe.
   Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest.: Oceniaj lewą stronę, gdzie wieża przełącza się między wolnym a szybkim. Zanotuj wysokość, gdzie te zmiany wyglądają najczyściej.
+  Just calibrated it? Restart Klipper to load the position.: "Właśnie skalibrowany? Uruchom ponownie Klippera, aby wczytać pozycję."
   Just now: Przed chwilą
   Just queued: Właśnie dodano do kolejki
   K so far: Dotychczasowe K

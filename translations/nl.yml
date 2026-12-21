@@ -2917,6 +2917,7 @@ translations:
   ? Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small.
   : Beoordeel de voorkant, de snelle kant. Noteer de hoogte waar die het netst oogt; belicht hem van opzij, de verschillen zijn klein.
   Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest.: Beoordeel de linkerkant, waar de toren wisselt tussen langzaam en snel. Noteer de hoogte waar die wisselingen het netst ogen.
+  Just calibrated it? Restart Klipper to load the position.: "Net gekalibreerd? Herstart Klipper om de positie te laden."
   Just now: Zojuist
   Just queued: Net in de wachtrij
   K so far: K tot nu toe
