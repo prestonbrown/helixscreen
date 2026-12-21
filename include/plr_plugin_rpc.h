@@ -78,12 +78,22 @@ void request_mesh_include_status(IMoonrakerAPI& api,
                                  helix::SharedCallback<void(bool present)> on_ok,
                                  ErrorCallback on_error);
 
-/// server.helix.plr.mesh_include with an action. @p on_ok gets the reply's
-/// `present` and `changed`; the plugin refuses with a coded error when
-/// printer.cfg cannot be read or written, and the change reaches Klipper
-/// only after a firmware restart, which the caller offers.
+/// The reply to a mesh-include action. `restart_required` is set when the
+/// plugin edited Klipper's SAVE_CONFIG block, which Klipper overwrites on a
+/// SAVE_CONFIG until it restarts; `message` says what the plugin did, in its
+/// own words.
+struct MeshIncludeReply {
+    bool present = false;
+    bool changed = false;
+    bool restart_required = false;
+    std::string message;
+};
+
+/// server.helix.plr.mesh_include with an action. The plugin refuses with a
+/// coded error when printer.cfg cannot be read or written. A plain change
+/// reaches Klipper only after a restart, which the caller offers.
 void mesh_include_action(IMoonrakerAPI& api, bool add,
-                         helix::SharedCallback<void(bool present, bool changed)> on_ok,
+                         helix::SharedCallback<void(const MeshIncludeReply&)> on_ok,
                          ErrorCallback on_error);
 
 /// Write `helix-screen` / `plr_profile` unless the stored record already equals

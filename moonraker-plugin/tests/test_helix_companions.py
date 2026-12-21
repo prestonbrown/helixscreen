@@ -395,3 +395,25 @@ async def test_sync_leaves_a_split_save_config_block_alone_while_printing(tmp_pa
     manager.helix.klippy_apis.print_state = "standby"
     await manager.sync()
     assert cfg.read_text() != broken
+
+
+@pytest.mark.asyncio
+async def test_sync_after_a_block_edit_reports_restart_required(tmp_path):
+    manager, cfg, config = _split_manager(tmp_path, "standby")
+    await manager.sync()
+    cfg.write_text("[printer]\n" + _SPLIT)
+    await manager.sync()
+    entry = manager.status()["helix_pa_gauge"]
+    assert entry["restart_required"] is True
+    assert "restarted before any SAVE_CONFIG" in entry["message"]
+
+
+@pytest.mark.asyncio
+async def test_sync_leaves_an_unreadable_save_config_block_alone(tmp_path):
+    manager, cfg, config = _split_manager(tmp_path, "standby")
+    await manager.sync()
+    bad = "[printer]\n" + _SAVE + "\n" + _SAVE.replace("#*# [", "#*# stray line\n#*# [", 1)
+    cfg.write_text(bad)
+    await manager.sync()
+    assert cfg.read_text() == bad
+    assert "restart_required" not in manager.status()["helix_pa_gauge"]

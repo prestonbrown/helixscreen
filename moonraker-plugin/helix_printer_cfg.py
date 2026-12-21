@@ -28,10 +28,15 @@ def include_present(text: str, line: str) -> bool:
     the saved values and so has to be moved, and so does a block split in two
     (a SAVE_CONFIG run after such an include), which Klipper discards whole."""
     lines = text.splitlines(True)
-    header = _header_at(lines)
-    if header is not None and helix_config.autosave_header_count(
-            [l.rstrip("\r\n") for l in lines]) > 1:
+    if helix_config.autosave_header_count([l.rstrip("\r\n") for l in lines]) > 1:
         return False
+    return _above_header(text, line)
+
+
+def _above_header(text: str, line: str) -> bool:
+    """True when `line` sits above the SAVE_CONFIG header (anywhere without one)."""
+    lines = text.splitlines(True)
+    header = _header_at(lines)
     return any(l.strip() == line for l in (lines if header is None else lines[:header]))
 
 
@@ -59,6 +64,16 @@ class IncludeAdd:
         self.repair = repair
         self.edits_block = edits_block
 
+    def message(self) -> str:
+        """What was done to Klipper's block, and the restart it needs: Klipper
+        keeps its own copy of the block until it restarts, and a SAVE_CONFIG
+        before then writes that copy over the edit. The restart stays with the
+        screen, which knows the printer's own way of restarting."""
+        if not self.edits_block:
+            return ""
+        done = self.repair.message() or "moved the include above the SAVE_CONFIG block"
+        return done + "; Klipper must be restarted before any SAVE_CONFIG"
+
 
 def plan_include(text: str, marker: str, line: str) -> IncludeAdd:
     """The marker and include added above the SAVE_CONFIG block (Klipper
@@ -76,12 +91,21 @@ def plan_include(text: str, marker: str, line: str) -> IncludeAdd:
     ours_below = header is not None and any(l.strip() in ours for l in lines[header:])
     if include_present(text, line) and not ours_below:
         return IncludeAdd(None, helix_config.AutosaveRepair(text), False)
+    added = _plan_include(text, lines, header, ours_below, marker, line)
+    if added.text == text:
+        # Nothing would change (an unreadable block repair_autosave leaves as is).
+        added.text = None
+    return added
+
+
+def _plan_include(text: str, lines: list, header: Optional[int], ours_below: bool,
+                  marker: str, line: str) -> IncludeAdd:
     if ours_below:
-        lines = lines[:header] + [l for l in lines[header:] if l.strip() not in ours]
+        lines = lines[:header] + [l for l in lines[header:] if l.strip() not in (marker, line)]
     repair = helix_config.repair_autosave("".join(lines))
     edits_block = repair.changed or ours_below
     text = repair.text
-    if include_present(text, line):
+    if _above_header(text, line):
         return IncludeAdd(text, repair, edits_block)
     lines = text.splitlines(True)
     if any(l.strip() == marker for l in lines):
@@ -104,13 +128,30 @@ def add_include(text: str, marker: str, line: str) -> Optional[str]:
     return plan_include(text, marker, line).text
 
 
+class PrinterCfgMoved(Exception):
+    """printer.cfg changed between the read and the write."""
+
+
 def backup_block_edit(root: Path, text: str, now: float) -> None:
     """Keep a timestamped copy of printer.cfg's text in .helix_backups (the
-    newest BACKUPS_KEPT stay), before Klipper's SAVE_CONFIG block is edited:
-    the single rolling backup beside the file is overwritten by the next
-    write."""
-    helix_config.write_backup(root, "printer.cfg", text.encode("utf-8"), now)
-    helix_config.prune_backups(root, "printer.cfg")
+    newest BACKUPS_KEPT stay, this one always), before Klipper's SAVE_CONFIG
+    block is edited: the single rolling backup beside the file is overwritten
+    by the next write."""
+    backup = helix_config.write_backup(root, "printer.cfg", text.encode("utf-8"), now)
+    helix_config.prune_backups(root, "printer.cfg", exclude=backup)
+
+
+def write_checked(path: Path, text: str, new_text: str, edits_block: bool, now: float,
+                  write: Optional[Callable[[Path, str, str], None]] = None) -> None:
+    """Write `new_text` over `text`, the file as it was read: the file is read
+    again first, so a change made while the edit was prepared is refused
+    (PrinterCfgMoved) and not overwritten. An edit to Klipper's block keeps a
+    timestamped backup first."""
+    if helix_gcode_reader.read_file_text(str(path)) != text:
+        raise PrinterCfgMoved("printer.cfg changed while the edit was prepared")
+    if edits_block:
+        backup_block_edit(Path(path).parent, text, now)
+    (write or write_change)(path, text, new_text)
 
 
 def write_change(path: Path, old_text: str, new_text: str,

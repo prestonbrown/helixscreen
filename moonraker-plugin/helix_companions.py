@@ -169,23 +169,31 @@ def remove(c: Companion, fs: Any, *, klipper_path: str, config_dir: str) -> None
 
 
 def ensure_include(config_dir: str, job_active: bool = False,
-                   now: Optional[float] = None) -> bool:
-    """Add the include to printer.cfg (backed up first). True when it changed.
-    A change that rewrites Klipper's SAVE_CONFIG block waits for the job to
-    end (False now, the next sync retries) and keeps a timestamped backup."""
+                   now: Optional[float] = None) -> Optional[helix_printer_cfg.IncludeAdd]:
+    """Add the include to printer.cfg (backed up first). The change made, or
+    None when nothing was written. A change that rewrites Klipper's SAVE_CONFIG
+    block waits for the job to end (the next sync retries), keeps a
+    timestamped backup, and is skipped when the block cannot be read; its
+    `message()` says Klipper must restart before any SAVE_CONFIG."""
     cfg = Path(config_dir) / "printer.cfg"
     text = read_text(cfg)
     added = helix_printer_cfg.plan_include(text, INCLUDE_MARKER, INCLUDE_LINE)
+    if added.repair.error:
+        logging.warning("HelixPrint: companion include skipped, SAVE_CONFIG block unreadable: %s",
+                        added.repair.error)
+        return None
     if added.text is None:
-        return False
-    if added.edits_block:
-        if job_active:
-            logging.info("HelixPrint: companion include repair waits for the job to end")
-            return False
-        helix_printer_cfg.backup_block_edit(Path(config_dir), text,
-                                            time.time() if now is None else now)
-    helix_printer_cfg.write_change(cfg, text, added.text)
-    return True
+        return None
+    if added.edits_block and job_active:
+        logging.info("HelixPrint: companion include repair waits for the job to end")
+        return None
+    try:
+        helix_printer_cfg.write_checked(cfg, text, added.text, added.edits_block,
+                                        time.time() if now is None else now)
+    except helix_printer_cfg.PrinterCfgMoved:
+        logging.info("HelixPrint: printer.cfg moved during the companion include edit")
+        return None
+    return added
 
 
 def read_text(path: Path) -> str:
@@ -334,6 +342,7 @@ class CompanionManager:
                                job_active=job_active)
         by_name = {c.name: c for c in COMPANIONS}
         before = self.status()
+        block_edit = None
         for action in actions:
             kind = action[0]
             c = by_name.get(action[1]) if len(action) > 1 else None
@@ -342,7 +351,7 @@ class CompanionManager:
                     install(c, self.fs, plugin_dir=self.plugin_dir,
                             klipper_path=klipper_path, config_dir=config_dir)
                     record_links(config_dir, klipper_path, c, present=True)
-                    ensure_include(config_dir, job_active)
+                    block_edit = ensure_include(config_dir, job_active) or block_edit
                     self.state[c.name] = {"installed": True, "restart_pending": False,
                                           "reason": None}
                 elif kind == "remove":
@@ -370,7 +379,7 @@ class CompanionManager:
                 c.name, {}).get("installed", installed.get(c.name, {}).get("cfg"))
                 for c in COMPANIONS):
             try:
-                ensure_include(config_dir, job_active)
+                block_edit = ensure_include(config_dir, job_active) or block_edit
             except OSError:
                 logging.exception("HelixPrint: companion include repair failed")
         for c in COMPANIONS:
@@ -380,6 +389,12 @@ class CompanionManager:
             if (objects is not None and self.state[c.name].get("reason") == c.missing_reason
                     and any(o in objects for o in c.needs_any)):
                 self.state[c.name]["reason"] = None
+        if block_edit is not None and block_edit.message():
+            # Klipper must restart before a SAVE_CONFIG, or the edit is lost;
+            # the screen offers its own restart on this flag.
+            for entry in self.state.values():
+                entry["restart_required"] = True
+                entry["message"] = block_edit.message()
         if self.status() != before:
             self.helix.notify_features_changed()
 

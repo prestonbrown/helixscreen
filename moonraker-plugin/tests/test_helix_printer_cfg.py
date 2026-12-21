@@ -108,3 +108,14 @@ def test_a_stray_marker_above_and_ours_below_leave_one_marker():
     text = USER + A_MARK + "\n" + SAVE + BLOCK
     out = pc.add_include(text, A_MARK, A_LINE)
     assert out.count(A_MARK) == 1 and out == USER + BLOCK + SAVE
+
+
+def test_a_block_edit_backup_survives_pruning_when_the_clock_ran_behind(tmp_path):
+    import helix_config
+    keep = tmp_path / ".helix_backups"
+    keep.mkdir()
+    for i in range(1, 8):
+        (keep / ("printer.cfg.helixbak-2026010%d-000000" % i)).write_text(str(i))
+    pc.backup_block_edit(tmp_path, "fresh", 1_000_000_000.0)  # year 2001, sorts oldest
+    assert [p.read_text() for p in keep.glob("*") if p.read_text() == "fresh"] == ["fresh"]
+    assert len(list(keep.glob("printer.cfg.helixbak-*"))) == helix_config.BACKUPS_KEPT

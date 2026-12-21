@@ -2721,6 +2721,11 @@ class HelixPlr:
             raise self._error("plr_bad_action", "unknown action '%s'" % action, 400)
         added = add_mesh_include(text) if action == "add" else None
         if added is not None:
+            if added.repair.error:
+                raise self._error(
+                    "plr_autosave_unreadable",
+                    "printer.cfg's SAVE_CONFIG block cannot be read: %s" % added.repair.error,
+                    409)
             new_text = added.text
         else:
             stripped, removed = strip_mesh_include(text)
@@ -2741,19 +2746,21 @@ class HelixPlr:
             if state in ("printing", "paused"):
                 raise self._error("plr_busy", "printer is %s" % state, 409)
         try:
-            if edits_block:
-                await loop.run_in_thread(helix_printer_cfg.backup_block_edit,
-                                         config, text, self.clock())
-            await loop.run_in_thread(write_mesh_include_change, path, text, new_text)
+            await loop.run_in_thread(helix_printer_cfg.write_checked, path, text, new_text,
+                                     edits_block, self.clock(), write_mesh_include_change)
+        except helix_printer_cfg.PrinterCfgMoved as e:
+            raise self._error("plr_config_moved", str(e), 409)
         except OSError as e:
             raise self._error("plr_config_write", "printer.cfg unwritable: %s" % e, 500)
         logging.info("HelixPrint: PLR %s the mesh include in printer.cfg", action)
-        reply = {"present": mesh_include_present(new_text), "changed": True}
+        reply: Dict[str, Any] = {"present": mesh_include_present(new_text), "changed": True}
         if added is not None and added.repair.changed:
             logging.warning("HelixPrint: PLR repaired printer.cfg's SAVE_CONFIG block: %s",
                             added.repair.message())
             reply["repaired"] = added.repair.to_json()
-            reply["message"] = added.repair.message()
+        if added is not None and added.message():
+            reply["message"] = added.message()
+            reply["restart_required"] = True
         return reply
 
 

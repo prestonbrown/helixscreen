@@ -807,11 +807,19 @@ def write_backup(root: Path, name: str, data: bytes, now: float) -> Path:
     return backup
 
 
-def prune_backups(root: Path, name: str, keep: int = BACKUPS_KEPT) -> List[Path]:
-    """Delete all but the newest `keep` backups of config file `name`."""
+def prune_backups(root: Path, name: str, keep: int = BACKUPS_KEPT,
+                  exclude: Optional[Path] = None) -> List[Path]:
+    """Delete all but the newest `keep` backups of config file `name`, never
+    the one at `exclude` (the backup just written, whatever its stamp sorts
+    as when the clock ran behind)."""
     base = backup_base(root, name)
     backups = sorted(base.parent.glob(glob.escape(base.name) + "*"), key=lambda p: p.name)
-    removed = backups[:-keep] if keep > 0 else backups
+    if exclude is not None:
+        others = [b for b in backups if b != exclude]
+        kept = others[max(0, len(others) - (keep - 1)):] if keep > 1 else []
+        removed = [b for b in others if b not in kept]
+    else:
+        removed = backups[:-keep] if keep > 0 else backups
     for old in removed:
         try:
             old.unlink()
@@ -845,8 +853,8 @@ def write_plan(root_dir: Path, plan: EditPlan, now: float,
             except OSError:
                 logging.exception(f"HelixConfig: could not restore {path} from {backup}")
         raise
-    for name, _, _ in written:
-        prune_backups(root, name)
+    for name, _, backup in written:
+        prune_backups(root, name, exclude=backup)
     return backups
 
 
