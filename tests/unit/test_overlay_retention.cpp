@@ -300,3 +300,29 @@ TEST_CASE_METHOD(RetentionFixture, "a layout rebuild reaches a prebuilt tree nev
     CHECK(overlay.create_calls == 2);
     CHECK(overlay.get_root() != nullptr);
 }
+
+TEST_CASE_METHOD(RetentionFixture, "an open queued before a kept tree is freed keeps that tree",
+                 "[overlay_retention]") {
+    CountingOverlay overlay;
+    open_and_close(overlay);
+    lv_obj_t* kept = overlay.get_root();
+    REQUIRE(OverlayRetention::instance().is_retained(&overlay));
+
+    // The release drains the queue first, and the open in it queues its push.
+    bool shown = false;
+    helix::ui::queue_update("test reopen",
+                            [this, &overlay, &shown]() { shown = overlay.show(test_screen()); });
+    OverlayRetention::instance().release_all("test");
+    settle();
+    process_async_timers();
+
+    REQUIRE(shown);
+    CHECK(overlay.get_root() == kept);
+    CHECK(helix::test::widget_in_tree(kept));
+    CHECK(NavigationManager::instance().is_panel_on_top(kept));
+    CHECK(overlay.create_calls == 1);
+
+    NavigationManager::instance().go_back();
+    settle();
+    process_async_timers();
+}

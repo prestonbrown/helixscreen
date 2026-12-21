@@ -354,8 +354,9 @@ void OverlayBase::teardown_tree(lv_obj_t*& cached_panel, bool unless_reshown) {
     });
     hooks.owner = teardown_owner_.token();
     if (unless_reshown) {
+        // An open drained here has only queued its push: is_open() counts that.
         hooks.keep_after_drain = [this]() {
-            return overlay_root_ && helix::nav::is_in_stack(overlay_root_);
+            return overlay_root_ && helix::nav::is_open(overlay_root_);
         };
     }
     helix::ui::teardown_overlay_ui(overlay_root_, get_name(), helix::ui::TeardownDelete::Deferred,
