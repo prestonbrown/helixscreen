@@ -327,22 +327,16 @@ void LanePaApplier::on_job_start(IMoonrakerAPI* api, const std::string& filename
         return;
     }
     considered_file_ = filename;
-    if (!companion_available_) {
-        spdlog::debug("[LanePaApplier] No lane table for {}: the companion is not available",
-                      filename);
-        release_start();
-        return;
-    }
-    // From here every way this ends withdraws any table the companion still holds: rows a
-    // start that never printed left for this same file would otherwise apply to this job.
     job_.reset();
-    if (!script_param(filename)) {
-        spdlog::info("[LanePaApplier] No lane table for {}: its name cannot travel in a command",
-                     filename);
-        withdraw_table();
+    if (!companion_available_ || !script_param(filename)) {
+        // No table to wait for; the analysis is still read for what the file sets.
+        spdlog::debug("[LanePaApplier] No lane table for {}: {}", filename,
+                      companion_available_ ? "its name cannot travel in a command"
+                                           : "the companion is not available");
         release_start();
-        return;
     }
+    // From here every way this ends without a table withdraws any the companion still holds:
+    // rows a start that never printed left for this same file would otherwise apply.
     if (file_analysis_source(get_printer_state().plugin_status_state().plugin_feature(
                                  kFileAnalysisFeature, kFileAnalysisMinVersion),
                              filename) != FileAnalysisSource::Plugin) {
@@ -387,16 +381,19 @@ std::optional<float> LanePaApplier::filament_k(int spool_id) const {
 
 void LanePaApplier::on_analysis(IMoonrakerAPI* api, const std::string& filename,
                                 const FileAnalysisRecord& record) {
+    // What the file sets is the Tune source line's, with or without the companion.
+    job_sets_pa_ = record.sets_pressure_advance;
     if (!companion_available_) {
         release_start();
         return;
     }
     if (!script_param(filename)) {
+        spdlog::info("[LanePaApplier] No lane table for {}: its name cannot travel in a command",
+                     filename);
         withdraw_table();
         release_start();
         return;
     }
-    job_sets_pa_ = record.sets_pressure_advance;
     if (record.sets_pressure_advance != std::optional<bool>(false)) {
         spdlog::info("[LanePaApplier] No lane table for {}: {}", filename,
                      record.sets_pressure_advance

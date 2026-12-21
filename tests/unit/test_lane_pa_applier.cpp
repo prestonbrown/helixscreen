@@ -636,6 +636,20 @@ TEST_CASE_METHOD(StartFixture, "the screen's print start goes at once when no ta
     CHECK(scripts.sent.empty());
 }
 
+TEST_CASE_METHOD(StartFixture, "without the companion the job still learns what its file sets",
+                 "[lane_pa][pa_source]") {
+    applier().update_from_status({{"helix_lane_pa", {{"available", false}}}});
+    int started = 0;
+    applier().on_job_start(&db.api, "benchy.gcode", [&]() { ++started; });
+    CHECK(started == 1);
+    for (int i = 0; i < 50 && !applier().job_sets_pressure_advance(); ++i) {
+        pump();
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    CHECK(applier().job_sets_pressure_advance() == std::optional<bool>(false));
+    CHECK(scripts.sent.empty());
+}
+
 TEST_CASE_METHOD(StartFixture,
                  "the screen's print start does not wait on an analysis that never comes",
                  "[lane_pa][lane_table]") {
