@@ -125,6 +125,28 @@ TEST_CASE_METHOD(CutterGateFixture,
     CHECK(backend->scripts.empty());
 }
 
+TEST_CASE_METHOD(CutterGateFixture, "An uncalibrated cutter blocks a swap sent as a tool change",
+                 "[ams][cfs][cutter_gate]") {
+    SECTION("filament seated, no cut position: refused, nothing sent") {
+        answer_configfile(box_settings);
+        filament_at_toolhead(true);
+        CHECK(backend->change_tool(2).result == AmsResult::WRONG_STATE);
+        CHECK(backend->scripts.empty());
+    }
+    SECTION("calibrated: the swap runs") {
+        answer_configfile(calibrated_settings());
+        filament_at_toolhead(true);
+        CHECK(backend->change_tool(2).success());
+        CHECK(backend->scripts.size() == 1);
+    }
+    SECTION("empty head: a plain load, no cut") {
+        answer_configfile(box_settings);
+        filament_at_toolhead(false);
+        CHECK(backend->change_tool(2).success());
+        CHECK(backend->scripts.size() == 1);
+    }
+}
+
 TEST_CASE_METHOD(CutterGateFixture, "A cutter position in box.cfg lets the unload run",
                  "[ams][cfs][cutter_gate]") {
     answer_configfile(calibrated_settings());

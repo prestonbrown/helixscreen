@@ -2479,6 +2479,11 @@ AmsError AmsBackendCfs::do_change_tool(int tool) {
         // base's per-lane arm reaches only the inline get_topology() constant.
         needs_unload = needs_unload_before_load(system_info_, tool);
     }
+    // A swap cuts first: the same gate as an unload.
+    if (std::string reason = needs_unload ? uncalibrated_cutter_reason() : std::string();
+        !reason.empty()) {
+        return AmsError(AmsResult::WRONG_STATE, "Cutter position not calibrated", reason, "");
+    }
 
     // `tool` is a routing key over firmware's T0-T15 table, not a bay index:
     // plan_load() feeds a lane's mapped_tool here verbatim, and that key can
