@@ -4259,6 +4259,8 @@
   <translation tag="Provide {}" fr="Indiquez {}"/>
   <translation tag="Pull" fr="Tirer"/>
   <translation tag="Pull now" fr="Tirez maintenant"/>
+  <translation tag="Pull the External filament out by hand, then load the slot again." fr="Retirez le filament externe à la main, puis relancez le chargement du slot."/>
+  <translation tag="Pull the External filament out by hand, then load {} again." fr="Retirez le filament externe à la main, puis relancez le chargement de {}."/>
   <translation tag="Pull the filament out of the toolhead by hand, then load again." fr="Retirez le filament de la tête d&apos;outil à la main, puis relancez le chargement."/>
   <translation tag="Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off, then put the strand back into its lane so the unit loads it for the next pass." fr="Sortez le brin de l&apos;unité s&apos;il n&apos;est pas déjà sorti, et regardez son extrémité. Coupez l&apos;extrémité formée, puis remettez le brin dans sa voie pour que l&apos;unité le charge pour le prochain passage."/>
   <translation tag="Pulled" fr="Tiré"/>

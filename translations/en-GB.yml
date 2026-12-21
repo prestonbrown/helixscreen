@@ -4375,6 +4375,8 @@ translations:
   Provide {}: ''
   Pull: ''
   Pull now: ''
+  Pull the External filament out by hand, then load the slot again.: ''
+  Pull the External filament out by hand, then load {} again.: ''
   Pull the filament out of the toolhead by hand, then load again.: ''
   ? Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off, then put the strand back into its lane so the unit loads it for the next pass.
   : ''

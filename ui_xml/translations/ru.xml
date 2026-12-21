@@ -4323,6 +4323,8 @@
   <translation tag="Provide {}" ru="Укажите {}"/>
   <translation tag="Pull" ru="Вытянуть"/>
   <translation tag="Pull now" ru="Тяните сейчас"/>
+  <translation tag="Pull the External filament out by hand, then load the slot again." ru="Вручную вытяните внешний филамент, затем снова загрузите слот."/>
+  <translation tag="Pull the External filament out by hand, then load {} again." ru="Вручную вытяните внешний филамент, затем снова загрузите {}."/>
   <translation tag="Pull the filament out of the toolhead by hand, then load again." ru="Вручную вытяните филамент из печатающей головки, затем загрузите снова."/>
   <translation tag="Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off, then put the strand back into its lane so the unit loads it for the next pass." ru="Вытащите пруток из блока, если он ещё не вышел, и осмотрите его конец. Отрежьте сформированный конец и вставьте пруток обратно в канал, чтобы блок загрузил его для следующего прохода."/>
   <translation tag="Pulled" ru="Вытянуто"/>

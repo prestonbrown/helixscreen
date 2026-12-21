@@ -3859,6 +3859,8 @@ void AmsBackendCfs::begin_phase_tracking() {
     phase_fault_spool_used_up_ = false;
     phase_tracker_.active = true;
     system_info_.operation_stopped = false;
+    box_user_step_.reset();
+    clear_box_notice_locked(BoxNotice::UserStop);
     // Latch the intent NOW. Every caller sets system_info_.action immediately
     // before calling us, and apply_synthesized_action_locked() will overwrite
     // that field with CUTTING/PURGING/... as the operation progresses, so this
@@ -4000,12 +4002,29 @@ void AmsBackendCfs::apply_box_operation(const nlohmann::json& operation) {
     if (running) {
         system_info_.operation_stopped = false;
         clear_box_notice_locked(BoxNotice::Stopped);
+        clear_box_notice_locked(BoxNotice::UserStop);
+        // A change stops on pull and insert (UserStep): outside a print the command
+        // just ends there, and in a print the stopped frame can trail the script's
+        // answer. Either way the end that follows is not the change finishing.
+        const int active = box_operation_->active_index;
+        const std::optional<cfs::BoxStepName> step =
+            active >= 0 ? std::make_optional(box_operation_->steps[static_cast<size_t>(active)])
+                        : std::nullopt;
+        if (box_operation_->kind != cfs::BoxOperationKind::Unload &&
+            (step == cfs::BoxStepName::Pull || step == cfs::BoxStepName::Insert)) {
+            box_user_step_ = BoxUserStep{*step, box_operation_->target};
+        } else {
+            box_user_step_.reset();
+        }
         if (system_info_.action != AmsAction::ERROR &&
             (phase_tracker_.active || system_info_.action == AmsAction::IDLE ||
              box_operation_borrowed_action_)) {
             const AmsAction direction = box_direction(box_operation_->kind);
             system_info_.action = direction;
             if (!phase_tracker_.active) {
+                if (!box_operation_borrowed_action_) {
+                    box_error_lines_at_borrow_ = box_error_lines_.load(std::memory_order_relaxed);
+                }
                 box_operation_borrowed_action_ = direction;
             }
         }
@@ -4013,6 +4032,8 @@ void AmsBackendCfs::apply_box_operation(const nlohmann::json& operation) {
     }
 
     if (parsed) {
+        // The module says itself what the stop needs.
+        box_user_step_.reset();
         // Stopped in a print: the module pauses the job and keeps the command on
         // show with what it needs (insert or pull the External filament, load a
         // slot, resume to retry). The status line carries that instruction until
@@ -4043,13 +4064,53 @@ void AmsBackendCfs::apply_box_operation(const nlohmann::json& operation) {
         box_operation_borrowed_action_.reset();
     } else if (box_operation_borrowed_action_) {
         if (system_info_.action == *box_operation_borrowed_action_) {
+            if (!parsed && box_user_step_) {
+                settle_box_user_stop_locked();
+                return;
+            }
             system_info_.action = AmsAction::IDLE;
             // A command that stopped on the user or failed ends without finishing:
-            // its IDLE is not a success to report.
-            system_info_.operation_stopped = parsed.has_value();
+            // its IDLE is not a success to report. Outside a print a failure ends
+            // on null like a success, with only its `!!` error line to tell them apart.
+            system_info_.operation_stopped =
+                parsed.has_value() ||
+                box_error_lines_.load(std::memory_order_relaxed) != box_error_lines_at_borrow_;
         }
         box_operation_borrowed_action_.reset();
     }
+}
+
+void AmsBackendCfs::settle_box_user_stop_locked() {
+    const BoxUserStep stop = *box_user_step_;
+    box_user_step_.reset();
+    end_phase_tracking();
+    box_operation_borrowed_action_.reset();
+    system_info_.action = AmsAction::IDLE;
+    system_info_.operation_stopped = true;
+    // In a print the module pauses and states its own instruction (the stopped
+    // frame); outside one an insert never stops, it times out with a `!!` error.
+    if (stop.step != cfs::BoxStepName::Pull || job_holds_machine(last_lifecycle_)) {
+        spdlog::info("{} box command stopped at its {} step", backend_log_tag(),
+                     stop.step == cfs::BoxStepName::Pull ? "pull" : "insert");
+        return;
+    }
+    // _stop_for_user outside a print: the External filament is released, and
+    // selecting the slot again carries on once the user has pulled it out.
+    const std::string label =
+        stop.target >= 0 ? helix::ui::lane_label(lane_noun(), stop.target) : std::string{};
+    std::string text =
+        label.empty()
+            ? std::string(
+                  lv_tr("Pull the External filament out by hand, then load the slot again."))
+            : fmt::format(fmt::runtime(
+                              lv_tr("Pull the External filament out by hand, then load {} again.")),
+                          label);
+    spdlog::info("{} box change stopped for the user: {}", backend_log_tag(), text);
+    set_box_notice_locked(BoxNotice::UserStop, text);
+    helix::Notice notice{helix::NoticeSeverity::WARNING, std::move(text), 10000};
+    notice.keep_in_history = true;
+    lifetime_.token().defer("AmsBackendCfs::user_stop_notice",
+                            [notice]() { helix::publish_notice(notice); });
 }
 
 void AmsBackendCfs::set_box_notice_locked(BoxNotice kind, std::string text) {
@@ -4366,6 +4427,10 @@ void AmsBackendCfs::settle_finished_action_locked() {
         system_info_.action = AmsAction::IDLE;
         return;
     }
+    if (box_user_step_) {
+        settle_box_user_stop_locked();
+        return;
+    }
     // Gcode acceptance is not evidence the operation worked: the BOX_*
     // primitives record and queue failures instead of raising, so the script
     // drains and every RPC succeeds while nothing moved (#968). Check the
@@ -4622,6 +4687,9 @@ AmsBackendCfs::classify_error(const std::string& raw_line,
         // the job, which clears nothing when no error is latched.
         if (is_box_fault_line(raw_line)) {
             box_fault_reported_ = true;
+        }
+        if (raw_line.find("[BOX]") != std::string::npos) {
+            box_error_lines_.fetch_add(1, std::memory_order_relaxed);
         }
         return std::nullopt;
     }

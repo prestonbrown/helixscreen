@@ -256,6 +256,14 @@ whole, `null` between commands, and a frame without the key leaves it as it was
   command settles as stopped, never through the toolhead-switch verdict, and a verdict fault
   that landed before the stop frame gives way to the message. No dialog: the module's `!!`
   lines for the same stop already reach `GcodeErrorRouter`.
+- **Stopped outside a print:** the module ends the command (`null`) and only prints its
+  instruction. A change whose last running frame had `pull` or `insert` active stopped there
+  (`box_user_step_`), whichever of the script's answer and the `null` frame comes first: it settles
+  as stopped without the toolhead-switch verdict. A `pull` outside a print is the External -> bay
+  change: the status line and a toast say to pull the External filament out by hand and load the
+  slot again. An `unload` command's `pull` waits for the user and is not a stop. A borrowed
+  command that ends `null` after a `!! [BOX]:` line (a console `BOX_UNLOAD` that failed) is
+  stopped too.
 - **Current slot:** a frame that reports no loaded bay clears the current slot while the module
   runs a command, except for a fresh load or resume the app dispatched, whose target slot is the
   app's until the box names it. Without `operation` the old rule holds (kept while the action is

@@ -4395,6 +4395,8 @@ translations:
   Provide {}: '请提供 {}'
   Pull: "拉出"
   Pull now: "立即拉出"
+  Pull the External filament out by hand, then load the slot again.: "请手动拉出外部耗材，然后重新加载该槽位。"
+  Pull the External filament out by hand, then load {} again.: "请手动拉出外部耗材，然后重新加载{}。"
   Pull the filament out of the toolhead by hand, then load again.: 请手动将耗材从工具头中拉出，然后重新加载。
   ? Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off, then put the strand back into its lane so the unit loads it for the next pass.
   : '如果耗材尚未出来，请将其从单元中拉出并查看末端。剪掉成型的末端，然后把耗材放回耗材通道，让单元为下一轮加载它。'

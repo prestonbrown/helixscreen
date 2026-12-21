@@ -4479,6 +4479,8 @@ translations:
   Provide {}: Podaj {}
   Pull: Wyciągnij
   Pull now: Wyciągnij teraz
+  Pull the External filament out by hand, then load the slot again.: "Wyciągnij ręcznie zewnętrzny filament, potem załaduj slot ponownie."
+  Pull the External filament out by hand, then load {} again.: "Wyciągnij ręcznie zewnętrzny filament, potem załaduj ponownie {}."
   Pull the filament out of the toolhead by hand, then load again.: Wyciągnij filament z głowicy ręcznie, potem załaduj ponownie.
   ? Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off, then put the strand back into its lane so the unit loads it for the next pass.
   : 'Wyciągnij filament z modułu, jeśli jeszcze nie wyszedł, i obejrzyj jego koniec. Odetnij uformowany koniec, a potem włóż filament z powrotem do toru, aby moduł załadował go na następny przebieg.'

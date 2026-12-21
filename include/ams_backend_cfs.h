@@ -1579,12 +1579,26 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// What the status line says on the module's behalf.
     enum class BoxNotice {
         None,
-        Stopped, ///< a command stopped in a print: the module's own instruction
+        Stopped,  ///< a command stopped in a print: the module's own instruction
+        UserStop, ///< a change outside a print ended for the user to act
     };
     /// The notice system_info_.operation_detail holds and its text, so only that
     /// text is withdrawn. Under mutex_.
     BoxNotice box_notice_ = BoxNotice::None;
     std::string box_notice_detail_;
+    /// A change's last running frame had a step only the user can do (pull the
+    /// External filament out, insert it): the module stops there, so the end
+    /// that follows is not a success. Under mutex_.
+    struct BoxUserStep {
+        cfs::BoxStepName step;
+        int target;
+    };
+    std::optional<BoxUserStep> box_user_step_;
+    /// `!! [BOX]:` lines seen, and the count when the action was borrowed: a
+    /// console command that fails outside a print ends on a null operation with
+    /// only its error line to show for it.
+    mutable std::atomic<uint32_t> box_error_lines_{0};
+    uint32_t box_error_lines_at_borrow_ = 0;
 
     /// Takes the `operation` value of a box frame: parses it, publishes the step
     /// list and index, and borrows the busy action for a command the app did not
@@ -1597,6 +1611,10 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     void set_box_notice_locked(BoxNotice kind, std::string text);
     /// Withdraws the notice when it is @p kind. Caller holds mutex_.
     void clear_box_notice_locked(BoxNotice kind);
+    /// Ends the app's own command or a borrowed one that stopped on box_user_step_.
+    /// A pull outside a print is the External -> bay change that wants a second
+    /// tap: the status line and a toast say so. Caller holds mutex_.
+    void settle_box_user_stop_locked();
 
     /// A frame that reports no loaded slot leaves the current slot alone.
     /// Caller holds mutex_.

@@ -21,6 +21,7 @@
 #include "test_helpers/ams_sidebar_xml.h"
 #include "test_helpers/backend_harness.h"
 #include "test_helpers/cfs_test_access.h"
+#include "test_helpers/notice_capture.h"
 #include "test_helpers/registered_backend.h"
 
 #include <fstream>
@@ -873,4 +874,138 @@ TEST_CASE_METHOD(OperationFixture,
 
     CHECK(published_action() == AmsAction::IDLE);
     CHECK(status_line() == failed["message"].get<std::string>());
+}
+
+// Stopped outside a print (_stop_for_user, not print_context): the module ends the
+// command (operation null) and only says "Pull the External filament out, then
+// load <slot>." on the console. External -> bay is the one such stop: the change
+// releases the External filament at its pull step and stops there.
+
+namespace {
+
+const StepList kExternalToBay = {{"heat", "pending"},
+                                 {"cut", "pending"},
+                                 {"pull", "pending"},
+                                 {"load", "pending"},
+                                 {"purge", "pending"}};
+
+/// kExternalToBay with the steps before @p active done and that one running.
+json external_to_bay_at(size_t active) {
+    StepList steps = kExternalToBay;
+    for (size_t i = 0; i < steps.size(); ++i) {
+        steps[i].second = i < active ? "done" : i == active ? "active" : "pending";
+    }
+    return operation("change", "running", steps);
+}
+
+constexpr const char* kPullThenLoad = "Pull the External filament out by hand, then load ";
+
+bool starts_with(const std::string& s, const std::string& prefix) {
+    return s.rfind(prefix, 0) == 0;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(OperationFixture,
+                 "An External-to-bay change outside a print asks for the second tap",
+                 "[ams][cfs][operation]") {
+    helix::test::ScopedNoticeCapture notices;
+    // The released filament may still sit at the switch: a success, to the sensor.
+    CfsTestAccess::set_filament_sensor(backend(), true, true);
+    REQUIRE(backend().load_filament(1).success());
+    feed_operation(operation("change", "running", kExternalToBay));
+    for (size_t i = 0; i <= 2; ++i) {
+        feed_operation(external_to_bay_at(i));
+    }
+
+    // The script answers before the frame that drops the command.
+    CfsTestAccess::complete_action(backend());
+    helix::ui::UpdateQueue::instance().drain();
+
+    CHECK(published_action() == AmsAction::IDLE);
+    CHECK(backend().get_system_info().operation_stopped);
+    CHECK(starts_with(status_line(), kPullThenLoad));
+    REQUIRE(notices.all().size() == 1);
+    CHECK(starts_with(notices.all()[0].message, kPullThenLoad));
+
+    // The null frame that follows says nothing new.
+    feed(box_frame(json{{"operation", nullptr}}));
+    CHECK(notices.all().size() == 1);
+    CHECK(starts_with(status_line(), kPullThenLoad));
+
+    // The second tap starts the next command, and the instruction is done.
+    feed_operation(operation("change", "running", {{"load", "active"}, {"purge", "pending"}}));
+    CHECK_FALSE(starts_with(status_line(), kPullThenLoad));
+}
+
+TEST_CASE_METHOD(OperationFixture,
+                 "A console External-to-bay change that ends on its pull step is not a success",
+                 "[ams][cfs][operation]") {
+    helix::test::ScopedNoticeCapture notices;
+    for (size_t i = 0; i <= 2; ++i) {
+        feed_operation(external_to_bay_at(i));
+    }
+    feed(box_frame(json{{"operation", nullptr}}));
+    helix::ui::UpdateQueue::instance().drain();
+
+    CHECK(published_action() == AmsAction::IDLE);
+    CHECK(backend().get_system_info().operation_stopped);
+    CHECK(starts_with(status_line(), kPullThenLoad));
+    CHECK(notices.all().size() == 1);
+}
+
+TEST_CASE_METHOD(OperationFixture, "In a print the pull stop leaves the instruction to the module",
+                 "[ams][cfs][operation]") {
+    helix::test::ScopedNoticeCapture notices;
+    CfsTestAccess::set_print_lifecycle(backend(), PrintState::Paused);
+    CfsTestAccess::set_filament_sensor(backend(), true, true);
+    REQUIRE(backend().load_filament(1).success());
+    for (size_t i = 0; i <= 2; ++i) {
+        feed_operation(external_to_bay_at(i));
+    }
+    CfsTestAccess::complete_action(backend());
+    helix::ui::UpdateQueue::instance().drain();
+
+    CHECK(published_action() == AmsAction::IDLE);
+    CHECK(backend().get_system_info().operation_stopped);
+    CHECK(notices.all().empty());
+
+    json waiting = external_to_bay_at(2);
+    waiting["state"] = "waiting";
+    waiting["message"] = "Box 1, slot 2 is next. Pull the External filament out, then resume.";
+    feed_operation(waiting);
+    CHECK(status_line() == waiting["message"].get<std::string>());
+}
+
+TEST_CASE_METHOD(OperationFixture, "An External unload that ends after its pull step is a success",
+                 "[ams][cfs][operation]") {
+    helix::test::ScopedNoticeCapture notices;
+    // _unload_external waits at pull until the user has pulled the filament out.
+    feed_operation(
+        operation("unload", "running", {{"heat", "done"}, {"cut", "done"}, {"pull", "active"}}));
+    feed(box_frame(json{{"operation", nullptr}}));
+    helix::ui::UpdateQueue::instance().drain();
+
+    CHECK(published_action() == AmsAction::IDLE);
+    CHECK_FALSE(backend().get_system_info().operation_stopped);
+    CHECK(notices.all().empty());
+}
+
+TEST_CASE_METHOD(OperationFixture, "A console unload that fails outside a print is not a success",
+                 "[ams][cfs][operation]") {
+    feed_operation(operation("unload", "running",
+                             {{"heat", "active"}, {"cut", "pending"}, {"unload", "pending"}}));
+    // unload() outside a print: _op_end, then the gcode error.
+    (void)backend().classify_error(
+        "!! [BOX]: Unload failed: CFS did not respond during unload. Heater off.",
+        helix::ClassifyContext{});
+    feed(box_frame(json{{"operation", nullptr}}));
+
+    CHECK(published_action() == AmsAction::IDLE);
+    CHECK(backend().get_system_info().operation_stopped);
+
+    // The next console unload that simply finishes is a success again.
+    feed_operation(operation("unload", "running", {{"unload", "active"}}));
+    feed(box_frame(json{{"operation", nullptr}}));
+    CHECK_FALSE(backend().get_system_info().operation_stopped);
 }

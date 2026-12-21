@@ -4395,6 +4395,8 @@ translations:
   Provide {}: 'Forneça {}'
   Pull: "Puxar"
   Pull now: "Puxe agora"
+  Pull the External filament out by hand, then load the slot again.: "Puxe o filamento externo à mão e carregue o slot novamente."
+  Pull the External filament out by hand, then load {} again.: "Puxe o filamento externo à mão e carregue {} novamente."
   Pull the filament out of the toolhead by hand, then load again.: Puxe o filamento para fora do cabeçote à mão e carregue novamente.
   ? Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off, then put the strand back into its lane so the unit loads it for the next pass.
   : 'Puxe o filamento para fora da unidade se ainda não saiu e olhe a ponta. Corte a ponta formada e coloque o filamento de volta na lane para que a unidade o carregue para a próxima passagem.'

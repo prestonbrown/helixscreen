@@ -108,6 +108,8 @@ struct BoxOperation {
     /// What a stopped command needs from the user (the module's recovery
     /// instruction), empty while it runs or when the frame carries none.
     std::string message;
+    /// The slot the command loads, -1 when it names none (an unload).
+    int target = -1;
 };
 
 /// The `operation` value of a flat box frame. nullopt for null (no command

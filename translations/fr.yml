@@ -4402,6 +4402,8 @@ translations:
   Provide {}: 'Indiquez {}'
   Pull: "Tirer"
   Pull now: "Tirez maintenant"
+  Pull the External filament out by hand, then load the slot again.: "Retirez le filament externe à la main, puis relancez le chargement du slot."
+  Pull the External filament out by hand, then load {} again.: "Retirez le filament externe à la main, puis relancez le chargement de {}."
   Pull the filament out of the toolhead by hand, then load again.: Retirez le filament de la tête d'outil à la main, puis relancez le chargement.
   ? Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off, then put the strand back into its lane so the unit loads it for the next pass.
   : 'Sortez le brin de l''unité s''il n''est pas déjà sorti, et regardez son extrémité. Coupez l''extrémité formée, puis remettez le brin dans sa voie pour que l''unité le charge pour le prochain passage.'

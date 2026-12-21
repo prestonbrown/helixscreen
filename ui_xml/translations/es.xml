@@ -4251,6 +4251,8 @@
   <translation tag="Provide {}" es="Proporcione {}"/>
   <translation tag="Pull" es="Tirar"/>
   <translation tag="Pull now" es="Tire ahora"/>
+  <translation tag="Pull the External filament out by hand, then load the slot again." es="Saca a mano el filamento externo y vuelve a cargar la ranura."/>
+  <translation tag="Pull the External filament out by hand, then load {} again." es="Saca a mano el filamento externo y vuelve a cargar {}."/>
   <translation tag="Pull the filament out of the toolhead by hand, then load again." es="Saca a mano el filamento del cabezal y vuelve a cargar."/>
   <translation tag="Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off, then put the strand back into its lane so the unit loads it for the next pass." es="Saque el filamento de la unidad si aún no está fuera y mire su extremo. Corte el extremo formado y vuelva a meter el filamento en su carril para que la unidad lo cargue para la siguiente pasada."/>
   <translation tag="Pulled" es="Extraído"/>

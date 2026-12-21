@@ -4251,6 +4251,8 @@
   <translation tag="Provide {}" tr="{} girin"/>
   <translation tag="Pull" tr="Çek"/>
   <translation tag="Pull now" tr="Şimdi çek"/>
+  <translation tag="Pull the External filament out by hand, then load the slot again." tr="Harici filamenti elle çıkarın, ardından yuvayı yeniden yükleyin."/>
+  <translation tag="Pull the External filament out by hand, then load {} again." tr="Harici filamenti elle çıkarın, ardından {} yeniden yükleyin."/>
   <translation tag="Pull the filament out of the toolhead by hand, then load again." tr="Filamenti baskı kafasından elle çıkarın, ardından yeniden yükleyin."/>
   <translation tag="Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off, then put the strand back into its lane so the unit loads it for the next pass." tr="Filament henüz dışarı çıkmadıysa üniteden çekip çıkarın ve ucunu inceleyin. Şekillendirilmiş ucu kesin, ardından bir sonraki deneme için ünitenin yüklemesi amacıyla filamenti kanalına geri yerleştirin."/>
   <translation tag="Pulled" tr="Çekildi"/>
