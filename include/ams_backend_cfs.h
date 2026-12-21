@@ -1621,6 +1621,10 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// text is withdrawn. Under mutex_.
     BoxNotice box_notice_ = BoxNotice::None;
     std::string box_notice_detail_;
+    /// The Failed notice is a script Klipper refused with a coded `!!` raise,
+    /// which GcodeErrorRouter shows decoded; current_error() leaves it to that
+    /// dialog. Under mutex_.
+    bool failure_shown_by_console_ = false;
     /// The stopped command's message as last applied. Under mutex_.
     std::string box_stopped_message_;
     /// The fatal fault the module holds in boxes[i].fault, as the last flat frame

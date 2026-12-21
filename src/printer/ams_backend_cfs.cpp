@@ -3853,6 +3853,11 @@ void AmsBackendCfs::abort_action_state(const MoonrakerError& err, bool script_se
             set_box_notice_locked(
                 BoxNotice::Failed,
                 box_fault_ ? *box_fault_ : MoonrakerError::extract_friendly_message(err.message));
+            // Stock firmware raises the refusal as a coded `!!` line, decoded with
+            // its unit and slot by GcodeErrorRouter. box.py's line is prose, and
+            // the module's latched fault is what the app's dialog shows.
+            failure_shown_by_console_ =
+                macro_variant_ != CfsMacroVariant::Fork && err.raised_by_klipper();
         }
     }
     emit_event(EVENT_STATE_CHANGED);
@@ -3926,15 +3931,16 @@ AmsError AmsBackendCfs::dispatch_action_script(std::string gcode) {
     // Homing, timeout, error plumbing and the Fork bypass all live in the base
     // helper. What stays here is CFS's own unwind: phase tracking, the K2
     // fan restore, and RESTORE_GCODE_STATE.
-    // caller_surfaces_errors=false: on_error above only logs, unwinds phase
-    // tracking and fires cleanup gcode — nothing the user ever sees. Claiming
-    // the report would record the rejection for dedup and silence
-    // GcodeErrorRouter's `!!` copy, which is the only surface left. See
-    // include/rpc_error_policy.h.
+    // Who reports a refusal (include/rpc_error_policy.h): on box.py the
+    // ERROR on_error raises is the report, a dialog with the module's latched
+    // fault, so the backend claims it and GcodeErrorRouter's toast of the
+    // same `!!` prose stands down. Stock firmware's `!!` copy is a coded raise
+    // the router decodes with unit and slot, so it keeps the report there, and
+    // its G28 leg reports nothing of its own.
+    const bool fork = macro_variant_ == CfsMacroVariant::Fork;
     return ensure_homed_then(std::move(gcode), std::move(on_complete), std::move(on_error),
-                             IMoonrakerAPI::kAmsOperationTimeoutMs,
-                             /*skip_homing=*/macro_variant_ == CfsMacroVariant::Fork,
-                             /*silent=*/false, /*caller_surfaces_errors=*/false,
+                             IMoonrakerAPI::kAmsOperationTimeoutMs, /*skip_homing=*/fork,
+                             /*silent=*/false, /*caller_surfaces_errors=*/fork,
                              std::move(on_predispatch_error));
 }
 
@@ -4300,6 +4306,7 @@ void AmsBackendCfs::settle_box_user_stop_locked() {
 void AmsBackendCfs::set_box_notice_locked(BoxNotice kind, std::string text) {
     box_notice_ = kind;
     box_notice_detail_ = std::move(text);
+    failure_shown_by_console_ = false;
     system_info_.operation_detail = box_notice_detail_;
 }
 
@@ -4663,6 +4670,10 @@ void AmsBackendCfs::settle_finished_action_locked() {
 std::optional<helix::ErrorEvent> AmsBackendCfs::current_error() const {
     std::lock_guard<std::mutex> lock(mutex_);
     if (system_info_.action != AmsAction::ERROR || system_info_.operation_detail.empty()) {
+        return std::nullopt;
+    }
+    // GcodeErrorRouter's dialog for the coded raise is this fault's one report.
+    if (box_notice_ == BoxNotice::Failed && failure_shown_by_console_) {
         return std::nullopt;
     }
     // AmsErrorBridge polls this on the rising edge into ERROR.

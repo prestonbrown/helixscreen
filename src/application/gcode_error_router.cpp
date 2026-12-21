@@ -776,6 +776,12 @@ void GcodeErrorRouter::process_line(const std::string& line, bool firmware_repor
     if (ev->raw_detail != ev->detail) {
         fault_surface_correlation::record_surfaced(ev->raw_detail, shown_as_modal);
     }
+    // The third spelling: the line as the script's RPC error reads it, which is
+    // where a backend that failed on that error takes its operation_detail.
+    if (const std::string rpc = MoonrakerError::friendly_error_line(line);
+        rpc != ev->detail && rpc != ev->raw_detail) {
+        fault_surface_correlation::record_surfaced(rpc, shown_as_modal);
+    }
 }
 
 void GcodeErrorRouter::on_notify_gcode_response(const nlohmann::json& msg) {
