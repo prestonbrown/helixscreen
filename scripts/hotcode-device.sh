@@ -49,10 +49,6 @@ majflt() { p=$(pgrep -f "$1" | head -n 1); [ -n "$p" ] && cut -d' ' -f12 /proc/"
 
 # Page the text out and drop the binary's unmapped pages from page cache.
 pageout() {
-  # SIGCONT from outside this session as well: a killed session (ssh drop, SIGKILL of
-  # the process group) never reaches the kill -CONT below. SIGCONT to a running or
-  # traced app does nothing, so the guard always fires, after the python deadlines.
-  setsid sh -c "sleep 30; kill -CONT $P" </dev/null >/dev/null 2>&1 &
   trap '' HUP PIPE
   python3 - "$P" "$A" "$KB" <<'EOF'
 import ctypes, os, signal, sys, time
@@ -92,11 +88,12 @@ except Exception as e:
     sys.exit('ptrace refused: print state unknown (%s)' % e)
 if state in ('printing', 'paused'):
     sys.exit('ptrace refused: the printer is %s' % state)
-# Kernels before 5.10 (the K1 series runs 4.4) have no process_madvise. Every thread is
-# stopped by PTRACE_ATTACH; the main thread, usually interrupted in its sleep, runs one
+# Kernels before 5.10 (the K1 series runs 4.4) have no process_madvise. PTRACE_ATTACH
+# stops every thread the app has when the session lists them (one started later runs
+# on); the main thread, usually interrupted in its sleep, runs one
 # madvise(MADV_DONTNEED) over the text from the syscall instruction it stopped after,
 # then gets its registers back set up the way the kernel restarts an interrupted call.
-# The page cache drop happens while every thread is still stopped, so nothing maps a
+# The page cache drop happens while those threads are still stopped, so they map no
 # page back (with its fault-around neighbors) in between.
 #
 # A tracer that dies outright leaves each thread as it stopped. At an attach stop that
@@ -123,6 +120,17 @@ WAITS = {base + n for n in (166, 265,                  # nanosleep, clock_nanosl
                             238)}                      # futex
 DEADLINE_S, CLEANUP_S, TRIES = 20, 5, 20
 SYSCALL_STOP = signal.SIGTRAP | 0x80
+GUARD_S = DEADLINE_S + CLEANUP_S + 5
+# SIGCONT from outside this session too, once the session is surely over: a killed
+# session (ssh drop, SIGKILL of the process group) never reaches the shell's kill -CONT.
+# A running app ignores the SIGCONT; a thread still traced reports it as a stop and the
+# tracer passes it on, so the guard is safe whenever it fires.
+if os.fork() == 0:
+    os.setsid()
+    devnull = os.open(os.devnull, os.O_RDWR)
+    for f in (0, 1, 2):
+        os.dup2(devnull, f)
+    os.execlp('sh', 'sh', '-c', 'sleep %d; kill -CONT %d' % (GUARD_S, pid))
 # The abort signals stay blocked for the whole session and are read only where the
 # tracer waits for a stop, so none can land between reaping a stop and recording it.
 ABORT_SIGNALS = {signal.SIGHUP, signal.SIGTERM, signal.SIGINT, signal.SIGPIPE}
