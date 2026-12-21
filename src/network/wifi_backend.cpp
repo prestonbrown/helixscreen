@@ -116,11 +116,14 @@ std::vector<WiFiNetwork> wifi_merge_networks_by_ssid(const std::vector<WiFiNetwo
         // the merge. Without it a 5GHz twin simply disappears (helixscreen#1189).
         uint8_t merged_bands = static_cast<uint8_t>(existing.band_mask | net.band_mask);
         const bool merged_saved = existing.saved || net.saved;
+        // One BSS that takes WPA2 makes the SSID joinable without WPA3.
+        const bool merged_wpa3_only = existing.wpa3_only && net.wpa3_only;
         if (net.signal_strength > existing.signal_strength) {
             existing = net;
         }
         existing.band_mask = merged_bands;
         existing.saved = merged_saved;
+        existing.wpa3_only = merged_wpa3_only;
     }
 
     return kept;

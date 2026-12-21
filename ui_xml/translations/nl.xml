@@ -6002,6 +6002,7 @@
   <translation tag="This light chip controls" nl="Deze lichtchip bedient"/>
   <translation tag="This looks like a {}, but it is set up as a {}" nl="Dit lijkt een {}, maar is ingesteld als {}"/>
   <translation tag="This may take up to 30 seconds" nl="Dit kan tot 30 seconden duren"/>
+  <translation tag="This network allows only WPA3, which this screen may not support. Try a network that allows WPA2." nl="Dit netwerk staat alleen WPA3 toe, wat dit scherm mogelijk niet ondersteunt. Probeer een netwerk dat WPA2 toestaat."/>
   <translation tag="This nozzle size can&apos;t be changed here" nl="Deze nozzlediameter kan hier niet worden gewijzigd"/>
   <translation tag="This one is best" nl="Deze is het best"/>
   <translation tag="This one is hands-on. Stay at the printer and watch each strip as it prints: if one goes too low, back off at once." nl="Hier moet je erbij blijven. Blijf bij de printer en kijk naar elke strook terwijl die print: komt er een te laag, draai dan meteen terug."/>
@@ -6060,6 +6061,7 @@
   <translation tag="This screen can&apos;t play videos" nl="Dit scherm kan geen video&apos;s afspelen"/>
   <translation tag="This screen can&apos;t play videos. Scan the code with your phone to watch the timelapse." nl="Dit scherm kan geen video&apos;s afspelen. Scan de code met je telefoon om de timelapse te bekijken."/>
   <translation tag="This screen goes on once the printer is back." nl="Dit scherm gaat verder zodra de printer terug is."/>
+  <translation tag="This screen uses 2.4 GHz only. If your router steers devices to 5 GHz, turn that off or use a 2.4 GHz network." nl="Dit scherm gebruikt alleen 2,4 GHz. Als je router apparaten naar 5 GHz stuurt, zet dat uit of gebruik een 2,4 GHz-netwerk."/>
   <translation tag="This sets the nozzle size in the printer config." nl="Dit stelt de nozzlediameter in de printerconfiguratie in."/>
   <translation tag="This slot feeds no tool" nl="Dit slot voedt geen tool"/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." nl="Deze spoel is leeg, dus de CFS kan het resterende filament niet terugtrekken."/>

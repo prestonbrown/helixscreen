@@ -6140,6 +6140,7 @@ translations:
   "This looks like a {}, but it is set up as a {}": "Bu cihaz {} gibi görünüyor ancak {} olarak yapılandırılmış"
   "This may take up to 30 seconds": "Bu işlem 30 saniyeye kadar sürebilir"
   "Needs file analysis, which isn't running.": "Çalışmayan dosya analizi gerekiyor."
+  This network allows only WPA3, which this screen may not support. Try a network that allows WPA2.: 'Bu ağ yalnızca WPA3''e izin veriyor; bu ekran WPA3''ü desteklemeyebilir. WPA2''ye izin veren bir ağ deneyin.'
   "This nozzle size can't be changed here": "Nozul boyutu burada değiştirilemez"
   "This pass will": "Bu denemede yapılacaklar"
   "This plugin asks for no special permissions.": "Bu eklenti özel izin istemiyor."
@@ -6199,6 +6200,7 @@ translations:
   "This screen can't play videos": "Bu ekran video oynatamıyor"
   "This screen can't play videos. Scan the code with your phone to watch the timelapse.": "Bu ekran video oynatamıyor. Hızlandırılmış çekimi izlemek için kodu telefonunuzla tarayın."
   "This screen goes on once the printer is back.": "Yazıcı yeniden bağlandığında bu ekran devam eder."
+  This screen uses 2.4 GHz only. If your router steers devices to 5 GHz, turn that off or use a 2.4 GHz network.: 'Bu ekran yalnızca 2,4 GHz kullanır. Yönlendiriciniz cihazları 5 GHz''e yönlendiriyorsa bunu kapatın veya 2,4 GHz bir ağ kullanın.'
   "This sets the nozzle size in the printer config.": "Bu işlem yazıcı yapılandırmasındaki nozul çapını ayarlar."
   "This slot feeds no tool": "Bu yuva hiçbir baskı kafasına filament beslemiyor"
   "This spool ran out, so the CFS cannot pull the leftover filament back.": "Bu makarada filament bittiği için CFS kalan filamenti geri çekemiyor."

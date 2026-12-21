@@ -6345,6 +6345,7 @@ translations:
   This looks like a {}, but it is set up as a {}: Dit lijkt een {}, maar is ingesteld als {}
   This may take up to 30 seconds: Dit kan tot 30 seconden duren
   Needs file analysis, which isn't running.: Vereist bestandsanalyse, die niet draait.
+  This network allows only WPA3, which this screen may not support. Try a network that allows WPA2.: Dit netwerk staat alleen WPA3 toe, wat dit scherm mogelijk niet ondersteunt. Probeer een netwerk dat WPA2 toestaat.
   This nozzle size can't be changed here: Deze nozzlediameter kan hier niet worden gewijzigd
   This one is best: Deze is het best
   'This one is hands-on. Stay at the printer and watch each strip as it prints: if one goes too low, back off at once.': 'Hier moet je erbij blijven. Blijf bij de printer en kijk naar elke strook terwijl die print: komt er een te laag, draai dan meteen terug.'
@@ -6408,6 +6409,7 @@ translations:
   This screen can't play videos: Dit scherm kan geen video's afspelen
   This screen can't play videos. Scan the code with your phone to watch the timelapse.: Dit scherm kan geen video's afspelen. Scan de code met je telefoon om de timelapse te bekijken.
   This screen goes on once the printer is back.: Dit scherm gaat verder zodra de printer terug is.
+  This screen uses 2.4 GHz only. If your router steers devices to 5 GHz, turn that off or use a 2.4 GHz network.: Dit scherm gebruikt alleen 2,4 GHz. Als je router apparaten naar 5 GHz stuurt, zet dat uit of gebruik een 2,4 GHz-netwerk.
   This sets the nozzle size in the printer config.: Dit stelt de nozzlediameter in de printerconfiguratie in.
   This slot feeds no tool: Dit slot voedt geen tool
   This spool ran out, so the CFS cannot pull the leftover filament back.: Deze spoel is leeg, dus de CFS kan het resterende filament niet terugtrekken.

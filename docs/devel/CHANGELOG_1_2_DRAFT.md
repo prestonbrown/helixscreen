@@ -128,6 +128,10 @@ git log --no-merges --oneline 3a389b8cc2..main --not origin/release/1.1
 
 ### Fixed
 
+- **Joining a Wi-Fi network you joined before, with a new password** - on screens that use
+  NetworkManager, a join that failed on the old saved settings now retries once on fresh ones.
+  A failed join also says when the network allows only WPA3, or when the screen's Wi-Fi is
+  2.4 GHz only and a router steering devices to 5 GHz may turn it away.
 - **The CFS drawing no longer shrinks under a long Endless Spool message** - lanes are wide
   enough to tap, and the message no longer says no lanes match when only the loaded lane has
   no backup.

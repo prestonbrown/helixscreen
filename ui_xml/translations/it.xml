@@ -6002,6 +6002,7 @@
   <translation tag="This light chip controls" it="Questo chip luce controlla"/>
   <translation tag="This looks like a {}, but it is set up as a {}" it="Questa stampante sembra una {}, ma è configurata come {}"/>
   <translation tag="This may take up to 30 seconds" it="Questo potrebbe richiedere fino a 30 secondi"/>
+  <translation tag="This network allows only WPA3, which this screen may not support. Try a network that allows WPA2." it="Questa rete consente solo WPA3, che questo schermo potrebbe non supportare. Prova una rete che consenta WPA2."/>
   <translation tag="This nozzle size can&apos;t be changed here" it="La dimensione di questo ugello non può essere cambiata qui"/>
   <translation tag="This one is best" it="Questa è la migliore"/>
   <translation tag="This one is hands-on. Stay at the printer and watch each strip as it prints: if one goes too low, back off at once." it="Questo test richiede la tua presenza. Resta vicino alla stampante e guarda ogni striscia mentre viene stampata: se una scende troppo, risali subito."/>
@@ -6060,6 +6061,7 @@
   <translation tag="This screen can&apos;t play videos" it="Questo schermo non può riprodurre video"/>
   <translation tag="This screen can&apos;t play videos. Scan the code with your phone to watch the timelapse." it="Questo schermo non può riprodurre video. Scansiona il codice con il telefono per guardare il timelapse."/>
   <translation tag="This screen goes on once the printer is back." it="Questa schermata prosegue quando la stampante torna disponibile."/>
+  <translation tag="This screen uses 2.4 GHz only. If your router steers devices to 5 GHz, turn that off or use a 2.4 GHz network." it="Questo schermo usa solo 2,4 GHz. Se il router indirizza i dispositivi su 5 GHz, disattiva questa funzione o usa una rete a 2,4 GHz."/>
   <translation tag="This sets the nozzle size in the printer config." it="Imposta la dimensione dell&apos;ugello nella configurazione della stampante."/>
   <translation tag="This slot feeds no tool" it="Questo slot non alimenta alcuno strumento"/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." it="Questa bobina è finita, quindi il CFS non può ritirare il filamento rimasto."/>

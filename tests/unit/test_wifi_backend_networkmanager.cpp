@@ -185,12 +185,17 @@ struct FakeNmcliDir {
         count_file = dir + "/count";
 
         std::string script = R"SH(#!/bin/sh
-if [ -n "$NMCLI_CONN_DIR" ] && [ "$4" = "connection" ]; then
-  cat "$NMCLI_CONN_DIR/${7:-list}" 2>/dev/null
+if [ "$4" = "connection" ]; then
+  [ -n "$NMCLI_CONN_DIR" ] && cat "$NMCLI_CONN_DIR/${7:-list}" 2>/dev/null
   exit 0
 fi
 n=$(($(cat "$NMCLI_COUNT" 2>/dev/null || echo 0) + 1))
 echo "$n" > "$NMCLI_COUNT"
+[ -n "$NMCLI_LOG" ] && echo "$*" >> "$NMCLI_LOG"
+if [ "$n" -eq 1 ] && [ -n "$NMCLI_FAIL_FIRST_MSG" ]; then
+  echo "$NMCLI_FAIL_FIRST_MSG" >&2
+  exit 4
+fi
 if [ -n "$NMCLI_FAIL_ALL" ]; then
   echo "$NMCLI_FAIL_ALL" >&2
   exit 1
@@ -214,8 +219,9 @@ exit 0
         ::setenv("NMCLI_COUNT", count_file.c_str(), 1);
     }
     ~FakeNmcliDir() {
-        for (const char* var : {"NMCLI_ARGV", "NMCLI_COUNT", "NMCLI_FAIL_FIRST", "NMCLI_FAIL_ALL",
-                                "NMCLI_HOLD", "NMCLI_DEVICE_DIR", "NMCLI_CONN_DIR"}) {
+        for (const char* var :
+             {"NMCLI_ARGV", "NMCLI_COUNT", "NMCLI_FAIL_FIRST", "NMCLI_FAIL_ALL", "NMCLI_HOLD",
+              "NMCLI_DEVICE_DIR", "NMCLI_CONN_DIR", "NMCLI_FAIL_FIRST_MSG", "NMCLI_LOG"}) {
             ::unsetenv(var);
         }
         std::error_code ec;
@@ -226,6 +232,24 @@ exit 0
     /// the backend's self-heal delete + retry path runs.
     void fail_first() {
         ::setenv("NMCLI_FAIL_FIRST", "1", 1);
+    }
+
+    /// First counted invocation fails with `stderr_line`; later ones succeed.
+    void fail_first_with(const char* stderr_line) {
+        ::setenv("NMCLI_FAIL_FIRST_MSG", stderr_line, 1);
+    }
+
+    /// Every counted invocation's arguments, one invocation per line.
+    std::vector<std::string> log_lines() {
+        std::ifstream f(dir + "/log");
+        std::vector<std::string> lines;
+        for (std::string line; std::getline(f, line);) {
+            lines.push_back(line);
+        }
+        return lines;
+    }
+    void start_log() {
+        ::setenv("NMCLI_LOG", (dir + "/log").c_str(), 1);
     }
 
     /// Successful invocations wait until release(), standing in for a join in progress.
@@ -390,7 +414,59 @@ TEST_CASE("NM backend: hidden connect execs nmcli with 'hidden yes'",
     }
 }
 
+// [slow]: each section forks the fake nmcli shell script several times.
+TEST_CASE("NM backend: a typed password that fails on a saved profile retries on a fresh one",
+          "[network][nm][wifi_saved][slow]") {
+    FakeNmcliDir fake;
+    ScopedPathPrepend path_prepend(fake.dir);
+    fake.start_log();
+    fake.fail_first_with("Error: Connection activation failed: Secrets were required, but not "
+                         "provided.");
+
+    std::atomic<bool> connected{false};
+    std::atomic<bool> auth_failed{false};
+    TestableNMBackend backend;
+    backend.force_running("wlan0");
+    backend.register_event_callback("CONNECTED", [&](const std::string&) { connected = true; });
+    backend.register_event_callback("AUTH_FAILED", [&](const std::string&) { auth_failed = true; });
+
+    const std::vector<std::string> connect_line{
+        "device wifi connect Home password pw12345 ifname wlan0"};
+
+    SECTION("the saved profile is deleted by uuid and the join runs again") {
+        fake.set_profiles({{"5f1c2d3e-aaaa-4bbb-8ccc-0123456789ab", "Home"}});
+        REQUIRE(backend.connect_network("Home", "pw12345", false).success());
+        REQUIRE(
+            helix_test::wait_until([&] { return connected.load() || auth_failed.load(); }, 8000));
+        CHECK(connected.load());
+        CHECK(fake.log_lines() == std::vector<std::string>{
+                                      connect_line[0],
+                                      "connection delete uuid 5f1c2d3e-aaaa-4bbb-8ccc-0123456789ab",
+                                      connect_line[0]});
+    }
+
+    SECTION("with no saved profile the failure stands") {
+        REQUIRE(backend.connect_network("Home", "pw12345", false).success());
+        REQUIRE(
+            helix_test::wait_until([&] { return connected.load() || auth_failed.load(); }, 8000));
+        CHECK(auth_failed.load());
+        CHECK(fake.log_lines() == connect_line);
+    }
+}
+
 // Scan Output Parsing Tests
+
+TEST_CASE("NM backend: a network offering only WPA3 is marked WPA3-only",
+          "[network][nm][parsing]") {
+    TestableNMBackend backend;
+    auto networks = backend.parse_scan_output(" :Sae:80:WPA3:2412 MHz\n"
+                                              " :Mixed:70:WPA2 WPA3:2437 MHz\n"
+                                              " :Old:60:WPA1 WPA2:2462 MHz\n");
+    REQUIRE(networks.size() == 3);
+    CHECK(networks[0].wpa3_only);
+    CHECK_FALSE(networks[1].wpa3_only);
+    CHECK_FALSE(networks[2].wpa3_only);
+}
 
 TEST_CASE("NM backend: parse_scan_output", "[network][nm][parsing]") {
     TestableNMBackend backend;

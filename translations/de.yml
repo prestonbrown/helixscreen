@@ -6243,6 +6243,7 @@ translations:
   This looks like a {}, but it is set up as a {}: Dieser Drucker wirkt wie ein {}, ist aber als {} eingerichtet
   This may take up to 30 seconds: Dies kann bis zu 30 Sekunden dauern
   Needs file analysis, which isn't running.: "Benötigt die Dateianalyse, die nicht läuft."
+  This network allows only WPA3, which this screen may not support. Try a network that allows WPA2.: Dieses Netzwerk erlaubt nur WPA3, was dieser Bildschirm eventuell nicht unterstützt. Versuchen Sie ein Netzwerk, das WPA2 erlaubt.
   This nozzle size can't be changed here: "Diese Düsengröße kann hier nicht geändert werden"
   This one is best: Dieser ist der beste
   'This one is hands-on. Stay at the printer and watch each strip as it prints: if one goes too low, back off at once.': 'Hier bist du gefragt. Bleib am Drucker und beobachte jeden Streifen beim Drucken: Wenn einer zu tief wird, nimm sofort zurück.'
@@ -6306,6 +6307,7 @@ translations:
   This screen can't play videos: 'Dieser Bildschirm kann keine Videos abspielen'
   This screen can't play videos. Scan the code with your phone to watch the timelapse.: 'Dieser Bildschirm kann keine Videos abspielen. Scannen Sie den Code mit Ihrem Telefon, um den Zeitraffer anzusehen.'
   This screen goes on once the printer is back.: "Dieser Bildschirm macht weiter, sobald der Drucker wieder da ist."
+  This screen uses 2.4 GHz only. If your router steers devices to 5 GHz, turn that off or use a 2.4 GHz network.: Dieser Bildschirm nutzt nur 2,4 GHz. Wenn Ihr Router Geräte auf 5 GHz lenkt, schalten Sie das aus oder nutzen Sie ein 2,4-GHz-Netzwerk.
   This sets the nozzle size in the printer config.: "Dies setzt die Düsengröße in der Druckerkonfiguration."
   This slot feeds no tool: 'Dieser Slot versorgt kein Werkzeug'
   This spool ran out, so the CFS cannot pull the leftover filament back.: 'Diese Spule ist leer, daher kann das CFS das restliche Filament nicht zurückziehen.'

@@ -250,6 +250,9 @@ class WifiBackendNetworkManager : public WifiBackend {
     /// SSIDs NetworkManager holds a saved Wi-Fi profile for.
     std::vector<std::string> saved_ssids();
 
+    /// UUIDs of the saved Wi-Fi profiles whose SSID is `ssid`.
+    std::vector<std::string> saved_profile_uuids(const std::string& ssid);
+
     /// Shared body of connect_network() and connect_saved_network().
     WiFiError start_connect(const std::string& clean_ssid, const std::string& password,
                             bool is_hidden, bool saved_join);
@@ -299,9 +302,10 @@ class WifiBackendNetworkManager : public WifiBackend {
     ConnectAttempt try_nmcli_connect(const std::string& ssid, const std::string& password,
                                      bool is_hidden);
 
-    // Delete a saved connection profile by id. Best-effort, fork/exec to avoid
-    // shell injection with caller-supplied SSIDs. Returns true if nmcli exited 0.
-    bool delete_connection_profile(const std::string& profile_id);
+    // Delete a saved connection profile, selected by "id" (its name) or "uuid".
+    // Best-effort, fork/exec to avoid shell injection with caller-supplied SSIDs.
+    // Returns true if nmcli exited 0.
+    bool delete_connection_profile(const char* selector, const std::string& value);
 
     /**
      * @brief Ask NetworkManager whether the WiFi radio is on

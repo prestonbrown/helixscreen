@@ -6002,6 +6002,7 @@
   <translation tag="This light chip controls" en="This light chip controls"/>
   <translation tag="This looks like a {}, but it is set up as a {}" en="This looks like a {}, but it is set up as a {}"/>
   <translation tag="This may take up to 30 seconds" en="This may take up to 30 seconds"/>
+  <translation tag="This network allows only WPA3, which this screen may not support. Try a network that allows WPA2." en="This network allows only WPA3, which this screen may not support. Try a network that allows WPA2."/>
   <translation tag="This nozzle size can&apos;t be changed here" en="This nozzle size can&apos;t be changed here"/>
   <translation tag="This one is best" en="This one is best"/>
   <translation tag="This one is hands-on. Stay at the printer and watch each strip as it prints: if one goes too low, back off at once." en="This one is hands-on. Stay at the printer and watch each strip as it prints: if one goes too low, back off at once."/>
@@ -6060,6 +6061,7 @@
   <translation tag="This screen can&apos;t play videos" en="This screen can&apos;t play videos"/>
   <translation tag="This screen can&apos;t play videos. Scan the code with your phone to watch the timelapse." en="This screen can&apos;t play videos. Scan the code with your phone to watch the timelapse."/>
   <translation tag="This screen goes on once the printer is back." en="This screen goes on once the printer is back."/>
+  <translation tag="This screen uses 2.4 GHz only. If your router steers devices to 5 GHz, turn that off or use a 2.4 GHz network." en="This screen uses 2.4 GHz only. If your router steers devices to 5 GHz, turn that off or use a 2.4 GHz network."/>
   <translation tag="This sets the nozzle size in the printer config." en="This sets the nozzle size in the printer config."/>
   <translation tag="This slot feeds no tool" en="This slot feeds no tool"/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." en="This spool ran out, so the CFS cannot pull the leftover filament back."/>

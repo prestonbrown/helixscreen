@@ -6010,6 +6010,7 @@
   <translation tag="This light chip controls" fr="Cette puce lumineuse contrôle"/>
   <translation tag="This looks like a {}, but it is set up as a {}" fr="Cette imprimante ressemble à une {}, mais elle est configurée comme {}"/>
   <translation tag="This may take up to 30 seconds" fr="Cela peut prendre jusqu&apos;à 30 secondes"/>
+  <translation tag="This network allows only WPA3, which this screen may not support. Try a network that allows WPA2." fr="Ce réseau n&apos;accepte que le WPA3, que cet écran peut ne pas prendre en charge. Essayez un réseau qui accepte le WPA2."/>
   <translation tag="This nozzle size can&apos;t be changed here" fr="La taille de cette buse ne peut pas être modifiée ici"/>
   <translation tag="This one is best" fr="C&apos;est la meilleure"/>
   <translation tag="This one is hands-on. Stay at the printer and watch each strip as it prints: if one goes too low, back off at once." fr="Ce test demande votre présence. Restez près de l&apos;imprimante et regardez chaque bande s&apos;imprimer : si l&apos;une est trop basse, remontez aussitôt."/>
@@ -6068,6 +6069,7 @@
   <translation tag="This screen can&apos;t play videos" fr="Cet écran ne peut pas lire de vidéos"/>
   <translation tag="This screen can&apos;t play videos. Scan the code with your phone to watch the timelapse." fr="Cet écran ne peut pas lire de vidéos. Scannez le code avec votre téléphone pour regarder le timelapse."/>
   <translation tag="This screen goes on once the printer is back." fr="Cet écran reprendra dès que l&apos;imprimante sera de retour."/>
+  <translation tag="This screen uses 2.4 GHz only. If your router steers devices to 5 GHz, turn that off or use a 2.4 GHz network." fr="Cet écran utilise uniquement le 2,4 GHz. Si votre routeur oriente les appareils vers le 5 GHz, désactivez cette fonction ou utilisez un réseau 2,4 GHz."/>
   <translation tag="This sets the nozzle size in the printer config." fr="Ceci définit la taille de la buse dans la configuration de l&apos;imprimante."/>
   <translation tag="This slot feeds no tool" fr="Ce slot n&apos;alimente aucun outil"/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." fr="Cette bobine est épuisée, le CFS ne peut donc pas retirer le filament restant."/>

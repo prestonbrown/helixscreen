@@ -507,6 +507,18 @@ std::vector<std::string> WifiBackendNetworkManager::saved_ssids() {
     return ssids;
 }
 
+std::vector<std::string> WifiBackendNetworkManager::saved_profile_uuids(const std::string& ssid) {
+    saved_ssids(); // refreshes profile_ssids_
+    std::lock_guard<std::mutex> lock(saved_profiles_mutex_);
+    std::vector<std::string> uuids;
+    for (const auto& [uuid, profile_ssid] : profile_ssids_) {
+        if (profile_ssid == ssid) {
+            uuids.push_back(uuid);
+        }
+    }
+    return uuids;
+}
+
 // Parsing
 
 std::vector<std::string> WifiBackendNetworkManager::split_nmcli_fields(const std::string& line) {
@@ -618,6 +630,11 @@ std::vector<WiFiNetwork> WifiBackendNetworkManager::parse_scan_output(const std:
         }
 
         networks.emplace_back(ssid, signal, is_secured, security_type, freq_mhz);
+        // nmcli lists every key management a BSS offers ("WPA2 WPA3" for a
+        // transition network), so WPA3 with no WPA1/WPA2 beside it is WPA3-only.
+        networks.back().wpa3_only = security.find("WPA3") != std::string::npos &&
+                                    security.find("WPA2") == std::string::npos &&
+                                    security.find("WPA1") == std::string::npos;
     }
 
     // Collapse per-BSS rows into one per SSID, keeping the union of their bands
@@ -838,7 +855,8 @@ WifiBackendNetworkManager::try_nmcli_connect(const std::string& ssid, const std:
     return result;
 }
 
-bool WifiBackendNetworkManager::delete_connection_profile(const std::string& profile_id) {
+bool WifiBackendNetworkManager::delete_connection_profile(const char* selector,
+                                                          const std::string& value) {
     // SECURITY: fork/exec so profile_id (SSID-derived) can't be shell-interpreted.
     pid_t pid = fork();
     if (pid < 0) {
@@ -853,7 +871,7 @@ bool WifiBackendNetworkManager::delete_connection_profile(const std::string& pro
             dup2(devnull, STDERR_FILENO);
             close(devnull);
         }
-        execlp("nmcli", "nmcli", "connection", "delete", "id", profile_id.c_str(), nullptr);
+        execlp("nmcli", "nmcli", "connection", "delete", selector, value.c_str(), nullptr);
         _exit(127);
     }
 
@@ -876,6 +894,13 @@ void WifiBackendNetworkManager::connect_thread_func(std::string ssid, std::strin
         }
     } in_flight{connect_in_flight_};
 
+    // nmcli applies a typed password to the profile it already holds for the
+    // SSID and keeps that profile's other settings (security type, band). A
+    // network that changed since the profile was saved then fails however
+    // right the password is, so the join is retried once on a fresh profile.
+    const std::vector<std::string> prior_profiles =
+        (saved_join || password.empty()) ? std::vector<std::string>{} : saved_profile_uuids(ssid);
+
     ConnectAttempt attempt = try_nmcli_connect(ssid, password, is_hidden);
 
     if (!connect_active_) {
@@ -893,6 +918,7 @@ void WifiBackendNetworkManager::connect_thread_func(std::string ssid, std::strin
                err.find("property is missing") != std::string::npos;
     };
 
+    bool retried = false;
     // A saved join has no password to retry with, so deleting its profile
     // would only lose the stored secret.
     if (!saved_join && attempt.exit_code != 0 && !attempt.timed_out &&
@@ -900,7 +926,8 @@ void WifiBackendNetworkManager::connect_thread_func(std::string ssid, std::strin
         spdlog::warn("[WifiBackend] NM: '{}' has a stale/malformed saved profile "
                      "(key-mgmt missing); deleting and retrying",
                      helix::redact::ssid(ssid));
-        if (delete_connection_profile(ssid)) {
+        if (delete_connection_profile("id", ssid)) {
+            retried = true;
             spdlog::info("[WifiBackend] NM: Deleted stale profile for '{}', retrying connect",
                          helix::redact::ssid(ssid));
             attempt = try_nmcli_connect(ssid, password, is_hidden);
@@ -910,6 +937,28 @@ void WifiBackendNetworkManager::connect_thread_func(std::string ssid, std::strin
         } else {
             spdlog::warn("[WifiBackend] NM: Could not delete stale profile for '{}' "
                          "(nmcli connection delete failed)",
+                         helix::redact::ssid(ssid));
+        }
+    }
+
+    // A timeout is left alone: a second 30 s attempt would outlast the
+    // manager's own join timeout.
+    if (!retried && !prior_profiles.empty() && attempt.exit_code != 0 && !attempt.timed_out &&
+        !is_polkit_permission_error(attempt.stderr_out)) {
+        spdlog::warn("[WifiBackend] NM: Join to '{}' failed on its saved profile; "
+                     "retrying once on a fresh one",
+                     helix::redact::ssid(ssid));
+        bool deleted_all = true;
+        for (const auto& uuid : prior_profiles) {
+            deleted_all = delete_connection_profile("uuid", uuid) && deleted_all;
+        }
+        if (deleted_all) {
+            attempt = try_nmcli_connect(ssid, password, is_hidden);
+            if (!connect_active_) {
+                return;
+            }
+        } else {
+            spdlog::warn("[WifiBackend] NM: Could not delete the saved profile for '{}'",
                          helix::redact::ssid(ssid));
         }
     }
