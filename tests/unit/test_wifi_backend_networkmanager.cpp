@@ -46,11 +46,11 @@ class TestableNMBackend : public WifiBackendNetworkManager {
     using WifiBackendNetworkManager::ConnectAttempt;
     using WifiBackendNetworkManager::is_polkit_permission_error;
     using WifiBackendNetworkManager::may_retry_on_fresh_profile;
-    using WifiBackendNetworkManager::note_scanned_bands;
     using WifiBackendNetworkManager::parse_profile_ssid;
     using WifiBackendNetworkManager::parse_scan_output;
     using WifiBackendNetworkManager::parse_wifi_profile_uuids;
     using WifiBackendNetworkManager::profile_holds_own_settings;
+    using WifiBackendNetworkManager::read_scan;
     using WifiBackendNetworkManager::saved_join_failure;
     using WifiBackendNetworkManager::split_nmcli_fields;
     using WifiBackendNetworkManager::validate_input;
@@ -614,9 +614,9 @@ TEST_CASE("NM backend: a 5 GHz network in a scan marks the radio dual-band",
           "[network][nm][parsing]") {
     TestableNMBackend backend;
     REQUIRE_FALSE(backend.supports_5ghz());
-    backend.note_scanned_bands(backend.parse_scan_output(" :Home:80:WPA2:2412 MHz\n"));
+    backend.read_scan(" :Home:80:WPA2:2412 MHz\n");
     CHECK_FALSE(backend.supports_5ghz());
-    backend.note_scanned_bands(backend.parse_scan_output(" :Home:60:WPA2:5180 MHz\n"));
+    backend.read_scan(" :Home:60:WPA2:5180 MHz\n");
     CHECK(backend.supports_5ghz());
 }
 

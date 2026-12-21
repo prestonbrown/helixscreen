@@ -118,20 +118,18 @@ WiFiError WifiBackendNetworkManager::start() {
     // Compute 5GHz support once (blocking here is fine — only happens at startup)
     if (!supports_5ghz_resolved_) {
         try {
-            std::string props = exec_nmcli("-t -f WIFI-PROPERTIES device show " + wifi_interface_);
-            supports_5ghz_cached_ = wifi_parse_nm_wifi_properties_has_5ghz(props);
-            bool says_no_5ghz = props.find("5GHZ:no") != std::string::npos;
-
+            const std::string props =
+                exec_nmcli("-t -f WIFI-PROPERTIES device show " + wifi_interface_);
             // Fallback: try iw if nmcli didn't give us a clear answer
-            if (!supports_5ghz_cached_) {
-                int iw_exit = -1;
-                const std::string iw_output =
-                    helix::run_capture("iw phy phy0 info 2>/dev/null", iw_exit);
-                supports_5ghz_cached_ = wifi_parse_iw_phy_has_5ghz(iw_output);
-                says_no_5ghz = says_no_5ghz || (iw_exit == 0 && !supports_5ghz_cached_ &&
-                                                iw_output.find(" MHz") != std::string::npos);
+            int iw_exit = -1;
+            std::string iw_output;
+            if (!wifi_parse_nm_wifi_properties_has_5ghz(props)) {
+                iw_output = helix::run_capture("iw phy phy0 info 2>/dev/null", iw_exit);
             }
-            known_24ghz_only_ = !supports_5ghz_cached_ && says_no_5ghz;
+            const helix::wifi::RadioBands bands =
+                helix::wifi::radio_bands(props, iw_exit, iw_output);
+            supports_5ghz_cached_ = bands.supports_5ghz;
+            known_24ghz_only_ = bands.known_24ghz_only;
         } catch (const std::exception& e) {
             spdlog::warn("[WifiBackend] NM: Error detecting 5GHz support: {}", e.what());
             // Keep cached = false (safe default)
@@ -422,8 +420,7 @@ void WifiBackendNetworkManager::scan_thread_func() {
         return;
     }
 
-    auto networks = parse_scan_output(output);
-    note_scanned_bands(networks);
+    auto networks = read_scan(output);
     const auto saved = saved_ssids();
     for (auto& net : networks) {
         net.saved = std::find(saved.begin(), saved.end(), net.ssid) != saved.end();
@@ -441,6 +438,12 @@ void WifiBackendNetworkManager::scan_thread_func() {
     if (scan_active_) {
         fire_event("SCAN_COMPLETE");
     }
+}
+
+std::vector<WiFiNetwork> WifiBackendNetworkManager::read_scan(const std::string& output) {
+    auto networks = parse_scan_output(output);
+    note_scanned_bands(networks);
+    return networks;
 }
 
 void WifiBackendNetworkManager::note_scanned_bands(const std::vector<WiFiNetwork>& networks) {

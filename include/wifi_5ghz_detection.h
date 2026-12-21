@@ -114,3 +114,33 @@ inline bool wifi_parse_nm_wifi_properties_has_5ghz(const std::string& props) {
 
     return false;
 }
+
+namespace helix::wifi {
+
+/// What a radio's band probes say about it.
+struct RadioBands {
+    bool supports_5ghz = false;
+    /// The radio reported it has no 5 GHz band, as opposed to the probes failing.
+    bool known_24ghz_only = false;
+};
+
+/**
+ * @brief Classify a radio from its nmcli WIFI-PROPERTIES and, when those do
+ *        not show 5 GHz, its `iw phy` channel list
+ *
+ * @param props     nmcli `-t -f WIFI-PROPERTIES device show` output
+ * @param iw_exit   exit status of `iw phy <phy> info` (-1: not run)
+ * @param iw_output its output
+ */
+inline RadioBands radio_bands(const std::string& props, int iw_exit, const std::string& iw_output) {
+    RadioBands bands;
+    bands.supports_5ghz =
+        wifi_parse_nm_wifi_properties_has_5ghz(props) || wifi_parse_iw_phy_has_5ghz(iw_output);
+    // A channel list read in full that names no 5 GHz channel is a 2.4 GHz radio.
+    const bool iw_lists_no_5ghz = iw_exit == 0 && iw_output.find(" MHz") != std::string::npos;
+    bands.known_24ghz_only =
+        !bands.supports_5ghz && (props.find("5GHZ:no") != std::string::npos || iw_lists_no_5ghz);
+    return bands;
+}
+
+} // namespace helix::wifi

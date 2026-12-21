@@ -281,6 +281,10 @@ class WifiBackendNetworkManager : public WifiBackend {
      */
     void fire_event(const std::string& event_name, const std::string& data = "");
 
+    /// A scan's networks from `device wifi list` output, noting their bands on
+    /// the radio (note_scanned_bands).
+    std::vector<WiFiNetwork> read_scan(const std::string& output);
+
     /// Marks the radio dual-band once a scan holds a 5 GHz network.
     void note_scanned_bands(const std::vector<WiFiNetwork>& networks);
 
