@@ -572,3 +572,29 @@ def test_a_failed_sweep_leaves_the_heater_on_inside_a_print_start(monkeypatch):
     _, scripts = _failing_sweep(monkeypatch, PRINT_START=1)
     assert "M104 S0" not in scripts
     assert scripts[-2:] == ["SET_PRESSURE_ADVANCE ADVANCE=0.0500", "FEED_STOP"]
+
+
+def test_a_hung_fit_is_killed_and_reported(monkeypatch):
+    now = [0.0]
+    companion = _ready({})
+    companion.reactor = SimpleNamespace(
+        monotonic=lambda: now[0], pause=lambda t: now.__setitem__(0, t))
+
+    class Hung:
+        killed = False
+
+        def poll(self):
+            return -9 if self.killed else None
+
+        def kill(self):
+            self.killed = True
+
+        def communicate(self):
+            return b"", b""
+    proc = Hung()
+    monkeypatch.setattr(gauge.subprocess, "Popen", lambda *a, **k: proc)
+    result = companion._fit("helix_pa")
+    assert proc.killed
+    assert result["fitted"] is None and not result["reliable"]
+    assert "timed out" in result["problems"][0]
+    assert now[0] <= gauge.FIT_TIMEOUT + 1

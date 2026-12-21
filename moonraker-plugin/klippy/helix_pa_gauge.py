@@ -223,6 +223,10 @@ def quick_ks(center, spacing=0.02):
 
 # --- measured cache ---------------------------------------------------------
 
+# Seconds the fit subprocess may run before it is killed.
+FIT_TIMEOUT = 60
+
+
 class PaCache:
     """Measured K per filament and nozzle temperature, for MODE=auto and the
     apply at a filament change. The user-facing record is the screen's."""
@@ -532,7 +536,14 @@ class HelixPaGauge:
     def _fit(self, name):
         proc = subprocess.Popen(fit_argv(FIT, self.out_dir, name),
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        # Klipper's gcode queue waits on this, so a hung fit must not.
+        deadline = self.reactor.monotonic() + FIT_TIMEOUT
         while proc.poll() is None:
+            if self.reactor.monotonic() > deadline:
+                proc.kill()
+                proc.communicate()
+                return {"fitted": None, "reliable": False,
+                        "problems": ["fit timed out after %d s" % FIT_TIMEOUT]}
             self.reactor.pause(self.reactor.monotonic() + 0.2)
         out, err = proc.communicate()
         if proc.returncode != 0:
