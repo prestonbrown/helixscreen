@@ -619,12 +619,15 @@ class PrinterDiscovery {
      * labelled as tool number i, so the list follows Klipper's numbering rather
      * than the names: `[tool Right]` numbered 0 comes before `[tool Left]`
      * numbered 1. @p toolchanger_status is the toolchanger object's status,
-     * whose tool_names are in tool-number order. Tools it does not list (no
+     * whose tool_names are in ASSIGNED tool-number order. Each tool takes its slot
+     * from its own number (configured_tool_numbers(), else the assigned number
+     * when below 1000), so a remapped changer keeps every head in its own
+     * slot. Tools it does not list (no
      * tool_number) follow in name order. A status with no tool_names leaves the
      * list as discovered.
      *
      * The same status's tool_numbers, paired with its tool_names, become
-     * tool_numbers(): Klipper's number for each tool, which can skip (T0 and T2
+     * tool_numbers(): Klipper's assigned number for each tool, which can skip (T0 and T2
      * only), so it is not always the tool's position.
      */
     void order_tools_by_number(const nlohmann::json& toolchanger_status);
