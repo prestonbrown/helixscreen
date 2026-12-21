@@ -244,6 +244,9 @@ struct WiFiNetwork {
     /// The backend holds credentials for this SSID, so connect_saved_network()
     /// can join it without a password.
     bool saved{false};
+    /// Every BSS of this SSID accepts only WPA3 (SAE), so a radio without
+    /// WPA3 cannot join it. A WPA2/WPA3 transition network is false.
+    bool wpa3_only{false};
 
     WiFiNetwork() : signal_strength(0), is_secured(false) {}
 
@@ -704,6 +707,12 @@ class WifiBackend : public helix::net::Ipv4Configurable {
      * @return true if 5GHz is supported, false if only 2.4GHz
      */
     virtual bool supports_5ghz() const = 0;
+
+    /// True only when the radio reported it has no 5 GHz band. A backend that
+    /// cannot tell, or whose detection failed, answers false.
+    virtual bool radio_known_24ghz_only() const {
+        return false;
+    }
 
     /// True when get_status() fills ConnectionStatus::frequency_mhz while connected.
     /// A backend that cannot says so, so a missing band is not read as "no band change".

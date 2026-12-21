@@ -289,6 +289,7 @@ translations:
   A print is on the bed. {} may move the toolhead into it. Run it?: ''
   A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes.: ''
   A print is running. Apply the result after it ends.: ''
+  A print is running. Restart Klipper after it ends.: ''
   A print started: ''
   A print started while spools are marked as on the bed. If they are still there, stop the printer now with the E-stop.: ''
   A print started, so the calibration did not start.: ''
@@ -2969,9 +2970,9 @@ translations:
   'Klipper has not loaded the timelapse macros, so no frames are captured. Add this line to printer.cfg and restart Klipper:': ''
   Klipper is halted — restart firmware to continue: ''
   Klipper is not ready.: ''
+  Klipper modules: ''
   Klipper is restarting. Timelapse frames are captured from the next print.: ''
   Klipper may restart: ''
-  Klipper modules: ''
   ? Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper's message below lists the boards.
   : ''
   Klipper or Moonraker may restart while it updates.: ''
@@ -3416,11 +3417,11 @@ translations:
   Month: ''
   Month Day Year: ''
   Moonraker: ''
+  Moonraker doesn't say where Klipper is installed.: ''
   Moonraker at {} rejected the API key.: ''
   Moonraker at {} requires an API key.: ''
   Moonraker did not restart in time. Turn the printer off and on again.: ''
   'Moonraker did not restart: {}': ''
-  Moonraker doesn't say where Klipper is installed.: ''
   Moonraker has no G-code folder.: ''
   ? Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it.
   : ''
@@ -5905,6 +5906,8 @@ translations:
   The plucks disagree. Pluck at the same spot each time.: ''
   The plugin can't reach the camera, so this screen takes the photos.: ''
   The plugin can't save its recovery data to disk.: ''
+  The plugin couldn't install its Klipper module.: ''
+  The plugin couldn't remove its Klipper module.: ''
   The plugin is turned off in moonraker.conf.: ''
   The previous IPv4 settings come back when the print ends.: ''
   'The previous IPv4 settings could not be checked: {} could not be read': ''
@@ -6236,6 +6239,7 @@ translations:
   This looks like a {}, but it is set up as a {}: ''
   This may take up to 30 seconds: ''
   Needs file analysis, which isn't running.: ""
+  This network allows only WPA3, which this screen may not support. Try a network that allows WPA2.: ''
   This nozzle size can't be changed here: ''
   This one is best: ''
   'This one is hands-on. Stay at the printer and watch each strip as it prints: if one goes too low, back off at once.': ''
@@ -6300,6 +6304,7 @@ translations:
   This screen can't play videos: ''
   This screen can't play videos. Scan the code with your phone to watch the timelapse.: ''
   This screen goes on once the printer is back.: ''
+  This screen uses 2.4 GHz only. If your router steers devices to 5 GHz, turn that off or use a 2.4 GHz network.: ''
   This sets the nozzle size in the printer config.: ''
   This slot feeds no tool: ''
   This spool ran out, so the CFS cannot pull the leftover filament back.: ''
@@ -7490,8 +7495,6 @@ translations:
   ~{:.1f} Hz / turn: ''
   RUNNING: ""
   NOT AVAILABLE HERE: ""
-  The plugin couldn't install its Klipper module.: ''
-  The plugin couldn't remove its Klipper module.: ''
   The plugin didn't say why.: ""
   '• Below 100%: the extruder pulls less than the gear feeds.': ''
   • It never means the nozzle over-extrudes.: ''

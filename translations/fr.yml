@@ -330,6 +330,7 @@ translations:
   A print is on the bed. {} may move the toolhead into it. Run it?: 'Une impression est sur le plateau. {} peut déplacer la tête d''outil dedans. L''exécuter ?'
   A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes.: Une impression est en cours sur ce gate. HelixScreen a effacé sa propre copie ; effacez-le à nouveau une fois l'impression terminée.
   A print is running. Apply the result after it ends.: Une impression est en cours. Appliquez le résultat quand elle sera terminée.
+  A print is running. Restart Klipper after it ends.: "Une impression est en cours. Redémarrez Klipper une fois terminée."
   A print started: 'Une impression a démarré'
   A print started while spools are marked as on the bed. If they are still there, stop the printer now with the E-stop.: "Une impression a démarré alors que des bobines sont signalées sur le plateau. Si elles y sont encore, arrêtez l'imprimante maintenant avec l'arrêt d'urgence."
   A print started, so the calibration did not start.: "Une impression a démarré, la calibration n'a donc pas été lancée."
@@ -6280,6 +6281,7 @@ translations:
   This looks like a {}, but it is set up as a {}: Cette imprimante ressemble à une {}, mais elle est configurée comme {}
   This may take up to 30 seconds: Cela peut prendre jusqu'à 30 secondes
   Needs file analysis, which isn't running.: "Nécessite l'analyse des fichiers, qui ne tourne pas."
+  This network allows only WPA3, which this screen may not support. Try a network that allows WPA2.: 'Ce réseau n''accepte que le WPA3, que cet écran peut ne pas prendre en charge. Essayez un réseau qui accepte le WPA2.'
   This nozzle size can't be changed here: "La taille de cette buse ne peut pas être modifiée ici"
   This one is best: C'est la meilleure
   'This one is hands-on. Stay at the printer and watch each strip as it prints: if one goes too low, back off at once.': 'Ce test demande votre présence. Restez près de l''imprimante et regardez chaque bande s''imprimer : si l''une est trop basse, remontez aussitôt.'
@@ -6344,6 +6346,7 @@ translations:
   This screen can't play videos: 'Cet écran ne peut pas lire de vidéos'
   This screen can't play videos. Scan the code with your phone to watch the timelapse.: 'Cet écran ne peut pas lire de vidéos. Scannez le code avec votre téléphone pour regarder le timelapse.'
   This screen goes on once the printer is back.: "Cet écran reprendra dès que l'imprimante sera de retour."
+  This screen uses 2.4 GHz only. If your router steers devices to 5 GHz, turn that off or use a 2.4 GHz network.: Cet écran utilise uniquement le 2,4 GHz. Si votre routeur oriente les appareils vers le 5 GHz, désactivez cette fonction ou utilisez un réseau 2,4 GHz.
   This sets the nozzle size in the printer config.: "Ceci définit la taille de la buse dans la configuration de l'imprimante."
   This slot feeds no tool: 'Ce slot n''alimente aucun outil'
   This spool ran out, so the CFS cannot pull the leftover filament back.: 'Cette bobine est épuisée, le CFS ne peut donc pas retirer le filament restant.'

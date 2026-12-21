@@ -161,7 +161,7 @@ void request_mesh_include_status(IMoonrakerAPI& api,
 }
 
 void mesh_include_action(IMoonrakerAPI& api, bool add,
-                         helix::SharedCallback<void(bool present, bool changed)> on_ok,
+                         helix::SharedCallback<void(const MeshIncludeReply&)> on_ok,
                          ErrorCallback on_error) {
     // The include edits printer.cfg, which supervising firmware owns (#2154).
     if (helix::firmware_supervised()) {
@@ -184,8 +184,12 @@ void mesh_include_action(IMoonrakerAPI& api, bool add,
             const json& result = result_of(response);
             spdlog::info("[PLR] {} accepted", method);
             if (on_ok) {
-                on_ok(json_util::safe_bool(result, "present"),
-                      json_util::safe_bool(result, "changed"));
+                MeshIncludeReply reply;
+                reply.present = json_util::safe_bool(result, "present");
+                reply.changed = json_util::safe_bool(result, "changed");
+                reply.restart_required = json_util::safe_bool(result, "restart_required");
+                reply.message = json_util::safe_string(result, "message");
+                on_ok(reply);
             }
         },
         std::move(on_error));

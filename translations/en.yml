@@ -286,6 +286,7 @@ translations:
   A print is on the bed. {} may move the toolhead into it. Run it?: A print is on the bed. {} may move the toolhead into it. Run it?
   A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes.: A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes.
   A print is running. Apply the result after it ends.: A print is running. Apply the result after it ends.
+  A print is running. Restart Klipper after it ends.: A print is running. Restart Klipper after it ends.
   A print started: A print started
   A print started while spools are marked as on the bed. If they are still there, stop the printer now with the E-stop.: A print started while spools are marked as on the bed. If they are still there, stop the printer now with the E-stop.
   A print started, so the calibration did not start.: A print started, so the calibration did not start.
@@ -6235,6 +6236,7 @@ translations:
   This looks like a {}, but it is set up as a {}: This looks like a {}, but it is set up as a {}
   This may take up to 30 seconds: This may take up to 30 seconds
   Needs file analysis, which isn't running.: "Needs file analysis, which isn't running."
+  This network allows only WPA3, which this screen may not support. Try a network that allows WPA2.: This network allows only WPA3, which this screen may not support. Try a network that allows WPA2.
   This nozzle size can't be changed here: This nozzle size can't be changed here
   This one is best: This one is best
   'This one is hands-on. Stay at the printer and watch each strip as it prints: if one goes too low, back off at once.': 'This one is hands-on. Stay at the printer and watch each strip as it prints: if one goes too low, back off at once.'
@@ -6299,6 +6301,7 @@ translations:
   This screen can't play videos: This screen can't play videos
   This screen can't play videos. Scan the code with your phone to watch the timelapse.: This screen can't play videos. Scan the code with your phone to watch the timelapse.
   This screen goes on once the printer is back.: This screen goes on once the printer is back.
+  This screen uses 2.4 GHz only. If your router steers devices to 5 GHz, turn that off or use a 2.4 GHz network.: This screen uses 2.4 GHz only. If your router steers devices to 5 GHz, turn that off or use a 2.4 GHz network.
   This sets the nozzle size in the printer config.: This sets the nozzle size in the printer config.
   This slot feeds no tool: This slot feeds no tool
   This spool ran out, so the CFS cannot pull the leftover filament back.: This spool ran out, so the CFS cannot pull the leftover filament back.

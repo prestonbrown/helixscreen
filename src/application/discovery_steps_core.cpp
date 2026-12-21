@@ -247,7 +247,8 @@ void safety_limits_step(DiscoveryContext& ctx) {
 void apply_helix_plugin_info(const helix::HelixPluginInfo& info) {
     get_printer_state().set_helix_plugin_link_dir(info.symlink_dir);
     get_printer_state().set_helix_plugin_version(info.version);
-    get_printer_state().set_helix_plugin_features(info.features);
+    get_printer_state().set_helix_plugin_features(info.features,
+                                                  helix::FeatureAnnounce::NewConnection);
     // A plugin set to enabled: False serves nothing: it reads as not installed.
     get_printer_state().set_helix_plugin_disabled(info.present && !info.available);
     get_printer_state().set_helix_plugin_installed(info.available);

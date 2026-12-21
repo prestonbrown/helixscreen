@@ -258,6 +258,7 @@
   <translation tag="A print is on the bed. {} may move the toolhead into it. Run it?" en="A print is on the bed. {} may move the toolhead into it. Run it?"/>
   <translation tag="A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes." en="A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes."/>
   <translation tag="A print is running. Apply the result after it ends." en="A print is running. Apply the result after it ends."/>
+  <translation tag="A print is running. Restart Klipper after it ends." en="A print is running. Restart Klipper after it ends."/>
   <translation tag="A print started" en="A print started"/>
   <translation tag="A print started while spools are marked as on the bed. If they are still there, stop the printer now with the E-stop." en="A print started while spools are marked as on the bed. If they are still there, stop the printer now with the E-stop."/>
   <translation tag="A print started, so the calibration did not start." en="A print started, so the calibration did not start."/>
@@ -6029,6 +6030,7 @@
   <translation tag="This light chip controls" en="This light chip controls"/>
   <translation tag="This looks like a {}, but it is set up as a {}" en="This looks like a {}, but it is set up as a {}"/>
   <translation tag="This may take up to 30 seconds" en="This may take up to 30 seconds"/>
+  <translation tag="This network allows only WPA3, which this screen may not support. Try a network that allows WPA2." en="This network allows only WPA3, which this screen may not support. Try a network that allows WPA2."/>
   <translation tag="This nozzle size can&apos;t be changed here" en="This nozzle size can&apos;t be changed here"/>
   <translation tag="This one is best" en="This one is best"/>
   <translation tag="This one is hands-on. Stay at the printer and watch each strip as it prints: if one goes too low, back off at once." en="This one is hands-on. Stay at the printer and watch each strip as it prints: if one goes too low, back off at once."/>
@@ -6088,6 +6090,7 @@
   <translation tag="This screen can&apos;t play videos" en="This screen can&apos;t play videos"/>
   <translation tag="This screen can&apos;t play videos. Scan the code with your phone to watch the timelapse." en="This screen can&apos;t play videos. Scan the code with your phone to watch the timelapse."/>
   <translation tag="This screen goes on once the printer is back." en="This screen goes on once the printer is back."/>
+  <translation tag="This screen uses 2.4 GHz only. If your router steers devices to 5 GHz, turn that off or use a 2.4 GHz network." en="This screen uses 2.4 GHz only. If your router steers devices to 5 GHz, turn that off or use a 2.4 GHz network."/>
   <translation tag="This sets the nozzle size in the printer config." en="This sets the nozzle size in the printer config."/>
   <translation tag="This slot feeds no tool" en="This slot feeds no tool"/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." en="This spool ran out, so the CFS cannot pull the leftover filament back."/>

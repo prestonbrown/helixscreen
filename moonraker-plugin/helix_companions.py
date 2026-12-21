@@ -23,10 +23,13 @@ import json
 import logging
 import os
 import shutil
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
+import helix_config
+import helix_gcode_reader
 import helix_printer_cfg
 
 COMPANIONS_FEATURE = "klipper_companions"
@@ -175,15 +178,84 @@ def remove(c: Companion, fs: Any, *, klipper_path: str, config_dir: str) -> None
         fs.remove(os.path.join(extras_dir(klipper_path), name))
 
 
-def ensure_include(config_dir: str) -> bool:
-    """Add the include to printer.cfg (backed up first). True when it changed."""
+def ensure_include(config_dir: str, job_active: bool = False, now: Optional[float] = None,
+                   firmware_managed: bool = False) -> Optional[helix_printer_cfg.IncludeAdd]:
+    """Add the include to printer.cfg (backed up first). The change made, or
+    None when nothing was written. A change that rewrites Klipper's SAVE_CONFIG
+    block waits for the job to end (the next sync retries), keeps a
+    timestamped backup, and is skipped when the block cannot be read; its
+    `message()` says Klipper must restart before any SAVE_CONFIG. Under
+    firmware management printer.cfg is never touched."""
+    if firmware_managed:
+        return None
     cfg = Path(config_dir) / "printer.cfg"
     text = read_text(cfg)
-    new_text = helix_printer_cfg.add_include(text, INCLUDE_MARKER, INCLUDE_LINE)
-    if new_text is None:
+    added = helix_printer_cfg.plan_include(text, INCLUDE_MARKER, INCLUDE_LINE)
+    if added.repair.error:
+        logging.warning("HelixPrint: companion include skipped, SAVE_CONFIG block unreadable: %s",
+                        added.repair.error)
+        return None
+    if added.text is None:
+        return None
+    if added.edits_block and job_active:
+        logging.info("HelixPrint: companion include repair waits for the job to end")
+        return None
+    try:
+        helix_printer_cfg.write_checked(cfg, text, added.text, added.edits_block,
+                                        time.time() if now is None else now)
+    except helix_printer_cfg.PrinterCfgMoved:
+        logging.info("HelixPrint: printer.cfg moved during the companion include edit")
+        return None
+    return added
+
+
+PENDING_MARKER = ".helix_restart_pending"
+
+
+def _marker_path(config_dir: str) -> Path:
+    return Path(config_dir) / PENDING_MARKER
+
+
+def write_pending_marker(config_dir: str, message: str) -> None:
+    """Record that Klipper holds an older SAVE_CONFIG block than printer.cfg
+    until it restarts, where a Moonraker restart cannot lose it. A flag only:
+    what Klipper must hold is read from printer.cfg when it is checked, so a
+    hand edit or a SAVE_CONFIG before the restart cannot strand it."""
+    helix_gcode_reader.atomic_write_text(str(_marker_path(config_dir)),
+                                         json.dumps({"message": message}))
+
+
+def read_pending_marker(config_dir: str) -> Optional[str]:
+    """The message of a pending restart, or None."""
+    try:
+        record = json.loads(_marker_path(config_dir).read_text())
+    except (OSError, ValueError):
+        return None
+    message = record.get("message") if isinstance(record, dict) else None
+    return message if isinstance(message, str) and message else None
+
+
+def block_loaded(expected: Dict[str, Dict[str, str]], config: Any) -> bool:
+    """Whether Klipper's loaded config (configfile's `config`) carries every
+    value of printer.cfg's SAVE_CONFIG block: it then read the file, not the
+    block it held before."""
+    if not isinstance(config, dict):
         return False
-    helix_printer_cfg.write_change(cfg, text, new_text)
+    for section, options in expected.items():
+        loaded = config.get(section)
+        if not isinstance(loaded, dict):
+            return False
+        for option, value in options.items():
+            if str(loaded.get(option, "")).strip() != value:
+                return False
     return True
+
+
+def clear_pending_marker(config_dir: str) -> None:
+    try:
+        _marker_path(config_dir).unlink()
+    except OSError:
+        pass
 
 
 def read_text(path: Path) -> str:
@@ -269,12 +341,46 @@ class CompanionManager:
         self.state: Dict[str, Dict[str, Any]] = {}
         self._lock = asyncio.Lock()
         self._seen_opt_ins: Optional[Dict[str, Any]] = None
+        self._klippy_restarted = False
 
     def start(self) -> None:
         server = self.helix.server
-        for event in ("server:klippy_ready", "server:klippy_started"):
-            server.register_event_handler(event, self.sync)
+        server.register_event_handler("server:klippy_ready", self.sync)
+        server.register_event_handler("server:klippy_started", self._on_klippy_started)
         server.register_endpoint("/server/helix/companions/sync", ["POST"], self._handle_sync)
+
+    def _ensure_include(self, config_dir: str, job_active: bool) -> Optional[
+            helix_printer_cfg.IncludeAdd]:
+        return ensure_include(config_dir, job_active,
+                              firmware_managed=getattr(self.helix, "firmware_managed",
+                                                       False) is True)
+
+    async def _block_loaded(self, config_dir: str) -> bool:
+        """Whether Klipper has loaded printer.cfg's SAVE_CONFIG block (true with
+        no restart pending). Moonraker reports klippy_started on every
+        connection, a reconnect to a Klipper that never restarted included, so
+        only what Klipper holds says the file was read. A failed query keeps
+        the restart pending."""
+        if read_pending_marker(config_dir) is None:
+            return True
+        try:
+            text = read_text(Path(config_dir) / "printer.cfg")
+        except (OSError, UnicodeDecodeError):
+            return False
+        expected = helix_config.autosave_values(
+            text, helix_config.included_options(Path(config_dir), text))
+        try:
+            status = await self.helix.klippy_apis.query_objects({"configfile": ["config"]})
+        except Exception:
+            return False
+        return block_loaded(expected, status.get("configfile", {}).get("config"))
+
+    async def _on_klippy_started(self, *_: Any) -> None:
+        """Klipper restarted, so it has read every file the plugin wrote: no
+        restart is pending any more, and none is required to keep a
+        SAVE_CONFIG block edit."""
+        self._klippy_restarted = True
+        await self.sync()
 
     async def _handle_sync(self, web_request: Any) -> Dict[str, Any]:
         await self.sync()
@@ -304,14 +410,20 @@ class CompanionManager:
         klipper_path = info.get("klipper_path") or None
         error = info.get("state_message", "") if info.get("state") == "error" else ""
         objects: Optional[List[str]] = None
-        job_active = False
+        # Klipper reads printer.cfg while it starts, before Moonraker reports
+        # it started: a block edit made then is never read by that run, and the
+        # run's own copy of the old block would overwrite it. Edits wait for
+        # ready, like they wait for a job.
+        job_active = info.get("state") == "startup"
         if info.get("state") == "ready":
             try:
                 objects = list(await apis.get_object_list())
                 stats = await apis.query_objects({"print_stats": ["state"]})
                 job_active = stats.get("print_stats", {}).get("state") in ("printing", "paused")
             except Exception:
+                # An unread print state is not an idle one: block edits wait.
                 objects = None
+                job_active = True
         return klipper_path, objects, error, job_active
 
     async def sync(self, *_: Any) -> None:
@@ -332,6 +444,17 @@ class CompanionManager:
                                job_active=job_active)
         by_name = {c.name: c for c in COMPANIONS}
         before = self.status()
+        if self._klippy_restarted:
+            self._klippy_restarted = False
+            loaded = await self._block_loaded(config_dir)
+            for entry in self.state.values():
+                entry["restart_pending"] = False
+                if loaded:
+                    entry.pop("restart_required", None)
+                    entry.pop("message", None)
+            if loaded:
+                clear_pending_marker(config_dir)
+        block_edit = None
         for action in actions:
             kind = action[0]
             c = by_name.get(action[1]) if len(action) > 1 else None
@@ -340,7 +463,7 @@ class CompanionManager:
                     install(c, self.fs, plugin_dir=self.plugin_dir,
                             klipper_path=klipper_path, config_dir=config_dir)
                     record_links(config_dir, klipper_path, c, present=True)
-                    ensure_include(config_dir)
+                    block_edit = self._ensure_include(config_dir, job_active) or block_edit
                     self.state[c.name] = {"installed": True, "restart_pending": False,
                                           "reason": None}
                 elif kind == "remove":
@@ -368,7 +491,7 @@ class CompanionManager:
                 c.name, {}).get("installed", installed.get(c.name, {}).get("cfg"))
                 for c in COMPANIONS):
             try:
-                ensure_include(config_dir)
+                block_edit = self._ensure_include(config_dir, job_active) or block_edit
             except OSError:
                 logging.exception("HelixPrint: companion include repair failed")
         for c in COMPANIONS:
@@ -378,6 +501,20 @@ class CompanionManager:
             if (objects is not None and self.state[c.name].get("reason") == c.missing_reason
                     and any(o in objects for o in c.needs_any)):
                 self.state[c.name]["reason"] = None
+        restarting = any(a[0] == "restart" for a in actions)
+        if block_edit is not None and block_edit.message() and not restarting:
+            try:
+                write_pending_marker(config_dir, block_edit.message())
+            except OSError:
+                logging.exception("HelixPrint: could not record the pending Klipper restart")
+        pending = read_pending_marker(config_dir)
+        if pending is not None:
+            # Klipper must restart before a SAVE_CONFIG, or the edit is lost;
+            # the screen offers its own restart on this flag. A restart this
+            # sync already sent needs no offer.
+            for entry in self.state.values():
+                entry["restart_required"] = True
+                entry["message"] = pending
         if self.status() != before:
             self.helix.notify_features_changed()
 

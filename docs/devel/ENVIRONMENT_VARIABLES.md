@@ -2467,6 +2467,8 @@ Exported by the firmware's launch hook; it may also sit in `helixscreen.env`. Wh
 
 Without the variable, two older safety nets still recognise a firmware's own package where they can (`helix::board::firmware_manages_updates()`, today PAXX's `/oem/apps/helixscreen` on a Snapmaker U1): the in-app updater stays off and the HelixPrint plugin is not offered for install. Nothing else keys on the path.
 
+The plugin cannot see the variable, so the firmware also sets `firmware_managed: True` in the `[helix_print]` section of `moonraker.conf`. With it the plugin never edits printer.cfg: the PLR mesh-include `add` and `remove` refuse with `plr_firmware_managed` (403), and the companion sync (the Klipper modules `pa_gauge` and `lane_pa` use) adds no include and repairs no SAVE_CONFIG block (`moonraker-plugin/helix_companions.py#ensure_include`). The app, under `helix::firmware_supervised()`, treats those features as unavailable and hides their switches (`include/helix_plugin_features.h#plugin_feature_edits_printer_cfg`); the firmware's own config has to load the companion sections.
+
 What the firmware provides instead: the HelixPrint plugin (`moonraker-plugin/helix_print.py` from the package, loaded the way it loads its other Moonraker components) with a `[helix_print]` section, the helper macro include if it wants the macro-backed features, and any Spoolman or timelapse configuration.
 
 ### `HELIX_DISABLE_AUTO_UPDATES`

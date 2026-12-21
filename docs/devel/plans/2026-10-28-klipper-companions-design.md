@@ -128,8 +128,8 @@ leaves its stream running until the kernel OOM-kills klippy, so it is not used.
   its quality verdict. Storage and apply are the Pressure Advance Tuning feature's, not new
   ones (`docs/devel/PRESSURE_ADVANCE_TUNING.md`): the measured K goes through Save to Spool
   (Spoolman filament extra `pressure_advance`, plus the `helix-screen`/`pressure_advance`
-  Moonraker key), is sent through `src/ui/print/tune_controller.cpp#set_pressure_advance`, and comes back
-  at spool activation through `src/printer/spoolman_active_spool_sync.cpp#apply_saved_pressure_advance`.
+  Moonraker key), is sent through `src/print/tune_controller.cpp#set_pressure_advance`, and comes back
+  when a lane or spool becomes active through `src/printer/lane_pa_applier.cpp#apply`.
   A measured result and a by-eye result are the same record, with a `source` field telling
   them apart.
 

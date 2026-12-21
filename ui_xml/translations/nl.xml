@@ -258,6 +258,7 @@
   <translation tag="A print is on the bed. {} may move the toolhead into it. Run it?" nl="Er ligt een print op het bed. {} kan de printkop ertegenaan bewegen. Uitvoeren?"/>
   <translation tag="A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes." nl="Er loopt een print op deze gate. HelixScreen heeft zijn eigen kopie gewist; wis hem opnieuw zodra de print klaar is."/>
   <translation tag="A print is running. Apply the result after it ends." nl="Er loopt een print. Pas het resultaat toe als die klaar is."/>
+  <translation tag="A print is running. Restart Klipper after it ends." nl="Er loopt een print. Start Klipper opnieuw als die klaar is."/>
   <translation tag="A print started" nl="Er is een print gestart"/>
   <translation tag="A print started while spools are marked as on the bed. If they are still there, stop the printer now with the E-stop." nl="Er is een print gestart terwijl spoelen als &apos;op het bed&apos; gemarkeerd staan. Liggen ze er nog, stop de printer dan nu met de noodstop."/>
   <translation tag="A print started, so the calibration did not start." nl="Er is een print gestart, dus de kalibratie is niet gestart."/>
@@ -6029,6 +6030,7 @@
   <translation tag="This light chip controls" nl="Deze lichtchip bedient"/>
   <translation tag="This looks like a {}, but it is set up as a {}" nl="Dit lijkt een {}, maar is ingesteld als {}"/>
   <translation tag="This may take up to 30 seconds" nl="Dit kan tot 30 seconden duren"/>
+  <translation tag="This network allows only WPA3, which this screen may not support. Try a network that allows WPA2." nl="Dit netwerk staat alleen WPA3 toe, wat dit scherm mogelijk niet ondersteunt. Probeer een netwerk dat WPA2 toestaat."/>
   <translation tag="This nozzle size can&apos;t be changed here" nl="Deze nozzlediameter kan hier niet worden gewijzigd"/>
   <translation tag="This one is best" nl="Deze is het best"/>
   <translation tag="This one is hands-on. Stay at the printer and watch each strip as it prints: if one goes too low, back off at once." nl="Hier moet je erbij blijven. Blijf bij de printer en kijk naar elke strook terwijl die print: komt er een te laag, draai dan meteen terug."/>
@@ -6088,6 +6090,7 @@
   <translation tag="This screen can&apos;t play videos" nl="Dit scherm kan geen video&apos;s afspelen"/>
   <translation tag="This screen can&apos;t play videos. Scan the code with your phone to watch the timelapse." nl="Dit scherm kan geen video&apos;s afspelen. Scan de code met je telefoon om de timelapse te bekijken."/>
   <translation tag="This screen goes on once the printer is back." nl="Dit scherm gaat verder zodra de printer terug is."/>
+  <translation tag="This screen uses 2.4 GHz only. If your router steers devices to 5 GHz, turn that off or use a 2.4 GHz network." nl="Dit scherm gebruikt alleen 2,4 GHz. Als je router apparaten naar 5 GHz stuurt, zet dat uit of gebruik een 2,4 GHz-netwerk."/>
   <translation tag="This sets the nozzle size in the printer config." nl="Dit stelt de nozzlediameter in de printerconfiguratie in."/>
   <translation tag="This slot feeds no tool" nl="Dit slot voedt geen tool"/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." nl="Deze spoel is leeg, dus de CFS kan het resterende filament niet terugtrekken."/>

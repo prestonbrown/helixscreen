@@ -33,6 +33,7 @@ void PrinterPluginStatusState::clear_data() {
     version_.clear();
     disabled_ = false;
     features_.clear();
+    restart_offered_ = false;
     *stored_opt_ins_ = nlohmann::json::object();
 }
 
@@ -124,7 +125,8 @@ void PrinterPluginStatusState::publish_features() {
         const PluginSwitchFeature& f = kPluginSwitchFeatures[i];
         // Until the probe answers, nothing is known to offer or switch.
         const PluginSwitchMode mode =
-            helix_plugin_state() < 0
+            helix_plugin_state() < 0 || (helix::platform_defaults_to_external_updates() &&
+                                         plugin_feature_edits_printer_cfg(f.name))
                 ? PluginSwitchMode::Hidden
                 : plugin_switch_mode(service_has_helix_plugin(), features_, f.name, f.min_version,
                                      f.has_fallback, screen_local());

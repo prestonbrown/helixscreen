@@ -258,6 +258,7 @@
   <translation tag="A print is on the bed. {} may move the toolhead into it. Run it?" es="Hay una impresión en la cama. {} puede mover el cabezal contra ella. ¿Ejecutarlo?"/>
   <translation tag="A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes." es="Se está imprimiendo en este gate. HelixScreen borró su propia copia; bórralo de nuevo cuando termine la impresión."/>
   <translation tag="A print is running. Apply the result after it ends." es="Hay una impresión en curso. Aplica el resultado cuando termine."/>
+  <translation tag="A print is running. Restart Klipper after it ends." es="Hay una impresión en curso. Reinicia Klipper cuando termine."/>
   <translation tag="A print started" es="Se inició una impresión"/>
   <translation tag="A print started while spools are marked as on the bed. If they are still there, stop the printer now with the E-stop." es="Se inició una impresión con bobinas marcadas como en la cama. Si siguen ahí, detén la impresora ahora con la Parada de Emergencia."/>
   <translation tag="A print started, so the calibration did not start." es="Se inició una impresión, así que la calibración no se inició."/>
@@ -6029,6 +6030,7 @@
   <translation tag="This light chip controls" es="Este chip de luz controla"/>
   <translation tag="This looks like a {}, but it is set up as a {}" es="Esta impresora parece una {}, pero está configurada como {}"/>
   <translation tag="This may take up to 30 seconds" es="Esto puede tardar hasta 30 segundos"/>
+  <translation tag="This network allows only WPA3, which this screen may not support. Try a network that allows WPA2." es="Esta red solo admite WPA3, que esta pantalla puede no admitir. Pruebe una red que admita WPA2."/>
   <translation tag="This nozzle size can&apos;t be changed here" es="Aquí no se puede cambiar el tamaño de esta boquilla"/>
   <translation tag="This one is best" es="Esta es la mejor"/>
   <translation tag="This one is hands-on. Stay at the printer and watch each strip as it prints: if one goes too low, back off at once." es="Esto requiere tu atención. Quédate junto a la impresora y observa cada tira mientras se imprime: si una queda demasiado baja, retrocede enseguida."/>
@@ -6088,6 +6090,7 @@
   <translation tag="This screen can&apos;t play videos" es="Esta pantalla no puede reproducir vídeos"/>
   <translation tag="This screen can&apos;t play videos. Scan the code with your phone to watch the timelapse." es="Esta pantalla no puede reproducir vídeos. Escanea el código con tu teléfono para ver el timelapse."/>
   <translation tag="This screen goes on once the printer is back." es="Esta pantalla continuará cuando la impresora vuelva."/>
+  <translation tag="This screen uses 2.4 GHz only. If your router steers devices to 5 GHz, turn that off or use a 2.4 GHz network." es="Esta pantalla solo usa 2,4 GHz. Si su router dirige los dispositivos a 5 GHz, desactívelo o use una red de 2,4 GHz."/>
   <translation tag="This sets the nozzle size in the printer config." es="Esto establece el tamaño de la boquilla en la configuración de la impresora."/>
   <translation tag="This slot feeds no tool" es="Esta ranura no alimenta ninguna herramienta"/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." es="Esta bobina se agotó, así que el CFS no puede retraer el filamento sobrante."/>

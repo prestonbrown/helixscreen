@@ -286,6 +286,7 @@ translations:
   A print is on the bed. {} may move the toolhead into it. Run it?: 'Na stole jest wydruk. {} może wjechać w niego głowicą. Uruchomić?'
   A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes.: Na tym gate trwa druk. HelixScreen wyczyścił własną kopię; wyczyść ponownie po zakończeniu druku.
   A print is running. Apply the result after it ends.: Trwa druk. Zastosuj wynik po jego zakończeniu.
+  A print is running. Restart Klipper after it ends.: "Trwa drukowanie. Uruchom Klipper ponownie po jego zakończeniu."
   A print started: Rozpoczęto druk
   A print started while spools are marked as on the bed. If they are still there, stop the printer now with the E-stop.: Rozpoczęto druk, gdy szpule są oznaczone jako leżące na stole. Jeśli nadal tam są, zatrzymaj drukarkę teraz przyciskiem E-stop.
   A print started, so the calibration did not start.: Rozpoczęto druk, więc kalibracja się nie zaczęła.
@@ -6369,6 +6370,7 @@ translations:
   This looks like a {}, but it is set up as a {}: Wygląda to na {}, ale jest skonfigurowane jako {}
   This may take up to 30 seconds: To może potrwać do 30 sekund
   Needs file analysis, which isn't running.: Wymaga analizy plików, która nie działa.
+  This network allows only WPA3, which this screen may not support. Try a network that allows WPA2.: Ta sieć dopuszcza tylko WPA3, którego ten ekran może nie obsługiwać. Spróbuj sieci, która dopuszcza WPA2.
   This nozzle size can't be changed here: "Rozmiaru tej dyszy nie można tu zmienić"
   This one is best: Ten jest najlepszy
   'This one is hands-on. Stay at the printer and watch each strip as it prints: if one goes too low, back off at once.': 'Ten test wymaga twojej obecności. Zostań przy drukarce i obserwuj każdy pasek podczas druku: jeśli któryś zejdzie za nisko, od razu się wycofaj.'
@@ -6433,6 +6435,7 @@ translations:
   This screen can't play videos: Ten ekran nie odtwarza filmów
   This screen can't play videos. Scan the code with your phone to watch the timelapse.: Ten ekran nie odtwarza filmów. Zeskanuj kod telefonem, aby obejrzeć timelapse.
   This screen goes on once the printer is back.: "Ten ekran będzie kontynuował, gdy drukarka wróci."
+  This screen uses 2.4 GHz only. If your router steers devices to 5 GHz, turn that off or use a 2.4 GHz network.: Ten ekran używa tylko 2,4 GHz. Jeśli router kieruje urządzenia na 5 GHz, wyłącz to lub użyj sieci 2,4 GHz.
   This sets the nozzle size in the printer config.: "Ustawia rozmiar dyszy w konfiguracji drukarki."
   This slot feeds no tool: Ten slot nie zasila żadnego narzędzia
   This spool ran out, so the CFS cannot pull the leftover filament back.: Ta szpula się skończyła, więc CFS nie może cofnąć pozostałego filamentu.

@@ -727,6 +727,7 @@ src/ui/debug/ui_debug_bundle_modal.cpp
 src/ui/filament/ui_guided_load_modal.cpp
 src/ui/components/ui_dialog.cpp
 src/ui/effects/ui_effects.cpp
+src/ui/ui_config_restart_offer.cpp
 src/ui/ui_emergency_stop.cpp
 src/ui/print/ui_exclude_mode_controller.cpp
 src/ui/print/ui_exclude_object_badges.cpp

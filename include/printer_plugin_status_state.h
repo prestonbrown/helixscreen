@@ -7,6 +7,7 @@
 #include "helix_plugin_features.h"
 #include "json_fwd.h"
 #include "pa_calibration.h"
+#include "platform_info.h"
 #include "plr_backend.h"
 #include "print_photos.h"
 #include "signal_macro_names.h"
@@ -159,6 +160,13 @@ class PrinterPluginStatusState {
             return;
         }
         features_ = std::move(features);
+        // A restart offer is made once per pending restart: a new connection
+        // offers it again while it is pending (a toggle's or a profile write's
+        // re-read does not), and a map without it re-arms the next one.
+        if (announce == FeatureAnnounce::NewConnection ||
+            plugin_restart_message(features_).empty()) {
+            restart_offered_ = false;
+        }
         publish_features();
         if (subjects_initialized_) {
             lv_subject_set_int(&helix_plugin_probe_seq_,
@@ -169,6 +177,18 @@ class PrinterPluginStatusState {
         return features_;
     }
 
+    /// The restart message to offer now: set when a feature reports a pending
+    /// restart that has not been offered since it began or since the last
+    /// connection. Each pending restart is returned once.
+    std::string take_restart_offer() {
+        std::string message = plugin_restart_message(features_);
+        if (message.empty() || restart_offered_) {
+            return {};
+        }
+        restart_offered_ = true;
+        return message;
+    }
+
     /// Forget what the plugin's status reported, touching no subject. For
     /// PrinterStateTestAccess::clear_data, so one test's probe does not decide
     /// the next one's plugin features on the shared singleton.
@@ -177,6 +197,10 @@ class PrinterPluginStatusState {
     /// Whether plugin feature @p name, at contract @p min_version or newer, is
     /// usable now. Gate plugin-backed behaviour on this, never on version().
     PluginFeatureState plugin_feature(const std::string& name, int min_version) const {
+        if (helix::platform_defaults_to_external_updates() &&
+            plugin_feature_edits_printer_cfg(name)) {
+            return PluginFeatureState::Absent;
+        }
         return plugin_feature_state(service_has_helix_plugin(), features_, name, min_version);
     }
 
@@ -331,6 +355,7 @@ class PrinterPluginStatusState {
     std::string version_;
     bool disabled_ = false;
     PluginFeatureMap features_;
+    bool restart_offered_ = false;
 
     // Plugin status subjects (tri-state: -1=unknown, 0=no, 1=yes)
     helix::Subject helix_plugin_installed_{}; // HelixPrint Klipper plugin

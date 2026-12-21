@@ -112,6 +112,8 @@ class ConfigPollutionFixture : public HelixTestFixture {
 
     void TearDown() {
         helix::led::LedController::instance().deinit();
+        // load_config() leaves the sandbox's enabled flag and mappings in the singleton.
+        helix::led::LedAutoState::instance().deinit();
         ConfigTestAccess::instance_ref() = saved_instance_;
         fs::remove_all(temp_dir);
         if (had_config_dir_) {

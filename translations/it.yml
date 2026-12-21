@@ -288,6 +288,7 @@ translations:
   A print is on the bed. {} may move the toolhead into it. Run it?: 'C''è una stampa sul piano. {} può spostare la testina contro di essa. Eseguirla?'
   A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes.: Una stampa è in corso su questo gate. HelixScreen ha svuotato la propria copia; svuotalo di nuovo a stampa terminata.
   A print is running. Apply the result after it ends.: È in corso una stampa. Applica il risultato quando finisce.
+  A print is running. Restart Klipper after it ends.: "Una stampa è in corso. Riavvia Klipper al termine."
   A print started: 'È iniziata una stampa'
   A print started while spools are marked as on the bed. If they are still there, stop the printer now with the E-stop.: "È partita una stampa mentre le bobine risultano sul piano. Se sono ancora lì, ferma subito la stampante con l'arresto emergenza."
   A print started, so the calibration did not start.: "È partita una stampa, quindi la calibrazione non è stata avviata."
@@ -6277,6 +6278,7 @@ translations:
   This looks like a {}, but it is set up as a {}: Questa stampante sembra una {}, ma è configurata come {}
   This may take up to 30 seconds: Questo potrebbe richiedere fino a 30 secondi
   Needs file analysis, which isn't running.: "Richiede l'analisi dei file, che non è attiva."
+  This network allows only WPA3, which this screen may not support. Try a network that allows WPA2.: Questa rete consente solo WPA3, che questo schermo potrebbe non supportare. Prova una rete che consenta WPA2.
   This nozzle size can't be changed here: "La dimensione di questo ugello non può essere cambiata qui"
   This one is best: Questa è la migliore
   'This one is hands-on. Stay at the printer and watch each strip as it prints: if one goes too low, back off at once.': 'Questo test richiede la tua presenza. Resta vicino alla stampante e guarda ogni striscia mentre viene stampata: se una scende troppo, risali subito.'
@@ -6341,6 +6343,7 @@ translations:
   This screen can't play videos: 'Questo schermo non può riprodurre video'
   This screen can't play videos. Scan the code with your phone to watch the timelapse.: 'Questo schermo non può riprodurre video. Scansiona il codice con il telefono per guardare il timelapse.'
   This screen goes on once the printer is back.: "Questa schermata prosegue quando la stampante torna disponibile."
+  This screen uses 2.4 GHz only. If your router steers devices to 5 GHz, turn that off or use a 2.4 GHz network.: Questo schermo usa solo 2,4 GHz. Se il router indirizza i dispositivi su 5 GHz, disattiva questa funzione o usa una rete a 2,4 GHz.
   This sets the nozzle size in the printer config.: "Imposta la dimensione dell'ugello nella configurazione della stampante."
   This slot feeds no tool: 'Questo slot non alimenta alcuno strumento'
   This spool ran out, so the CFS cannot pull the leftover filament back.: 'Questa bobina è finita, quindi il CFS non può ritirare il filamento rimasto.'

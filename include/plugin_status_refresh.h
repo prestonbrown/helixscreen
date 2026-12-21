@@ -12,13 +12,18 @@
 #include "core/observer_guard.h"
 #include "history_job_events.h"
 
+#include <functional>
+#include <string>
+
 namespace helix {
 
 class IMoonrakerClient;
 
 class PluginStatusRefresh {
   public:
-    PluginStatusRefresh();
+    /// @p on_restart_needed gets the plugin's message once for each pending
+    /// restart of Klipper (a config edit it made that a restart must keep).
+    explicit PluginStatusRefresh(std::function<void(const std::string&)> on_restart_needed = {});
     ~PluginStatusRefresh() = default;
 
     PluginStatusRefresh(const PluginStatusRefresh&) = delete;
@@ -30,6 +35,13 @@ class PluginStatusRefresh {
 
   private:
     void on_probed();
+    /// Offer the plugin's pending restart, once, unless a job holds the
+    /// machine: the offer then waits for the lifecycle to go idle.
+    void offer_restart_if_pending();
+
+    ObserverGuard lifecycle_observer_;
+
+    std::function<void(const std::string&)> on_restart_needed_;
 
     ObserverGuard probe_observer_;
     HistoryJobEvents history_events_;

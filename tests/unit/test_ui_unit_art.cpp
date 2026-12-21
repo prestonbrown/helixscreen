@@ -1233,18 +1233,35 @@ lv_result_t counting_png_open(lv_image_decoder_t* decoder, lv_image_decoder_dsc_
     return g_png_open(decoder, dsc);
 }
 
-void count_png_opens() {
-    for (lv_image_decoder_t* d = lv_image_decoder_get_next(nullptr); d;
-         d = lv_image_decoder_get_next(d)) {
-        if (d->open_cb == counting_png_open)
-            return;
-        if (d->name && std::string(d->name) == "LODEPNG") {
-            g_png_open = d->open_cb;
-            d->open_cb = counting_png_open;
-            return;
+/// Counts PNG opens for one case and puts the decoder's open back when the case ends.
+/// The decoders live for the whole process and the overlay work counter wraps the same
+/// open: a wrapper left behind here becomes the counter's original while the counter's
+/// wrapper is this one's, and the next PNG decode recurses until the stack runs out.
+class PngOpenCounter {
+  public:
+    PngOpenCounter() {
+        for (lv_image_decoder_t* d = lv_image_decoder_get_next(nullptr); d;
+             d = lv_image_decoder_get_next(d)) {
+            if (d->name && std::string(d->name) == "LODEPNG" && d->open_cb != counting_png_open) {
+                decoder_ = d;
+                g_png_open = d->open_cb;
+                d->open_cb = counting_png_open;
+                return;
+            }
         }
     }
-}
+    ~PngOpenCounter() {
+        if (decoder_ && decoder_->open_cb == counting_png_open) {
+            decoder_->open_cb = g_png_open;
+        }
+        g_png_open = nullptr;
+    }
+    PngOpenCounter(const PngOpenCounter&) = delete;
+    PngOpenCounter& operator=(const PngOpenCounter&) = delete;
+
+  private:
+    lv_image_decoder_t* decoder_ = nullptr;
+};
 
 /// Four lanes, each wound to @p fill, so every lane's tint and shading sit under a fill mask.
 std::vector<UnitArtLane> wound_lanes(float fill, uint32_t color = 0x2F6FD6) {
@@ -1267,7 +1284,7 @@ lv_obj_t* full_cfs(lv_obj_t* parent) {
 
 TEST_CASE_METHOD(LVGLTestFixture, "unit art: a part-wound drawing reads each layer's PNG once",
                  "[ams][unit-art][unit-art-decode]") {
-    count_png_opens();
+    const PngOpenCounter png_opens;
     REQUIRE(g_png_open != nullptr);
     lv_obj_t* art = full_cfs(test_screen());
     g_png_opens = 0;
@@ -1279,7 +1296,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "unit art: a part-wound drawing reads each lay
 
 TEST_CASE_METHOD(LVGLTestFixture, "unit art: a new lane color redraws without reading a PNG",
                  "[ams][unit-art][unit-art-decode]") {
-    count_png_opens();
+    const PngOpenCounter png_opens;
     lv_obj_t* art = full_cfs(test_screen());
     unit_art_set_drawing(art, "cfs", wound_lanes(0.5f));
     const int images = unit_art_detail::flat_images_built();
@@ -1291,7 +1308,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "unit art: a new lane color redraws without re
 
 TEST_CASE_METHOD(LVGLTestFixture, "unit art: memory pressure frees the decoded layers",
                  "[ams][unit-art][unit-art-decode]") {
-    count_png_opens();
+    const PngOpenCounter png_opens;
     lv_obj_t* art = full_cfs(test_screen());
     unit_art_set_drawing(art, "cfs", wound_lanes(0.5f));
     REQUIRE(unit_art_detail::decoded_layer_bytes(art) > 0);
@@ -1327,7 +1344,7 @@ TEST_CASE_METHOD(
     LVGLTestFixture,
     "unit art: with the image cache serving, a part-wound drawing keeps no pixels of its own",
     "[ams][unit-art][unit-art-decode]") {
-    count_png_opens();
+    const PngOpenCounter png_opens;
     GoodTierImageCache cache;
     lv_obj_t* art = full_cfs(test_screen());
     g_png_opens = 0;
@@ -1348,7 +1365,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(LVGLTestFixture,
                  "unit art: a cache too small to serve the layers is not filled by them",
                  "[ams][unit-art][unit-art-decode]") {
-    count_png_opens();
+    const PngOpenCounter png_opens;
     // 2 MB cannot hold a drawing's layers, so the drawing keeps its own decoded copies.
     helix::apply_image_cache_bytes(helix::image_cache_bytes(2048));
     struct Off {
@@ -1370,7 +1387,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
 TEST_CASE_METHOD(LVGLTestFixture,
                  "unit art: a cache emptied under pressure hands the layers back to the drawing",
                  "[ams][unit-art][unit-art-decode]") {
-    count_png_opens();
+    const PngOpenCounter png_opens;
     GoodTierImageCache cache;
     lv_obj_t* art = full_cfs(test_screen());
     unit_art_set_drawing(art, "cfs", wound_lanes(0.5f));

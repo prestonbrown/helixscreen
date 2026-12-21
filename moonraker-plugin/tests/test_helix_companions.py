@@ -179,6 +179,7 @@ class FakeApis:
         self.info = info
         self.objects = objects
         self.print_state = print_state
+        self.config = {}
         self.gcode = []
 
     async def get_klippy_info(self):
@@ -190,7 +191,10 @@ class FakeApis:
         return self.objects
 
     async def query_objects(self, objects):
-        return {"print_stats": {"state": self.print_state}}
+        if self.print_state == "unreadable":
+            raise RuntimeError("Klippy went away")
+        return {"print_stats": {"state": self.print_state},
+                "configfile": {"config": self.config}}
 
     async def run_gcode(self, script):
         self.gcode.append(script)
@@ -365,3 +369,241 @@ async def test_sync_leaves_a_correct_printer_cfg_byte_identical(tmp_path):
     await manager.sync()
     assert cfg.read_bytes() == first
     assert (config / "printer.cfg.helixscreen-bak").read_bytes() == backup
+
+
+_SPLIT = (_SAVE + hc.INCLUDE_MARKER + "\n" + hc.INCLUDE_LINE + "\n\n"
+          "#*# <---------------------- SAVE_CONFIG ---------------------->\n"
+          "#*# DO NOT EDIT THIS BLOCK OR BELOW. The contents are auto-generated.\n"
+          "#*#\n#*# [probe]\n#*# z_offset = 2.0\n")
+
+
+def _split_manager(tmp_path, print_state):
+    plugin, klipper, config = _tree(tmp_path)
+    cfg = config / "printer.cfg"
+    cfg.write_text("[printer]\n")
+    apis = FakeApis({"klipper_path": str(klipper), "state": "ready"}, objects=FORCE,
+                    print_state=print_state)
+    manager = hc.CompanionManager(FakeHelix(apis, {"pa_gauge"}, str(config)),
+                                  plugin_dir=str(plugin))
+    return manager, cfg, config
+
+
+@pytest.mark.asyncio
+async def test_sync_merges_a_split_save_config_block_after_a_timestamped_backup(tmp_path):
+    from klipper_autosave import read_autosave
+    manager, cfg, config = _split_manager(tmp_path, "standby")
+    await manager.sync()
+    broken = "[printer]\n" + _SPLIT
+    cfg.write_text(broken)
+    assert read_autosave(broken) is None
+    await manager.sync()
+    assert read_autosave(cfg.read_text()) == {"stepper_z": {"position_endstop": "0.5"},
+                                              "probe": {"z_offset": "2.0"}}
+    assert cfg.read_text().count(hc.INCLUDE_LINE) == 1
+    backups = list((config / ".helix_backups").glob("printer.cfg.helixbak-*"))
+    assert [b.read_text() for b in backups] == [broken]
+
+
+@pytest.mark.asyncio
+async def test_sync_leaves_a_split_save_config_block_alone_while_printing(tmp_path):
+    manager, cfg, config = _split_manager(tmp_path, "standby")
+    await manager.sync()
+    broken = "[printer]\n" + _SPLIT
+    cfg.write_text(broken)
+    manager.helix.klippy_apis.print_state = "printing"
+    await manager.sync()
+    assert cfg.read_text() == broken
+    assert not (config / ".helix_backups").exists()
+    manager.helix.klippy_apis.print_state = "standby"
+    await manager.sync()
+    assert cfg.read_text() != broken
+
+
+@pytest.mark.asyncio
+async def test_sync_after_a_block_edit_reports_restart_required(tmp_path):
+    manager, cfg, config = _split_manager(tmp_path, "standby")
+    await manager.sync()
+    cfg.write_text("[printer]\n" + _SPLIT)
+    await manager.sync()
+    entry = manager.status()["helix_pa_gauge"]
+    assert entry["restart_required"] is True
+    assert "restarted before any SAVE_CONFIG" in entry["message"]
+
+
+@pytest.mark.asyncio
+async def test_sync_leaves_an_unreadable_save_config_block_alone(tmp_path):
+    manager, cfg, config = _split_manager(tmp_path, "standby")
+    await manager.sync()
+    bad = "[printer]\n" + _SAVE + "\n" + _SAVE.replace("#*# [", "#*# stray line\n#*# [", 1)
+    cfg.write_text(bad)
+    await manager.sync()
+    assert cfg.read_text() == bad
+    assert "restart_required" not in manager.status()["helix_pa_gauge"]
+
+
+@pytest.mark.asyncio
+async def test_a_klippy_restart_clears_the_pending_and_required_flags(tmp_path):
+    manager, cfg, config = _split_manager(tmp_path, "standby")
+    await manager.sync()
+    assert manager.status()["helix_pa_gauge"]["restart_pending"] is True
+    cfg.write_text("[printer]\n" + _SPLIT)
+    await manager.sync()
+    assert manager.status()["helix_pa_gauge"]["restart_required"] is True
+    # Another sync with no restart keeps both.
+    await manager.sync()
+    entry = manager.status()["helix_pa_gauge"]
+    assert entry["restart_pending"] is True and entry["restart_required"] is True
+    manager.helix.klippy_apis.config = {"stepper_z": {"position_endstop": "0.5"}, "probe": {"z_offset": "2.0"}}
+    await manager._on_klippy_started()
+    entry = manager.status()["helix_pa_gauge"]
+    assert entry["restart_pending"] is False
+    assert "restart_required" not in entry and "message" not in entry
+
+
+@pytest.mark.asyncio
+async def test_sync_leaves_the_block_alone_when_the_print_state_cannot_be_read(tmp_path):
+    manager, cfg, config = _split_manager(tmp_path, "standby")
+    await manager.sync()
+    broken = "[printer]\n" + _SPLIT
+    cfg.write_text(broken)
+    manager.helix.klippy_apis.print_state = "unreadable"
+    await manager.sync()
+    assert cfg.read_text() == broken
+
+
+@pytest.mark.asyncio
+async def test_a_block_edit_in_a_sync_that_restarts_klipper_asks_for_no_second_restart(tmp_path):
+    plugin, klipper, config = _tree(tmp_path)
+    (config / "helix_companions").mkdir()
+    (config / "helix_companions" / "helix_pa_gauge.cfg").write_text("[helix_pa_gauge]\n")
+    cfg = config / "printer.cfg"
+    cfg.write_text("[printer]\n" + _SPLIT)
+    apis = FakeApis({"klipper_path": str(klipper), "state": "error",
+                     "state_message": "Section 'helix_pa_gauge' is not a valid config section"})
+    manager = hc.CompanionManager(FakeHelix(apis, {"pa_gauge"}, str(config)),
+                                  plugin_dir=str(plugin))
+    await manager.sync()
+    assert apis.gcode == ["RESTART"]
+    assert cfg.read_text().count("<--") == 1  # the block was merged
+    assert "restart_required" not in manager.status()["helix_pa_gauge"]
+
+
+@pytest.mark.asyncio
+async def test_sync_during_klippy_startup_leaves_the_block_alone(tmp_path):
+    # Klipper read printer.cfg before Moonraker reports it started: an edit now
+    # is never read by that run, and the clear at klippy_started would hide it.
+    manager, cfg, config = _split_manager(tmp_path, "standby")
+    await manager.sync()
+    broken = "[printer]\n" + _SPLIT
+    cfg.write_text(broken)
+    manager.helix.klippy_apis.info["state"] = "startup"
+    await manager.sync()
+    assert cfg.read_text() == broken
+    manager.helix.klippy_apis.info["state"] = "ready"
+    await manager.sync()
+    assert cfg.read_text() != broken
+
+
+@pytest.mark.asyncio
+async def test_the_pending_restart_survives_a_moonraker_restart_until_klippy_starts(tmp_path):
+    manager, cfg, config = _split_manager(tmp_path, "standby")
+    await manager.sync()
+    cfg.write_text("[printer]\n" + _SPLIT)
+    await manager.sync()
+    assert manager.status()["helix_pa_gauge"]["restart_required"] is True
+    # A new process: no memory of the edit, a repaired file.
+    reborn = hc.CompanionManager(manager.helix, plugin_dir=manager.plugin_dir)
+    await reborn.sync()
+    assert reborn.status()["helix_pa_gauge"]["restart_required"] is True
+    manager.helix.klippy_apis.config = {"stepper_z": {"position_endstop": "0.5"}, "probe": {"z_offset": "2.0"}}
+    await reborn._on_klippy_started()
+    assert "restart_required" not in reborn.status()["helix_pa_gauge"]
+    again = hc.CompanionManager(manager.helix, plugin_dir=manager.plugin_dir)
+    await again.sync()
+    assert "restart_required" not in again.status()["helix_pa_gauge"]
+
+
+@pytest.mark.asyncio
+async def test_firmware_managed_installs_never_write_printer_cfg(tmp_path):
+    plugin, klipper, config = _tree(tmp_path)
+    cfg = config / "printer.cfg"
+    cfg.write_text("[printer]\n")
+    apis = FakeApis({"klipper_path": str(klipper), "state": "ready"}, objects=FORCE)
+    helix = FakeHelix(apis, {"pa_gauge"}, str(config))
+    helix.firmware_managed = True
+    manager = hc.CompanionManager(helix, plugin_dir=str(plugin))
+    await manager.sync()
+    cfg.write_text("[printer]\n" + _SPLIT)
+    await manager.sync()
+    assert cfg.read_text() == "[printer]\n" + _SPLIT
+    assert not (config / "printer.cfg.helixscreen-bak").exists()
+    assert not (config / ".helix_backups").exists()
+
+
+@pytest.mark.asyncio
+async def test_klippy_started_keeps_the_pending_restart_until_klipper_holds_the_merged_block(
+        tmp_path):
+    manager, cfg, config = _split_manager(tmp_path, "standby")
+    await manager.sync()
+    cfg.write_text("[printer]\n" + _SPLIT)
+    await manager.sync()
+    apis = manager.helix.klippy_apis
+    # A reconnect to a Klipper that never restarted: it still holds the old block.
+    apis.config = {"stepper_z": {"position_endstop": "0.5"}}
+    await manager._on_klippy_started()
+    assert manager.status()["helix_pa_gauge"]["restart_required"] is True
+    assert (config / hc.PENDING_MARKER).exists()
+    # The query fails: still pending.
+    async def broken(objects):
+        raise RuntimeError("gone")
+    apis.query_objects = broken
+    await manager._on_klippy_started()
+    assert manager.status()["helix_pa_gauge"]["restart_required"] is True
+    # Klipper restarted and holds the merged values.
+    async def loaded(objects):
+        return {"print_stats": {"state": "standby"}, "configfile": {"config": {
+            "stepper_z": {"position_endstop": "0.5"}, "probe": {"z_offset": "2.0"}}}}
+    apis.query_objects = loaded
+    await manager._on_klippy_started()
+    assert "restart_required" not in manager.status()["helix_pa_gauge"]
+    assert not (config / hc.PENDING_MARKER).exists()
+
+
+def _loaded(config):
+    async def query(objects):
+        return {"print_stats": {"state": "standby"}, "configfile": {"config": config}}
+    return query
+
+
+@pytest.mark.asyncio
+async def test_a_hand_edited_block_clears_the_pending_restart_after_klipper_restarts(tmp_path):
+    manager, cfg, config = _split_manager(tmp_path, "standby")
+    await manager.sync()
+    cfg.write_text("[printer]\n" + _SPLIT)
+    await manager.sync()
+    # Before the restart the user edits a value in the block (or a SAVE_CONFIG
+    # rewrites it): Klipper still holds the old one.
+    cfg.write_text(cfg.read_text().replace("z_offset = 2.0", "z_offset = 3.0"))
+    apis = manager.helix.klippy_apis
+    apis.config = {"stepper_z": {"position_endstop": "0.5"}, "probe": {"z_offset": "2.0"}}
+    await manager._on_klippy_started()
+    assert manager.status()["helix_pa_gauge"]["restart_required"] is True
+    apis.query_objects = _loaded({"stepper_z": {"position_endstop": "0.5"},
+                                  "probe": {"z_offset": "3.0"}})
+    await manager._on_klippy_started()
+    assert "restart_required" not in manager.status()["helix_pa_gauge"]
+
+
+@pytest.mark.asyncio
+async def test_an_option_an_included_file_defines_does_not_block_the_clear(tmp_path):
+    manager, cfg, config = _split_manager(tmp_path, "standby")
+    await manager.sync()
+    (config / "extra.cfg").write_text("[probe]\nz_offset: 9\n")
+    cfg.write_text("[printer]\n[include extra.cfg]\n" + _SPLIT)
+    await manager.sync()
+    assert manager.status()["helix_pa_gauge"]["restart_required"] is True
+    # Klipper holds the included value for probe.z_offset, never the block's.
+    manager.helix.klippy_apis.query_objects = _loaded(
+        {"stepper_z": {"position_endstop": "0.5"}, "probe": {"z_offset": "9"}})
+    await manager._on_klippy_started()
+    assert "restart_required" not in manager.status()["helix_pa_gauge"]

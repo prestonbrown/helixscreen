@@ -630,6 +630,19 @@ class TestWrite:
         left = sorted(p.name for p in backup_dir.glob("printer.cfg.helixbak-*"))
         assert left == [f"printer.cfg.helixbak-2026010{i}-000000" for i in range(3, 8)]
 
+    def test_prune_never_deletes_the_backup_just_written(self, tmp_path):
+        backup_dir = tmp_path / ".helix_backups"
+        backup_dir.mkdir()
+        for i in range(1, 8):
+            (backup_dir / f"printer.cfg.helixbak-2026010{i}-000000").write_text(str(i))
+        fresh = backup_dir / "printer.cfg.helixbak-2025010100-000000"
+        fresh.write_text("fresh")
+        prune_backups(tmp_path, "printer.cfg", exclude=fresh)
+        left = sorted(p.name for p in backup_dir.glob("printer.cfg.helixbak-*"))
+        assert fresh.exists()
+        assert left == [fresh.name] + [f"printer.cfg.helixbak-2026010{i}-000000"
+                                       for i in range(4, 8)]
+
 
 # ============================================================================
 # Endpoints and the feature
@@ -705,3 +718,181 @@ class TestEndpoints:
             await handler(MockWebRequest({"edits": [_set("input_shaper", "shaper_freq_x",
                                                          "50", "48.2")]}))
         assert str(e.value).startswith("409: autosave")
+
+
+# ============================================================================
+# Repairing a SAVE_CONFIG block Klipper discards
+# ============================================================================
+
+from klipper_autosave import read_autosave, save_config  # noqa: E402
+
+HEAD = "[printer]\nkinematics: corexy\n"
+HEADER = "\n".join(helix_config.AUTOSAVE_HEADER_LINES) + "\n"
+OLD_BLOCK = (
+    "\n" + HEADER
+    + "#*# [stepper_z]\n"
+    "#*# position_endstop = 1.234\n"
+    "#*#\n"
+    "#*# [bed_mesh default]\n"
+    "#*# version = 1\n"
+    "#*# points =\n"
+    "#*# \t  0.1, 0.2\n"
+    "#*# \t  0.3, 0.4\n")
+INCLUDE = "[include extra/*.cfg]\n"
+
+
+def split_file(extra=INCLUDE):
+    """A printer.cfg the way Klipper leaves it: `extra` appended after the
+    block made Klipper discard it, then a SAVE_CONFIG of a new z endstop and
+    probe offset wrote a second block below."""
+    broken = HEAD + OLD_BLOCK + extra
+    assert read_autosave(broken) is None
+    return save_config(broken, {"stepper_z": {"position_endstop": "1.5"},
+                                "probe": {"z_offset": "2.0"}})
+
+
+MERGED_BLOCK = (
+    "\n" + HEADER
+    + "#*# [stepper_z]\n"
+    "#*# position_endstop = 1.5\n"
+    "#*#\n"
+    "#*# [bed_mesh default]\n"
+    "#*# version = 1\n"
+    "#*# points =\n"
+    "#*# \t0.1, 0.2\n"
+    "#*# \t0.3, 0.4\n"
+    "#*#\n"
+    "#*# [probe]\n"
+    "#*# z_offset = 2.0\n")
+
+
+class TestKlipperOracle:
+    """The oracle returns effective values: the regular config wins a
+    duplicate, as Klipper's _strip_duplicates makes it."""
+
+    PROBE = HEAD + "[probe]\nz_offset: 1.0\n"
+
+    def test_an_autosave_option_the_regular_config_defines_is_not_effective(self):
+        text = self.PROBE + OLD_BLOCK + "#*#\n#*# [probe]\n#*# z_offset = 2.0\n"
+        assert read_autosave(text) is not None
+        assert read_autosave(text)["probe"] == {}
+        assert "stepper_z" in read_autosave(text)
+
+    def test_save_config_comments_out_the_regular_copy_of_what_it_saves(self):
+        text = save_config(self.PROBE, {"probe": {"z_offset": "2.0"}})
+        assert "#z_offset: 1.0" in text
+        assert read_autosave(text)["probe"] == {"z_offset": "2.0"}
+
+    def test_a_repaired_block_keeps_the_option_the_regular_config_overrides(self):
+        broken = self.PROBE + OLD_BLOCK + INCLUDE
+        text = save_config(broken, {"probe": {"z_offset": "2.0"}})
+        repaired = helix_config.repair_autosave(text).text
+        assert read_autosave(repaired)["probe"] == {"z_offset": "2.0"}
+
+
+class TestRepairAutosave:
+    def test_a_split_block_merges_with_the_later_values(self):
+        text = split_file()
+        assert text.count(HEADER) == 2 and read_autosave(text) is None
+        repair = helix_config.repair_autosave(text)
+        assert repair.changed and repair.blocks == 2
+        assert repair.text == HEAD + INCLUDE + MERGED_BLOCK
+        assert read_autosave(repair.text) == {
+            "stepper_z": {"position_endstop": "1.5"},
+            "bed_mesh default": {"version": "1", "points": "\n0.1, 0.2\n0.3, 0.4"},
+            "probe": {"z_offset": "2.0"},
+        }
+        assert repair.moved == [INCLUDE.strip()]
+        assert repair.overridden == ["stepper_z: position_endstop"]
+
+    def test_the_merge_is_what_save_config_writes_from_both_blocks(self):
+        # Had Klipper read the first block, the second SAVE_CONFIG would have
+        # written it updated by the session's values.
+        intact = save_config(HEAD + INCLUDE + OLD_BLOCK,
+                             {"stepper_z": {"position_endstop": "1.5"},
+                              "probe": {"z_offset": "2.0"}})
+        repaired = helix_config.repair_autosave(split_file()).text
+        assert repaired == intact
+
+    def test_user_lines_below_the_header_move_above_it_in_order(self):
+        extra = "[gcode_macro HELLO]\ngcode:\n  RESPOND MSG=hi\n"
+        repair = helix_config.repair_autosave(split_file(extra))
+        assert repair.text == HEAD + extra + MERGED_BLOCK
+        assert repair.moved == extra.rstrip("\n").split("\n")
+        assert read_autosave(repair.text) is not None
+
+    def test_three_blocks_merge_in_order(self):
+        text = save_config(split_file() + INCLUDE, {"probe": {"z_offset": "2.5"}})
+        assert text.count(HEADER) == 3 and read_autosave(text) is None
+        repair = helix_config.repair_autosave(text)
+        assert repair.blocks == 3
+        assert read_autosave(repair.text)["probe"] == {"z_offset": "2.5"}
+        assert read_autosave(repair.text)["stepper_z"] == {"position_endstop": "1.5"}
+        assert repair.text.count(INCLUDE) == 2
+
+    def test_one_block_with_a_line_below_keeps_its_body_verbatim(self):
+        text = HEAD + OLD_BLOCK + INCLUDE
+        repair = helix_config.repair_autosave(text)
+        assert repair.text == HEAD + INCLUDE + OLD_BLOCK
+        assert repair.blocks == 1 and repair.overridden == []
+
+    def test_a_blank_line_inside_one_block_goes(self):
+        text = HEAD + OLD_BLOCK.replace("#*#\n#*# [bed_mesh", "\n#*# [bed_mesh")
+        assert read_autosave(text) is None
+        repair = helix_config.repair_autosave(text)
+        assert read_autosave(repair.text)["bed_mesh default"]["version"] == "1"
+        assert repair.moved == []
+
+    def test_a_block_klipper_reads_is_left_alone(self):
+        for text in (HEAD + OLD_BLOCK, HEAD, HEAD + OLD_BLOCK + "\n\n", ""):
+            repair = helix_config.repair_autosave(text)
+            assert not repair.changed and repair.text == text
+
+    def test_a_corrupt_regular_part_is_left_alone(self):
+        text = HEAD + "#*# stray\n" + OLD_BLOCK + INCLUDE
+        repair = helix_config.repair_autosave(text)
+        assert not repair.changed and repair.text == text
+
+    def test_repair_is_idempotent(self):
+        once = helix_config.repair_autosave(split_file()).text
+        again = helix_config.repair_autosave(once)
+        assert not again.changed and again.text == once
+
+    def test_crlf_files_stay_crlf(self):
+        text = split_file().replace("\n", "\r\n")
+        repair = helix_config.repair_autosave(text)
+        assert repair.text == (HEAD + INCLUDE + MERGED_BLOCK).replace("\n", "\r\n")
+        assert read_autosave(repair.text) is not None
+
+    def test_a_file_without_a_final_newline(self):
+        text = split_file().rstrip("\n")
+        repair = helix_config.repair_autosave(text)
+        assert repair.text == HEAD + INCLUDE + MERGED_BLOCK
+
+    def test_a_block_configparser_cannot_read_is_left_alone(self):
+        text = HEAD + OLD_BLOCK + "\n" + HEADER + "#*# no section here\n"
+        repair = helix_config.repair_autosave(text)
+        assert not repair.changed and repair.error
+
+    def test_backups_go_to_the_dot_directory(self, tmp_path):
+        backup = helix_config.write_backup(tmp_path, "printer.cfg", b"x", 0.0)
+        assert backup.read_bytes() == b"x"
+        assert backup.parent == tmp_path / helix_config.BACKUP_DIR
+
+
+class TestAutosaveValues:
+    BLOCK = ("\n#*# <---------------------- SAVE_CONFIG ---------------------->\n"
+             "#*# DO NOT EDIT THIS BLOCK OR BELOW. The contents are auto-generated.\n"
+             "#*#\n#*# [probe]\n#*# z_offset = 2.0\n#*#\n#*# [stepper_z]\n"
+             "#*# position_endstop = 0.5\n")
+
+    def test_the_blocks_values_are_the_ones_klipper_loads(self):
+        assert helix_config.autosave_values("[printer]\n" + self.BLOCK) == {
+            "probe": {"z_offset": "2.0"}, "stepper_z": {"position_endstop": "0.5"}}
+
+    def test_an_option_the_regular_config_defines_is_left_out(self):
+        text = "[printer]\n[probe]\nz_offset: 1.0\n" + self.BLOCK
+        assert helix_config.autosave_values(text) == {"stepper_z": {"position_endstop": "0.5"}}
+
+    def test_a_file_klipper_discards_has_no_values(self):
+        assert helix_config.autosave_values("[printer]\n" + self.BLOCK + "[extra]\n") == {}

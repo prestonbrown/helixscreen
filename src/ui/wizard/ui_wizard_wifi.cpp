@@ -735,39 +735,45 @@ void WizardWifiStep::handle_modal_connect_clicked() {
 
     if (wifi_manager_) {
         auto token = lifetime_.token();
-        wifi_manager_->connect(current_ssid_, password,
-                               [this, token](bool success, const std::string& error, WiFiResult) {
-                                   // No bg-thread token.expired() — token.defer() gates atomically
-                                   // on the main thread (L081).
-                                   token.defer([this, success, error]() {
-                                       lv_subject_set_int(&wifi_connecting_, 0);
+        wifi_manager_->connect(
+            current_ssid_, password,
+            [this, token](bool success, const std::string& error, WiFiResult result) {
+                // No bg-thread token.expired() — token.defer() gates atomically
+                // on the main thread (L081).
+                token.defer([this, success, error, result]() {
+                    lv_subject_set_int(&wifi_connecting_, 0);
 
-                                       // The user can dismiss the modal while the join is still in
-                                       // flight. A null parent makes lv_obj_find_by_name() search
-                                       // the whole active screen, so the pointer is the gate.
-                                       if (password_modal_) {
-                                           lv_obj_t* connect_btn = lv_obj_find_by_name(
-                                               password_modal_, "modal_connect_btn");
-                                           if (connect_btn) {
-                                               lv_obj_remove_state(connect_btn, LV_STATE_DISABLED);
-                                           }
-                                       }
+                    // The user can dismiss the modal while the join is still in
+                    // flight. A null parent makes lv_obj_find_by_name() search
+                    // the whole active screen, so the pointer is the gate.
+                    if (password_modal_) {
+                        lv_obj_t* connect_btn =
+                            lv_obj_find_by_name(password_modal_, "modal_connect_btn");
+                        if (connect_btn) {
+                            lv_obj_remove_state(connect_btn, LV_STATE_DISABLED);
+                        }
+                    }
 
-                                       if (success) {
-                                           hide_password_modal();
-                                           announce_connected();
-                                       } else {
-                                           char error_msg[256];
-                                           snprintf(error_msg, sizeof(error_msg),
-                                                    lv_tr("Connection failed: %s"), error.c_str());
-                                           show_password_status(error_msg);
+                    if (success) {
+                        hide_password_modal();
+                        announce_connected();
+                    } else {
+                        char error_msg[256];
+                        snprintf(error_msg, sizeof(error_msg), lv_tr("Connection failed: %s"),
+                                 error.c_str());
+                        show_password_status(
+                            helix::ui::wifi::wifi_with_join_hint(
+                                error_msg, helix::ui::wifi::wifi_join_failure_hint(
+                                               result, cached_networks_, current_ssid_,
+                                               wifi_manager_->radio_known_24ghz_only()))
+                                .c_str());
 
-                                           update_wifi_status(lv_tr("Connection failed"));
-                                           NOTIFY_ERROR(lv_tr("Failed to connect to '{}': {}"),
-                                                        helix::redact::ssid(current_ssid_), error);
-                                       }
-                                   });
-                               });
+                        update_wifi_status(lv_tr("Connection failed"));
+                        NOTIFY_ERROR(lv_tr("Failed to connect to '{}': {}"),
+                                     helix::redact::ssid(current_ssid_), error);
+                    }
+                });
+            });
     } else {
         LOG_ERROR_INTERNAL("WiFi manager not initialized");
         NOTIFY_ERROR(lv_tr("WiFi unavailable"));

@@ -35,10 +35,14 @@ struct PluginFeatureEntry {
     /// from `enabled` (plr: `enabled` also holds while a snapshot waits).
     std::optional<bool> saving;
     std::string reason; ///< why it is unavailable; empty when it is available
+    /// What the plugin changed in printer.cfg that Klipper must restart to
+    /// keep (a companion's include repair rewrote its SAVE_CONFIG block); empty
+    /// when nothing is pending.
+    std::string restart_message;
 
     bool operator==(const PluginFeatureEntry& o) const {
         return version == o.version && available == o.available && enabled == o.enabled &&
-               saving == o.saving && reason == o.reason;
+               saving == o.saving && reason == o.reason && restart_message == o.restart_message;
     }
     bool operator!=(const PluginFeatureEntry& o) const {
         return !(*this == o);
@@ -53,12 +57,19 @@ using PluginFeatureMap = std::map<std::string, PluginFeatureEntry>;
 enum class FeatureAnnounce {
     Always,
     IfChanged,
+    /// The connection's own discovery read: Always, and a restart the plugin
+    /// still reports pending is offered again on this connection.
+    NewConnection,
 };
 
 /// The `features` map of a server.helix.status result. Empty for a plugin
 /// that predates the map, or when it is not an object; an entry that is not
 /// an object is skipped.
 PluginFeatureMap parse_plugin_features(const nlohmann::json& status_result);
+
+/// The restart message of the first feature that carries one; empty when no
+/// restart is pending.
+std::string plugin_restart_message(const PluginFeatureMap& features);
 
 /// Whether the plugin reports feature @p name at contract @p min_version or
 /// newer, available or not. An unavailable entry still means the plugin reads
@@ -206,6 +217,14 @@ inline constexpr KnownPluginFeature kKnownPluginFeatures[] = {
     {"print_start_tools", TR_NOOP("Filament Mapping at print start"), "swap_horizontal",
      PluginFeatureHome::None, kStartToolsAbsentReasons},
 };
+
+/// Whether feature @p name works by editing printer.cfg (a companion's
+/// include, its SAVE_CONFIG block repair). A firmware that owns Klipper's
+/// configuration (helix::platform_defaults_to_external_updates(): the env
+/// flag, or a firmware package recognized by where it runs, as PAXX on a
+/// Snapmaker U1) carries the include itself, so
+/// the app neither enables these nor offers their switches there.
+bool plugin_feature_edits_printer_cfg(std::string_view name);
 
 /// What a reason code the plugin reports means, for the overview. Text is
 /// English; plugin_reason_text() translates it.
