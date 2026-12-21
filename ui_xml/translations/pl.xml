@@ -1298,6 +1298,7 @@
   <translation tag="Computing calibration..." pl="Obliczanie kalibracji..."/>
   <translation tag="Config Dir" pl="Katalog konfiguracji"/>
   <translation tag="Config Edit Failed" pl="Edycja konfiguracji nieudana"/>
+  <translation tag="Config default applies" pl="Obowiązuje wartość domyślna z konfiguracji"/>
   <translation tag="Config editing" pl="Edycja konfiguracji"/>
   <translation tag="Config-defined (read-only)" pl="Zdefiniowane w konfiguracji (tylko odczyt)"/>
   <translation tag="Configuration added successfully." pl="Konfiguracja dodana."/>
@@ -1856,6 +1857,7 @@
   <translation tag="Enter a name for this profile" pl="Wpisz nazwę tego profilu"/>
   <translation tag="Enter a name for your custom theme:" pl="Wpisz nazwę własnego motywu:"/>
   <translation tag="Enter a subnet mask." pl="Wpisz maskę podsieci."/>
+  <translation tag="Enter a value from 0 to {}" pl="Wpisz wartość od 0 do {}"/>
   <translation tag="Enter an IP address." pl="Wpisz adres IP."/>
   <translation tag="Enter network name" pl="Wpisz nazwę sieci"/>
   <translation tag="Enter password" pl="Wpisz hasło"/>
@@ -2343,6 +2345,8 @@
   <translation tag="From Printer" pl="Z drukarki"/>
   <translation tag="From SpoolmanDB" pl="Z SpoolmanDB"/>
   <translation tag="From Version" pl="Od wersji"/>
+  <translation tag="From calibration" pl="Z kalibracji"/>
+  <translation tag="From calibration, {} mm" pl="Z kalibracji, {} mm"/>
   <translation tag="Front" pl="Przód"/>
   <translation tag="Front Left" pl="Przód lewy"/>
   <translation tag="Front Right" pl="Przód prawy"/>
@@ -5024,6 +5028,7 @@
   <translation tag="Set and watch the chamber temperature" pl="Ustawiaj i obserwuj temperaturę komory"/>
   <translation tag="Set and watch the nozzle temperature" pl="Ustawiaj i obserwuj temperaturę dyszy"/>
   <translation tag="Set both heights" pl="Ustaw obie wysokości"/>
+  <translation tag="Set by hand" pl="Ustawione ręcznie"/>
   <translation tag="Set by tag reader" pl="Ustawione przez czytnik tagów"/>
   <translation tag="Set duration between 1 and {} minutes" pl="Ustaw czas od 1 do {} minut"/>
   <translation tag="Set how bright the screen is and when it rests. You can change any of these later in Settings." pl="Ustaw jasność ekranu i kiedy ma się wygaszać. Każde z tych ustawień zmienisz później w Ustawieniach."/>
@@ -5226,6 +5231,7 @@
   <translation tag="Spoolman Server" pl="Serwer Spoolman"/>
   <translation tag="Spoolman already has &quot;{}&quot; from this brand in a close color. Use it for lane {}, or add a new filament?" pl="Spoolman ma już „{}” tego producenta w zbliżonym kolorze. Użyć go dla toru {} czy dodać nowy filament?"/>
   <translation tag="Spoolman connected!" pl="Połączono ze Spoolman!"/>
+  <translation tag="Spoolman filament: {} applies" pl="Filament Spoolman: obowiązuje {}"/>
   <translation tag="Spoolman found! Configuring..." pl="Znaleziono Spoolman! Konfiguracja..."/>
   <translation tag="Spoolman has no spools configured" pl="Spoolman nie ma skonfigurowanych szpul"/>
   <translation tag="Spoolman is not available." pl="Spoolman jest niedostępny."/>
@@ -6561,6 +6567,7 @@
   <translation tag="Use first HID scanner found" pl="Użyj pierwszego znalezionego skanera HID"/>
   <translation tag="Use for Next Load" pl="Do następnego ładowania"/>
   <translation tag="Use printer type to select image" pl="Dobierz obraz według typu drukarki"/>
+  <translation tag="Use the default" pl="Użyj wartości domyślnej"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" pl="Użyj układu ekranu głównego ustawionego na własnym ekranie drukarki"/>
   <translation tag="Use {:.1f} mm" pl="Użyj {:.1f} mm"/>
   <translation tag="Use {}" pl="Użyj {}"/>

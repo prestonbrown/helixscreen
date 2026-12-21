@@ -1244,6 +1244,7 @@
   <translation tag="Computing calibration..." en="Computing calibration..."/>
   <translation tag="Config Dir" en="Config Dir"/>
   <translation tag="Config Edit Failed" en="Config Edit Failed"/>
+  <translation tag="Config default applies" en="Config default applies"/>
   <translation tag="Config editing" en="Config editing"/>
   <translation tag="Config-defined (read-only)" en="Config-defined (read-only)"/>
   <translation tag="Configuration added successfully." en="Configuration added successfully."/>
@@ -1799,6 +1800,7 @@
   <translation tag="Enter a name for this profile" en="Enter a name for this profile"/>
   <translation tag="Enter a name for your custom theme:" en="Enter a name for your custom theme:"/>
   <translation tag="Enter a subnet mask." en="Enter a subnet mask."/>
+  <translation tag="Enter a value from 0 to {}" en="Enter a value from 0 to {}"/>
   <translation tag="Enter an IP address." en="Enter an IP address."/>
   <translation tag="Enter network name" en="Enter network name"/>
   <translation tag="Enter password" en="Enter password"/>
@@ -2283,6 +2285,8 @@
   <translation tag="From Printer" en="From Printer"/>
   <translation tag="From SpoolmanDB" en="From SpoolmanDB"/>
   <translation tag="From Version" en="From Version"/>
+  <translation tag="From calibration" en="From calibration"/>
+  <translation tag="From calibration, {} mm" en="From calibration, {} mm"/>
   <translation tag="Front" en="Front"/>
   <translation tag="Front Left" en="Front Left"/>
   <translation tag="Front Right" en="Front Right"/>
@@ -4952,6 +4956,7 @@
   <translation tag="Set and watch the chamber temperature" en="Set and watch the chamber temperature"/>
   <translation tag="Set and watch the nozzle temperature" en="Set and watch the nozzle temperature"/>
   <translation tag="Set both heights" en="Set both heights"/>
+  <translation tag="Set by hand" en="Set by hand"/>
   <translation tag="Set by tag reader" en="Set by tag reader"/>
   <translation tag="Set duration between 1 and {} minutes" en="Set duration between 1 and {} minutes"/>
   <translation tag="Set how bright the screen is and when it rests. You can change any of these later in Settings." en="Set how bright the screen is and when it rests. You can change any of these later in Settings."/>
@@ -5154,6 +5159,7 @@
   <translation tag="Spoolman Server" en="Spoolman Server"/>
   <translation tag="Spoolman already has &quot;{}&quot; from this brand in a close color. Use it for lane {}, or add a new filament?" en="Spoolman already has &quot;{}&quot; from this brand in a close color. Use it for lane {}, or add a new filament?"/>
   <translation tag="Spoolman connected!" en="Spoolman connected!"/>
+  <translation tag="Spoolman filament: {} applies" en="Spoolman filament: {} applies"/>
   <translation tag="Spoolman found! Configuring..." en="Spoolman found! Configuring..."/>
   <translation tag="Spoolman has no spools configured" en="Spoolman has no spools configured"/>
   <translation tag="Spoolman is not available." en="Spoolman is not available."/>
@@ -6489,6 +6495,7 @@
   <translation tag="Use first HID scanner found" en="Use first HID scanner found"/>
   <translation tag="Use for Next Load" en="Use for Next Load"/>
   <translation tag="Use printer type to select image" en="Use printer type to select image"/>
+  <translation tag="Use the default" en="Use the default"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" en="Use the home layout set on the printer&apos;s own screen"/>
   <translation tag="Use {:.1f} mm" en="Use {:.1f} mm"/>
   <translation tag="Use {}" en="Use {}"/>

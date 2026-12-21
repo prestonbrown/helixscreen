@@ -44,9 +44,12 @@
 #include "filament_variants.h"
 #include "format_utils.h"
 #include "helix/xml/indexed_subject_pool.h"
+#include "klipper_extruder_naming.h"
 #include "label_printer_settings.h"
+#include "lane_pressure_advance.h"
 #include "lane_spool_history.h"
 #include "lane_translation.h"
+#include "pa_result_store.h"
 #include "printer_discovery.h"
 #include "printer_print_state.h"
 #include "spool_assign.h"
@@ -702,6 +705,7 @@ void AmsEditOverlay::apply_linked_spool(int spool_id, const SpoolInfo& spool) {
         detail_working_.comment = typed.comment;
     }
     details_spool_id_ = spool_id;
+    update_pa_row();
 
     if (editor_entered_) {
         rebuild_option_lists();
@@ -976,6 +980,12 @@ void AmsEditOverlay::init_subjects() {
         UI_MANAGED_SUBJECT_INT(lane_visible_subject_, 0, "ams_edit_lane_visible", subjects_);
         UI_MANAGED_SUBJECT_INT(runout_stated_subject_, 0, "ams_edit_runout_stated", subjects_);
         UI_MANAGED_SUBJECT_INT(lane_tap_subject_, 0, "ams_edit_lane_tap", subjects_);
+        UI_MANAGED_SUBJECT_INT(pa_row_visible_subject_, 0, "ams_edit_pa_row_visible", subjects_);
+        UI_MANAGED_SUBJECT_INT(pa_set_subject_, 0, "ams_edit_pa_set", subjects_);
+        UI_MANAGED_SUBJECT_STRING(pa_value_subject_, pa_value_buf_, "", "ams_edit_pa_value",
+                                  subjects_);
+        UI_MANAGED_SUBJECT_STRING(pa_note_subject_, pa_note_buf_, "", "ams_edit_pa_note",
+                                  subjects_);
         UI_MANAGED_SUBJECT_INT(tool_row_visible_subject_, 0, "ams_edit_tool_row_visible",
                                subjects_);
         UI_MANAGED_SUBJECT_INT(backup_row_visible_subject_, 0, "ams_edit_backup_row_visible",
@@ -1461,8 +1471,13 @@ void AmsEditOverlay::update_lane_line() {
         refill_switchable = caps.switchable && !runout.empty();
     }
     lv_subject_set_int(&runout_stated_subject_, !backup_editable && !runout.empty() ? 1 : 0);
-    const spool_assign::LaneTap tap =
+    spool_assign::LaneTap tap =
         spool_assign::lane_tap(tool_editable || backup_editable, refill_switchable);
+    // The lane's own pressure advance lives on the lane page; a row with nothing else to
+    // open still opens it, but never in place of the unit's Endless Spool switch.
+    if (tap == spool_assign::LaneTap::None && lv_subject_get_int(&pa_row_visible_subject_) == 1) {
+        tap = spool_assign::LaneTap::LanePage;
+    }
     lv_subject_set_int(&lane_tap_subject_, static_cast<int>(tap));
     // A row that opens the unit's Endless Spool switch is named for it; every other
     // row, whether it opens the lane's page or nothing, is the lane's settings.
@@ -3032,7 +3047,8 @@ bool AmsEditOverlay::is_dirty() const {
                                 working_info_.material != original_info_.material ||
                                 working_info_.brand != original_info_.brand ||
                                 working_info_.translucent != original_info_.translucent ||
-                                working_info_.spoolman_id != original_info_.spoolman_id;
+                                working_info_.spoolman_id != original_info_.spoolman_id ||
+                                working_info_.pressure_advance != original_info_.pressure_advance;
     const bool weight_dirty =
         std::abs(working_info_.remaining_weight_g - original_info_.remaining_weight_g) > 0.1f ||
         std::abs(working_info_.total_weight_g - original_info_.total_weight_g) > 0.1f;
@@ -3082,7 +3098,78 @@ void AmsEditOverlay::load_lane_settings() {
     lv_subject_set_string(&tool_refusal_subject_, tool_refusal.c_str());
     lv_subject_set_int(&backup_row_visible_subject_, backup_row ? 1 : 0);
     lv_subject_set_int(&backup_editable_subject_, backup_editable ? 1 : 0);
+    // A lane keeps a K only where its record is kept (the printer's database is reachable),
+    // and a spool in no lane has none.
+    lv_subject_set_int(&pa_row_visible_subject_,
+                       api_ && backend && slot_index_ >= 0 && backend->lane_records_ready() ? 1
+                                                                                            : 0);
+    update_pa_row();
     update_lane_line();
+}
+
+std::string AmsEditOverlay::lane_extruder() const {
+    return extruder_name_for_tool(std::max(0, lane_original_.tool));
+}
+
+void AmsEditOverlay::update_pa_row() {
+    if (!subjects_initialized_) {
+        return;
+    }
+    const auto& k = working_info_.pressure_advance;
+    const std::string value = k ? helix::lane_pa::format_k(*k) : std::string(lv_tr("Not set"));
+    const std::optional<float> filament_k =
+        working_info_.spoolman_id > 0 ? detail_original_.pressure_advance : std::nullopt;
+    const std::string note =
+        helix::lane_pa::lane_k_note(k, working_info_.pressure_advance_source,
+                                    working_info_.pressure_advance_nozzle_mm, filament_k);
+    lv_subject_set_int(&pa_set_subject_, k ? 1 : 0);
+    snprintf(pa_value_buf_, sizeof(pa_value_buf_), "%s", value.c_str());
+    lv_subject_set_string(&pa_value_subject_, pa_value_buf_);
+    snprintf(pa_note_buf_, sizeof(pa_note_buf_), "%s", note.c_str());
+    lv_subject_set_string(&pa_note_subject_, pa_note_buf_);
+}
+
+std::string AmsEditOverlay::stage_pressure_advance(std::optional<float> k) {
+    if (k && !helix::lane_pa::valid_k(*k)) {
+        return fmt::format(fmt::runtime(lv_tr("Enter a value from 0 to {}")),
+                           helix::lane_pa::kMaxK);
+    }
+    if (k) {
+        working_info_.pressure_advance = *k;
+        working_info_.pressure_advance_nozzle_mm = helix::pa::nozzle_on(lane_extruder());
+        working_info_.pressure_advance_source = "user";
+    } else {
+        working_info_.clear_pressure_advance();
+    }
+    update_pa_row();
+    commit_live_if_dirty();
+    return {};
+}
+
+void AmsEditOverlay::handle_pa_row() {
+    ui_keypad_config_t config = {
+        .initial_value = working_info_.pressure_advance.value_or(0.0f),
+        .min_value = 0,
+        .max_value = helix::lane_pa::kMaxK,
+        .title_label = lv_tr("Pressure advance"),
+        .unit_label = "",
+        .allow_decimal = true,
+        .allow_negative = false,
+        .callback =
+            [](float value, void* user_data) {
+                static_cast<AmsEditOverlay*>(user_data)->stage_pressure_advance(value);
+            },
+        .user_data = this};
+    config.max_fraction_digits = 3;
+    config.show_initial = working_info_.pressure_advance.has_value();
+    config.validate = [](float value) {
+        return helix::lane_pa::valid_k(value)
+                   ? std::string()
+                   : fmt::format(fmt::runtime(lv_tr("Enter a value from 0 to {}")),
+                                 helix::lane_pa::kMaxK);
+    };
+    // The keypad's reset key types 0; a spool with no K is cleared by Clear below it.
+    ui_keypad_show(&config);
 }
 
 void AmsEditOverlay::populate_lane_dropdowns() {
@@ -4758,6 +4845,9 @@ void AmsEditOverlay::register_callbacks() {
          [](lv_event_t* e) {
              get_ams_edit_overlay().handle_option_selected(3, helix::ui::event_selected(e));
          }},
+        {"ams_edit_pa_row_cb", [](lv_event_t*) { get_ams_edit_overlay().handle_pa_row(); }},
+        {"ams_edit_pa_clear_cb",
+         [](lv_event_t*) { get_ams_edit_overlay().stage_pressure_advance(std::nullopt); }},
         {"ams_edit_tool_dd_cb",
          [](lv_event_t* e) { get_ams_edit_overlay().handle_tool_selected(event_selected(e)); }},
         {"ams_edit_backup_dd_cb",

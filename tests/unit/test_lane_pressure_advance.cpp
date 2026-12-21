@@ -183,3 +183,17 @@ TEST_CASE("a table row honors the nozzle check, then falls back", "[pa][lane_pa]
     REQUIRE(rows.size() == 1);
     CHECK(rows[0].source == "config");
 }
+
+TEST_CASE("a lane's K note says where it came from, else what applies instead", "[pa][lane_pa]") {
+    using helix::lane_pa::lane_k_note;
+    CHECK(lane_k_note(0.04f, "calibration", 0.4, std::nullopt) == "From calibration, 0.4 mm");
+    CHECK(lane_k_note(0.04f, "calibration", std::nullopt, std::nullopt) == "From calibration");
+    CHECK(lane_k_note(0.04f, "user", 0.4, std::nullopt) == "Set by hand");
+    // The lane's own K wins over the filament's.
+    CHECK(lane_k_note(0.04f, "user", 0.4, 0.028f) == "Set by hand");
+    CHECK(lane_k_note(std::nullopt, "", std::nullopt, 0.028f) ==
+          "Spoolman filament: 0.0280 applies");
+    CHECK(lane_k_note(std::nullopt, "", std::nullopt, std::nullopt) == "Config default applies");
+    // A filament K no lane could hold is not offered as what applies.
+    CHECK(lane_k_note(std::nullopt, "", std::nullopt, 9.0f) == "Config default applies");
+}

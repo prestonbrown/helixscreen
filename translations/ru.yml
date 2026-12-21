@@ -1295,6 +1295,7 @@ translations:
   Computing calibration...: Вычисление калибровки...
   Config Dir: Директория конфигурации
   Config Edit Failed: 'Не удалось изменить конфигурацию'
+  Config default applies: 'Применяется значение по умолчанию из конфигурации'
   Config editing: 'Редактирование конфигурации'
   Config-defined (read-only): Определено в конфигурации (только чтение)
   Configuration added successfully.: Конфигурация успешно добавлена.
@@ -1908,6 +1909,7 @@ translations:
   Enter a name for this profile: "Введите имя для этого профиля"
   'Enter a name for your custom theme:': 'Введите название для вашей темы:'
   Enter a subnet mask.: 'Введите маску подсети.'
+  Enter a value from 0 to {}: 'Введите значение от 0 до {}'
   Enter an IP address.: 'Введите IP-адрес.'
   Enter network name: Введите имя сети
   Enter password: Введите пароль
@@ -2398,6 +2400,8 @@ translations:
   From Printer: 'С принтера'
   From SpoolmanDB: 'Из SpoolmanDB'
   From Version: С версии
+  From calibration: 'По результатам калибровки'
+  From calibration, {} mm: 'По результатам калибровки, {} мм'
   Front: 'Спереди'
   Front Left: 'Спереди слева'
   Front Right: 'Спереди справа'
@@ -5111,6 +5115,7 @@ translations:
   Set and watch the chamber temperature: Установка и контроль температуры камеры
   Set and watch the nozzle temperature: Установка и контроль температуры сопла
   Set both heights: "Задайте обе высоты"
+  Set by hand: 'Задано вручную'
   Set by tag reader: 'Задаётся считывателем меток'
   Set duration between 1 and {} minutes: 'Установите длительность от 1 до {} минут'
   Set how bright the screen is and when it rests. You can change any of these later in Settings.: 'Настройте яркость экрана и когда он отдыхает. Всё это можно изменить позже в Настройках.'
@@ -5317,6 +5322,7 @@ translations:
   Spoolman Server: Сервер Spoolman
   Spoolman already has "{}" from this brand in a close color. Use it for lane {}, or add a new filament?: "В Spoolman уже есть «{}» этой марки близкого цвета. Использовать его для канала {} или добавить новый филамент?"
   Spoolman connected!: Spoolman подключен!
+  'Spoolman filament: {} applies': 'Филамент Spoolman: применяется {}'
   Spoolman found! Configuring...: Spoolman найден! Настройка...
   Spoolman has no spools configured: В Spoolman нет настроенных катушек
   Spoolman is not available.: Spoolman недоступен.
@@ -6736,6 +6742,7 @@ translations:
   Use for Next Load: 'Для следующей загрузки'
   Use printer type to select image: Использовать тип принтера для выбора изображения
   Use Scan: Взять скан
+  Use the default: 'Использовать по умолчанию'
   Use the home layout set on the printer's own screen: "Использовать раскладку главного экрана, заданную на экране принтера"
   User intervention required: 'Требуется ручное вмешательство'
   Uses tool T{}, and this printer's last tool is T{}.: 'Использует инструмент T{}, а последний инструмент этого принтера — T{}.'

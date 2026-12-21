@@ -1244,6 +1244,7 @@
   <translation tag="Computing calibration..." nl="Kalibratie berekenen..."/>
   <translation tag="Config Dir" nl="Configmap"/>
   <translation tag="Config Edit Failed" nl="Config bewerken mislukt"/>
+  <translation tag="Config default applies" nl="De standaardwaarde uit de config geldt"/>
   <translation tag="Config editing" nl="Config bewerken"/>
   <translation tag="Config-defined (read-only)" nl="Gedefinieerd in config (alleen-lezen)"/>
   <translation tag="Configuration added successfully." nl="Configuratie toegevoegd."/>
@@ -1799,6 +1800,7 @@
   <translation tag="Enter a name for this profile" nl="Vul een naam in voor dit profiel"/>
   <translation tag="Enter a name for your custom theme:" nl="Vul een naam in voor je eigen thema:"/>
   <translation tag="Enter a subnet mask." nl="Vul een subnetmasker in."/>
+  <translation tag="Enter a value from 0 to {}" nl="Voer een waarde van 0 tot {} in"/>
   <translation tag="Enter an IP address." nl="Vul een IP-adres in."/>
   <translation tag="Enter network name" nl="Netwerknaam invoeren"/>
   <translation tag="Enter password" nl="Wachtwoord invoeren"/>
@@ -2283,6 +2285,8 @@
   <translation tag="From Printer" nl="Van printer"/>
   <translation tag="From SpoolmanDB" nl="Uit SpoolmanDB"/>
   <translation tag="From Version" nl="Van versie"/>
+  <translation tag="From calibration" nl="Uit kalibratie"/>
+  <translation tag="From calibration, {} mm" nl="Uit kalibratie, {} mm"/>
   <translation tag="Front" nl="Voorkant"/>
   <translation tag="Front Left" nl="Linksvoor"/>
   <translation tag="Front Right" nl="Rechtsvoor"/>
@@ -4952,6 +4956,7 @@
   <translation tag="Set and watch the chamber temperature" nl="Kamertemperatuur instellen en volgen"/>
   <translation tag="Set and watch the nozzle temperature" nl="Nozzletemperatuur instellen en volgen"/>
   <translation tag="Set both heights" nl="Beide hoogtes instellen"/>
+  <translation tag="Set by hand" nl="Met de hand ingesteld"/>
   <translation tag="Set by tag reader" nl="Ingesteld door taglezer"/>
   <translation tag="Set duration between 1 and {} minutes" nl="Stel een duur in tussen 1 en {} minuten"/>
   <translation tag="Set how bright the screen is and when it rests. You can change any of these later in Settings." nl="Stel de helderheid van het scherm in en wanneer het rust. Je kunt dit later wijzigen in Instellingen."/>
@@ -5154,6 +5159,7 @@
   <translation tag="Spoolman Server" nl="Spoolman-server"/>
   <translation tag="Spoolman already has &quot;{}&quot; from this brand in a close color. Use it for lane {}, or add a new filament?" nl="Spoolman heeft al &quot;{}&quot; van dit merk in een vergelijkbare kleur. Gebruiken voor baan {}, of nieuw filament toevoegen?"/>
   <translation tag="Spoolman connected!" nl="Spoolman verbonden!"/>
+  <translation tag="Spoolman filament: {} applies" nl="Spoolman-filament: {} geldt"/>
   <translation tag="Spoolman found! Configuring..." nl="Spoolman gevonden! Configureren..."/>
   <translation tag="Spoolman has no spools configured" nl="Spoolman heeft geen spoelen geconfigureerd"/>
   <translation tag="Spoolman is not available." nl="Spoolman is niet beschikbaar."/>
@@ -6489,6 +6495,7 @@
   <translation tag="Use first HID scanner found" nl="Eerste gevonden HID-scanner gebruiken"/>
   <translation tag="Use for Next Load" nl="Voor volgende lading"/>
   <translation tag="Use printer type to select image" nl="Printertype gebruiken om afbeelding te kiezen"/>
+  <translation tag="Use the default" nl="Standaard gebruiken"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" nl="Gebruik de startindeling van het scherm van de printer zelf"/>
   <translation tag="Use {:.1f} mm" nl="{:.1f} mm gebruiken"/>
   <translation tag="Use {}" nl="{} gebruiken"/>

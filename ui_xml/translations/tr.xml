@@ -1244,6 +1244,7 @@
   <translation tag="Computing calibration..." tr="Kalibrasyon hesaplanıyor..."/>
   <translation tag="Config Dir" tr="Yapılandırma Dizini"/>
   <translation tag="Config Edit Failed" tr="Yapılandırma Düzenleme Başarısız"/>
+  <translation tag="Config default applies" tr="Yapılandırma varsayılanı geçerli"/>
   <translation tag="Config editing" tr="Yapılandırma düzenleme"/>
   <translation tag="Config-defined (read-only)" tr="Yapılandırmada tanımlı (salt okunur)"/>
   <translation tag="Configuration added successfully." tr="Yapılandırma başarıyla eklendi."/>
@@ -1799,6 +1800,7 @@
   <translation tag="Enter a name for this profile" tr="Bu profil için ad girin"/>
   <translation tag="Enter a name for your custom theme:" tr="Özel temanıza bir ad verin:"/>
   <translation tag="Enter a subnet mask." tr="Alt ağ maskesini girin."/>
+  <translation tag="Enter a value from 0 to {}" tr="0 ile {} arasında bir değer girin"/>
   <translation tag="Enter an IP address." tr="IP adresini girin."/>
   <translation tag="Enter network name" tr="Ağ adını girin"/>
   <translation tag="Enter password" tr="Parolayı girin"/>
@@ -2283,6 +2285,8 @@
   <translation tag="From Printer" tr="Yazıcıdan"/>
   <translation tag="From SpoolmanDB" tr="SpoolmanDB&apos;den"/>
   <translation tag="From Version" tr="Önceki Sürüm"/>
+  <translation tag="From calibration" tr="Kalibrasyondan"/>
+  <translation tag="From calibration, {} mm" tr="Kalibrasyondan, {} mm"/>
   <translation tag="Front" tr="Ön"/>
   <translation tag="Front Left" tr="Ön Sol"/>
   <translation tag="Front Right" tr="Ön Sağ"/>
@@ -4952,6 +4956,7 @@
   <translation tag="Set and watch the chamber temperature" tr="Hazne sıcaklığını ayarla ve izle"/>
   <translation tag="Set and watch the nozzle temperature" tr="Nozul sıcaklığını ayarla ve izle"/>
   <translation tag="Set both heights" tr="Her iki yüksekliği de ayarla"/>
+  <translation tag="Set by hand" tr="Elle ayarlandı"/>
   <translation tag="Set by tag reader" tr="Etiket okuyucu tarafından ayarlandı"/>
   <translation tag="Set duration between 1 and {} minutes" tr="Süreyi 1 ile {} dakika arasında ayarlayın"/>
   <translation tag="Set how bright the screen is and when it rests. You can change any of these later in Settings." tr="Ekran parlaklığını ve ne zaman uykuya geçeceğini ayarlayın. Bunları daha sonra Ayarlar&apos;dan değiştirebilirsiniz."/>
@@ -5154,6 +5159,7 @@
   <translation tag="Spoolman Server" tr="Spoolman sunucusu"/>
   <translation tag="Spoolman already has &quot;{}&quot; from this brand in a close color. Use it for lane {}, or add a new filament?" tr="Spoolman&apos;da bu markanın benzer renkte &quot;{}&quot; filamenti zaten var. {} kanalı için bunu mu kullanmak, yoksa yeni filament mi eklemek istersiniz?"/>
   <translation tag="Spoolman connected!" tr="Spoolman bağlantısı kuruldu!"/>
+  <translation tag="Spoolman filament: {} applies" tr="Spoolman filamenti: {} geçerli"/>
   <translation tag="Spoolman found! Configuring..." tr="Spoolman bulundu! Yapılandırılıyor..."/>
   <translation tag="Spoolman has no spools configured" tr="Spoolman’da yapılandırılmış makara yok"/>
   <translation tag="Spoolman is not available." tr="Spoolman kullanılamıyor."/>
@@ -6489,6 +6495,7 @@
   <translation tag="Use first HID scanner found" tr="Bulunan ilk HID tarayıcıyı kullan"/>
   <translation tag="Use for Next Load" tr="Sonraki yüklemede kullan"/>
   <translation tag="Use printer type to select image" tr="Görseli yazıcı türüne göre seç"/>
+  <translation tag="Use the default" tr="Varsayılanı kullan"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" tr="Yazıcının kendi ekranındaki ana sayfa düzenini kullan"/>
   <translation tag="Use {:.1f} mm" tr="{:.1f} mm kullan"/>
   <translation tag="Use {}" tr="{} kullan"/>

@@ -1244,6 +1244,7 @@
   <translation tag="Computing calibration..." ko="보정 값 계산 중..."/>
   <translation tag="Config Dir" ko="설정 디렉터리"/>
   <translation tag="Config Edit Failed" ko="설정 편집 실패"/>
+  <translation tag="Config default applies" ko="구성 기본값이 적용됩니다"/>
   <translation tag="Config editing" ko="설정 편집"/>
   <translation tag="Config-defined (read-only)" ko="설정 파일에 정의됨 (읽기 전용)"/>
   <translation tag="Configuration added successfully." ko="설정이 추가되었습니다."/>
@@ -1799,6 +1800,7 @@
   <translation tag="Enter a name for this profile" ko="이 프로필의 이름을 입력하세요"/>
   <translation tag="Enter a name for your custom theme:" ko="사용자 지정 테마 이름을 입력하세요:"/>
   <translation tag="Enter a subnet mask." ko="서브넷 마스크를 입력하세요."/>
+  <translation tag="Enter a value from 0 to {}" ko="0에서 {} 사이의 값을 입력하세요"/>
   <translation tag="Enter an IP address." ko="IP 주소를 입력하세요."/>
   <translation tag="Enter network name" ko="네트워크 이름 입력"/>
   <translation tag="Enter password" ko="비밀번호 입력"/>
@@ -2283,6 +2285,8 @@
   <translation tag="From Printer" ko="프린터 기준"/>
   <translation tag="From SpoolmanDB" ko="SpoolmanDB 기준"/>
   <translation tag="From Version" ko="이전 버전"/>
+  <translation tag="From calibration" ko="보정 결과"/>
+  <translation tag="From calibration, {} mm" ko="보정 결과, {} mm"/>
   <translation tag="Front" ko="전면"/>
   <translation tag="Front Left" ko="좌측 전면"/>
   <translation tag="Front Right" ko="우측 전면"/>
@@ -4952,6 +4956,7 @@
   <translation tag="Set and watch the chamber temperature" ko="챔버 온도 설정 및 모니터링"/>
   <translation tag="Set and watch the nozzle temperature" ko="노즐 온도 설정 및 모니터링"/>
   <translation tag="Set both heights" ko="두 높이 모두 설정"/>
+  <translation tag="Set by hand" ko="직접 설정"/>
   <translation tag="Set by tag reader" ko="태그 리더가 설정"/>
   <translation tag="Set duration between 1 and {} minutes" ko="1분에서 {}분 사이의 시간을 설정하세요"/>
   <translation tag="Set how bright the screen is and when it rests. You can change any of these later in Settings." ko="화면 밝기와 절전 전환 시간을 설정합니다. 나중에 설정에서 언제든지 변경할 수 있습니다."/>
@@ -5154,6 +5159,7 @@
   <translation tag="Spoolman Server" ko="Spoolman 서버"/>
   <translation tag="Spoolman already has &quot;{}&quot; from this brand in a close color. Use it for lane {}, or add a new filament?" ko="Spoolman에 이 브랜드의 비슷한 색상 &quot;{}&quot; 필라멘트가 이미 있습니다. 레인 {}에 이 필라멘트를 사용할까요, 아니면 새 필라멘트를 추가할까요?"/>
   <translation tag="Spoolman connected!" ko="Spoolman에 연결되었습니다!"/>
+  <translation tag="Spoolman filament: {} applies" ko="Spoolman 필라멘트: {} 적용"/>
   <translation tag="Spoolman found! Configuring..." ko="Spoolman을 찾았습니다! 구성 중..."/>
   <translation tag="Spoolman has no spools configured" ko="Spoolman에 구성된 스풀이 없습니다"/>
   <translation tag="Spoolman is not available." ko="Spoolman을 사용할 수 없습니다."/>
@@ -6489,6 +6495,7 @@
   <translation tag="Use first HID scanner found" ko="처음 감지된 HID 스캐너 사용"/>
   <translation tag="Use for Next Load" ko="다음 로드에 사용"/>
   <translation tag="Use printer type to select image" ko="프린터 유형에 따라 이미지 자동 선택"/>
+  <translation tag="Use the default" ko="기본값 사용"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" ko="프린터 자체 화면에 설정된 홈 레이아웃 사용"/>
   <translation tag="Use {:.1f} mm" ko="Use {:.1f} mm"/>
   <translation tag="Use {}" ko="{} 사용"/>

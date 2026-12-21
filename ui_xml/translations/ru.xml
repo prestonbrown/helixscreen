@@ -1298,6 +1298,7 @@
   <translation tag="Computing calibration..." ru="Вычисление калибровки..."/>
   <translation tag="Config Dir" ru="Директория конфигурации"/>
   <translation tag="Config Edit Failed" ru="Не удалось изменить конфигурацию"/>
+  <translation tag="Config default applies" ru="Применяется значение по умолчанию из конфигурации"/>
   <translation tag="Config editing" ru="Редактирование конфигурации"/>
   <translation tag="Config-defined (read-only)" ru="Определено в конфигурации (только чтение)"/>
   <translation tag="Configuration added successfully." ru="Конфигурация успешно добавлена."/>
@@ -1856,6 +1857,7 @@
   <translation tag="Enter a name for this profile" ru="Введите имя для этого профиля"/>
   <translation tag="Enter a name for your custom theme:" ru="Введите название для вашей темы:"/>
   <translation tag="Enter a subnet mask." ru="Введите маску подсети."/>
+  <translation tag="Enter a value from 0 to {}" ru="Введите значение от 0 до {}"/>
   <translation tag="Enter an IP address." ru="Введите IP-адрес."/>
   <translation tag="Enter network name" ru="Введите имя сети"/>
   <translation tag="Enter password" ru="Введите пароль"/>
@@ -2343,6 +2345,8 @@
   <translation tag="From Printer" ru="С принтера"/>
   <translation tag="From SpoolmanDB" ru="Из SpoolmanDB"/>
   <translation tag="From Version" ru="С версии"/>
+  <translation tag="From calibration" ru="По результатам калибровки"/>
+  <translation tag="From calibration, {} mm" ru="По результатам калибровки, {} мм"/>
   <translation tag="Front" ru="Спереди"/>
   <translation tag="Front Left" ru="Спереди слева"/>
   <translation tag="Front Right" ru="Спереди справа"/>
@@ -5024,6 +5028,7 @@
   <translation tag="Set and watch the chamber temperature" ru="Установка и контроль температуры камеры"/>
   <translation tag="Set and watch the nozzle temperature" ru="Установка и контроль температуры сопла"/>
   <translation tag="Set both heights" ru="Задайте обе высоты"/>
+  <translation tag="Set by hand" ru="Задано вручную"/>
   <translation tag="Set by tag reader" ru="Задаётся считывателем меток"/>
   <translation tag="Set duration between 1 and {} minutes" ru="Установите длительность от 1 до {} минут"/>
   <translation tag="Set how bright the screen is and when it rests. You can change any of these later in Settings." ru="Настройте яркость экрана и когда он отдыхает. Всё это можно изменить позже в Настройках."/>
@@ -5226,6 +5231,7 @@
   <translation tag="Spoolman Server" ru="Сервер Spoolman"/>
   <translation tag="Spoolman already has &quot;{}&quot; from this brand in a close color. Use it for lane {}, or add a new filament?" ru="В Spoolman уже есть «{}» этой марки близкого цвета. Использовать его для канала {} или добавить новый филамент?"/>
   <translation tag="Spoolman connected!" ru="Spoolman подключен!"/>
+  <translation tag="Spoolman filament: {} applies" ru="Филамент Spoolman: применяется {}"/>
   <translation tag="Spoolman found! Configuring..." ru="Spoolman найден! Настройка..."/>
   <translation tag="Spoolman has no spools configured" ru="В Spoolman нет настроенных катушек"/>
   <translation tag="Spoolman is not available." ru="Spoolman недоступен."/>
@@ -6561,6 +6567,7 @@
   <translation tag="Use first HID scanner found" ru="Использовать первый найденный HID-сканер"/>
   <translation tag="Use for Next Load" ru="Для следующей загрузки"/>
   <translation tag="Use printer type to select image" ru="Использовать тип принтера для выбора изображения"/>
+  <translation tag="Use the default" ru="Использовать по умолчанию"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" ru="Использовать раскладку главного экрана, заданную на экране принтера"/>
   <translation tag="Use {:.1f} mm" ru="Использовать {:.1f} mm"/>
   <translation tag="Use {}" ru="Использовать {}"/>

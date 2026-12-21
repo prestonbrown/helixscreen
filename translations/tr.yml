@@ -1289,6 +1289,7 @@ translations:
   "Computing calibration...": "Kalibrasyon hesaplanıyor..."
   "Config Dir": "Yapılandırma Dizini"
   "Config Edit Failed": "Yapılandırma Düzenleme Başarısız"
+  Config default applies: 'Yapılandırma varsayılanı geçerli'
   "Config editing": "Yapılandırma düzenleme"
   "Config-defined (read-only)": "Yapılandırmada tanımlı (salt okunur)"
   "Configuration added successfully.": "Yapılandırma başarıyla eklendi."
@@ -1888,6 +1889,7 @@ translations:
   "Enter a name for this profile": "Bu profil için ad girin"
   "Enter a name for your custom theme:": "Özel temanıza bir ad verin:"
   "Enter a subnet mask.": "Alt ağ maskesini girin."
+  Enter a value from 0 to {}: '0 ile {} arasında bir değer girin'
   "Enter an IP address.": "IP adresini girin."
   "Enter network name": "Ağ adını girin"
   "Enter password": "Parolayı girin"
@@ -2369,6 +2371,8 @@ translations:
   "From Printer": "Yazıcıdan"
   "From SpoolmanDB": "SpoolmanDB'den"
   "From Version": "Önceki Sürüm"
+  From calibration: 'Kalibrasyondan'
+  From calibration, {} mm: 'Kalibrasyondan, {} mm'
   "Front": "Ön"
   "Front Left": "Ön Sol"
   "Front Right": "Ön Sağ"
@@ -5043,6 +5047,7 @@ translations:
   "Set and watch the chamber temperature": "Hazne sıcaklığını ayarla ve izle"
   "Set and watch the nozzle temperature": "Nozul sıcaklığını ayarla ve izle"
   "Set both heights": "Her iki yüksekliği de ayarla"
+  Set by hand: 'Elle ayarlandı'
   Set by tag reader: "Etiket okuyucu tarafından ayarlandı"
   "Set duration between 1 and {} minutes": "Süreyi 1 ile {} dakika arasında ayarlayın"
   "Set how bright the screen is and when it rests. You can change any of these later in Settings.": "Ekran parlaklığını ve ne zaman uykuya geçeceğini ayarlayın. Bunları daha sonra Ayarlar'dan değiştirebilirsiniz."
@@ -5249,6 +5254,7 @@ translations:
   "Spoolman Server": "Spoolman sunucusu"
   "Spoolman already has \"{}\" from this brand in a close color. Use it for lane {}, or add a new filament?": "Spoolman'da bu markanın benzer renkte \"{}\" filamenti zaten var. {} kanalı için bunu mu kullanmak, yoksa yeni filament mi eklemek istersiniz?"
   "Spoolman connected!": "Spoolman bağlantısı kuruldu!"
+  'Spoolman filament: {} applies': 'Spoolman filamenti: {} geçerli'
   "Spoolman found! Configuring...": "Spoolman bulundu! Yapılandırılıyor..."
   "Spoolman has no spools configured": "Spoolman’da yapılandırılmış makara yok"
   "Spoolman is not available.": "Spoolman kullanılamıyor."
@@ -6621,6 +6627,7 @@ translations:
   Use for Next Load: 'Sonraki yüklemede kullan'
   "Use printer type to select image": "Görseli yazıcı türüne göre seç"
   "Use Scan": "Taramayı Kullan"
+  Use the default: 'Varsayılanı kullan'
   "Use the home layout set on the printer's own screen": "Yazıcının kendi ekranındaki ana sayfa düzenini kullan"
   "User intervention required": "Kullanıcı müdahalesi gerekiyor"
   "Uses tool T{}, and this printer's last tool is T{}.": "T{} baskı kafasını kullanıyor; bu yazıcının son baskı kafası T{}."

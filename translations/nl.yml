@@ -1294,6 +1294,7 @@ translations:
   Computing calibration...: Kalibratie berekenen...
   Config Dir: Configmap
   Config Edit Failed: Config bewerken mislukt
+  Config default applies: 'De standaardwaarde uit de config geldt'
   Config editing: Config bewerken
   Config-defined (read-only): Gedefinieerd in config (alleen-lezen)
   Configuration added successfully.: Configuratie toegevoegd.
@@ -1901,6 +1902,7 @@ translations:
   Enter a name for this profile: Vul een naam in voor dit profiel
   'Enter a name for your custom theme:': 'Vul een naam in voor je eigen thema:'
   Enter a subnet mask.: Vul een subnetmasker in.
+  Enter a value from 0 to {}: 'Voer een waarde van 0 tot {} in'
   Enter an IP address.: Vul een IP-adres in.
   Enter network name: Netwerknaam invoeren
   Enter password: Wachtwoord invoeren
@@ -2405,6 +2407,8 @@ translations:
   From Printer: Van printer
   From SpoolmanDB: Uit SpoolmanDB
   From Version: Van versie
+  From calibration: 'Uit kalibratie'
+  From calibration, {} mm: 'Uit kalibratie, {} mm'
   Front: Voorkant
   Front Left: Linksvoor
   Front Right: Rechtsvoor
@@ -5205,6 +5209,7 @@ translations:
   Set and watch the chamber temperature: Kamertemperatuur instellen en volgen
   Set and watch the nozzle temperature: Nozzletemperatuur instellen en volgen
   Set both heights: Beide hoogtes instellen
+  Set by hand: 'Met de hand ingesteld'
   Set by tag reader: 'Ingesteld door taglezer'
   Set duration between 1 and {} minutes: Stel een duur in tussen 1 en {} minuten
   Set how bright the screen is and when it rests. You can change any of these later in Settings.: Stel de helderheid van het scherm in en wanneer het rust. Je kunt dit later wijzigen in Instellingen.
@@ -5412,6 +5417,7 @@ translations:
   Spoolman Server: Spoolman-server
   Spoolman already has "{}" from this brand in a close color. Use it for lane {}, or add a new filament?: Spoolman heeft al "{}" van dit merk in een vergelijkbare kleur. Gebruiken voor baan {}, of nieuw filament toevoegen?
   Spoolman connected!: Spoolman verbonden!
+  'Spoolman filament: {} applies': 'Spoolman-filament: {} geldt'
   Spoolman found! Configuring...: Spoolman gevonden! Configureren...
   Spoolman has no spools configured: Spoolman heeft geen spoelen geconfigureerd
   Spoolman is not available.: Spoolman is niet beschikbaar.
@@ -6851,6 +6857,7 @@ translations:
   Use for Next Load: 'Voor volgende lading'
   Use printer type to select image: Printertype gebruiken om afbeelding te kiezen
   Use Scan: Scan gebruiken
+  Use the default: 'Standaard gebruiken'
   Use the home layout set on the printer's own screen: Gebruik de startindeling van het scherm van de printer zelf
   User intervention required: Ingrijpen door gebruiker vereist
   Uses tool T{}, and this printer's last tool is T{}.: Gebruikt tool T{}, en de laatste tool van deze printer is T{}.

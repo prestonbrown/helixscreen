@@ -1295,6 +1295,7 @@ translations:
   Computing calibration...: 正在计算校准...
   Config Dir: 配置目录
   Config Edit Failed: '配置编辑失败'
+  Config default applies: '使用配置中的默认值'
   Config editing: '配置编辑'
   Config-defined (read-only): 配置定义（只读）
   Configuration added successfully.: 配置添加成功。
@@ -1908,6 +1909,7 @@ translations:
   Enter a name for this profile: "输入此配置的名称"
   'Enter a name for your custom theme:': 输入自定义主题名称：
   Enter a subnet mask.: '请输入子网掩码。'
+  Enter a value from 0 to {}: '请输入0到{}之间的值'
   Enter an IP address.: '请输入 IP 地址。'
   Enter network name: 输入网络名称
   Enter password: 输入密码
@@ -2398,6 +2400,8 @@ translations:
   From Printer: '从打印机'
   From SpoolmanDB: '来自 SpoolmanDB'
   From Version: 起始版本
+  From calibration: '来自校准'
+  From calibration, {} mm: '来自校准，{} mm'
   Front: '前'
   Front Left: '左前'
   Front Right: '右前'
@@ -5111,6 +5115,7 @@ translations:
   Set and watch the chamber temperature: 设置并监控腔体温度
   Set and watch the nozzle temperature: 设置并监控喷嘴温度
   Set both heights: "设置两个高度"
+  Set by hand: '手动设置'
   Set by tag reader: '由标签读取器设置'
   Set duration between 1 and {} minutes: '请设置 1 到 {} 分钟之间的时长'
   Set how bright the screen is and when it rests. You can change any of these later in Settings.: '设置屏幕亮度以及何时休眠。以后可在“设置”中更改。'
@@ -5317,6 +5322,7 @@ translations:
   Spoolman Server: Spoolman 服务器
   Spoolman already has "{}" from this brand in a close color. Use it for lane {}, or add a new filament?: "Spoolman 中已有此品牌颜色相近的“{}”。用于耗材通道{}，还是添加新耗材？"
   Spoolman connected!: Spoolman 已连接！
+  'Spoolman filament: {} applies': 'Spoolman耗材：使用{}'
   Spoolman found! Configuring...: 已找到 Spoolman！正在配置...
   Spoolman has no spools configured: Spoolman 未配置料盘
   Spoolman is not available.: Spoolman不可用。
@@ -6736,6 +6742,7 @@ translations:
   Use for Next Load: '用于下次加载'
   Use printer type to select image: 使用打印机类型选择图片
   Use Scan: 使用扫描
+  Use the default: '使用默认值'
   Use the home layout set on the printer's own screen: "使用打印机自身屏幕上设置的主屏幕布局"
   User intervention required: '需要手动干预'
   Uses tool T{}, and this printer's last tool is T{}.: '使用工具 T{}，而此打印机的最后一个工具是 T{}。'

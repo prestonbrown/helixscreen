@@ -5,6 +5,7 @@
 #include <cmath>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 /**
@@ -100,6 +101,15 @@ struct TableRow {
 /// file sets PA; a lane on a nonlinear extruder, or one a tag reader owns, gets no row.
 [[nodiscard]] std::vector<TableRow> build_table(const std::vector<TableInput>& lanes,
                                                 const JobFacts& job);
+
+/// What applies to a lane, in a line under its K: where the lane's own K came from ("From
+/// calibration, 0.4 mm", "Set by hand"), else the Spoolman filament's, else the config default.
+[[nodiscard]] std::string lane_k_note(const std::optional<float>& lane_k, std::string_view source,
+                                      const std::optional<double>& nozzle_mm,
+                                      const std::optional<float>& filament_k);
+
+/// A K as the editor and the notes show it: four decimals.
+[[nodiscard]] std::string format_k(float k);
 
 /// "lane", "filament", "material", "config" or "none".
 [[nodiscard]] std::string source_name(Source s);

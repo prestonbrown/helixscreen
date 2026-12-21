@@ -1295,6 +1295,7 @@ translations:
   Computing calibration...: キャリブレーション計算中...
   Config Dir: 設定ディレクトリ
   Config Edit Failed: '設定の編集に失敗しました'
+  Config default applies: '設定の既定値が適用されます'
   Config editing: '設定の編集'
   Config-defined (read-only): 設定で定義済み（読み取り専用）
   Configuration added successfully.: 設定が正常に追加されました。
@@ -1908,6 +1909,7 @@ translations:
   Enter a name for this profile: "このプロファイルの名前を入力"
   'Enter a name for your custom theme:': 'カスタムテーマの名前を入力してください:'
   Enter a subnet mask.: 'サブネットマスクを入力してください。'
+  Enter a value from 0 to {}: '0から{}までの値を入力してください'
   Enter an IP address.: 'IPアドレスを入力してください。'
   Enter network name: ネットワーク名を入力
   Enter password: パスワードを入力
@@ -2398,6 +2400,8 @@ translations:
   From Printer: 'プリンターから'
   From SpoolmanDB: 'SpoolmanDB から'
   From Version: 更新前バージョン
+  From calibration: 'キャリブレーションの結果'
+  From calibration, {} mm: 'キャリブレーションの結果、{} mm'
   Front: '手前'
   Front Left: '左手前'
   Front Right: '右手前'
@@ -5111,6 +5115,7 @@ translations:
   Set and watch the chamber temperature: チャンバー温度の設定と監視
   Set and watch the nozzle temperature: ノズル温度の設定と監視
   Set both heights: "両方の高さを設定"
+  Set by hand: '手動で設定'
   Set by tag reader: 'タグリーダーが設定'
   Set duration between 1 and {} minutes: '時間は 1〜{} 分にしてください'
   Set how bright the screen is and when it rests. You can change any of these later in Settings.: '画面の明るさと休止するタイミングを設定します。すべて後で「設定」から変更できます。'
@@ -5317,6 +5322,7 @@ translations:
   Spoolman Server: Spoolman サーバー
   Spoolman already has "{}" from this brand in a close color. Use it for lane {}, or add a new filament?: "Spoolman には、このブランドの近い色の「{}」がすでにあります。レーン {} に使用しますか、それとも新しいフィラメントを追加しますか？"
   Spoolman connected!: Spoolman に接続しました！
+  'Spoolman filament: {} applies': 'Spoolmanフィラメント: {}が適用されます'
   Spoolman found! Configuring...: Spoolman を検出しました！設定中...
   Spoolman has no spools configured: Spoolman にスプールが設定されていません
   Spoolman is not available.: Spoolmanを利用できません。
@@ -6736,6 +6742,7 @@ translations:
   Use for Next Load: '次の装填に使用'
   Use printer type to select image: プリンタータイプで画像を選択
   Use Scan: スキャンを使用
+  Use the default: '既定値を使う'
   Use the home layout set on the printer's own screen: "プリンター本体の画面で設定したホームレイアウトを使用"
   User intervention required: '手動での対応が必要です'
   Uses tool T{}, and this printer's last tool is T{}.: 'ツールT{}を使用しますが、このプリンターの最後のツールはT{}です。'

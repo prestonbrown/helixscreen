@@ -1295,6 +1295,7 @@ translations:
   Computing calibration...: Calcolo calibrazione...
   Config Dir: Dir configurazione
   Config Edit Failed: 'Modifica della configurazione non riuscita'
+  Config default applies: 'Vale il valore predefinito della configurazione'
   Config editing: 'Modifica della configurazione'
   Config-defined (read-only): Definito nella configurazione (sola lettura)
   Configuration added successfully.: Configurazione aggiunta con successo.
@@ -1908,6 +1909,7 @@ translations:
   Enter a name for this profile: "Inserisci un nome per questo profilo"
   'Enter a name for your custom theme:': 'Inserisci un nome per il tuo tema personalizzato:'
   Enter a subnet mask.: 'Inserisci una subnet mask.'
+  Enter a value from 0 to {}: 'Inserisci un valore da 0 a {}'
   Enter an IP address.: 'Inserisci un indirizzo IP.'
   Enter network name: Inserisci il nome della rete
   Enter password: Inserisci password
@@ -2398,6 +2400,8 @@ translations:
   From Printer: 'Dalla stampante'
   From SpoolmanDB: 'Da SpoolmanDB'
   From Version: Dalla versione
+  From calibration: 'Dalla calibrazione'
+  From calibration, {} mm: 'Dalla calibrazione, {} mm'
   Front: 'Davanti'
   Front Left: 'Davanti sinistra'
   Front Right: 'Davanti destra'
@@ -5111,6 +5115,7 @@ translations:
   Set and watch the chamber temperature: Imposta e monitora la temperatura camera
   Set and watch the nozzle temperature: Imposta e monitora la temperatura ugello
   Set both heights: "Imposta entrambe le altezze"
+  Set by hand: 'Impostato a mano'
   Set by tag reader: 'Impostato dal lettore di tag'
   Set duration between 1 and {} minutes: 'Imposta una durata tra 1 e {} minuti'
   Set how bright the screen is and when it rests. You can change any of these later in Settings.: 'Scegli la luminosità dello schermo e quando va a riposo. Puoi cambiare tutto più tardi in Impostazioni.'
@@ -5317,6 +5322,7 @@ translations:
   Spoolman Server: Server Spoolman
   Spoolman already has "{}" from this brand in a close color. Use it for lane {}, or add a new filament?: "Spoolman ha già \"{}\" di questa marca in un colore simile. Usarlo per la corsia {} o aggiungere un nuovo filamento?"
   Spoolman connected!: Spoolman connesso!
+  'Spoolman filament: {} applies': 'Filamento Spoolman: vale {}'
   Spoolman found! Configuring...: Spoolman trovato! Configurazione...
   Spoolman has no spools configured: Spoolman non ha bobine configurate
   Spoolman is not available.: Spoolman non è disponibile.
@@ -6736,6 +6742,7 @@ translations:
   Use for Next Load: 'Per il prossimo caricamento'
   Use printer type to select image: Usa il tipo di stampante per selezionare l'immagine
   Use Scan: Usa scansione
+  Use the default: 'Usa il valore predefinito'
   Use the home layout set on the printer's own screen: "Usa il layout iniziale impostato sullo schermo della stampante"
   User intervention required: 'Intervento manuale richiesto'
   Uses tool T{}, and this printer's last tool is T{}.: 'Usa lo strumento T{}, e l''ultimo strumento di questa stampante è T{}.'

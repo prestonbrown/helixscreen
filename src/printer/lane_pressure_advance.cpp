@@ -2,9 +2,36 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "lane_pressure_advance.h"
 
+#include <lvgl/lvgl.h>
+
+#include <fmt/format.h>
 #include <utility>
 
 namespace helix::lane_pa {
+
+std::string format_k(float k) {
+    return fmt::format("{:.4f}", k);
+}
+
+std::string lane_k_note(const std::optional<float>& lane_k, std::string_view source,
+                        const std::optional<double>& nozzle_mm,
+                        const std::optional<float>& filament_k) {
+    if (lane_k) {
+        if (source == "user") {
+            return lv_tr("Set by hand");
+        }
+        if (nozzle_mm) {
+            return fmt::format(fmt::runtime(lv_tr("From calibration, {} mm")),
+                               fmt::format("{:.1f}", *nozzle_mm));
+        }
+        return lv_tr("From calibration");
+    }
+    if (filament_k && valid_k(*filament_k)) {
+        return fmt::format(fmt::runtime(lv_tr("Spoolman filament: {} applies")),
+                           format_k(*filament_k));
+    }
+    return lv_tr("Config default applies");
+}
 
 namespace {
 

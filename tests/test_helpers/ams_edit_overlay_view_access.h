@@ -26,6 +26,7 @@
 #include "spoolman_types.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -279,6 +280,10 @@ class AmsEditOverlayViewTestAccess {
     /// What a confirmed weight does: stage it and save it.
     void call_set_page(int page) {
         overlay_.set_page(page);
+    }
+    /// Type a K into the Pressure advance row (nullopt is its clear button); the refusal, or "".
+    std::string stage_pressure_advance(std::optional<float> k) {
+        return overlay_.stage_pressure_advance(k);
     }
     void confirm_weight(float grams) {
         overlay_.apply_weight(grams);

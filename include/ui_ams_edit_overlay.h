@@ -483,6 +483,14 @@ class AmsEditOverlay : public OverlayBase {
     /// Fill both dropdowns from the staged settings.
     void populate_lane_dropdowns();
     void handle_tool_selected(int index);
+    /// The Pressure advance row: shown where lane records are kept, filled from the staged lane.
+    void update_pa_row();
+    /// Open the keypad on the lane's K; empty clears it.
+    void handle_pa_row();
+    /// Stage @p k as the lane's K, or clear it when unset. Returns why it is refused, else "".
+    std::string stage_pressure_advance(std::optional<float> k);
+    /// The extruder the lane feeds, whose nozzle a hand-entered K is recorded against.
+    [[nodiscard]] std::string lane_extruder() const;
     /// The tool list starts with None (the lane has no tool to unmap).
     bool tool_none_offered_ = true;
     void handle_backup_selected(int index);
@@ -546,10 +554,16 @@ class AmsEditOverlay : public OverlayBase {
     helix::Subject lane_visible_subject_{};  ///< 1 = the slot is a backend lane
     /// 1 = the lane row states what a runout does though nothing is editable.
     helix::Subject runout_stated_subject_{};
-    helix::Subject lane_tap_subject_{};         ///< spool_assign::LaneTap: what the lane row opens
-    helix::Subject tool_row_visible_subject_{}; ///< 1 = Assigned Tool row shows
-    helix::Subject tool_editable_subject_{};    ///< 0 = tool shown read-only
-    helix::Subject tool_refusal_subject_{};     ///< why the tool cannot be changed here
+    helix::Subject lane_tap_subject_{};       ///< spool_assign::LaneTap: what the lane row opens
+    helix::Subject pa_row_visible_subject_{}; ///< 1 = the Pressure advance row shows
+    helix::Subject pa_set_subject_{};         ///< 1 = the lane has a K of its own to clear
+    helix::Subject pa_value_subject_{};       ///< the lane's K, or "Not set"
+    char pa_value_buf_[24] = {0};
+    helix::Subject pa_note_subject_{}; ///< where the K came from, or what applies instead
+    char pa_note_buf_[96] = {0};
+    helix::Subject tool_row_visible_subject_{};   ///< 1 = Assigned Tool row shows
+    helix::Subject tool_editable_subject_{};      ///< 0 = tool shown read-only
+    helix::Subject tool_refusal_subject_{};       ///< why the tool cannot be changed here
     helix::Subject backup_row_visible_subject_{}; ///< 1 = Endless Spool row shows
     helix::Subject backup_editable_subject_{};    ///< 0 = backup shown read-only
     char title_buf_[96] = {0};
