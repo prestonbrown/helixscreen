@@ -2844,6 +2844,12 @@ class MoonrakerClientMock::Impl {
     std::string material_zoffset_next_file_;
     std::string material_zoffset_applied_;
     int material_zoffset_apply_count_ = 0;
+    /// The helix_lane_pa companion in helix_macro mode: the table HELIX_PA_TABLE loaded, the
+    /// file the running job came from, and what the last print start's PA macro applied.
+    std::string lane_pa_file_;
+    std::map<std::string, double> lane_pa_rows_;
+    std::string material_zoffset_job_file_;
+    std::string material_pa_applied_;
     /// Accrues the inner fan's work time over @p dt simulated seconds.
     void service_purifier(double dt);
     /// Advance a simulated update_manager upgrade by @p dt seconds.

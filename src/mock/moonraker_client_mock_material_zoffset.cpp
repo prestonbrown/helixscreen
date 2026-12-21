@@ -10,7 +10,10 @@
 //   (overrides.cfg, included from printer.cfg).
 // helix_macro: HelixScreen's HELIX_MATERIAL_OFFSET with [save_variables]; a
 //   print start applies helix_zoffset_<material> (else _default), preferring
-//   the material the screen passed in _HELIX_MATERIAL.next, and records it.
+//   the material the screen passed in _HELIX_MATERIAL.next, and records it. The
+//   helix_lane_pa companion is there too: HELIX_PA_TABLE rows load, and a print
+//   start whose file has rows applies the lane's K (`applied` LANE) instead of
+//   the material's entry.
 
 #include "core/text_io.h"
 #include "mock/moonraker_client_mock_impl.h"
@@ -103,6 +106,7 @@ void MoonrakerClientMock::Impl::append_material_zoffset_objects(json& objects) c
         add("gcode_macro HELIX_MATERIAL_OFFSET");
         add(kHelixObject);
         add("gcode_macro _HELIX_MATERIAL_PA");
+        add("helix_lane_pa");
         add("save_variables");
         break;
     case MaterialZOffsetMock::None:
@@ -166,6 +170,18 @@ json MoonrakerClientMock::Impl::material_zoffset_status_json() const {
                                 {"next_file", material_zoffset_next_file_},
                                 {"applied", material_zoffset_applied_},
                                 {"apply_count", material_zoffset_apply_count_}};
+        status["gcode_macro _HELIX_MATERIAL_PA"] = {{"applied", material_pa_applied_}};
+        json job_rows = json::object();
+        if (!lane_pa_file_.empty() && lane_pa_file_ == material_zoffset_job_file_) {
+            for (const auto& [lane, k] : lane_pa_rows_) {
+                job_rows[lane] = {{"extruder", "extruder"}, {"k", k}};
+            }
+        }
+        status["helix_lane_pa"] = {{"version", 1},
+                                   {"available", true},
+                                   {"reason", nullptr},
+                                   {"file", lane_pa_file_},
+                                   {"job_rows", job_rows}};
         break;
     }
     case MaterialZOffsetMock::None:
@@ -208,6 +224,26 @@ MoonrakerClientMock::Impl::gcode_material_zoffset(const std::string& gcode) {
             return 0;
         }
         return std::nullopt;
+    }
+    if (cmd == "HELIX_PA_TABLE" && mode == MaterialZOffsetMock::HelixMacro) {
+        {
+            std::lock_guard<std::mutex> lock(material_zoffset_mutex_);
+            if (param(gcode, "CLEAR") == "1") {
+                lane_pa_file_.clear();
+                lane_pa_rows_.clear();
+            } else {
+                const std::string file = param(gcode, "FILE");
+                if (file != lane_pa_file_) {
+                    lane_pa_rows_.clear();
+                    lane_pa_file_ = file;
+                }
+                lane_pa_rows_[param(gcode, "LANE")] =
+                    helix::text_io::parse_leading<double>(param(gcode, "PA")).value_or(0.0);
+            }
+        }
+        spdlog::info("[MoonrakerClientMock] HELIX_PA_TABLE: {}", gcode);
+        dispatch_status_update(material_zoffset_status_json());
+        return 0;
     }
     if (cmd == "SAVE_VARIABLE" && mode == MaterialZOffsetMock::HelixMacro) {
         const std::string variable = helix::text_io::to_lower(param(gcode, "VARIABLE"));
@@ -266,6 +302,13 @@ void MoonrakerClientMock::Impl::apply_material_zoffset_at_start(const std::strin
             material = helix::text_io::to_upper(hinted ? material_zoffset_next_ : first);
             material_zoffset_next_.clear();
             material_zoffset_next_file_.clear();
+            material_zoffset_job_file_ = filename;
+            // _HELIX_MATERIAL_PA yields to the lane table when the job has rows.
+            const auto pa_flag = material_zoffset_values_.find("helix_material_pa_enabled");
+            if (pa_flag != material_zoffset_values_.end() && pa_flag->second != 0.0) {
+                material_pa_applied_ =
+                    !lane_pa_rows_.empty() && lane_pa_file_ == filename ? "LANE" : "CONFIG";
+            }
             const auto flag = material_zoffset_values_.find("helix_material_offset_enabled");
             if (flag == material_zoffset_values_.end() || flag->second == 0.0) {
                 spdlog::info("[MoonrakerClientMock] HELIX_MATERIAL_OFFSET is switched off");
