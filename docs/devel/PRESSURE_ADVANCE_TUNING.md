@@ -122,7 +122,7 @@ app's decision is `src/printer/lane_pressure_advance.cpp#decide_activation`, the
 | # | Source | Stored in | Written by | Applied | Blocked by |
 |---|---|---|---|---|---|
 | 1 | Print file | the G-code (`SET_PRESSURE_ADVANCE ... ADVANCE=`; analysis field `sets_pressure_advance`) | the slicer (Orca: filament `enable_pressure_advance`) | where the file says, usually after the start G-code and at each filament change | nothing: it owns PA for the whole job once it sets it anywhere |
-| 2 | Lane K | lane record `pressure_advance`, `pressure_advance_nozzle_mm`, `pressure_advance_source` (`lane_data`, or the extras namespace on AFC / Happy Hare / IFS) | Save to Spool in both tuners and the gauge panel; Edit Spool > Lane Settings | idle: when the lane starts feeding; mid-print: `helix_lane_pa` at each lane change | rule 1; a print in progress (app); a nonlinear model; a spool tag reader that owns PA; a nozzle of another size (falls to 3) |
+| 2 | Lane K | lane record `pressure_advance`, `pressure_advance_nozzle_mm`, `pressure_advance_source` (`lane_data`, or the extras namespace on AFC / Happy Hare / IFS) | Save to Spool in both tuners and the gauge panel; Edit Spool > Lane Settings | idle: when the lane starts feeding; at print start: `_HELIX_MATERIAL_PA` applies the loaded lane's row (switch `helix_material_pa_enabled` on only); mid-print: `helix_lane_pa` at each lane change, on the backends listed below | rule 1; a print in progress (app); a nonlinear model; a spool tag reader that owns PA; a nozzle of another size (falls to 3) |
 | 3 | Spoolman filament K | filament extra `pressure_advance` | Save to Spool (with Spoolman) | as 2, for a lane with no K of its own; with no lane, when Spoolman's active spool changes | as 2 |
 | 4 | Material default | `[save_variables]` `helix_pa_<material>_*`, switch `helix_material_pa_enabled` | Save for <material> in both tuners | print start, by `HELIX_MATERIAL_OFFSET` -> `_HELIX_MATERIAL_PA`; mid-print, as a table row for a lane with neither 2 nor 3 (linear entries only) | rules 1-3; more than one extruder; switch off |
 | 5 | Config | `[extruder] pressure_advance` in printer.cfg | Save to Config | Klipper start; as the table's last fallback | everything above |
@@ -132,9 +132,17 @@ command, so they take effect before the new color's first move. The table is bui
 file's analysis (plugin feature `file_analysis`), the Spoolman filament Ks and the configured
 Ks; it is sent when a print starts from the screen or begins elsewhere, and a K saved while the
 job runs resends only its row. A print the screen starts waits for the table's acknowledgment
-(at most 4 seconds) before it sends the start, so `PRINT_START` sees the rows. A job started
-elsewhere (Mainsail, a macro) loads its table once it begins, after `PRINT_START`; its lanes
-apply at the first lane change.
+(at most 4 seconds) before it sends the start, so `PRINT_START` sees the rows; it applies the
+loaded lane's row there only when the material-PA switch is on, since `_HELIX_MATERIAL_PA` checks
+the switch first. A job started elsewhere (Mainsail, a macro) loads its table once it begins,
+after `PRINT_START`; its lanes apply at the first lane change.
+
+Mid-print, the companion applies a row on a lane change through the backend's change command
+(`CHANGE_TOOL`, `MMU_CHANGE_TOOL`, `SELECT_TOOL`, `ACE_CHANGE_TOOL`), and its job watch applies
+it within about 2 seconds of any other change of the loaded lane: a runout or endless-spool
+swap, a load by hand while paused, a box that loads by itself. Backends with a mid-print apply:
+AFC, Happy Hare, klipper-toolchanger, ACE, and the community `box.py` CFS (its status names
+`loaded_slot`). Stock Creality CFS, IFS and ZMOD have none: their lanes get the start's K only.
 
 Examples:
 

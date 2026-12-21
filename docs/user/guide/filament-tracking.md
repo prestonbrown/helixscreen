@@ -200,7 +200,12 @@ A printer can get its pressure advance from five places. When more than one has 
 4. **The material.** Saved with **Save for PLA** (or your material) after a calibration.
 5. **The printer's config.** Saved with **Save to Config**. This is the default for every filament.
 
-HelixScreen sets the lane or Spoolman value when a spool starts feeding and, with a print file that leaves pressure advance alone, at each filament change during a print. The change during a print needs the HelixPrint plugin and its pressure advance helper.
+HelixScreen sets the lane or Spoolman value when a spool starts feeding. With a print file that leaves pressure advance alone, it also sets it during a print:
+
+- At the start, for the loaded lane, when **Pressure advance by material** is on.
+- At each filament change, including a runout or endless-spool swap, within about 2 seconds.
+- Only with the HelixPrint plugin and its pressure advance helper installed.
+- Only on AFC, Happy Hare, klipper-toolchanger, Anycubic ACE, and a Creality CFS running the community box firmware. Stock CFS, IFS and ZMOD keep the start's value for the whole print.
 
 **Why didn't my saved value apply?**
 
@@ -209,6 +214,7 @@ HelixScreen sets the lane or Spoolman value when a spool starts feeding and, wit
 - A spool tag reader is set to control pressure advance.
 - Your printer uses a nonlinear pressure advance model (Kalico). Saved values are single numbers and are not used there.
 - The pressure advance helper is not installed. Then a lane value is not used during a print.
+- Your filament system has no change during a print (stock CFS, IFS, ZMOD). Then each lane prints with the start's value.
 - A higher entry in the list has a value. A lane value hides the Spoolman one.
 
 **Which one is in use?** Open **Tune** while printing. The **PA** row says where the current value came from, for example "From Lane 2" or "From the print file". **Edit Spool > Lane Settings** shows what applies while a lane has no value of its own.
