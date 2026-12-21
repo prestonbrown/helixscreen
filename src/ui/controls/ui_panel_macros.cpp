@@ -218,9 +218,9 @@ void MacrosPanel::on_activate() {
 
     spdlog::debug("[{}] on_activate()", get_name());
 
-    // create() built the rows for this open (the panel is destroyed on close), so only
-    // macros discovered since then need a rebuild. Deferred (#80): on_activate() fires
-    // inside overlay_slide_out_complete_cb() while LVGL is still in the animation tick.
+    // The rows were built with the tree, which a closed panel may keep for its next
+    // open, so only macros discovered since then need a rebuild. Deferred (#80): on_activate()
+    // fires inside overlay_slide_out_complete_cb() while LVGL is still in the animation tick.
     lifetime_.defer("MacrosPanel::rebuild", [this]() {
         if (refresh_macros()) {
             rebuild_rows();
