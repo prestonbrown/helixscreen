@@ -54,6 +54,12 @@ bool firmware_supervised() {
     return false;
 }
 
+// The app's own updates never run on the panel, and no board module recognizes a host
+// whose printer.cfg the app edits, so nothing here defers to an external manager.
+bool platform_defaults_to_external_updates() {
+    return false;
+}
+
 // Board resolution (board_identity.cpp) asks platform_info.cpp whether this host is a
 // Centauri Carbon 1. An ESP32 panel never is.
 bool elegoo_cosmos_host(const std::string&) {

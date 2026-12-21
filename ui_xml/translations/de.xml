@@ -258,6 +258,7 @@
   <translation tag="A print is on the bed. {} may move the toolhead into it. Run it?" de="Ein Druck liegt auf dem Heizbett. {} kann den Werkzeugkopf hineinfahren. Ausführen?"/>
   <translation tag="A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes." de="Auf diesem Gate läuft ein Druck. HelixScreen hat seine eigene Kopie gelöscht; leere ihn nach Druckende erneut."/>
   <translation tag="A print is running. Apply the result after it ends." de="Ein Druck läuft. Übernimm das Ergebnis, wenn er fertig ist."/>
+  <translation tag="A print is running. Restart Klipper after it ends." de="Ein Druck läuft. Klipper nach dem Ende neu starten."/>
   <translation tag="A print started" de="Ein Druck wurde gestartet"/>
   <translation tag="A print started while spools are marked as on the bed. If they are still there, stop the printer now with the E-stop." de="Ein Druck wurde gestartet, während Spulen als auf dem Heizbett liegend markiert sind. Falls sie noch dort liegen, stoppe den Drucker sofort mit dem Notaus."/>
   <translation tag="A print started, so the calibration did not start." de="Ein Druck wurde gestartet, daher wurde die Kalibrierung nicht gestartet."/>

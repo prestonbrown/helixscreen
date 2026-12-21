@@ -286,6 +286,7 @@ translations:
   A print is on the bed. {} may move the toolhead into it. Run it?: 'Na stole jest wydruk. {} może wjechać w niego głowicą. Uruchomić?'
   A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes.: Na tym gate trwa druk. HelixScreen wyczyścił własną kopię; wyczyść ponownie po zakończeniu druku.
   A print is running. Apply the result after it ends.: Trwa druk. Zastosuj wynik po jego zakończeniu.
+  A print is running. Restart Klipper after it ends.: "Trwa drukowanie. Uruchom Klipper ponownie po jego zakończeniu."
   A print started: Rozpoczęto druk
   A print started while spools are marked as on the bed. If they are still there, stop the printer now with the E-stop.: Rozpoczęto druk, gdy szpule są oznaczone jako leżące na stole. Jeśli nadal tam są, zatrzymaj drukarkę teraz przyciskiem E-stop.
   A print started, so the calibration did not start.: Rozpoczęto druk, więc kalibracja się nie zaczęła.
