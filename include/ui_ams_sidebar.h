@@ -285,6 +285,9 @@ class AmsOperationSidebar {
     /// Bumped each time an op hands itself to the heater: only the newest
     /// request's reports may move the stepper.
     uint64_t stepper_owner_ = 0;
+    /// This sidebar's op had the backend set a fault aside
+    /// (note_operation_pending) and has neither dispatched nor been released.
+    bool fault_set_aside_ = false;
     AmsAction prev_ams_action_ = AmsAction::IDLE;
 
     // Lifecycle flag — set in setup(), cleared in cleanup().

@@ -1355,6 +1355,21 @@ TEST_CASE_METHOD(OptimisticSidebarFixture,
         frame(cfs, stall["failed"]);
         CHECK(shown_action() == AmsAction::ERROR);
     }
+    SECTION("the sidebar closes before the heater reports, then the preheat is canceled") {
+        auto& cfs = build_fork_cfs(*this);
+        frame(cfs, stall["failed"]);
+        REQUIRE(shown_action() == AmsAction::ERROR);
+        sidebar_->handle_unload(1);
+        REQUIRE(heater_.get().pending());
+        sidebar_->cleanup();
+        sidebar_.reset();
+        REQUIRE(heater_.get().cancel());
+        settle_queue();
+        // No sidebar is left to run its watchdog.
+        cfs.fire_status(nlohmann::json{{"params", nlohmann::json::array({stall["failed"], 0.0})}});
+        settle_queue();
+        CHECK(shown_action() == AmsAction::ERROR);
+    }
     SECTION("the same fault on another box is a new one") {
         auto& cfs = build_fork_cfs(*this);
         frame(cfs, fault_on_box(stall, 0));
