@@ -714,6 +714,7 @@ Printer Events button shows the plugin's journal. `HELIX_MOCK_PLR` adds the `plr
 | `filament_accounting` | on unless `plugin_features.filament_accounting` is `false` |
 | `storage_auto_cleanup` | `plugin_features.storage_auto_cleanup`, off until Settings > System > Storage writes it |
 | `photos` | on unless `plugin_features.photos` is `false`. `HELIX_MOCK_PHOTOS=unavailable` reports it `available: false`, `reason: "snapshot_unreachable: ..."`, so the screen takes the photos |
+| `klipper_companions` | always on; `HELIX_MOCK_COMPANION_RESTART=1` adds a companion that reports `restart_required` with a message, as after a SAVE_CONFIG block repair |
 | `file_analysis`, `server_edits`, `config_edit`, `storage` | always on, `Ready` |
 | `signal_macro_migration` | on, `Ready`; `server.helix.signal_migration` answers `state: "nothing"` |
 | `companion_status` | on, `Ready`; `server.helix.companion_status` answers `{"status": <the posted status>}` |

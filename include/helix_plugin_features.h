@@ -57,6 +57,9 @@ using PluginFeatureMap = std::map<std::string, PluginFeatureEntry>;
 enum class FeatureAnnounce {
     Always,
     IfChanged,
+    /// The connection's own discovery read: Always, and a restart the plugin
+    /// still reports pending is offered again on this connection.
+    NewConnection,
 };
 
 /// The `features` map of a server.helix.status result. Empty for a plugin
@@ -214,6 +217,12 @@ inline constexpr KnownPluginFeature kKnownPluginFeatures[] = {
     {"print_start_tools", TR_NOOP("Filament Mapping at print start"), "swap_horizontal",
      PluginFeatureHome::None, kStartToolsAbsentReasons},
 };
+
+/// Whether feature @p name works by editing printer.cfg (a companion's
+/// include, its SAVE_CONFIG block repair). A firmware that owns Klipper's
+/// configuration (helix::firmware_supervised()) carries the include itself, so
+/// the app neither enables these nor offers their switches there.
+bool plugin_feature_edits_printer_cfg(std::string_view name);
 
 /// What a reason code the plugin reports means, for the overview. Text is
 /// English; plugin_reason_text() translates it.

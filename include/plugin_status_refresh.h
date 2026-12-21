@@ -35,6 +35,11 @@ class PluginStatusRefresh {
 
   private:
     void on_probed();
+    /// Offer the plugin's pending restart, once, unless a job holds the
+    /// machine: the offer then waits for the lifecycle to go idle.
+    void offer_restart_if_pending();
+
+    ObserverGuard lifecycle_observer_;
 
     std::function<void(const std::string&)> on_restart_needed_;
 

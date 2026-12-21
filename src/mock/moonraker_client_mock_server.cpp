@@ -750,6 +750,15 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
                 {"reason", has_sensor ? json(nullptr) : json("no_force_sensor")}};
             response["result"]["features"]["klipper_companions"] = {
                 {"version", 1}, {"available", true}, {"enabled", true}, {"reason", nullptr}};
+            // A companion's include repair edited Klipper's SAVE_CONFIG block.
+            if (const char* repaired = std::getenv("HELIX_MOCK_COMPANION_RESTART");
+                repaired != nullptr && repaired[0] == '1') {
+                response["result"]["features"]["klipper_companions"]["companions"] = {
+                    {"helix_pa_gauge",
+                     {{"installed", true},
+                      {"restart_required", true},
+                      {"message", "mock: merged the SAVE_CONFIG block"}}}};
+            }
             // The rest of what the plugin ships, each on and running.
             for (const char* name :
                  {"file_analysis", "storage", "signal_macro_migration", "companion_status"}) {
