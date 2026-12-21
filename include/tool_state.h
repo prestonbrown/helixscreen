@@ -174,6 +174,11 @@ struct ToolTopology {
     /// parked, indexed like tool_to_slot. Empty where the backend does not
     /// say, which leaves no lane seated.
     std::vector<bool> tool_seated;
+    /// The G-code number each tool's head owns, indexed like tool_to_slot, -1
+    /// where unknown. Filled only where tools are heads: a head's number does
+    /// not follow its position when numbers skip (T0, T2). Empty where the
+    /// backend does not say, which names tool i by its position.
+    std::vector<int> tool_numbers;
     /// Every tool is its own nozzle, all driven and heated through one extruder
     /// (AmsBackend::heads_share_heater()).
     bool heads_share_heater = false;
@@ -561,6 +566,7 @@ class ToolState {
     int ams_topology_tool_count_ = 0;
     std::vector<int> ams_topology_tool_to_slot_;
     std::vector<std::string> ams_topology_tool_extruder_;
+    std::vector<int> ams_topology_tool_numbers_;
     bool heads_share_heater_ = false;
     bool tools_are_lanes_ = false;
 

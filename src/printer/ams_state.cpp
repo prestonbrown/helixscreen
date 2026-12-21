@@ -1332,8 +1332,20 @@ std::optional<AmsState::ToolLane> AmsState::lane_feeding_tool(int tool) const {
             }
         }
     }
+    return lane_mapped_to_tool(tool);
+}
+
+std::optional<AmsState::ToolLane> AmsState::lane_feeding_gcode_tool(int tool_number) const {
+    const AmsBackend* backend = get_backend();
+    if (backend && backend->owns_tool_mapping_table() && !backend->tool_numbers_name_lanes()) {
+        return lane_mapped_to_tool(tool_number);
+    }
+    return lane_feeding_tool(tool_number);
+}
+
+std::optional<AmsState::ToolLane> AmsState::lane_mapped_to_tool(int tool) const {
     AmsBackend* backend = get_backend();
-    if (!backend) {
+    if (!backend || tool < 0) {
         return std::nullopt;
     }
     const AmsSystemInfo info = backend->get_system_info();
