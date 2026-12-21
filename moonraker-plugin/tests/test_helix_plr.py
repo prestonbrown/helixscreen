@@ -4147,3 +4147,20 @@ def test_firmware_managed_comes_from_the_helix_print_section(tmp_path):
     assert make_helix(tmp_path / "b").firmware_managed is False
     on = load_component(MockConfigHelper(server, {"firmware_managed": True, "enabled": True}))
     assert on.firmware_managed is True
+
+
+def test_a_recognized_firmware_marker_refuses_printer_cfg_edits_with_no_option_set(
+        tmp_path, monkeypatch):
+    import helix_signal_migration
+    monkeypatch.setattr(helix_signal_migration, "firmware_managed", lambda root="": True)
+    component = make_helix(tmp_path)
+    assert component.firmware_managed is True
+    config = tmp_path / "printer_data" / "config"
+    config.mkdir()
+    fm = component.file_manager
+    fm.get_directory = lambda name: str(config)
+    cfg = config / "printer.cfg"
+    cfg.write_text("[printer]\n")
+    with pytest.raises(Exception, match="plr_firmware_managed"):
+        run(component.plr.handle_mesh_include(Req(action="add")))
+    assert cfg.read_text() == "[printer]\n"

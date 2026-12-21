@@ -549,3 +549,43 @@ async def test_klippy_started_keeps_the_pending_restart_until_klipper_holds_the_
     await manager._on_klippy_started()
     assert "restart_required" not in manager.status()["helix_pa_gauge"]
     assert not (config / hc.PENDING_MARKER).exists()
+
+
+def _loaded(config):
+    async def query(objects):
+        return {"print_stats": {"state": "standby"}, "configfile": {"config": config}}
+    return query
+
+
+@pytest.mark.asyncio
+async def test_a_hand_edited_block_clears_the_pending_restart_after_klipper_restarts(tmp_path):
+    manager, cfg, config = _split_manager(tmp_path, "standby")
+    await manager.sync()
+    cfg.write_text("[printer]\n" + _SPLIT)
+    await manager.sync()
+    # Before the restart the user edits a value in the block (or a SAVE_CONFIG
+    # rewrites it): Klipper still holds the old one.
+    cfg.write_text(cfg.read_text().replace("z_offset = 2.0", "z_offset = 3.0"))
+    apis = manager.helix.klippy_apis
+    apis.config = {"stepper_z": {"position_endstop": "0.5"}, "probe": {"z_offset": "2.0"}}
+    await manager._on_klippy_started()
+    assert manager.status()["helix_pa_gauge"]["restart_required"] is True
+    apis.query_objects = _loaded({"stepper_z": {"position_endstop": "0.5"},
+                                  "probe": {"z_offset": "3.0"}})
+    await manager._on_klippy_started()
+    assert "restart_required" not in manager.status()["helix_pa_gauge"]
+
+
+@pytest.mark.asyncio
+async def test_an_option_an_included_file_defines_does_not_block_the_clear(tmp_path):
+    manager, cfg, config = _split_manager(tmp_path, "standby")
+    await manager.sync()
+    (config / "extra.cfg").write_text("[probe]\nz_offset: 9\n")
+    cfg.write_text("[printer]\n[include extra.cfg]\n" + _SPLIT)
+    await manager.sync()
+    assert manager.status()["helix_pa_gauge"]["restart_required"] is True
+    # Klipper holds the included value for probe.z_offset, never the block's.
+    manager.helix.klippy_apis.query_objects = _loaded(
+        {"stepper_z": {"position_endstop": "0.5"}, "probe": {"z_offset": "9"}})
+    await manager._on_klippy_started()
+    assert "restart_required" not in manager.status()["helix_pa_gauge"]

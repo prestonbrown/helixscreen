@@ -3,6 +3,7 @@
 // user touching Settings; the screen offers the restart once per pending restart.
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/config_restart_offer_scope.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "helix_plugin_features.h"
@@ -35,6 +36,7 @@ PluginFeatureMap companions_map(const std::string& restart_message, int version 
 }
 
 struct RestartOfferFx : LVGLUITestFixture {
+    ConfigRestartOfferScope scope;
     std::vector<std::string> offers;
     std::unique_ptr<PluginStatusRefresh> refresh;
 

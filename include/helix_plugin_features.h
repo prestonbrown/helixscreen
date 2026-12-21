@@ -220,7 +220,9 @@ inline constexpr KnownPluginFeature kKnownPluginFeatures[] = {
 
 /// Whether feature @p name works by editing printer.cfg (a companion's
 /// include, its SAVE_CONFIG block repair). A firmware that owns Klipper's
-/// configuration (helix::firmware_supervised()) carries the include itself, so
+/// configuration (helix::platform_defaults_to_external_updates(): the env
+/// flag, or a firmware package recognized by where it runs, as PAXX on a
+/// Snapmaker U1) carries the include itself, so
 /// the app neither enables these nor offers their switches there.
 bool plugin_feature_edits_printer_cfg(std::string_view name);
 

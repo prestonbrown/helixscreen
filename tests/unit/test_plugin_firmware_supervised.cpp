@@ -32,6 +32,7 @@ struct SupervisedFx : LVGLUITestFixture {
     }
     ~SupervisedFx() override {
         set_firmware_supervised_override(-1);
+        set_external_updates_default_override(-1);
         get_printer_state().set_helix_plugin_features({});
         get_printer_state().set_helix_plugin_installed(false);
         helix::ui::UpdateQueue::instance().drain();
@@ -64,4 +65,16 @@ TEST_CASE_METHOD(SupervisedFx, "a feature that edits printer.cfg is off where th
     CHECK(pa_gauge_mode() == static_cast<int>(PluginSwitchMode::Hidden));
     // A feature that edits nothing in printer.cfg is unaffected.
     CHECK(state.plugin_feature("print_hooks", 1) == PluginFeatureState::Ready);
+}
+
+TEST_CASE_METHOD(SupervisedFx,
+                 "a firmware package recognized by where it runs also owns the config",
+                 "[plugin_feature][firmware_supervised]") {
+    // PAXX on a Snapmaker U1 exports no HELIX_FIRMWARE_MANAGED.
+    auto& state = get_printer_state().plugin_status_state();
+    set_firmware_supervised_override(0);
+    set_external_updates_default_override(1);
+    state.set_features(state.features());
+    CHECK(state.plugin_feature(pacal::kPaGaugeFeature, 1) == PluginFeatureState::Absent);
+    CHECK(pa_gauge_mode() == static_cast<int>(PluginSwitchMode::Hidden));
 }

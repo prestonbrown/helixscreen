@@ -509,8 +509,11 @@ class HelixPrint:
         self.start_3mf_on_upload = config.getboolean("start_3mf_on_upload", True)
         self.migrate_signal_macros = config.getboolean("migrate_signal_macros", True)
         # The firmware owns Klipper's configuration (HELIX_FIRMWARE_MANAGED,
-        # which the plugin cannot see): printer.cfg is never edited.
-        self.firmware_managed = config.getboolean("firmware_managed", False)
+        # which the plugin cannot see; so it takes the option, or a firmware
+        # it recognizes by its files): printer.cfg is never edited.
+        self.firmware_managed = (config.getboolean("firmware_managed", False)
+                                 or (helix_signal_migration is not None
+                                     and helix_signal_migration.firmware_managed()))
         self.converter: Optional[Any] = None
         self.plr: Optional[Any] = None
         self.analysis: Optional[Any] = None
