@@ -410,6 +410,12 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
         return macro_variant_ == CfsMacroVariant::Fork;
     }
 
+    /// Only the community box.py status carries `loaded_slot`; Creality's own does not.
+    [[nodiscard]] bool status_names_loaded_lane() const override {
+        std::lock_guard<std::mutex> lock(mutex_);
+        return schema_ == CfsSchema::Flat;
+    }
+
     /// `BOX_PRINT_MAP MAP=<tool>:<slot>,...` for the next print, or "" when
     /// the firmware has no BOX_PRINT_MAP. A start with nothing to map, or one
     /// check_preprint_remap() refuses, gets kClearPrintMapGcode so a map a

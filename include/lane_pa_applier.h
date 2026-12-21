@@ -17,6 +17,7 @@
 #include <utility>
 
 namespace helix {
+class AmsBackend;
 struct SlotInfo;
 struct FileAnalysisRecord;
 class IMoonrakerAPI;
@@ -195,6 +196,12 @@ class LanePaApplier {
 /// `KEY=value` takes back whole (a space, `=`, quote, `#`, `;` included). Nullopt when the value
 /// is empty or holds a control character, which would end the command.
 [[nodiscard]] std::optional<std::string> script_param(const std::string& value);
+
+/// The name the companion's rows key the lane at @p slot by, feeding G-code tool @p tool:
+/// what the backend's status names as loaded (the AFC lane name, the Happy Hare gate, the
+/// toolchanger tool, the CFS slot, the ACE tool number). Empty for a backend whose status
+/// names no loaded lane the companion reads.
+[[nodiscard]] std::string lane_key(const AmsBackend& backend, int slot, int tool);
 
 /// The one applier.
 [[nodiscard]] LanePaApplier& applier();

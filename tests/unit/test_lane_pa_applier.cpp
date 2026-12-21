@@ -4,9 +4,12 @@
 // A lane's pressure advance K, applied at idle when the lane starts feeding an extruder:
 // when Spoolman names an active spool, and when the lane feeding an extruder changes.
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/cfs_test_access.h"
 #include "../test_helpers/mock_printer.h"
 #include "../test_helpers/moonraker_client_mock_test_access.h"
 #include "../test_helpers/unique_temp_dir.h"
+#include "ams_backend_cfs.h"
+#include "ams_backend_happy_hare.h"
 #include "ams_backend_mock.h"
 #include "ams_backend_toolchanger.h"
 #include "ams_state.h"
@@ -658,4 +661,22 @@ TEST_CASE_METHOD(HubFixture,
     CHECK(helix::pa_source::classify(in).kind == helix::pa_source::Kind::Config);
     in.live_k = 0.05f;
     CHECK(helix::pa_source::classify(in).kind == helix::pa_source::Kind::ByHand);
+}
+
+TEST_CASE("each backend's lane is keyed the way the companion reads its status",
+          "[lane_pa][lane_table]") {
+    using helix::lane_pa::lane_key;
+    SECTION("Happy Hare: the gate number") {
+        helix::AmsBackendHappyHare hh(nullptr, nullptr);
+        CHECK(lane_key(hh, 3, 1) == "3");
+    }
+    SECTION("CFS on the community box.py: the slot number") {
+        helix::printer::AmsBackendCfs cfs(nullptr, nullptr);
+        helix::CfsTestAccess::set_flat_fork(cfs, -1);
+        CHECK(lane_key(cfs, 2, 0) == "2");
+    }
+    SECTION("CFS on Creality's firmware: none, its status names no loaded slot") {
+        helix::printer::AmsBackendCfs cfs(nullptr, nullptr);
+        CHECK(lane_key(cfs, 2, 0).empty());
+    }
 }

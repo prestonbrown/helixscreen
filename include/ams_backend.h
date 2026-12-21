@@ -2916,6 +2916,13 @@ class AmsBackend : public AmsCapabilityHost {
         return lane_name(slot_index);
     }
 
+    /// Whether the firmware's own status names the lane it has loaded, in the field a
+    /// Klipper-side reader (the lane pressure advance companion) keys rows by. False for
+    /// a firmware whose status carries no such field.
+    [[nodiscard]] virtual bool status_names_loaded_lane() const {
+        return true;
+    }
+
     /**
      * @brief The word this backend's hardware uses for the printing end.
      *

@@ -428,6 +428,42 @@ def test_cfs_commands_registered_at_box_ready_are_wrapped():
     assert printer.gcode.scripts == ["SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.07000"]
 
 
+def test_a_stock_creality_box_is_no_lane_backend():
+    # Creality's own box module has no `loaded_slot`: nothing can say which
+    # lane is in, so the companion stays unavailable and the material entry
+    # applies at print start.
+    printer = FakePrinter({"box": FakeStatusObject({"T1": {}, "filament": 1}),
+                           "print_stats": FakeStatusObject({"state": "printing",
+                                                           "filename": JOB})})
+    companion = lane_pa.HelixLanePa(FakeConfig(printer))
+    printer.handlers["klippy:ready"]()
+    assert companion.available is False
+    assert companion.get_status(0)["available"] is False
+    printer.handlers["box:ready"]()
+    assert companion.available is False
+
+
+def test_a_box_that_names_its_slot_once_ready_becomes_available():
+    printer = FakePrinter({"box": FakeStatusObject({}),
+                           "print_stats": FakeStatusObject({"state": "printing",
+                                                           "filename": JOB})})
+    companion = lane_pa.HelixLanePa(FakeConfig(printer))
+    printer.handlers["klippy:ready"]()
+    assert companion.available is False
+    printer.objects["box"].status["loaded_slot"] = 2
+    printer.handlers["box:ready"]()
+    assert companion.available is True
+
+
+def test_the_loaded_row_is_the_loaded_lanes_or_nothing():
+    printer, companion = make()
+    load_row(printer, lane="lane2", pa=0.05)
+    assert companion.get_status(0)["loaded_row"] == {}
+    printer.objects["AFC"].status["current_load"] = "lane2"
+    assert companion.get_status(0)["loaded_row"] == {"lane": "lane2", "extruder": "extruder",
+                                                     "k": 0.05}
+
+
 # --- HELIX_LANE_PA_APPLY and availability -----------------------------------
 
 def test_apply_sends_the_loaded_lanes_row_now():

@@ -220,12 +220,10 @@ void LanePaApplier::apply(const std::string& extruder, const SlotInfo* lane, int
     send(extruder, *decision.k);
 }
 
-namespace {
-
-/// The name the companion's rows key a lane by: what the backend's lane-change status names as
-/// loaded (the AFC lane name, the Happy Hare gate, the toolchanger tool name, the CFS slot and
-/// the ACE tool number). Empty for a backend the companion has no row for.
 std::string lane_key(const AmsBackend& backend, int slot, int tool) {
+    if (!backend.status_names_loaded_lane()) {
+        return {};
+    }
     switch (backend.get_type()) {
     case AmsType::AFC:
         return backend.tag_lane_name(slot);
@@ -244,8 +242,6 @@ std::string lane_key(const AmsBackend& backend, int slot, int tool) {
         return {};
     }
 }
-
-} // namespace
 
 std::optional<std::string> script_param(const std::string& value) {
     if (value.empty()) {

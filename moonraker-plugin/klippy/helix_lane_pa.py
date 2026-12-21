@@ -13,7 +13,8 @@
 # inside the same command, SET_PRESSURE_ADVANCE EXTRUDER= ADVANCE= goes out for
 # the lane the backend's status now names. The file's next line runs after
 # that, so the value lands between the change and the new color's first move.
-# status `job_rows` holds the rows that apply to the running job.
+# status `job_rows` holds the rows that apply to the running job, and
+# `loaded_row` the row of the lane loaded now ({} when it has none).
 #
 # Installed and kept current by the HelixPrint Moonraker plugin.
 #
@@ -108,7 +109,7 @@ class HelixLanePa:
         self.job_seen = False
         self.printer.register_event_handler("klippy:ready", self._ready)
         for event in sorted({e for p in providers.PROVIDERS for e in p.events}):
-            self.printer.register_event_handler(event, self._rescan)
+            self.printer.register_event_handler(event, self._backend_ready)
         self.gcode.register_command(
             "HELIX_PA_TABLE", self.cmd_HELIX_PA_TABLE,
             desc="Store one lane's pressure advance for the running job")
@@ -130,12 +131,34 @@ class HelixLanePa:
             logging.exception("helix_lane_pa: job watch not started")
 
     def _setup(self):
-        self.active = [p for p in providers.PROVIDERS
-                       if self.printer.lookup_object(p.status_object, None) is not None]
+        self._find_providers()
         if not self.active:
-            return False, "no lane backend"
+            return False, "no lane backend whose status names the loaded lane"
         self._rescan()
         return True, None
+
+    def _find_providers(self):
+        """The providers whose backend is here and whose status carries the
+        field naming the loaded lane: stock Creality firmware has a `box`
+        object too, without `loaded_slot`."""
+        self.active = [p for p in providers.PROVIDERS if p.reads(self._status_of(p))]
+
+    def _status_of(self, provider):
+        obj = self.printer.lookup_object(provider.status_object, None)
+        if obj is None or not hasattr(obj, "get_status"):
+            return None
+        return obj.get_status(self.reactor.monotonic())
+
+    def _backend_ready(self, *_):
+        """A backend that finished starting may name its loaded lane now."""
+        try:
+            if not self.active:
+                self._find_providers()
+                if self.active:
+                    self.available, self.reason = True, None
+        except Exception:
+            logging.exception("helix_lane_pa: provider check failed")
+        self._rescan()
 
     def _rescan(self, *_):
         """Wrap every lane-change command the active backends have registered
@@ -169,10 +192,12 @@ class HelixLanePa:
     def get_status(self, eventtime):
         try:
             rows = self._job_rows()
+            loaded = self._loaded_row()
         except Exception:
-            rows = {}
+            rows, loaded = {}, {}
         return {"version": VERSION, "available": self.available, "reason": self.reason,
-                "file": self.file, "job_rows": rows, "wrapped": sorted(self.wrapped)}
+                "file": self.file, "job_rows": rows, "loaded_row": loaded,
+                "wrapped": sorted(self.wrapped)}
 
     # --- the table ----------------------------------------------------------
 
@@ -236,10 +261,18 @@ class HelixLanePa:
     # --- applying -----------------------------------------------------------
 
     def _loaded_lane(self, provider):
-        obj = self.printer.lookup_object(provider.status_object, None)
-        if obj is None or not hasattr(obj, "get_status"):
-            return None
-        return provider.loaded_lane(obj.get_status(self.reactor.monotonic()))
+        return provider.loaded_lane(self._status_of(provider))
+
+    def _loaded_row(self):
+        """The loaded lane's row for the running job, or {} when it has none."""
+        rows = self._job_rows()
+        if not rows:
+            return {}
+        for provider in self.active:
+            lane = self._loaded_lane(provider)
+            if lane is not None and lane in rows:
+                return dict(rows[lane], lane=lane)
+        return {}
 
     def _apply_loaded(self, gcmd, provider):
         """After a change command: the loaded lane's row, if the job has one.

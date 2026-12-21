@@ -17,8 +17,9 @@
 #   ACE (ACEPRO)  ACE_CHANGE_TOOL; the ace manager object's status
 #                 `current_index` is the tool number across units
 #                 (docs/devel/FILAMENT_BACKEND_ACE.md).
-# Not here, for want of a status field read in-process: stock K2 CFS, the
-# AD5X IFS and ZMOD. A backend with no row gets no mid-print apply.
+# Not here, for want of a status field read in-process: stock K1 and K2 CFS
+# (its `box` object has no `loaded_slot`, so the CFS row never counts there),
+# the AD5X IFS and ZMOD. A backend with no row gets no mid-print apply.
 #
 # The lane key is what the row's LANE= names: the AFC lane name, the Happy
 # Hare gate number, the toolchanger tool name, the CFS slot number, the ACE
@@ -56,6 +57,10 @@ class Provider:
         if command in self.commands:
             return True
         return bool(self.command_pattern and self.command_pattern.fullmatch(command))
+
+    def reads(self, status):
+        """Whether the status is this backend's and carries the loaded-lane field."""
+        return isinstance(status, dict) and self.field in status
 
     def loaded_lane(self, status):
         """The lane key the status names as loaded, or None."""

@@ -304,7 +304,8 @@ void MoonrakerClientMock::Impl::apply_material_zoffset_at_start(const std::strin
             material_zoffset_next_.clear();
             material_zoffset_next_file_.clear();
             material_zoffset_job_file_ = filename;
-            // _HELIX_MATERIAL_PA yields to the lane table when the job has rows.
+            // _HELIX_MATERIAL_PA yields to the loaded lane's row; the mock takes any row of
+            // the job as the loaded lane's.
             const auto pa_flag = material_zoffset_values_.find("helix_material_pa_enabled");
             if (pa_flag != material_zoffset_values_.end() && pa_flag->second != 0.0) {
                 material_pa_applied_ =
