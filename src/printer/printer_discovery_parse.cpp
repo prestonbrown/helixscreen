@@ -1210,14 +1210,24 @@ void PrinterDiscovery::order_tools_by_number(const nlohmann::json& toolchanger_s
 
     // klipper-toolchanger names each tool by its config section, "tool Left".
     static constexpr std::string_view kSectionPrefix = "tool ";
+    // HelixScreen parks a tool at a number this high during a swap.
+    static constexpr int kFirstSpareNumber = 1000;
     // tool_numbers[i] is the number of tool_names[i] (klipper/extras/toolchanger.py).
     const auto numbers = toolchanger_status.find("tool_numbers");
     const bool has_numbers = numbers != toolchanger_status.end() && numbers->is_array() &&
                              numbers->size() == listed->size();
 
-    std::vector<std::string> ordered;
-    std::vector<int> ordered_numbers;
-    ordered.reserve(tool_names_.size());
+    // A tool's slot is its own number: the configured tool_number, which an
+    // ASSIGN_TOOL at runtime never changes. The listing's numbers are the
+    // assigned ones, so a remapped changer lists its heads out of slot order.
+    // A tool with no configured number falls back to its assigned one, unless
+    // that is a spare (>= kFirstSpareNumber, parked there during a swap).
+    struct Listed {
+        std::string name;
+        int assigned;
+        int slot_key; // -1: no usable own number
+    };
+    std::vector<Listed> listed_tools;
     for (size_t i = 0; i < listed->size(); ++i) {
         const auto& entry = (*listed)[i];
         if (!entry.is_string()) {
@@ -1229,14 +1239,38 @@ void PrinterDiscovery::order_tools_by_number(const nlohmann::json& toolchanger_s
         }
         const bool discovered =
             std::find(tool_names_.begin(), tool_names_.end(), name) != tool_names_.end();
-        if (discovered && std::find(ordered.begin(), ordered.end(), name) == ordered.end()) {
-            ordered.push_back(std::move(name));
-            int number = -1;
-            if (has_numbers && (*numbers)[i].is_number_integer()) {
-                number = (*numbers)[i].get<int>();
-            }
-            ordered_numbers.push_back(number);
+        const bool seen = std::any_of(listed_tools.begin(), listed_tools.end(),
+                                      [&](const Listed& l) { return l.name == name; });
+        if (!discovered || seen) {
+            continue;
         }
+        int assigned = -1;
+        if (has_numbers && (*numbers)[i].is_number_integer()) {
+            assigned = (*numbers)[i].get<int>();
+        }
+        int slot_key = -1;
+        if (const auto own = configured_tool_numbers_.find(helix::text_io::to_lower(name));
+            own != configured_tool_numbers_.end()) {
+            slot_key = own->second;
+        } else if (assigned >= 0 && assigned < kFirstSpareNumber) {
+            slot_key = assigned;
+        }
+        listed_tools.push_back({std::move(name), assigned, slot_key});
+    }
+    std::stable_sort(listed_tools.begin(), listed_tools.end(),
+                     [](const Listed& a, const Listed& b) {
+                         if ((a.slot_key < 0) != (b.slot_key < 0)) {
+                             return b.slot_key < 0;
+                         }
+                         return a.slot_key < b.slot_key;
+                     });
+
+    std::vector<std::string> ordered;
+    std::vector<int> ordered_numbers;
+    ordered.reserve(tool_names_.size());
+    for (auto& l : listed_tools) {
+        ordered.push_back(std::move(l.name));
+        ordered_numbers.push_back(l.assigned);
     }
     for (const auto& name : tool_names_) {
         if (std::find(ordered.begin(), ordered.end(), name) == ordered.end()) {

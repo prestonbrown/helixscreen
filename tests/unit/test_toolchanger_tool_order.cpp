@@ -82,6 +82,51 @@ TEST_CASE("each tool's configured number is read from configfile.settings",
     CHECK(hw.configured_tool_numbers() == expected);
 }
 
+namespace {
+
+/// A configfile.settings object giving each `[tool <name>]` its own tool_number.
+json configured(const std::vector<std::pair<std::string, int>>& own) {
+    json settings = json::object();
+    for (const auto& [name, number] : own) {
+        settings["tool " + name] = {{"tool_number", number}};
+    }
+    return settings;
+}
+
+} // namespace
+
+TEST_CASE("a remapped listing keeps each tool in the slot of its own number (#2297)",
+          "[toolchanger][tool_order][2297]") {
+    auto hw = changer_with({"T0", "T1"});
+    hw.parse_configured_tool_numbers(configured({{"T0", 0}, {"T1", 1}}));
+
+    // ASSIGN_TOOL moved the numbers: T1 answers to 0, T0 to 1, so Klipper lists T1 first.
+    hw.order_tools_by_number({{"tool_numbers", {0, 1}}, {"tool_names", {"tool T1", "tool T0"}}});
+
+    CHECK(names(hw) == std::vector<std::string>{"T0", "T1"});
+    // The assigned numbers stay paired with their tool, for matching a mounted number.
+    CHECK(hw.tool_numbers() == std::vector<int>{1, 0});
+}
+
+TEST_CASE("a tool parked on a spare number keeps its own slot (#2297)",
+          "[toolchanger][tool_order][2297]") {
+    auto hw = changer_with({"T0", "T1", "T2"});
+    hw.parse_configured_tool_numbers(configured({{"T0", 0}, {"T1", 1}, {"T2", 2}}));
+
+    hw.order_tools_by_number(
+        {{"tool_numbers", {1, 2, 1000}}, {"tool_names", {"tool T1", "tool T2", "tool T0"}}});
+
+    CHECK(names(hw) == std::vector<std::string>{"T0", "T1", "T2"});
+}
+
+TEST_CASE("without a configured number a spare number is no slot", "[toolchanger][tool_order]") {
+    auto hw = changer_with({"A", "B"});
+
+    hw.order_tools_by_number({{"tool_numbers", {1000, 0}}, {"tool_names", {"tool A", "tool B"}}});
+
+    CHECK(names(hw) == std::vector<std::string>{"B", "A"});
+}
+
 TEST_CASE("tools Klipper leaves unnumbered follow the numbered ones", "[toolchanger][tool_order]") {
     auto hw = changer_with({"A", "B", "C"});
 
