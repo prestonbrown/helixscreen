@@ -625,10 +625,7 @@ SaveAvailability current_save_availability() {
     // answer and the XML bindings are computed from the same input.
     facts.manual_save_supported =
         lv_subject_get_int(ps.profile_state().get_z_offset_can_save_subject()) != 0;
-    facts.global_dirty =
-        folds_adjustment_only(ps)
-            ? ps.motion_state().get_pending_z_offset_delta() != 0
-            : lv_subject_get_int(ps.motion_state().get_gcode_z_offset_subject()) != 0;
+    facts.global_dirty = folded_offset_microns() != 0;
     facts.tools_dirty =
         lv_subject_get_int(helix::ToolState::instance().get_any_tool_offset_dirty_subject()) == 1;
     facts.save_enabled = save_enabled();
@@ -674,15 +671,20 @@ bool save_enabled() {
 
 std::optional<SavedOffsetLine> saved_offset_line(const SaveAvailability& facts, bool per_tool_z,
                                                  std::optional<int> saved_microns,
-                                                 int live_microns) {
+                                                 int folded_microns) {
     if (!facts.manual_save_supported || !facts.save_enabled || per_tool_z || !saved_microns) {
         return std::nullopt;
     }
-    return SavedOffsetLine{*saved_microns, *saved_microns - live_microns};
+    return SavedOffsetLine{*saved_microns, *saved_microns - folded_microns};
 }
 
 std::optional<SavedOffsetLine> saved_offset_line() {
     PrinterState& ps = get_printer_state();
+    // With Z offset by material on, a save writes the material's variable and the
+    // probe never changes, so a projection of the probe would be a false promise.
+    if (material_owns_gcode_offset()) {
+        return std::nullopt;
+    }
     // 0 is "nothing read": the endstop's unset default, and the probe reading of
     // a probe whose config carries no z_offset (Beacon and Cartographer keep
     // theirs in their own models). The probe subject's -1 is "no Z probe".
@@ -699,8 +701,17 @@ std::optional<SavedOffsetLine> saved_offset_line() {
         lv_subject_get_int(
             helix::ToolState::instance().get_per_tool_axis_supported_subject(Axis::Z)) == 1;
     return saved_offset_line(current_save_availability(), per_tool_z, saved,
-                             headline_offset_microns(lv_subject_get_int(
-                                 ps.motion_state().get_gcode_z_offset_subject())));
+                             folded_offset_microns());
+}
+
+int folded_offset_microns() {
+    return folded_offset_microns(get_printer_state());
+}
+
+int folded_offset_microns(PrinterState& ps) {
+    return folded_offset_microns(folds_adjustment_only(ps),
+                                 lv_subject_get_int(ps.motion_state().get_gcode_z_offset_subject()),
+                                 ps.motion_state().get_pending_z_offset_delta());
 }
 
 bool headline_is_babystep() {
@@ -1162,8 +1173,7 @@ std::string adjustment_fold_gcode(PrinterState* ps, ZOffsetCalibrationStrategy s
         return {};
     }
     return fmt::format("SET_GCODE_OFFSET Z={:.3f}",
-                       static_cast<double>(ps->motion_state().get_pending_z_offset_delta()) /
-                           1000.0);
+                       static_cast<double>(folded_offset_microns(*ps)) / 1000.0);
 }
 
 /// SAVE_CONFIG for tool parameters already staged in Klipper, from the main thread.
