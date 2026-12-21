@@ -184,6 +184,13 @@ bool OverlayRetention::retain_closed(OverlayBase& overlay) {
     if (!enabled_ || !root || !overlay.keep_tree_when_closed()) {
         return false;
     }
+    // Hand-painted colors in a tree built before a palette change stay old; a
+    // tree open during the change is not seen by the observer's release.
+    if (overlay.built_palette() != active_palette_key()) {
+        spdlog::debug("[OverlayRetention] frees {} (palette changed while open)",
+                      overlay.get_name());
+        return false;
+    }
     const std::size_t objects = count_tree_objects(root);
     const std::size_t bytes = estimate_tree_bytes(objects);
     auto admission = lru_.admit(&overlay, bytes, current_budget());

@@ -4,6 +4,7 @@
 #include "overlay_base.h"
 
 #include "ui_nav.h"
+#include "ui_nav_backdrop.h"
 #include "ui_nav_manager.h"
 #include "ui_next_tick.h"
 #include "ui_open_instances.h"
@@ -152,6 +153,7 @@ bool OverlayBase::show(lv_obj_t* parent_screen) {
             return false;
         }
         overlay_root_ = root;
+        stamp_built_palette();
         open_overlays().add(this);
         if (destroy_on_close() && nav.has_overlay_close_callback(overlay_root_)) {
             report_foreign_close_callback();
@@ -203,6 +205,7 @@ bool OverlayBase::prebuild(lv_obj_t* parent_screen) {
         return false;
     }
     overlay_root_ = root;
+    stamp_built_palette();
     open_overlays().add(this);
     // Registered as a closed tree is, so a layout rebuild frees it.
     helix::nav::register_overlay(overlay_root_, this);
@@ -470,6 +473,10 @@ lv_obj_t* OverlayBase::create_overlay_from_xml(lv_obj_t* parent, const char* com
     return overlay_root_;
 }
 
+void OverlayBase::stamp_built_palette() {
+    built_palette_ = helix::ui::active_palette_key();
+}
+
 void OverlayBase::drop_closed_tree_for_rebuild() {
     spdlog::debug("[OverlayBase::rebuild] {} — closed tree kept for a reopen is freed", get_name());
     helix::ui::OverlayRetention::instance().forget(this);
@@ -477,6 +484,7 @@ void OverlayBase::drop_closed_tree_for_rebuild() {
     overlay_root_ = nullptr;
     helix::nav::clear_on_close(old_root);
     helix::nav::unregister_overlay(old_root);
+    crash_handler::breadcrumb::note("ovrl_dst", get_name());
     // Deleted now and detached first, as rebuild() deletes an open tree: the
     // component's styles may already be freed, and the views rebuilt after this
     // one lay out the same screen.
@@ -538,6 +546,7 @@ bool OverlayBase::rebuild() {
     // create() sets overlay_root_ internally; some implementations also call
     // register_callbacks() — let them manage their own wiring.
     overlay_root_ = new_root;
+    stamp_built_palette();
 
     if (was_visible) {
         lv_obj_set_hidden(new_root, false);
