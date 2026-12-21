@@ -4,10 +4,13 @@
 // A lane's pressure advance K, applied at idle when the lane starts feeding an extruder:
 // when Spoolman names an active spool, and when the lane feeding an extruder changes.
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/afc_test_access.h"
 #include "../test_helpers/cfs_test_access.h"
 #include "../test_helpers/mock_printer.h"
 #include "../test_helpers/moonraker_client_mock_test_access.h"
 #include "../test_helpers/unique_temp_dir.h"
+#include "ams_backend_ace.h"
+#include "ams_backend_afc.h"
 #include "ams_backend_cfs.h"
 #include "ams_backend_happy_hare.h"
 #include "ams_backend_mock.h"
@@ -666,6 +669,22 @@ TEST_CASE_METHOD(HubFixture,
 TEST_CASE("each backend's lane is keyed the way the companion reads its status",
           "[lane_pa][lane_table]") {
     using helix::lane_pa::lane_key;
+    // Each is what that backend's status names as loaded, as
+    // moonraker-plugin/tests/test_helix_lane_pa.py reads it back.
+    SECTION("AFC: the lane name") {
+        helix::AmsBackendAfc afc(nullptr, nullptr);
+        helix::AfcTestAccess::initialize_slots(afc, std::vector<std::string>{"lane1", "lane2"});
+        CHECK(lane_key(afc, 1, 0) == "lane2");
+    }
+    SECTION("toolchanger: the tool's name, as the status names it after \"tool \"") {
+        AmsBackendToolChanger changer(nullptr, nullptr);
+        changer.set_discovered_tools({"T0", "T1"});
+        CHECK(lane_key(changer, 1, 1) == "T1");
+    }
+    SECTION("ACE: the tool number") {
+        helix::AmsBackendAce ace(nullptr, nullptr);
+        CHECK(lane_key(ace, 4, 2) == "2");
+    }
     SECTION("Happy Hare: the gate number") {
         helix::AmsBackendHappyHare hh(nullptr, nullptr);
         CHECK(lane_key(hh, 3, 1) == "3");

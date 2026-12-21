@@ -388,7 +388,9 @@ def test_a_copy_of_another_file_gets_no_rows(file, printed):
     ("afc", {"current_load": None}, None),
     ("happy_hare", {"gate": 2}, "2"),
     ("happy_hare", {"gate": -1}, None),
-    ("toolchanger", {"tool": "tool T1"}, "tool T1"),
+    # The app keys a tool "T1" (tests/unit/test_lane_pa_applier.cpp pins its side).
+    ("toolchanger", {"tool": "tool T1"}, "T1"),
+    ("toolchanger", {"tool": None}, None),
     ("creality_cfs", {"loaded_slot": 3}, "3"),
     ("creality_cfs", {"loaded_slot": -1}, None),
     ("ace", {"current_index": 5}, "5"),

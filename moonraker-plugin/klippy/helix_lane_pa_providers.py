@@ -10,7 +10,9 @@
 #                 T<n> macros of mmu_macro_vars.cfg call it); the mmu object's
 #                 status `gate` is the gate number.
 #   toolchanger   klipper/extras/toolchanger.py (klipper-toolchanger):
-#                 SELECT_TOOL; status `tool` is the active tool's name.
+#                 SELECT_TOOL; status `tool` is the active tool's config
+#                 section ("tool T0", tool.py: config.get_name()), keyed
+#                 by the name after "tool ".
 #   Creality CFS, community Kalico port (box.py): the per-slot T<n> commands
 #                 registered once the bus is enumerated (box:ready); the box
 #                 object's status `loaded_slot` is the slot number.
@@ -22,7 +24,7 @@
 # the AD5X IFS and ZMOD. A backend with no row gets no mid-print apply.
 #
 # The lane key is what the row's LANE= names: the AFC lane name, the Happy
-# Hare gate number, the toolchanger tool name, the CFS slot number, the ACE
+# Hare gate number, the toolchanger tool name ("T0"), the CFS slot number, the ACE
 # tool number, each as a string.
 #
 # This file may be distributed under the terms of the GNU GPLv3 license.
@@ -31,6 +33,15 @@ import re
 
 def _text(value):
     return value if isinstance(value, str) and value else None
+
+
+def _tool(value):
+    """klipper-toolchanger's active tool is its config section, "tool T0"; the
+    app keys the tool by its name alone, "T0"."""
+    name = _text(value)
+    if name is not None and name.startswith("tool "):
+        name = name[len("tool "):].strip() or None
+    return name
 
 
 def _index(value):
@@ -73,7 +84,7 @@ PROVIDERS = (
     Provider("afc", "AFC", ("CHANGE_TOOL",), "current_load", _text,
              command_pattern=r"T\d+"),
     Provider("happy_hare", "mmu", ("MMU_CHANGE_TOOL",), "gate", _index),
-    Provider("toolchanger", "toolchanger", ("SELECT_TOOL",), "tool", _text),
+    Provider("toolchanger", "toolchanger", ("SELECT_TOOL",), "tool", _tool),
     Provider("creality_cfs", "box", (), "loaded_slot", _index,
              command_pattern=r"T\d+", events=("box:ready",)),
     Provider("ace", "ace", ("ACE_CHANGE_TOOL",), "current_index", _index),
