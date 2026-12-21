@@ -499,3 +499,20 @@ async def test_the_pending_restart_survives_a_moonraker_restart_until_klippy_sta
     again = hc.CompanionManager(manager.helix, plugin_dir=manager.plugin_dir)
     await again.sync()
     assert "restart_required" not in again.status()["helix_pa_gauge"]
+
+
+@pytest.mark.asyncio
+async def test_firmware_managed_installs_never_write_printer_cfg(tmp_path):
+    plugin, klipper, config = _tree(tmp_path)
+    cfg = config / "printer.cfg"
+    cfg.write_text("[printer]\n")
+    apis = FakeApis({"klipper_path": str(klipper), "state": "ready"}, objects=FORCE)
+    helix = FakeHelix(apis, {"pa_gauge"}, str(config))
+    helix.firmware_managed = True
+    manager = hc.CompanionManager(helix, plugin_dir=str(plugin))
+    await manager.sync()
+    cfg.write_text("[printer]\n" + _SPLIT)
+    await manager.sync()
+    assert cfg.read_text() == "[printer]\n" + _SPLIT
+    assert not (config / "printer.cfg.helixscreen-bak").exists()
+    assert not (config / ".helix_backups").exists()

@@ -4117,3 +4117,21 @@ def test_mesh_include_refuses_when_printer_cfg_changes_during_the_edit(plr, heli
     with pytest.raises(Exception, match="plr_config_moved"):
         run(plr.handle_mesh_include(Req(action="add")))
     assert cfg.read_text() == edited
+
+
+def test_mesh_include_is_refused_when_the_firmware_owns_printer_cfg(plr, helix):
+    text = "[printer]\n" + AUTOSAVE_TAIL
+    cfg = printer_cfg(plr, text)
+    helix.firmware_managed = True
+    assert run(plr.handle_mesh_include(Req())) == {"present": False}
+    for action in ("add", "remove"):
+        with pytest.raises(Exception, match="plr_firmware_managed"):
+            run(plr.handle_mesh_include(Req(action=action)))
+    assert cfg.read_text() == text
+
+
+def test_firmware_managed_comes_from_the_helix_print_section(tmp_path):
+    server = make_helix(tmp_path / "a").server
+    assert make_helix(tmp_path / "b").firmware_managed is False
+    on = load_component(MockConfigHelper(server, {"firmware_managed": True, "enabled": True}))
+    assert on.firmware_managed is True

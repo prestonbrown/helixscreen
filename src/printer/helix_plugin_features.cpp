@@ -50,6 +50,10 @@ PluginFeatureMap parse_plugin_features(const nlohmann::json& status_result) {
     return features;
 }
 
+bool plugin_feature_edits_printer_cfg(std::string_view name) {
+    return name == "pa_gauge" || name == "lane_pa";
+}
+
 std::string plugin_restart_message(const PluginFeatureMap& features) {
     for (const auto& [name, entry] : features) {
         if (!entry.restart_message.empty()) {

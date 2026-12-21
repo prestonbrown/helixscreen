@@ -169,13 +169,16 @@ def remove(c: Companion, fs: Any, *, klipper_path: str, config_dir: str) -> None
         fs.remove(os.path.join(extras_dir(klipper_path), name))
 
 
-def ensure_include(config_dir: str, job_active: bool = False,
-                   now: Optional[float] = None) -> Optional[helix_printer_cfg.IncludeAdd]:
+def ensure_include(config_dir: str, job_active: bool = False, now: Optional[float] = None,
+                   firmware_managed: bool = False) -> Optional[helix_printer_cfg.IncludeAdd]:
     """Add the include to printer.cfg (backed up first). The change made, or
     None when nothing was written. A change that rewrites Klipper's SAVE_CONFIG
     block waits for the job to end (the next sync retries), keeps a
     timestamped backup, and is skipped when the block cannot be read; its
-    `message()` says Klipper must restart before any SAVE_CONFIG."""
+    `message()` says Klipper must restart before any SAVE_CONFIG. Under
+    firmware management printer.cfg is never touched."""
+    if firmware_managed:
+        return None
     cfg = Path(config_dir) / "printer.cfg"
     text = read_text(cfg)
     added = helix_printer_cfg.plan_include(text, INCLUDE_MARKER, INCLUDE_LINE)
@@ -319,6 +322,12 @@ class CompanionManager:
         server.register_event_handler("server:klippy_started", self._on_klippy_started)
         server.register_endpoint("/server/helix/companions/sync", ["POST"], self._handle_sync)
 
+    def _ensure_include(self, config_dir: str, job_active: bool) -> Optional[
+            helix_printer_cfg.IncludeAdd]:
+        return ensure_include(config_dir, job_active,
+                              firmware_managed=getattr(self.helix, "firmware_managed",
+                                                       False) is True)
+
     async def _on_klippy_started(self, *_: Any) -> None:
         """Klipper restarted, so it has read every file the plugin wrote: no
         restart is pending any more, and none is required to keep a
@@ -404,7 +413,7 @@ class CompanionManager:
                     install(c, self.fs, plugin_dir=self.plugin_dir,
                             klipper_path=klipper_path, config_dir=config_dir)
                     record_links(config_dir, klipper_path, c, present=True)
-                    block_edit = ensure_include(config_dir, job_active) or block_edit
+                    block_edit = self._ensure_include(config_dir, job_active) or block_edit
                     self.state[c.name] = {"installed": True, "restart_pending": False,
                                           "reason": None}
                 elif kind == "remove":
@@ -432,7 +441,7 @@ class CompanionManager:
                 c.name, {}).get("installed", installed.get(c.name, {}).get("cfg"))
                 for c in COMPANIONS):
             try:
-                block_edit = ensure_include(config_dir, job_active) or block_edit
+                block_edit = self._ensure_include(config_dir, job_active) or block_edit
             except OSError:
                 logging.exception("HelixPrint: companion include repair failed")
         for c in COMPANIONS:

@@ -2719,6 +2719,9 @@ class HelixPlr:
             return {"present": mesh_include_present(text)}
         if action not in ("add", "remove"):
             raise self._error("plr_bad_action", "unknown action '%s'" % action, 400)
+        if getattr(self.helix, "firmware_managed", False) is True:
+            raise self._error("plr_firmware_managed",
+                              "the firmware owns printer.cfg; it carries the include", 403)
         added = add_mesh_include(text) if action == "add" else None
         if added is not None:
             if added.repair.error:

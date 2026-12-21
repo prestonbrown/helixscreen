@@ -7,6 +7,7 @@
 #include "helix_plugin_features.h"
 #include "json_fwd.h"
 #include "pa_calibration.h"
+#include "platform_info.h"
 #include "plr_backend.h"
 #include "print_photos.h"
 #include "signal_macro_names.h"
@@ -195,6 +196,9 @@ class PrinterPluginStatusState {
     /// Whether plugin feature @p name, at contract @p min_version or newer, is
     /// usable now. Gate plugin-backed behaviour on this, never on version().
     PluginFeatureState plugin_feature(const std::string& name, int min_version) const {
+        if (helix::firmware_supervised() && plugin_feature_edits_printer_cfg(name)) {
+            return PluginFeatureState::Absent;
+        }
         return plugin_feature_state(service_has_helix_plugin(), features_, name, min_version);
     }
 

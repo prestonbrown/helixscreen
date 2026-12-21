@@ -215,6 +215,12 @@ inline constexpr KnownPluginFeature kKnownPluginFeatures[] = {
      PluginFeatureHome::None, kStartToolsAbsentReasons},
 };
 
+/// Whether feature @p name works by editing printer.cfg (a companion's
+/// include, its SAVE_CONFIG block repair). A firmware that owns Klipper's
+/// configuration (helix::firmware_supervised()) carries the include itself, so
+/// the app neither enables these nor offers their switches there.
+bool plugin_feature_edits_printer_cfg(std::string_view name);
+
 /// What a reason code the plugin reports means, for the overview. Text is
 /// English; plugin_reason_text() translates it.
 struct PluginReasonText {
