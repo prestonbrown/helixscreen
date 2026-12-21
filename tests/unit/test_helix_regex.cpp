@@ -535,3 +535,21 @@ TEST_CASE("helix::Regex matches std::regex on the print-start profile patterns",
         }
     CHECK(probes == patterns.size() * lines.size());
 }
+
+TEST_CASE("helix::Regex finds every match on one long line", "[regex]") {
+    std::string line;
+    for (int i = 0; i < 1000; ++i) {
+        line += "token=ab" + std::to_string(i) + ";";
+        line += std::string(70, 'x');
+    }
+    const Regex re("token=[a-z0-9]+;");
+    size_t count = 0;
+    size_t expected_at = 0;
+    for (RegexIterator it(line, re), end; it != end; ++it, ++count) {
+        const size_t want = line.find("token=", expected_at);
+        CAPTURE(count);
+        REQUIRE(it->position() == want);
+        expected_at = want + 1;
+    }
+    CHECK(count == 1000);
+}
