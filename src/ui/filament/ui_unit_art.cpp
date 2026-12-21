@@ -482,9 +482,12 @@ void decode_shown_layers(ArtData* data) {
     for (DecodedLayer& layer : data->decoded) {
         if (layer.buf || lv_obj_is_hidden(layer.image))
             continue;
+        // The drawing keeps its own copy, so the decoder must not store a second in the cache.
+        lv_image_decoder_args_t args{};
+        args.stride_align = LV_DRAW_BUF_STRIDE_ALIGN != 1;
+        args.no_cache = true;
         lv_image_decoder_dsc_t dsc{};
-        if (lv_image_decoder_open(&dsc, layer.uri.c_str(), nullptr) == LV_RESULT_OK &&
-            dsc.decoded) {
+        if (lv_image_decoder_open(&dsc, layer.uri.c_str(), &args) == LV_RESULT_OK && dsc.decoded) {
             layer.buf = lv_draw_buf_dup(dsc.decoded);
             ++s_layers_decoded;
             ++count;

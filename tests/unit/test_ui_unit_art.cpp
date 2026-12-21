@@ -1346,6 +1346,28 @@ TEST_CASE_METHOD(
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
+                 "unit art: a cache too small to serve the layers is not filled by them",
+                 "[ams][unit-art][unit-art-decode]") {
+    count_png_opens();
+    // 2 MB cannot hold a drawing's layers, so the drawing keeps its own decoded copies.
+    helix::apply_image_cache_bytes(helix::image_cache_bytes(2048));
+    struct Off {
+        ~Off() {
+            helix::apply_image_cache_bytes(0);
+        }
+    } off;
+    lv_obj_t* art = full_cfs(test_screen());
+    const int decoded_before = unit_art_detail::layers_decoded();
+    unit_art_set_drawing(art, "cfs", wound_lanes(0.5f));
+    REQUIRE(unit_art_detail::decoded_layer_bytes(art) > 0);
+    // Each layer was read once for the drawing; the cache did not take a second copy.
+    const int decoded = unit_art_detail::layers_decoded() - decoded_before;
+    CHECK(decoded > 0);
+    CHECK(decoded <= static_cast<int>(unit_art_compose_order(art).size()));
+    CHECK(lv_cache_get_size(LV_GLOBAL_DEFAULT()->img_cache, nullptr) == 0u);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
                  "unit art: a cache emptied under pressure hands the layers back to the drawing",
                  "[ams][unit-art][unit-art-decode]") {
     count_png_opens();
