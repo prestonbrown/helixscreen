@@ -43,6 +43,7 @@
 #include "printer_state.h"
 #include "runtime_config.h"
 #include "src/ui/panel_widgets/content_chrome.h"
+#include "src/ui/panel_widgets/files_widget.h"
 #include "src/ui/panel_widgets/print_stats_model.h"
 #include "subject_managed_panel.h"
 #include "system/subject_registry.h"
@@ -717,7 +718,7 @@ void PrintStatusWidget::handle_print_card_clicked() {
 
 void PrintStatusWidget::handle_print_files() {
     spdlog::info("[PrintStatusWidget] Print Files");
-    helix::nav::set_active(PanelId::PrintSelect);
+    open_print_files();
 }
 
 void PrintStatusWidget::handle_reprint() {

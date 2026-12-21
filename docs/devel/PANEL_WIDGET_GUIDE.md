@@ -599,7 +599,7 @@ the picker.
 A widget whose tap opens an overlay or a main panel can show that view's own controls in
 place when it fills a page (prestonbrown/helixscreen#1931). It is a size, not a page type:
 nothing new is saved, and a full page is just an entry spanning the whole grid of a page
-other than the main page. Motion, Filament Operations and the three heater tiles opt in.
+other than the main page. Motion, Filament Operations, Files and the three heater tiles opt in.
 
 - **The rule** is `helix::cell_fills_extra_page()` (`include/grid_layout.h`). The manager
   evaluates it for every tile in `announce_tile_size()` and hands the answer to the widget
@@ -611,8 +611,11 @@ other than the main page. Motion, Filament Operations and the three heater tiles
   values `helix::FullPageState`: 0 a tile, 1 a full page, 2 a full page holding its view),
   which the tile's XML uses to hide its compact face and show `full_page_frame`
   (`ui_xml/full_page_frame.xml`): a `full_page_body`, a placeholder that hides at 2, and a
-  non-clickable swipe strip, so a drag that starts there always reaches the carousel. The
-  widget forwards `attach`, `detach`, `on_activate`, `on_deactivate` and its placement.
+  non-clickable swipe strip, so a drag that starts there always reaches the carousel. A
+  full-page widget derives from `helix::FullPageTileWidget`
+  (`src/ui/panel_widgets/full_page_tile_widget.h`), which owns the host and forwards
+  `attach`, `detach`, the delete hook, `on_activate`, `on_deactivate` and the placement;
+  the widget itself only names its function, its content and what a compact tap opens.
 - **The content** is a `helix::FullPageContent` (`include/full_page_content.h`):
   `embed()`, `release_embed()`, `embedded_root()` and `host_deleting()`. OverlayBase and
   PanelBase both implement it, so one host serves both kinds of view.
@@ -630,7 +633,8 @@ other than the main page. Motion, Filament Operations and the three heater tiles
   (building a deferred ESP32 panel first) and `release_embed()` hands it back with
   `reclaim_panel()`. A lent panel is skipped by every `show_only()`, and any switch to
   that panel reclaims it first, so the navigation bar always finds its tree at home.
-  Lending refuses the active panel. `PanelBase::on_lent_to_page()` runs on every move in
+  Lending refuses the active panel. Filament Operations lends the Filament panel and
+  Files lends the print file panel. `PanelBase::on_lent_to_page()` runs on every move in
   either direction; FilamentPanel publishes `filament_on_page` from it, and its XML binds
   that to drop the root padding and tighten the operation rows, which is what fits it
   above the strip at 480x272.
@@ -649,12 +653,12 @@ other than the main page. Motion, Filament Operations and the three heater tiles
   which lends it again. The navbar button and `ctl navigate filament` take the tree back
   before the Filament panel is shown. Modals sit above the home panel and leave the
   tree where it is.
-- **Jumps.** Each host names the function it serves (`"motion"`, `"filament"`,
+- **Jumps.** Each host names the function it serves (`"motion"`, `"filament"`, `"files"`,
   `"temp:<widget id>"`).
   A tile that would open that overlay asks `jump_to_full_page()` first, which moves the
   carousel through `HomePanel::show_page()`; it opens the overlay only when there is no
-  full page (the Filament tile requests the Filament panel instead, as its navigation bar
-  button does). The widget ids are `multi_instance` so a compact tile and a full page can
+  full page (the Filament and Files tiles open their main panel instead, as the navigation
+  bar does). The widget ids are `multi_instance` so a compact tile and a full page can
   coexist. A build that predates this keeps `motion:1` in the page's `retained` list.
 - **Edit mode.** A tree embedded while the session holds the page is disarmed with
   `disable_widget_clicks_recursive()`, so the session's restore re-arms it with the rest.

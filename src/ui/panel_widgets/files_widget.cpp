@@ -5,29 +5,53 @@
 
 #include "ui_event_safety.h"
 #include "ui_nav.h"
+#include "ui_panel_print_select.h"
 
-#include "system/telemetry_manager.h"
+#include "app_globals.h"
+#include "panel_widget_registry.h"
 
 #include <spdlog/spdlog.h>
-
-#include <lvgl.h>
-
-static void files_tile_clicked_cb(lv_event_t* e);
 
 namespace helix {
 
 void register_files_widget() {
-    lv_xml_register_event_cb(nullptr, "files_tile_clicked_cb", files_tile_clicked_cb);
+    register_widget_factory("files", [](const std::string& instance_id) {
+        return std::make_unique<FilesWidget>(instance_id);
+    });
+
+    lv_xml_register_event_cb(nullptr, "files_tile_clicked_cb", FilesWidget::clicked_cb);
+}
+
+void open_print_files() {
+    if (jump_to_full_page(kFilesFunction)) {
+        return;
+    }
+    helix::nav::set_active(PanelId::PrintSelect);
+}
+
+FilesWidget::FilesWidget(const std::string& instance_id)
+    : FullPageTileWidget(instance_id, TileSizing::Content{"", "", "Files", false}, kFilesFunction,
+                         []() -> FullPageContent& {
+                             return *get_print_select_panel(get_printer_state(),
+                                                            get_moonraker_api());
+                         }) {}
+
+void FilesWidget::handle_click() {
+    if (showing_full_page()) {
+        return;
+    }
+    spdlog::info("[FilesWidget] Files tile clicked - opening print files");
+    open_print_files();
+}
+
+void FilesWidget::clicked_cb(lv_event_t* e) {
+    LVGL_SAFE_EVENT_CB_BEGIN("[FilesWidget] clicked_cb");
+    auto* self = panel_widget_from_event<FilesWidget>(e);
+    if (self) {
+        self->record_interaction();
+        self->handle_click();
+    }
+    LVGL_SAFE_EVENT_CB_END();
 }
 
 } // namespace helix
-
-static void files_tile_clicked_cb(lv_event_t* e) {
-    LVGL_SAFE_EVENT_CB_BEGIN("[FilesWidget] files_tile_clicked_cb");
-    (void)e;
-    // No widget instance reaches this callback, so it records the tap itself.
-    TelemetryManager::instance().notify_widget_interaction("files");
-    spdlog::info("[FilesWidget] Files tile clicked - opening print files");
-    helix::nav::set_active(helix::PanelId::PrintSelect);
-    LVGL_SAFE_EVENT_CB_END();
-}

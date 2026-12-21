@@ -11,7 +11,8 @@
  * compact face for full_page_frame and, while that page is shown, hosts the
  * Motion overlay's own tree (OverlayBase::embed()). A Filament operations tile
  * does the same with the Filament main panel, whose one tree NavigationManager
- * lends to the page and takes back (PanelBase::embed()).
+ * lends to the page and takes back (PanelBase::embed()), and a Files tile does
+ * it with the print file panel.
  */
 
 #include "ui_carousel.h"
@@ -20,6 +21,7 @@
 #include "ui_panel_filament.h"
 #include "ui_panel_home.h"
 #include "ui_panel_motion.h"
+#include "ui_panel_print_select.h"
 #include "ui_utils.h"
 
 #include "../lvgl_ui_test_fixture.h"
@@ -35,6 +37,7 @@
 #include "printer_network_state.h"
 #include "settings_manager.h"
 #include "src/ui/panel_widgets/filament_ops_widget.h"
+#include "src/ui/panel_widgets/files_widget.h"
 #include "src/ui/panel_widgets/heater_temp_widget.h"
 #include "src/ui/panel_widgets/motion_widget.h"
 #include "tool_state.h"
@@ -248,6 +251,35 @@ TEST_CASE_METHOD(FullPageFixture, "a heater tile covering an extra page hosts it
     CHECK_FALSE(graph.is_embedded());
 }
 
+TEST_CASE_METHOD(FullPageFixture, "a Files full page shows the print file panel's own tree",
+                 "[full_page][embed]") {
+    // The panel built from its real XML and registered as PanelFactory does it.
+    auto& nav = NavigationManager::instance();
+    PrintSelectPanel* panel = get_print_select_panel(get_printer_state(), nullptr);
+    panel->init_subjects();
+    lv_obj_t* panel_root =
+        static_cast<lv_obj_t*>(lv_xml_create(lv_screen_active(), "print_select_panel", nullptr));
+    REQUIRE(panel_root != nullptr);
+    nav.set_active(PanelId::Home);
+    nav.replace_panel_widget(PanelId::PrintSelect, panel_root);
+    nav.register_panel_instance(PanelId::PrintSelect, panel);
+    panel->setup(panel_root, lv_screen_active());
+
+    auto tile = place(std::make_unique<helix::FilesWidget>("files:1"), 1, /*fills=*/true);
+    CHECK(hidden(named(tile->root(), "files_compact")));
+    CHECK(helix::full_page_for(helix::kFilesFunction) == 1);
+
+    tile->on_activate();
+    drain();
+    CHECK(lv_obj_get_parent(panel_root) == named(tile->root(), "full_page_body"));
+    CHECK(tile->full_page().hosts_tree());
+
+    tile->on_deactivate();
+    drain();
+    CHECK(nav.panel_lent_to(PanelId::PrintSelect) == nullptr);
+    nav.register_panel_instance(PanelId::PrintSelect, nullptr);
+}
+
 TEST_CASE_METHOD(FullPageFixture, "a compact Motion tile with no full page opens the overlay",
                  "[full_page][jump]") {
     auto tile = make_tile("motion", 0, false);
@@ -347,7 +379,8 @@ TEST_CASE_METHOD(FullPageFixture, "a compact tile jumps to its full page", "[ful
     };
     const Case c =
         GENERATE(Case{"motion", "motion_button", helix::kMotionFunction},
-                 Case{"filament_ops", "filament_ops_button", helix::kFilamentOpsFunction});
+                 Case{"filament_ops", "filament_ops_button", helix::kFilamentOpsFunction},
+                 Case{"files", "files_button_home", helix::kFilesFunction});
     CAPTURE(c.id);
     ScopedFullPageLayout layout(c.id);
     // The home panel's own carousel, built the way the app builds it.
