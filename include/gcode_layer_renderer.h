@@ -788,11 +788,13 @@ class GCodeLayerRenderer {
 
     /// What the SSAO pass changed, so it can be taken back.
     ///
-    /// Cheaper than keeping a full-canvas ARGB8888 copy of the source. The pass
-    /// darkens the silhouette edge, and the edge is a perimeter: measured across a whole 218-layer
-    /// three-object print it peaked at 713 pixels, 4.3% of the filled pixels and
-    /// falling as the model densified. 713 entries is 6KB against the buffer's
-    /// 427KB.
+    /// The pass darkens the silhouette edge: 8 bytes per edge pixel against the
+    /// canvas's 4 bytes per pixel. A solid model's edge is a perimeter, a small
+    /// fraction of its pixels, but an antialiased thin stroke is nearly all
+    /// edge, so a dense fine-line preview can log as much as the canvas itself.
+    /// The hard bound is 1.6x the canvas: an edge pixel needs an outside
+    /// neighbor, and one outside pixel serves at most four, so at most 80% of
+    /// pixels are edges (gcode_ssao_policy.h states the same bound).
     ///
     /// An undo log rather than simply running in place, because the darkening is
     /// a MULTIPLY. Re-running it over its own output compounds (0.3 * 0.3), and
