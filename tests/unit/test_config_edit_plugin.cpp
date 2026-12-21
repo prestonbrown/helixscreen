@@ -902,12 +902,21 @@ TEST_CASE_METHOD(LVGLTestFixture, "a PID to MPC migration calibrates only on a c
     editor.set_restart_poll_interval(std::chrono::milliseconds(1));
     Access::set_migration_restart_timeout_ms(panel, 300);
 
+    // The outcome reaches the panel through more than one queued hop after the restart
+    // monitor ends (the editor's revert check, then the panel's own defer), so the wait
+    // ends only once the monitor is done and a drain leaves the queue empty. inflight is
+    // read first: the monitor queues its hop before it stops counting as in flight.
     auto migrate = [&]() {
         Access::start_mpc_migration(panel);
-        helix::ui::UpdateQueueTestAccess::drain_all(helix::ui::UpdateQueue::instance());
-        REQUIRE(
-            wait_until([]() { return helix::http::HttpExecutor::fast().inflight() == 0; }, 15000));
-        helix::ui::UpdateQueue::instance().drain();
+        auto& queue = helix::ui::UpdateQueue::instance();
+        helix::ui::UpdateQueueTestAccess::drain_all(queue);
+        REQUIRE(wait_until(
+            [&queue]() {
+                queue.drain();
+                return helix::http::HttpExecutor::fast().inflight() == 0 &&
+                       helix::ui::UpdateQueueTestAccess::queue_empty(queue);
+            },
+            15000));
     };
 
     SECTION("Klippy halted on the new config: no calibration, the edit reverted") {
