@@ -82,7 +82,9 @@ class PrinterImageWidget : public PanelWidget {
     std::vector<std::string> light_targets() const;
 
     /// Called when panel activates — re-check if printer image changed in settings
-    void on_activate();
+    void on_activate() override;
+    /// The panel is covered or left: the glows and fan spin stop until it returns.
+    void on_deactivate() override;
 
     /// Reload printer image and printer info subjects from config
     void reload_from_config();
@@ -174,6 +176,8 @@ class PrinterImageWidget : public PanelWidget {
     void schedule_callout_layout(); ///< one-shot deferred apply_callout_layout()
     /// Breathe the bed and chamber glows while they climb and are on screen.
     void update_glow_pulses();
+    /// Spin the fan icon at the part fan's speed while it is on screen.
+    void update_fan_spin();
     void cancel_callout_timer();
     void apply_callout_layout(); ///< measure, decide, position
     /// Moves and sizes printer_image to `moved`, or back to filling its
@@ -190,6 +194,10 @@ class PrinterImageWidget : public PanelWidget {
     int callout_colspan_ = 0;
     int callout_rowspan_ = 0;
     int callout_spin_pct_ = -1; ///< speed the fan icons spin at; -1 = not yet applied
+    int callout_fan_pct_ = 0;   ///< the part fan's speed, as the fan chip shows it
+    /// False while the panel is deactivated: an overlay covers it or another
+    /// panel shows. Animations there redraw nothing anyone can see.
+    bool on_screen_ = true;
     helix::ui::temperature::HeatState callout_bed_heat_ = helix::ui::temperature::HeatState::Off;
     helix::ui::temperature::HeatState callout_chamber_heat_ =
         helix::ui::temperature::HeatState::Off;
