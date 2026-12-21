@@ -19,7 +19,6 @@
 #include "lvgl.h"
 #include "screensaver.h"
 #include "subject_managed_panel.h"
-#include "theme_manager.h" // UI_SCREEN_MICRO_W/H
 #include "ui/ui_widget_helpers.h"
 #include "widget_subjects.h"
 
@@ -163,7 +162,7 @@ void DisplaySettingsOverlay::on_activate() {
     select_brightness_slider(overlay_root_);
     select_dim_rows(overlay_root_);
     select_sleep_row(overlay_root_);
-    populate_ui_scale_row(overlay_root_, UiScaleOffer::All);
+    populate_ui_scale_row(overlay_root_);
     populate_screensaver_row(overlay_root_);
 }
 
@@ -257,14 +256,10 @@ std::vector<int> offered_ui_scale_percents(double layout_factor) {
 }
 
 std::vector<int> fitting_ui_scale_percents(int width, int height, double layout_factor) {
-    const double long_side = std::max(width, height);
-    const double short_side = std::min(width, height);
     std::vector<int> out;
     for (int percent : offered_ui_scale_percents(layout_factor)) {
-        // The layout this step leaves, in layout pixels, must still hold the smallest one.
-        const double scale = helix::DisplayMetrics::setting_scale(percent, layout_factor);
-        if (long_side >= UI_SCREEN_MICRO_W * scale - 1e-6 &&
-            short_side >= UI_SCREEN_MICRO_H * scale - 1e-6) {
+        if (helix::DisplayMetrics::scale_fits(
+                width, height, helix::DisplayMetrics::setting_scale(percent, layout_factor))) {
             out.push_back(percent);
         }
     }
@@ -277,23 +272,20 @@ bool ui_scale_has_choice(const std::vector<int>& fitting, int auto_percent) {
 }
 
 bool fitting_ui_scale_has_choice() {
-    return ui_scale_has_choice(ui_scale_percents(UiScaleOffer::Fitting), display_auto_percent());
+    return ui_scale_has_choice(ui_scale_percents(), display_auto_percent());
 }
 
-std::vector<int> ui_scale_percents(UiScaleOffer offer) {
-    const double factor = helix::DisplayMetrics::layout_factor();
-    if (offer == UiScaleOffer::All) {
-        return offered_ui_scale_percents(factor);
-    }
+std::vector<int> ui_scale_percents() {
     lv_display_t* display = lv_display_get_default();
     if (!display) {
         return {};
     }
     return fitting_ui_scale_percents(lv_display_get_horizontal_resolution(display),
-                                     lv_display_get_vertical_resolution(display), factor);
+                                     lv_display_get_vertical_resolution(display),
+                                     helix::DisplayMetrics::layout_factor());
 }
 
-void populate_ui_scale_row(lv_obj_t* root, UiScaleOffer offer) {
+void populate_ui_scale_row(lv_obj_t* root) {
     lv_obj_t* dropdown = row_dropdown(root, "row_ui_scale");
     if (!dropdown)
         return;
@@ -303,7 +295,7 @@ void populate_ui_scale_row(lv_obj_t* root, UiScaleOffer offer) {
     // override it. Every shipping printer sits in the DPI deadband and reads
     // "Automatic (100%)".
     const int auto_percent = display_auto_percent();
-    const std::vector<int> percents = ui_scale_percents(offer);
+    const std::vector<int> percents = ui_scale_percents();
     std::string options =
         std::string(lv_tr("Automatic")) + " (" + std::to_string(auto_percent) + "%)";
     for (int percent : percents) {
@@ -312,9 +304,9 @@ void populate_ui_scale_row(lv_obj_t* root, UiScaleOffer offer) {
     lv_dropdown_set_options(dropdown, options.c_str());
 
     // Index 0 is Automatic; the explicit steps follow in list order. A stored
-    // value that is not one of the offered steps (hand-edited, or a step we
-    // later drop) selects Automatic, which is what it will actually behave as on
-    // the next start.
+    // value that is not one of the offered steps (hand-edited, or one that does not
+    // fit this screen) selects Automatic, which is what it will actually behave as
+    // on the next start (DisplayMetrics::decide_scale()).
     const int stored = DisplaySettingsManager::instance().get_ui_scale_percent();
     uint32_t selected = 0;
     for (size_t i = 0; i < percents.size(); ++i) {
@@ -330,9 +322,7 @@ void populate_ui_scale_row(lv_obj_t* root, UiScaleOffer offer) {
 }
 
 void apply_ui_scale_pick(int index) {
-    // A Fitting list is a prefix of the full one (a bigger scale never fits where a
-    // smaller one does not), so one index-to-percent mapping serves both rows.
-    const std::vector<int> percents = ui_scale_percents(UiScaleOffer::All);
+    const std::vector<int> percents = ui_scale_percents();
     const int percent = (index >= 1 && index <= static_cast<int>(percents.size()))
                             ? percents[static_cast<size_t>(index - 1)]
                             : helix::DisplayMetrics::kScaleSettingAutomatic;

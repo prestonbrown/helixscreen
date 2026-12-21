@@ -175,6 +175,9 @@ class DisplayMetrics {
     /// judged per layout pixel and the auto scale multiplied back by the factor. A
     /// user DPI override names the drawn surface's DPI and takes no factor. The
     /// stored setting is relative to the factor (scale_for_setting()).
+    ///
+    /// A stored setting whose scale does not fit the logical surface (scale_fits())
+    /// gives way to the automatic scale, the way the UI scale rows show it.
     static ScaleDecision decide_scale(int user_override_dpi,
                                       std::optional<double> platform_native_dpi, int native_w,
                                       int native_h, int logical_w, int logical_h,
@@ -235,6 +238,11 @@ class DisplayMetrics {
     /// The effective UI scale @p percent of @p layout_factor asks for, before any
     /// clamp: what the settings row judges its steps by.
     static double setting_scale(int percent, double layout_factor);
+
+    /// True when @p scale leaves room for the smallest layout on a @p width x
+    /// @p height surface, in either orientation. A scale that does not fit draws a
+    /// layout narrower than any the UI is laid out for.
+    static bool scale_fits(int width, int height, double scale);
 
     /// The DPI-derived scale, before the stored setting had its say. The
     /// settings UI shows it as the "Automatic (150%)" hint, so it has to

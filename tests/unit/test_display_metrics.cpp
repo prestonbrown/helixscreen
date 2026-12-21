@@ -539,6 +539,27 @@ TEST_CASE("a DPI override names the drawn surface and takes no layout factor",
     CHECK(measured.layout_factor == Catch::Approx(2.0));
 }
 
+TEST_CASE("a stored UI scale that does not fit the screen starts at the automatic size",
+          "[display_metrics][decide_scale]") {
+    // An 800x480 printer panel: 150% leaves a 533x320 layout, 175% a 457x274 one,
+    // narrower than the smallest layout (480x272).
+    const auto fits =
+        DisplayMetrics::decide_scale(0, std::nullopt, 0, 0, 800, 480, Board::Generic, 150);
+    CHECK(fits.ui_scale == Catch::Approx(1.5));
+    const auto too_big =
+        DisplayMetrics::decide_scale(0, std::nullopt, 0, 0, 800, 480, Board::Generic, 175);
+    CHECK(too_big.ui_scale == Catch::Approx(too_big.auto_scale));
+    CHECK(too_big.ui_scale == Catch::Approx(1.0));
+    // Turned to portrait, the same panel fits the same sizes.
+    const auto portrait =
+        DisplayMetrics::decide_scale(0, std::nullopt, 0, 0, 480, 800, Board::Generic, 150);
+    CHECK(portrait.ui_scale == Catch::Approx(1.5));
+    // A 1024x600 panel fits the largest step.
+    const auto large =
+        DisplayMetrics::decide_scale(0, std::nullopt, 0, 0, 1024, 600, Board::Generic, 200);
+    CHECK(large.ui_scale == Catch::Approx(2.0));
+}
+
 TEST_CASE("a bad auto scale cannot shrink the UI below authored size", "[display_metrics][scale]") {
     // scale_for_setting is the last gate before set_active_scale, so it holds
     // the same never-shrink floor rather than trusting its caller.

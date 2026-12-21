@@ -155,8 +155,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Screen & Power rows write the setting Setti
     }
 
     SECTION("UI scale offers only the sizes that fit, and stores the one picked") {
-        const std::vector<int> fitting =
-            helix::settings::ui_scale_percents(helix::settings::UiScaleOffer::Fitting);
+        const std::vector<int> fitting = helix::settings::ui_scale_percents();
         REQUIRE_FALSE(fitting.empty());
         lv_obj_t* dd = row_widget(root, "row_ui_scale", "dropdown");
         CHECK(lv_dropdown_get_option_count(dd) == fitting.size() + 1);
