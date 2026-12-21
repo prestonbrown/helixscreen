@@ -3755,15 +3755,23 @@ std::string AmsBackendCfs::swap_gcode(int idx, CfsMacroVariant variant, bool for
                           /*wipe_after=*/true);
 }
 
-void AmsBackendCfs::abort_action_state(const MoonrakerError& err) {
-    // Klipper rejection (key849, busy, etc.) and timeouts both land here. Either
-    // way the driver isn't running our script anymore, so flip back to IDLE so
-    // the UI doesn't get stuck on a "loading" spinner.
+void AmsBackendCfs::abort_action_state(const MoonrakerError& err, bool script_sent) {
     spdlog::error("[AMS CFS] Action script failed: {}", err.message);
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        system_info_.action = AmsAction::IDLE;
         end_phase_tracking();
+        if (!script_sent || err.is_transport_loss()) {
+            // Nothing says how the command went, so it is neither a success
+            // nor a failure to report.
+            system_info_.action = AmsAction::IDLE;
+            system_info_.operation_stopped = true;
+        } else {
+            // Klipper refused the script, or a command in it raised: the
+            // operation failed.
+            system_info_.action = AmsAction::ERROR;
+            set_box_notice_locked(BoxNotice::Failed,
+                                  MoonrakerError::extract_friendly_message(err.message));
+        }
     }
     emit_event(EVENT_STATE_CHANGED);
 }
@@ -3785,7 +3793,8 @@ AmsError AmsBackendCfs::dispatch_action_script(std::string gcode) {
     // the `!!` stream, which GcodeErrorRouter renders as a second error toast
     // stacked on the real one.
     auto on_predispatch_error = [this, token](const MoonrakerError& err) {
-        token.defer("AmsBackendCfs::predispatch_err", [this, err]() { abort_action_state(err); });
+        token.defer("AmsBackendCfs::predispatch_err",
+                    [this, err]() { abort_action_state(err, /*script_sent=*/false); });
     };
 
     auto on_error = [this, token](const MoonrakerError& err) {
@@ -3872,6 +3881,7 @@ void AmsBackendCfs::begin_phase_tracking() {
     system_info_.operation_stopped = false;
     box_user_step_.reset();
     clear_box_notice_locked(BoxNotice::UserStop);
+    clear_box_notice_locked(BoxNotice::Failed);
     box_stop_predates_dispatch_ = box_operation_ && !box_operation_->running;
     // Latch the intent NOW. Every caller sets system_info_.action immediately
     // before calling us, and apply_synthesized_action_locked() will overwrite

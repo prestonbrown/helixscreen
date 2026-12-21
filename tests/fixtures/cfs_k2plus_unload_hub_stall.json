@@ -1,0 +1,77 @@
+{
+  "_source": "K2 Plus, community box.py api_version 1 revision 6: an app-dispatched BOX_UNLOAD that failed on a hub motor stall, outside a print. The operation's kind, state and steps, the top-level state and status, boxes[0].fault, loaded_slot, filament_detected, the console lines and the G-code error are as the printer sent them; the other fields fill in box.py's schema (state_code from box_protocol.BOX_STATE_ERROR).",
+  "running": {
+    "box": {
+      "operation": {
+        "kind": "unload",
+        "state": "running",
+        "source": null,
+        "target": null,
+        "source_tool": null,
+        "target_tool": null,
+        "elapsed": 0,
+        "message": null,
+        "steps": [
+          {
+            "name": "heat",
+            "state": "done",
+            "done_mm": null,
+            "total_mm": null,
+            "estimated": false,
+            "temperature": null
+          },
+          {
+            "name": "unload",
+            "state": "active",
+            "done_mm": null,
+            "total_mm": null,
+            "estimated": false,
+            "temperature": null
+          }
+        ]
+      }
+    }
+  },
+  "console": [
+    "!! [BOX]: Skipping cutting because cutter is not calibrated; run CALIBRATE_CUT_POS",
+    "// [BOX]: CFS unload motor blocked; moving toolhead and retrying unload",
+    "!! [BOX]: Unload failed: Hub motor stalled. It stalled while pulling filament back. Check for a jam. Heater off."
+  ],
+  "gcode_error": "[BOX]: Unload failed: Hub motor stalled. It stalled while pulling filament back. Check for a jam. Heater off.",
+  "failed": {
+    "box": {
+      "operation": null,
+      "state": "ERROR",
+      "state_code": 4,
+      "status": "UNLOAD_MOTOR_BLOCKED",
+      "status_code": 25,
+      "loaded_slot": 1,
+      "filament_detected": true,
+      "boxes": [
+        {
+          "address": 1,
+          "online": true,
+          "slots": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "temp_c": 25,
+          "humidity_pct": 35,
+          "status": "UNLOAD_MOTOR_BLOCKED",
+          "status_code": 25,
+          "state": "ERROR",
+          "state_code": 4,
+          "fault": {
+            "category": "fatal",
+            "status": "UNLOAD_MOTOR_BLOCKED",
+            "status_code": 25,
+            "title": "Hub motor stalled",
+            "message": "It stalled while pulling filament back. Check for a jam."
+          }
+        }
+      ]
+    }
+  }
+}

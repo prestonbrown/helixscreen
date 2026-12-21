@@ -678,11 +678,15 @@ TEST_CASE("CFS unload of a used-up spool still runs and its failure says to pull
             CHECK(shown() == AmsAction::IDLE);
         }
 
-        SECTION("a script Klipper rejects settles the panel to IDLE, " + name) {
+        SECTION("a script Klipper rejects ends the unload as failed, " + name) {
             REQUIRE(backend.unload_filament(0).result == AmsResult::SUCCESS);
             REQUIRE(shown() != AmsAction::IDLE);
             backend.reject();
-            CHECK(shown() == AmsAction::IDLE);
+            CHECK(shown() == AmsAction::ERROR);
+
+            // The user's retry leaves the failure behind.
+            REQUIRE(backend.unload_filament(0).result == AmsResult::SUCCESS);
+            CHECK(backend.get_system_info().operation_detail.empty());
         }
     }
     config->set<std::string>(type_path, saved_type);

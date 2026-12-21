@@ -247,7 +247,7 @@ whole, `null` between commands, and a frame without the key leaves it as it was
   `finish_action` verification reads the intent latched at dispatch instead. The phase synth does
   not write. A command the app did not dispatch (a print's tool change, a macro, the box's
   screen) borrows that direction for as long as it runs, so the bar and the busy state show, and
-  hands IDLE back at its end. Any command that stopped or failed, the app's own included, sets
+  hands IDLE back at its end. Any command that stopped, the app's own included, sets
   `AmsSystemInfo::operation_stopped`, so telemetry does not record its idle as a success: with a
   print open the module only warns, and the app's script still succeeds. A stopped command
   (`state` not `running`) names no step and offers no step list.
@@ -275,6 +275,11 @@ whole, `null` between commands, and a frame without the key leaves it as it was
   The same count marks a borrowed command (a console `BOX_UNLOAD`) that ends `null` after such a
   line as stopped for telemetry; his warnings during a command (an uncalibrated cutter, an unknown
   RFID tag) come before its last running frame and do not count.
+- **Failed script:** Klipper refusing the app's script, or a command in it raising, ends the
+  operation in ERROR with the module's fault (below) or the error as the status line, so
+  telemetry records a failure classed by that text and AmsErrorBridge raises the fault. A
+  timeout, a lost connection or a failure before the script went out says nothing of the
+  outcome: IDLE, marked `operation_stopped`. The user's next command clears it.
 - **Current slot:** a frame that reports no loaded bay clears the current slot while the module
   runs a command, except for a fresh load or resume the app dispatched, whose target slot is the
   app's until the box names it. Without `operation` the old rule holds (kept while the action is
