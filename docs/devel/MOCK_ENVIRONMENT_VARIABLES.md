@@ -1318,6 +1318,13 @@ HELIX_MOCK_PRINTER=k2 HELIX_MOCK_CFS_FORK=1 ./build/bin/helix-screen --test -s 8
 `HELIX_MOCK_CFS_FORK=k2plus` is the same frame for a K2 Plus with named third-party spools in
 box 1 (Elegoo Rapid PLA+ white, Creality PLA red, Polymaker PolyLite ASA black, Elegoo ASA black),
 lane 2 loaded and the fork's swap plan empty for it (the loaded lane has no twin).
+`HELIX_MOCK_CFS_RUNOUT=<bays>` fills that plan: the bays a runout of lane 2 may switch to,
+0-based and comma-separated, the first being where it goes. `HELIX_MOCK_CFS_RUNOUT=0` makes
+lane 1 lane 2's backup, and the AMS panel's Endless Spool chip reads `2»1`.
+
+```bash
+HELIX_MOCK_PRINTER=k2 HELIX_MOCK_CFS_FORK=k2plus HELIX_MOCK_CFS_RUNOUT=0 ./build/bin/helix-screen --test -vv
+```
 
 `HELIX_MOCK_CFS_CLOG` adds the fork's `load_path.clog_detection` to that frame, so the clog
 meter has the box detector to read: `off` is enabled but not counting (state `inactive`, as an

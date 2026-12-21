@@ -97,6 +97,27 @@ constexpr CfsMockLane kCfsK2PlusLanes[] = {{"#F2F2F2", "PLA", "Elegoo", "Rapid P
                                            {"#1A1A1A", "ASA", "Polymaker", "PolyLite ASA"},
                                            {"#1A1A1A", "ASA", "Elegoo", "ASA"}};
 
+// HELIX_MOCK_CFS_RUNOUT lists the bays (0-based, comma-separated) the fork's swap
+// plan names for the loaded lane, in its order; the first is where a runout goes.
+nlohmann::json cfs_fork_runout_chain_json(const char* bays) {
+    nlohmann::json chain = nlohmann::json::array();
+    int bay = -1;
+    for (const char* c = bays; c != nullptr; ++c) {
+        if (*c >= '0' && *c <= '9') {
+            bay = (bay < 0 ? 0 : bay * 10) + (*c - '0');
+            continue;
+        }
+        if (bay >= 0) {
+            chain.push_back(bay);
+            bay = -1;
+        }
+        if (*c == '\0') {
+            break;
+        }
+    }
+    return chain;
+}
+
 // The community box.py's flat `box` frame (HELIX_MOCK_CFS_FORK=1): API revision 4
 // with BOX_PRINT_MAP, one slots[] entry per bay of each listed box, and the
 // external spool holder the firmware numbers past the last bay. Box 1 is always
@@ -150,7 +171,9 @@ nlohmann::json cfs_fork_box_status_json(const char* boxes, bool k2plus) {
         {"operation", cfs_fork_operation_json(std::getenv("HELIX_MOCK_CFS_OPERATION"))}};
     if (k2plus) {
         box["runout_swap_enabled"] = true;
-        box["runout"] = {{"chain", nlohmann::json::array()}, {"loaded_slot", 1}};
+        box["runout"] = {
+            {"chain", cfs_fork_runout_chain_json(std::getenv("HELIX_MOCK_CFS_RUNOUT"))},
+            {"loaded_slot", 1}};
     }
     if (auto clog = cfs_fork_clog_detection_json(std::getenv("HELIX_MOCK_CFS_CLOG"))) {
         box["load_path"] = {{"clog_detection", *clog}};
