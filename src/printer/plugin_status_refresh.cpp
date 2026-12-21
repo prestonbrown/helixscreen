@@ -9,7 +9,9 @@
 #include "json_utils.h"
 #include "moonraker_error.h"
 #include "plr_plugin_rpc.h"
+#include "print_lifecycle_state.h"
 #include "printer_plugin_status_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <spdlog/spdlog.h>
@@ -58,15 +60,25 @@ PluginStatusRefresh::PluginStatusRefresh(std::function<void(const std::string&)>
             }
         },
         ps.get_subjects_lifetime());
+    lifecycle_observer_ = observe<int>(
+        ps.print_state().get_print_lifecycle_subject(), this,
+        [](PluginStatusRefresh* self, int) { self->offer_restart_if_pending(); },
+        ps.get_subjects_lifetime());
+}
+
+void PluginStatusRefresh::offer_restart_if_pending() {
+    auto& ps = get_printer_state();
+    if (!on_restart_needed_ || job_holds_machine(ps.print_state().get_print_lifecycle())) {
+        return;
+    }
+    const std::string message = ps.plugin_status_state().take_restart_offer();
+    if (!message.empty()) {
+        on_restart_needed_(message);
+    }
 }
 
 void PluginStatusRefresh::on_probed() {
-    if (on_restart_needed_) {
-        const std::string message = get_printer_state().plugin_status_state().take_restart_offer();
-        if (!message.empty()) {
-            on_restart_needed_(message);
-        }
-    }
+    offer_restart_if_pending();
     IMoonrakerAPI* api = get_moonraker_api();
     if (api == nullptr) {
         return;

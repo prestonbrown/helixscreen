@@ -160,10 +160,11 @@ class PrinterPluginStatusState {
             return;
         }
         features_ = std::move(features);
-        // A restart offer is made once per pending restart: a fresh read of an
-        // unchanged map (a new connection) offers it again while it is pending,
-        // and a map without it re-arms the next one.
-        if (announce == FeatureAnnounce::Always || plugin_restart_message(features_).empty()) {
+        // A restart offer is made once per pending restart: a new connection
+        // offers it again while it is pending (a toggle's or a profile write's
+        // re-read does not), and a map without it re-arms the next one.
+        if (announce == FeatureAnnounce::NewConnection ||
+            plugin_restart_message(features_).empty()) {
             restart_offered_ = false;
         }
         publish_features();

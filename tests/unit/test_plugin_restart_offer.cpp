@@ -7,7 +7,9 @@
 #include "core/update_queue.h"
 #include "helix_plugin_features.h"
 #include "plugin_status_refresh.h"
+#include "print_lifecycle_state.h"
 #include "printer_plugin_status_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <memory>
@@ -44,6 +46,8 @@ struct RestartOfferFx : LVGLUITestFixture {
     }
     ~RestartOfferFx() override {
         refresh.reset();
+        lv_subject_set_int(get_printer_state().print_state().get_print_lifecycle_subject(),
+                           static_cast<int>(PrintState::Idle));
         get_printer_state().set_helix_plugin_features({});
         get_printer_state().set_helix_plugin_installed(false);
         drain();
@@ -86,7 +90,7 @@ TEST_CASE("a companion's restart_required reaches the feature entry",
 
 TEST_CASE_METHOD(RestartOfferFx, "a pending restart is offered once, and again after a reconnect",
                  "[plugin_feature][restart_offer]") {
-    read(companions_map(""), FeatureAnnounce::Always);
+    read(companions_map(""), FeatureAnnounce::NewConnection);
     CHECK(offers.empty());
 
     read(companions_map("merged"), FeatureAnnounce::IfChanged);
@@ -98,8 +102,12 @@ TEST_CASE_METHOD(RestartOfferFx, "a pending restart is offered once, and again a
     read(companions_map("merged", 2), FeatureAnnounce::IfChanged);
     CHECK(offers.size() == 1);
 
-    // A new connection reads the plugin again: still pending, so offered again.
+    // A toggle's or a profile write's re-read is not a new connection.
     read(companions_map("merged", 2), FeatureAnnounce::Always);
+    CHECK(offers.size() == 1);
+
+    // A new connection reads the plugin again: still pending, so offered again.
+    read(companions_map("merged", 2), FeatureAnnounce::NewConnection);
     CHECK(offers.size() == 2);
 
     // Klipper restarted: nothing pending; the next pending restart is offered.
@@ -108,4 +116,24 @@ TEST_CASE_METHOD(RestartOfferFx, "a pending restart is offered once, and again a
     read(companions_map("merged again"), FeatureAnnounce::IfChanged);
     REQUIRE(offers.size() == 3);
     CHECK(offers[2] == "merged again");
+}
+
+TEST_CASE_METHOD(RestartOfferFx, "a pending restart waits for the job to end",
+                 "[plugin_feature][restart_offer]") {
+    auto& print = get_printer_state().print_state();
+    lv_subject_set_int(print.get_print_lifecycle_subject(), static_cast<int>(PrintState::Printing));
+    drain();
+    read(companions_map("merged"), FeatureAnnounce::NewConnection);
+    CHECK(offers.empty());
+
+    lv_subject_set_int(print.get_print_lifecycle_subject(), static_cast<int>(PrintState::Paused));
+    drain();
+    read(companions_map("merged"), FeatureAnnounce::NewConnection);
+    CHECK(offers.empty());
+
+    lv_subject_set_int(print.get_print_lifecycle_subject(), static_cast<int>(PrintState::Idle));
+    drain();
+    drain();
+    REQUIRE(offers.size() == 1);
+    CHECK(offers[0] == "merged");
 }

@@ -57,6 +57,9 @@ using PluginFeatureMap = std::map<std::string, PluginFeatureEntry>;
 enum class FeatureAnnounce {
     Always,
     IfChanged,
+    /// The connection's own discovery read: Always, and a restart the plugin
+    /// still reports pending is offered again on this connection.
+    NewConnection,
 };
 
 /// The `features` map of a server.helix.status result. Empty for a plugin
