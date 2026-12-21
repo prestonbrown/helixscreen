@@ -8,11 +8,12 @@ The BigTreeTech K-Touch is a small standalone touchscreen built around an ESP32-
 
 1. Open [helixscreen.org/flash](https://helixscreen.org/flash/) in Chrome or Edge on a desktop computer.
 2. Plug in the K-Touch with a USB-C cable that carries data, and switch it on.
-3. Click **Install HelixScreen**, pick the panel's port (usually named USB Serial or CH340) and tick **Erase device** for a first install over BigTreeTech's firmware.
-4. When the panel restarts, join its `HelixScreen-XXXX` WiFi hotspot from your phone and enter your WiFi network and your printer's address, as described in [First boot](#first-boot-wifi-and-printer-setup).
-5. Optional: install the [HelixPrint plugin](#install-the-helixprint-plugin-on-your-printer) on your printer for thumbnails and filament checks.
+3. Click **Connect to the K-Touch** and pick the panel's port (usually named USB Serial or CH340). The page reads what the panel runs and picks a version for it. Over BigTreeTech's firmware it also ticks **Erase the panel first**.
+4. Click **Install HelixScreen** and keep the panel plugged in until the page says it is installed. The panel restarts on its own.
+5. After a first install, join the panel's `HelixScreen-XXXX` WiFi hotspot from your phone and enter your WiFi network and your printer's address, as described in [First boot](#first-boot-wifi-and-printer-setup).
+6. Optional: install the [HelixPrint plugin](#install-the-helixprint-plugin-on-your-printer) on your printer for thumbnails and filament checks.
 
-To update later, flash again from the same page with **Erase device** left unticked; that keeps the panel's WiFi and settings.
+The page offers the stable release and, while one is out, the newer beta. To update later, connect from the same page again: it picks the newest build of the panel's channel and leaves **Erase the panel first** unticked, which keeps the panel's WiFi and settings. Moving between stable and beta keeps them too.
 
 The rest of this page covers the same install from the easy installer or a terminal, first-boot setup, updating, recovery and other ESP32-S3 panels.
 
@@ -47,10 +48,10 @@ If the panel is not listed, try another cable (some only charge). If the panel w
 
 **Download.** On the [releases page](https://github.com/prestonbrown/helixscreen/releases), pick a 1.1 release or newer and download `helixscreen-esp32-ktouch-v<VERSION>.zip`. Unzip it and open a terminal inside the folder it creates. The commands below write `PORT` for the panel's port: `/dev/ttyUSB0` on Linux, `/dev/cu.usbserial-...` on macOS, or a COM port such as `COM3` on Windows (Device Manager lists it under **Ports**).
 
-**Optional: back up the stock firmware first.** This saves the whole 16 MB flash so you can put BigTreeTech's firmware back later. It takes a few minutes. Keep the speed at 460800 or lower: the CH340 drops bytes at 921600.
+**Optional: back up the stock firmware first.** This saves the whole 16 MB flash so you can put BigTreeTech's firmware back later. Read it at 115200, which takes about half an hour: on a read this long the CH340 drops bytes at higher speeds, and esptool stops with "Corrupt data".
 
 ```bash
-python3 -m esptool --chip esp32s3 -p PORT -b 460800 read_flash 0 0x1000000 ktouch-stock-backup.bin
+python3 -m esptool --chip esp32s3 -p PORT -b 115200 read_flash 0 0x1000000 ktouch-stock-backup.bin
 ```
 
 **Install.** Plug the K-Touch in, switch it on, and write the factory image:
@@ -80,7 +81,7 @@ Prefer to set it up on the panel itself? Tap **Use Settings Instead**, join your
 
 ## Updating
 
-The K-Touch does not update itself over WiFi and never offers an update on screen. Update it over USB, from the [browser flasher](https://helixscreen.org/flash/) with **Erase device** unticked, from the [easy installer](#with-the-easy-installer), or from a terminal: download the new zip, unzip it, and from inside that folder run
+The K-Touch does not update itself over WiFi and never offers an update on screen. Update it over USB, from the [browser flasher](https://helixscreen.org/flash/) with **Erase the panel first** unticked, from the [easy installer](#with-the-easy-installer), or from a terminal: download the new zip, unzip it, and from inside that folder run
 
 ```bash
 python3 -m esptool --chip esp32s3 -p PORT -b 460800 write_flash @flash_args
