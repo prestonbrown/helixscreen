@@ -130,8 +130,11 @@ app's decision is `src/printer/lane_pressure_advance.cpp#decide_activation`, the
 A print in progress stops only the app. Mid-print changes are made in Klipper, at the change
 command, so they take effect before the new color's first move. The table is built from the
 file's analysis (plugin feature `file_analysis`), the Spoolman filament Ks and the configured
-Ks; it is sent when a print starts from the screen or begins elsewhere, and a K saved while the
-job runs resends only its row. A print the screen starts waits for the table's acknowledgment
+Ks. It holds a row for every present lane with a K source, not only the lanes feeding the file's
+tools, so a runout or endless-spool backup has one. It is sent when a print starts from the
+screen or begins elsewhere, as one script (CLEAR and rows together, so no lane change lands
+between them), and a K saved while the job runs resends only its row. A row that arrives for the
+lane the job has loaded applies at once, once per lane and K. A print the screen starts waits for the table's acknowledgment
 (at most 4 seconds) before it sends the start, so `PRINT_START` sees the rows; it applies the
 loaded lane's row there whether or not the material-PA switch is on, which governs only the
 material fallback (rung 4). A job started elsewhere (Mainsail, a macro) loads its table once it begins,

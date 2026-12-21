@@ -203,7 +203,7 @@ A printer can get its pressure advance from five places. When more than one has 
 HelixScreen sets the lane or Spoolman value when a spool starts feeding. With a print file that leaves pressure advance alone, it also sets it during a print:
 
 - At the start, for the loaded lane. **Pressure advance by material** decides only whether the material's value is used when the lane has none.
-- At each filament change, including a runout or endless-spool swap, within about 2 seconds.
+- At each filament change, including a runout or endless-spool swap to a backup lane, within about 2 seconds.
 - Only with the HelixPrint plugin and its pressure advance helper installed.
 - Only on AFC, Happy Hare, klipper-toolchanger, Anycubic ACE, and a Creality CFS running the community box firmware. Stock CFS, IFS and ZMOD keep the start's value for the whole print.
 
