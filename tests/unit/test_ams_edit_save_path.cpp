@@ -799,8 +799,10 @@ TEST_CASE_METHOD(LinkedLaneEditor, "the spool list says a pick is being saved un
     settle();
     process_lvgl(400);
     settle();
+    // The landed save closes the editor and deletes its widgets, `saving` with them: the state
+    // that line is bound to is what says the save is no longer waiting.
     CHECK_FALSE(NavigationManager::instance().is_panel_in_stack(overlay.get_root()));
-    CHECK(lv_obj_is_hidden(saving));
+    CHECK(access.save_state() == AmsEditOverlayViewTestAccess::kSaveIdle);
 }
 
 TEST_CASE_METHOD(LinkedLaneEditor, "a save that settles under the color page keeps the page's pick",
