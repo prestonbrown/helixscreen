@@ -63,6 +63,7 @@
 
 #include <functional>
 #include <optional>
+#include <string>
 // Include for SubjectManager (needed for deinit_subjects_base)
 #include "subject_managed_panel.h"
 
@@ -403,6 +404,10 @@ class OverlayBase : public ViewLifecycleBase, public helix::FullPageContent {
     /// (helix::ui::OverlayRetention): the teardown stops when the work it
     /// drains has pushed the tree again.
     void release_kept_tree();
+    /// Palette key the current tree was built in; empty with no tree.
+    const std::string& built_palette() const {
+        return built_palette_;
+    }
 
     /// Free the tree now when it is a closed one OverlayRetention keeps, so
     /// another host (a home page, a side band) can build its own.
@@ -577,6 +582,8 @@ class OverlayBase : public ViewLifecycleBase, public helix::FullPageContent {
     /// rebuild() of a closed tree kept for a reopen: free it now instead. A closed
     /// overlay is not deactivated again, and its next show() builds at the new layout.
     void drop_closed_tree_for_rebuild();
+    /// Records the palette the tree just built by create() was painted in.
+    void stamp_built_palette();
 
     /// from_event() when the overlay's kind_tag() is @p kind, else nullptr.
     static OverlayBase* from_event_of_kind(lv_event_t* e, std::size_t kind);
@@ -585,6 +592,9 @@ class OverlayBase : public ViewLifecycleBase, public helix::FullPageContent {
     /// a root freed with its screen still reads non-null in overlay_root_.
     lv_obj_t* shown_root_ = nullptr;
     helix::ui::WidgetRef shown_root_ref_;
+
+    /// Palette key of the tree in overlay_root_ (active_palette_key() at its build).
+    std::string built_palette_;
 
     /// The tree was built by embed(); show() releases it before building its own.
     bool embedded_ = false;

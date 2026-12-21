@@ -388,3 +388,28 @@ TEST_CASE_METHOD(RetentionFixture, "a palette change frees the kept trees", "[ov
         CHECK(overlay.create_calls == 2);
     }
 }
+
+TEST_CASE_METHOD(RetentionFixture, "a tree open during a palette change is rebuilt after it closes",
+                 "[overlay_retention]") {
+    REQUIRE(theme_manager_supports_dark_mode());
+    REQUIRE(theme_manager_supports_light_mode());
+    CountingOverlay overlay;
+    REQUIRE(overlay.show(test_screen()));
+    settle();
+    REQUIRE(NavigationManager::instance().is_panel_on_top(overlay.get_root()));
+
+    theme_manager_toggle_dark_mode();
+    settle();
+    NavigationManager::instance().go_back();
+    settle();
+    process_async_timers();
+    const bool kept = OverlayRetention::instance().is_retained(&overlay);
+
+    open_and_close(overlay);
+    const int builds = overlay.create_calls;
+    theme_manager_toggle_dark_mode();
+    settle();
+    process_async_timers();
+    CHECK_FALSE(kept);
+    CHECK(builds == 2);
+}
