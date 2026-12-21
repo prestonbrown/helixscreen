@@ -520,7 +520,7 @@ Fresh starts look the same either way: startup maps nearly all of the text. A bo
 
 | Piece | What it does |
 |---|---|
-| `mk/hotcode/armv7.list`, `mk/hotcode/mips.list` | The hot lists, one per platform (armv7 traced on a CC1, the unified mips binary on a K1C): one input section per line, `<.text or .rodata>`, the ld input pattern, the bytes it had when traced, in placement order. Lists do not carry across architectures: the armv7 list placed 62% of its bytes in a mips link (glibc against musl members, different GCC clones) |
+| `mk/hotcode/armv7.list`, `mk/hotcode/mips.list` | The hot lists, one per platform (armv7 traced on a CC1; the unified mips binary on a K1C. The mips block serves `mips`, `k1` and `ad5x`, and `creator5` builds it too, so the AD5X gets the K1C-traced order unmeasured): one input section per line, `<.text or .rodata>`, the ld input pattern, the bytes it had when traced, in placement order. Lists do not carry across architectures: the armv7 list placed 62% of its bytes in a mips link (glibc against musl members, different GCC clones) |
 | `scripts/hotcode.py` | `trace-to-list` makes a list from a device trace, `gen-ld` makes the linker script, `coverage` reports how much of the list a link placed. Tests: `tests/python/test_hotcode.py` |
 | `mk/hotcode.mk` | Generates `build/<platform>/hotcode/hotcode.ld` and passes `-Wl,-T,<it> -Wl,-Map,<map>` to the main binary's link only (splash and watchdog are untouched); `HOTCODE=0` keeps only the map. A link-flags stamp (`hotcode/.link-flags`) makes the main binary relink when `HOTCODE` flips over an existing build dir |
 | `HOTCODE_LIST` in `mk/cross.mk` | The platform block that names a list turns the feature on |
