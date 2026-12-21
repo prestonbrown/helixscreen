@@ -288,7 +288,8 @@ class AmsOverviewPanel : public PanelBase {
     helix::ui::WidgetRef detail_slot_widgets_[kMaxDetailSlots];
     int detail_slot_count_ = 0;
     static constexpr int kMaxRelayoutPasses = helix::ui::kAmsDetailMaxRelayoutPasses;
-    int relayout_passes_ = 0; ///< how deep create_detail_slots() is in laying a unit out again
+    /// How deep create_detail_slots() / resize_detail_slots() are in laying a unit out again.
+    int relayout_passes_ = 0;
     int shown_unit_pos_ = -1; ///< Position in AmsSystemInfo::units of the unit on screen
     /// The picks that took effect (helix::ui::unit_art_effective_picks) when the unit view was
     /// laid out.
@@ -394,6 +395,12 @@ class AmsOverviewPanel : public PanelBase {
     /// Drop the unit view's state and show the overview cards, without animation.
     void reset_to_overview();
     void create_detail_slots(const helix::AmsSystemInfo& info, int unit_pos);
+    /// The detail slots laid out again at the size the row now gives them, kept where they can
+    /// be (ams_detail_resize_slots()), else made new by create_detail_slots().
+    void resize_detail_slots(const helix::AmsSystemInfo& info, int unit_pos);
+    /// Lays the unit at @p unit_pos and its path out over its @p slot_count slots; a unit cut to
+    /// fit its path is laid out again by resize_detail_slots().
+    void lay_out_detail_slots(const helix::AmsSystemInfo& info, int unit_pos, int slot_count);
     void destroy_detail_slots();
     void update_path_canvas(const helix::AmsSystemInfo& info);
     /// Level the paging arrows with the hub box and tell the canvas how much edge to leave.

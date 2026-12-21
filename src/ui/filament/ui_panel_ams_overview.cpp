@@ -768,12 +768,29 @@ void AmsOverviewPanel::create_detail_slots(const AmsSystemInfo& info, int unit_p
                              result.layout);
     ams_detail_update_badges(detail_widgets_, detail_slot_widgets_, result.slot_count,
                              result.layout);
-    if (helix::ui::ams_detail_lay_out_unit(detail_widgets_, detail_slot_widgets_, result.slot_count,
+    lay_out_detail_slots(info, unit_pos, result.slot_count);
+}
+
+void AmsOverviewPanel::resize_detail_slots(const AmsSystemInfo& info, int unit_pos) {
+    ams_detail_pre_show_env_indicator(detail_widgets_, info.units[unit_pos].unit_index);
+    const auto result = helix::ui::ams_detail_resize_slots(detail_widgets_, detail_slot_widgets_,
+                                                           detail_slot_count_, unit_pos);
+    if (result.slot_count <= 0) {
+        create_detail_slots(info, unit_pos);
+        return;
+    }
+    lay_out_detail_slots(info, unit_pos, result.slot_count);
+}
+
+void AmsOverviewPanel::lay_out_detail_slots(const AmsSystemInfo& info, int unit_pos,
+                                            int slot_count) {
+    // A unit cut to fit its path keeps its slots: they take the smaller size in place.
+    if (helix::ui::ams_detail_lay_out_unit(detail_widgets_, detail_slot_widgets_, slot_count,
                                            unit_pos, detail_path_canvas_, relayout_passes_,
-                                           [&] { create_detail_slots(info, unit_pos); }))
+                                           [&] { resize_detail_slots(info, unit_pos); }))
         return;
 
-    spdlog::debug("[{}] Created {} detail slots via shared helpers", get_name(), result.slot_count);
+    spdlog::debug("[{}] Laid out {} detail slots via shared helpers", get_name(), slot_count);
 }
 
 void AmsOverviewPanel::destroy_detail_slots() {
@@ -798,7 +815,7 @@ void AmsOverviewPanel::update_path_canvas(const AmsSystemInfo& info) {
         relayout_passes_ < kMaxRelayoutPasses &&
         shown_unit_pos_ < static_cast<int>(info.units.size())) {
         ++relayout_passes_;
-        create_detail_slots(info, shown_unit_pos_);
+        resize_detail_slots(info, shown_unit_pos_);
         helix::ui::ams_detail_sync_slot_states(detail_slot_widgets_, detail_slot_count_, info);
         update_path_canvas(info);
         --relayout_passes_;

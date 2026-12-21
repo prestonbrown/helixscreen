@@ -815,10 +815,7 @@ void AmsPanel::create_slots(int count) {
     // Move badges to overlay layer (in front of tray)
     ams_detail_update_badges(detail_widgets_, slot_widgets_, result.slot_count, result.layout);
 
-    if (path_canvas_) {
-        ui_filament_path_canvas_set_slot_overlap(path_canvas_, result.layout.overlap);
-        ui_filament_path_canvas_set_slot_width(path_canvas_, result.layout.slot_width);
-    }
+    set_path_slot_layout(result.layout);
 
     spdlog::info("[{}] Created {} slot widgets via shared helpers", get_name(), result.slot_count);
 
@@ -826,9 +823,33 @@ void AmsPanel::create_slots(int count) {
     // path in real time. Built here because the slot count is known.
     setup_slot_path_observers(result.slot_count);
 
-    helix::ui::ams_detail_lay_out_unit(detail_widgets_, slot_widgets_, result.slot_count, kAllUnits,
+    lay_out_slots(result.slot_count, count);
+}
+
+void AmsPanel::resize_slots(int count) {
+    ams_detail_pre_show_env_indicator(detail_widgets_, kAllUnits);
+    const auto result = helix::ui::ams_detail_resize_slots(detail_widgets_, slot_widgets_,
+                                                           current_slot_count_, kAllUnits);
+    if (result.slot_count <= 0) {
+        create_slots(count);
+        return;
+    }
+    set_path_slot_layout(result.layout);
+    lay_out_slots(result.slot_count, count);
+}
+
+void AmsPanel::set_path_slot_layout(const AmsSlotLayout& layout) {
+    if (path_canvas_) {
+        ui_filament_path_canvas_set_slot_overlap(path_canvas_, layout.overlap);
+        ui_filament_path_canvas_set_slot_width(path_canvas_, layout.slot_width);
+    }
+}
+
+void AmsPanel::lay_out_slots(int slot_count, int count) {
+    // A unit cut to fit its path keeps its slots: they take the smaller size in place.
+    helix::ui::ams_detail_lay_out_unit(detail_widgets_, slot_widgets_, slot_count, kAllUnits,
                                        path_canvas_, relayout_passes_,
-                                       [this, count] { create_slots(count); });
+                                       [this, count] { resize_slots(count); });
     // The path may have moved under its unit without changing size: the bypass spool stands
     // on its merge line wherever that now is.
     update_bypass_spool_position();
@@ -912,8 +933,8 @@ void AmsPanel::update_path_canvas_from_backend() {
 }
 
 void AmsPanel::relayout_if_capped(bool capped) {
-    // The path is set up from observers of the slots themselves, so the slots are made again
-    // only after the callback returns.
+    // The path is set up from observers of the slots themselves, so the slots are laid out
+    // again only after the callback returns.
     if (!capped || relayout_pending_)
         return;
     relayout_pending_ = true;
@@ -921,7 +942,7 @@ void AmsPanel::relayout_if_capped(bool capped) {
         relayout_pending_ = false;
         if (!panel_)
             return;
-        create_slots(current_slot_count_);
+        resize_slots(current_slot_count_);
         update_path_canvas_from_backend();
     });
 }

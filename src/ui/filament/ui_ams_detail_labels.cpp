@@ -87,12 +87,12 @@ bool same_key(const SpoolHeightCap& a, const SpoolHeightCap& b) {
  * scale the unit also grows back into room the path leaves.
  *
  * The loop: the panel lays the unit out at spool_for(); ams_detail_sync_lane_entry() measures
- * the path and asks fit_*(); a true answer makes the panel lay the unit's slots out again
- * (AmsPanel::create_slots(), AmsOverviewPanel::create_detail_slots()). It ends because each
- * answer moves toward a size that stays: without a view scale the cap only ever falls for one
- * row; with one, a size once seen too tall is never grown back to, a size the row draws a pixel
- * off counts as settled, and a settled row stays until its path no longer fits. The panel's
- * pass limit (kAmsDetailMaxRelayoutPasses) bounds it whatever the drawing does.
+ * the path and asks fit_*(); a true answer makes the panel lay the unit's slots out again at
+ * the new size (AmsPanel::resize_slots(), AmsOverviewPanel::resize_detail_slots()). It ends
+ * because each answer moves toward a size that stays: without a view scale the cap only ever
+ * falls for one row; with one, a size once seen too tall is never grown back to, a size the row
+ * draws a pixel off counts as settled, and a settled row stays until its path no longer fits.
+ * The panel's pass limit (kAmsDetailMaxRelayoutPasses) bounds it whatever the drawing does.
  *
  * Every size is kept for one key (unit, slot count, row width, screen): a new key starts over.
  */

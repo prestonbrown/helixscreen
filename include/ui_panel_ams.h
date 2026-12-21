@@ -273,7 +273,8 @@ class AmsPanel : public PanelBase {
 
     int current_slot_count_ = 0; ///< Number of slots currently created
     static constexpr int kMaxRelayoutPasses = helix::ui::kAmsDetailMaxRelayoutPasses;
-    int relayout_passes_ = 0; ///< how deep create_slots() is in laying a too-tall unit out again
+    /// How deep create_slots() / resize_slots() are in laying a too-tall unit out again.
+    int relayout_passes_ = 0;
     bool relayout_pending_ = false; ///< a relayout_if_capped() pass is queued
     lv_obj_t* slot_grid_ = nullptr; ///< Container for dynamically created slots
     helix::ui::WidgetRef lane_row_; ///< slot_grid_'s parent, the row the lanes scroll in
@@ -321,6 +322,17 @@ class AmsPanel : public PanelBase {
      * to instantiate ams_slot C++ widgets, then sets their slot_index.
      */
     void create_slots(int count);
+
+    /// The slots create_slots() made, laid out again at the size the row now gives them; made
+    /// new (create_slots()) where they cannot be (ams_detail_resize_slots()).
+    void resize_slots(int count);
+
+    /// The path lays its lanes out at @p layout's slot width and overlap.
+    void set_path_slot_layout(const AmsSlotLayout& layout);
+
+    /// Lays the unit and its path out over the @p slot_count slots standing; a unit cut to fit
+    /// its path is laid out again by resize_slots(@p count).
+    void lay_out_slots(int slot_count, int count);
 
     // Slot Count Observer
     // on_slot_count_changed migrated to lambda observer factory
