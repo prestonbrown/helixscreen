@@ -41,6 +41,18 @@ class FullPageContent {
      * may only schedule its cleanup.
      */
     virtual void host_deleting() = 0;
+
+    /**
+     * @brief The page let this view go under an overlay, and now leaves for good
+     *
+     * An overlay pushed from the embedded tree covers the home panel, which hands
+     * the tree back with an ordinary deactivate. A view that treats that one as
+     * "covered, coming back" (a detail view over a list) waits for a second
+     * deactivate to free what it kept, as NavigationManager gives a main panel
+     * left from under its overlay. The host sends this when the home panel
+     * leaves while the view is still released under that cover.
+     */
+    virtual void left_after_cover() {}
 };
 
 } // namespace helix

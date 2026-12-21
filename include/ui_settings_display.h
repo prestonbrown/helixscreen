@@ -72,14 +72,9 @@ void apply_display_sleep_index(int index);
 /// Selects the stored sleep timeout in row_display_sleep.
 void select_sleep_row(lv_obj_t* root);
 
-/// Which explicit UI scale steps a UI scale row offers below Automatic.
-enum class UiScaleOffer {
-    All,     ///< Every step, for Settings
-    Fitting, ///< Only steps that leave the screen room for the smallest layout
-};
-
-/// The explicit UI scale percentages, in dropdown order after Automatic.
-std::vector<int> ui_scale_percents(UiScaleOffer offer);
+/// The explicit UI scale percentages a UI scale row offers after Automatic: the
+/// steps that fit this display (fitting_ui_scale_percents()).
+std::vector<int> ui_scale_percents();
 
 /// Automatic as a percentage of the device's normal size, so a phone at its
 /// density's own size reads "Automatic (100%)".
@@ -97,11 +92,11 @@ std::vector<int> fitting_ui_scale_percents(int width, int height, double layout_
 /// gives more than one size to choose from.
 bool ui_scale_has_choice(const std::vector<int>& fitting, int auto_percent);
 
-/// ui_scale_has_choice() for this display: whether a Fitting row offers a real choice.
+/// ui_scale_has_choice() for this display: whether a UI scale row offers a real choice.
 bool fitting_ui_scale_has_choice();
 
 /// Fills row_ui_scale with Automatic and the offered steps, selecting the stored one.
-void populate_ui_scale_row(lv_obj_t* root, UiScaleOffer offer);
+void populate_ui_scale_row(lv_obj_t* root);
 
 /// Stores the scale at dropdown @p index of a row filled by populate_ui_scale_row().
 void apply_ui_scale_pick(int index);

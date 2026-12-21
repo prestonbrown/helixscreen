@@ -11,8 +11,6 @@
 
 namespace helix::wizard {
 
-using helix::settings::UiScaleOffer;
-
 WizardScreenPowerStep* get_wizard_screen_power_step() {
     return &lazy_global<WizardScreenPowerStep>("WizardScreenPowerStep");
 }
@@ -40,7 +38,7 @@ lv_obj_t* WizardScreenPowerStep::create(lv_obj_t* parent) {
     helix::settings::populate_screensaver_row(root);
     helix::settings::select_dim_rows(root);
     helix::settings::select_sleep_row(root);
-    helix::settings::populate_ui_scale_row(root, UiScaleOffer::Fitting);
+    helix::settings::populate_ui_scale_row(root);
     return root;
 }
 

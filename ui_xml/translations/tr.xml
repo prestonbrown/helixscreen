@@ -5448,6 +5448,7 @@
   <translation tag="Testing rotation: %d° (%d/%d) - %ds remaining" tr="Dönüş test ediliyor: %d° (%d/%d) - %ds kaldı"/>
   <translation tag="Testing, servo, and motor operations" tr="Test, servo ve motor işlemleri"/>
   <translation tag="Text Clock" tr="Metin saati"/>
+  <translation tag="Text and button size. Applies after restart." tr="Metin ve düğme boyutu. Yeniden başlatınca uygulanır."/>
   <translation tag="Thanks! Anonymous usage data helps improve HelixScreen." tr="Teşekkürler! Anonim kullanım verileri HelixScreen&apos;in geliştirilmesine yardımcı olur."/>
   <translation tag="That file command cannot run here." tr="Bu dosya komutu burada çalıştırılamaz."/>
   <translation tag="That lane is not known" tr="Bu kanal tanınmıyor"/>

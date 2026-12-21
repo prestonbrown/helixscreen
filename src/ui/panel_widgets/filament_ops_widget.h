@@ -3,8 +3,7 @@
 
 #pragma once
 
-#include "src/ui/panel_widgets/full_page_host.h"
-#include "src/ui/panel_widgets/tiled_panel_widget.h"
+#include "src/ui/panel_widgets/full_page_tile_widget.h"
 
 #include <string>
 
@@ -17,33 +16,15 @@ inline constexpr const char kFilamentOpsFunction[] = "filament";
 /// else the Filament panel, the same request as its navigation bar button.
 void open_filament_controls();
 
-/// The Filament operations tile. Multi-instance, so a compact tile on one page
-/// and a full page (FullPageHost, lending the Filament panel's tree) on another
-/// can both exist; the compact one jumps there.
-class FilamentOpsWidget : public TiledPanelWidget {
+/// The Filament operations tile; its full page shows the Filament panel's own
+/// tree, lent by the navigation bar's panel container.
+class FilamentOpsWidget : public FullPageTileWidget {
   public:
     explicit FilamentOpsWidget(const std::string& instance_id);
-    ~FilamentOpsWidget() override;
-
-    void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
-    void detach() override;
-    void on_activate() override;
-    void on_deactivate() override;
-    void on_size_changed(int colspan, int rowspan, int width_px, int height_px) override;
-
-  protected:
-    void on_hooked_root_deleted() override;
-
-  public:
-    const FullPageHost& full_page() const {
-        return full_page_;
-    }
 
     static void clicked_cb(lv_event_t* e);
 
   private:
-    FullPageHost full_page_;
-
     void handle_click();
 };
 

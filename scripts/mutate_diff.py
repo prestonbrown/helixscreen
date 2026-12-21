@@ -986,12 +986,15 @@ def changed_files(root, base):
     # Files: base against the working tree, so uncommitted edits count, but
     # with submodules ignored: git refuses a submodule path that is a symlink
     # in the working tree, which is how .githooks/pre-push's throwaway checkout
-    # carries lib/. Submodule pointers: base against HEAD, which never reads
-    # the working tree.
+    # carries lib/. Submodule pointers: base against the working tree, so a
+    # bump not yet staged counts; where git refuses that (the symlinked lib/),
+    # base against HEAD, which never reads the working tree.
     seen = {}
-    for args, gitlinks_only in ((['--ignore-submodules=all', base], False),
-                                ([base, 'HEAD'], True)):
+    for args, gitlinks_only, fallback in ((['--ignore-submodules=all', base], False, None),
+                                          ([base], True, [base, 'HEAD'])):
         r = run(['git', 'diff', '--raw', '-z', *args], cwd=root)
+        if r.returncode != 0 and fallback:
+            r = run(['git', 'diff', '--raw', '-z', *fallback], cwd=root)
         if r.returncode != 0:
             sys.exit(f'git diff --raw failed:\n{r.stdout}')
         fields, i = r.stdout.split('\0'), 0

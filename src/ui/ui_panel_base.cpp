@@ -206,6 +206,14 @@ lv_obj_t* PanelBase::embedded_root() const {
     return nav.get_panel_widget(id);
 }
 
+void PanelBase::left_after_cover() {
+    auto& nav = NavigationManager::instance();
+    if (nav.get_active() == nav.find_panel_id(this)) {
+        return;
+    }
+    on_deactivate(DeactivateReason::NavigateAway);
+}
+
 void PanelBase::host_deleting() {
     // Runs from the tile's LV_EVENT_DELETE. LVGL sends that event before it
     // deletes any child (lib/lvgl/src/core/lv_obj_tree.c#obj_delete_core: the

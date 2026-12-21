@@ -30,45 +30,14 @@ void open_filament_controls() {
 }
 
 FilamentOpsWidget::FilamentOpsWidget(const std::string& instance_id)
-    : TiledPanelWidget(instance_id, TileSizing::Content{"", "", "Filament", false}),
-      full_page_(sizing_, kFilamentOpsFunction,
-                 []() -> FullPageContent& { return get_global_filament_panel(); }) {}
-
-FilamentOpsWidget::~FilamentOpsWidget() {
-    detach();
-}
-
-void FilamentOpsWidget::attach(lv_obj_t* widget_obj, lv_obj_t* /*parent_screen*/) {
-    full_page_.attach(widget_obj);
-    install_delete_hook(widget_obj);
-}
-
-void FilamentOpsWidget::detach() {
-    uninstall_delete_hook();
-    full_page_.detach();
-}
-
-void FilamentOpsWidget::on_hooked_root_deleted() {
-    full_page_.on_tile_deleted();
-}
-
-void FilamentOpsWidget::on_activate() {
-    full_page_.activate();
-}
-
-void FilamentOpsWidget::on_deactivate() {
-    full_page_.deactivate();
-}
-
-void FilamentOpsWidget::on_size_changed(int colspan, int rowspan, int width_px, int height_px) {
-    TiledPanelWidget::on_size_changed(colspan, rowspan, width_px, height_px);
-    full_page_.set_placement(fills_extra_page(), page_index());
-}
+    : FullPageTileWidget(instance_id, TileSizing::Content{"", "", "Filament", false},
+                         kFilamentOpsFunction,
+                         []() -> FullPageContent& { return get_global_filament_panel(); }) {}
 
 void FilamentOpsWidget::handle_click() {
     // A full page's tile root is the page itself; a tap on its frame is not a
     // request to open the controls it already shows.
-    if (full_page_.is_full_page()) {
+    if (showing_full_page()) {
         return;
     }
     open_filament_controls();

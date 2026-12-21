@@ -3,6 +3,7 @@
 
 #include "src/ui/panel_widgets/full_page_host.h"
 
+#include "ui_nav.h"
 #include "ui_obj_flags.h"
 #include "ui_panel_home.h"
 #include "ui_utils.h"
@@ -80,7 +81,9 @@ lv_obj_t* FullPageHost::body() const {
 }
 
 bool FullPageHost::hosts_tree() const {
-    lv_obj_t* host = body();
+    // Never resolves the content unless an embed succeeded: resolving can
+    // construct the view, and a teardown that detaches every tile must not.
+    lv_obj_t* host = hosting_ ? body() : nullptr;
     if (!host || !content_) {
         return false;
     }
@@ -110,6 +113,7 @@ void FullPageHost::attach(lv_obj_t* tile_root) {
 
 void FullPageHost::detach() {
     release_tree();
+    released_under_cover_ = false;
     active_ = false;
     tile_root_ = nullptr;
 }
@@ -118,12 +122,17 @@ void FullPageHost::activate() {
     spdlog::trace("[FullPageHost] '{}' page {} shown (full page: {})", function_, page_index_,
                   full_page_);
     active_ = true;
+    released_under_cover_ = false;
     embed_if_shown();
 }
 
 void FullPageHost::deactivate() {
     spdlog::trace("[FullPageHost] '{}' page {} hidden", function_, page_index_);
     active_ = false;
+    if (!hosts_tree() && std::exchange(released_under_cover_, false) && content_) {
+        content_().left_after_cover();
+        return;
+    }
     release_tree();
 }
 
@@ -150,6 +159,7 @@ void FullPageHost::embed_if_shown() {
 void FullPageHost::release_tree() {
     if (hosts_tree()) {
         FullPageContent& content = content_();
+        released_under_cover_ = helix::nav::main_panel_covered();
         rearm_clicks(content.embedded_root());
         content.release_embed();
     }

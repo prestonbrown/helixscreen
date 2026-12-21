@@ -35,7 +35,9 @@ In the Android and iPhone apps only, where it takes the place of Screen Rotation
 
 > Added in 1.1.
 
-Sets how big everything is drawn. Choose **Automatic**, or a size from 100% to 200%.
+Sets how big everything is drawn: text, icons and buttons together. This is the setting to use if the text is too small to read. Choose **Automatic**, or a size up to 200%.
+
+A bigger size fits less on each screen, so some screens switch to a more compact layout. The menu offers only the sizes that fit your screen: an 800x480 screen gets 125% and 150%, and the smallest screens, such as 480x272, have no room for a bigger size. A size saved earlier that no longer fits starts at Automatic.
 
 **Automatic** picks a size from how densely your screen packs its pixels, so buttons and text stay the same physical size on any screen. On every supported printer this works out to 100%. It only makes the interface bigger on very sharp screens, such as an Android phone or tablet. The menu shows the size it picked, for example *Automatic (158%)*.
 

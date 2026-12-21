@@ -5545,6 +5545,7 @@ translations:
   "Testing rotation: %d° (%d/%d) - %ds remaining": "Dönüş test ediliyor: %d° (%d/%d) - %ds kaldı"
   "Testing, servo, and motor operations": "Test, servo ve motor işlemleri"
   "Text Clock": "Metin saati"
+  Text and button size. Applies after restart.: Metin ve düğme boyutu. Yeniden başlatınca uygulanır.
   "Thanks! Anonymous usage data helps improve HelixScreen.": "Teşekkürler! Anonim kullanım verileri HelixScreen'in geliştirilmesine yardımcı olur."
   "That file command cannot run here.": "Bu dosya komutu burada çalıştırılamaz."
   "That lane is not known": "Bu kanal tanınmıyor"
