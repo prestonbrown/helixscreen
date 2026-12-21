@@ -60,7 +60,7 @@ file(GLOB HELIX_SIMD_SRCS ${CMAKE_CURRENT_LIST_DIR}/simd/*_esp32s3.S)
 
 idf_component_register(
     SRCS ${LVGL_SRCS} ${HELIX_XML_SRCS} ${HELIX_FONT_SRCS} ${HELIX_SIMD_SRCS}
-         anomaly_stub.c helix_lvgl_abi_check.c
+         anomaly_stub.c helix_lvgl_abi_check.c lodepng_crc_rom.c
     INCLUDE_DIRS
         ${CMAKE_CURRENT_LIST_DIR}      # adapted lv_conf.h (RGB565)
         ${CMAKE_CURRENT_LIST_DIR}/simd # esp_lvgl_port_lv_blend.h (ASM_CUSTOM)
@@ -99,6 +99,9 @@ target_compile_definitions(${COMPONENT_LIB} PUBLIC
     "LV_CONF_PATH=\"${CMAKE_CURRENT_LIST_DIR}/lv_conf.h\""
     LV_CONF_INCLUDE_SIMPLE LV_KCONFIG_IGNORE
     LV_LVGL_H_INCLUDE_SIMPLE)
+# lodepng's own CRC-32 carries eight 1 KB slicing tables; the chip's ROM has the
+# same CRC (lodepng_crc_rom.c), so lodepng takes that one instead.
+target_compile_definitions(${COMPONENT_LIB} PRIVATE LODEPNG_NO_COMPILE_CRC)
 # LVGL 9.5 sources trip -Wformat and old-style warnings on Xtensa GCC; the
 # audit measures compile/link viability, not warning hygiene.
 target_compile_options(${COMPONENT_LIB} PRIVATE -Wno-format -Wno-unused-variable)
