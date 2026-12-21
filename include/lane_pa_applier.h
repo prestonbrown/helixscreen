@@ -198,9 +198,8 @@ class LanePaApplier {
 [[nodiscard]] std::optional<std::string> script_param(const std::string& value);
 
 /// The name the companion's rows key the lane at @p slot by, feeding G-code tool @p tool:
-/// what the backend's status names as loaded (the AFC lane name, the Happy Hare gate, the
-/// toolchanger tool, the CFS slot, the ACE tool number). Empty for a backend whose status
-/// names no loaded lane the companion reads.
+/// what the backend's status names as loaded (ILoadedLaneKey). Empty for a backend whose
+/// status names no loaded lane.
 [[nodiscard]] std::string lane_key(const AmsBackend& backend, int slot, int tool);
 
 /// The one applier.

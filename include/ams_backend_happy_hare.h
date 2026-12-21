@@ -8,6 +8,7 @@
 #include "ams_environment_zone.h"
 #include "ams_firmware_prompt_dedup.h"
 #include "ams_gate_selector.h"
+#include "ams_loaded_lane_key.h"
 #include "ams_next_spool.h"
 #include "ams_path_sensors.h"
 #include "ams_statistics_source.h"
@@ -83,6 +84,7 @@ struct HappyHareGateSensor {
 };
 
 class AmsBackendHappyHare : public AmsSubscriptionBackend,
+                            public helix::ILoadedLaneKey,
                             public helix::IGateSelector,
                             public helix::IDryer,
                             public helix::IClogDetectionConfig,
@@ -142,6 +144,9 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
             return static_cast<helix::IPauseDeadlines*>(this);
         }
 #endif
+        if (tag == helix::type_tag<helix::ILoadedLaneKey>()) {
+            return static_cast<helix::ILoadedLaneKey*>(this);
+        }
         return AmsSubscriptionBackend::capability(tag);
     }
 
@@ -154,6 +159,11 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
      * @note Both pointers must remain valid for the lifetime of this backend.
      */
     AmsBackendHappyHare(IMoonrakerAPI* api, helix::IMoonrakerClient* client);
+
+    /// The gate number, which the mmu status names as `gate`.
+    [[nodiscard]] std::string loaded_lane_key(int slot, int /*tool*/) const override {
+        return std::to_string(slot);
+    }
     ~AmsBackendHappyHare() override;
 
     /// The `mmu` fields this backend reads, as a `printer.objects.subscribe` objects map.

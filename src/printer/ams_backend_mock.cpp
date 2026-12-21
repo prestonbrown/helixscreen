@@ -628,6 +628,20 @@ AmsType AmsBackendMock::get_type() const {
     return system_info_.type;
 }
 
+std::string AmsBackendMock::loaded_lane_key(int slot, int tool) const {
+    switch (get_type()) {
+    case AmsType::AFC:
+        return tag_lane_name(slot);
+    case AmsType::HAPPY_HARE:
+    case AmsType::CFS:
+        return std::to_string(slot);
+    case AmsType::ACE:
+        return std::to_string(tool);
+    default:
+        return {};
+    }
+}
+
 SlotInfo AmsBackendMock::get_slot_info(int slot_index) const {
     std::lock_guard<std::mutex> lock(mutex_);
 

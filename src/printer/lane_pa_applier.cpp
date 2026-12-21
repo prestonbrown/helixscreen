@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "lane_pa_applier.h"
 
+#include "ams_loaded_lane_key.h"
 #include "ams_state.h"
 #include "app_globals.h"
 #include "core/observer_factory.h"
@@ -221,26 +222,8 @@ void LanePaApplier::apply(const std::string& extruder, const SlotInfo* lane, int
 }
 
 std::string lane_key(const AmsBackend& backend, int slot, int tool) {
-    if (!backend.status_names_loaded_lane()) {
-        return {};
-    }
-    switch (backend.get_type()) {
-    case AmsType::AFC:
-        return backend.tag_lane_name(slot);
-    case AmsType::HAPPY_HARE:
-    case AmsType::CFS:
-        return std::to_string(slot);
-    case AmsType::ACE:
-        return std::to_string(tool);
-    case AmsType::TOOL_CHANGER: {
-        const auto& tools = ToolState::instance().tools();
-        return tool >= 0 && static_cast<size_t>(tool) < tools.size()
-                   ? tools[static_cast<size_t>(tool)].name
-                   : std::string();
-    }
-    default:
-        return {};
-    }
+    const auto* key = backend.as<ILoadedLaneKey>();
+    return key != nullptr ? key->loaded_lane_key(slot, tool) : std::string();
 }
 
 std::optional<std::string> script_param(const std::string& value) {

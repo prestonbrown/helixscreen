@@ -1810,6 +1810,13 @@ int AmsBackendToolChanger::lane_own_tool_number(int slot_index) const {
     return own_tool_number_locked(slot_index);
 }
 
+std::string AmsBackendToolChanger::loaded_lane_key(int slot, int /*tool*/) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return slot >= 0 && slot < static_cast<int>(tool_names_.size())
+               ? tool_names_[static_cast<size_t>(slot)]
+               : std::string();
+}
+
 int AmsBackendToolChanger::own_tool_number_locked(int slot_index) const {
     if (slot_index < 0 || slot_index >= static_cast<int>(tool_names_.size())) {
         return -1;
