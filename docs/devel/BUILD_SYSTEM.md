@@ -513,7 +513,7 @@ Fresh starts look the same either way: startup maps nearly all of the text. A bo
 |---|---|
 | `mk/hotcode/armv7.list` | The hot list: one input section per line, `<.text or .rodata>`, the ld input pattern, the bytes it had when traced, in placement order |
 | `scripts/hotcode.py` | `trace-to-list` makes a list from a device trace, `gen-ld` makes the linker script, `coverage` reports how much of the list a link placed. Tests: `tests/python/test_hotcode.py` |
-| `mk/hotcode.mk` | Generates `build/<platform>/hotcode/hotcode.ld` and passes `-Wl,-T,<it> -Wl,-Map,<map>` to the main binary's link only (splash and watchdog are untouched); `HOTCODE=0` keeps only the map |
+| `mk/hotcode.mk` | Generates `build/<platform>/hotcode/hotcode.ld` and passes `-Wl,-T,<it> -Wl,-Map,<map>` to the main binary's link only (splash and watchdog are untouched); `HOTCODE=0` keeps only the map. A link-flags stamp (`hotcode/.link-flags`) makes the main binary relink when `HOTCODE` flips over an existing build dir |
 | `HOTCODE_LIST` in `mk/cross.mk` | The platform block that names a list turns the feature on |
 
 - **The script uses `INSERT BEFORE .text` and `INSERT BEFORE .rodata`.** bfd keeps its built-in default script, and the listed sections land in `.text.helix_hot` and `.rodata.helix_hot` ahead of it, in the same read-execute segment. bfd 2.36 (the armv7 toolchain) has no `--section-ordering-file`; this works on it and on any later binutils.
@@ -525,6 +525,8 @@ Fresh starts look the same either way: startup maps nearly all of the text. A bo
 **Coverage.** Each link with a list writes `build/<platform>/hotcode/coverage.txt` and prints one line: the share of the listed bytes the link placed in the hot sections, and how many patterns matched. Under 85% (`HOTCODE_WARN_BELOW`) it prints a warning, a GitHub annotation in CI, and the 20 largest sections that no longer match. It never fails a build. The release workflow uploads the file with each platform's symbols.
 
 **Turning it off.** `make PLATFORM_TARGET=armv7 HOTCODE=0` links in the default order (it still writes the link map, for a trace). To drop it for good, remove `HOTCODE_LIST` from the armv7 block in `mk/cross.mk`.
+
+**Other targets and what is not built.** Only armv7 (CC1, AD5M) has a list. MIPS waits for a K1-class board measured under memory pressure; Pi and K2 have no need. gold is not used on armv7 (a different linker changes relaxation, exidx handling and the static pthread `-u` extraction), and lld cannot read GCC's LTO output. Ideas not done, by expected saving: order the string literals in `.rodata.str*` (0.5-1.0 MB), a second trace on the grouped binary to trim cold functions that share a page with hot ones, a print-time trace unioned with the idle one, `MADV_COLD` on the cold range after startup, and `MADV_RANDOM` on it.
 
 **Refreshing the list.** Refresh when the coverage warning appears, and at each `x.y.0` release candidate:
 
