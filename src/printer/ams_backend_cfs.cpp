@@ -3861,6 +3861,7 @@ void AmsBackendCfs::begin_phase_tracking() {
     system_info_.operation_stopped = false;
     box_user_step_.reset();
     clear_box_notice_locked(BoxNotice::UserStop);
+    box_stop_predates_dispatch_ = box_operation_ && !box_operation_->running;
     // Latch the intent NOW. Every caller sets system_info_.action immediately
     // before calling us, and apply_synthesized_action_locked() will overwrite
     // that field with CUTTING/PURGING/... as the operation progresses, so this
@@ -4037,6 +4038,9 @@ void AmsBackendCfs::apply_box_operation(const nlohmann::json& operation) {
         ++box_operation_revision_;
     }
     const bool was_stopped = box_operation_ && !box_operation_->running;
+    if (parsed && (parsed->running || (was_stopped && parsed->elapsed < box_operation_->elapsed))) {
+        box_stop_predates_dispatch_ = false;
+    }
     box_operation_ = parsed;
     const bool running = box_operation_running_locked();
     system_info_.operation_phase = box_shown_step_locked();
@@ -4125,7 +4129,7 @@ void AmsBackendCfs::apply_box_operation(const nlohmann::json& operation) {
     if (phase_tracker_.active) {
         // With a print open the module only warns when the app's own command stops,
         // so its script still succeeds; finish_action() settles the action.
-        if (parsed) {
+        if (parsed && !box_stop_predates_dispatch_) {
             system_info_.operation_stopped = true;
         }
         box_operation_borrowed_action_.reset();
@@ -4489,7 +4493,7 @@ void AmsBackendCfs::finish_action() {
 }
 
 void AmsBackendCfs::settle_finished_action_locked() {
-    if (box_operation_ && !box_operation_->running) {
+    if (box_operation_ && !box_operation_->running && !box_stop_predates_dispatch_) {
         // The module stopped the command and said why (apply_box_operation). Its
         // word outranks the toolhead switch, and a stop is not a success.
         spdlog::info("{} Action script complete; the box stopped the command - action {} -> IDLE",

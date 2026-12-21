@@ -256,7 +256,9 @@ whole, `null` between commands, and a frame without the key leaves it as it was
   status line (`operation_detail`) shows that message, with the action IDLE, until the module
   drops the command (RESUME starts a `resume` command; the job ending clears it). The app's own
   command settles as stopped, never through the toolhead-switch verdict, and a verdict fault
-  that landed before the stop frame gives way to the message. No dialog: the module's `!!`
+  that landed before the stop frame gives way to the message. A stop already on show when the
+  app dispatches (the pause the user answers with a load) does not settle that command; a running
+  frame or a stop whose `elapsed` restarted is the new command's. No dialog: the module's `!!`
   lines for the same stop already reach `GcodeErrorRouter`.
 - **Stopped outside a print:** the module ends the command (`null`) and only prints its
   instruction. `_op_step("pull")` or `_op_step("insert")` and the UserStep it raises share one

@@ -1325,3 +1325,48 @@ TEST_CASE_METHOD(OperationFixture, "A paused stop is applied once, not on every 
     CHECK(log.count_containing("box.operation stopped: ") == 2);
     CHECK(status_line() == waiting["message"].get<std::string>());
 }
+
+// A pause the user answers from the AMS panel: "Load a slot, then resume." The
+// earlier command's waiting frame stays on show, resent every second, until the
+// app's own command publishes or stops.
+
+namespace {
+
+json stale_waiting(int elapsed) {
+    json waiting = operation("change", "waiting", {{"heat", "done"}, {"load", "active"}});
+    waiting["message"] = "Box 1, slot 2 load failed: CFS did not respond during load. Load a "
+                         "slot, then resume.";
+    waiting["elapsed"] = elapsed;
+    return waiting;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(OperationFixture, "An earlier stop does not settle the app's next command",
+                 "[ams][cfs][operation]") {
+    feed_operation(stale_waiting(40));
+    CfsTestAccess::set_filament_sensor(backend(), true, true);
+    CfsTestAccess::force_phase_intent(backend(), AmsAction::LOADING);
+
+    // The load finishes inside one reactor slice: no frame of its own, and the
+    // old stop is resent before the script answers.
+    feed_operation(stale_waiting(41));
+    CfsTestAccess::complete_action(backend());
+
+    CHECK(published_action() == AmsAction::IDLE);
+    CHECK_FALSE(backend().get_system_info().operation_stopped);
+}
+
+TEST_CASE_METHOD(OperationFixture, "A new stop after the app's dispatch still settles it",
+                 "[ams][cfs][operation]") {
+    feed_operation(stale_waiting(40));
+    CfsTestAccess::set_filament_sensor(backend(), true, false);
+    CfsTestAccess::force_phase_intent(backend(), AmsAction::LOADING);
+
+    // Its own stop, with no running frame seen: Operation.stop() restarts elapsed.
+    feed_operation(stale_waiting(0));
+    CfsTestAccess::complete_action(backend());
+
+    CHECK(published_action() == AmsAction::IDLE);
+    CHECK(backend().get_system_info().operation_stopped);
+}

@@ -1594,6 +1594,11 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     std::string box_notice_detail_;
     /// The stopped command's message as last applied. Under mutex_.
     std::string box_stopped_message_;
+    /// The stopped command on show when the app dispatched its own is an earlier
+    /// one's (a pause the user answers with a load): its resent frames say nothing
+    /// about the new command. Cleared by a running frame, or by a stop whose
+    /// elapsed restarted (Operation.stop() resets it). Under mutex_.
+    bool box_stop_predates_dispatch_ = false;
     /// A change's last running frame had a step only the user can do (pull the
     /// External filament out, insert it) not yet done. The module raises its stop
     /// in the same reactor slice that activates the step, so no running frame
