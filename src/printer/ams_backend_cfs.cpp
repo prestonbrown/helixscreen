@@ -3889,8 +3889,10 @@ BoxStepLook box_step_look(cfs::BoxStepName name) {
         return {lv_tr("Cut filament"), AmsAction::CUTTING, false};
     case BoxStepName::Unload:
         return {lv_tr("Retract filament"), AmsAction::UNLOADING, false};
+    // The extruder lets go and the module waits for the user to pull the
+    // filament out: nothing moves on its own.
     case BoxStepName::Pull:
-        return {lv_tr("Pull"), AmsAction::UNLOADING, false};
+        return {lv_tr("Pull out by hand"), AmsAction::UNLOADING, false};
     case BoxStepName::Insert:
         return {lv_tr("Insert filament"), AmsAction::LOADING, false};
     case BoxStepName::Load:
@@ -4016,6 +4018,11 @@ void AmsBackendCfs::apply_box_operation(const nlohmann::json& operation) {
         } else {
             box_user_step_.reset();
         }
+        if (step == cfs::BoxStepName::Pull) {
+            set_box_notice_locked(BoxNotice::PullPrompt, TR_NOOP("Pull the filament out by hand"));
+        } else {
+            clear_box_notice_locked(BoxNotice::PullPrompt);
+        }
         if (system_info_.action != AmsAction::ERROR &&
             (phase_tracker_.active || system_info_.action == AmsAction::IDLE ||
              box_operation_borrowed_action_)) {
@@ -4031,6 +4038,7 @@ void AmsBackendCfs::apply_box_operation(const nlohmann::json& operation) {
         return;
     }
 
+    clear_box_notice_locked(BoxNotice::PullPrompt);
     if (parsed) {
         // The module says itself what the stop needs.
         box_user_step_.reset();
@@ -4083,6 +4091,7 @@ void AmsBackendCfs::apply_box_operation(const nlohmann::json& operation) {
 void AmsBackendCfs::settle_box_user_stop_locked() {
     const BoxUserStep stop = *box_user_step_;
     box_user_step_.reset();
+    clear_box_notice_locked(BoxNotice::PullPrompt);
     end_phase_tracking();
     box_operation_borrowed_action_.reset();
     system_info_.action = AmsAction::IDLE;
@@ -4464,6 +4473,7 @@ void AmsBackendCfs::settle_finished_action_locked() {
     }
     spdlog::info("{} Action script complete — action {} -> IDLE", backend_log_tag(),
                  static_cast<int>(system_info_.action));
+    clear_box_notice_locked(BoxNotice::PullPrompt);
     system_info_.action = AmsAction::IDLE;
     PostOpCooldownManager::instance().schedule();
 }

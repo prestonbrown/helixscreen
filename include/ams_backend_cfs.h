@@ -1579,8 +1579,9 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// What the status line says on the module's behalf.
     enum class BoxNotice {
         None,
-        Stopped,  ///< a command stopped in a print: the module's own instruction
-        UserStop, ///< a change outside a print ended for the user to act
+        PullPrompt, ///< the command waits for the user to pull the filament out
+        Stopped,    ///< a command stopped in a print: the module's own instruction
+        UserStop,   ///< a change outside a print ended for the user to act
     };
     /// The notice system_info_.operation_detail holds and its text, so only that
     /// text is withdrawn. Under mutex_.

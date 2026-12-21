@@ -4251,8 +4251,10 @@
   <translation tag="Provide {}" pt="Forneça {}"/>
   <translation tag="Pull" pt="Puxar"/>
   <translation tag="Pull now" pt="Puxe agora"/>
+  <translation tag="Pull out by hand" pt="Puxar à mão"/>
   <translation tag="Pull the External filament out by hand, then load the slot again." pt="Puxe o filamento externo à mão e carregue o slot novamente."/>
   <translation tag="Pull the External filament out by hand, then load {} again." pt="Puxe o filamento externo à mão e carregue {} novamente."/>
+  <translation tag="Pull the filament out by hand" pt="Puxe o filamento à mão"/>
   <translation tag="Pull the filament out of the toolhead by hand, then load again." pt="Puxe o filamento para fora do cabeçote à mão e carregue novamente."/>
   <translation tag="Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off, then put the strand back into its lane so the unit loads it for the next pass." pt="Puxe o filamento para fora da unidade se ainda não saiu e olhe a ponta. Corte a ponta formada e coloque o filamento de volta na lane para que a unidade o carregue para a próxima passagem."/>
   <translation tag="Pulled" pt="Puxado"/>

@@ -4369,8 +4369,10 @@ translations:
   Provide {}: '{}을(를) 입력하세요'
   Pull: '당기기'
   Pull now: '지금 당기기'
+  Pull out by hand: "손으로 빼내기"
   Pull the External filament out by hand, then load the slot again.: "외부 필라멘트를 손으로 당겨 빼낸 후 슬롯을 다시 로드하세요."
   Pull the External filament out by hand, then load {} again.: "외부 필라멘트를 손으로 당겨 빼낸 후 {}을(를) 다시 로드하세요."
+  Pull the filament out by hand: "필라멘트를 손으로 당겨 빼내세요"
   Pull the filament out of the toolhead by hand, then load again.: '손으로 툴헤드에서 필라멘트를 당겨 빼낸 후 다시 로드하세요.'
   ? Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off, then put the strand back into its lane so the unit loads it for the next pass.
   : '필라멘트가 아직 유닛 밖으로 나오지 않았다면 당겨 빼낸 후 끝부분을 확인하세요. 성형된 끝부분을 잘라낸 뒤 다음 패스를 위해 유닛이 다시 로드할 수 있도록 레인에 다시 넣으세요.'

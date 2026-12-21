@@ -4323,8 +4323,10 @@
   <translation tag="Provide {}" pl="Podaj {}"/>
   <translation tag="Pull" pl="Wyciągnij"/>
   <translation tag="Pull now" pl="Wyciągnij teraz"/>
+  <translation tag="Pull out by hand" pl="Wyciągnij ręcznie"/>
   <translation tag="Pull the External filament out by hand, then load the slot again." pl="Wyciągnij ręcznie zewnętrzny filament, potem załaduj slot ponownie."/>
   <translation tag="Pull the External filament out by hand, then load {} again." pl="Wyciągnij ręcznie zewnętrzny filament, potem załaduj ponownie {}."/>
+  <translation tag="Pull the filament out by hand" pl="Wyciągnij filament ręcznie"/>
   <translation tag="Pull the filament out of the toolhead by hand, then load again." pl="Wyciągnij filament z głowicy ręcznie, potem załaduj ponownie."/>
   <translation tag="Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off, then put the strand back into its lane so the unit loads it for the next pass." pl="Wyciągnij filament z modułu, jeśli jeszcze nie wyszedł, i obejrzyj jego koniec. Odetnij uformowany koniec, a potem włóż filament z powrotem do toru, aby moduł załadował go na następny przebieg."/>
   <translation tag="Pulled" pl="Wyciągnięto"/>

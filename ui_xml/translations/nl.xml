@@ -4251,8 +4251,10 @@
   <translation tag="Provide {}" nl="Geef {}"/>
   <translation tag="Pull" nl="Trekken"/>
   <translation tag="Pull now" nl="Nu trekken"/>
+  <translation tag="Pull out by hand" nl="Met de hand uittrekken"/>
   <translation tag="Pull the External filament out by hand, then load the slot again." nl="Trek het externe filament met de hand eruit en laad het slot opnieuw."/>
   <translation tag="Pull the External filament out by hand, then load {} again." nl="Trek het externe filament met de hand eruit en laad {} opnieuw."/>
+  <translation tag="Pull the filament out by hand" nl="Trek het filament met de hand eruit"/>
   <translation tag="Pull the filament out of the toolhead by hand, then load again." nl="Trek het filament met de hand uit de printkop en laad opnieuw."/>
   <translation tag="Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off, then put the strand back into its lane so the unit loads it for the next pass." nl="Trek de streng uit de unit als die er nog niet uit is en bekijk het uiteinde. Knip het gevormde uiteinde eraf en steek de streng terug in zijn baan, zodat de unit hem laadt voor de volgende doorgang."/>
   <translation tag="Pulled" nl="Getrokken"/>

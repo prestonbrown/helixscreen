@@ -270,9 +270,11 @@ whole, `null` between commands, and a frame without the key leaves it as it was
   LOADING).
 - **Restarts:** a Klipper restart and a backend start forget the command; the next snapshot
   restates it.
-- **Labels:** the existing strings Heat nozzle, Cut filament, Retract filament, Pull, Insert
-  filament, Feed filament, Purge and Resume (return); the wait after the purge (`temperature`)
-  reads Heat nozzle with the live temperature.
+- **Labels:** Heat nozzle, Cut filament, Retract filament, Pull out by hand, Insert filament,
+  Feed filament, Purge and Resume (return); the wait after the purge (`temperature`) reads Heat
+  nozzle with the live temperature. While `pull` is active (the extruder is released and the
+  module waits, with no time limit, for the switch to clear) the status line says to pull the
+  filament out by hand.
 - **Not shown yet:** `done_mm` / `total_mm` progress within a step.
 
 `AmsBackendCfs::macro_variant_` starts in the constructor from the model, `K1` when `PrinterDetector::is_creality_k1()` or `is_creality_hi()` matches and `K2` otherwise, and that model answer is kept in `model_macro_variant_`. The first flat frame carrying `api_version == 1` switches it to `Fork`; a later stock (`T<n>`) frame hands back the model's variant (`src/printer/ams_backend_cfs.cpp#handle_box_frame`). All member operations (`load_filament`, `unload_filament`, `change_tool`) thread `macro_variant_` into the gcode helpers. Static call sites without an explicit variant default to `K2` to preserve existing test behavior.

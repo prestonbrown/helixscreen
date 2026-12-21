@@ -4395,8 +4395,10 @@ translations:
   Provide {}: 'Fornisci {}'
   Pull: "Tira"
   Pull now: "Tirare ora"
+  Pull out by hand: "Estrai a mano"
   Pull the External filament out by hand, then load the slot again.: "Estrai a mano il filamento esterno, poi carica di nuovo lo slot."
   Pull the External filament out by hand, then load {} again.: "Estrai a mano il filamento esterno, poi carica di nuovo {}."
+  Pull the filament out by hand: "Estrai il filamento a mano"
   Pull the filament out of the toolhead by hand, then load again.: Estrai a mano il filamento dalla testina, poi carica di nuovo.
   ? Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off, then put the strand back into its lane so the unit loads it for the next pass.
   : 'Estrai il filo dall''unità se non è già fuori e guarda la sua estremità. Taglia l''estremità formata, poi rimetti il filo nella sua corsia perché l''unità lo carichi per il prossimo passaggio.'

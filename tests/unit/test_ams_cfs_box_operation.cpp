@@ -1009,3 +1009,24 @@ TEST_CASE_METHOD(OperationFixture, "A console unload that fails outside a print 
     feed(box_frame(json{{"operation", nullptr}}));
     CHECK_FALSE(backend().get_system_info().operation_stopped);
 }
+
+// The pull step (_unload_external): the extruder is released and the module waits,
+// with no time limit, for the toolhead switch to clear. Only the user moves.
+
+TEST_CASE_METHOD(OperationFixture, "The pull step asks the user to pull the filament out by hand",
+                 "[ams][cfs][operation]") {
+    // An External unload: heat, cut, pull.
+    feed_operation(
+        operation("unload", "running", {{"heat", "done"}, {"cut", "active"}, {"pull", "pending"}}));
+    CHECK(status_line() != "Pull the filament out by hand");
+
+    feed_operation(
+        operation("unload", "running", {{"heat", "done"}, {"cut", "done"}, {"pull", "active"}}));
+    CHECK(model_labels()[2] == "Pull out by hand");
+    CHECK(status_line() == "Pull the filament out by hand");
+
+    // The switch cleared and the module finished.
+    feed(box_frame(json{{"operation", nullptr}}));
+    CHECK(status_line() != "Pull the filament out by hand");
+    CHECK(backend().get_system_info().operation_detail.empty());
+}
