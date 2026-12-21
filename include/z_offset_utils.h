@@ -361,7 +361,8 @@ struct SavedOffsetLine {
 /// offset (@p per_tool_z: a machine-wide value says nothing about the mounted
 /// one), or the saved value has not been read.
 ///
-/// @param live_microns gcode_move.homing_origin[2], the session adjustment
+/// @param live_microns what a save folds in (folded_offset_microns()), so the
+///        projection names only a change the Save button would make
 [[nodiscard]] std::optional<SavedOffsetLine> saved_offset_line(const SaveAvailability& facts,
                                                                bool per_tool_z,
                                                                std::optional<int> saved_microns,
@@ -375,6 +376,17 @@ struct SavedOffsetLine {
                                                     int pending_microns) {
     return reapplied_per_head ? pending_microns : live_microns;
 }
+
+/// What a save folds into the saved offset: the pending adjustment where the
+/// firmware sets the rest of the live offset itself, the whole live offset
+/// elsewhere. The one rule behind the fold command and the saved-offset line.
+[[nodiscard]] constexpr int folded_offset_microns(bool adjustment_only, int live_microns,
+                                                  int pending_microns) {
+    return adjustment_only ? pending_microns : live_microns;
+}
+
+/// folded_offset_microns() asked of live state.
+[[nodiscard]] int folded_offset_microns();
 
 /// headline_offset_microns() asked of live state.
 [[nodiscard]] int headline_offset_microns(int live_microns);

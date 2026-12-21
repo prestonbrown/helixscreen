@@ -699,8 +699,14 @@ std::optional<SavedOffsetLine> saved_offset_line() {
         lv_subject_get_int(
             helix::ToolState::instance().get_per_tool_axis_supported_subject(Axis::Z)) == 1;
     return saved_offset_line(current_save_availability(), per_tool_z, saved,
-                             headline_offset_microns(lv_subject_get_int(
-                                 ps.motion_state().get_gcode_z_offset_subject())));
+                             folded_offset_microns());
+}
+
+int folded_offset_microns() {
+    PrinterState& ps = get_printer_state();
+    return folded_offset_microns(folds_adjustment_only(ps),
+                                 lv_subject_get_int(ps.motion_state().get_gcode_z_offset_subject()),
+                                 ps.motion_state().get_pending_z_offset_delta());
 }
 
 bool headline_is_babystep() {

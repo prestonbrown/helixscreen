@@ -371,6 +371,10 @@ or "Saved 1.250 mm, 1.230 mm after Save" once the session offset is non-zero
 (prestonbrown/helixscreen#1998). `helix::zoffset::saved_offset_line()`
 (`include/z_offset_utils.h`) decides it:
 
+The projection subtracts `folded_offset_microns()`, the same amount the save itself
+folds: the pending adjustment where the firmware sets part of the live offset, the
+whole live offset elsewhere. A save that would fold nothing reads just "Saved X mm".
+
 - **The saved value** is `PrinterState::get_configured_z_offset_microns()`: the Z probe's
   `z_offset` where the probe holds Z0 (`PrinterState::z_offset_reference_is_probe()`),
   `stepper_z.position_endstop` otherwise, both from `configfile.settings`, so what
