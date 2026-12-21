@@ -914,6 +914,10 @@ void WifiBackendNetworkManager::connect_thread_func(std::string ssid, std::strin
     } in_flight{connect_in_flight_};
 
     const auto join_start = std::chrono::steady_clock::now();
+    // Read before the join: nmcli saves a profile for a network it has never
+    // joined even when that join fails.
+    const std::vector<std::string> old_profiles =
+        (saved_join || password.empty()) ? std::vector<std::string>{} : saved_profile_uuids(ssid);
     ConnectAttempt attempt = try_nmcli_connect(ssid, password, is_hidden);
 
     if (!connect_active_) {
@@ -959,19 +963,24 @@ void WifiBackendNetworkManager::connect_thread_func(std::string ssid, std::strin
     // network that changed since then fails however right the password is, so
     // a failed typed join is tried once more on a new profile of its own name.
     // The old profiles go only once that join works; a failed one leaves them.
-    // The manager gives up on a join after 45 s, so the retry gets what is
-    // left of a 40 s budget, or does not run.
+    // A profile carrying IPv4 settings of its own (a static address) is never
+    // replaced, so its network gets no retry. The manager gives up on a join
+    // after 45 s, so the retry gets what is left of a 40 s budget, or none.
     constexpr auto kJoinBudget = std::chrono::seconds(40);
     constexpr auto kMinRetryTime = std::chrono::seconds(10);
-    const auto retry_time = std::chrono::duration_cast<std::chrono::milliseconds>(
-        kJoinBudget - (std::chrono::steady_clock::now() - join_start));
-    if (!retried && !saved_join && !password.empty() && may_retry_on_fresh_profile(attempt) &&
-        retry_time >= kMinRetryTime) {
-        const std::vector<std::string> old_profiles = saved_profile_uuids(ssid);
+    if (!retried && !old_profiles.empty() && may_retry_on_fresh_profile(attempt)) {
+        std::vector<std::string> replaced;
+        const bool replaceable = replaceable_profiles(old_profiles, replaced);
         if (!connect_active_) {
             return;
         }
-        if (!old_profiles.empty()) {
+        const auto retry_time = std::chrono::duration_cast<std::chrono::milliseconds>(
+            kJoinBudget - (std::chrono::steady_clock::now() - join_start));
+        if (!replaceable) {
+            spdlog::info("[WifiBackend] NM: '{}' has a profile with its own IPv4 settings; "
+                         "not retrying on a new one",
+                         helix::redact::ssid(ssid));
+        } else if (!replaced.empty() && retry_time >= kMinRetryTime) {
             const std::string fresh_name =
                 "HelixScreen " + ssid + " " + std::to_string(std::time(nullptr));
             spdlog::warn("[WifiBackend] NM: Join to '{}' failed on its saved profile; "
@@ -981,16 +990,13 @@ void WifiBackendNetworkManager::connect_thread_func(std::string ssid, std::strin
                 try_nmcli_connect(ssid, password, is_hidden, fresh_name, retry_time);
             if (fresh.exit_code == 0) {
                 attempt = fresh;
-                for (const auto& uuid : old_profiles) {
-                    if (!delete_connection_profile("uuid", uuid)) {
-                        spdlog::warn("[WifiBackend] NM: Could not delete a replaced profile "
-                                     "for '{}'",
-                                     helix::redact::ssid(ssid));
-                    }
+                size_t deleted = 0;
+                for (const auto& uuid : replaced) {
+                    deleted += delete_connection_profile("uuid", uuid) ? 1 : 0;
                 }
-                spdlog::info("[WifiBackend] NM: '{}' joined on a new profile; the old one "
-                             "was replaced",
-                             helix::redact::ssid(ssid));
+                spdlog::info("[WifiBackend] NM: '{}' joined on a new profile; replaced {} of "
+                             "{} old profile(s)",
+                             helix::redact::ssid(ssid), deleted, replaced.size());
             } else {
                 // nmcli keeps a profile it made for a failed join.
                 delete_connection_profile("id", fresh_name);
@@ -1068,11 +1074,60 @@ void WifiBackendNetworkManager::connect_thread_func(std::string ssid, std::strin
     request_status_refresh();
 }
 
+bool WifiBackendNetworkManager::profile_holds_own_ipv4(const std::string& output) {
+    std::istringstream stream(output);
+    std::string line;
+    while (std::getline(stream, line)) {
+        const auto fields = split_nmcli_fields(line);
+        if (fields.size() < 2) {
+            continue;
+        }
+        if (fields[0] == "ipv4.method" && !fields[1].empty() && fields[1] != "auto") {
+            return true;
+        }
+        if (fields[0] == "ipv4.dns" && !fields[1].empty()) {
+            return true;
+        }
+    }
+    return false;
+}
+
+std::string WifiBackendNetworkManager::profile_interface(const std::string& output) {
+    std::istringstream stream(output);
+    std::string line;
+    while (std::getline(stream, line)) {
+        const auto fields = split_nmcli_fields(line);
+        if (fields.size() >= 2 && fields[0] == "connection.interface-name") {
+            return fields[1];
+        }
+    }
+    return {};
+}
+
+bool WifiBackendNetworkManager::replaceable_profiles(const std::vector<std::string>& uuids,
+                                                     std::vector<std::string>& replaced) {
+    replaced.clear();
+    for (const auto& uuid : uuids) {
+        const std::string out = exec_nmcli(
+            "-t -f connection.interface-name,ipv4.method,ipv4.dns connection show uuid " + uuid);
+        const std::string iface = profile_interface(out);
+        if (!iface.empty() && iface != wifi_interface_) {
+            continue; // another radio's profile: neither ours to replace nor in the way
+        }
+        if (profile_holds_own_ipv4(out)) {
+            return false;
+        }
+        replaced.push_back(uuid);
+    }
+    return true;
+}
+
 bool WifiBackendNetworkManager::may_retry_on_fresh_profile(const ConnectAttempt& attempt) {
-    // nmcli exit codes: 2 bad input, 10 no such network; -1 is our own fork,
-    // pipe or wait failure, where nmcli never tried.
+    // nmcli exit codes: 2 bad input, 8 NetworkManager not running, 10 no such
+    // network; 127 is nmcli missing and -1 our own fork, pipe or wait failure.
+    // In none of them did nmcli try the network.
     if (attempt.timed_out || attempt.exit_code <= 0 || attempt.exit_code == 2 ||
-        attempt.exit_code == 10) {
+        attempt.exit_code == 8 || attempt.exit_code == 10 || attempt.exit_code == 127) {
         return false;
     }
     return !is_polkit_permission_error(attempt.stderr_out) &&

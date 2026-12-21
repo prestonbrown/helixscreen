@@ -315,6 +315,19 @@ class WifiBackendNetworkManager : public WifiBackend {
     /// a refused permission, bad input or a failed fork is not retried.
     static bool may_retry_on_fresh_profile(const ConnectAttempt& attempt);
 
+    /// Whether `nmcli -t -f ...,ipv4.method,ipv4.dns connection show` output
+    /// describes a profile with IPv4 settings of its own (not DHCP defaults).
+    bool profile_holds_own_ipv4(const std::string& output);
+
+    /// The connection.interface-name in that output, "" when unbound.
+    std::string profile_interface(const std::string& output);
+
+    /// Sorts the SSID's old profiles for a fresh-profile retry: `replaced` gets
+    /// those on this radio or unbound. False when one of those holds IPv4
+    /// settings of its own, which a new profile would silently drop.
+    bool replaceable_profiles(const std::vector<std::string>& uuids,
+                              std::vector<std::string>& replaced);
+
     // Delete a saved connection profile, selected by "id" (its name) or "uuid".
     // Best-effort, fork/exec to avoid shell injection with caller-supplied SSIDs.
     // Returns true if nmcli exited 0.
