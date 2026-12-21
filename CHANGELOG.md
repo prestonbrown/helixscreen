@@ -5,6 +5,68 @@ All notable changes to HelixScreen will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.5] - 2026-12-21
+
+HelixScreen 1.1.5 is a fix release for the stable line. It fixes klipper-toolchanger tool numbering, makes Display Sleep work on Android tablets that keep the screen awake, and repairs a printer.cfg that the power-loss mesh include had broken. It also brings several AFC, CFS and Spoolman fixes, keeps file analysis off a print on small hosts, and makes the K-Touch's backlight and WiFi setup more reliable.
+
+### Fixed
+
+**printer.cfg and power-loss recovery**
+
+- **The power-loss mesh include goes above SAVE_CONFIG** - adding it under Settings, Printing put the include after Klipper's SAVE_CONFIG block, and Klipper then ignored every saved value (z offset, PID, mesh, input shaper). The include now goes above the block.
+- **Add repairs a printer.cfg the old include broke** - a misplaced include shows as not added, and pressing Add moves it. If a SAVE_CONFIG ran in the broken state and left two blocks, they are merged the way Klipper would read them, newer values winning. printer.cfg is backed up first, any line that isn't ours is kept, and nothing is edited while a print runs.
+- **A repair asks for a Klipper restart** - restart Klipper before the next SAVE_CONFIG, or that SAVE_CONFIG overwrites the repair.
+- **QIDI power-loss resume** (#2342) - the resumed job's thumbnail loads, and the cache-copy mapping applies only on QIDI printers.
+
+**Tool changers**
+
+- **Tool numbers follow the printer** (#2297) - each tool is named and selected by its own G-code number, so a tool changer whose numbers are remapped or not in order no longer shows "Tool #x is not assigned". Slicer tool numbers pick the head that holds them, in the print-start dialogs and the filament mapping too.
+- **A lane edit that names no tool number asks for no remap.**
+
+**Android**
+
+- **Display Sleep on a tablet that stays awake** (#2370) - when Android's Stay awake keeps the screen on, Display Sleep dims behind a tap-to-wake overlay instead of leaving a black or frozen screen, and follows plugging in or unplugging the tablet.
+
+**Filament systems**
+
+- **AFC** (#2359, #2141) - on a carriage machine a lane no longer becomes the current lane on its own, each lane feeds the head its own extruder drives, CANVAS lanes read 1-4, a missing AFC.cfg no longer drops settings, and lanes on a unit without prep switches draw no prep sensor.
+- **CFS** - a loaded bay's path stops at the output tube while the toolhead switch reads empty.
+- **ACE** - a filament edit on a slot no instance answers for is refused.
+- **INDX** (#2371) - a tool the Suite already has filament recorded for loads.
+- **Lane edits** - an edit keeps its colors until the printer echoes it, and stops waiting when its save times out. A multi-color spool's save is recognized however its colors are spelled.
+- **Spoolman** (#2363) - the active spool is no longer linked to a second lane, and the Not configured row opens Spoolman setup.
+- **A backend Load or Unload gets five minutes**, not two.
+- **An idle hand-pull stays quiet after a reconnect** (#1497).
+
+**Printing and the screen**
+
+- **Canceling during print start** (#2337) - a cancel while the print start runs waits up to 15 minutes for it.
+- **File analysis stays off a print on small hosts** - on hosts under 256 MB, and while a print starts as another ends; .3mf conversion is paced while printing.
+- **Display sleep and wake reach firmware that switches its lights with the screen** (#2344).
+- **Timelapse** - every timelapse switch controls what records timelapses, and a change made on the printer is kept.
+- **Klipper not ready** - versions show, and discovery deferred at boot or after a restart runs once Klippy settles (#2362).
+- **Centered layouts** - the plugin install dialog and several empty states are centered.
+- **Print Status tile** - while disconnected it ignores taps.
+- **Wizard** (#2354) - a crash when leaving some wizard steps is fixed.
+- **Safe mode** counts only crashes from the current boot.
+
+**K-Touch (ESP32)**
+
+- **Backlight** (#2345, #2356) - it ramps up from off and on every large rise, lights after the first frame, and caps brightness after a supply reset.
+- **WiFi setup** - the setup access point moves to 4.3.2.1 so Android opens the setup page, Connect answers at once, a failed join clears the saved network, and a stray tap no longer ends the portal.
+- **A smaller firmware image** that fits its partition again.
+
+**Updates, installer and plugin**
+
+- **Updates relink config only into this install's own printer_data** (#2350), and ask for the space they use.
+- **K2 community image** (#2257) - it keeps its own Moonraker update entry and still gets the service allowlist.
+- **COSMOS** - the HelixPrint plugin installs through an overlay over the read-only components, and uninstalling removes it.
+- **TLS** - a request whose certificate store was found but can't be used fails instead of going out unverified.
+- **Remote screen** (#2334) - 24-bit framebuffers are captured.
+- **G-code preview** - leftover preview copies are cleaned up in the background, and the cleanup never follows a symlink.
+- **Config editor** - an edit restores and deletes only its own backups.
+- **U1** - the native factory calibration runs on printer_v2 boards.
+
 ## [1.1.4] - 2026-12-15
 
 HelixScreen 1.1.4 is a fix release for the stable line. It makes AFC settings save to the right file without overwriting your edits, fixes Happy Hare loads and ejects, and brings bypass to the AD5X on Z-Mod. It also hardens the installer and in-app updater, and fixes a set of stalls and leaks that left the screen awake or slowly ate memory.
@@ -11028,6 +11090,7 @@ Initial tagged release. Foundation for all subsequent development.
 - Automated GitHub Actions release pipeline
 - One-liner installation script with platform auto-detection
 
+[1.1.5]: https://github.com/prestonbrown/helixscreen/compare/v1.1.4...v1.1.5
 [1.1.4]: https://github.com/prestonbrown/helixscreen/compare/v1.1.3...v1.1.4
 [1.1.3]: https://github.com/prestonbrown/helixscreen/compare/v1.1.2...v1.1.3
 [1.1.2]: https://github.com/prestonbrown/helixscreen/compare/v1.1.1...v1.1.2
