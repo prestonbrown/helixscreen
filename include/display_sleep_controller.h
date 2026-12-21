@@ -177,7 +177,7 @@ class DisplaySleepController {
     /// Mirror of the Android window's FLAG_KEEP_SCREEN_ON. SDL asserts it at video init, so
     /// true is the startup truth. Always true off Android.
     bool m_keep_screen_on = true;
-    /// Android window brightness override is at its minimum (kiosk overlay sleep).
+    /// Android window brightness override is at its minimum (overlay sleep).
     bool m_window_dimmed = false;
 
     /// When an Android sleep last asked whether Android keeps the panel awake.

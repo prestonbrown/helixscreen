@@ -258,7 +258,7 @@ constexpr bool platform_is_android() {
  * @param can_power_off        Panel power-off is enabled AND a backend exists
  * @param sleep_timeout_sec    Configured Display Sleep timeout (0 = Never)
  * @param host_never_sleeps    The host is configured never to power the panel off (an
- *                             Android kiosk tablet). Host sleep would then freeze the
+ *                             Android tablet set to stay awake). Host sleep would then freeze the
  *                             last frame on a lit panel, so Android takes the overlay.
  */
 inline SleepMechanism select_sleep_mechanism(bool on_android, bool use_hardware_blank,

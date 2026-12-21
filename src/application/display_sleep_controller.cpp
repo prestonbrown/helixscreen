@@ -99,8 +99,8 @@ static int android_get_resume_seq() {
 
 static constexpr uint32_t kNeverSleepsRecheckMs = 10000;
 
-/// True when Android will never turn the panel off on its own: kiosk mode, "Stay
-/// awake" while plugged in, or a "never" screen timeout (HelixActivity.hostNeverSleeps()).
+/// True when Android will never turn the panel off on its own: "Stay awake" while
+/// plugged in, or a "never" screen timeout (HelixActivity.hostNeverSleeps()).
 /// Read at every sleep entry so a settings change takes effect without a restart, and
 /// every kNeverSleepsRecheckMs while asleep, since an unplug changes it.
 static bool android_host_never_sleeps() {
@@ -183,7 +183,7 @@ void DisplaySleepController::enter_sleep(int timeout_sec) {
 #endif
     m_display_sleeping = true;
 
-    // A tablet Android keeps awake (kiosk, "Stay awake") would never be darkened by host sleep.
+    // A tablet Android keeps awake ("Stay awake") would never be darkened by host sleep.
     bool host_never_sleeps = false;
 #ifdef __ANDROID__
     host_never_sleeps = android_host_never_sleeps();
@@ -239,8 +239,8 @@ void DisplaySleepController::enter_sleep(int timeout_sec) {
         // before LVGL renders, leaving a black screen even after the overlay is
         // removed (#303).
         create_sleep_overlay();
-        // Android lands here only when it never sleeps the panel itself (kiosk,
-        // "Stay awake"): the overlay is black and touch still wakes it, and the
+        // Android lands here only when it never sleeps the panel itself ("Stay
+        // awake"): the overlay is black and touch still wakes it, and the
         // minimum window brightness makes the backlight as dark as Android allows.
         // FLAG_KEEP_SCREEN_ON stays asserted so the panel keeps receiving touches.
         if (helix::platform_is_android()) {
