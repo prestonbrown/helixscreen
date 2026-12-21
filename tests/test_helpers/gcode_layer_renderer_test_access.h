@@ -157,6 +157,15 @@ class GCodeLayerRendererTestAccess {
         renderer.batch_clock_ = [] { return std::chrono::steady_clock::time_point{}; };
     }
 
+    /// The layer a batch stopped inside, or -1 when every drawn layer is whole.
+    static int partial_layer(const GCodeLayerRenderer& renderer) {
+        return renderer.partial_layer_.layer;
+    }
+
+    static constexpr size_t segments_per_clock_check() {
+        return GCodeLayerRenderer::kSegmentsPerClockCheck;
+    }
+
     static constexpr int solid_batch_budget_ms() {
         return GCodeLayerRenderer::kSolidBatchBudgetMs;
     }

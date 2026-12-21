@@ -562,6 +562,7 @@ void GCodeLayerRenderer::destroy_cache() {
         note_pixels_changed();
     }
     cached_up_to_layer_ = -1;
+    partial_layer_ = {};
     cached_width_ = 0;
     cached_height_ = 0;
 }
@@ -575,6 +576,7 @@ void GCodeLayerRenderer::invalidate_solid_cache() {
     // back. Replaying here would paint the old shading onto a cleared canvas.
     ssao_undo_.clear();
     cached_up_to_layer_ = -1;
+    partial_layer_ = {};
     ssao_cache_valid_ = false;
     selection_rim_stamped_ = false;
     exclusion_hatch_stamped_ = false;
@@ -882,6 +884,7 @@ void GCodeLayerRenderer::ensure_cache(int width, int height) {
         cached_width_ = width;
         cached_height_ = height;
         cached_up_to_layer_ = -1;
+        partial_layer_ = {};
         note_pixels_changed();
 
         spdlog::debug("[GCodeLayerRenderer] Created cache buffer: {}x{}", width, height);
@@ -894,7 +897,13 @@ int GCodeLayerRenderer::render_layers_to_cache(int from_layer, int to_layer) {
     if (!cache_buf_)
         return from_layer - 1;
 
-    if (from_layer == 0) {
+    // Only the layer after the cached ones can be part-drawn; resuming any
+    // other would skip segments that were never drawn.
+    if (partial_layer_.layer != from_layer) {
+        partial_layer_ = {};
+    }
+
+    if (from_layer == 0 && partial_layer_.layer != 0) {
         cache_build_start_ms_ = lv_tick_get();
         cache_build_reported_ = false;
     }
@@ -916,6 +925,7 @@ int GCodeLayerRenderer::render_layers_to_cache(int from_layer, int to_layer) {
     int layer_count = get_layer_count();
     size_t segments_rendered = 0;
     int last_rendered = from_layer - 1;
+    bool stopped_mid_layer = false;
     const auto batch_deadline = batch_clock_() + std::chrono::milliseconds(kSolidBatchBudgetMs);
 
     // Breadcrumb the streaming render range. A SIGBUS has been seen here when
@@ -937,9 +947,9 @@ int GCodeLayerRenderer::render_layers_to_cache(int from_layer, int to_layer) {
     const float crease_spacing = crease::sample_spacing_mm(scale_);
 
     for (int layer_idx = from_layer; layer_idx <= to_layer; ++layer_idx) {
-        // The first layer always renders (the deadline is ahead of it), so a
-        // batch makes progress however expensive a single layer is; after
+        // The first layer always starts (the deadline is ahead of it); after
         // that, yield the remainder to the next frame once the budget is spent.
+        // The segment loop below applies the same box inside a layer.
         if (layer_idx > from_layer && batch_clock_() >= batch_deadline) {
             spdlog::debug("[GCodeLayerRenderer] Batch budget hit after layer {}", last_rendered);
             break;
@@ -948,6 +958,7 @@ int GCodeLayerRenderer::render_layers_to_cache(int from_layer, int to_layer) {
         if (layer_idx < 0 || layer_idx >= layer_count) {
             // Out-of-range slot — treat as rendered so the caller advances.
             // (Bounds-clamped target_layer normally prevents this.)
+            partial_layer_ = {};
             last_rendered = layer_idx;
             continue;
         }
@@ -1004,6 +1015,7 @@ int GCodeLayerRenderer::render_layers_to_cache(int from_layer, int to_layer) {
             }
             spdlog::warn("[GCodeLayerRenderer] Layer {} unreadable after {} retries, skipping it",
                          layer_idx, kMaxUnreadableRetries);
+            partial_layer_ = {};
             last_rendered = layer_idx;
             continue;
         }
@@ -1019,7 +1031,31 @@ int GCodeLayerRenderer::render_layers_to_cache(int from_layer, int to_layer) {
             }
         }
 
-        for (const auto& seg : *segments) {
+        const bool resuming = partial_layer_.layer == layer_idx;
+        const size_t first_segment = resuming ? partial_layer_.next_segment : 0;
+        if (resuming) {
+            // Fresh neighbour pointers from prepare_crease_layer(), the walk
+            // state from where the last batch stopped.
+            crease_cursor.spacer = partial_layer_.crease.spacer;
+            crease_cursor.factor = partial_layer_.crease.factor;
+            crease_cursor.below.hints = partial_layer_.crease.below.hints;
+            crease_cursor.above.hints = partial_layer_.crease.above.hints;
+        }
+
+        for (size_t seg_idx = first_segment; seg_idx < segments->size(); ++seg_idx) {
+            // A dense layer can cost more than the whole budget, so the box
+            // also applies inside a layer. At least kSegmentsPerClockCheck
+            // segments draw before the first check, so every batch advances.
+            if (seg_idx > first_segment &&
+                (seg_idx - first_segment) % kSegmentsPerClockCheck == 0 &&
+                batch_clock_() >= batch_deadline) {
+                partial_layer_.layer = layer_idx;
+                partial_layer_.next_segment = seg_idx;
+                partial_layer_.crease = crease_cursor;
+                stopped_mid_layer = true;
+                break;
+            }
+            const ToolpathSegment& seg = (*segments)[seg_idx];
             if (!should_render_segment(seg))
                 continue;
 
@@ -1115,6 +1151,12 @@ int GCodeLayerRenderer::render_layers_to_cache(int from_layer, int to_layer) {
             ++segments_rendered;
         }
 
+        if (stopped_mid_layer) {
+            spdlog::debug("[GCodeLayerRenderer] Batch budget hit in layer {} at segment {}/{}",
+                          layer_idx, partial_layer_.next_segment, segments->size());
+            break;
+        }
+        partial_layer_ = {};
         last_rendered = layer_idx;
     }
 
@@ -1123,7 +1165,7 @@ int GCodeLayerRenderer::render_layers_to_cache(int from_layer, int to_layer) {
                   from_layer, to_layer, segments_rendered, cached_width_, cached_height_,
                   cache_buf_ ? cache_buf_->header.stride : 0);
 
-    if (last_rendered >= from_layer) {
+    if (last_rendered >= from_layer || segments_rendered > 0) {
         note_pixels_changed();
     }
     // Cache content changed, so the shading is stale. apply_ssao() restores
@@ -1280,7 +1322,9 @@ bool GCodeLayerRenderer::advance_cache_step(bool& built) {
                     "[GCodeLayerRenderer] Progressive: rendered to layer {}/{}, more needed",
                     cached_up_to_layer_, target_layer);
             }
-        } else if (target_layer < cached_up_to_layer_) {
+        } else if (target_layer < cached_up_to_layer_ ||
+                   (target_layer == cached_up_to_layer_ && partial_layer_.layer >= 0)) {
+            // A part-drawn layer above the target counts as cache past it.
             // Going backwards - need to re-render from scratch (progressively).
             // Same reset as the forward branch above, and it has to be the
             // same one: the rim and the SSAO shading are baked into these
@@ -1492,7 +1536,8 @@ bool GCodeLayerRenderer::needs_more_frames() const {
 
     int target_layer = std::min(current_layer_, layer_count - 1);
 
-    if (cached_up_to_layer_ < target_layer) {
+    // A part-drawn layer above the target has to be cleared away.
+    if (cached_up_to_layer_ < target_layer || partial_layer_.layer > target_layer) {
         return true;
     }
 

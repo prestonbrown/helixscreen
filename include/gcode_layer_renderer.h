@@ -922,10 +922,12 @@ class GCodeLayerRenderer {
     void invalidate_cache();
     void ensure_cache(int width, int height);
     /// Render [from_layer, to_layer] into cache_buf_. Returns the highest layer
-    /// successfully rendered. In streaming mode, a layer that returns null
-    /// segments (load failed or cache miss with failed I/O) stops the run so
-    /// the next frame retries from that layer — silently advancing past a
-    /// missing layer would leave a permanent gap in the printed render.
+    /// completely rendered. A dense layer can outlast the batch budget on its
+    /// own, so the batch may stop inside a layer; partial_layer_ records where,
+    /// and the next call with that layer as from_layer resumes there. In streaming mode, a layer
+    /// that returns null segments (load failed or cache miss with failed I/O) stops the run so the
+    /// next frame retries from that layer — silently advancing past a missing layer would leave a
+    /// permanent gap in the printed render.
     int render_layers_to_cache(int from_layer, int to_layer);
     void blit_cache(lv_layer_t* target);
     void destroy_cache();
@@ -941,6 +943,20 @@ class GCodeLayerRenderer {
         crease::SampleSpacer spacer;
         float factor = 1.0f;
     };
+    /// A layer the batch box cut short: segments before `next_segment` are in
+    /// the cache, and the next batch draws the rest. Always the layer after
+    /// cached_up_to_layer_. The crease walk state carries over so the resumed
+    /// segments shade exactly as an uncut walk would; its grid pointers are
+    /// never read, prepare_crease_layer() fills fresh ones on resume.
+    struct PartialLayer {
+        int layer = -1;
+        size_t next_segment = 0;
+        CreaseCursor crease{0.0f};
+    };
+    PartialLayer partial_layer_;
+    /// Segments drawn between reads of the batch clock inside one layer: a
+    /// clock read per segment would cost more than the thinnest segments do.
+    static constexpr size_t kSegmentsPerClockCheck = 128;
     /// Fill `cur` with the neighbouring layers' wall indexes for `layer_idx`.
     /// Returns false when a neighbour is not resident and `allow_load` is
     /// false: the layer should wait for the next frame.
