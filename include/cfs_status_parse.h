@@ -126,6 +126,12 @@ struct BoxOperation {
 /// that carries no `operation` key (nothing changed) from an explicit null.
 [[nodiscard]] std::optional<BoxOperation> parse_box_operation(const nlohmann::json& operation);
 
+/// The first fatal fault a flat box lists in `boxes[i].fault`, worded as the
+/// module words it on the console: "<title>. <message>". nullopt when no box
+/// holds one. An advisory fault (a box off the load path, a noisy cable) and a
+/// runout are not fatal, and the module keeps the top-level `fault` of no box.
+[[nodiscard]] std::optional<std::string> parse_fatal_box_fault(const nlohmann::json& box_state);
+
 /// Whether printer.cfg's saved RS-485 address table names a unit. The K2 keeps
 /// it in the SAVE_CONFIG block as `[auto_addr] mb_addr_table_uniids`, one entry
 /// per address (`[0]` for an empty one, the unit's uuid otherwise), and it is

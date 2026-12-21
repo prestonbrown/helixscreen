@@ -1008,6 +1008,8 @@ struct AmsBackendCfs::BoxFrame {
     std::optional<std::vector<int>> flat_runout_edges;
     /// The merged `state`: a delta omits it while unchanged.
     std::string bus_state;
+    /// The fatal fault a flat box's merged boxes[] holds.
+    std::optional<std::string> box_fault;
     /// This frame's own `vender` entries, the insert edges' input.
     std::vector<cfs::BayVender> bay_venders;
     bool has_unit_data = false;
@@ -1328,6 +1330,7 @@ void AmsBackendCfs::handle_box_frame(const nlohmann::json& box, bool print_holds
         frame.flat_runout_edges = parse_flat_runout_edges(state);
     }
     frame.bus_state = helix::json_util::safe_string(state, "state", "");
+    frame.box_fault = is_flat ? cfs::parse_fatal_box_fault(state) : std::nullopt;
     frame.bay_venders = cfs::parse_bay_venders(box);
     frame.has_unit_data = has_unit_data;
     frame.print_holds_machine = print_holds_machine;
@@ -1632,6 +1635,35 @@ void AmsBackendCfs::apply_box_frame_locked(BoxFrame& f) {
     }
 
     converge_box_lanes_locked(f);
+    apply_box_fault_locked(f);
+}
+
+void AmsBackendCfs::apply_box_fault_locked(const BoxFrame& f) {
+    if (!f.is_flat) {
+        return;
+    }
+    const bool had = box_fault_.has_value();
+    box_fault_ = f.box_fault;
+    const bool shown = system_info_.action == AmsAction::ERROR && box_notice_ == BoxNotice::Failed;
+    if (!box_fault_) {
+        if (had && shown) {
+            spdlog::info("{} Box fault cleared - ERROR -> IDLE", backend_log_tag());
+            clear_box_notice_locked(BoxNotice::Failed);
+            system_info_.action = AmsAction::IDLE;
+        }
+        return;
+    }
+    // In a print the module pauses the job and states what it needs, and a
+    // command still under way settles itself (the app's script through
+    // abort_action_state, which takes the fault's wording).
+    if (job_holds_machine(last_lifecycle_) || (system_info_.action != AmsAction::IDLE && !shown)) {
+        return;
+    }
+    if (!shown || box_notice_detail_ != *box_fault_) {
+        spdlog::warn("{} Box fault: {}", backend_log_tag(), *box_fault_);
+    }
+    system_info_.action = AmsAction::ERROR;
+    set_box_notice_locked(BoxNotice::Failed, *box_fault_);
 }
 
 void AmsBackendCfs::apply_box_units_locked(BoxFrame& f) {
@@ -3767,10 +3799,12 @@ void AmsBackendCfs::abort_action_state(const MoonrakerError& err, bool script_se
             system_info_.operation_stopped = true;
         } else {
             // Klipper refused the script, or a command in it raised: the
-            // operation failed.
+            // operation failed. The module's own wording of a fault it latched
+            // outranks the error line.
             system_info_.action = AmsAction::ERROR;
-            set_box_notice_locked(BoxNotice::Failed,
-                                  MoonrakerError::extract_friendly_message(err.message));
+            set_box_notice_locked(
+                BoxNotice::Failed,
+                box_fault_ ? *box_fault_ : MoonrakerError::extract_friendly_message(err.message));
         }
     }
     emit_event(EVENT_STATE_CHANGED);
@@ -4080,6 +4114,11 @@ void AmsBackendCfs::apply_box_operation(const nlohmann::json& operation) {
         system_info_.operation_stopped = false;
         clear_box_notice_locked(BoxNotice::Stopped);
         clear_box_notice_locked(BoxNotice::UserStop);
+        // A new command supersedes the last one's failure.
+        if (system_info_.action == AmsAction::ERROR && box_notice_ == BoxNotice::Failed) {
+            system_info_.action = AmsAction::IDLE;
+        }
+        clear_box_notice_locked(BoxNotice::Failed);
         box_error_lines_at_frame_ = box_error_lines_.load(std::memory_order_relaxed);
         // A change stops on pull and insert (UserStep): _op_step() and the raise run
         // in one reactor slice, so the last frame shows the step still ahead. Outside
@@ -4247,6 +4286,10 @@ void AmsBackendCfs::drop_box_operation_locked() {
     box_operation_.reset();
     system_info_.operation_phase = -1;
     system_info_.operation_stopped = false;
+    if (system_info_.action == AmsAction::ERROR && box_notice_ == BoxNotice::Failed) {
+        system_info_.action = AmsAction::IDLE;
+    }
+    box_fault_.reset();
     clear_box_notice_locked(box_notice_);
     if (box_operation_borrowed_action_) {
         if (system_info_.action == *box_operation_borrowed_action_ && !phase_tracker_.active) {

@@ -159,6 +159,94 @@ TEST_CASE_METHOD(FailedCommandTelemetryFixture,
     CHECK(events[0]["error_class"] == "jam");
 }
 
+TEST_CASE_METHOD(FailedCommandFixture, "A fatal box fault stays on the status line until it clears",
+                 "[ams][cfs][operation]") {
+    failed_unload();
+    CHECK(action() == AmsAction::ERROR);
+    CHECK(status_line() == "Hub motor stalled. It stalled while pulling filament back. "
+                           "Check for a jam.");
+
+    // The module resends the fault with every frame while it stands.
+    feed(json{{"box", {{"temp_c", 25}}}});
+    feed(stall["failed"]);
+    CHECK(action() == AmsAction::ERROR);
+
+    feed(recovered());
+    CHECK(action() == AmsAction::IDLE);
+    CHECK(status_line() == "Idle");
+}
+
+TEST_CASE_METHOD(FailedCommandFixture, "A Klipper restart forgets the box's fault",
+                 "[ams][cfs][operation]") {
+    failed_unload();
+    REQUIRE(action() == AmsAction::ERROR);
+
+    CfsTestAccess::klipper_restarted(*backend);
+    drain();
+    CHECK(action() == AmsAction::IDLE);
+    CHECK(status_line() == "Idle");
+}
+
+TEST_CASE_METHOD(FailedCommandFixture, "A fault frame ahead of the script's error waits for it",
+                 "[ams][cfs][operation]") {
+    REQUIRE(backend->unload_filament(1).success());
+    feed(stall["running"]);
+    feed(stall["failed"]);
+    // The script is still the app's to settle.
+    CHECK(action() != AmsAction::ERROR);
+
+    script_fails();
+    CHECK(action() == AmsAction::ERROR);
+    CHECK(status_line().rfind("Hub motor stalled", 0) == 0);
+}
+
+TEST_CASE_METHOD(FailedCommandFixture,
+                 "The user's next command takes the fault off the status line",
+                 "[ams][cfs][operation]") {
+    failed_unload();
+    REQUIRE(action() == AmsAction::ERROR);
+
+    SECTION("one the app sends") {
+        REQUIRE(backend->unload_filament(1).success());
+        feed(stall["running"]);
+    }
+    SECTION("one from the console") {
+        feed(stall["running"]);
+    }
+    CHECK(action() != AmsAction::ERROR);
+    CHECK(action() != AmsAction::IDLE);
+    CHECK(status_line().find("Hub motor stalled") == std::string::npos);
+}
+
+TEST_CASE_METHOD(FailedCommandFixture, "A console unload that failed shows the box's fault",
+                 "[ams][cfs][operation]") {
+    feed(stall["running"]);
+    console();
+    feed(stall["failed"]);
+
+    CHECK(action() == AmsAction::ERROR);
+    CHECK(status_line().rfind("Hub motor stalled", 0) == 0);
+}
+
+TEST_CASE_METHOD(FailedCommandFixture, "In a print the box's fault is the module's to state",
+                 "[ams][cfs][operation]") {
+    CfsTestAccess::set_print_lifecycle(*backend, PrintState::Paused);
+    feed(stall["failed"]);
+    CHECK(action() == AmsAction::IDLE);
+}
+
+TEST_CASE_METHOD(FailedCommandFixture, "An advisory fault on a box off the path is no error",
+                 "[ams][cfs][operation]") {
+    json frame = recovered();
+    frame["box"]["boxes"][0]["fault"] = {{"category", "advisory"},
+                                         {"status", "BAD_CRC"},
+                                         {"status_code", nullptr},
+                                         {"title", "Communication errors"},
+                                         {"message", "Check the box's cable."}};
+    feed(frame);
+    CHECK(action() == AmsAction::IDLE);
+}
+
 TEST_CASE_METHOD(FailedCommandFixture, "A script that timed out is no failure and no success",
                  "[ams][cfs][operation]") {
     REQUIRE(backend->unload_filament(1).success());

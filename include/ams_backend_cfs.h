@@ -977,6 +977,9 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// Defers insert probes while the box is busy and releases them when idle.
     void gate_insert_probes_locked(BoxFrame& frame);
     void apply_box_active_slot_locked(BoxFrame& frame);
+    /// A fatal fault the module latched puts an idle machine in ERROR with its
+    /// text outside a print, and its clearing returns it to IDLE.
+    void apply_box_fault_locked(const BoxFrame& frame);
     /// The lane resolve convergence point, once per bay.
     void converge_box_lanes_locked(BoxFrame& frame);
     void apply_filament_sensor(const cfs::FilamentSensorDelta& sensor);
@@ -1587,7 +1590,7 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
         PullPrompt, ///< the command waits for the user to pull the filament out
         Stopped,    ///< a command stopped in a print: the module's own instruction
         UserStop,   ///< a change outside a print ended for the user to act
-        Failed,     ///< the app's script failed: Klipper's error
+        Failed,     ///< a command failed: the module's latched fault, else the script's error
     };
     /// The notice system_info_.operation_detail holds and its text, so only that
     /// text is withdrawn. Under mutex_.
@@ -1595,6 +1598,9 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     std::string box_notice_detail_;
     /// The stopped command's message as last applied. Under mutex_.
     std::string box_stopped_message_;
+    /// The fatal fault the module holds in boxes[i].fault, as the last flat frame
+    /// listed it (parse_fatal_box_fault). Under mutex_.
+    std::optional<std::string> box_fault_;
     /// The stopped command on show when the app dispatched its own is an earlier
     /// one's (a pause the user answers with a load): its resent frames say nothing
     /// about the new command. Cleared by a running frame, or by a stop whose
@@ -1712,9 +1718,10 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
 
     // Body of dispatch_action_script's failure callbacks: log, stop phase
     // tracking and settle the action. Klipper's refusal of the script is a
-    // failed operation (ERROR, with the error as its text); a lost connection, a timeout, or a
-    // failure before the script was sent says nothing of the outcome (IDLE, marked stopped). Takes
-    // mutex_ itself.
+    // failed operation (ERROR, with the module's fault or the error as its
+    // text); a lost connection, a timeout, or a failure before the script was
+    // sent says nothing of the outcome (IDLE, marked stopped). Takes mutex_
+    // itself.
     void abort_action_state(const MoonrakerError& err, bool script_sent = true);
 
     // Body of dispatch_action_script's success callback: verify the operation

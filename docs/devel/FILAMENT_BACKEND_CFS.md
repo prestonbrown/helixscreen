@@ -280,6 +280,13 @@ whole, `null` between commands, and a frame without the key leaves it as it was
   telemetry records a failure classed by that text and AmsErrorBridge raises the fault. A
   timeout, a lost connection or a failure before the script went out says nothing of the
   outcome: IDLE, marked `operation_stopped`. The user's next command clears it.
+- **Box faults:** the module latches a fatal fault per box in `boxes[i].fault` (`category`
+  `fatal`, `title`, `message`) until the box answers OK again or a new command takes the path;
+  the top level carries no `fault`. Outside a print an idle machine, or the app's failed command,
+  shows it as ERROR with "<title>. <message>" on the status line until the box drops it, a new
+  command starts, or Klipper restarts. A console command that failed reaches ERROR this way too.
+  In a print the module pauses the job and states its own instruction, so the fault is left to
+  it. An `advisory` fault (a box off the load path, a noisy cable) is no error.
 - **Current slot:** a frame that reports no loaded bay clears the current slot while the module
   runs a command, except for a fresh load or resume the app dispatched, whose target slot is the
   app's until the box names it. Without `operation` the old rule holds (kept while the action is
