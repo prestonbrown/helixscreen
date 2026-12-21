@@ -359,6 +359,29 @@ TEST_CASE_METHOD(FullPageFixture, "a view released under an overlay hears when t
     CHECK(content.left == 1);
 }
 
+TEST_CASE_METHOD(FullPageFixture, "a tile detached under an overlay forgets the cover",
+                 "[full_page][host]") {
+    auto& nav = NavigationManager::instance();
+    CountingContent content;
+    auto tile = place(std::make_unique<CountingTile>(content), 1, /*fills=*/true);
+    tile->on_activate();
+    drain();
+    lv_obj_t* overlay = lv_obj_create(lv_screen_active());
+    nav.register_overlay_instance(overlay, nullptr);
+    nav.push_overlay(overlay);
+    drain();
+    REQUIRE(nav.main_panel_deactivated_for_overlay());
+    tile->on_deactivate();
+    drain();
+    REQUIRE(content.root == nullptr);
+
+    // A layout rebuild detaches the tile; whatever hides it next is no longer
+    // the page the overlay covered, so the view hears no leave.
+    tile->detach();
+    tile->on_deactivate();
+    CHECK(content.left == 0);
+}
+
 TEST_CASE_METHOD(FullPageFixture, "a tile that never hosted never resolves its view",
                  "[full_page][host]") {
     CountingContent content;
@@ -410,7 +433,10 @@ namespace {
 /// to its whole grid), every other widget disabled; restores the prior layout.
 class ScopedFullPageLayout {
   public:
-    explicit ScopedFullPageLayout(const std::string& id = "motion") {
+    /// `id` fills page 1 and sits compact on the main page, beside `beside`
+    /// when one is named.
+    explicit ScopedFullPageLayout(const std::string& id = "motion",
+                                  const std::string& beside = "") {
         auto* cfg = helix::Config::get_instance();
         key_ = cfg->df() + "panel_widgets/home";
         had_prior_ = cfg->exists(key_);
@@ -424,8 +450,16 @@ class ScopedFullPageLayout {
                                                       {"row", 0},
                                                       {"colspan", 2},
                                                       {"rowspan", 2}}});
+        if (!beside.empty()) {
+            main.push_back({{"id", beside},
+                            {"enabled", true},
+                            {"col", 2},
+                            {"row", 0},
+                            {"colspan", 2},
+                            {"rowspan", 2}});
+        }
         for (const auto& def : helix::get_all_widget_defs()) {
-            if (std::string(def.id) != id) {
+            if (std::string(def.id) != id && std::string(def.id) != beside) {
                 main.push_back({{"id", def.id}, {"enabled", false}});
             }
         }
@@ -468,13 +502,16 @@ TEST_CASE_METHOD(FullPageFixture, "a compact tile jumps to its full page", "[ful
         const char* id;
         const char* button;
         const char* function;
+        const char* beside = "";
     };
     const Case c =
         GENERATE(Case{"motion", "motion_button", helix::kMotionFunction},
                  Case{"filament_ops", "filament_ops_button", helix::kFilamentOpsFunction},
-                 Case{"files", "files_button_home", helix::kFilesFunction});
-    CAPTURE(c.id);
-    ScopedFullPageLayout layout(c.id);
+                 Case{"files", "files_button_home", helix::kFilesFunction},
+                 // Print Status's own Files button opens the same page.
+                 Case{"files", "ps_files_btn", helix::kFilesFunction, "print_status"});
+    CAPTURE(c.id, c.button);
+    ScopedFullPageLayout layout(c.id, c.beside);
     // The home panel's own carousel, built the way the app builds it.
     lv_obj_t* root = lv_obj_create(lv_screen_active());
     lv_obj_set_size(root, LV_PCT(100), LV_PCT(100));

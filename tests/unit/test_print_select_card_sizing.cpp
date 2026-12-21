@@ -146,3 +146,22 @@ TEST_CASE_METHOD(PrintSelectPanelFixture,
     drain();
     CHECK(thumb() == first);
 }
+
+TEST_CASE_METHOD(PrintSelectPanelFixture,
+                 "Print-select re-sizes its cards when a scroll measured the new box first",
+                 "[print_select][card_sizing]") {
+    PlantedGcode file("card_resize.gcode");
+    panel_->refresh_files(true);
+    drain();
+    settle();
+    lv_obj_t* container = lv_obj_find_by_name(panel_obj_, "card_view_container");
+    REQUIRE(container != nullptr);
+    REQUIRE(measure_first_screen(container).cards > 4);
+
+    // Shrink, then let a scroll measure the new box before the deferred
+    // resize check runs: the cards must still be re-sized to fit it.
+    lv_obj_set_height(panel_obj_, lv_obj_get_height(panel_obj_) - 120);
+    lv_obj_send_event(container, LV_EVENT_SCROLL, nullptr);
+    settle();
+    CHECK(measure_first_screen(container).overflow == 0);
+}
