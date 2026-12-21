@@ -7,6 +7,7 @@
 #include "ui_progress_bar.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "display_settings_manager.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "lvgl/src/core/lv_obj_draw_private.h" // lv_obj_get_ext_draw_size: the snapshot's margin
 #include "theme_manager.h"
@@ -35,6 +36,25 @@ class ScopedProgressStyle {
     }
     ScopedProgressStyle(const ScopedProgressStyle&) = delete;
     ScopedProgressStyle& operator=(const ScopedProgressStyle&) = delete;
+};
+
+/// Sets the Animations preference for the life of the guard. The fixture leaves it off.
+class ScopedAnimations {
+  public:
+    explicit ScopedAnimations(bool on)
+        : subject_(helix::DisplaySettingsManager::instance().subject_animations_enabled()),
+          was_(lv_subject_get_int(subject_)) {
+        lv_subject_set_int(subject_, on ? 1 : 0);
+    }
+    ~ScopedAnimations() {
+        lv_subject_set_int(subject_, was_);
+    }
+    ScopedAnimations(const ScopedAnimations&) = delete;
+    ScopedAnimations& operator=(const ScopedAnimations&) = delete;
+
+  private:
+    lv_subject_t* subject_;
+    int32_t was_;
 };
 
 struct Rgb {
@@ -107,6 +127,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "a sheen moves only on a watched bar that is on screen and part-way done",
                  "[progress_bar][progress_style]") {
     using helix::ui::progress_bar_motion_running;
+    ScopedAnimations animations(true);
     ScopedProgressStyle sweep(helix::ProgressStyle::Sweep);
     lv_obj_t* watched = half_full_bar(test_screen(), "true");
     lv_obj_t* plain = half_full_bar(test_screen());
@@ -138,6 +159,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "a sheen waits for a fill wide enough to carry it; a pulse does not",
                  "[progress_bar][progress_style]") {
     using helix::ui::progress_bar_motion_running;
+    ScopedAnimations animations(true);
     {
         ScopedProgressStyle sweep(helix::ProgressStyle::Sweep);
         lv_obj_t* bar = half_full_bar(test_screen(), "true");
@@ -167,6 +189,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 TEST_CASE_METHOD(LVGLUITestFixture, "a flat theme's watched bar stays still; a glow one pulses",
                  "[progress_bar][progress_style]") {
     using helix::ui::progress_bar_motion_running;
+    ScopedAnimations animations(true);
     {
         ScopedProgressStyle flat(helix::ProgressStyle::Flat);
         lv_obj_t* bar = half_full_bar(test_screen(), "true");
@@ -178,4 +201,34 @@ TEST_CASE_METHOD(LVGLUITestFixture, "a flat theme's watched bar stays still; a g
     lv_obj_t* bar = half_full_bar(test_screen(), "true");
     lv_refr_now(nullptr);
     CHECK(progress_bar_motion_running(bar));
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "with animations off a watched bar draws plain: no sheen, no pulse, no timer",
+                 "[progress_bar][progress_style]") {
+    using helix::ui::progress_bar_motion_running;
+    for (const auto style : {helix::ProgressStyle::Sweep, helix::ProgressStyle::Glow}) {
+        ScopedProgressStyle themed(style);
+        ScopedAnimations animations(true);
+        lv_obj_t* bar = half_full_bar(test_screen(), "true");
+        lv_refr_now(nullptr);
+        REQUIRE(progress_bar_motion_running(bar));
+
+        // Turned off while running: the next tick stops itself.
+        lv_subject_set_int(helix::DisplaySettingsManager::instance().subject_animations_enabled(),
+                           0);
+        process_lvgl(100);
+        CHECK_FALSE(progress_bar_motion_running(bar));
+        lv_refr_now(nullptr);
+        CHECK_FALSE(progress_bar_motion_running(bar));
+        lv_obj_delete(bar);
+
+        // Created with animations off: never starts.
+        ScopedAnimations off(false);
+        lv_obj_t* fresh = half_full_bar(test_screen(), "true");
+        lv_refr_now(nullptr);
+        process_lvgl(100);
+        CHECK_FALSE(progress_bar_motion_running(fresh));
+        lv_obj_delete(fresh);
+    }
 }
