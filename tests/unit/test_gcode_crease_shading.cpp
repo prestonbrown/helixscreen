@@ -870,6 +870,45 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(differing_pixels(whole, cut) == 0);
 }
 
+TEST_CASE_METHOD(LVGLTestFixture, "a crease run cut by the batch budget keeps its shade",
+                 "[gcode][crease][layer_renderer][budget]") {
+    // Each layer is one long wall, which takes a crease sample, then a run of
+    // 0.02mm pieces continuing it. A piece is under kMinSamplePx on screen, so
+    // it carries the shade the walk already has. Layers 2 and 3 sit either side
+    // of a 4mm step, so that shade is a full crease. A batch cut inside the
+    // run must resume with the walk's shade, not start a fresh walk at 1.0.
+    ParsedGCodeFile gcode;
+    for (int i = 0; i < 6; ++i) {
+        Layer layer;
+        layer.z_height = kLayerMm * static_cast<float>(i + 1);
+        const float y = i < 3 ? 20.0f : 24.0f;
+        layer.segments.push_back(wall({10.0f, y}, {30.0f, y}, layer.z_height));
+        for (int k = 0; k < 600; ++k) {
+            const float x = 30.0f + 0.02f * static_cast<float>(k);
+            layer.segments.push_back(wall({x, y}, {x + 0.02f, y}, layer.z_height));
+        }
+        for (const auto& seg : layer.segments) {
+            gcode.global_bounding_box.expand(seg.start);
+            gcode.global_bounding_box.expand(seg.end);
+        }
+        gcode.layers.push_back(std::move(layer));
+    }
+
+    GCodeLayerRenderer whole;
+    attach_dense(whole, gcode);
+    GCodeLayerRendererTestAccess::freeze_batch_clock(whole);
+    build_to(whole, 5);
+    REQUIRE(whole.get_cached_up_to_layer() == 5);
+
+    GCodeLayerRenderer cut;
+    attach_dense(cut, gcode);
+    GCodeLayerRendererTestAccess::step_batch_clock<3>(cut);
+    const int calls = build_to(cut, 5);
+    REQUIRE(cut.get_cached_up_to_layer() == 5);
+    REQUIRE(calls > 6); // the layers were cut inside their runs
+    CHECK(differing_pixels(whole, cut) == 0);
+}
+
 TEST_CASE_METHOD(LVGLTestFixture,
                  "scrubbing back to the last whole layer drops the part-drawn one above it",
                  "[gcode][layer_renderer][budget]") {
