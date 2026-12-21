@@ -13,11 +13,13 @@
 #include "app_globals.h"
 #include "config.h"
 #include "core/update_queue.h"
+#include "discovery_steps.h"
 #include "file_analysis.h"
 #include "klippy_state.h"
 #include "lane_pa_applier.h"
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
+#include "printer_capabilities_state.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
 #include "printer_temperature_state.h"
@@ -281,6 +283,34 @@ TEST_CASE_METHOD(ChangerFixture, "the lane observers drive the applier", "[lane_
     pump();
     REQUIRE(sent.calls.size() == 1);
     CHECK(sent.calls[0].first == "extruder1");
+}
+
+TEST_CASE_METHOD(ChangerFixture, "discovery attaches the applier on a printer with no Spoolman",
+                 "[lane_pa][discovery_steps]") {
+    get_printer_state().capabilities_state().set_spoolman_available(false);
+    helix::PrinterDiscovery snapshot;
+    const json status = json::object();
+    helix::DiscoveryContext ctx{api,     client, api.hardware(), snapshot, status, nullptr, nullptr,
+                                nullptr, 1,      false,          false};
+    bool ran = false;
+    for (const helix::DiscoveryStep& step : helix::discovery_tail_steps()) {
+        if (std::string(step.name) == "spoolman_sync") {
+            step.run(ctx);
+            ran = true;
+        }
+    }
+    REQUIRE(ran);
+    applier().on_lanes_changed();
+
+    edit_lane(1, [](SlotInfo& s) {
+        s.spoolman_id = 0;
+        s.local_spool_id = 7;
+        s.pressure_advance = 0.045f;
+    });
+    pump();
+    REQUIRE(sent.calls.size() == 1);
+    CHECK(sent.calls[0].first == "extruder1");
+    CHECK(sent.calls[0].second == Catch::Approx(0.045f));
 }
 
 TEST_CASE_METHOD(HubFixture, "selecting another lane on a shared extruder applies that lane's K",
