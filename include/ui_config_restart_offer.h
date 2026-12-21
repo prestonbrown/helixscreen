@@ -22,4 +22,8 @@ void announce_config_edit(const std::string& message, bool restart_required,
 /// restores Klipper's restart).
 void set_config_edit_restart_action(std::function<void()> action);
 
+/// Test-only: close any open offer, then forget the restart action and the
+/// lifecycle watch, so one test's offer never stays on screen for the next.
+void reset_config_restart_offer_for_test();
+
 } // namespace helix::ui

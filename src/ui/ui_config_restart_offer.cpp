@@ -91,6 +91,13 @@ void offer_klipper_restart() {
 
 } // namespace
 
+void reset_config_restart_offer_for_test() {
+    close_offer();
+    s_offer = nullptr;
+    s_restart_action = nullptr;
+    s_watch.guard = ObserverGuard();
+}
+
 void set_config_edit_restart_action(std::function<void()> action) {
     s_restart_action = std::move(action);
 }

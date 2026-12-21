@@ -6,6 +6,7 @@
 #include "ui_modal.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/config_restart_offer_scope.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "print_lifecycle_state.h"
@@ -19,6 +20,7 @@ using namespace helix;
 namespace {
 
 struct OfferFx : LVGLUITestFixture {
+    ConfigRestartOfferScope scope;
     int restarts = 0;
 
     OfferFx() {
@@ -26,7 +28,6 @@ struct OfferFx : LVGLUITestFixture {
         helix::ui::set_config_edit_restart_action([this] { ++restarts; });
     }
     ~OfferFx() override {
-        helix::ui::set_config_edit_restart_action({});
         set_lifecycle(PrintState::Idle);
         helix::ui::UpdateQueue::instance().drain();
     }
@@ -88,4 +89,26 @@ TEST_CASE_METHOD(OfferFx, "the restart button refuses while a job holds the mach
     lv_obj_send_event(button, LV_EVENT_CLICKED, nullptr);
     settle();
     CHECK(restarts == 0);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture, "a test that opens an offer leaves none for the next",
+                 "[config_restart_offer]") {
+    helix::ui::modal_init_subjects();
+    {
+        ConfigRestartOfferScope scope;
+        helix::ui::announce_config_edit("merged", true);
+        process_lvgl(50);
+        helix::ui::UpdateQueue::instance().drain();
+        REQUIRE(ModalStack::instance().top_dialog() != nullptr);
+    }
+    process_lvgl(50);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(ModalStack::instance().top_dialog() == nullptr);
+
+    // A fresh offer opens cleanly, and does not run the earlier test's action.
+    ConfigRestartOfferScope scope;
+    helix::ui::announce_config_edit("merged again", true);
+    process_lvgl(50);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(ModalStack::instance().top_dialog() != nullptr);
 }

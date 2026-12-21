@@ -14,6 +14,7 @@
 
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/breadcrumb_capture.h"
+#include "../test_helpers/config_restart_offer_scope.h"
 #include "../test_helpers/config_test_access.h"
 #include "../test_helpers/filament_sensor_manager_test_access.h"
 #include "../test_helpers/printer_capture.h"
@@ -411,6 +412,7 @@ TEST_CASE_METHOD(StepFixture, "each connection's probe offers a pending companio
         }
         helix::ui::UpdateQueue::instance().drain();
     };
+    ConfigRestartOfferScope offer_scope;
     auto& plugin = get_printer_state().plugin_status_state();
     helix::ScopedEnv installed("HELIX_MOCK_HELIX_PLUGIN", "1");
     helix::ScopedEnv repaired("HELIX_MOCK_COMPANION_RESTART", "1");
