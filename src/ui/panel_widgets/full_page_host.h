@@ -113,6 +113,9 @@ class FullPageHost {
     bool active_ = false;
     /// This host's embed() succeeded and nothing has released it since.
     bool hosting_ = false;
+    /// The tree went back while an overlay covered the home panel, and the view
+    /// has not been shown or left since (FullPageContent::left_after_cover()).
+    bool released_under_cover_ = false;
     int page_index_ = 0;
 };
 

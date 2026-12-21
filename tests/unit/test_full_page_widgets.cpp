@@ -38,6 +38,7 @@
 #include "settings_manager.h"
 #include "src/ui/panel_widgets/filament_ops_widget.h"
 #include "src/ui/panel_widgets/files_widget.h"
+#include "src/ui/panel_widgets/full_page_tile_widget.h"
 #include "src/ui/panel_widgets/heater_temp_widget.h"
 #include "src/ui/panel_widgets/motion_widget.h"
 #include "tool_state.h"
@@ -278,6 +279,97 @@ TEST_CASE_METHOD(FullPageFixture, "a Files full page shows the print file panel'
     drain();
     CHECK(nav.panel_lent_to(PanelId::PrintSelect) == nullptr);
     nav.register_panel_instance(PanelId::PrintSelect, nullptr);
+}
+
+namespace {
+
+/// A view the host shows, counting what the host asks of it.
+struct CountingContent : helix::FullPageContent {
+    bool embed(lv_obj_t* container) override {
+        root = lv_obj_create(container);
+        return true;
+    }
+    void release_embed() override {
+        if (root) {
+            lv_obj_delete(root);
+            root = nullptr;
+        }
+    }
+    lv_obj_t* embedded_root() const override {
+        return root;
+    }
+    void host_deleting() override {
+        root = nullptr;
+    }
+    void left_after_cover() override {
+        ++left;
+    }
+    lv_obj_t* root = nullptr;
+    int resolved = 0;
+    int left = 0;
+};
+
+/// A full-page tile built on the Motion component, hosting a CountingContent.
+class CountingTile : public helix::FullPageTileWidget {
+  public:
+    explicit CountingTile(CountingContent& content)
+        : FullPageTileWidget("motion:9", helix::TileSizing::Content{"", "", "Motion", false},
+                             "counting", [&content]() -> helix::FullPageContent& {
+                                 ++content.resolved;
+                                 return content;
+                             }) {}
+};
+
+} // namespace
+
+TEST_CASE_METHOD(FullPageFixture, "a view released under an overlay hears when the page leaves",
+                 "[full_page][host]") {
+    auto& nav = NavigationManager::instance();
+    CountingContent content;
+    auto tile = place(std::make_unique<CountingTile>(content), 1, /*fills=*/true);
+    tile->on_activate();
+    drain();
+    REQUIRE(content.root != nullptr);
+
+    // An overlay opened from the page covers the home panel: the view goes back.
+    lv_obj_t* overlay = lv_obj_create(lv_screen_active());
+    nav.register_overlay_instance(overlay, nullptr);
+    nav.push_overlay(overlay);
+    drain();
+    REQUIRE(nav.main_panel_deactivated_for_overlay());
+    tile->on_deactivate();
+    drain();
+    CHECK(content.root == nullptr);
+    CHECK(content.left == 0);
+
+    // The navbar leaves from under the overlay: the home panel deactivates again.
+    nav.set_active(PanelId::Settings);
+    drain();
+    tile->on_deactivate();
+    CHECK(content.left == 1);
+    nav.set_active(PanelId::Home);
+    drain();
+
+    // Shown again, then swiped away with nothing covering it: an ordinary leave.
+    tile->on_activate();
+    drain();
+    REQUIRE(content.root != nullptr);
+    tile->on_deactivate();
+    tile->on_deactivate();
+    CHECK(content.left == 1);
+}
+
+TEST_CASE_METHOD(FullPageFixture, "a tile that never hosted never resolves its view",
+                 "[full_page][host]") {
+    CountingContent content;
+    auto tile = place(std::make_unique<CountingTile>(content), 0, /*fills=*/false);
+    tile->on_activate();
+    tile->on_deactivate();
+    tile->detach_tile();
+    drain();
+    // Resolving can construct the view (get_print_select_panel()), which a
+    // teardown detaching every tile must not do.
+    CHECK(content.resolved == 0);
 }
 
 TEST_CASE_METHOD(FullPageFixture, "a compact Motion tile with no full page opens the overlay",

@@ -185,6 +185,9 @@ class PanelBase : public ViewLifecycleBase, public helix::FullPageContent {
     lv_obj_t* embedded_root() const override;
     /// Hands the tree back now, before LVGL deletes the page's children with it.
     void host_deleting() override;
+    /// The second deactivate a covered main panel gets when the navbar leaves it,
+    /// unless this panel is the one the navbar is switching to.
+    void left_after_cover() override;
 
     /// NavigationManager moved this panel's tree into a home full page (true) or
     /// back to the panel container (false), on every path that moves it. A panel
