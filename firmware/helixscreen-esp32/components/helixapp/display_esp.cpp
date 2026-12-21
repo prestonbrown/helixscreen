@@ -14,6 +14,7 @@
 #include "config.h"
 #include "display_manager.h"
 #include "helix_psram_attr.h"
+#include "image_cache_env.h"
 #include "ledc_backlight.h"
 
 #include <spdlog/spdlog.h>
