@@ -828,8 +828,8 @@ void AmsPanel::create_slots(int count) {
 
 void AmsPanel::resize_slots(int count) {
     ams_detail_pre_show_env_indicator(detail_widgets_, kAllUnits);
-    const auto result =
-        ams_detail_resize_slots(detail_widgets_, slot_widgets_, current_slot_count_, kAllUnits);
+    const auto result = helix::ui::ams_detail_resize_slots(detail_widgets_, slot_widgets_,
+                                                           current_slot_count_, kAllUnits);
     if (result.slot_count <= 0) {
         create_slots(count);
         return;

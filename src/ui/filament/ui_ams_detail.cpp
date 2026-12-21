@@ -513,9 +513,9 @@ AmsDetailSlotResult ams_detail_create_slots(AmsDetailWidgets& w,
     return result;
 }
 
-AmsDetailSlotResult ams_detail_resize_slots(AmsDetailWidgets& w,
-                                            helix::ui::WidgetRef slot_widgets[], int slot_count,
-                                            int unit_index) {
+AmsDetailSlotResult helix::ui::ams_detail_resize_slots(AmsDetailWidgets& w,
+                                                       helix::ui::WidgetRef slot_widgets[],
+                                                       int slot_count, int unit_index) {
     AmsDetailSlotResult result;
     if (!w.slot_grid || slot_count <= 0 || unit_index != s_view_unit)
         return result;

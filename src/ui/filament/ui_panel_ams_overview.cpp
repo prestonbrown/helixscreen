@@ -773,8 +773,8 @@ void AmsOverviewPanel::create_detail_slots(const AmsSystemInfo& info, int unit_p
 
 void AmsOverviewPanel::resize_detail_slots(const AmsSystemInfo& info, int unit_pos) {
     ams_detail_pre_show_env_indicator(detail_widgets_, info.units[unit_pos].unit_index);
-    const auto result = ams_detail_resize_slots(detail_widgets_, detail_slot_widgets_,
-                                                detail_slot_count_, unit_pos);
+    const auto result = helix::ui::ams_detail_resize_slots(detail_widgets_, detail_slot_widgets_,
+                                                           detail_slot_count_, unit_pos);
     if (result.slot_count <= 0) {
         create_detail_slots(info, unit_pos);
         return;
