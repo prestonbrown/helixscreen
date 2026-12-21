@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <utility>
 #include <vector>
 
@@ -736,4 +737,198 @@ TEST_CASE("degenerate hatch parameters are a no-op", "[gcode_raster]") {
     stroke_exclusion_hatch(s.target(), 6, 6, kHatch, ChannelOrder::Bgra, RowOrder::TopDown);
     stroke_exclusion_hatch(RasterTarget{}, 6, 2, kHatch, ChannelOrder::Bgra, RowOrder::TopDown);
     REQUIRE(s.mem == before);
+}
+
+// Fractional-width strokes.
+//
+// A small preview puts an extrusion near one pixel wide. Snapped to whole
+// pixels, infill lines 1.3 px apart leave an empty row every few lines and a
+// solid fill reads as a dotted moire. The float thick_line() covers each pixel
+// by the share of its area the stroke overlaps, so these cases pin that rule.
+
+namespace {
+
+/// Sum of alpha over the whole surface, in pixels of full coverage.
+double total_coverage(const Surface& s) {
+    double sum = 0.0;
+    for (int y = 0; y < s.h; ++y) {
+        for (int x = 0; x < s.w; ++x) {
+            sum += s.channel(x, y, 3) / 255.0;
+        }
+    }
+    return sum;
+}
+
+} // namespace
+
+TEST_CASE("a fractional-width line covers its own area at any angle", "[gcode_raster]") {
+    struct Case {
+        float x0, y0, x1, y1;
+    };
+    // Horizontal, 45 degrees, steep: a diagonal crosses each column sqrt(2)
+    // thicker than its width, and the area must still come out as width x length.
+    const Case cases[] = {
+        {4.0f, 20.3f, 36.0f, 20.3f}, {4.0f, 4.0f, 36.0f, 36.0f}, {10.2f, 3.0f, 18.7f, 37.0f}};
+    for (const float width : {0.3f, 0.5f, 1.3f}) {
+        for (const Case& c : cases) {
+            Surface s(40, 40);
+            thick_line(s.target(), c.x0, c.y0, c.x1, c.y1, kOpaqueWhite, width, Aa::On);
+            const double length = std::hypot(c.x1 - c.x0, c.y1 - c.y0);
+            CAPTURE(width, c.x0, c.y0, c.x1, c.y1);
+            REQUIRE(total_coverage(s) == Catch::Approx(width * length).epsilon(0.03));
+            REQUIRE(s.guard_band_clean());
+        }
+    }
+}
+
+TEST_CASE("two half-pixel lines through one pixel row fill it", "[gcode_raster]") {
+    // Each covers half of row 10. Composited src-over they would stop at 75%
+    // and the fill would read as translucent stripes.
+    Surface s(24, 24);
+    thick_line(s.target(), 2.0f, 10.25f, 22.0f, 10.25f, 0x336699u, 0.5f, Aa::On);
+    thick_line(s.target(), 2.0f, 10.75f, 22.0f, 10.75f, 0x336699u, 0.5f, Aa::On);
+    for (int x = 3; x < 21; ++x) {
+        CAPTURE(x);
+        REQUIRE(s.channel(x, 10, 3) >= 254);
+        REQUIRE(s.channel(x, 9, 3) == 0);
+        REQUIRE(s.channel(x, 11, 3) == 0);
+    }
+}
+
+TEST_CASE("lines as wide as their spacing fill solid, with no moire rows", "[gcode_raster]") {
+    // The preview case: 1.3 px lines on a 1.3 px pitch, as dense infill draws
+    // at about 3 px/mm. Whole-pixel strokes leave every fourth row or so empty.
+    constexpr float kPitch = 1.3f;
+    Surface s(40, 40);
+    for (int i = 0; i < 26; ++i) {
+        const float y = 3.0f + kPitch * static_cast<float>(i);
+        thick_line(s.target(), 2.0f, y, 38.0f, y, kOpaqueWhite, kPitch, Aa::On);
+    }
+    for (int y = 4; y < 34; ++y) {
+        for (int x = 3; x < 37; ++x) {
+            CAPTURE(x, y);
+            REQUIRE(s.channel(x, y, 3) >= 250);
+        }
+    }
+}
+
+TEST_CASE("a whole-width line on a pixel boundary covers exactly its rows", "[gcode_raster]") {
+    // A 2 px line centered between rows 9 and 10 is those two rows, opaque.
+    Surface s(24, 24);
+    thick_line(s.target(), 2.0f, 10.0f, 22.0f, 10.0f, 0x336699u, 2.0f, Aa::On);
+    for (int x = 3; x < 21; ++x) {
+        CAPTURE(x);
+        REQUIRE(s.channel(x, 8, 3) == 0);
+        REQUIRE(s.channel(x, 9, 3) == 255);
+        REQUIRE(s.channel(x, 10, 3) == 255);
+        REQUIRE(s.channel(x, 11, 3) == 0);
+    }
+}
+
+TEST_CASE("an aliased fractional-width stroke keeps its tag exact", "[gcode_raster]") {
+    // A selected object draws aliased so the tag survives in the alpha byte;
+    // coverage would overwrite it. Below a pixel it is still a whole pixel wide.
+    Surface s(24, 24);
+    const uint32_t tagged = (static_cast<uint32_t>(kSelectedAlpha) << 24) | 0x336699u;
+    thick_line(s.target(), 2.6f, 10.7f, 21.4f, 10.7f, tagged, 0.5f, Aa::Off);
+    int painted = 0;
+    for (int y = 0; y < 24; ++y) {
+        for (int x = 0; x < 24; ++x) {
+            const uint8_t a = s.channel(x, y, 3);
+            if (a != 0) {
+                ++painted;
+                REQUIRE(a == kSelectedAlpha);
+                REQUIRE(y == 10);
+            }
+        }
+    }
+    REQUIRE(painted == 20); // columns 2..21, one row
+}
+
+TEST_CASE("coverage on a partly covered pixel mixes by what each write adds", "[gcode_raster]") {
+    // A quarter red and a quarter blue: half covered, half of each color.
+    Surface s(8, 8);
+    blend_coverage(s.target(), 4, 4, 0xFF0000u, 64);
+    blend_coverage(s.target(), 4, 4, 0x0000FFu, 64);
+    REQUIRE(s.channel(4, 4, 3) == 128);
+    REQUIRE(s.channel(4, 4, 2) == Catch::Approx(127).margin(1)); // R
+    REQUIRE(s.channel(4, 4, 0) == Catch::Approx(127).margin(1)); // B
+}
+
+TEST_CASE("a 1.5 px line is a solid core with quarter-covered edges", "[gcode_raster]") {
+    // Not rounded to 1 or 2: centered in row 10 it covers that row fully and a
+    // quarter of each neighbor.
+    Surface s(24, 24);
+    thick_line(s.target(), 2.0f, 10.5f, 22.0f, 10.5f, 0x336699u, 1.5f, Aa::On);
+    for (int x = 3; x < 21; ++x) {
+        CAPTURE(x);
+        REQUIRE(s.channel(x, 8, 3) == 0);
+        REQUIRE(s.channel(x, 9, 3) == Catch::Approx(64).margin(1));
+        REQUIRE(s.channel(x, 10, 3) == 255);
+        REQUIRE(s.channel(x, 11, 3) == Catch::Approx(64).margin(1));
+        REQUIRE(s.channel(x, 12, 3) == 0);
+    }
+}
+
+TEST_CASE("a stroke far wider than the surface covers all of it and nothing else",
+          "[gcode_raster]") {
+    // Antialiased strokes have no width cap; the walk is clipped to the surface
+    // instead, and the clip must not lose the edge rows or columns. Each pixel
+    // write is bounds-checked anyway, so only the count of pixels visited shows
+    // whether the walk stayed on the surface: at most one pixel past each edge.
+    constexpr size_t kMostVisited = (16 + 2) * (12 + 2);
+    for (const bool steep : {false, true}) {
+        Surface s(16, 12);
+        size_t visited = 0;
+        if (steep) {
+            visited = detail::line_coverage(s.target(), 8.0f, -500.0f, 8.3f, 500.0f, kOpaqueWhite,
+                                            300.0f);
+        } else {
+            visited = detail::line_coverage(s.target(), -500.0f, 6.0f, 500.0f, 6.3f, kOpaqueWhite,
+                                            300.0f);
+        }
+        CAPTURE(steep, visited);
+        REQUIRE(visited <= kMostVisited);
+        for (int y = 0; y < 12; ++y) {
+            for (int x = 0; x < 16; ++x) {
+                CAPTURE(x, y);
+                REQUIRE(s.channel(x, y, 3) == 255);
+            }
+        }
+        REQUIRE(s.guard_band_clean());
+    }
+}
+
+TEST_CASE("a stroke with huge or NaN coordinates draws nothing and stays in range",
+          "[gcode_raster]") {
+    // Past +-2^31 a float has no int to truncate to, so an unclamped cast is
+    // undefined behavior; a NaN compares false and slips through std::max.
+    const float nan = std::nanf("");
+    const float inf = std::numeric_limits<float>::infinity();
+    struct Case {
+        float x0, y0, x1, y1, width;
+    };
+    const Case cases[] = {
+        {1e30f, 1e30f, 3e30f, 2e30f, 2.0f},     // far off the high side
+        {-3e30f, -1e30f, -1e30f, -2e30f, 2.0f}, // far off the low side
+        {1e30f, 5.0f, 2e30f, 5.5f, 2.0f},       // high columns, rows on the surface
+        {2.0f, 1e30f, 10.0f, 1e30f, 2.0f},      // columns on the surface, high rows
+        {nan, 5.0f, 10.0f, 5.0f, 2.0f},         {2.0f, nan, 10.0f, 5.0f, 2.0f},
+        {2.0f, 5.0f, 10.0f, nan, 2.0f},         {2.0f, 5.0f, inf, 5.0f, 2.0f},
+        {2.0f, 5.0f, 10.0f, 6.0f, nan},
+    };
+    for (const Case& c : cases) {
+        CAPTURE(c.x0, c.y0, c.x1, c.y1, c.width);
+        Surface s(16, 12);
+        const size_t visited =
+            detail::line_coverage(s.target(), c.x0, c.y0, c.x1, c.y1, kOpaqueWhite, c.width);
+        REQUIRE(visited <= (16 + 2) * (12 + 2));
+        for (int y = 0; y < 12; ++y) {
+            for (int x = 0; x < 16; ++x) {
+                CAPTURE(x, y);
+                REQUIRE(s.channel(x, y, 3) == 0);
+            }
+        }
+        REQUIRE(s.guard_band_clean());
+    }
 }
