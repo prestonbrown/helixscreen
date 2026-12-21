@@ -111,6 +111,8 @@ class HelixLanePa:
         self.job_seen = False
         # provider name -> the lane last seen loaded while the job had rows
         self.followed = {}
+        # provider name -> (lane, K) last applied for the job
+        self.applied = {}
         self.printer.register_event_handler("klippy:ready", self._ready)
         for event in sorted({e for p in providers.PROVIDERS for e in p.events}):
             self.printer.register_event_handler(event, self._backend_ready)
@@ -223,9 +225,15 @@ class HelixLanePa:
         return {lane: dict(row) for lane, row in self.rows.items()}
 
     def _clear(self):
+        """Empty the table. What the job has loaded and applied is kept, so a
+        table sent again mid-print picks up where the old one left off."""
         self.file = None
         self.rows = {}
+
+    def _end_job(self):
+        self._clear()
         self.followed = {}
+        self.applied = {}
 
     def _note_job(self):
         """Clear the table once a job that was running is over. A table
@@ -235,7 +243,7 @@ class HelixLanePa:
             self.job_seen = True
         elif self.job_seen:
             self.job_seen = False
-            self._clear()
+            self._end_job()
 
     def _tick(self, eventtime):
         try:
@@ -296,6 +304,21 @@ class HelixLanePa:
             self.file = file
         self.rows[lane] = {"extruder": extruder, "k": k}
         self._rescan()
+        self._apply_arrived(gcmd, lane)
+
+    def _apply_arrived(self, gcmd, lane):
+        """A row that arrives for the lane a running job has loaded applies at
+        once: a swap to a lane the table had no row for gets it when the app
+        sends one."""
+        if not self.job_seen:
+            return
+        for provider in self.active:
+            if self.followed.get(provider.name) != lane \
+                    or self._loaded_lane(provider) != lane:
+                continue
+            row = self._job_rows().get(lane)
+            if row is not None and self.applied.get(provider.name) != (lane, row["k"]):
+                self._apply_loaded(gcmd, provider)
 
     # --- applying -----------------------------------------------------------
 
@@ -338,6 +361,7 @@ class HelixLanePa:
             return False
         self.gcode.run_script_from_command(
             "SET_PRESSURE_ADVANCE EXTRUDER=%s ADVANCE=%.5f" % (row["extruder"], row["k"]))
+        self.applied[provider.name] = (lane, row["k"])
         gcmd.respond_info("HELIX_LANE_PA: lane %s ADVANCE=%.5f" % (lane, row["k"]))
         return True
 

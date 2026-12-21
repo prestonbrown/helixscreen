@@ -636,7 +636,7 @@ std::string AmsBackendMock::loaded_lane_key(int slot, int tool) const {
     case AmsType::CFS:
         return std::to_string(slot);
     case AmsType::ACE:
-        return std::to_string(tool);
+        return tool >= 0 ? std::to_string(tool) : std::string();
     default:
         return {};
     }

@@ -77,7 +77,7 @@ class AmsBackendAce : public AmsSubscriptionBackend,
 
     /// The tool number, which the ace status names as `current_index`.
     [[nodiscard]] std::string loaded_lane_key(int /*slot*/, int tool) const override {
-        return std::to_string(tool);
+        return tool >= 0 ? std::to_string(tool) : std::string();
     }
 
     AmsBackendAce(IMoonrakerAPI* api, helix::IMoonrakerClient* client);

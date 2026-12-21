@@ -424,10 +424,22 @@ TEST_CASE_METHOD(TableFixture, "a file that leaves pressure advance alone gets e
           "HELIX_PA_TABLE FILE=benchy.gcode LANE=1 EXTRUDER=extruder PA=0.06250");
 }
 
+TEST_CASE_METHOD(TableFixture, "a lane the job does not print from still gets its row",
+                 "[lane_pa][lane_table]") {
+    // Lane 1 feeds no tool of the file: a runout or endless-spool swap may load it mid-print.
+    load("benchy.gcode", record_using({0}, false));
+    pump();
+    CHECK(scripts.sent ==
+          std::vector<std::string>{
+              "HELIX_PA_TABLE CLEAR=1",
+              "HELIX_PA_TABLE FILE=benchy.gcode LANE=0 EXTRUDER=extruder PA=0.04500",
+              "HELIX_PA_TABLE FILE=benchy.gcode LANE=1 EXTRUDER=extruder PA=0.06250"});
+}
+
 TEST_CASE_METHOD(TableFixture, "a file name with a space travels in quotes",
                  "[lane_pa][lane_table]") {
     load("two part.gcode", record_using({0}, false));
-    REQUIRE(scripts.sent.size() == 2);
+    REQUIRE(scripts.sent.size() == 3);
     CHECK(scripts.sent[1] ==
           "HELIX_PA_TABLE FILE=\"two part.gcode\" LANE=0 EXTRUDER=extruder PA=0.04500");
 }
@@ -452,7 +464,7 @@ TEST_CASE("a parameter value is written the way Klipper's reader takes it back",
 TEST_CASE_METHOD(TableFixture, "a file name with quotes and an equals sign travels whole",
                  "[lane_pa][lane_table]") {
     load("a=b \"c\" it's.gcode", record_using({0}, false));
-    REQUIRE(scripts.sent.size() == 2);
+    REQUIRE(scripts.sent.size() == 3);
     CHECK(scripts.sent[1] == "HELIX_PA_TABLE FILE=\"a=b \\\"c\\\" it's.gcode\" LANE=0 "
                              "EXTRUDER=extruder PA=0.04500");
 }

@@ -503,6 +503,34 @@ def test_a_runout_swap_applies_the_new_lanes_row():
     assert len(printer.gcode.scripts) == 1
 
 
+def test_a_backup_lane_whose_row_comes_after_the_swap_gets_it():
+    # One-color job on lane1; lane2, its runout backup, has no row when the swap
+    # happens. The app then sends the table again, now with lane2's row.
+    printer, companion = make()
+    load_row(printer, lane="lane1", pa=0.04)
+    printer.gcode.run("HELIX_LANE_PA_APPLY")
+    tick(printer, companion)
+    printer.objects["AFC"].status["current_load"] = "lane2"
+    tick(printer, companion)
+    assert printer.gcode.scripts == ["SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.04000"]
+    printer.gcode.run("HELIX_PA_TABLE", CLEAR=1)
+    load_row(printer, lane="lane2", pa=0.06)
+    assert printer.gcode.scripts[-1] == "SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.06000"
+    # The same table sent again applies nothing more.
+    printer.gcode.run("HELIX_PA_TABLE", CLEAR=1)
+    load_row(printer, lane="lane2", pa=0.06)
+    tick(printer, companion)
+    assert len(printer.gcode.scripts) == 2
+
+
+def test_a_row_for_a_lane_not_loaded_applies_nothing():
+    printer, companion = make()
+    load_row(printer, lane="lane1", pa=0.04)
+    printer.gcode.run("HELIX_LANE_PA_APPLY")
+    load_row(printer, lane="lane2", pa=0.06)
+    assert len(printer.gcode.scripts) == 1
+
+
 def test_a_lane_loaded_by_hand_while_paused_applies_its_row():
     printer, companion = make(state="paused")
     load_row(printer, lane="lane2", pa=0.06)

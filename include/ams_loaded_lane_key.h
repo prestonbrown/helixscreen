@@ -19,7 +19,7 @@ namespace helix {
 class ILoadedLaneKey {
   public:
     /// What the status names the lane at @p slot by while it is loaded, the lane feeding
-    /// G-code tool @p tool; empty when that lane has no such name.
+    /// G-code tool @p tool (-1 for none); empty when that lane has no such name.
     [[nodiscard]] virtual std::string loaded_lane_key(int slot, int tool) const = 0;
 
   protected:

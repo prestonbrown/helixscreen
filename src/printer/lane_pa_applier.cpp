@@ -437,6 +437,58 @@ void LanePaApplier::on_print_state_changed() {
     on_job_start(get_moonraker_api(), file);
 }
 
+namespace {
+
+/// A lane the job's table covers: one feeding a tool the file prints with, or any other
+/// present lane a runout or endless-spool swap may load mid-print.
+struct TableLane {
+    int slot = -1;
+    std::string key;      ///< the lane as the companion reads its backend's status
+    std::string extruder; ///< the extruder it feeds
+    SlotInfo info;
+};
+
+std::vector<TableLane> table_lanes(const std::set<int>& job_tools) {
+    std::vector<TableLane> lanes;
+    auto& ams = AmsState::instance();
+    const AmsBackend* backend = ams.get_backend();
+    if (backend == nullptr) {
+        return lanes;
+    }
+    std::vector<std::string> tool_extruders;
+    for (const ToolInfo& tool : ToolState::instance().tools()) {
+        tool_extruders.push_back(tool.effective_heater());
+    }
+    std::set<int> slots;
+    std::set<std::string> keys;
+    const auto add = [&](int slot, int tool, const SlotInfo& info) {
+        if (!info.is_present() || !slots.insert(slot).second) {
+            return;
+        }
+        const std::optional<std::string> extruder = lane_k_extruder(tool, tool_extruders);
+        std::string key = lane_key(*backend, slot, tool);
+        if (!extruder || key.empty() || !keys.insert(key).second) {
+            return;
+        }
+        lanes.push_back({slot, std::move(key), *extruder, info});
+    };
+    // The job's own lanes first: their tool decides the extruder and the key.
+    for (const int tool : job_tools) {
+        if (const auto lane = ams.lane_feeding_gcode_tool(tool)) {
+            add(lane->slot, tool, lane->info);
+        }
+    }
+    const AmsSystemInfo system = backend->get_system_info();
+    for (int slot = 0; slot < system.total_slots; ++slot) {
+        if (const SlotInfo* info = system.get_slot_global(slot)) {
+            add(slot, info->mapped_tool, *info);
+        }
+    }
+    return lanes;
+}
+
+} // namespace
+
 void LanePaApplier::begin_job(IMoonrakerAPI* api, const std::string& file,
                               const std::set<int>& tools) {
     JobTable job;
@@ -444,21 +496,13 @@ void LanePaApplier::begin_job(IMoonrakerAPI* api, const std::string& file,
     job.tools = tools;
     job_ = std::move(job);
     const uint64_t generation = job_generation_;
-    auto& ams = AmsState::instance();
 
     std::set<std::string> extruders;
     std::set<int> spools;
-    for (const int tool : tools) {
-        const auto lane = ams.lane_feeding_gcode_tool(tool);
-        if (!lane) {
-            continue;
-        }
-        const auto& tool_list = ToolState::instance().tools();
-        extruders.insert(tool >= 0 && static_cast<size_t>(tool) < tool_list.size()
-                             ? tool_list[static_cast<size_t>(tool)].effective_heater()
-                             : std::string("extruder"));
-        if (lane->info.spoolman_id > 0 && !lane->info.pressure_advance.has_value()) {
-            spools.insert(lane->info.spoolman_id);
+    for (const TableLane& lane : table_lanes(tools)) {
+        extruders.insert(lane.extruder);
+        if (lane.info.spoolman_id > 0 && !lane.info.pressure_advance.has_value()) {
+            spools.insert(lane.info.spoolman_id);
         }
     }
     // The table is sent once the lookups are back.
@@ -594,42 +638,30 @@ void LanePaApplier::send_table() {
         release_start();
         return;
     }
-    auto& ams = AmsState::instance();
-    auto& state = get_printer_state();
-    const AmsBackend* backend = ams.get_backend();
-    if (backend == nullptr) {
+    if (AmsState::instance().get_backend() == nullptr) {
         release_start();
         return;
     }
-    const auto& tool_list = ToolState::instance().tools();
+    auto& state = get_printer_state();
     std::vector<TableInput> inputs;
-    for (const int tool : job_->tools) {
-        const auto lane = ams.lane_feeding_gcode_tool(tool);
-        if (!lane || !lane->info.is_present()) {
-            continue;
-        }
+    for (TableLane& lane : table_lanes(job_->tools)) {
         TableInput input;
-        input.lane = lane_key(*backend, lane->slot, tool);
-        if (input.lane.empty()) {
-            continue;
-        }
-        input.extruder = tool >= 0 && static_cast<size_t>(tool) < tool_list.size()
-                             ? tool_list[static_cast<size_t>(tool)].effective_heater()
-                             : std::string("extruder");
+        input.lane = std::move(lane.key);
+        input.extruder = std::move(lane.extruder);
         input.in.nonlinear_model =
             state.temperature_state().extruder_pa_model(input.extruder).nonlinear();
         input.in.owned_elsewhere = helix::spool_tags::controller().owns_pressure_advance();
-        if (lane->info.pressure_advance.has_value()) {
+        if (lane.info.pressure_advance.has_value()) {
             input.in.lane =
-                LaneK{*lane->info.pressure_advance, lane->info.pressure_advance_nozzle_mm};
+                LaneK{*lane.info.pressure_advance, lane.info.pressure_advance_nozzle_mm};
         }
-        if (const auto cached = filament_k_.find(lane->info.spoolman_id);
+        if (const auto cached = filament_k_.find(lane.info.spoolman_id);
             cached != filament_k_.end()) {
             input.in.filament_k = cached->second;
         }
         input.in.nozzle_mm = helix::nozzle_size::nozzle_on_extruder(state, input.extruder);
         input.material_k =
-            material_zoffset::MaterialZOffsetState::instance().pa_k_for(lane->info.material);
+            material_zoffset::MaterialZOffsetState::instance().pa_k_for(lane.info.material);
         if (const auto config = config_k_.find(input.extruder); config != config_k_.end()) {
             input.config_k = config->second;
         }
