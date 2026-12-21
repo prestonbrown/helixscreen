@@ -2,7 +2,11 @@
 
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
+#include <string>
+#include <utility>
+#include <vector>
 
 typedef struct _lv_display_t lv_display_t;
 
@@ -56,5 +60,22 @@ UiWorkSample sample_ui_work(lv_display_t* display);
 
 /// Totals now, without the walk: live_widgets reads 0.
 UiWorkSample sample_ui_work_counters();
+
+/// Image decodes since the decoders were hooked, app-wide: every overlay, panel, frame.
+struct ImageDecodeTotals {
+    uint32_t decodes = 0;
+    /// Time spent inside the decoders' open, which is the whole decode for PNG and JPEG.
+    uint64_t decode_us = 0;
+    /// The most-decoded sources, most first: file name, or the decoder name for an
+    /// encoded image held in memory.
+    std::vector<std::pair<std::string, uint32_t>> top;
+};
+
+/// Wraps every registered image decoder's open so decodes are counted. Idempotent; a
+/// decoder registered since the last call is wrapped by the next one. Main thread only.
+void hook_image_decoders();
+
+/// Any thread.
+ImageDecodeTotals image_decode_totals(std::size_t top_n);
 
 } // namespace helix::ui

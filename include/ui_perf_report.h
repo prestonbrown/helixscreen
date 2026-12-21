@@ -3,6 +3,7 @@
 #pragma once
 
 #include "ui_overlay_open_trace.h"
+#include "ui_work_counter.h"
 
 #include "json_fwd.h"
 #include "print_health_log.h"
@@ -18,6 +19,9 @@ struct UiPerfSnapshot {
     bool captured = false;
     PrintHealthSample sample;
     std::vector<nav::OverlayOpenRecord> overlays;
+    ui::ImageDecodeTotals images;
+    uint32_t image_cache_max_kb = 0;
+    uint32_t image_cache_used_kb = 0;
 };
 
 /// Main thread: reads the display counters and the overlay tracker.
