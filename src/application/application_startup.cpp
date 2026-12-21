@@ -39,6 +39,7 @@
 #include "memory_utils.h"
 #include "moonraker_api.h"
 #include "moonraker_manager.h"
+#include "overlay_retention.h"
 #include "printer_capabilities_state.h"
 #include "printer_state.h"
 #include "refresh_period_hold.h"
@@ -516,6 +517,10 @@ void Application::init_monitoring_services() {
             });
         }
     });
+
+    // Closed overlays keep their trees within a RAM budget, so a reopen skips
+    // the build; warning pressure gives them all back.
+    helix::ui::OverlayRetention::instance().enable();
 
     // Return the heap those responders freed to the OS, once per rise to
     // warning or critical. Freed heap stays in glibc's arenas otherwise, so RSS

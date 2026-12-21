@@ -123,11 +123,13 @@ class OverlayBase : public ViewLifecycleBase, public helix::FullPageContent {
     }
 
     /**
-     * @brief Free the widget tree every time show()'s overlay is popped
+     * @brief Free the widget tree when show()'s overlay is popped
      *
      * The object (subjects, state) survives and the next show() re-creates the
-     * tree (#1329, #1246). An overlay whose widgets must outlive the pop that
-     * takes it off the stack returns false and keeps its tree for the session.
+     * tree (#1329, #1246). While memory allows, helix::ui::OverlayRetention
+     * keeps the closed tree instead and the next show() pushes it unbuilt, so
+     * on_activate() must refresh what the tree shows. An overlay whose widgets must outlive the pop
+     * that takes it off the stack returns false and keeps its tree for the session.
      */
     virtual bool destroy_on_close() const {
         return true;
@@ -370,6 +372,11 @@ class OverlayBase : public ViewLifecycleBase, public helix::FullPageContent {
         destroy_overlay_ui(no_cache);
     }
 
+    /// destroy_overlay_ui() for a closed tree kept for a fast reopen
+    /// (helix::ui::OverlayRetention): the teardown stops when the work it
+    /// drains has pushed the tree again.
+    void release_kept_tree();
+
     /**
      * @brief Check if subjects have been initialized
      * @return true if init_subjects() was called
@@ -532,6 +539,9 @@ class OverlayBase : public ViewLifecycleBase, public helix::FullPageContent {
     bool rebuilding_tree_ = false; ///< set by rebuild() around on_ui_destroyed()
     void on_view_hidden() override;
     void report_foreign_close_callback() const;
+    /// destroy_overlay_ui() and release_kept_tree(); @p unless_reshown stops the
+    /// teardown when its drain pushed the tree again.
+    void teardown_tree(lv_obj_t*& cached_panel, bool unless_reshown);
 
     /// from_event() when the overlay's kind_tag() is @p kind, else nullptr.
     static OverlayBase* from_event_of_kind(lv_event_t* e, std::size_t kind);
