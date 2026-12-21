@@ -19,10 +19,9 @@ double round1(double v) {
 
 nlohmann::json work_to_json(const ui::UiWork& w) {
     return {
-        {"created", w.widgets_created},
-        {"deleted", w.widgets_deleted},
-        {"forced_layouts", w.forced_layouts},
-        {"sync_refreshes", w.sync_refreshes},
+        {"created", w.widgets_created},       {"deleted", w.widgets_deleted},
+        {"forced_layouts", w.forced_layouts}, {"sync_refreshes", w.sync_refreshes},
+        {"image_decodes", w.image_decodes},   {"repeat_image_decodes", w.repeat_image_decodes},
     };
 }
 

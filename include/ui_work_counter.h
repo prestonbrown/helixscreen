@@ -21,6 +21,11 @@ struct UiWorkSample {
     uint32_t refreshes = 0;
     /// Widgets alive on the display when the sample was taken (screens and layers).
     uint32_t live_widgets = 0;
+    /// Image files decoded. With LVGL's image cache off, every draw of an image decodes
+    /// it again, once per strip when it sits in a masked or transformed layer.
+    uint32_t image_decodes = 0;
+    /// Decodes of a file already decoded since the previous full sample.
+    uint32_t repeat_image_decodes = 0;
 };
 
 /// The work done between two samples.
@@ -33,6 +38,9 @@ struct UiWork {
     uint32_t forced_layouts = 0;
     /// Display refreshes drawn synchronously, inside the code that builds a screen.
     uint32_t sync_refreshes = 0;
+    uint32_t image_decodes = 0;
+    /// Decodes of an image file this window had already decoded.
+    uint32_t repeat_image_decodes = 0;
 };
 
 /// Pure. Counters only grow; a later sample with a smaller total reads as no work.
@@ -42,7 +50,8 @@ UiWork ui_work_between(const UiWorkSample& from, const UiWorkSample& to);
 void note_widget_created();
 
 /// Totals now, with the live widgets on `display` counted (a walk of its trees). Hooks
-/// the display's layout and refresh events first, once per display. Main thread only.
+/// the display's layout and refresh events and the image decoders first, and starts a
+/// new window for repeat decodes. Main thread only.
 UiWorkSample sample_ui_work(lv_display_t* display);
 
 /// Totals now, without the walk: live_widgets reads 0.

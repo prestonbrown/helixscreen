@@ -3,7 +3,14 @@
 #include "ui_work_counter.h"
 
 #include "lvgl.h"
-#include "lvgl/src/display/lv_display_private.h" // screens[]: no public screen iterator
+#include "lvgl/src/display/lv_display_private.h"     // screens[]: no public screen iterator
+#include "lvgl/src/image/lv_image_decoder_private.h" // open_cb: no public decode hook
+
+#include <array>
+#include <atomic>
+#include <mutex>
+#include <string>
+#include <unordered_map>
 
 namespace helix::ui {
 
@@ -11,6 +18,80 @@ namespace {
 
 UiWorkSample g_totals;
 bool g_in_refresh = false;
+
+// Decoders run on the draw thread when LVGL draws on one, so their tally is locked.
+struct DecodeTally {
+    std::mutex mu;
+    std::array<std::pair<lv_image_decoder_t*, lv_image_decoder_open_f_t>, 16> wrapped{};
+    std::size_t wrapped_count = 0;
+    std::unordered_map<std::string, uint32_t> window_of_path;
+    uint32_t window = 1;
+    uint32_t decodes = 0;
+    uint32_t repeats = 0;
+};
+DecodeTally& tally() {
+    static DecodeTally t;
+    return t;
+}
+
+lv_result_t counted_open(lv_image_decoder_t* decoder, lv_image_decoder_dsc_t* dsc) {
+    lv_image_decoder_open_f_t original = nullptr;
+    {
+        DecodeTally& t = tally();
+        std::lock_guard<std::mutex> lock(t.mu);
+        for (std::size_t i = 0; i < t.wrapped_count; ++i) {
+            if (t.wrapped[i].first == decoder) {
+                original = t.wrapped[i].second;
+            }
+        }
+        if (original && dsc->src_type == LV_IMAGE_SRC_FILE && dsc->src) {
+            ++t.decodes;
+            uint32_t& seen = t.window_of_path[static_cast<const char*>(dsc->src)];
+            if (seen == t.window) {
+                ++t.repeats;
+            }
+            seen = t.window;
+        }
+    }
+    return original ? original(decoder, dsc) : LV_RESULT_INVALID;
+}
+
+// Wraps each decoder's open once; a decoder created since (after lv_init, or one an
+// image library added) is wrapped at the next sample.
+void hook_decoders() {
+    DecodeTally& t = tally();
+    std::lock_guard<std::mutex> lock(t.mu);
+    for (lv_image_decoder_t* d = lv_image_decoder_get_next(nullptr); d;
+         d = lv_image_decoder_get_next(d)) {
+        if (!d->open_cb || d->open_cb == counted_open) {
+            continue;
+        }
+        std::size_t slot = t.wrapped_count;
+        for (std::size_t i = 0; i < t.wrapped_count; ++i) {
+            if (t.wrapped[i].first == d) {
+                slot = i;
+            }
+        }
+        if (slot == t.wrapped.size()) {
+            continue;
+        }
+        t.wrapped[slot] = {d, d->open_cb};
+        if (slot == t.wrapped_count) {
+            ++t.wrapped_count;
+        }
+        d->open_cb = counted_open;
+    }
+}
+
+void read_decodes(UiWorkSample& s, bool new_window) {
+    DecodeTally& t = tally();
+    std::lock_guard<std::mutex> lock(t.mu);
+    s.image_decodes = t.decodes;
+    s.repeat_image_decodes = t.repeats;
+    if (new_window) {
+        ++t.window;
+    }
+}
 
 // A layout pass inside a refresh is the frame's own; one outside it was forced by code
 // that asked for a size before the frame.
@@ -79,6 +160,8 @@ UiWork ui_work_between(const UiWorkSample& from, const UiWorkSample& to) {
     w.widgets_created = grew(from.widgets_created, to.widgets_created);
     w.forced_layouts = grew(from.forced_layouts, to.forced_layouts);
     w.sync_refreshes = grew(from.refreshes, to.refreshes);
+    w.image_decodes = grew(from.image_decodes, to.image_decodes);
+    w.repeat_image_decodes = grew(from.repeat_image_decodes, to.repeat_image_decodes);
     // Whatever was created and is not part of the growth in live widgets was deleted.
     const int64_t net = static_cast<int64_t>(to.live_widgets) - from.live_widgets;
     const int64_t deleted = static_cast<int64_t>(w.widgets_created) - net;
@@ -94,13 +177,16 @@ UiWorkSample sample_ui_work_counters() {
     watch(lv_display_get_default());
     UiWorkSample s = g_totals;
     s.live_widgets = 0;
+    read_decodes(s, false);
     return s;
 }
 
 UiWorkSample sample_ui_work(lv_display_t* display) {
     watch(display);
+    hook_decoders();
     UiWorkSample s = g_totals;
     s.live_widgets = display ? count_live(display) : 0;
+    read_decodes(s, true);
     return s;
 }
 
