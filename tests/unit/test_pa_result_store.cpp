@@ -213,7 +213,7 @@ TEST_CASE_METHOD(LaneSaveFixture, "a result saves to the lane feeding the tool",
     CHECK(target->slot == 1);
     CHECK_FALSE(target->label.empty());
 
-    const AmsError err = save_to_lane(1, 0.0425f, 0.6, "calibration");
+    const AmsError err = save_to_lane(*target, 0.0425f, 0.6, "calibration");
     REQUIRE(err.success());
     const SlotInfo saved = lane(1);
     CHECK(saved.pressure_advance == std::optional<float>(0.0425f));
@@ -241,10 +241,34 @@ TEST_CASE_METHOD(LaneSaveFixture,
     CHECK(target->slot == 2);
 }
 
+TEST_CASE_METHOD(
+    LaneSaveFixture,
+    "Save to Spool writes the lane the result named, though another feeds the tool now",
+    "[pa_result_store][lane_pa]") {
+    // Resolved at RESULT, while lane 1 fed the extruder; then the user selects lane 3.
+    const auto shown = lane_for_result(result_tool(-1));
+    REQUIRE(shown.has_value());
+    REQUIRE(shown->slot == 0);
+    helix::ToolTopology topology;
+    topology.tool_count = 3;
+    topology.active_tool = 2;
+    topology.tool_to_slot = {0, 1, 2};
+    topology.tool_extruder = {"extruder", "extruder", "extruder"};
+    tools.set_ams_topology(topology);
+
+    bool saved = false;
+    SaveCallbacks done;
+    done.saved = [&saved](const std::string&) { saved = true; };
+    save_result(nullptr, shown, 0.0425f, std::nullopt, std::nullopt, std::move(done));
+    CHECK(saved);
+    CHECK(lane(0).pressure_advance == std::optional<float>(0.0425f));
+    CHECK_FALSE(lane(2).pressure_advance.has_value());
+}
+
 TEST_CASE_METHOD(LaneSaveFixture, "a result with no lane to hold it is refused",
                  "[pa_result_store][lane_pa]") {
     CHECK_FALSE(lane_for_result(7).has_value());
-    const AmsError err = save_to_lane(7, 0.04f, std::nullopt, "calibration");
+    const AmsError err = save_to_lane(LaneTarget{7, "Lane 8"}, 0.04f, std::nullopt, "calibration");
     CHECK_FALSE(err.success());
     CHECK(err.result == AmsResult::SLOT_NOT_AVAILABLE);
     for (int slot = 0; slot < 3; ++slot) {
@@ -253,7 +277,7 @@ TEST_CASE_METHOD(LaneSaveFixture, "a result with no lane to hold it is refused",
 }
 
 TEST_CASE_METHOD(LaneSaveFixture, "a K no lane may hold is refused", "[pa_result_store][lane_pa]") {
-    CHECK_FALSE(save_to_lane(1, 3.5f, std::nullopt, "calibration").success());
+    CHECK_FALSE(save_to_lane(*lane_for_result(1), 3.5f, std::nullopt, "calibration").success());
     CHECK_FALSE(lane(1).pressure_advance.has_value());
 }
 

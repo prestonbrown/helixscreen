@@ -47,20 +47,24 @@ std::optional<double> nozzle_on(const std::string& extruder) {
     return nozzle_size::nozzle_on_extruder(get_printer_state(), extruder);
 }
 
-AmsError save_to_lane(int tool, float k, std::optional<double> nozzle_mm, std::string_view source) {
+AmsError save_to_lane(const LaneTarget& lane, float k, std::optional<double> nozzle_mm,
+                      std::string_view source) {
     auto& ams = AmsState::instance();
-    const auto target = lane_for_result(tool);
-    if (!target || !lane_pa::valid_k(k)) {
+    const AmsBackend* backend = ams.get_backend();
+    const std::optional<SlotInfo> info =
+        backend != nullptr && lane.slot >= 0
+            ? std::optional<SlotInfo>(backend->get_slot_info(lane.slot))
+            : std::nullopt;
+    if (!info || !info->is_present() || !lane_pa::valid_k(k)) {
         return AmsError(AmsResult::SLOT_NOT_AVAILABLE,
-                        "no lane holding a spool feeds tool " + std::to_string(tool),
+                        "no spool in lane slot " + std::to_string(lane.slot),
                         lv_tr("No lane to save to"), lv_tr("Load a spool into the lane first"));
     }
-    const auto lane = ams.lane_feeding_tool(tool);
-    SlotInfo edited = lane->info;
+    SlotInfo edited = *info;
     edited.pressure_advance = k;
     edited.pressure_advance_nozzle_mm = nozzle_mm;
     edited.pressure_advance_source = std::string(source);
-    return ams.commit_slot_edit(lane->slot, lane->info, edited, SlotEditOrigin::User);
+    return ams.commit_slot_edit(lane.slot, *info, edited, SlotEditOrigin::User);
 }
 
 std::string saved_note(const std::optional<LaneTarget>& lane, const std::string& filament_name) {
@@ -79,11 +83,11 @@ std::string saved_note(const std::optional<LaneTarget>& lane, const std::string&
     return {};
 }
 
-void save_result(IMoonrakerAPI* api, int tool, float k, std::optional<double> nozzle_mm,
-                 const std::optional<SpoolInfo>& spool, SaveCallbacks callbacks) {
-    const auto lane = lane_for_result(tool);
+void save_result(IMoonrakerAPI* api, const std::optional<LaneTarget>& lane, float k,
+                 std::optional<double> nozzle_mm, const std::optional<SpoolInfo>& spool,
+                 SaveCallbacks callbacks) {
     if (lane) {
-        const AmsError err = save_to_lane(tool, k, nozzle_mm, "calibration");
+        const AmsError err = save_to_lane(*lane, k, nozzle_mm, "calibration");
         if (!err.success()) {
             ui::notify_ams_error(err, "Save pressure advance to lane");
             if (callbacks.lane_refused) {

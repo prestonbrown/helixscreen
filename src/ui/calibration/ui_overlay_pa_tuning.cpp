@@ -1496,8 +1496,7 @@ void PaTuningOverlay::save_to_spool() {
             helix::notify_error_tr(TR_NOOP("Failed to save to Spoolman: {}"), err);
         });
     done.lane_refused = [this]() { lv_subject_set_int(&can_save_spool_, 1); };
-    helix::pa::save_result(api_, helix::pa::result_tool(tuned_tool_), *k,
-                           helix::pa::nozzle_on(extruder_),
+    helix::pa::save_result(api_, lane_target_, *k, helix::pa::nozzle_on(extruder_),
                            has_filament ? active_spool_ : std::nullopt, std::move(done));
 }
 

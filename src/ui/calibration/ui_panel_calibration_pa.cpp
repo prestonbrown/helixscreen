@@ -850,7 +850,7 @@ void PACalibrationPanel::save_to_spool() {
             helix::notify_error_tr(TR_NOOP("Failed to save to Spoolman: {}"), err);
         });
     done.lane_refused = [this]() { lv_subject_set_int(&can_save_spool_, 1); };
-    helix::pa::save_result(api_, result_tool_, result_k_, helix::pa::nozzle_on(selected_heater()),
+    helix::pa::save_result(api_, lane_target_, result_k_, helix::pa::nozzle_on(selected_heater()),
                            has_filament ? result_spool_ : std::nullopt, std::move(done));
 }
 
