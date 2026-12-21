@@ -144,6 +144,7 @@ void ToolState::deinit_subjects() {
     ams_topology_tool_count_ = 0;
     ams_topology_tool_to_slot_.clear();
     ams_topology_tool_extruder_.clear();
+    ams_topology_tool_numbers_.clear();
 
     subjects_.deinit_all();
     subjects_initialized_ = false;
@@ -188,6 +189,7 @@ void ToolState::init_tools(const helix::PrinterDiscovery& hardware) {
     ams_topology_tool_count_ = 0;
     ams_topology_tool_to_slot_.clear();
     ams_topology_tool_extruder_.clear();
+    ams_topology_tool_numbers_.clear();
 
     // Which offsets this printer keeps per toolhead, and the model that reads
     // them. Asked once, here, because this is the only place ToolState sees
@@ -329,7 +331,8 @@ void ToolState::set_ams_topology(const ToolTopology& topo) {
 
     bool needs_rebuild = !ams_topology_active_ || ams_topology_tool_count_ != topo.tool_count ||
                          ams_topology_tool_to_slot_ != topo.tool_to_slot ||
-                         ams_topology_tool_extruder_ != topo.tool_extruder;
+                         ams_topology_tool_extruder_ != topo.tool_extruder ||
+                         ams_topology_tool_numbers_ != topo.tool_numbers;
     if (heads_share_heater_ != topo.heads_share_heater ||
         tools_are_lanes_ != topo.tools_are_lanes) {
         // Until the first topology, tools_ IS the printer's own tool list and
@@ -350,6 +353,7 @@ void ToolState::set_ams_topology(const ToolTopology& topo) {
     ams_topology_tool_count_ = topo.tool_count;
     ams_topology_tool_to_slot_ = topo.tool_to_slot;
     ams_topology_tool_extruder_ = topo.tool_extruder;
+    ams_topology_tool_numbers_ = topo.tool_numbers;
 
     if (needs_rebuild) {
         // Snapshot per-tool hardware mappings populated by init_tools() so we can
@@ -364,9 +368,15 @@ void ToolState::set_ams_topology(const ToolTopology& topo) {
         for (int i = 0; i < topo.tool_count; ++i) {
             ToolInfo t;
             t.index = i;
-            t.name = helix::ui::tool_label(i);
+            // A head is named by the number it owns, which skips where the
+            // printer's numbers do (T0, T2); position is the fallback.
+            const int own_number = i < static_cast<int>(topo.tool_numbers.size())
+                                       ? topo.tool_numbers[static_cast<size_t>(i)]
+                                       : -1;
+            const int label_index = own_number >= 0 ? own_number : i;
+            t.name = helix::ui::tool_label(label_index);
             // A lane is no physical tool: its head's label is head_identity()'s.
-            t.display_label = topo.tools_are_lanes ? std::string() : noun_tool_label(i);
+            t.display_label = topo.tools_are_lanes ? std::string() : noun_tool_label(label_index);
             t.backend_index = topo.backend_index;
             t.backend_slot =
                 (i < static_cast<int>(topo.tool_to_slot.size())) ? topo.tool_to_slot[i] : -1;
@@ -460,6 +470,7 @@ void ToolState::clear_ams_topology() {
     ams_topology_tool_count_ = 0;
     ams_topology_tool_to_slot_.clear();
     ams_topology_tool_extruder_.clear();
+    ams_topology_tool_numbers_.clear();
     heads_share_heater_ = false;
     tools_are_lanes_ = false;
     tools_.clear();
