@@ -3899,6 +3899,18 @@ def test_mesh_include_merge_waits_while_printing(plr, helix):
     assert read_autosave(cfg.read_text()) is not None
 
 
+def test_mesh_include_merge_refuses_when_the_print_state_query_fails(plr, helix):
+    original = split_printer_cfg()
+    cfg = printer_cfg(plr, original)
+
+    async def query(objects):
+        raise RuntimeError("klippy busy")
+    helix.klippy_apis.query_objects.side_effect = query
+    with pytest.raises(Exception, match="plr_klippy_error"):
+        run(plr.handle_mesh_include(Req(action="add")))
+    assert cfg.read_text() == original
+
+
 def test_mesh_include_split_block_with_a_hand_include_above_is_not_present(plr):
     head = "[printer]\n[include helix-plr/*.cfg]\n"
     cfg = printer_cfg(plr, split_printer_cfg(head))

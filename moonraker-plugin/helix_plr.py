@@ -2740,11 +2740,11 @@ class HelixPlr:
         # overwrites.
         edits_block = added is not None and added.edits_block
         if edits_block:
-            try:
-                status = await self._query({"print_stats": ["state"]})
-            except Exception:
-                # Klippy unreachable: nothing is printing.
-                status = {}
+            # A failed query refuses (plr_klippy_error): an edit while a print
+            # may be running is the one outcome this guard exists to prevent.
+            # With no Klippy connection at all, _query answers {} and nothing
+            # can be printing.
+            status = await self._query({"print_stats": ["state"]})
             state = _obj(status, "print_stats").get("state")
             if state in ("printing", "paused"):
                 raise self._error("plr_busy", "printer is %s" % state, 409)
