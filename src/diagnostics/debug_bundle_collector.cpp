@@ -3230,7 +3230,8 @@ std::vector<uint8_t> DebugBundleCollector::build_compressed_timed(const Prepared
         throw;
     }
     active = nullptr;
-    timeline.mark("collect_total");
+    // The time after collect()'s last own step, so no step is billed to json_dump.
+    timeline.mark("collect_tail");
     std::string json_str = helix::json_util::safe_dump(bundle);
     timeline.mark("json_dump", json_str.size());
     spdlog::info("[DebugBundle] Compressing {} bytes...", json_str.size());
