@@ -400,6 +400,29 @@ TEST_CASE_METHOD(StepFixture, "the filament_temperatures step publishes the firm
     helix::filament_temps::clear_filament_temperatures();
 }
 
+TEST_CASE_METHOD(StepFixture, "each connection's probe offers a pending companion restart again",
+                 "[discovery_steps][plugin_feature]") {
+    auto run_probe = [this]() {
+        auto ctx = context(/*hw_changed=*/false);
+        for (const DiscoveryStep& step : helix::discovery_core_steps()) {
+            if (std::string(step.name) == "helix_plugin_check") {
+                step.run(ctx);
+            }
+        }
+        helix::ui::UpdateQueue::instance().drain();
+    };
+    auto& plugin = get_printer_state().plugin_status_state();
+    helix::ScopedEnv installed("HELIX_MOCK_HELIX_PLUGIN", "1");
+    helix::ScopedEnv repaired("HELIX_MOCK_COMPANION_RESTART", "1");
+
+    run_probe();
+    CHECK(plugin.take_restart_offer() == "mock: merged the SAVE_CONFIG block");
+    CHECK(plugin.take_restart_offer().empty());
+    // A second connection reads the same pending restart.
+    run_probe();
+    CHECK(plugin.take_restart_offer() == "mock: merged the SAVE_CONFIG block");
+}
+
 TEST_CASE_METHOD(StepFixture, "the plugin probe publishes the plugin's features map",
                  "[discovery_steps][plugin_feature]") {
     auto run_probe = [this]() {
