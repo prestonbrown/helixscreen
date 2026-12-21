@@ -255,7 +255,7 @@ generic code names the firmware:
   `extruder_pressure_advance` subject carries the primary value and `extruder_pa_nonlinear`
   relabels the Tune row.
 - Under a nonlinear model a classic result is never saved to a spool, published, or
-  auto-applied on spool activation (`pa::should_auto_apply_on_activation`).
+  auto-applied on spool activation (`lane_pa::decide_activation`).
 - `SET_PRESSURE_ADVANCE MODEL=` switches models at runtime. The firmware keeps any parameter a
   command leaves out, so `pa::restore_model_gcode` names every one.
 

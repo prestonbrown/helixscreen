@@ -227,6 +227,7 @@ src/printer/reactor_clock.cpp
 src/printer/batch_feed_reconcile.cpp
 src/printer/cfs_daemon_sync.cpp
 src/printer/cfs_status_parse.cpp
+src/printer/lane_pressure_advance.cpp
 src/printer/lane_resolver.cpp
 src/printer/lane_apply.cpp
 src/printer/lane_source_store.cpp

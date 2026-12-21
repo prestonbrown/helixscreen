@@ -9,6 +9,7 @@
 #include "i_moonraker_client.h"
 #include "i_moonraker_sub_apis.h"
 #include "json_utils.h"
+#include "lane_pressure_advance.h"
 #include "pa_tuning.h"
 #include "printer_capabilities_state.h"
 #include "printer_print_state.h"
@@ -153,8 +154,15 @@ void apply_saved_pressure_advance(const SpoolInfo& spool) {
     const bool printing = job_holds_machine(state.print_state().get_print_lifecycle());
     const bool nonlinear = state.temperature_state().extruder_pa_model(extruder).nonlinear();
     const bool tag_reader_owns = helix::spool_tags::controller().owns_pressure_advance();
-    if (!helix::pa::should_auto_apply_on_activation(printing, nonlinear, spool.pressure_advance,
-                                                    tag_reader_owns)) {
+    helix::lane_pa::Inputs inputs;
+    inputs.printing = printing;
+    inputs.nonlinear_model = nonlinear;
+    inputs.owned_elsewhere = tag_reader_owns;
+    inputs.filament_k = spool.pressure_advance;
+    const helix::lane_pa::Decision decision = helix::lane_pa::decide_activation(inputs);
+    if (decision.skip == helix::lane_pa::Skip::Printing ||
+        decision.skip == helix::lane_pa::Skip::OwnedElsewhere ||
+        decision.skip == helix::lane_pa::Skip::NonlinearModel) {
         spdlog::info("[Application] Spool {} has K={:.4f} saved; not applied ({})", spool.id,
                      *spool.pressure_advance,
                      printing          ? std::string("during a print")
