@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "pa_source.h"
 
+#include <spdlog/fmt/fmt.h>
+
 #include <cmath>
-#include <fmt/format.h>
 #include <lvgl.h>
 
 namespace helix::pa_source {

@@ -13,10 +13,10 @@
 #include "printer_state.h"
 #include "tool_state.h"
 
+#include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
 
 #include <ctime>
-#include <fmt/format.h>
 
 namespace helix::pa {
 

@@ -3,8 +3,8 @@
 #include "lane_pressure_advance.h"
 
 #include <lvgl/lvgl.h>
+#include <spdlog/fmt/fmt.h>
 
-#include <fmt/format.h>
 #include <utility>
 
 namespace helix::lane_pa {
