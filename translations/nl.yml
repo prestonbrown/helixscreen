@@ -2409,6 +2409,11 @@ translations:
   From Version: Van versie
   From calibration: 'Uit kalibratie'
   From calibration, {} mm: 'Uit kalibratie, {} mm'
+  From the filament: 'Van het filament'
+  From the lane: 'Van de baan'
+  From the material: 'Van het materiaal'
+  From the print file: 'Uit het printbestand'
+  From {}: 'Van {}'
   Front: Voorkant
   Front Left: Linksvoor
   Front Right: Rechtsvoor
@@ -6034,6 +6039,12 @@ translations:
   The print ended before any layer was printed. Nothing was changed.: De print eindigde voordat er een laag geprint was. Er is niets gewijzigd.
   The print ended before the first strip. Nothing was changed.: De print eindigde vóór de eerste strook. Er is niets gewijzigd.
   The print file is damaged: Het printbestand is beschadigd
+  ? "The print file wins for the whole print.\nThen the lane, then Spoolman, then the material, then the printer config.\n\"Set by hand\": changed here or from another screen."
+  : 'Het printbestand gaat voor tijdens de hele print.
+
+    Daarna de baan, dan Spoolman, dan het materiaal, dan de printerconfiguratie.
+
+    "Met de hand ingesteld": hier of op een ander scherm gewijzigd.'
   The print is canceled and you judge the strips printed so far.: De print wordt geannuleerd en je beoordeelt de tot nu toe geprinte stroken.
   The print is canceled and you judge what has printed so far.: De print wordt geannuleerd en je beoordeelt wat er tot nu toe geprint is.
   The print is canceled and you pick the best band from what has printed so far.: De print wordt geannuleerd en je kiest de beste band uit wat er tot nu toe geprint is.
@@ -6982,6 +6993,7 @@ translations:
   When this spool runs out, the print pauses.: Als deze spoel op is, pauzeert de print.
   Where UI sounds play: Waar UI-geluiden spelen
   Where sides converge: Waar de zijden samenkomen
+  Where this pressure advance came from: 'Waar deze pressure advance vandaan komt'
   Where to look: Waar te kijken
   Whether filament is loaded: Of er filament geladen is
   Which macro switches the ACE path back on: Welke macro het ACE-pad weer inschakelt

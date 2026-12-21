@@ -2347,6 +2347,11 @@
   <translation tag="From Version" ru="С версии"/>
   <translation tag="From calibration" ru="По результатам калибровки"/>
   <translation tag="From calibration, {} mm" ru="По результатам калибровки, {} мм"/>
+  <translation tag="From the filament" ru="Из филамента"/>
+  <translation tag="From the lane" ru="Из канала"/>
+  <translation tag="From the material" ru="Из материала"/>
+  <translation tag="From the print file" ru="Из файла печати"/>
+  <translation tag="From {}" ru="Из {}"/>
   <translation tag="Front" ru="Спереди"/>
   <translation tag="Front Left" ru="Спереди слева"/>
   <translation tag="Front Right" ru="Спереди справа"/>
@@ -5813,6 +5818,7 @@
   <translation tag="The print ended before any layer was printed. Nothing was changed." ru="Печать завершилась до первого слоя. Ничего не изменено."/>
   <translation tag="The print ended before the first strip. Nothing was changed." ru="Печать закончилась до первой полоски. Ничего не изменено."/>
   <translation tag="The print file is damaged" ru="Файл печати повреждён"/>
+  <translation tag="The print file wins for the whole print.&#10;Then the lane, then Spoolman, then the material, then the printer config.&#10;&quot;Set by hand&quot;: changed here or from another screen." ru="Файл печати главнее на всю печать.&#10;Затем канал, Spoolman, материал и конфигурация принтера.&#10;&quot;Задано вручную&quot;: изменено здесь или на другом экране."/>
   <translation tag="The print is canceled and you judge the strips printed so far." ru="Печать будет отменена, и вы оцените уже напечатанные полоски."/>
   <translation tag="The print is canceled and you judge what has printed so far." ru="Печать отменяется, а вы оцениваете то, что уже напечатано."/>
   <translation tag="The print is canceled and you pick the best band from what has printed so far." ru="Печать будет отменена, и вы выберете лучшую полосу из уже напечатанного."/>
@@ -6694,6 +6700,7 @@
   <translation tag="When this spool runs out, the print pauses." ru="Когда эта катушка закончится, печать приостановится."/>
   <translation tag="Where UI sounds play" ru="Где воспроизводятся звуки интерфейса"/>
   <translation tag="Where sides converge" ru="Где стороны сходятся"/>
+  <translation tag="Where this pressure advance came from" ru="Откуда взято это опережение давления"/>
   <translation tag="Where to look" ru="Куда смотреть"/>
   <translation tag="Whether filament is loaded" ru="Загружен ли филамент"/>
   <translation tag="Whether the Z arrows follow the bed or the Z value" ru="Следуют ли стрелки Z за столом или за значением Z"/>

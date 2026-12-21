@@ -2402,6 +2402,11 @@ translations:
   From Version: Desde la versión
   From calibration: 'De la calibración'
   From calibration, {} mm: 'De la calibración, {} mm'
+  From the filament: 'Del filamento'
+  From the lane: 'Del carril'
+  From the material: 'Del material'
+  From the print file: 'Del archivo de impresión'
+  From {}: 'De {}'
   Front: 'Delante'
   Front Left: 'Delante izquierda'
   Front Right: 'Delante derecha'
@@ -5943,6 +5948,12 @@ translations:
   The print ended before any layer was printed. Nothing was changed.: La impresión terminó antes de imprimir ninguna capa. No se cambió nada.
   The print ended before the first strip. Nothing was changed.: La impresión terminó antes de la primera tira. No se cambió nada.
   The print file is damaged: El archivo de impresión está dañado
+  ? "The print file wins for the whole print.\nThen the lane, then Spoolman, then the material, then the printer config.\n\"Set by hand\": changed here or from another screen."
+  : 'El archivo de impresión manda durante toda la impresión.
+
+    Luego el carril, después Spoolman, el material y la configuración de la impresora.
+
+    "Ajustado a mano": cambiado aquí o desde otra pantalla.'
   The print is canceled and you judge the strips printed so far.: La impresión se cancela y juzgas las tiras impresas hasta ahora.
   The print is canceled and you judge what has printed so far.: "La impresión se cancela y tú evalúas lo impreso hasta ahora."
   The print is canceled and you pick the best band from what has printed so far.: La impresión se cancela y eliges la mejor franja de lo impreso hasta ahora.
@@ -6866,6 +6877,7 @@ translations:
   When this spool runs out, the print pauses.: 'Cuando esta bobina se agote, la impresión se pausa.'
   Where UI sounds play: Dónde suenan los sonidos de la interfaz
   Where sides converge: Dónde convergen los lados
+  Where this pressure advance came from: 'De dónde viene este avance de presión'
   Where to look: "Dónde mirar"
   Whether filament is loaded: Si hay filamento cargado
   Which macro switches the ACE path back on: 'Qué macro vuelve a activar la ruta del ACE'

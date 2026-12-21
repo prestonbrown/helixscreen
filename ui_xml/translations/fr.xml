@@ -2295,6 +2295,11 @@
   <translation tag="From Version" fr="Depuis la version"/>
   <translation tag="From calibration" fr="Issu de la calibration"/>
   <translation tag="From calibration, {} mm" fr="Issu de la calibration, {} mm"/>
+  <translation tag="From the filament" fr="Du filament"/>
+  <translation tag="From the lane" fr="De la voie"/>
+  <translation tag="From the material" fr="Du matériau"/>
+  <translation tag="From the print file" fr="Du fichier d&apos;impression"/>
+  <translation tag="From {}" fr="De {}"/>
   <translation tag="Front" fr="Avant"/>
   <translation tag="Front Left" fr="Avant gauche"/>
   <translation tag="Front Right" fr="Avant droit"/>
@@ -5749,6 +5754,7 @@
   <translation tag="The print ended before any layer was printed. Nothing was changed." fr="L&apos;impression s&apos;est terminée avant la première couche. Rien n&apos;a été modifié."/>
   <translation tag="The print ended before the first strip. Nothing was changed." fr="L&apos;impression s&apos;est terminée avant la première bande. Rien n&apos;a été modifié."/>
   <translation tag="The print file is damaged" fr="Le fichier d&apos;impression est endommagé"/>
+  <translation tag="The print file wins for the whole print.&#10;Then the lane, then Spoolman, then the material, then the printer config.&#10;&quot;Set by hand&quot;: changed here or from another screen." fr="Le fichier d&apos;impression l&apos;emporte pour toute l&apos;impression.&#10;Puis la voie, puis Spoolman, puis le matériau, puis la configuration de l&apos;imprimante.&#10;&quot;Réglé à la main&quot; : modifié ici ou depuis un autre écran."/>
   <translation tag="The print is canceled and you judge the strips printed so far." fr="L&apos;impression est annulée et vous jugez les bandes imprimées jusqu&apos;ici."/>
   <translation tag="The print is canceled and you judge what has printed so far." fr="L&apos;impression est annulée et vous jugez ce qui a été imprimé jusque-là."/>
   <translation tag="The print is canceled and you pick the best band from what has printed so far." fr="L&apos;impression est annulée et vous choisissez la meilleure bande parmi ce qui a été imprimé."/>
@@ -6630,6 +6636,7 @@
   <translation tag="When this spool runs out, the print pauses." fr="Quand cette bobine est vide, l&apos;impression se met en pause."/>
   <translation tag="Where UI sounds play" fr="Où jouent les sons de l&apos;interface"/>
   <translation tag="Where sides converge" fr="Où les côtés convergent"/>
+  <translation tag="Where this pressure advance came from" fr="D&apos;où vient cette avance de pression"/>
   <translation tag="Where to look" fr="Où regarder"/>
   <translation tag="Whether filament is loaded" fr="Si du filament est chargé"/>
   <translation tag="Whether the Z arrows follow the bed or the Z value" fr="Indique si les flèches Z suivent le plateau ou la valeur Z"/>

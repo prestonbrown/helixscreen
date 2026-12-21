@@ -2396,6 +2396,11 @@ translations:
   From Version: ''
   From calibration: ''
   From calibration, {} mm: ''
+  From the filament: ''
+  From the lane: ''
+  From the material: ''
+  From the print file: ''
+  From {}: ''
   Front: ''
   Front Left: ''
   Front Right: ''
@@ -5911,6 +5916,8 @@ translations:
   The print ended before any layer was printed. Nothing was changed.: ''
   The print ended before the first strip. Nothing was changed.: ''
   The print file is damaged: ''
+  ? "The print file wins for the whole print.\nThen the lane, then Spoolman, then the material, then the printer config.\n\"Set by hand\": changed here or from another screen."
+  : ''
   The print is canceled and you judge the strips printed so far.: The print is cancelled and you judge the strips printed so far.
   The print is canceled and you judge what has printed so far.: ''
   The print is canceled and you pick the best band from what has printed so far.: The print is cancelled and you pick the best band from what has printed so far.
@@ -6835,6 +6842,7 @@ translations:
   When this spool runs out, the print pauses.: ''
   Where UI sounds play: ''
   Where sides converge: ''
+  Where this pressure advance came from: ''
   Where to look: ''
   Whether filament is loaded: ''
   Which macro switches the ACE path back on: ''

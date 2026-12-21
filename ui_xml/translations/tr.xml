@@ -2287,6 +2287,11 @@
   <translation tag="From Version" tr="Önceki Sürüm"/>
   <translation tag="From calibration" tr="Kalibrasyondan"/>
   <translation tag="From calibration, {} mm" tr="Kalibrasyondan, {} mm"/>
+  <translation tag="From the filament" tr="Filamentten"/>
+  <translation tag="From the lane" tr="Kanaldan"/>
+  <translation tag="From the material" tr="Malzemeden"/>
+  <translation tag="From the print file" tr="Baskı dosyasından"/>
+  <translation tag="From {}" tr="{} kaynağından"/>
   <translation tag="Front" tr="Ön"/>
   <translation tag="Front Left" tr="Ön Sol"/>
   <translation tag="Front Right" tr="Ön Sağ"/>
@@ -5741,6 +5746,7 @@
   <translation tag="The print ended before any layer was printed. Nothing was changed." tr="Hiçbir katman basılmadan baskı sona erdi. Hiçbir şey değiştirilmedi."/>
   <translation tag="The print ended before the first strip. Nothing was changed." tr="Baskı ilk şeritten önce sona erdi. Hiçbir ayar değiştirilmedi."/>
   <translation tag="The print file is damaged" tr="Baskı dosyası bozuk"/>
+  <translation tag="The print file wins for the whole print.&#10;Then the lane, then Spoolman, then the material, then the printer config.&#10;&quot;Set by hand&quot;: changed here or from another screen." tr="Baskı dosyası tüm baskı boyunca geçerlidir.&#10;Sonra kanal, Spoolman, malzeme ve yazıcı yapılandırması gelir.&#10;&quot;Elle ayarlandı&quot;: burada veya başka bir ekrandan değiştirildi."/>
   <translation tag="The print is canceled and you judge the strips printed so far." tr="Baskı iptal edilir ve o ana kadar basılan şeritleri değerlendirirsiniz."/>
   <translation tag="The print is canceled and you judge what has printed so far." tr="Baskı iptal edilecek; şimdiye kadar basılan kısmı değerlendireceksiniz."/>
   <translation tag="The print is canceled and you pick the best band from what has printed so far." tr="Baskı iptal edilecek; basılmış bantlar arasından en iyisini seçeceksiniz."/>
@@ -6622,6 +6628,7 @@
   <translation tag="When this spool runs out, the print pauses." tr="Bu makara bittiğinde baskı duraklar."/>
   <translation tag="Where UI sounds play" tr="Arayüz seslerinin çalınacağı yer"/>
   <translation tag="Where sides converge" tr="Kenarların birleştiği yer"/>
+  <translation tag="Where this pressure advance came from" tr="Bu basınç ilerlemesinin kaynağı"/>
   <translation tag="Where to look" tr="Nereye bakmalı"/>
   <translation tag="Whether filament is loaded" tr="Filamentin yüklü olup olmadığı"/>
   <translation tag="Whether the Z arrows follow the bed or the Z value" tr="Z oklarının tabla hareketini mi yoksa Z değerini mi takip edeceği"/>

@@ -2402,6 +2402,11 @@ translations:
   From Version: 起始版本
   From calibration: '来自校准'
   From calibration, {} mm: '来自校准，{} mm'
+  From the filament: '来自耗材'
+  From the lane: '来自耗材通道'
+  From the material: '来自材料'
+  From the print file: '来自打印文件'
+  From {}: '来自 {}'
   Front: '前'
   Front Left: '左前'
   Front Right: '右前'
@@ -5943,6 +5948,12 @@ translations:
   The print ended before any layer was printed. Nothing was changed.: 打印在任何一层完成前就结束了。未做任何更改。
   The print ended before the first strip. Nothing was changed.: 打印在第一条测试条之前就结束了。未做任何更改。
   The print file is damaged: 打印文件已损坏
+  ? "The print file wins for the whole print.\nThen the lane, then Spoolman, then the material, then the printer config.\n\"Set by hand\": changed here or from another screen."
+  : '打印文件在整个打印过程中优先。
+
+    其次是耗材通道、Spoolman、材料、打印机配置。
+
+    “手动设置”：在此处或其他界面更改。'
   The print is canceled and you judge the strips printed so far.: 打印将被取消，你将评判目前已打印的测试条。
   The print is canceled and you judge what has printed so far.: "打印将被取消，你根据已打印的部分进行判断。"
   The print is canceled and you pick the best band from what has printed so far.: 打印将被取消,你可以从已打印的部分中选择最佳区段。
@@ -6866,6 +6877,7 @@ translations:
   When this spool runs out, the print pauses.: '此料盘用尽时，打印将暂停。'
   Where UI sounds play: 界面声音的播放位置
   Where sides converge: 两侧交会处
+  Where this pressure advance came from: '此压力提前量的来源'
   Where to look: "观察位置"
   Whether filament is loaded: 耗材是否已装载
   Which macro switches the ACE path back on: '重新开启ACE通路的宏'

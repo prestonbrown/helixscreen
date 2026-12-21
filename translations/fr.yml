@@ -2426,6 +2426,11 @@ translations:
   From Version: Depuis la version
   From calibration: 'Issu de la calibration'
   From calibration, {} mm: 'Issu de la calibration, {} mm'
+  From the filament: 'Du filament'
+  From the lane: 'De la voie'
+  From the material: 'Du matériau'
+  From the print file: 'Du fichier d''impression'
+  From {}: 'De {}'
   Front: 'Avant'
   Front Left: 'Avant gauche'
   Front Right: 'Avant droit'
@@ -5946,6 +5951,12 @@ translations:
   The print ended before any layer was printed. Nothing was changed.: L'impression s'est terminée avant la première couche. Rien n'a été modifié.
   The print ended before the first strip. Nothing was changed.: L'impression s'est terminée avant la première bande. Rien n'a été modifié.
   The print file is damaged: Le fichier d'impression est endommagé
+  ? "The print file wins for the whole print.\nThen the lane, then Spoolman, then the material, then the printer config.\n\"Set by hand\": changed here or from another screen."
+  : 'Le fichier d''impression l''emporte pour toute l''impression.
+
+    Puis la voie, puis Spoolman, puis le matériau, puis la configuration de l''imprimante.
+
+    "Réglé à la main" : modifié ici ou depuis un autre écran.'
   The print is canceled and you judge the strips printed so far.: L'impression est annulée et vous jugez les bandes imprimées jusqu'ici.
   The print is canceled and you judge what has printed so far.: "L'impression est annulée et vous jugez ce qui a été imprimé jusque-là."
   The print is canceled and you pick the best band from what has printed so far.: L'impression est annulée et vous choisissez la meilleure bande parmi ce qui a été imprimé.
@@ -6867,6 +6878,7 @@ translations:
   When this spool runs out, printing continues from {}.: 'Quand cette bobine est vide, l''impression reprend depuis {}.'
   When this spool runs out, the print pauses.: 'Quand cette bobine est vide, l''impression se met en pause.'
   Where sides converge: Où les côtés convergent
+  Where this pressure advance came from: 'D''où vient cette avance de pression'
   Where to look: "Où regarder"
   Whether filament is loaded: Si du filament est chargé
   Which macro switches the ACE path back on: 'Macro qui réactive le circuit de l''ACE'

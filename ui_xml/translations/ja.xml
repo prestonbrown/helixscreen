@@ -2287,6 +2287,11 @@
   <translation tag="From Version" ja="更新前バージョン"/>
   <translation tag="From calibration" ja="キャリブレーションの結果"/>
   <translation tag="From calibration, {} mm" ja="キャリブレーションの結果、{} mm"/>
+  <translation tag="From the filament" ja="フィラメントから"/>
+  <translation tag="From the lane" ja="レーンから"/>
+  <translation tag="From the material" ja="材料から"/>
+  <translation tag="From the print file" ja="印刷ファイルから"/>
+  <translation tag="From {}" ja="{} から"/>
   <translation tag="Front" ja="手前"/>
   <translation tag="Front Left" ja="左手前"/>
   <translation tag="Front Right" ja="右手前"/>
@@ -5741,6 +5746,7 @@
   <translation tag="The print ended before any layer was printed. Nothing was changed." ja="レイヤーが印刷される前に印刷が終了しました。何も変更されていません。"/>
   <translation tag="The print ended before the first strip. Nothing was changed." ja="最初のストリップの前に印刷が終了しました。何も変更していません。"/>
   <translation tag="The print file is damaged" ja="印刷ファイルが破損しています"/>
+  <translation tag="The print file wins for the whole print.&#10;Then the lane, then Spoolman, then the material, then the printer config.&#10;&quot;Set by hand&quot;: changed here or from another screen." ja="印刷ファイルが印刷全体で優先されます。&#10;次にレーン、Spoolman、材料、プリンター設定の順です。&#10;「手動で設定」: ここまたは別の画面で変更されました。"/>
   <translation tag="The print is canceled and you judge the strips printed so far." ja="印刷をキャンセルし、ここまで印刷されたストリップを判定します。"/>
   <translation tag="The print is canceled and you judge what has printed so far." ja="印刷はキャンセルされ、ここまでに印刷された部分で判断します。"/>
   <translation tag="The print is canceled and you pick the best band from what has printed so far." ja="印刷をキャンセルし、ここまで印刷された中から最適な区間を選びます。"/>
@@ -6622,6 +6628,7 @@
   <translation tag="When this spool runs out, the print pauses." ja="このスプールが切れると、印刷を一時停止します。"/>
   <translation tag="Where UI sounds play" ja="UIサウンドの再生先"/>
   <translation tag="Where sides converge" ja="両側が収束する位置"/>
+  <translation tag="Where this pressure advance came from" ja="このプレッシャーアドバンスの出どころ"/>
   <translation tag="Where to look" ja="見る場所"/>
   <translation tag="Whether filament is loaded" ja="フィラメントの装填状態"/>
   <translation tag="Whether the Z arrows follow the bed or the Z value" ja="ZボタンがベッドとZ値のどちらに従うか"/>

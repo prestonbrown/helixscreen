@@ -2402,6 +2402,11 @@ translations:
   From Version: Dalla versione
   From calibration: 'Dalla calibrazione'
   From calibration, {} mm: 'Dalla calibrazione, {} mm'
+  From the filament: 'Dal filamento'
+  From the lane: 'Dalla corsia'
+  From the material: 'Dal materiale'
+  From the print file: 'Dal file di stampa'
+  From {}: 'Da {}'
   Front: 'Davanti'
   Front Left: 'Davanti sinistra'
   Front Right: 'Davanti destra'
@@ -5943,6 +5948,12 @@ translations:
   The print ended before any layer was printed. Nothing was changed.: La stampa è terminata prima di stampare uno strato. Non è stato cambiato nulla.
   The print ended before the first strip. Nothing was changed.: La stampa è terminata prima della prima striscia. Non è cambiato nulla.
   The print file is damaged: Il file di stampa è danneggiato
+  ? "The print file wins for the whole print.\nThen the lane, then Spoolman, then the material, then the printer config.\n\"Set by hand\": changed here or from another screen."
+  : 'Il file di stampa prevale per tutta la stampa.
+
+    Poi la corsia, poi Spoolman, poi il materiale, poi la configurazione della stampante.
+
+    "Impostato a mano": cambiato qui o da un''altra schermata.'
   The print is canceled and you judge the strips printed so far.: La stampa viene annullata e giudichi le strisce stampate finora.
   The print is canceled and you judge what has printed so far.: "La stampa viene annullata e valuti quanto stampato finora."
   The print is canceled and you pick the best band from what has printed so far.: La stampa viene annullata e scegli la fascia migliore tra quanto stampato finora.
@@ -6866,6 +6877,7 @@ translations:
   When this spool runs out, the print pauses.: 'Quando questa bobina si esaurisce, la stampa va in pausa.'
   Where UI sounds play: Dove vengono riprodotti i suoni dell'interfaccia
   Where sides converge: Dove convergono i lati
+  Where this pressure advance came from: 'Da dove viene questo pressure advance'
   Where to look: "Dove guardare"
   Whether filament is loaded: Se il filamento è caricato
   Which macro switches the ACE path back on: 'Quale macro riattiva il percorso ACE'

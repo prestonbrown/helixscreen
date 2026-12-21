@@ -2402,6 +2402,11 @@ translations:
   From Version: 更新前バージョン
   From calibration: 'キャリブレーションの結果'
   From calibration, {} mm: 'キャリブレーションの結果、{} mm'
+  From the filament: 'フィラメントから'
+  From the lane: 'レーンから'
+  From the material: '材料から'
+  From the print file: '印刷ファイルから'
+  From {}: '{} から'
   Front: '手前'
   Front Left: '左手前'
   Front Right: '右手前'
@@ -5943,6 +5948,12 @@ translations:
   The print ended before any layer was printed. Nothing was changed.: レイヤーが印刷される前に印刷が終了しました。何も変更されていません。
   The print ended before the first strip. Nothing was changed.: 最初のストリップの前に印刷が終了しました。何も変更していません。
   The print file is damaged: 印刷ファイルが破損しています
+  ? "The print file wins for the whole print.\nThen the lane, then Spoolman, then the material, then the printer config.\n\"Set by hand\": changed here or from another screen."
+  : '印刷ファイルが印刷全体で優先されます。
+
+    次にレーン、Spoolman、材料、プリンター設定の順です。
+
+    「手動で設定」: ここまたは別の画面で変更されました。'
   The print is canceled and you judge the strips printed so far.: 印刷をキャンセルし、ここまで印刷されたストリップを判定します。
   The print is canceled and you judge what has printed so far.: "印刷はキャンセルされ、ここまでに印刷された部分で判断します。"
   The print is canceled and you pick the best band from what has printed so far.: 印刷をキャンセルし、ここまで印刷された中から最適な区間を選びます。
@@ -6866,6 +6877,7 @@ translations:
   When this spool runs out, the print pauses.: 'このスプールが切れると、印刷を一時停止します。'
   Where UI sounds play: UIサウンドの再生先
   Where sides converge: 両側が収束する位置
+  Where this pressure advance came from: 'このプレッシャーアドバンスの出どころ'
   Where to look: "見る場所"
   Whether filament is loaded: フィラメントの装填状態
   Which macro switches the ACE path back on: 'ACE経路を再びオンにするマクロ'

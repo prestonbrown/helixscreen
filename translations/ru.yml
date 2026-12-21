@@ -2402,6 +2402,11 @@ translations:
   From Version: С версии
   From calibration: 'По результатам калибровки'
   From calibration, {} mm: 'По результатам калибровки, {} мм'
+  From the filament: 'Из филамента'
+  From the lane: 'Из канала'
+  From the material: 'Из материала'
+  From the print file: 'Из файла печати'
+  From {}: 'Из {}'
   Front: 'Спереди'
   Front Left: 'Спереди слева'
   Front Right: 'Спереди справа'
@@ -5943,6 +5948,12 @@ translations:
   The print ended before any layer was printed. Nothing was changed.: Печать завершилась до первого слоя. Ничего не изменено.
   The print ended before the first strip. Nothing was changed.: Печать закончилась до первой полоски. Ничего не изменено.
   The print file is damaged: Файл печати повреждён
+  ? "The print file wins for the whole print.\nThen the lane, then Spoolman, then the material, then the printer config.\n\"Set by hand\": changed here or from another screen."
+  : 'Файл печати главнее на всю печать.
+
+    Затем канал, Spoolman, материал и конфигурация принтера.
+
+    "Задано вручную": изменено здесь или на другом экране.'
   The print is canceled and you judge the strips printed so far.: Печать будет отменена, и вы оцените уже напечатанные полоски.
   The print is canceled and you judge what has printed so far.: "Печать отменяется, а вы оцениваете то, что уже напечатано."
   The print is canceled and you pick the best band from what has printed so far.: Печать будет отменена, и вы выберете лучшую полосу из уже напечатанного.
@@ -6866,6 +6877,7 @@ translations:
   When this spool runs out, the print pauses.: 'Когда эта катушка закончится, печать приостановится.'
   Where UI sounds play: Где воспроизводятся звуки интерфейса
   Where sides converge: Где стороны сходятся
+  Where this pressure advance came from: 'Откуда взято это опережение давления'
   Where to look: "Куда смотреть"
   Whether filament is loaded: Загружен ли филамент
   Which macro switches the ACE path back on: 'Какой макрос снова включает тракт ACE'

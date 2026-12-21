@@ -2287,6 +2287,11 @@
   <translation tag="From Version" zh="起始版本"/>
   <translation tag="From calibration" zh="来自校准"/>
   <translation tag="From calibration, {} mm" zh="来自校准，{} mm"/>
+  <translation tag="From the filament" zh="来自耗材"/>
+  <translation tag="From the lane" zh="来自耗材通道"/>
+  <translation tag="From the material" zh="来自材料"/>
+  <translation tag="From the print file" zh="来自打印文件"/>
+  <translation tag="From {}" zh="来自 {}"/>
   <translation tag="Front" zh="前"/>
   <translation tag="Front Left" zh="左前"/>
   <translation tag="Front Right" zh="右前"/>
@@ -5741,6 +5746,7 @@
   <translation tag="The print ended before any layer was printed. Nothing was changed." zh="打印在任何一层完成前就结束了。未做任何更改。"/>
   <translation tag="The print ended before the first strip. Nothing was changed." zh="打印在第一条测试条之前就结束了。未做任何更改。"/>
   <translation tag="The print file is damaged" zh="打印文件已损坏"/>
+  <translation tag="The print file wins for the whole print.&#10;Then the lane, then Spoolman, then the material, then the printer config.&#10;&quot;Set by hand&quot;: changed here or from another screen." zh="打印文件在整个打印过程中优先。&#10;其次是耗材通道、Spoolman、材料、打印机配置。&#10;“手动设置”：在此处或其他界面更改。"/>
   <translation tag="The print is canceled and you judge the strips printed so far." zh="打印将被取消，你将评判目前已打印的测试条。"/>
   <translation tag="The print is canceled and you judge what has printed so far." zh="打印将被取消，你根据已打印的部分进行判断。"/>
   <translation tag="The print is canceled and you pick the best band from what has printed so far." zh="打印将被取消,你可以从已打印的部分中选择最佳区段。"/>
@@ -6622,6 +6628,7 @@
   <translation tag="When this spool runs out, the print pauses." zh="此料盘用尽时，打印将暂停。"/>
   <translation tag="Where UI sounds play" zh="界面声音的播放位置"/>
   <translation tag="Where sides converge" zh="两侧交会处"/>
+  <translation tag="Where this pressure advance came from" zh="此压力提前量的来源"/>
   <translation tag="Where to look" zh="观察位置"/>
   <translation tag="Whether filament is loaded" zh="耗材是否已装载"/>
   <translation tag="Whether the Z arrows follow the bed or the Z value" zh="Z 按钮跟随热床还是 Z 值"/>

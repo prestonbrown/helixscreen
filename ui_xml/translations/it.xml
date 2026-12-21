@@ -2287,6 +2287,11 @@
   <translation tag="From Version" it="Dalla versione"/>
   <translation tag="From calibration" it="Dalla calibrazione"/>
   <translation tag="From calibration, {} mm" it="Dalla calibrazione, {} mm"/>
+  <translation tag="From the filament" it="Dal filamento"/>
+  <translation tag="From the lane" it="Dalla corsia"/>
+  <translation tag="From the material" it="Dal materiale"/>
+  <translation tag="From the print file" it="Dal file di stampa"/>
+  <translation tag="From {}" it="Da {}"/>
   <translation tag="Front" it="Davanti"/>
   <translation tag="Front Left" it="Davanti sinistra"/>
   <translation tag="Front Right" it="Davanti destra"/>
@@ -5741,6 +5746,7 @@
   <translation tag="The print ended before any layer was printed. Nothing was changed." it="La stampa è terminata prima di stampare uno strato. Non è stato cambiato nulla."/>
   <translation tag="The print ended before the first strip. Nothing was changed." it="La stampa è terminata prima della prima striscia. Non è cambiato nulla."/>
   <translation tag="The print file is damaged" it="Il file di stampa è danneggiato"/>
+  <translation tag="The print file wins for the whole print.&#10;Then the lane, then Spoolman, then the material, then the printer config.&#10;&quot;Set by hand&quot;: changed here or from another screen." it="Il file di stampa prevale per tutta la stampa.&#10;Poi la corsia, poi Spoolman, poi il materiale, poi la configurazione della stampante.&#10;&quot;Impostato a mano&quot;: cambiato qui o da un&apos;altra schermata."/>
   <translation tag="The print is canceled and you judge the strips printed so far." it="La stampa viene annullata e giudichi le strisce stampate finora."/>
   <translation tag="The print is canceled and you judge what has printed so far." it="La stampa viene annullata e valuti quanto stampato finora."/>
   <translation tag="The print is canceled and you pick the best band from what has printed so far." it="La stampa viene annullata e scegli la fascia migliore tra quanto stampato finora."/>
@@ -6622,6 +6628,7 @@
   <translation tag="When this spool runs out, the print pauses." it="Quando questa bobina si esaurisce, la stampa va in pausa."/>
   <translation tag="Where UI sounds play" it="Dove vengono riprodotti i suoni dell&apos;interfaccia"/>
   <translation tag="Where sides converge" it="Dove convergono i lati"/>
+  <translation tag="Where this pressure advance came from" it="Da dove viene questo pressure advance"/>
   <translation tag="Where to look" it="Dove guardare"/>
   <translation tag="Whether filament is loaded" it="Se il filamento è caricato"/>
   <translation tag="Whether the Z arrows follow the bed or the Z value" it="Se le frecce Z seguono il piano o il valore Z"/>

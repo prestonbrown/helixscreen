@@ -2389,6 +2389,11 @@ translations:
   From Version: '이전 버전'
   From calibration: '보정 결과'
   From calibration, {} mm: '보정 결과, {} mm'
+  From the filament: '필라멘트에서'
+  From the lane: '레인에서'
+  From the material: '재료에서'
+  From the print file: '출력 파일에서'
+  From {}: '{}에서'
   Front: '전면'
   Front Left: '좌측 전면'
   Front Right: '우측 전면'
@@ -5907,6 +5912,12 @@ translations:
   The print ended before any layer was printed. Nothing was changed.: '레이어가 하나도 출력되기 전에 종료되었습니다. 변경된 내용이 없습니다.'
   The print ended before the first strip. Nothing was changed.: '첫 번째 스트립이 출력되기 전에 종료되었습니다. 변경된 내용이 없습니다.'
   The print file is damaged: '출력 파일이 손상되었습니다'
+  ? "The print file wins for the whole print.\nThen the lane, then Spoolman, then the material, then the printer config.\n\"Set by hand\": changed here or from another screen."
+  : '출력 파일이 출력 전체에서 우선합니다.
+
+    그다음 레인, Spoolman, 재료, 프린터 설정 순입니다.
+
+    "직접 설정": 여기나 다른 화면에서 변경됨.'
   The print is canceled and you judge the strips printed so far.: '출력이 취소되며 지금까지 출력된 스트립을 기준으로 판별합니다.'
   The print is canceled and you judge what has printed so far.: '출력이 취소되며 지금까지 출력된 부분을 기준으로 판별합니다.'
   The print is canceled and you pick the best band from what has printed so far.: '출력이 취소되며 지금까지 출력된 구간 중 최적 구간을 선택합니다.'
@@ -6831,6 +6842,7 @@ translations:
   When this spool runs out, the print pauses.: '이 스풀이 소진되면 출력이 일시정지됩니다.'
   Where UI sounds play: 'UI 사운드 출력 장치'
   Where sides converge: '양쪽 면이 수렴하는 위치'
+  Where this pressure advance came from: '이 압력 어드밴스의 출처'
   Where to look: '확인할 위치'
   Whether filament is loaded: '필라멘트 로드 여부'
   Which macro switches the ACE path back on: 'ACE 경로를 다시 켜는 매크로'

@@ -2373,6 +2373,11 @@ translations:
   "From Version": "Önceki Sürüm"
   From calibration: 'Kalibrasyondan'
   From calibration, {} mm: 'Kalibrasyondan, {} mm'
+  From the filament: 'Filamentten'
+  From the lane: 'Kanaldan'
+  From the material: 'Malzemeden'
+  From the print file: 'Baskı dosyasından'
+  From {}: '{} kaynağından'
   "Front": "Ön"
   "Front Left": "Ön Sol"
   "Front Right": "Ön Sağ"
@@ -6752,6 +6757,7 @@ translations:
   "When this spool runs out, the print pauses.": "Bu makara bittiğinde baskı duraklar."
   "Where UI sounds play": "Arayüz seslerinin çalınacağı yer"
   "Where sides converge": "Kenarların birleştiği yer"
+  Where this pressure advance came from: 'Bu basınç ilerlemesinin kaynağı'
   "Where to look": "Nereye bakmalı"
   "Whether filament is loaded": "Filamentin yüklü olup olmadığı"
   "Which macro switches the ACE path back on": "ACE yolunu yeniden açan makro"
@@ -7452,6 +7458,12 @@ translations:
   "The dryer is not answering. Set up ff-vds: {}": "Kurutucu yanıt vermiyor. ff-vds yapılandırın: {}"
   "The lowest strip you can pick: the one before you backed off.": "Seçebileceğiniz en alçak şerit: geri çekilmeden önceki şerit."
   "The print ended before the first strip. Nothing was changed.": "Baskı ilk şeritten önce sona erdi. Hiçbir ayar değiştirilmedi."
+  ? "The print file wins for the whole print.\nThen the lane, then Spoolman, then the material, then the printer config.\n\"Set by hand\": changed here or from another screen."
+  : 'Baskı dosyası tüm baskı boyunca geçerlidir.
+
+    Sonra kanal, Spoolman, malzeme ve yazıcı yapılandırması gelir.
+
+    "Elle ayarlandı": burada veya başka bir ekrandan değiştirildi.'
   "The print is canceled and you judge the strips printed so far.": "Baskı iptal edilir ve o ana kadar basılan şeritleri değerlendirirsiniz."
   "The printer has not confirmed the change. Use the emergency stop if the nozzle is too low.": "Yazıcı değişikliği doğrulamadı. Nozul çok alçaktaysa acil durdurmayı kullanın."
   "The printer has not reported its Z offset yet, so the coach cannot tell where to start. Try again once it is connected.": "Yazıcı henüz Z ofsetini bildirmediği için rehber başlangıç yüksekliğini belirleyemiyor. Bağlantı kurulduktan sonra tekrar deneyin."

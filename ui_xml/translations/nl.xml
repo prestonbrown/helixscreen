@@ -2287,6 +2287,11 @@
   <translation tag="From Version" nl="Van versie"/>
   <translation tag="From calibration" nl="Uit kalibratie"/>
   <translation tag="From calibration, {} mm" nl="Uit kalibratie, {} mm"/>
+  <translation tag="From the filament" nl="Van het filament"/>
+  <translation tag="From the lane" nl="Van de baan"/>
+  <translation tag="From the material" nl="Van het materiaal"/>
+  <translation tag="From the print file" nl="Uit het printbestand"/>
+  <translation tag="From {}" nl="Van {}"/>
   <translation tag="Front" nl="Voorkant"/>
   <translation tag="Front Left" nl="Linksvoor"/>
   <translation tag="Front Right" nl="Rechtsvoor"/>
@@ -5741,6 +5746,7 @@
   <translation tag="The print ended before any layer was printed. Nothing was changed." nl="De print eindigde voordat er een laag geprint was. Er is niets gewijzigd."/>
   <translation tag="The print ended before the first strip. Nothing was changed." nl="De print eindigde vóór de eerste strook. Er is niets gewijzigd."/>
   <translation tag="The print file is damaged" nl="Het printbestand is beschadigd"/>
+  <translation tag="The print file wins for the whole print.&#10;Then the lane, then Spoolman, then the material, then the printer config.&#10;&quot;Set by hand&quot;: changed here or from another screen." nl="Het printbestand gaat voor tijdens de hele print.&#10;Daarna de baan, dan Spoolman, dan het materiaal, dan de printerconfiguratie.&#10;&quot;Met de hand ingesteld&quot;: hier of op een ander scherm gewijzigd."/>
   <translation tag="The print is canceled and you judge the strips printed so far." nl="De print wordt geannuleerd en je beoordeelt de tot nu toe geprinte stroken."/>
   <translation tag="The print is canceled and you judge what has printed so far." nl="De print wordt geannuleerd en je beoordeelt wat er tot nu toe geprint is."/>
   <translation tag="The print is canceled and you pick the best band from what has printed so far." nl="De print wordt geannuleerd en je kiest de beste band uit wat er tot nu toe geprint is."/>
@@ -6622,6 +6628,7 @@
   <translation tag="When this spool runs out, the print pauses." nl="Als deze spoel op is, pauzeert de print."/>
   <translation tag="Where UI sounds play" nl="Waar UI-geluiden spelen"/>
   <translation tag="Where sides converge" nl="Waar de zijden samenkomen"/>
+  <translation tag="Where this pressure advance came from" nl="Waar deze pressure advance vandaan komt"/>
   <translation tag="Where to look" nl="Waar te kijken"/>
   <translation tag="Whether filament is loaded" nl="Of er filament geladen is"/>
   <translation tag="Whether the Z arrows follow the bed or the Z value" nl="Of de Z-pijlen het bed of de Z-waarde volgen"/>

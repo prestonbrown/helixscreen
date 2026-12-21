@@ -90,6 +90,7 @@ void LanePaApplier::detach() {
     state_observer_.reset();
     lifetime_.invalidate();
     job_.reset();
+    job_sets_pa_.reset();
     ++job_generation_;
     seen_.clear();
     baselined_ = false;
@@ -312,11 +313,28 @@ void LanePaApplier::on_job_start(IMoonrakerAPI* api, const std::string& filename
         });
 }
 
+std::optional<float> LanePaApplier::config_k(const std::string& extruder) const {
+    if (!job_) {
+        return std::nullopt;
+    }
+    const auto it = job_->config_k.find(extruder);
+    return it == job_->config_k.end() ? std::nullopt : std::optional<float>(it->second);
+}
+
+std::optional<float> LanePaApplier::filament_k(int spool_id) const {
+    if (!job_) {
+        return std::nullopt;
+    }
+    const auto it = job_->filament_k.find(spool_id);
+    return it == job_->filament_k.end() ? std::nullopt : std::optional<float>(it->second);
+}
+
 void LanePaApplier::on_analysis(IMoonrakerAPI* api, const std::string& filename,
                                 const FileAnalysisRecord& record) {
     if (!companion_available_ || !script_file_param(filename)) {
         return;
     }
+    job_sets_pa_ = record.sets_pressure_advance;
     if (record.sets_pressure_advance != std::optional<bool>(false)) {
         spdlog::info("[LanePaApplier] No lane table for {}: {}", filename,
                      record.sets_pressure_advance
@@ -344,6 +362,7 @@ void LanePaApplier::on_print_state_changed() {
     }
     if (!job_holds_machine(state)) {
         considered_file_.clear();
+        job_sets_pa_.reset();
     }
     if (state != PrintState::Printing) {
         return;

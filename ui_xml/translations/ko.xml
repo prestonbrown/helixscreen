@@ -2287,6 +2287,11 @@
   <translation tag="From Version" ko="이전 버전"/>
   <translation tag="From calibration" ko="보정 결과"/>
   <translation tag="From calibration, {} mm" ko="보정 결과, {} mm"/>
+  <translation tag="From the filament" ko="필라멘트에서"/>
+  <translation tag="From the lane" ko="레인에서"/>
+  <translation tag="From the material" ko="재료에서"/>
+  <translation tag="From the print file" ko="출력 파일에서"/>
+  <translation tag="From {}" ko="{}에서"/>
   <translation tag="Front" ko="전면"/>
   <translation tag="Front Left" ko="좌측 전면"/>
   <translation tag="Front Right" ko="우측 전면"/>
@@ -5741,6 +5746,7 @@
   <translation tag="The print ended before any layer was printed. Nothing was changed." ko="레이어가 하나도 출력되기 전에 종료되었습니다. 변경된 내용이 없습니다."/>
   <translation tag="The print ended before the first strip. Nothing was changed." ko="첫 번째 스트립이 출력되기 전에 종료되었습니다. 변경된 내용이 없습니다."/>
   <translation tag="The print file is damaged" ko="출력 파일이 손상되었습니다"/>
+  <translation tag="The print file wins for the whole print.&#10;Then the lane, then Spoolman, then the material, then the printer config.&#10;&quot;Set by hand&quot;: changed here or from another screen." ko="출력 파일이 출력 전체에서 우선합니다.&#10;그다음 레인, Spoolman, 재료, 프린터 설정 순입니다.&#10;&quot;직접 설정&quot;: 여기나 다른 화면에서 변경됨."/>
   <translation tag="The print is canceled and you judge the strips printed so far." ko="출력이 취소되며 지금까지 출력된 스트립을 기준으로 판별합니다."/>
   <translation tag="The print is canceled and you judge what has printed so far." ko="출력이 취소되며 지금까지 출력된 부분을 기준으로 판별합니다."/>
   <translation tag="The print is canceled and you pick the best band from what has printed so far." ko="출력이 취소되며 지금까지 출력된 구간 중 최적 구간을 선택합니다."/>
@@ -6622,6 +6628,7 @@
   <translation tag="When this spool runs out, the print pauses." ko="이 스풀이 소진되면 출력이 일시정지됩니다."/>
   <translation tag="Where UI sounds play" ko="UI 사운드 출력 장치"/>
   <translation tag="Where sides converge" ko="양쪽 면이 수렴하는 위치"/>
+  <translation tag="Where this pressure advance came from" ko="이 압력 어드밴스의 출처"/>
   <translation tag="Where to look" ko="확인할 위치"/>
   <translation tag="Whether filament is loaded" ko="필라멘트 로드 여부"/>
   <translation tag="Whether the Z arrows follow the bed or the Z value" ko="Z축 화살표 이동 방향 기준 (베드 이동 또는 Z 좌표 값)"/>

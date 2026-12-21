@@ -73,6 +73,15 @@ class LanePaApplier {
     void on_analysis(IMoonrakerAPI* api, const std::string& filename,
                      const FileAnalysisRecord& record);
 
+    /// What the running job's analysis said about pressure advance; unset while unknown or idle.
+    [[nodiscard]] std::optional<bool> job_sets_pressure_advance() const {
+        return job_sets_pa_;
+    }
+    /// The configured K of @p extruder, once a job's table has looked it up.
+    [[nodiscard]] std::optional<float> config_k(const std::string& extruder) const;
+    /// The Spoolman filament K of @p spool_id, once a job's table has fetched it.
+    [[nodiscard]] std::optional<float> filament_k(int spool_id) const;
+
     /// A job began on the printer without this screen starting it: load its table the same way.
     void on_print_state_changed();
 
@@ -127,6 +136,7 @@ class LanePaApplier {
     std::optional<JobTable> job_;
     /// The file on_job_start last looked at, until its job ends: a resume does not look again.
     std::string considered_file_;
+    std::optional<bool> job_sets_pa_;
     uint64_t job_generation_ = 0;
     ScriptSender script_sender_;
     std::map<std::string, Feeding> seen_;

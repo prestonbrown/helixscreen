@@ -2402,6 +2402,11 @@ translations:
   From Version: Von Version
   From calibration: 'Aus der Kalibrierung'
   From calibration, {} mm: 'Aus der Kalibrierung, {} mm'
+  From the filament: 'Vom Filament'
+  From the lane: 'Von der Spur'
+  From the material: 'Vom Material'
+  From the print file: 'Aus der Druckdatei'
+  From {}: 'Von {}'
   Front: 'Vorne'
   Front Left: 'Vorne links'
   Front Right: 'Vorne rechts'
@@ -5943,6 +5948,12 @@ translations:
   The print ended before any layer was printed. Nothing was changed.: Der Druck endete, bevor eine Schicht gedruckt wurde. Nichts wurde geändert.
   The print ended before the first strip. Nothing was changed.: Der Druck endete vor dem ersten Streifen. Nichts wurde geändert.
   The print file is damaged: Die Druckdatei ist beschädigt
+  ? "The print file wins for the whole print.\nThen the lane, then Spoolman, then the material, then the printer config.\n\"Set by hand\": changed here or from another screen."
+  : 'Die Druckdatei gilt für den ganzen Druck.
+
+    Danach die Spur, dann Spoolman, dann das Material, dann die Druckerkonfiguration.
+
+    "Von Hand eingestellt": hier oder auf einem anderen Bildschirm geändert.'
   The print is canceled and you judge the strips printed so far.: Der Druck wird abgebrochen, und du beurteilst die bisher gedruckten Streifen.
   The print is canceled and you judge what has printed so far.: "Der Druck wird abgebrochen und du beurteilst, was bisher gedruckt wurde."
   The print is canceled and you pick the best band from what has printed so far.: Der Druck wird abgebrochen und du wählst den besten Bereich aus dem bisher Gedruckten.
@@ -6866,6 +6877,7 @@ translations:
   When this spool runs out, the print pauses.: 'Wenn diese Spule ausläuft, pausiert der Druck.'
   Where UI sounds play: Wo UI-Töne abgespielt werden
   Where sides converge: Wo die Seiten zusammenlaufen
+  Where this pressure advance came from: 'Woher dieser Pressure Advance kommt'
   Where to look: "Worauf du achten musst"
   Whether filament is loaded: Ob Filament geladen ist
   Which macro switches the ACE path back on: 'Welches Makro den ACE-Pfad wieder einschaltet'

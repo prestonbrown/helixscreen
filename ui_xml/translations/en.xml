@@ -2287,6 +2287,11 @@
   <translation tag="From Version" en="From Version"/>
   <translation tag="From calibration" en="From calibration"/>
   <translation tag="From calibration, {} mm" en="From calibration, {} mm"/>
+  <translation tag="From the filament" en="From the filament"/>
+  <translation tag="From the lane" en="From the lane"/>
+  <translation tag="From the material" en="From the material"/>
+  <translation tag="From the print file" en="From the print file"/>
+  <translation tag="From {}" en="From {}"/>
   <translation tag="Front" en="Front"/>
   <translation tag="Front Left" en="Front Left"/>
   <translation tag="Front Right" en="Front Right"/>
@@ -5741,6 +5746,7 @@
   <translation tag="The print ended before any layer was printed. Nothing was changed." en="The print ended before any layer was printed. Nothing was changed."/>
   <translation tag="The print ended before the first strip. Nothing was changed." en="The print ended before the first strip. Nothing was changed."/>
   <translation tag="The print file is damaged" en="The print file is damaged"/>
+  <translation tag="The print file wins for the whole print.&#10;Then the lane, then Spoolman, then the material, then the printer config.&#10;&quot;Set by hand&quot;: changed here or from another screen." en="The print file wins for the whole print.&#10;Then the lane, then Spoolman, then the material, then the printer config.&#10;&quot;Set by hand&quot;: changed here or from another screen."/>
   <translation tag="The print is canceled and you judge the strips printed so far." en="The print is canceled and you judge the strips printed so far."/>
   <translation tag="The print is canceled and you judge what has printed so far." en="The print is canceled and you judge what has printed so far."/>
   <translation tag="The print is canceled and you pick the best band from what has printed so far." en="The print is canceled and you pick the best band from what has printed so far."/>
@@ -6622,6 +6628,7 @@
   <translation tag="When this spool runs out, the print pauses." en="When this spool runs out, the print pauses."/>
   <translation tag="Where UI sounds play" en="Where UI sounds play"/>
   <translation tag="Where sides converge" en="Where sides converge"/>
+  <translation tag="Where this pressure advance came from" en="Where this pressure advance came from"/>
   <translation tag="Where to look" en="Where to look"/>
   <translation tag="Whether filament is loaded" en="Whether filament is loaded"/>
   <translation tag="Whether the Z arrows follow the bed or the Z value" en="Whether the Z arrows follow the bed or the Z value"/>

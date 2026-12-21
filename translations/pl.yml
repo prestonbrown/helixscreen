@@ -2413,6 +2413,11 @@ translations:
   From Version: Od wersji
   From calibration: 'Z kalibracji'
   From calibration, {} mm: 'Z kalibracji, {} mm'
+  From the filament: 'Z filamentu'
+  From the lane: 'Z toru'
+  From the material: 'Z materiału'
+  From the print file: 'Z pliku wydruku'
+  From {}: 'Z {}'
   Front: Przód
   Front Left: Przód lewy
   Front Right: Przód prawy
@@ -6026,6 +6031,12 @@ translations:
   The print ended before any layer was printed. Nothing was changed.: Wydruk zakończył się przed wydrukowaniem jakiejkolwiek warstwy. Nic nie zmieniono.
   The print ended before the first strip. Nothing was changed.: Wydruk zakończył się przed pierwszym paskiem. Nic nie zmieniono.
   The print file is damaged: Plik wydruku jest uszkodzony
+  ? "The print file wins for the whole print.\nThen the lane, then Spoolman, then the material, then the printer config.\n\"Set by hand\": changed here or from another screen."
+  : 'Plik wydruku ma pierwszeństwo przez cały wydruk.
+
+    Potem tor, Spoolman, materiał i konfiguracja drukarki.
+
+    "Ustawione ręcznie": zmienione tutaj lub na innym ekranie.'
   The print is canceled and you judge the strips printed so far.: Wydruk zostanie anulowany, a ty ocenisz paski wydrukowane do tej pory.
   The print is canceled and you judge what has printed so far.: Wydruk zostanie anulowany, a ty ocenisz to, co już się wydrukowało.
   The print is canceled and you pick the best band from what has printed so far.: Wydruk zostanie anulowany, a ty wybierzesz najlepsze pasmo z tego, co już się wydrukowało.
@@ -6970,6 +6981,7 @@ translations:
   When this spool runs out, the print pauses.: Gdy ta szpula się skończy, wydruk zostanie wstrzymany.
   Where UI sounds play: Gdzie odtwarzane są dźwięki interfejsu
   Where sides converge: Gdzie strony się zbiegają
+  Where this pressure advance came from: 'Skąd pochodzi ta korekta ciśnienia'
   Where to look: Gdzie patrzeć
   Whether filament is loaded: Czy filament jest załadowany
   Which macro switches the ACE path back on: Które makro z powrotem włącza ścieżkę ACE
