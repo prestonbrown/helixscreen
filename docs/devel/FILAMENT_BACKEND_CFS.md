@@ -283,7 +283,8 @@ whole, `null` between commands, and a frame without the key leaves it as it was
   reaches the user once: here the backend claims the RPC report (`caller_surfaces_errors`), so
   GcodeErrorRouter's toast of the same `!!` prose stands down for the bridge's dialog. On stock
   firmware the `!!` copy is a coded raise the router decodes with unit and slot, so that dialog
-  is the report and `current_error()` stays empty for the refusal.
+  is the report: the ERROR lasts one sync, for telemetry, then settles to IDLE, and Reset's
+  `BOX_ERROR_CLEAR` clears the box's own error.
 - **Box faults:** the module latches a fatal fault per box in `boxes[i].fault` (`category`
   `fatal`, `title`, `message`) until the box answers OK again or a new command takes the path;
   the top level carries no `fault`. Outside a print an idle machine, or the app's failed command,

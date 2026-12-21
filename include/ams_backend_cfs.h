@@ -1623,8 +1623,8 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     BoxNotice box_notice_ = BoxNotice::None;
     std::string box_notice_detail_;
     /// The Failed notice is a script Klipper refused with a coded `!!` raise,
-    /// which GcodeErrorRouter shows decoded; current_error() leaves it to that
-    /// dialog. Under mutex_.
+    /// which GcodeErrorRouter shows decoded; it settles to IDLE once AmsState
+    /// has seen it. Under mutex_.
     bool failure_shown_by_console_ = false;
     /// The stopped command's message as last applied. Under mutex_.
     std::string box_stopped_message_;

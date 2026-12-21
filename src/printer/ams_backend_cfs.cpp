@@ -3867,13 +3867,29 @@ void AmsBackendCfs::abort_action_state(const MoonrakerError& err, bool script_se
                 BoxNotice::Failed,
                 box_fault_ ? *box_fault_ : MoonrakerError::extract_friendly_message(err.message));
             // Stock firmware raises the refusal as a coded `!!` line, decoded with
-            // its unit and slot by GcodeErrorRouter. box.py's line is prose, and
-            // the module's latched fault is what the app's dialog shows.
+            // its unit and slot by GcodeErrorRouter: that dialog is the report.
+            // box.py's line is prose, and the module's latched fault is what the
+            // app's dialog shows.
             failure_shown_by_console_ =
                 macro_variant_ != CfsMacroVariant::Fork && err.raised_by_klipper();
         }
     }
     emit_event(EVENT_STATE_CHANGED);
+    // Stock holds no fault of the app's: the box's own error clears with
+    // BOX_ERROR_CLEAR. The ERROR stays one sync, long enough for AmsState and
+    // telemetry to see the operation fail, then settles to IDLE.
+    lifetime_.defer("AmsBackendCfs::settle_console_failure", [this]() {
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            if (system_info_.action != AmsAction::ERROR || box_notice_ != BoxNotice::Failed ||
+                !failure_shown_by_console_) {
+                return;
+            }
+            clear_box_notice_locked(BoxNotice::Failed);
+            system_info_.action = AmsAction::IDLE;
+        }
+        emit_event(EVENT_STATE_CHANGED);
+    });
 }
 
 AmsError AmsBackendCfs::dispatch_action_script(std::string gcode) {
@@ -4684,10 +4700,6 @@ void AmsBackendCfs::settle_finished_action_locked() {
 std::optional<helix::ErrorEvent> AmsBackendCfs::current_error() const {
     std::lock_guard<std::mutex> lock(mutex_);
     if (system_info_.action != AmsAction::ERROR || system_info_.operation_detail.empty()) {
-        return std::nullopt;
-    }
-    // GcodeErrorRouter's dialog for the coded raise is this fault's one report.
-    if (box_notice_ == BoxNotice::Failed && failure_shown_by_console_) {
         return std::nullopt;
     }
     // AmsErrorBridge polls this on the rising edge into ERROR.

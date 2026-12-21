@@ -24,9 +24,11 @@
 #include "recovery_modal_presenter.h"
 #include "rpc_error_correlation.h"
 #include "rpc_error_policy.h"
+#include "system/telemetry_manager.h"
 #include "test_helpers/backend_harness.h"
 #include "test_helpers/cfs_box_fixtures.h"
 #include "test_helpers/cfs_test_access.h"
+#include "test_helpers/telemetry_test_fixture.h"
 
 #include <fstream>
 #include <string>
@@ -144,7 +146,43 @@ struct RefusalSurfaceFixture : public LVGLUITestFixture {
     std::vector<helix::ui::NotificationEvent> notified;
 };
 
+struct RefusalTelemetryFixture : public RefusalSurfaceFixture, public TelemetryTestFixture {};
+
 } // namespace
+
+TEST_CASE_METHOD(RefusalTelemetryFixture,
+                 "A stock CFS refusal is recorded as failed and leaves nothing to reset",
+                 "[ams][cfs][operation][telemetry][reset]") {
+    auto& tm = TelemetryManager::instance();
+    tm.set_enabled(true);
+    auto guards = tm.init_filament_op_observer();
+    feed(test::make_cfs_status_json());
+    feed(json{{"filament_switch_sensor filament_sensor", {{"filament_detected", true}}},
+              {"box", {{"filament", 1}}}});
+
+    REQUIRE(backend->unload_filament(0).success());
+    AmsState::instance().sync_from_backend();
+    console(std::string("!! ") + kKey849);
+    script_refused(kKey849);
+    settle(0);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+
+    // The firmware's coded dialog is the report, and BOX_ERROR_CLEAR is what
+    // clears the box: the app holds no ERROR of its own for Reset to clear.
+    CHECK(backend->get_system_info().action == AmsAction::IDLE);
+    CHECK(lv_subject_get_int(AmsState::instance().get_ams_action_subject()) ==
+          static_cast<int>(AmsAction::IDLE));
+    tm.flush_filament_ops();
+    std::vector<json> ops;
+    for (const auto& e : tm.get_queue_snapshot()) {
+        if (e.value("event", "") == "filament_op") {
+            ops.push_back(e);
+        }
+    }
+    REQUIRE(ops.size() == 1);
+    CHECK(ops[0]["op"] == "unload");
+    CHECK(ops[0]["outcome"] == "failed");
+}
 
 TEST_CASE_METHOD(RefusalSurfaceFixture,
                  "A stock CFS refusal shows the firmware's coded dialog and nothing else",
@@ -162,7 +200,6 @@ TEST_CASE_METHOD(RefusalSurfaceFixture,
     script_refused(kKey849);
     settle(400);
 
-    REQUIRE(backend->get_system_info().action == AmsAction::ERROR);
     INFO("first surface: " << shown_text());
     CHECK(surfaces() == 1);
     CHECK(shown_text().find("unit 1 slot A") != std::string::npos);
