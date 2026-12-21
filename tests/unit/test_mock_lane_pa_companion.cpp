@@ -86,3 +86,13 @@ TEST_CASE("a print of an edited copy of the file gets its table",
     CHECK(rig.material_pa_applied() == "LANE");
     CHECK(rig.status()["helix_lane_pa"]["job_rows"].contains("0"));
 }
+
+TEST_CASE("a lane row applies at print start with the material switch off",
+          "[lane_pa][mock][material_zoffset]") {
+    CompanionMock rig;
+    REQUIRE(rig.mock.gcode_script("SAVE_VARIABLE VARIABLE=helix_material_pa_enabled VALUE=0") == 0);
+    REQUIRE(rig.mock.gcode_script(std::string("HELIX_PA_TABLE FILE=") + kJob +
+                                  " LANE=0 EXTRUDER=extruder PA=0.04500") == 0);
+    REQUIRE(rig.mock.impl().start_print_internal(kJob));
+    CHECK(rig.material_pa_applied() == "LANE");
+}

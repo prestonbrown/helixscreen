@@ -4,8 +4,9 @@
 The C++ side (include/material_pa.h, tests/unit/test_material_pa.cpp) writes
 helix_pa_<key>_* into [save_variables]; this renders the shipped macro against
 those names with Klipper's template delimiters and checks the command it sends
-at print start: the material's entry, else the extruder's config values, every
-parameter named, nothing at all while the switch is off.
+at print start: the loaded lane's row, else the material's entry, else the
+extruder's config values, every parameter named; with the switch off, only a
+lane row.
 """
 
 import textwrap
@@ -187,9 +188,11 @@ def test_the_offset_macro_hands_over_its_key(material, key):
     assert f'_HELIX_MATERIAL_PA KEY="{key}"' in lines
 
 
-def test_the_offset_macro_leaves_pa_alone_while_it_is_off():
+def test_the_offset_macro_hands_over_its_key_with_the_switch_off():
+    # The lane's own K does not wait for the material switch, so the PA macro
+    # always runs and decides.
     lines = offset_macro_lines("PLA", {})
-    assert not any(line.startswith("_HELIX_MATERIAL_PA") for line in lines)
+    assert '_HELIX_MATERIAL_PA KEY="pla"' in lines
 
 
 # --- the lane table of the helix_lane_pa companion ---------------------------
@@ -241,8 +244,14 @@ def test_without_the_companion_the_material_entry_applies():
     assert len(pa_lines(lines)) == 1
 
 
-def test_the_lane_table_waits_for_the_material_switch():
+def test_the_lane_row_applies_with_the_material_switch_off():
     p = with_lane_table(LANE_ROWS)
+    p["save_variables"]["variables"]["helix_material_pa_enabled"] = 0
+    assert render("_HELIX_MATERIAL_PA", p, {"KEY": "pla"}) == ["_HELIX_MATERIAL_PA_LANE"]
+
+
+def test_the_material_switch_off_and_no_lane_row_sends_nothing():
+    p = with_lane_table(LANE_ROWS, loaded="lane2")
     p["save_variables"]["variables"]["helix_material_pa_enabled"] = 0
     assert render("_HELIX_MATERIAL_PA", p, {"KEY": "pla"}) == []
 
