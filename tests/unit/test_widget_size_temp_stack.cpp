@@ -35,10 +35,12 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/panel_widget_size_harness.h"
 #include "../test_helpers/sample_checks.h"
+#include "../test_helpers/scoped_animations_enabled.h"
 #include "../test_helpers/scoped_breakpoint.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "lvgl/src/misc/lv_event_private.h"
 #include "panel_widget_size.h"
+#include "printer_state.h"
 #include "src/ui/panel_widgets/temp_stack_widget.h"
 
 #include <utility>
@@ -512,4 +514,34 @@ TEST_CASE_METHOD(LVGLUITestFixture, "temp_stack at 1x1 keeps the beside gap",
         CHECK(lv_obj_get_style_flex_flow(row, LV_PART_MAIN) == LV_FLEX_FLOW_ROW);
         CHECK(reading.x1 - icon.x2 - 1 == theme_manager_get_spacing("space_xs"));
     }
+}
+
+// A heater icon pulsing under an overlay, or on a page that is not showing,
+// repaints every frame for nothing (prestonbrown/helixscreen#2374).
+TEST_CASE_METHOD(LVGLUITestFixture, "TempStackWidget: the heating pulse runs only while on screen",
+                 "[temp_stack][covered]") {
+    helix::ui::ScopedAnimationsEnabled animations;
+    REQUIRE(animations.available());
+    animations.set(true);
+
+    auto& temps = state().temperature_state();
+    lv_subject_set_int(temps.get_active_extruder_temp_subject(), 250);
+    lv_subject_set_int(temps.get_active_extruder_target_subject(), 2000);
+
+    PanelWidgetHarness<TempStackWidget> h(test_screen(), "temp_stack", state(), nullptr);
+    helix::ui::UpdateQueue::instance().drain();
+
+    const uint32_t not_shown = lv_anim_count_running();
+    h.widget().on_activate();
+    const uint32_t shown = lv_anim_count_running();
+    CHECK(shown > not_shown);
+
+    h.widget().on_deactivate();
+    CHECK(lv_anim_count_running() == not_shown);
+
+    h.widget().on_activate();
+    CHECK(lv_anim_count_running() == shown);
+
+    lv_subject_set_int(temps.get_active_extruder_target_subject(), 0);
+    helix::ui::UpdateQueue::instance().drain();
 }

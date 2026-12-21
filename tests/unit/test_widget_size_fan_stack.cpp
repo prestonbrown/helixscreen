@@ -790,6 +790,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "fan_stack columns spin a bigger glyph about
 
     {
         PanelWidgetHarness<FanStackWidget> h(test_screen(), "fan_stack", state());
+        h.widget().on_activate();
         lv_obj_t* icon = h.child("fan_stack_part_icon");
         lv_obj_t* row = h.child("fan_stack_part_row");
         REQUIRE(icon != nullptr);
@@ -1012,4 +1013,45 @@ TEST_CASE_METHOD(LVGLUITestFixture, "fan_stack draws the icon its configure card
     PanelWidgetHarness<FanStackWidget> gone(
         test_screen(), HarnessConfig{{{"icon", "custom:not_there"}}}, "fan_stack", state());
     CHECK(std::string(lv_label_get_text(gone.child("fan_stack_part_icon"))) == fan);
+}
+
+// A fan icon spinning under an overlay, or on a page that is not showing,
+// repaints every frame for nothing (prestonbrown/helixscreen#2374).
+TEST_CASE_METHOD(LVGLUITestFixture, "fan_stack: the spin runs only while the tile is on screen",
+                 "[fan_stack][animations]") {
+    auto& display = helix::DisplaySettingsManager::instance();
+    struct AnimationsGuard {
+        helix::DisplaySettingsManager& display;
+        bool previous;
+        ~AnimationsGuard() {
+            display.set_animations_enabled(previous);
+        }
+    } animations_guard{display, display.get_animations_enabled()};
+    display.set_animations_enabled(true);
+
+    state().fan_state().init_fans(
+        {"fan", "heater_fan hotend_fan", "fan_generic chamber_circulation"});
+    state().fan_state().update_fan_speed("fan", 0.35);
+    helix::ui::UpdateQueue::instance().drain();
+
+    PanelWidgetHarness<FanStackWidget> h(test_screen(), "fan_stack", state());
+    lv_obj_t* icon = h.child("fan_stack_part_icon");
+    REQUIRE(icon != nullptr);
+    process_lvgl(30);
+
+    // Not yet shown: a tile on another home page never spins.
+    CHECK(lv_anim_get(icon, helix::ui::fan_spin_anim_cb) == nullptr);
+
+    h.widget().on_activate();
+    CHECK(lv_anim_get(icon, helix::ui::fan_spin_anim_cb) != nullptr);
+
+    // An overlay covers Home; the fan keeps turning on the printer.
+    h.widget().on_deactivate();
+    CHECK(lv_anim_get(icon, helix::ui::fan_spin_anim_cb) == nullptr);
+    state().fan_state().update_fan_speed("fan", 0.60);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(lv_anim_get(icon, helix::ui::fan_spin_anim_cb) == nullptr);
+
+    h.widget().on_activate();
+    CHECK(lv_anim_get(icon, helix::ui::fan_spin_anim_cb) != nullptr);
 }

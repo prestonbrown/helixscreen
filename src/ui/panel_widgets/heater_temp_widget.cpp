@@ -118,6 +118,7 @@ void HeaterTempWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
     // Bind the heating icon animator. The binder owns its own temperature
     // observers, so this widget keeps none of its own just to feed an icon tint.
     icon_binder_.bind(widget_obj_, printer_state_, cfg_.heater);
+    icon_binder_.set_on_screen(false); // on_activate() starts the pulse
     full_page_.attach(widget_obj);
     install_delete_hook(widget_obj);
 
@@ -141,10 +142,12 @@ void HeaterTempWidget::on_hooked_root_deleted() {
 }
 
 void HeaterTempWidget::on_activate() {
+    icon_binder_.set_on_screen(true);
     full_page_.activate();
 }
 
 void HeaterTempWidget::on_deactivate() {
+    icon_binder_.set_on_screen(false);
     full_page_.deactivate();
 }
 
