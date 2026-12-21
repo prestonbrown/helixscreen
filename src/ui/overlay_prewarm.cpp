@@ -62,6 +62,13 @@ void OverlayPrewarm::start() {
     if (timer_.get() || steps_.empty()) {
         return;
     }
+    // Retention would free every tree a step builds: never poll for it.
+    if (!OverlayRetention::instance().may_ever_retain()) {
+        spdlog::debug("[OverlayPrewarm] closed trees are never kept here; {} steps dropped",
+                      steps_.size());
+        steps_.clear();
+        return;
+    }
     timer_.reset(lv_timer_create(&OverlayPrewarm::on_timer, kPrewarmPollMs, this));
 }
 

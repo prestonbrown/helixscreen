@@ -204,7 +204,7 @@ bool OverlayBase::prebuild(lv_obj_t* parent_screen) {
     }
     overlay_root_ = root;
     open_overlays().add(this);
-    // Registered as a closed tree is, so a theme or layout rebuild reaches it.
+    // Registered as a closed tree is, so a layout rebuild frees it.
     helix::nav::register_overlay(overlay_root_, this);
     if (!retention.retain_closed(*this)) {
         destroy_overlay_ui();
@@ -354,8 +354,9 @@ void OverlayBase::teardown_tree(lv_obj_t*& cached_panel, bool unless_reshown) {
     });
     hooks.owner = teardown_owner_.token();
     if (unless_reshown) {
+        // An open drained here has only queued its push: is_open() counts that.
         hooks.keep_after_drain = [this]() {
-            return overlay_root_ && helix::nav::is_in_stack(overlay_root_);
+            return overlay_root_ && helix::nav::is_open(overlay_root_);
         };
     }
     helix::ui::teardown_overlay_ui(overlay_root_, get_name(), helix::ui::TeardownDelete::Deferred,
@@ -469,9 +470,32 @@ lv_obj_t* OverlayBase::create_overlay_from_xml(lv_obj_t* parent, const char* com
     return overlay_root_;
 }
 
+void OverlayBase::drop_closed_tree_for_rebuild() {
+    spdlog::debug("[OverlayBase::rebuild] {} — closed tree kept for a reopen is freed", get_name());
+    helix::ui::OverlayRetention::instance().forget(this);
+    lv_obj_t* old_root = overlay_root_;
+    overlay_root_ = nullptr;
+    helix::nav::clear_on_close(old_root);
+    helix::nav::unregister_overlay(old_root);
+    // Deleted now and detached first, as rebuild() deletes an open tree: the
+    // component's styles may already be freed, and the views rebuilt after this
+    // one lay out the same screen.
+    helix::ui::reset_input_within(old_root);
+    helix::ui::safe_delete_subtree(old_root);
+    shown_root_ = nullptr;
+    shown_root_ref_ = nullptr;
+    open_overlays().remove(this);
+    on_ui_destroyed();
+}
+
 bool OverlayBase::rebuild() {
     if (!overlay_root_ || !parent_screen_) {
         spdlog::debug("[OverlayBase::rebuild] {} — no widget, skipping", get_name());
+        return false;
+    }
+
+    if (helix::ui::OverlayRetention::instance().is_retained(this)) {
+        drop_closed_tree_for_rebuild();
         return false;
     }
 

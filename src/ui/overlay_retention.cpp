@@ -2,8 +2,13 @@
 
 #include "overlay_retention.h"
 
+#include "ui_nav_backdrop.h"
+
+#include "core/observer_factory.h"
+#include "core/subject.h"
 #include "core/update_queue.h"
 #include "overlay_base.h"
+#include "theme_manager.h"
 
 #include <spdlog/spdlog.h>
 
@@ -29,8 +34,12 @@ OverlayRetentionBudget system_budget() {
 
 } // namespace
 
+bool overlay_retention_possible(const MemoryInfo& mem) {
+    return kRetainClosedOverlays && mem.is_good_device();
+}
+
 OverlayRetentionBudget overlay_retention_budget(const MemoryInfo& mem, MemoryPressureLevel level) {
-    if (!kRetainClosedOverlays || !mem.is_good_device() || mem.is_low_memory() ||
+    if (!overlay_retention_possible(mem) || mem.is_low_memory() ||
         level >= MemoryPressureLevel::warning) {
         return {};
     }
@@ -122,6 +131,24 @@ void OverlayRetention::enable() {
                 });
             });
     }
+    // Shared styles follow a theme change in place; colors a build set by hand
+    // (canvases, charts, local styles) keep the old palette. The subject also
+    // fires on subscription and on a re-apply of the same palette.
+    lv_subject_t* theme = theme_manager_get_changed_subject();
+    if (helix::subject_is_live(theme)) {
+        palette_key_ = active_palette_key();
+        theme_observer_ = observe<int>(
+            theme, this,
+            [](OverlayRetention* self, int) {
+                std::string key = active_palette_key();
+                if (key == self->palette_key_) {
+                    return;
+                }
+                self->palette_key_ = std::move(key);
+                self->release_all("theme change");
+            },
+            subject_never_freed());
+    }
 }
 
 void OverlayRetention::disable() {
@@ -129,6 +156,7 @@ void OverlayRetention::disable() {
         MemoryMonitor::instance().remove_pressure_responder(responder_id_);
         responder_id_ = 0;
     }
+    theme_observer_.reset();
     release_all("retention off");
     enabled_ = false;
 }
@@ -142,6 +170,13 @@ OverlayRetentionBudget OverlayRetention::current_budget() const {
         return {};
     }
     return budget_source_ ? budget_source_() : system_budget();
+}
+
+bool OverlayRetention::may_ever_retain() const {
+    if (!enabled_) {
+        return false;
+    }
+    return budget_source_ || overlay_retention_possible(get_system_memory_info());
 }
 
 bool OverlayRetention::retain_closed(OverlayBase& overlay) {

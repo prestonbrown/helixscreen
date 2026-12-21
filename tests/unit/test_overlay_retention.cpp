@@ -14,8 +14,10 @@
 #include "../test_helpers/process_async_timers.h"
 #include "../test_helpers/widget_in_tree.h"
 #include "core/update_queue.h"
+#include "layout_manager.h"
 #include "overlay_base.h"
 #include "overlay_retention.h"
+#include "theme_manager.h"
 
 #include "../catch_amalgamated.hpp"
 
@@ -129,8 +131,13 @@ class CountingOverlay : public OverlayBase {
     const char* get_name() const override {
         return "CountingOverlay";
     }
+    void on_deactivating(DeactivateReason reason) override {
+        ++deactivate_calls;
+        OverlayBase::on_deactivating(reason);
+    }
 
     int create_calls = 0;
+    int deactivate_calls = 0;
 
   private:
     int children_;
@@ -291,12 +298,93 @@ TEST_CASE_METHOD(RetentionFixture, "under memory pressure the prebuild builds no
     CHECK(overlay.get_root() == nullptr);
 }
 
-TEST_CASE_METHOD(RetentionFixture, "a layout rebuild reaches a prebuilt tree never shown",
+TEST_CASE_METHOD(RetentionFixture,
+                 "a layout change frees a prebuilt tree and its first open builds at the new "
+                 "layout",
                  "[overlay_retention][overlay_prewarm]") {
     CountingOverlay overlay;
     REQUIRE(overlay.prebuild(test_screen()));
-    NavigationManager::instance().rebuild_active_views();
+    lv_obj_t* prebuilt = overlay.get_root();
+    NavigationManager::instance().rebuild_for_layout_change(helix::LayoutChange::Restyle);
     settle();
+    process_async_timers();
+    CHECK(overlay.get_root() == nullptr);
+    CHECK_FALSE(helix::test::widget_in_tree(prebuilt));
+    CHECK_FALSE(OverlayRetention::instance().is_retained(&overlay));
+    CHECK(overlay.create_calls == 1);
+
+    open_and_close(overlay);
     CHECK(overlay.create_calls == 2);
-    CHECK(overlay.get_root() != nullptr);
+}
+
+TEST_CASE_METHOD(RetentionFixture, "a layout change never deactivates a closed kept overlay again",
+                 "[overlay_retention]") {
+    CountingOverlay overlay;
+    open_and_close(overlay);
+    REQUIRE(OverlayRetention::instance().is_retained(&overlay));
+    const int deactivations = overlay.deactivate_calls;
+
+    // A closed overlay's exit path (a re-park, heaters off) ran when it closed.
+    NavigationManager::instance().rebuild_for_layout_change(helix::LayoutChange::Restyle);
+    settle();
+    process_async_timers();
+    CHECK(overlay.deactivate_calls == deactivations);
+    CHECK(overlay.get_root() == nullptr);
+
+    open_and_close(overlay);
+    CHECK(overlay.create_calls == 2);
+}
+
+TEST_CASE_METHOD(RetentionFixture, "an open queued before a kept tree is freed keeps that tree",
+                 "[overlay_retention]") {
+    CountingOverlay overlay;
+    open_and_close(overlay);
+    lv_obj_t* kept = overlay.get_root();
+    REQUIRE(OverlayRetention::instance().is_retained(&overlay));
+
+    // The release drains the queue first, and the open in it queues its push.
+    bool shown = false;
+    helix::ui::queue_update("test reopen",
+                            [this, &overlay, &shown]() { shown = overlay.show(test_screen()); });
+    OverlayRetention::instance().release_all("test");
+    settle();
+    process_async_timers();
+
+    REQUIRE(shown);
+    CHECK(overlay.get_root() == kept);
+    CHECK(helix::test::widget_in_tree(kept));
+    CHECK(NavigationManager::instance().is_panel_on_top(kept));
+    CHECK(overlay.create_calls == 1);
+
+    NavigationManager::instance().go_back();
+    settle();
+    process_async_timers();
+}
+
+TEST_CASE_METHOD(RetentionFixture, "a palette change frees the kept trees", "[overlay_retention]") {
+    CountingOverlay overlay;
+    open_and_close(overlay);
+    REQUIRE(OverlayRetention::instance().is_retained(&overlay));
+
+    SECTION("the same palette applied again keeps them") {
+        theme_manager_notify_change();
+        settle();
+        process_async_timers();
+        CHECK(overlay.get_root() != nullptr);
+        CHECK(OverlayRetention::instance().is_retained(&overlay));
+    }
+    SECTION("another palette frees them, and the next open builds in it") {
+        REQUIRE(theme_manager_supports_dark_mode());
+        REQUIRE(theme_manager_supports_light_mode());
+        theme_manager_toggle_dark_mode();
+        settle();
+        process_async_timers();
+        const bool freed = overlay.get_root() == nullptr;
+        theme_manager_toggle_dark_mode();
+        settle();
+        process_async_timers();
+        CHECK(freed);
+        open_and_close(overlay);
+        CHECK(overlay.create_calls == 2);
+    }
 }

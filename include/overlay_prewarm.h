@@ -51,7 +51,8 @@ class OverlayPrewarm {
 
     /// Queue a step; steps run in the order added.
     void add(std::string name, std::function<void()> step);
-    /// Start polling for quiet moments (idempotent).
+    /// Start polling for quiet moments (idempotent). Where OverlayRetention can
+    /// never keep a tree, drops the steps and polls nothing.
     void start();
     /// Stop polling and drop the steps left.
     void stop();
@@ -61,6 +62,9 @@ class OverlayPrewarm {
 
     std::size_t pending() const {
         return steps_.size();
+    }
+    bool polling() const {
+        return timer_.get() != nullptr;
     }
 
     /// nullptr restores the app's own conditions.

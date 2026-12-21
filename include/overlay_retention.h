@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include "core/observer_guard.h"
 #include "memory_monitor.h"
 #include "memory_utils.h"
 #include "overlay_base.h"
@@ -9,6 +10,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <list>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -38,6 +40,10 @@ struct OverlayRetentionBudget {
         return max_bytes > 0 && max_trees > 0;
     }
 };
+
+/// Whether a board with @p mem can keep a closed tree at any pressure: never on
+/// the ESP32 or below the good RAM tier.
+bool overlay_retention_possible(const MemoryInfo& mem);
 
 /// The budget for the memory the system has now: none below the good RAM
 /// tier, while available memory is low, or under warning pressure or worse;
@@ -91,7 +97,9 @@ class RetainedTreeLru {
  * hidden and registered, and the next show() pushes it as it is. Trees leave
  * the set least recently closed first when a newer one needs the room, all at
  * once when MemoryMonitor reports warning pressure, and one by one when
- * their overlay is shown, embedded, destroyed or cleaned up. Main thread only.
+ * their overlay is shown, embedded, destroyed or cleaned up, and all at once
+ * on a palette change: colors a build paints by hand would show the old theme.
+ * Main thread only.
  *
  * Off until enable(): the app turns it on at startup, so a unit test sees the
  * destroy-on-close behavior unless it opts in.
@@ -102,7 +110,8 @@ class OverlayRetention {
 
     static OverlayRetention& instance();
 
-    /// Turn retention on and register the pressure responder (idempotent).
+    /// Turn retention on and register the pressure responder and the theme
+    /// observer (idempotent).
     void enable();
     /// Turn it off, releasing every kept tree.
     void disable();
@@ -130,6 +139,8 @@ class OverlayRetention {
     /// system one (meminfo + MemoryMonitor).
     void set_budget_source(BudgetSource source);
     OverlayRetentionBudget current_budget() const;
+    /// False when no budget this session can grant will ever keep a tree.
+    bool may_ever_retain() const;
 
   private:
     OverlayRetention() = default;
@@ -139,6 +150,9 @@ class OverlayRetention {
     RetainedTreeLru lru_;
     BudgetSource budget_source_ = nullptr;
     MemoryMonitor::PressureResponderId responder_id_ = 0;
+    ObserverGuard theme_observer_;
+    /// The palette the kept trees were built in.
+    std::string palette_key_;
 };
 
 } // namespace helix::ui
