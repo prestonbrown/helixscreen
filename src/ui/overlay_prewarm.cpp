@@ -3,12 +3,12 @@
 #include "overlay_prewarm.h"
 
 #include "ui_modal.h"
-#include "ui_nav_manager.h"
+#include "ui_nav.h"
 
 #include "app_globals.h"
 #include "klippy_state.h"
 #include "overlay_retention.h"
-#include "print_job_state.h"
+#include "print_lifecycle_state.h"
 #include "printer_network_state.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
@@ -24,14 +24,12 @@ namespace {
 
 PrewarmConditions app_conditions() {
     PrewarmConditions c;
-    auto& nav = NavigationManager::instance();
     auto& printer = get_printer_state();
     c.klippy_ready = lv_subject_get_int(printer.network_state().get_klippy_state_subject()) ==
                      static_cast<int>(KlippyState::READY);
     const auto& print = printer.print_state();
-    c.printing = printer_has_job(print.get_print_job_state()) || print.is_print_in_progress() ||
-                 print.is_in_print_start();
-    c.screen_busy = nav.has_open_overlays() || !ModalStack::instance().empty();
+    c.printing = job_holds_machine(print.get_print_lifecycle());
+    c.screen_busy = helix::nav::has_open_overlays() || !ModalStack::instance().empty();
     c.idle_ms = lv_display_get_inactive_time(nullptr);
     c.memory_allows = OverlayRetention::instance().current_budget().allows_any();
     return c;
