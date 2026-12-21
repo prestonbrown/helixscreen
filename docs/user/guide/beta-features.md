@@ -62,7 +62,7 @@ The iPhone and iPad app gets betas through Apple's TestFlight. There is no chann
 
 ### BigTreeTech K-Touch
 
-The [browser flasher](https://helixscreen.org/flash/) installs the newest stable firmware. For the beta firmware, download the K-Touch zip from the beta's release page and flash it from a terminal, as in [Updating the K-Touch](install-esp32.md#updating).
+The [browser flasher](https://helixscreen.org/flash/) offers the current beta beside the stable release. Pick **Beta** and leave **Erase the panel first** unticked to keep the panel's WiFi and settings; going back to stable works the same way. A panel that already runs a beta gets the newest beta selected for it.
 
 ---
 
