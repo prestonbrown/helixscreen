@@ -30,9 +30,33 @@ PluginFeatureMap parse_plugin_features(const nlohmann::json& status_result) {
             saving != nullptr && saving->is_boolean()) {
             entry.saving = saving->get<bool>();
         }
+        // A companions feature lists its modules; one whose include repair
+        // edited Klipper's block says so.
+        if (const nlohmann::json* modules = json_util::find_member(value, "companions");
+            modules != nullptr && modules->is_object()) {
+            for (auto m = modules->begin(); m != modules->end(); ++m) {
+                if (m.value().is_object() &&
+                    json_util::safe_bool(m.value(), "restart_required", false)) {
+                    entry.restart_message = json_util::safe_string(m.value(), "message", "");
+                    if (entry.restart_message.empty()) {
+                        entry.restart_message = "Klipper must be restarted";
+                    }
+                    break;
+                }
+            }
+        }
         features[it.key()] = std::move(entry);
     }
     return features;
+}
+
+std::string plugin_restart_message(const PluginFeatureMap& features) {
+    for (const auto& [name, entry] : features) {
+        if (!entry.restart_message.empty()) {
+            return entry.restart_message;
+        }
+    }
+    return {};
 }
 
 bool plugin_feature_reported(bool plugin_available, const PluginFeatureMap& features,

@@ -10,6 +10,7 @@
 
 #include "ui_ams_device_operations_overlay.h"
 #include "ui_callback_helpers.h"
+#include "ui_config_restart_offer.h"
 #include "ui_emergency_stop.h"
 #include "ui_modal.h"
 #include "ui_overlay_retraction_settings.h"
@@ -68,17 +69,6 @@ void query_plr_mesh_include() {
         [](const MoonrakerError&) {});
 }
 
-/// The restart a mesh-include change ends in. The restart is machine-moving,
-/// so it keeps its own confirmation, separate from the change's.
-void offer_klipper_restart() {
-    helix::ui::modal_confirm(
-        lv_tr("Restart Klipper?"),
-        lv_tr("The change takes effect after Klipper restarts. This will restart Klipper. "
-              "Any active operations will be interrupted."),
-        ModalSeverity::Warning, lv_tr("Restart"),
-        [] { EmergencyStopOverlay::instance().restart_klipper(); });
-}
-
 /// Send the mesh-include action the user confirmed. The reply republishes
 /// the row's state and offers the restart; both touch LVGL, and the client
 /// delivers on its own thread, so they hop to the main thread.
@@ -89,16 +79,14 @@ void apply_plr_mesh_include(bool add) {
     }
     plr_rpc::mesh_include_action(
         *api, add,
-        [](bool present, bool changed) {
-            helix::ui::queue_update(
-                "PrintingSettingsOverlay::plr_mesh_include_applied", [present, changed]() {
-                    get_printer_state().plugin_status_state().set_plr_mesh_include(present);
-                    // A no-op action (the include appeared between the ask and
-                    // the confirm) changed nothing, so no restart is owed.
-                    if (changed) {
-                        offer_klipper_restart();
-                    }
-                });
+        [](const plr_rpc::MeshIncludeReply& reply) {
+            helix::ui::queue_update("PrintingSettingsOverlay::plr_mesh_include_applied", [reply]() {
+                get_printer_state().plugin_status_state().set_plr_mesh_include(reply.present);
+                // A no-op action (the include appeared between the ask and
+                // the confirm) changed nothing, so no restart is owed.
+                helix::ui::announce_config_edit(reply.message, reply.restart_required,
+                                                reply.changed);
+            });
         },
         [](const MoonrakerError& err) {
             spdlog::warn("[Settings] Changing the plr mesh include failed: {}", err.message);

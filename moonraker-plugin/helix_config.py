@@ -33,8 +33,10 @@ Moonraker; HelixConfig wires them to endpoints.
 from __future__ import annotations
 
 import asyncio
+import configparser
 import difflib
 import glob
+import io
 import logging
 import os
 import re
@@ -218,6 +220,11 @@ def find_autosave_header(lines: List[str]) -> Optional[int]:
     return None
 
 
+def _is_autosave_line(line: str) -> bool:
+    # _find_autosave_data's rule for a line below the header.
+    return line.startswith("#*#") and (len(line) < 4 or line.startswith("#*# "))
+
+
 def split_autosave(lines: List[str]) -> Optional[int]:
     """Index of the first SAVE_CONFIG header line in the root file's lines, or
     None when there is no block or Klipper would read it as corrupted (and so
@@ -233,10 +240,138 @@ def split_autosave(lines: List[str]) -> Optional[int]:
         body = body[1:]
     while body and not body[-1].strip():
         body = body[:-1]
-    for line in body:
-        if not line.startswith("#*#") or (len(line) >= 4 and not line.startswith("#*# ")):
-            return None
+    if not all(_is_autosave_line(line) for line in body):
+        return None
     return start
+
+
+def autosave_header_count(lines: List[str]) -> int:
+    """How many SAVE_CONFIG headers sit at or below the first one (lines
+    without their line ends). More than one is a split block: Klipper
+    discards all of them."""
+    start = find_autosave_header(lines)
+    if start is None:
+        return 0
+    header = len(AUTOSAVE_HEADER_LINES)
+    return sum(1 for i in range(start, len(lines) - header + 1)
+               if tuple(lines[i:i + header]) == AUTOSAVE_HEADER_LINES)
+
+
+class AutosaveRepair:
+    """What repair_autosave changed: `text` is the repaired file, `changed`
+    whether it differs, `blocks` how many SAVE_CONFIG blocks it found, `moved`
+    the non-autosave lines it took from below the header to above it, and
+    `overridden` the "section: option" names a later block redefined."""
+
+    def __init__(self, text: str) -> None:
+        self.text = text
+        self.changed = False
+        self.blocks = 0
+        self.moved: List[str] = []
+        self.overridden: List[str] = []
+        self.error: Optional[str] = None
+
+    def to_json(self) -> Dict[str, Any]:
+        return {"blocks": self.blocks, "moved": list(self.moved),
+                "overridden": list(self.overridden)}
+
+    def message(self) -> str:
+        parts = []
+        if self.blocks > 1:
+            parts.append("merged %d SAVE_CONFIG blocks into one" % self.blocks)
+        if self.moved:
+            parts.append("moved %d line(s) from below the SAVE_CONFIG block to above it"
+                         % len(self.moved))
+        return "; ".join(parts)
+
+
+def _merged_autosave_lines(blocks: List[List[str]]) -> Tuple[List[str], List[str]]:
+    """The body lines of one SAVE_CONFIG block holding every block's options,
+    read the way Klipper reads its autosave (each line cut at '#', a
+    strict=False configparser, so a repeated section continues and a repeated
+    option keeps its place and takes the later value) and written the way
+    cmd_SAVE_CONFIG writes it; and the "section: option" names redefined."""
+    parser = configparser.RawConfigParser(strict=False, inline_comment_prefixes=(";", "#"))
+    seen: Dict[Tuple[str, str], str] = {}
+    overridden: List[str] = []
+    data: List[str] = []
+    for block in blocks:
+        text = "\n".join(line[4:].split("#", 1)[0] for line in block)
+        one = configparser.RawConfigParser(strict=False, inline_comment_prefixes=(";", "#"))
+        one.read_string(text)
+        for section in one.sections():
+            for option, value in one.items(section):
+                key = (section, option)
+                if key in seen and seen[key] != value \
+                        and "%s: %s" % key not in overridden:
+                    overridden.append("%s: %s" % key)
+                seen[key] = value
+        data.append(text)
+    parser.read_string("\n".join(data))
+    out = io.StringIO()
+    parser.write(out)
+    body = [("#*# " + l).strip() for l in out.getvalue().strip().split("\n")]
+    return ([] if body == ["#*#"] else body), overridden
+
+
+def repair_autosave(text: str) -> AutosaveRepair:
+    """`text` with everything from the first SAVE_CONFIG header on made into
+    one block Klipper reads, when Klipper would discard it now. Two or more
+    blocks (a SAVE_CONFIG run while Klipper discarded the first) merge into
+    one, later values winning, written as SAVE_CONFIG writes its block. Any
+    other line found below the header (an include, the user's own config)
+    moves above the block in its order, never deleted; blank lines between
+    blocks go. A file whose lines above the header carry "#*# " (corrupt to
+    Klipper whatever is below) or whose block is already read is unchanged."""
+    result = AutosaveRepair(text)
+    raw = text.splitlines(True)
+    lines = [l.rstrip("\r\n") for l in raw]
+    start = find_autosave_header(lines)
+    if start is None:
+        return result
+    header = len(AUTOSAVE_HEADER_LINES)
+    result.blocks = autosave_header_count(lines)
+    if any(line.startswith("#*# ") for line in lines[:start]):
+        return result
+    if split_autosave(lines) is not None and result.blocks == 1:
+        return result
+    blocks: List[List[str]] = []
+    moved: List[str] = []
+    i = start
+    while i < len(lines):
+        if tuple(lines[i:i + header]) == AUTOSAVE_HEADER_LINES:
+            blocks.append([])
+            i += header
+            continue
+        line = lines[i]
+        if _is_autosave_line(line):
+            blocks[-1].append(line)
+        elif line.strip():
+            moved.append(line)
+        i += 1
+    if len(blocks) > 1:
+        try:
+            body, result.overridden = _merged_autosave_lines(blocks)
+        except configparser.Error as e:
+            # Blocks configparser cannot read stay as they are, for a person.
+            result.error = str(e)
+            return result
+    else:
+        body = blocks[0]
+        while body and body[0] == "#*#":
+            body = body[1:]
+        while body and body[-1] == "#*#":
+            body = body[:-1]
+    nl = "\r\n" if "\r\n" in text else "\n"
+    # cmd_SAVE_CONFIG's layout: the regular part right-stripped, one blank
+    # line, the header, the body, a final newline.
+    regular = "".join(raw[:start]).rstrip()
+    above = ([regular] if regular else []) + moved
+    out = nl.join(above) + nl + nl + nl.join(list(AUTOSAVE_HEADER_LINES) + body) + nl
+    result.moved = moved
+    result.text = out
+    result.changed = out != text
+    return result
 
 
 def _strip_comment(raw: str) -> Tuple[str, bool]:
@@ -663,11 +798,28 @@ def _write_durably(path: Path, data: bytes) -> None:
 atomic_write = reader.atomic_write_text
 
 
-def prune_backups(root: Path, name: str, keep: int = BACKUPS_KEPT) -> List[Path]:
-    """Delete all but the newest `keep` backups of config file `name`."""
+def write_backup(root: Path, name: str, data: bytes, now: float) -> Path:
+    """Write `data` durably to a new timestamped backup of config file
+    `name` and return its path."""
+    backup = backup_name(root, name, now)
+    backup.parent.mkdir(parents=True, exist_ok=True)
+    _write_durably(backup, data)
+    return backup
+
+
+def prune_backups(root: Path, name: str, keep: int = BACKUPS_KEPT,
+                  exclude: Optional[Path] = None) -> List[Path]:
+    """Delete all but the newest `keep` backups of config file `name`, never
+    the one at `exclude` (the backup just written, whatever its stamp sorts
+    as when the clock ran behind)."""
     base = backup_base(root, name)
     backups = sorted(base.parent.glob(glob.escape(base.name) + "*"), key=lambda p: p.name)
-    removed = backups[:-keep] if keep > 0 else backups
+    if exclude is not None:
+        others = [b for b in backups if b != exclude]
+        kept = others[max(0, len(others) - (keep - 1)):] if keep > 1 else []
+        removed = [b for b in others if b not in kept]
+    else:
+        removed = backups[:-keep] if keep > 0 else backups
     for old in removed:
         try:
             old.unlink()
@@ -690,9 +842,7 @@ def write_plan(root_dir: Path, plan: EditPlan, now: float,
     try:
         for name in sorted(plan.changed):
             path = root / name
-            backup = backup_name(root, name, now)
-            backup.parent.mkdir(parents=True, exist_ok=True)
-            _write_durably(backup, path.read_bytes())
+            backup = write_backup(root, name, path.read_bytes(), now)
             backups.append({"file": name, "backup": _display_path(str(backup), str(root))})
             atomic_write(path, plan.changed[name], replace)
             written.append((name, path, backup))
@@ -703,8 +853,8 @@ def write_plan(root_dir: Path, plan: EditPlan, now: float,
             except OSError:
                 logging.exception(f"HelixConfig: could not restore {path} from {backup}")
         raise
-    for name, _, _ in written:
-        prune_backups(root, name)
+    for name, _, backup in written:
+        prune_backups(root, name, exclude=backup)
     return backups
 
 

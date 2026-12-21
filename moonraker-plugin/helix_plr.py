@@ -933,10 +933,11 @@ def mesh_include_present(text: str) -> bool:
     return helix_printer_cfg.include_present(text, MESH_INCLUDE_LINE)
 
 
-def add_mesh_include(text: str) -> Optional[str]:
-    """`text` with the marker and include appended, or None when the include
+def add_mesh_include(text: str) -> helix_printer_cfg.IncludeAdd:
+    """The marker and include placed above Klipper's SAVE_CONFIG block, with
+    the block repaired when it was broken: `.text` is None when the include
     is already there."""
-    return helix_printer_cfg.add_include(text, MESH_INCLUDE_MARKER, MESH_INCLUDE_LINE)
+    return helix_printer_cfg.plan_include(text, MESH_INCLUDE_MARKER, MESH_INCLUDE_LINE)
 
 
 def strip_mesh_include(text: str) -> Tuple[str, int]:
@@ -2718,19 +2719,49 @@ class HelixPlr:
             return {"present": mesh_include_present(text)}
         if action not in ("add", "remove"):
             raise self._error("plr_bad_action", "unknown action '%s'" % action, 400)
-        if action == "add":
-            new_text = add_mesh_include(text)
+        added = add_mesh_include(text) if action == "add" else None
+        if added is not None:
+            if added.repair.error:
+                raise self._error(
+                    "plr_autosave_unreadable",
+                    "printer.cfg's SAVE_CONFIG block cannot be read: %s" % added.repair.error,
+                    409)
+            new_text = added.text
         else:
             stripped, removed = strip_mesh_include(text)
             new_text = stripped if removed else None
         if new_text is None:
             return {"present": mesh_include_present(text), "changed": False}
+        # Rewriting Klipper's SAVE_CONFIG block waits for the printer to be
+        # idle, and keeps a timestamped backup the next rolling one never
+        # overwrites.
+        edits_block = added is not None and added.edits_block
+        if edits_block:
+            try:
+                status = await self._query({"print_stats": ["state"]})
+            except Exception:
+                # Klippy unreachable: nothing is printing.
+                status = {}
+            state = _obj(status, "print_stats").get("state")
+            if state in ("printing", "paused"):
+                raise self._error("plr_busy", "printer is %s" % state, 409)
         try:
-            await loop.run_in_thread(write_mesh_include_change, path, text, new_text)
+            await loop.run_in_thread(helix_printer_cfg.write_checked, path, text, new_text,
+                                     edits_block, self.clock(), write_mesh_include_change)
+        except helix_printer_cfg.PrinterCfgMoved as e:
+            raise self._error("plr_config_moved", str(e), 409)
         except OSError as e:
             raise self._error("plr_config_write", "printer.cfg unwritable: %s" % e, 500)
         logging.info("HelixPrint: PLR %s the mesh include in printer.cfg", action)
-        return {"present": mesh_include_present(new_text), "changed": True}
+        reply: Dict[str, Any] = {"present": mesh_include_present(new_text), "changed": True}
+        if added is not None and added.repair.changed:
+            logging.warning("HelixPrint: PLR repaired printer.cfg's SAVE_CONFIG block: %s",
+                            added.repair.message())
+            reply["repaired"] = added.repair.to_json()
+        if added is not None and added.message():
+            reply["message"] = added.message()
+            reply["restart_required"] = True
+        return reply
 
 
 # Notifications to clients: notify_plr_progress, notify_plr_plan_ready,

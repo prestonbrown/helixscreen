@@ -33,6 +33,7 @@ void PrinterPluginStatusState::clear_data() {
     version_.clear();
     disabled_ = false;
     features_.clear();
+    restart_offered_ = false;
     *stored_opt_ins_ = nlohmann::json::object();
 }
 

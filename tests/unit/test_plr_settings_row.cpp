@@ -385,7 +385,8 @@ TEST_CASE_METHOD(PlrSettingsRowFixture, "a no-op mesh-include change offers no r
     // The include appears between the ask and the confirm (a hand edit, or a
     // second screen): the action replies changed=false, and proposing a
     // firmware restart then would interrupt an active print for nothing.
-    helix::plr_rpc::mesh_include_action(api, true, [](bool, bool) {}, [](const MoonrakerError&) {});
+    helix::plr_rpc::mesh_include_action(
+        api, true, [](const helix::plr_rpc::MeshIncludeReply&) {}, [](const MoonrakerError&) {});
     helix::ui::UpdateQueue::instance().drain();
     plugin.set_plr_mesh_include(false);
     tap(find("row_plr_mesh_include_add"));

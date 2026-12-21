@@ -11,6 +11,8 @@
 #include "plr_plugin_rpc.h"
 #include "printer_state.h"
 
+#include <optional>
+
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
@@ -48,6 +50,33 @@ TEST_CASE_METHOD(PlrRpcFx, "plr_rpc: prepare, abort and the mesh include send th
     CHECK(params_of(helix::kPlrMeshIncludeRpc) == json{{"action", "add"}});
     helix::plr_rpc::mesh_include_action(api, false, {}, {});
     CHECK(params_of(helix::kPlrMeshIncludeRpc) == json{{"action", "remove"}});
+}
+
+TEST_CASE_METHOD(PlrRpcFx, "plr_rpc: a mesh-include reply carries the restart request and message",
+                 "[plr][rpc]") {
+    client.respond_to(helix::kPlrMeshIncludeRpc,
+                      json{{"result",
+                            {{"present", true},
+                             {"changed", true},
+                             {"restart_required", true},
+                             {"message", "moved the include; restart Klipper"}}}});
+    std::optional<helix::plr_rpc::MeshIncludeReply> got;
+    helix::plr_rpc::mesh_include_action(
+        api, true, [&got](const helix::plr_rpc::MeshIncludeReply& r) { got = r; }, {});
+    REQUIRE(got.has_value());
+    CHECK(got->present);
+    CHECK(got->changed);
+    CHECK(got->restart_required);
+    CHECK(got->message == "moved the include; restart Klipper");
+
+    got.reset();
+    client.respond_to(helix::kPlrMeshIncludeRpc,
+                      json{{"result", {{"present", true}, {"changed", true}}}});
+    helix::plr_rpc::mesh_include_action(
+        api, true, [&got](const helix::plr_rpc::MeshIncludeReply& r) { got = r; }, {});
+    REQUIRE(got.has_value());
+    CHECK_FALSE(got->restart_required);
+    CHECK(got->message.empty());
 }
 
 TEST_CASE_METHOD(PlrRpcFx, "request_file_analysis: asks for the named file",

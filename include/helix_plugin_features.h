@@ -35,10 +35,14 @@ struct PluginFeatureEntry {
     /// from `enabled` (plr: `enabled` also holds while a snapshot waits).
     std::optional<bool> saving;
     std::string reason; ///< why it is unavailable; empty when it is available
+    /// What the plugin changed in printer.cfg that Klipper must restart to
+    /// keep (a companion's include repair rewrote its SAVE_CONFIG block); empty
+    /// when nothing is pending.
+    std::string restart_message;
 
     bool operator==(const PluginFeatureEntry& o) const {
         return version == o.version && available == o.available && enabled == o.enabled &&
-               saving == o.saving && reason == o.reason;
+               saving == o.saving && reason == o.reason && restart_message == o.restart_message;
     }
     bool operator!=(const PluginFeatureEntry& o) const {
         return !(*this == o);
@@ -59,6 +63,10 @@ enum class FeatureAnnounce {
 /// that predates the map, or when it is not an object; an entry that is not
 /// an object is skipped.
 PluginFeatureMap parse_plugin_features(const nlohmann::json& status_result);
+
+/// The restart message of the first feature that carries one; empty when no
+/// restart is pending.
+std::string plugin_restart_message(const PluginFeatureMap& features);
 
 /// Whether the plugin reports feature @p name at contract @p min_version or
 /// newer, available or not. An unavailable entry still means the plugin reads

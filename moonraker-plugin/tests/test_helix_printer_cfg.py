@@ -78,10 +78,13 @@ def test_a_correctly_placed_include_is_left_alone():
     assert pc.add_include(USER + BLOCK + SAVE, A_MARK, A_LINE) is None
 
 
-def test_repair_keeps_another_features_lines_below_untouched():
-    text = USER + SAVE + B_MARK + "\n" + B_LINE + "\n" + BLOCK
+def test_another_features_lines_below_the_header_move_above_it_unchanged():
+    # Any line below the header makes Klipper discard its block, so the repair
+    # moves it above, in order, and never deletes it.
+    other = B_MARK + "\n" + B_LINE + "\n"
+    text = USER + SAVE + other + BLOCK
     out = pc.add_include(text, A_MARK, A_LINE)
-    assert out == USER + BLOCK + SAVE + B_MARK + "\n" + B_LINE + "\n"
+    assert out == USER + other + BLOCK + SAVE
 
 
 def test_a_stray_marker_is_replaced_not_duplicated_above_the_block():
@@ -105,3 +108,14 @@ def test_a_stray_marker_above_and_ours_below_leave_one_marker():
     text = USER + A_MARK + "\n" + SAVE + BLOCK
     out = pc.add_include(text, A_MARK, A_LINE)
     assert out.count(A_MARK) == 1 and out == USER + BLOCK + SAVE
+
+
+def test_a_block_edit_backup_survives_pruning_when_the_clock_ran_behind(tmp_path):
+    import helix_config
+    keep = tmp_path / ".helix_backups"
+    keep.mkdir()
+    for i in range(1, 8):
+        (keep / ("printer.cfg.helixbak-2026010%d-000000" % i)).write_text(str(i))
+    pc.backup_block_edit(tmp_path, "fresh", 1_000_000_000.0)  # year 2001, sorts oldest
+    assert [p.read_text() for p in keep.glob("*") if p.read_text() == "fresh"] == ["fresh"]
+    assert len(list(keep.glob("printer.cfg.helixbak-*"))) == helix_config.BACKUPS_KEPT
