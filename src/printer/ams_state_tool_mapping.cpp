@@ -42,7 +42,11 @@ std::optional<helix::ToolTopology> build_ams_topology(AmsBackend* backend,
     if (!backend->owns_tool_mapping_table())
         return std::nullopt;
 
-    std::vector<int> mapping = backend->get_tool_mapping();
+    // Where every tool is a head of its own, ToolState's tools are the heads in
+    // slot order. ASSIGN_TOOL moves a G-code number onto another head, never a
+    // head's heater, name or dock, so the number table stays the backend's.
+    const bool tools_are_heads = !backend->tool_numbers_name_lanes();
+    std::vector<int> mapping = tools_are_heads ? std::vector<int>{} : backend->get_tool_mapping();
     if (mapping.empty()) {
         int n = info.total_slots;
         mapping.resize(static_cast<size_t>(n));
@@ -64,7 +68,7 @@ std::optional<helix::ToolTopology> build_ams_topology(AmsBackend* backend,
         topo.tool_seated.push_back(slot >= 0 && backend->slot_is_actively_loaded(slot));
     }
     topo.tool_to_slot = std::move(mapping);
-    topo.active_tool = backend->get_current_tool();
+    topo.active_tool = tools_are_heads ? info.current_slot : backend->get_current_tool();
     topo.allows_empty_carriage = backend->carriage_can_be_empty();
     topo.heads_share_heater = backend->heads_share_heater();
     topo.tools_are_lanes = backend->tool_numbers_name_lanes();
