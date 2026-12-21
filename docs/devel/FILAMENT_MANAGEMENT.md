@@ -1810,7 +1810,9 @@ the size raises the size with it (`stage_weight()`).
 Rows open more. The **Slot Settings** row (over what the lane does now: "Feeds T0 ·
 Pauses on runout", "Continues from Lane 4 on runout") shows only where a Feeds Tool or
 Runout Backup row would be both shown and editable (`update_lane_line()`, and the
-`bind_flag_if` on `lane_line`). **Add to Spoolman** ("Track this spool's weight there")
+`bind_flag_if` on `lane_line`). Where no lane setting can change but the firmware states
+what a runout does, the row is titled **Endless Spool**; a tap opens the unit's Endless
+Spool switch where there is one (`spool_assign::lane_tap()`). **Add to Spoolman** ("Track this spool's weight there")
 shows where Spoolman is set up and the lane is not linked; see [Add to
 Spoolman](#add-to-spoolman) below. A linked lane shows **Spoolman Details** in the same
 place. When both show they share one line, so the page still fits.
