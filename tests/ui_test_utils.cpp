@@ -222,6 +222,11 @@ bool click(lv_obj_t* widget) {
         return false;
     }
 
+    // A real tap lands on a drawn screen, and drawing lays it out first. The test
+    // pump never runs the display refresh timer, so lay out here or a tree no
+    // code has forced a layout on still reads as 0x0 at the origin.
+    lv_obj_update_layout(widget);
+
     // Get widget center coordinates
     int32_t x = lv_obj_get_x(widget) + lv_obj_get_width(widget) / 2;
     int32_t y = lv_obj_get_y(widget) + lv_obj_get_height(widget) / 2;
