@@ -973,7 +973,7 @@ std::string NetworkSettingsOverlay::join_failure_text(WiFiResult result, const s
     }
     return helix::ui::wifi::wifi_with_join_hint(
         message, helix::ui::wifi::wifi_join_failure_hint(result, cached_networks_, current_ssid_,
-                                                         wifi_manager_->supports_5ghz()));
+                                                         wifi_manager_->radio_known_24ghz_only()));
 }
 
 void NetworkSettingsOverlay::show_password_status(const std::string& text) {

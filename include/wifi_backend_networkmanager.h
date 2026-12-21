@@ -74,6 +74,7 @@ class WifiBackendNetworkManager : public WifiBackend {
     bool is_radio_enabled() const override;
     ConnectionStatus get_status() override;
     bool supports_5ghz() const override;
+    bool radio_known_24ghz_only() const override;
 
     /// NetworkManager has no regulatory-domain setting of its own, so the
     /// country goes to the kernel through `iw reg`. Supported where iw is
@@ -147,6 +148,9 @@ class WifiBackendNetworkManager : public WifiBackend {
     // 5GHz support — computed once at start(), never changes
     std::atomic<bool> supports_5ghz_cached_{false};
     std::atomic<bool> supports_5ghz_resolved_{false};
+    /// The radio said it lacks 5 GHz (WIFI-PROPERTIES "5GHZ:no", or an iw
+    /// channel list with no 5 GHz entry), as opposed to detection failing.
+    std::atomic<bool> known_24ghz_only_{false};
     /// `iw` is installed and this process may set the regulatory domain
     /// (root or CAP_NET_ADMIN). Resolved in start(), off the LVGL thread.
     std::atomic<bool> country_settable_{false};
@@ -315,16 +319,24 @@ class WifiBackendNetworkManager : public WifiBackend {
     /// a refused permission, bad input or a failed fork is not retried.
     static bool may_retry_on_fresh_profile(const ConnectAttempt& attempt);
 
-    /// Whether `nmcli -t -f ...,ipv4.method,ipv4.dns connection show` output
-    /// describes a profile with IPv4 settings of its own (not DHCP defaults).
-    bool profile_holds_own_ipv4(const std::string& output);
+    /// The fields a fresh-profile retry reads from each old profile.
+    static constexpr const char* kProfileSettingFields =
+        "connection.interface-name,connection.autoconnect,connection.autoconnect-priority,"
+        "ipv4.method,ipv4.addresses,ipv4.gateway,ipv4.dns,ipv4.routes,ipv6.method,"
+        "ipv6.addresses,802-11-wireless.cloned-mac-address";
 
-    /// The connection.interface-name in that output, "" when unbound.
-    std::string profile_interface(const std::string& output);
+    /// `key:value` lines of terse nmcli output, by key.
+    std::map<std::string, std::string> parse_terse_fields(const std::string& output);
+
+    /// Whether a profile's kProfileSettingFields hold anything a new profile
+    /// made by `nmcli device wifi connect` would not: an address, gateway, DNS
+    /// or route, a non-DHCP method, a cloned MAC, autoconnect off or a priority.
+    static bool profile_holds_own_settings(const std::map<std::string, std::string>& fields);
 
     /// Sorts the SSID's old profiles for a fresh-profile retry: `replaced` gets
-    /// those on this radio or unbound. False when one of those holds IPv4
-    /// settings of its own, which a new profile would silently drop.
+    /// those on this radio or unbound and not active on another device. False
+    /// when one of those holds settings of its own, which a new profile would
+    /// silently drop, or when a profile cannot be read: no retry then.
     bool replaceable_profiles(const std::vector<std::string>& uuids,
                               std::vector<std::string>& replaced);
 

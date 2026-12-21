@@ -29,22 +29,22 @@ TEST_CASE("a failed join hints at what the network or the radio rules out", "[wi
     const std::vector<WiFiNetwork> scan{scanned("Sae", true), scanned("Mixed", false)};
 
     SECTION("a WPA3-only network names WPA3, whatever the radio") {
-        CHECK(wifi_join_failure_hint(WiFiResult::AUTHENTICATION_FAILED, scan, "Sae", true) ==
+        CHECK(wifi_join_failure_hint(WiFiResult::AUTHENTICATION_FAILED, scan, "Sae", false) ==
               JoinFailureHint::Wpa3Only);
-        CHECK(wifi_join_failure_hint(WiFiResult::CONNECTION_FAILED, scan, "Sae", false) ==
+        CHECK(wifi_join_failure_hint(WiFiResult::CONNECTION_FAILED, scan, "Sae", true) ==
               JoinFailureHint::Wpa3Only);
     }
 
-    SECTION("a 2.4 GHz-only radio names band steering") {
-        CHECK(wifi_join_failure_hint(WiFiResult::TIMEOUT, scan, "Mixed", false) ==
+    SECTION("a radio that reported no 5 GHz band names band steering") {
+        CHECK(wifi_join_failure_hint(WiFiResult::TIMEOUT, scan, "Mixed", true) ==
               JoinFailureHint::Band24Only);
         // A network missing from the scan still gets the radio's hint.
-        CHECK(wifi_join_failure_hint(WiFiResult::UNKNOWN_ERROR, scan, "Gone", false) ==
+        CHECK(wifi_join_failure_hint(WiFiResult::UNKNOWN_ERROR, scan, "Gone", true) ==
               JoinFailureHint::Band24Only);
     }
 
-    SECTION("a dual-band radio on a WPA2 network has nothing to add") {
-        CHECK(wifi_join_failure_hint(WiFiResult::AUTHENTICATION_FAILED, scan, "Mixed", true) ==
+    SECTION("a dual-band or undetected radio on a WPA2 network has nothing to add") {
+        CHECK(wifi_join_failure_hint(WiFiResult::AUTHENTICATION_FAILED, scan, "Mixed", false) ==
               JoinFailureHint::None);
     }
 
@@ -52,7 +52,7 @@ TEST_CASE("a failed join hints at what the network or the radio rules out", "[wi
         for (WiFiResult r : {WiFiResult::PERMISSION_DENIED, WiFiResult::NETWORK_NOT_FOUND,
                              WiFiResult::UNRESPONSIVE}) {
             CAPTURE(static_cast<int>(r));
-            CHECK(wifi_join_failure_hint(r, scan, "Sae", false) == JoinFailureHint::None);
+            CHECK(wifi_join_failure_hint(r, scan, "Sae", true) == JoinFailureHint::None);
         }
     }
 }

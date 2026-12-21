@@ -160,7 +160,7 @@ std::string wifi_saved_join_retry_message(WiFiResult result) {
 }
 
 JoinFailureHint wifi_join_failure_hint(WiFiResult result, const WiFiNetwork* network,
-                                       bool supports_5ghz) {
+                                       bool radio_24ghz_only) {
     switch (result) {
     case WiFiResult::AUTHENTICATION_FAILED:
     case WiFiResult::CONNECTION_FAILED:
@@ -175,17 +175,17 @@ JoinFailureHint wifi_join_failure_hint(WiFiResult result, const WiFiNetwork* net
     }
     // A 2.4 GHz-only radio never sees a 5 GHz twin in its scan, so the hint
     // cannot wait for one.
-    if (!supports_5ghz) {
+    if (radio_24ghz_only) {
         return JoinFailureHint::Band24Only;
     }
     return JoinFailureHint::None;
 }
 
 JoinFailureHint wifi_join_failure_hint(WiFiResult result, const std::vector<WiFiNetwork>& scanned,
-                                       const std::string& ssid, bool supports_5ghz) {
+                                       const std::string& ssid, bool radio_24ghz_only) {
     const auto it = std::find_if(scanned.begin(), scanned.end(),
                                  [&ssid](const WiFiNetwork& n) { return n.ssid == ssid; });
-    return wifi_join_failure_hint(result, it == scanned.end() ? nullptr : &*it, supports_5ghz);
+    return wifi_join_failure_hint(result, it == scanned.end() ? nullptr : &*it, radio_24ghz_only);
 }
 
 std::string wifi_with_join_hint(const std::string& message, JoinFailureHint hint) {

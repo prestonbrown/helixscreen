@@ -765,7 +765,7 @@ void WizardWifiStep::handle_modal_connect_clicked() {
                             helix::ui::wifi::wifi_with_join_hint(
                                 error_msg, helix::ui::wifi::wifi_join_failure_hint(
                                                result, cached_networks_, current_ssid_,
-                                               wifi_manager_->supports_5ghz()))
+                                               wifi_manager_->radio_known_24ghz_only()))
                                 .c_str());
 
                         update_wifi_status(lv_tr("Connection failed"));
