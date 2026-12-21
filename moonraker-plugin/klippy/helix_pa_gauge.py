@@ -540,6 +540,13 @@ class HelixPaGauge:
                     "problems": ["fit failed: %s" % err.decode(errors="replace")[-200:]]}
         return json.loads(out.decode())
 
+    @staticmethod
+    def _guarded(step, what):
+        try:
+            step()
+        except Exception:
+            logging.exception("helix_pa_gauge: could not %s", what)
+
     def cmd_HELIX_PA_CALIBRATE(self, gcmd):
         self._require(gcmd)
         if self.running:
@@ -573,6 +580,7 @@ class HelixPaGauge:
         self.ks = FULL_KS if mode == "full" else quick_ks(center)
         self.running = True
         result = {"fitted": None, "reliable": False, "problems": ["did not run"]}
+        completed = False
         try:
             toolhead = self.printer.lookup_object("toolhead")
             homed = toolhead.get_status(self.reactor.monotonic())["homed_axes"]
@@ -582,10 +590,18 @@ class HelixPaGauge:
             self._run(prepare)
             self._run(sweep_gcode(self.profile, self.ks))
             result = self._fit("helix_pa")
+            completed = True
         finally:
             self.running = False
-            self._run(self.profile["feed_stop"])
-            self._run(["SET_PRESSURE_ADVANCE ADVANCE=%.4f" % previous])
+            # Each step stands alone: a failure in one never skips the rest.
+            if self.logging:
+                self._guarded(self.source.end, "stop the force stream")
+                self._reset_log()
+            self._guarded(lambda: self._run(
+                ["SET_PRESSURE_ADVANCE ADVANCE=%.4f" % previous]), "restore pressure advance")
+            self._guarded(lambda: self._run(self.profile["feed_stop"]), "stop the feed")
+            if not completed and not print_start:
+                self._guarded(lambda: self._run(["M104 S0"]), "turn the heater off")
         if result.get("reliable"):
             k = result["fitted"]
             self._run(["SET_PRESSURE_ADVANCE ADVANCE=%.4f" % k])
