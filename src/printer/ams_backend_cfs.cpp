@@ -4040,19 +4040,26 @@ void AmsBackendCfs::apply_box_operation(const nlohmann::json& operation) {
         system_info_.operation_stopped = false;
         clear_box_notice_locked(BoxNotice::Stopped);
         clear_box_notice_locked(BoxNotice::UserStop);
-        // A change stops on pull and insert (UserStep): outside a print the command
-        // just ends there, and in a print the stopped frame can trail the script's
-        // answer. Either way the end that follows is not the change finishing.
+        box_error_lines_at_frame_ = box_error_lines_.load(std::memory_order_relaxed);
+        // A change stops on pull and insert (UserStep): _op_step() and the raise run
+        // in one reactor slice, so the last frame shows the step still ahead. Outside
+        // a print the command just ends there; in a print the stopped frame can
+        // trail the script's answer. Either way that end is not the change finishing.
+        box_user_step_.reset();
+        if (box_operation_->kind != cfs::BoxOperationKind::Unload) {
+            for (size_t i = 0; i < box_operation_->steps.size(); ++i) {
+                const cfs::BoxStepName name = box_operation_->steps[i];
+                if ((name == cfs::BoxStepName::Pull || name == cfs::BoxStepName::Insert) &&
+                    !box_operation_->done[i]) {
+                    box_user_step_ = BoxUserStep{name, box_operation_->target};
+                    break;
+                }
+            }
+        }
         const int active = box_operation_->active_index;
         const std::optional<cfs::BoxStepName> step =
             active >= 0 ? std::make_optional(box_operation_->steps[static_cast<size_t>(active)])
                         : std::nullopt;
-        if (box_operation_->kind != cfs::BoxOperationKind::Unload &&
-            (step == cfs::BoxStepName::Pull || step == cfs::BoxStepName::Insert)) {
-            box_user_step_ = BoxUserStep{*step, box_operation_->target};
-        } else {
-            box_user_step_.reset();
-        }
         if (step == cfs::BoxStepName::Pull) {
             set_box_notice_locked(BoxNotice::PullPrompt, TR_NOOP("Pull the filament out by hand"));
         } else {
@@ -4107,7 +4114,9 @@ void AmsBackendCfs::apply_box_operation(const nlohmann::json& operation) {
         box_operation_borrowed_action_.reset();
     } else if (box_operation_borrowed_action_) {
         if (system_info_.action == *box_operation_borrowed_action_) {
-            if (!parsed && box_user_step_) {
+            // An error line since the last running frame is a failure, not a stop.
+            if (!parsed && box_user_step_ &&
+                box_error_lines_.load(std::memory_order_relaxed) == box_error_lines_at_frame_) {
                 settle_box_user_stop_locked();
                 return;
             }

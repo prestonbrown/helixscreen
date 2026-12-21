@@ -821,14 +821,26 @@ TEST_CASE_METHOD(OperationFixture,
                  "A change stopped in a print puts the module's instruction on the status line",
                  "[ams][cfs][operation]") {
     // A print's External -> bay change: heat, cut, pull, load, purge, temperature,
-    // return. _release_external ends on the pull step, which only the user can do.
-    const StepList plan = {{"heat", "done"},     {"cut", "done"},      {"pull", "active"},
-                           {"load", "pending"},  {"purge", "pending"}, {"temperature", "pending"},
-                           {"return", "pending"}};
-    feed_operation(operation("change", "running", plan));
+    // return. _free_filament runs under cut; _op_step("pull") and the UserStep it
+    // raises share one reactor slice, so the next frame is already the stop.
+    feed_operation(operation("change", "running",
+                             {{"heat", "done"},
+                              {"cut", "active"},
+                              {"pull", "pending"},
+                              {"load", "pending"},
+                              {"purge", "pending"},
+                              {"temperature", "pending"},
+                              {"return", "pending"}}));
     REQUIRE(published_action() != AmsAction::IDLE);
 
-    json waiting = operation("change", "waiting", plan);
+    json waiting = operation("change", "waiting",
+                             {{"heat", "done"},
+                              {"cut", "done"},
+                              {"pull", "active"},
+                              {"load", "pending"},
+                              {"purge", "pending"},
+                              {"temperature", "pending"},
+                              {"return", "pending"}});
     waiting["message"] = "Box 1, slot 2 is next. Pull the External filament out, then resume.";
     // block_resume publishes the recovery in the same frame.
     feed(box_frame(json{{"operation", waiting},
@@ -866,11 +878,12 @@ TEST_CASE_METHOD(
     OperationFixture,
     "A load the app dispatched that the module stopped is neither a fault nor a success",
     "[ams][cfs][operation]") {
-    // External with nothing inserted, in a print: the insert step stops it.
+    // External with nothing inserted, in a print: insert is its first step, and
+    // activating it raises the stop in the same slice, so no running frame shows it.
     CfsTestAccess::set_filament_sensor(backend(), true, false);
     CfsTestAccess::force_phase_intent(backend(), AmsAction::LOADING);
     feed_operation(operation("change", "running",
-                             {{"insert", "active"}, {"load", "pending"}, {"purge", "pending"}}));
+                             {{"insert", "pending"}, {"load", "pending"}, {"purge", "pending"}}));
     json waiting = operation("change", "waiting",
                              {{"insert", "active"}, {"load", "pending"}, {"purge", "pending"}});
     waiting["message"] = "The External spool is next. Insert the External filament, then resume.";
@@ -908,7 +921,8 @@ TEST_CASE_METHOD(OperationFixture,
 // Stopped outside a print (_stop_for_user, not print_context): the module ends the
 // command (operation null) and only says "Pull the External filament out, then
 // load <slot>." on the console. External -> bay is the one such stop: the change
-// releases the External filament at its pull step and stops there.
+// releases the External filament under its cut step, then activates pull and stops
+// in the same slice, so the last running frame has cut active and pull pending.
 
 namespace {
 
@@ -918,7 +932,8 @@ const StepList kExternalToBay = {{"heat", "pending"},
                                  {"load", "pending"},
                                  {"purge", "pending"}};
 
-/// kExternalToBay with the steps before @p active done and that one running.
+/// kExternalToBay with the steps before @p active done and that one running. The
+/// module publishes it running up to the cut (1); at the pull (2) only stopped.
 json external_to_bay_at(size_t active) {
     StepList steps = kExternalToBay;
     for (size_t i = 0; i < steps.size(); ++i) {
@@ -942,7 +957,7 @@ TEST_CASE_METHOD(OperationFixture,
     CfsTestAccess::set_filament_sensor(backend(), true, true);
     REQUIRE(backend().load_filament(1).success());
     feed_operation(operation("change", "running", kExternalToBay));
-    for (size_t i = 0; i <= 2; ++i) {
+    for (size_t i = 0; i <= 1; ++i) {
         feed_operation(external_to_bay_at(i));
     }
 
@@ -970,7 +985,7 @@ TEST_CASE_METHOD(OperationFixture,
                  "A console External-to-bay change that ends on its pull step is not a success",
                  "[ams][cfs][operation]") {
     helix::test::ScopedNoticeCapture notices;
-    for (size_t i = 0; i <= 2; ++i) {
+    for (size_t i = 0; i <= 1; ++i) {
         feed_operation(external_to_bay_at(i));
     }
     feed(box_frame(json{{"operation", nullptr}}));
@@ -982,13 +997,33 @@ TEST_CASE_METHOD(OperationFixture,
     CHECK(notices.all().size() == 1);
 }
 
+TEST_CASE_METHOD(OperationFixture,
+                 "A console External-to-bay change that fails before its pull is no pull stop",
+                 "[ams][cfs][operation]") {
+    helix::test::ScopedNoticeCapture notices;
+    for (size_t i = 0; i <= 1; ++i) {
+        feed_operation(external_to_bay_at(i));
+    }
+    // _operation_failed outside a print: _op_end, then the gcode error.
+    (void)backend().classify_error("!! [BOX]: External spool cut failed: Cut sensor is not in "
+                                   "standby. Heater off.",
+                                   helix::ClassifyContext{});
+    feed(box_frame(json{{"operation", nullptr}}));
+    helix::ui::UpdateQueue::instance().drain();
+
+    CHECK(published_action() == AmsAction::IDLE);
+    CHECK(backend().get_system_info().operation_stopped);
+    CHECK_FALSE(asks_pull_then_load(status_line()));
+    CHECK(notices.all().empty());
+}
+
 TEST_CASE_METHOD(OperationFixture, "In a print the pull stop leaves the instruction to the module",
                  "[ams][cfs][operation]") {
     helix::test::ScopedNoticeCapture notices;
     CfsTestAccess::set_print_lifecycle(backend(), PrintState::Paused);
     CfsTestAccess::set_filament_sensor(backend(), true, true);
     REQUIRE(backend().load_filament(1).success());
-    for (size_t i = 0; i <= 2; ++i) {
+    for (size_t i = 0; i <= 1; ++i) {
         feed_operation(external_to_bay_at(i));
     }
     CfsTestAccess::complete_action(backend());

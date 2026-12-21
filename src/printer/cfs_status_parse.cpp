@@ -204,6 +204,7 @@ std::optional<BoxOperation> parse_box_operation(const nlohmann::json& operation)
             }
         }
         parsed.steps.push_back(known->step);
+        parsed.done.push_back(step_state == "done");
     }
     parsed.nothing_started = all_pending && !parsed.steps.empty();
     return parsed;

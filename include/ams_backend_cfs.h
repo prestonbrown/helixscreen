@@ -1593,18 +1593,23 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     BoxNotice box_notice_ = BoxNotice::None;
     std::string box_notice_detail_;
     /// A change's last running frame had a step only the user can do (pull the
-    /// External filament out, insert it): the module stops there, so the end
-    /// that follows is not a success. Under mutex_.
+    /// External filament out, insert it) not yet done. The module raises its stop
+    /// in the same reactor slice that activates the step, so no running frame
+    /// shows it active: a change that ends while it is still ahead stopped there.
+    /// Under mutex_.
     struct BoxUserStep {
         cfs::BoxStepName step;
         int target;
     };
     std::optional<BoxUserStep> box_user_step_;
-    /// `!! [BOX]:` lines seen, and the count when the action was borrowed: a
-    /// console command that fails outside a print ends on a null operation with
-    /// only its error line to show for it.
+    /// `!! [BOX]:` lines seen (a copy the router synthesizes counts twice; only a
+    /// change matters), the count when the action was borrowed, and the count at
+    /// the last running frame. A command that fails outside a print ends on a null
+    /// operation with only its error line, sent after the command ended, to tell
+    /// it from a success or a stop for the user.
     mutable std::atomic<uint32_t> box_error_lines_{0};
     uint32_t box_error_lines_at_borrow_ = 0;
+    uint32_t box_error_lines_at_frame_ = 0;
 
     /// Takes the `operation` value of a box frame: parses it, publishes the step
     /// list and index, and borrows the busy action for a command the app did not

@@ -110,6 +110,8 @@ struct BoxOperation {
     std::string message;
     /// The slot the command loads, -1 when it names none (an unload).
     int target = -1;
+    /// Per entry of `steps`: the module marked it done.
+    std::vector<bool> done;
     /// The target temperature the active step states, if any.
     std::optional<double> active_temperature;
     /// Every listed step is still pending: the command has started and has not
