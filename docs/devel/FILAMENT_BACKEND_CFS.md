@@ -232,7 +232,9 @@ whole, `null` between commands, and a frame without the key leaves it as it was
   key (a `null` counts). A box that never does, stock K1/K2 and older forks, keeps the phase
   synth below, unchanged. A stock unit frame takes the capability back.
 - **Model and index:** the model is the list as reported, minus step names this build does not
-  know (logged once), and `operation_phase` is the active step's position in it. Both are
+  know (logged once), and `operation_phase` is the active step's position in it. A command
+  that has begun no step and plans `heat` first marks that step: the module turns the heater
+  on and homes before it activates `heat` (`#box_shown_step_locked`). Both are
   written in one frame. `AmsSystemInfo::operation_steps_revision` moves when the list changes
   and the sidebar rebuilds its bar then; advancing within a list leaves the bar alone, and a
   list that empties at the end keeps the bar until the action goes idle.

@@ -3923,12 +3923,25 @@ AmsAction box_direction(cfs::BoxOperationKind kind) {
 
 } // namespace
 
+int AmsBackendCfs::box_shown_step_locked() const {
+    if (!box_operation_running_locked()) {
+        return -1;
+    }
+    const auto& op = *box_operation_;
+    if (op.active_index >= 0) {
+        return op.active_index;
+    }
+    // _start_heat_home_and_wait: M104, then HOME_IF_NEEDED, then the heat step.
+    return op.nothing_started && op.steps.front() == cfs::BoxStepName::Heat ? 0 : -1;
+}
+
 std::optional<AmsAction> AmsBackendCfs::step_action_locked() const {
-    if (!box_operation_running_locked() || box_operation_->active_index < 0) {
+    const int shown = box_shown_step_locked();
+    if (shown < 0) {
         return std::nullopt;
     }
     const auto& op = *box_operation_;
-    return box_step_look(op.steps[static_cast<size_t>(op.active_index)], box_temperature_cooling_)
+    return box_step_look(op.steps[static_cast<size_t>(shown)], box_temperature_cooling_)
         .action.value_or(box_direction(op.kind));
 }
 
@@ -4011,7 +4024,7 @@ void AmsBackendCfs::apply_box_operation(const nlohmann::json& operation) {
     const bool was_stopped = box_operation_ && !box_operation_->running;
     box_operation_ = parsed;
     const bool running = box_operation_running_locked();
-    system_info_.operation_phase = running ? box_operation_->active_index : -1;
+    system_info_.operation_phase = box_shown_step_locked();
     spdlog::debug("{} box.operation {} steps={} active={} revision={}", backend_log_tag(),
                   parsed ? (running ? "running" : "stopped") : "none",
                   parsed ? parsed->steps.size() : size_t{0}, parsed ? parsed->active_index : -1,

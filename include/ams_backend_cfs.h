@@ -1613,6 +1613,10 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// Forgets the module's operation, as when the box speaks the stock schema.
     /// Caller holds mutex_.
     void drop_box_operation_locked();
+    /// The step the bar marks current: the active one, else the leading heat step
+    /// of a command that has begun none (the module turns the heater on, then
+    /// homes, then activates heat). -1 for none. Caller holds mutex_.
+    [[nodiscard]] int box_shown_step_locked() const;
     /// Puts @p text on the status line as @p kind. Caller holds mutex_.
     void set_box_notice_locked(BoxNotice kind, std::string text);
     /// Withdraws the notice when it is @p kind. Caller holds mutex_.

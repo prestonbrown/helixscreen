@@ -306,9 +306,10 @@ TEST_CASE_METHOD(OperationFixture,
                               {"load", "pending"},
                               {"heat", "pending"},
                               {"purge", "pending"}}));
-    // Nothing active yet: the machine is busy, and no step is current.
+    // Nothing active yet: the printer homes with the heater already on, so the
+    // leading heat step is the current one.
     CHECK(steps()->running_step_operation() == StepOperationType::LOAD_SWAP);
-    CHECK(phase() == -1);
+    CHECK(phase() == 0);
 
     const std::vector<std::pair<AmsAction, std::string>> expected = {
         {AmsAction::HEATING, "Heat nozzle"},       {AmsAction::CUTTING, "Cut filament"},
@@ -610,10 +611,9 @@ TEST_CASE_METHOD(OperationFixture,
     REQUIRE(CfsTestAccess::phase_active(backend()));
 
     // No step is active yet, so the raw action shows. The dispatch-time synth
-    // wrote CUTTING (filament at the toolhead); the module says this is a change.
-    feed_operation(operation(
-        "change", "running",
-        {{"heat", "pending"}, {"cut", "pending"}, {"unload", "pending"}, {"load", "pending"}}));
+    // wrote CUTTING (filament at the toolhead); the module says this is a change
+    // (bay -> bay with the head switch clear: unload, load).
+    feed_operation(operation("change", "running", {{"unload", "pending"}, {"load", "pending"}}));
     CHECK(published_action() == AmsAction::LOADING);
 
     report_loaded(-1);
@@ -626,8 +626,8 @@ TEST_CASE_METHOD(OperationFixture,
     report_loaded(0);
     REQUIRE(backend().unload_filament(0).success());
 
-    feed_operation(operation("unload", "running",
-                             {{"heat", "pending"}, {"cut", "pending"}, {"unload", "pending"}}));
+    // The head switch reads clear: the plan is the unload alone, with no heat.
+    feed_operation(operation("unload", "running", {{"unload", "pending"}}));
     CHECK(published_action() == AmsAction::UNLOADING);
 
     // The command's end frame arrives before the script's answer.
@@ -752,7 +752,9 @@ TEST_CASE_METHOD(OperationFixture, "A second identical run opens on a fresh bar"
     feed_operation(operation("change", "running", pending));
 
     REQUIRE(bar_labels().size() == 6);
-    for (int i = 0; i < 6; ++i) {
+    // The leading heat runs while the printer homes; nothing reads finished.
+    CHECK(ui_step_progress_test_get_state(bar(), 0) == StepState::Active);
+    for (int i = 1; i < 6; ++i) {
         INFO("step " << i);
         CHECK(ui_step_progress_test_get_state(bar(), i) == StepState::Pending);
     }
@@ -1087,4 +1089,28 @@ TEST_CASE_METHOD(OperationFixture, "A temperature step that raises the nozzle re
 
     CHECK(model_labels()[5] == "Heat nozzle");
     CHECK(published_action() == AmsAction::HEATING);
+}
+
+// Between _op_start and the first _op_step no step is active: an unload or a swap
+// turns the heater on, homes (HOME_IF_NEEDED AXIS=XY), and only then activates heat.
+
+TEST_CASE_METHOD(OperationFixture, "A command homing before its heat step shows heat as current",
+                 "[ams][cfs][operation][sidebar]") {
+    open_sidebar();
+    feed_operation(operation("unload", "running",
+                             {{"heat", "pending"}, {"cut", "pending"}, {"unload", "pending"}}));
+
+    CHECK(phase() == 0);
+    CHECK(published_action() == AmsAction::HEATING);
+    CHECK(bar_active() == 0);
+}
+
+TEST_CASE_METHOD(OperationFixture, "A bay load that has not begun its feed marks no step",
+                 "[ams][cfs][operation]") {
+    // A cold bay load: load, heat, purge. The heat waits until after the feed.
+    feed_operation(operation("load", "running",
+                             {{"load", "pending"}, {"heat", "pending"}, {"purge", "pending"}}));
+
+    CHECK(phase() == -1);
+    CHECK(published_action() == AmsAction::LOADING);
 }

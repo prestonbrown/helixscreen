@@ -112,6 +112,9 @@ struct BoxOperation {
     int target = -1;
     /// The target temperature the active step states, if any.
     std::optional<double> active_temperature;
+    /// Every listed step is still pending: the command has started and has not
+    /// begun a step yet (it homes first, with the heater already on).
+    bool nothing_started = false;
 };
 
 /// The `operation` value of a flat box frame. nullopt for null (no command

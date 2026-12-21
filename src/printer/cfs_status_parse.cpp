@@ -181,12 +181,15 @@ std::optional<BoxOperation> parse_box_operation(const nlohmann::json& operation)
         {"purge", BoxStepName::Purge},   {"temperature", BoxStepName::Temperature},
         {"return", BoxStepName::Return},
     };
+    bool all_pending = true;
     for (const auto& entry : *steps) {
         if (!entry.is_object()) {
             continue;
         }
         const std::string name = json_util::safe_string(entry, "name", "");
-        const bool active = json_util::safe_string(entry, "state", "") == "active";
+        const std::string step_state = json_util::safe_string(entry, "state", "");
+        const bool active = step_state == "active";
+        all_pending = all_pending && step_state == "pending";
         const auto* known = std::find_if(std::begin(kKnown), std::end(kKnown),
                                          [&](const auto& k) { return name == k.name; });
         if (known == std::end(kKnown)) {
@@ -202,6 +205,7 @@ std::optional<BoxOperation> parse_box_operation(const nlohmann::json& operation)
         }
         parsed.steps.push_back(known->step);
     }
+    parsed.nothing_started = all_pending && !parsed.steps.empty();
     return parsed;
 }
 
