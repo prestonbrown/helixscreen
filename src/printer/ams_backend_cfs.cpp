@@ -4001,16 +4001,31 @@ void AmsBackendCfs::apply_box_operation(const nlohmann::json& operation) {
 
     // His module waits within 2 degrees of the print temperature (TEMP_TOLERANCE).
     constexpr double kBoxTempToleranceC = 2.0;
+    const auto temperature_active = [](const std::optional<cfs::BoxOperation>& op) {
+        return op && op->running && op->active_index >= 0 &&
+               op->steps[static_cast<size_t>(op->active_index)] == cfs::BoxStepName::Temperature;
+    };
     const bool was_cooling = box_temperature_cooling_;
     if (!parsed || !parsed->running) {
         box_temperature_cooling_ = false;
-    } else if (parsed->active_index >= 0 &&
-               parsed->steps[static_cast<size_t>(parsed->active_index)] ==
-                   cfs::BoxStepName::Temperature &&
-               parsed->active_temperature &&
-               last_extruder_temp_deci_ >
-                   helix::units::to_decidegrees(*parsed->active_temperature + kBoxTempToleranceC)) {
-        box_temperature_cooling_ = true;
+    } else {
+        const auto first_temperature =
+            std::find(parsed->steps.begin(), parsed->steps.end(), cfs::BoxStepName::Temperature);
+        const int temperature_at =
+            first_temperature == parsed->steps.end()
+                ? -1
+                : static_cast<int>(first_temperature - parsed->steps.begin());
+        if (temperature_at < 0 || parsed->active_index < temperature_at) {
+            // Not reached yet: a new command, even one whose null fell between polls.
+            box_temperature_cooling_ = false;
+        } else if (temperature_active(parsed) && !temperature_active(box_operation_)) {
+            // _wait_for_temperature_target decides once, as the step starts; a
+            // heat-up that overshoots later is still a heat-up.
+            box_temperature_cooling_ =
+                parsed->active_temperature &&
+                last_extruder_temp_deci_ >
+                    helix::units::to_decidegrees(*parsed->active_temperature + kBoxTempToleranceC);
+        }
     }
 
     // The list on offer is the running command's; a stopped one offers none.

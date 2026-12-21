@@ -1265,3 +1265,43 @@ TEST_CASE_METHOD(OperationFixture, "A resume that fails shows why", "[ams][cfs][
     CHECK(backend().get_system_info().operation_stopped);
     CHECK(status_line() == failed["message"].get<std::string>());
 }
+
+TEST_CASE_METHOD(OperationFixture,
+                 "A heat-up that overshoots during the temperature step stays a heat-up",
+                 "[ams][cfs][operation]") {
+    // RESUME after a stop in a print: the stop set M104 S140, and a primed resume
+    // plans the temperature step alone.
+    feed(json{{"extruder", json{{"temperature", 140.0}, {"target", 140.0}}}});
+    json op = operation("resume", "running", {{"temperature", "active"}});
+    op["steps"][0]["temperature"] = 215.0;
+    feed_operation(op);
+    REQUIRE(model_labels()[0] == "Heat nozzle");
+    const int revision = AmsState::instance().system_info()->operation_steps_revision;
+
+    // elapsed ticks, so the same frame comes again every second through the wait.
+    feed(json{{"extruder", json{{"temperature", 219.0}}}});
+    op["elapsed"] = 30;
+    feed_operation(op);
+
+    CHECK(model_labels()[0] == "Heat nozzle");
+    CHECK(published_action() == AmsAction::HEATING);
+    CHECK(AmsState::instance().system_info()->operation_steps_revision == revision);
+}
+
+TEST_CASE_METHOD(OperationFixture, "A cool-down does not carry into the next command",
+                 "[ams][cfs][operation]") {
+    feed(json{{"extruder", json{{"temperature", 240.0}}}});
+    feed_operation(change_at_temperature(220.0));
+    REQUIRE(model_labels()[5] == "Cool nozzle");
+
+    // The next change starts before a null frame was seen between them.
+    feed_operation(operation("change", "running",
+                             {{"heat", "active"},
+                              {"cut", "pending"},
+                              {"unload", "pending"},
+                              {"load", "pending"},
+                              {"purge", "pending"},
+                              {"temperature", "pending"},
+                              {"return", "pending"}}));
+    CHECK(model_labels()[5] == "Heat nozzle");
+}

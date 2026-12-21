@@ -282,7 +282,7 @@ whole, `null` between commands, and a frame without the key leaves it as it was
   a runout purges the tail out through the nozzle), Pull out by hand, Insert filament, Feed
   filament, Purge and Resume (return). The wait after the purge (`temperature`) shows the live
   temperature and reads Heat nozzle, or Cool nozzle (with the operation's direction as its action)
-  when the nozzle stood more than 2 degrees above the step's `temperature` as it turned active:
+  when the nozzle stood more than 2 degrees above the step's `temperature` on the frame it turned active (decided once, as his module decides; a later overshoot stays a heat-up):
   the purge runs at the hotter filament's temperature. While `pull` is active (the extruder is released and the
   module waits, with no time limit, for the switch to clear) the status line says to pull the
   filament out by hand.
