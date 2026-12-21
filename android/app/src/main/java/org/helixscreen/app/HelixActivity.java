@@ -663,11 +663,17 @@ public class HelixActivity extends SDLActivity {
         if (ctx == null) return false;
         final String reason = neverSleepsReason(isKioskMode(ctx), stayOnWhilePluggedSources(ctx),
                 pluggedSources(ctx), screenOffTimeoutMs(ctx));
-        if (reason != null) {
-            Log.i("HelixScreen", "DisplaySleep: Android never sleeps the panel (" + reason + ")");
+        if (!java.util.Objects.equals(reason, sNeverSleepsReason)) {
+            sNeverSleepsReason = reason;
+            Log.i("HelixScreen", reason != null
+                    ? "DisplaySleep: Android never sleeps the panel (" + reason + ")"
+                    : "DisplaySleep: Android sleeps the panel on its timeout");
         }
         return reason != null;
     }
+
+    /** The last reason hostNeverSleeps() logged, so a recheck while asleep logs only changes. */
+    private static String sNeverSleepsReason;
 
     /** A screen timeout this long is Android's "never". */
     static final long NEVER_SCREEN_OFF_TIMEOUT_MS = 24L * 60 * 60 * 1000;
