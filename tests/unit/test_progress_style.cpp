@@ -134,6 +134,36 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK_FALSE(progress_bar_motion_running(watched));
 }
 
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "a sheen waits for a fill wide enough to carry it; a pulse does not",
+                 "[progress_bar][progress_style]") {
+    using helix::ui::progress_bar_motion_running;
+    {
+        ScopedProgressStyle sweep(helix::ProgressStyle::Sweep);
+        lv_obj_t* bar = half_full_bar(test_screen(), "true");
+        // 2 of 100 on a 200 px bar: a 4 px fill, narrower than the band.
+        lv_bar_set_value(bar, 2, LV_ANIM_OFF);
+        lv_refr_now(nullptr);
+        process_lvgl(100);
+        lv_refr_now(nullptr);
+        CHECK_FALSE(progress_bar_motion_running(bar));
+
+        lv_bar_set_value(bar, 50, LV_ANIM_OFF);
+        lv_refr_now(nullptr);
+        CHECK(progress_bar_motion_running(bar));
+
+        lv_bar_set_value(bar, 2, LV_ANIM_OFF);
+        process_lvgl(100);
+        CHECK_FALSE(progress_bar_motion_running(bar));
+        lv_obj_delete(bar);
+    }
+    ScopedProgressStyle glow(helix::ProgressStyle::Glow);
+    lv_obj_t* bar = half_full_bar(test_screen(), "true");
+    lv_bar_set_value(bar, 2, LV_ANIM_OFF);
+    lv_refr_now(nullptr);
+    CHECK(progress_bar_motion_running(bar));
+}
+
 TEST_CASE_METHOD(LVGLUITestFixture, "a flat theme's watched bar stays still; a glow one pulses",
                  "[progress_bar][progress_style]") {
     using helix::ui::progress_bar_motion_running;
