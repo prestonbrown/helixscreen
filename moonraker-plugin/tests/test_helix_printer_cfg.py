@@ -78,10 +78,13 @@ def test_a_correctly_placed_include_is_left_alone():
     assert pc.add_include(USER + BLOCK + SAVE, A_MARK, A_LINE) is None
 
 
-def test_repair_keeps_another_features_lines_below_untouched():
-    text = USER + SAVE + B_MARK + "\n" + B_LINE + "\n" + BLOCK
+def test_another_features_lines_below_the_header_move_above_it_unchanged():
+    # Any line below the header makes Klipper discard its block, so the repair
+    # moves it above, in order, and never deletes it.
+    other = B_MARK + "\n" + B_LINE + "\n"
+    text = USER + SAVE + other + BLOCK
     out = pc.add_include(text, A_MARK, A_LINE)
-    assert out == USER + BLOCK + SAVE + B_MARK + "\n" + B_LINE + "\n"
+    assert out == USER + other + BLOCK + SAVE
 
 
 def test_a_stray_marker_is_replaced_not_duplicated_above_the_block():

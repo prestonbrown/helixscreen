@@ -23,6 +23,7 @@ import json
 import logging
 import os
 import shutil
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
@@ -167,14 +168,23 @@ def remove(c: Companion, fs: Any, *, klipper_path: str, config_dir: str) -> None
         fs.remove(os.path.join(extras_dir(klipper_path), name))
 
 
-def ensure_include(config_dir: str) -> bool:
-    """Add the include to printer.cfg (backed up first). True when it changed."""
+def ensure_include(config_dir: str, job_active: bool = False,
+                   now: Optional[float] = None) -> bool:
+    """Add the include to printer.cfg (backed up first). True when it changed.
+    A change that rewrites Klipper's SAVE_CONFIG block waits for the job to
+    end (False now, the next sync retries) and keeps a timestamped backup."""
     cfg = Path(config_dir) / "printer.cfg"
     text = read_text(cfg)
-    new_text = helix_printer_cfg.add_include(text, INCLUDE_MARKER, INCLUDE_LINE)
-    if new_text is None:
+    added = helix_printer_cfg.plan_include(text, INCLUDE_MARKER, INCLUDE_LINE)
+    if added.text is None:
         return False
-    helix_printer_cfg.write_change(cfg, text, new_text)
+    if added.edits_block:
+        if job_active:
+            logging.info("HelixPrint: companion include repair waits for the job to end")
+            return False
+        helix_printer_cfg.backup_block_edit(Path(config_dir), text,
+                                            time.time() if now is None else now)
+    helix_printer_cfg.write_change(cfg, text, added.text)
     return True
 
 
@@ -332,7 +342,7 @@ class CompanionManager:
                     install(c, self.fs, plugin_dir=self.plugin_dir,
                             klipper_path=klipper_path, config_dir=config_dir)
                     record_links(config_dir, klipper_path, c, present=True)
-                    ensure_include(config_dir)
+                    ensure_include(config_dir, job_active)
                     self.state[c.name] = {"installed": True, "restart_pending": False,
                                           "reason": None}
                 elif kind == "remove":
@@ -360,7 +370,7 @@ class CompanionManager:
                 c.name, {}).get("installed", installed.get(c.name, {}).get("cfg"))
                 for c in COMPANIONS):
             try:
-                ensure_include(config_dir)
+                ensure_include(config_dir, job_active)
             except OSError:
                 logging.exception("HelixPrint: companion include repair failed")
         for c in COMPANIONS:

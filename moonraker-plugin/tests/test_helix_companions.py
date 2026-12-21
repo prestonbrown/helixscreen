@@ -347,3 +347,51 @@ async def test_sync_leaves_a_correct_printer_cfg_byte_identical(tmp_path):
     await manager.sync()
     assert cfg.read_bytes() == first
     assert (config / "printer.cfg.helixscreen-bak").read_bytes() == backup
+
+
+_SPLIT = (_SAVE + hc.INCLUDE_MARKER + "\n" + hc.INCLUDE_LINE + "\n\n"
+          "#*# <---------------------- SAVE_CONFIG ---------------------->\n"
+          "#*# DO NOT EDIT THIS BLOCK OR BELOW. The contents are auto-generated.\n"
+          "#*#\n#*# [probe]\n#*# z_offset = 2.0\n")
+
+
+def _split_manager(tmp_path, print_state):
+    plugin, klipper, config = _tree(tmp_path)
+    cfg = config / "printer.cfg"
+    cfg.write_text("[printer]\n")
+    apis = FakeApis({"klipper_path": str(klipper), "state": "ready"}, objects=FORCE,
+                    print_state=print_state)
+    manager = hc.CompanionManager(FakeHelix(apis, {"pa_gauge"}, str(config)),
+                                  plugin_dir=str(plugin))
+    return manager, cfg, config
+
+
+@pytest.mark.asyncio
+async def test_sync_merges_a_split_save_config_block_after_a_timestamped_backup(tmp_path):
+    from klipper_autosave import read_autosave
+    manager, cfg, config = _split_manager(tmp_path, "standby")
+    await manager.sync()
+    broken = "[printer]\n" + _SPLIT
+    cfg.write_text(broken)
+    assert read_autosave(broken) is None
+    await manager.sync()
+    assert read_autosave(cfg.read_text()) == {"stepper_z": {"position_endstop": "0.5"},
+                                              "probe": {"z_offset": "2.0"}}
+    assert cfg.read_text().count(hc.INCLUDE_LINE) == 1
+    backups = list((config / ".helix_backups").glob("printer.cfg.helixbak-*"))
+    assert [b.read_text() for b in backups] == [broken]
+
+
+@pytest.mark.asyncio
+async def test_sync_leaves_a_split_save_config_block_alone_while_printing(tmp_path):
+    manager, cfg, config = _split_manager(tmp_path, "standby")
+    await manager.sync()
+    broken = "[printer]\n" + _SPLIT
+    cfg.write_text(broken)
+    manager.helix.klippy_apis.print_state = "printing"
+    await manager.sync()
+    assert cfg.read_text() == broken
+    assert not (config / ".helix_backups").exists()
+    manager.helix.klippy_apis.print_state = "standby"
+    await manager.sync()
+    assert cfg.read_text() != broken
