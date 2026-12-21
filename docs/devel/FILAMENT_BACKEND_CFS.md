@@ -269,6 +269,9 @@ whole, `null` between commands, and a frame without the key leaves it as it was
   External filament out by hand and load the slot again. An `unload` command's `pull` waits for
   the user and is not a stop. Chosen over reading his console line ("Pull the External filament
   out, then load <slot>."): the step list is the wire contract, the English sentence is not.
+  The same count marks a borrowed command (a console `BOX_UNLOAD`) that ends `null` after such a
+  line as stopped for telemetry; his warnings during a command (an uncalibrated cutter, an unknown
+  RFID tag) come before its last running frame and do not count.
 - **Current slot:** a frame that reports no loaded bay clears the current slot while the module
   runs a command, except for a fresh load or resume the app dispatched, whose target slot is the
   app's until the box names it. Without `operation` the old rule holds (kept while the action is

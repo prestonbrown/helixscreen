@@ -1603,12 +1603,10 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     };
     std::optional<BoxUserStep> box_user_step_;
     /// `!! [BOX]:` lines seen (a copy the router synthesizes counts twice; only a
-    /// change matters), the count when the action was borrowed, and the count at
-    /// the last running frame. A command that fails outside a print ends on a null
-    /// operation with only its error line, sent after the command ended, to tell
-    /// it from a success or a stop for the user.
+    /// change matters), and the count at the last running frame. A command that fails outside a
+    /// print ends on a null operation with only its error line, sent after the command ended, to
+    /// tell it from a success or a stop for the user.
     mutable std::atomic<uint32_t> box_error_lines_{0};
-    uint32_t box_error_lines_at_borrow_ = 0;
     uint32_t box_error_lines_at_frame_ = 0;
 
     /// Takes the `operation` value of a box frame: parses it, publishes the step

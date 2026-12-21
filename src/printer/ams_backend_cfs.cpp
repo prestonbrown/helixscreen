@@ -4071,9 +4071,6 @@ void AmsBackendCfs::apply_box_operation(const nlohmann::json& operation) {
             const AmsAction direction = box_direction(box_operation_->kind);
             system_info_.action = direction;
             if (!phase_tracker_.active) {
-                if (!box_operation_borrowed_action_) {
-                    box_error_lines_at_borrow_ = box_error_lines_.load(std::memory_order_relaxed);
-                }
                 box_operation_borrowed_action_ = direction;
             }
         }
@@ -4123,10 +4120,12 @@ void AmsBackendCfs::apply_box_operation(const nlohmann::json& operation) {
             system_info_.action = AmsAction::IDLE;
             // A command that stopped on the user or failed ends without finishing:
             // its IDLE is not a success to report. Outside a print a failure ends
-            // on null like a success, with only its `!!` error line to tell them apart.
+            // on null like a success, with only its `!!` error line, sent after the
+            // command ended, to tell them apart. Warnings during the command (an
+            // uncalibrated cutter, an unknown tag) come before its last frame.
             system_info_.operation_stopped =
                 parsed.has_value() ||
-                box_error_lines_.load(std::memory_order_relaxed) != box_error_lines_at_borrow_;
+                box_error_lines_.load(std::memory_order_relaxed) != box_error_lines_at_frame_;
         }
         box_operation_borrowed_action_.reset();
     }

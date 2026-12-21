@@ -1067,6 +1067,16 @@ TEST_CASE_METHOD(OperationFixture, "A console unload that fails outside a print 
     CHECK(published_action() == AmsAction::IDLE);
     CHECK(backend().get_system_info().operation_stopped);
 
+    // A warning while the unload goes on (_cutter_ready) is no failure.
+    feed_operation(operation("unload", "running",
+                             {{"heat", "active"}, {"cut", "pending"}, {"unload", "pending"}}));
+    (void)backend().classify_error(
+        "!! [BOX]: Skipping cutting because cutter is not calibrated; run CALIBRATE_CUT_POS",
+        helix::ClassifyContext{});
+    feed_operation(operation("unload", "running", {{"heat", "done"}, {"unload", "active"}}));
+    feed(box_frame(json{{"operation", nullptr}}));
+    CHECK_FALSE(backend().get_system_info().operation_stopped);
+
     // The next console unload that simply finishes is a success again.
     feed_operation(operation("unload", "running", {{"unload", "active"}}));
     feed(box_frame(json{{"operation", nullptr}}));
