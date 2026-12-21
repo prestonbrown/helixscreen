@@ -459,6 +459,7 @@ jobs:
           build/${{ matrix.build_dir || matrix.platform }}/bin/helix-screen.debug
           build/${{ matrix.build_dir || matrix.platform }}-fbdev/bin/helix-screen.sym
           build/${{ matrix.build_dir || matrix.platform }}-fbdev/bin/helix-screen.debug
+          build/${{ matrix.build_dir || matrix.platform }}/hotcode/coverage.txt
         if-no-files-found: error
         retention-days: 30
 

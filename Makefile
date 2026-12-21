@@ -1592,6 +1592,7 @@ EGL_PATH_OBJS :=
 ifeq ($(ENABLE_EGL_RUNG),yes)
 include mk/egl-link.mk
 endif
+include mk/hotcode.mk
 include mk/rules.mk
 
 # Debug helpers — print computed variables for bats tests.

@@ -54,6 +54,8 @@ are in `docs/devel/SCRIPTS_REFERENCE.md`, and the script's own header carries th
 | `linux_perf_check.py` | Nightly main-thread instruction counts of scripted mock scenarios and binary sizes, against `tests/perf/linux_baseline.json` |
 | `screensaver-perf/` | Screensaver cost on real boards (CPU, presented frames, load gate); see its README |
 | `esp32_json_cost.py` | What nlohmann/json costs in a firmware ELF: out-of-line, inlined by construct, per translation unit (#1918) |
+| `hotcode.py` | Hot-code ordering for the armv7 link: device trace to hot list, list to linker script, link coverage (warns, never fails). Tests: `tests/python/test_hotcode.py` |
+| `hotcode-device.sh` | On-printer half of hot-code ordering (piped to `sh -s`): the idle text trace, the steady-state refault check, major-fault samples |
 
 ### Asset Generation (`make regen-*`)
 | Script | Purpose |
