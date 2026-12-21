@@ -516,9 +516,18 @@ void flatten_carriage(lv_obj_t* art, ArtData* data, int32_t width, int32_t heigh
     place_carriage(art, data, false);
 }
 
+/// How many UnitArtFlattenHold objects live.
+int s_flatten_holds = 0;
+/// How many flat images have been built (unit_art_detail::flat_images_built()).
+int s_flat_images_built = 0;
+
 /// Replace the stack of decoded layers with one image of the current lane state.
 /// Each layer would otherwise be decoded from its PNG on every redraw.
 void flatten(lv_obj_t* art, ArtData* data, uint64_t key) {
+    if (s_flatten_holds > 0) {
+        data->flatten_pending = true;
+        return;
+    }
     lv_obj_update_layout(art);
     const int32_t width = lv_obj_get_width(art);
     const int32_t height = lv_obj_get_height(art);
@@ -551,6 +560,7 @@ void flatten(lv_obj_t* art, ArtData* data, uint64_t key) {
             lv_obj_set_hidden(live_carriage(data), false);
         return;
     }
+    ++s_flat_images_built;
     lv_image_set_src(data->flat, snap);
     if (data->flat_buf)
         destroy_buf(data->flat_buf);
@@ -1188,6 +1198,35 @@ bool unit_art_column_tops(lv_obj_t* art, std::vector<int32_t>& out) {
     return true;
 }
 
+int unit_art_detail::flat_images_built() {
+    return s_flat_images_built;
+}
+
+UnitArtFlattenHold::UnitArtFlattenHold() {
+    ++s_flatten_holds;
+}
+
+UnitArtFlattenHold::~UnitArtFlattenHold() {
+    if (--s_flatten_holds > 0)
+        return;
+    // A copy: building an image runs layout, which may delete a drawing (it then leaves
+    // live_arts()).
+    const std::vector<lv_obj_t*> arts = live_arts();
+    for (lv_obj_t* art : arts) {
+        const std::vector<lv_obj_t*>& live = live_arts();
+        if (std::find(live.begin(), live.end(), art) == live.end())
+            continue;
+        ArtData* data = data_of(art);
+        if (!data || !data->flatten_pending)
+            continue;
+        data->flatten_pending = false;
+        flatten(art, data, data->lane_key ^ marks_key(data));
+        // The glow is cut from the flat image, so it follows the image just built.
+        if (data->glow_wanted != UnitArtGlow::Off)
+            unit_art_set_glow(art, data->glow_wanted);
+    }
+}
+
 bool unit_art_is_flattened(lv_obj_t* art) {
     ArtData* data = art ? data_of(art) : nullptr;
     return data && data->flat_buf && !lv_obj_is_hidden(data->flat);
@@ -1223,6 +1262,7 @@ void unit_art_set_glow(lv_obj_t* art, UnitArtGlow glow) {
     ArtData* data = art ? data_of(art) : nullptr;
     if (!data)
         return;
+    data->glow_wanted = glow;
     if (glow == UnitArtGlow::Off || !refresh_glow_image(art, data)) {
         if (data->glow) {
             set_image_opa_pulse(data->glow, false, kGlowPulse);

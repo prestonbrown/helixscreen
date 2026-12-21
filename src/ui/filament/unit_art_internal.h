@@ -109,6 +109,10 @@ struct ArtData {
     uint64_t built_colors = 0;
     /// Each show sizes the widget so the drawing itself fills its parent (fit="drawing").
     bool fit_drawing = false;
+    /// A flat image asked for under a UnitArtFlattenHold, built when the last hold ends.
+    bool flatten_pending = false;
+    /// The glow last asked for, shown again once a held flat image is built.
+    UnitArtGlow glow_wanted = UnitArtGlow::Off;
 };
 
 /// Build @p art's layers for @p shell at @p lane_count lanes, with @p regions (unit_color_layers)
@@ -165,6 +169,9 @@ void show_spins(const std::vector<lv_obj_t*>& images);
 
 /// Every live unit art, so a display sleep or wake reaches each one's spools.
 std::vector<lv_obj_t*>& live_arts();
+
+/// How many flat images the drawings have built in all: each decodes every layer's PNG.
+int flat_images_built();
 
 /// The art's draw hook: an art being drawn restarts the spins asked of it.
 void spin_draw_cb(lv_event_t* e);

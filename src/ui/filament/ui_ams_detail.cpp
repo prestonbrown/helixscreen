@@ -1286,14 +1286,23 @@ bool helix::ui::ams_detail_lay_out_unit(AmsDetailWidgets& w,
                                         const helix::ui::WidgetRef slot_widgets[], int slot_count,
                                         int unit_index, lv_obj_t* canvas, int& passes,
                                         const std::function<void()>& relayout) {
-    ams_detail_update_tray(w, slot_widgets, slot_count, unit_index);
-    if (!helix::ui::ams_detail_sync_lane_entry(canvas, w.slot_grid) ||
-        passes >= helix::ui::kAmsDetailMaxRelayoutPasses)
-        return false;
-    ++passes;
-    relayout();
-    --passes;
-    return true;
+    bool relaid = false;
+    {
+        // The drawing is flattened once, when the outermost pass ends, at the size the passes
+        // settle at: each flat image decodes every layer, seconds on a slow board.
+        const helix::ui::UnitArtFlattenHold hold;
+        ams_detail_update_tray(w, slot_widgets, slot_count, unit_index);
+        if (helix::ui::ams_detail_sync_lane_entry(canvas, w.slot_grid) &&
+            passes < helix::ui::kAmsDetailMaxRelayoutPasses) {
+            ++passes;
+            relayout();
+            --passes;
+            relaid = true;
+        }
+    }
+    // The pill stands clear of the drawing's outline, read from its flat image.
+    update_env_pill();
+    return relaid;
 }
 
 bool ams_detail_setup_path_canvas(lv_obj_t* canvas, lv_obj_t* slot_grid, int unit_index) {
