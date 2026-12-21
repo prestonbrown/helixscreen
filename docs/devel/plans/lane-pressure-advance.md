@@ -181,8 +181,8 @@ in `Application`), main thread, `ObserverGuard`s only:
 - Sends through `helix::tune::set_pressure_advance` (unchanged). One `info` log line per
   decision with the source or skip reason.
 
-**When it never runs:** during a print (`job_holds_machine`). So a mid-print lane swap on an MMU
-keeps whatever K the start or the file set; that is today's behavior (question 1).
+**The app never applies during a print** (`job_holds_machine`). Mid-print changes are the
+companion's (§4b).
 
 **Print start.** Today `_HELIX_MATERIAL_PA` sends the material entry, or the config's values, at
 every print start when enabled, which overwrites a lane K applied at idle. So the start passes the
@@ -198,12 +198,84 @@ lane value to the macro the way the material name is passed:
 - Multi-extruder printers: the macro already refuses; the idle activation K stands.
 - Material PA off: no macro runs, the idle activation K stands.
 
-**Slicer sets PA** (`sets_pressure_advance`): the file's SET_PRESSURE_ADVANCE comes after
-PRINT_START and wins for that job. No code fights it. The print-start confirmation can say so
-later; not in this plan.
-
 **Spool tags:** `spool_tags::controller().owns_pressure_advance()` stays the `owned_elsewhere`
-input: the reader's override wins and HelixScreen sends nothing.
+input: the reader's override wins and HelixScreen sends nothing, at idle or mid-print.
+
+### 4b. G-code always overrides; lane changes mid-print
+
+Fixed (Preston): a `SET_PRESSURE_ADVANCE` in the print file beats every lane, Spoolman and
+material K, for the whole job.
+
+**Who sets PA in a file.** OrcaSlicer's `GCode::set_filament_pressure_advance`
+(`src/libslic3r/GCode.cpp`) emits `SET_PRESSURE_ADVANCE` after the start G-code and at every
+filament change, for each filament whose profile has `enable_pressure_advance` on (Creality
+Print inherits it). With it off, the file says nothing about PA. `helix_analysis.py`'s
+`sets_pressure_advance` (43514a2cbf) is true when any `SET_PRESSURE_ADVANCE ... ADVANCE=` is in
+the file.
+
+**(b) A file that sets PA: nothing from HelixScreen during that print.** No table is loaded (below),
+the app sends nothing, and the start hint is the clearing form so the material macro leaves PA
+to the file. The idle activation before the print may still have run; the file's own command
+replaces it.
+
+**(c) A file that sets PA once still owns the whole job.** One `ADVANCE=` anywhere makes
+`sets_pressure_advance` true and the job gets no table. This also covers an Orca file where only
+some filaments enable PA: those changes carry the file's K, the others keep whatever was last
+set. That is the slicer's configuration, and the plan does not second-guess it.
+
+**(a) A file that does not set PA: the lane's K at every lane change, applied inside Klipper.**
+
+Why not the app. Klipper applies any `SET_PRESSURE_ADVANCE` at the end of the moves already
+queued (`register_lookahead_callback` in `_update_pressure_advance`, Kalico
+`klippy/kinematics/extruder.py`), so a command never splits a move. But a command from the app
+is ordered against the file only by when it arrives. The app learns of a change from a status
+frame that comes after the change, while the file keeps queueing moves. Its K would land some way
+into the new color, and after a quick second change it could land on the wrong lane. It also
+does nothing while the screen is disconnected. So the app sends no PA mid-print.
+
+The hook: the companion already planned in `docs/devel/plans/2026-10-28-klipper-companions-design.md`
+(§ "Print-time calibration", `HELIX_PA_TABLE`). A new companion `helix_lane_pa`
+(`moonraker-plugin/klippy/helix_lane_pa.py`, installed by `helix_companions.py`, decisions 1-7
+there: glob include, restart only at idle by consent, `available`/`reason` in `get_status`):
+- **Table, not motion.** `HELIX_PA_TABLE FILE=<name> LANE=<lane name> EXTRUDER=<name> PA=<k>` stores
+  one row; `HELIX_PA_TABLE CLEAR=1` empties it. Loading a row moves nothing and changes no PA, so
+  sending it while a job runs is safe. `FILE` is compared at apply time, as the material
+  hint's `next_file` is, so rows loaded just before a screen start count and rows for a job that
+  never started are ignored. The table clears when a job ends (`print_stats` leaves
+  printing/paused) and when a new table's first row names another file.
+- **Applied in the G-code stream.** The companion wraps the backend's lane-change command the
+  way `rename_existing` does: it looks up the registered handler, registers its own under the
+  same name, calls the original, and then, still inside the same command, sends
+  `SET_PRESSURE_ADVANCE EXTRUDER=<row extruder> ADVANCE=<row k>` for the lane now loaded. The
+  file's next line runs only after that returns, so the K takes effect exactly between the
+  change and the first move of the new color.
+- **Which command, and how to read the loaded lane.** One row per backend in the plugin's
+  provider table (`moonraker-plugin/helix_lane_pa_providers.py`, the vendor-abstraction shape):
+  the command to wrap and the status field naming the loaded lane after it returns. Found in
+  the clones: AFC `CHANGE_TOOL` (`extras/AFC.py`, loaded lane in `AFC` status `current_load`) and
+  Happy Hare `MMU_CHANGE_TOOL` (`extras/mmu/commands/mmu_change_tool.py`, `mmu` status `gate`).
+  To confirm before their rows exist: CFS on K2/K1 (`T<n>`, read through `box`,
+  `printer-research/CREALITY_CFS_K2_INTERNALS.md`), ACE and IFS. A backend with no row gets no mid-print apply, as today.
+- **Tool changers:** Klipper keeps PA per extruder, but a row is still applied only inside a
+  change command, never at table load. The provider row for a tool changer names its tool-select
+  command (klipper-toolchanger `SELECT_TOOL`, the `T<n>` it calls; the U1's own `T<n>`), and the
+  wrap applies the row for the picked tool's extruder after pickup. An MMU behind one tool uses
+  the lane-change row as above.
+- **Who builds the table.** The app, from `lane_pa` (one copy of the rule). For each lane the
+  file uses (`referenced_tools` mapped through `lane_feeding_gcode_tool`): lane K, else filament
+  K, else the material entry for its material (`helix_pa_<key>_*` in the
+  `save_variables` status the material Z offset already subscribes to), else the extruder's
+  configured `pressure_advance` (`configfile.settings`). Every row carries a value, so a change to a lane with no K of its own
+  restores the right default rather than keeping the last color's. It sends the rows with the
+  start hint at a screen start, and on `print_stats` becoming printing for a job started
+  elsewhere (Mainsail, a slicer upload). A K saved or edited mid-print resends its row.
+- **Blocked:** `sets_pressure_advance` true, a nonlinear model on the row's extruder, a tag reader
+  that owns PA, or `helix_lane_pa` not `available`. Each sends no table and logs why.
+- **A manual change in Tune** lasts until the next lane change, which applies the table again.
+  The Tune PA row's source line (§7c) shows that.
+
+Until the companion is installed (it needs one Klipper restart, at idle, by consent), a mid-print
+lane change keeps today's behavior: one K for the whole job.
 
 ## 5. CFS daemon
 
@@ -230,17 +302,124 @@ by hand once (flip the precedence, drop the nozzle check, drop the clear) and se
 | 7 | `feat(ams): edit a lane's pressure advance` | `ui_xml/ams_edit_overlay.xml`, `src/ui/filament/ui_ams_edit_overlay.cpp`, `include/ui_ams_edit_overlay.h`, translations | `[ams_edit]`: entered K commits on page close, empty clears, invalid refused, description names the fallback |
 | 8 | `feat(cfs): the daemon notice carries the lane's K` | `include/cfs_daemon_sync.h`, `src/printer/cfs_daemon_sync.cpp`, `src/printer/ams_backend_cfs.cpp` | `[cfs_daemon]`: encoded `pressure` from K, unset form, K-only edit posts a notice |
 | 9 | (gated on lanetag-klipper) `feat(spools): a registry spool carries pressure advance` | `include/spool_registry.h`, `src/printer/spool_registry.cpp`, `pa_result_store`, applier `filament_k` from the record | `[spool_registry]` parse, limits |
-| 10 | `docs(pa): lane pressure advance` | `docs/devel/PRESSURE_ADVANCE_TUNING.md`, `docs/devel/FILAMENT_MANAGEMENT.md`, delete this plan | none |
+| 10 | `feat(plugin): helix_lane_pa applies a lane's K at each lane change` | `moonraker-plugin/klippy/helix_lane_pa.py`, `moonraker-plugin/helix_lane_pa_providers.py`, `moonraker-plugin/helix_companions.py`, `moonraker-plugin/remote-install.sh` PLUGIN_FILES, `moonraker-plugin/tests/test_helix_lane_pa.py` | pytest: rows for another file ignored, table cleared at job end, wrapped command calls the original then sends the loaded lane's row, no row = no command, unavailable companion refuses |
+| 11 | `feat(pa): send the job's lane table` | `include/lane_pressure_advance.h` (`build_table`), `src/printer/lane_pa_applier.cpp`, `src/printer/material_z_offset_state.cpp` | `[lane_pa]`: table rows fall back lane > filament > material > config, none when the file sets PA, none on a nonlinear extruder, resend on a mid-print save |
+| 12 | `feat(ui): show where the current pressure advance came from` | `include/pa_source.h`, `src/printer/pa_source.cpp`, `src/ui/print/ui_print_tune_overlay.cpp`, `ui_xml/print_tune_panel.xml` (tune_pa_row), `src/ui/filament/ui_ams_edit_overlay.cpp`, translations | `[pa_source]`: each label from its inputs, "Set by hand" when the live K matches nothing |
+| 13 | `docs(pa): pressure advance precedence` | `docs/devel/PRESSURE_ADVANCE_TUNING.md`, `docs/devel/FILAMENT_MANAGEMENT.md`, `docs/user/guide/filament-tracking.md`, `docs/user/guide/printing.md` (Tune PA row), `docs/devel/CHANGELOG_1_2_DRAFT.md`, delete this plan | none |
 
 Build cadence: `make t F='[lane_pa]'` plus the touched file tags after each commit; one review,
 one screenshot each of Edit Spool page 4 and the tuning result card, one `make land-gate` at the
 end. Run every check headless. ESP32: the new `.cpp` files go into the ESP32 manifest where the
 lane store already builds (`helix::cfs` daemon code stays off there).
 
+## 7. Precedence documentation
+
+Three places, one order. The order, top wins:
+
+1. the print file's `SET_PRESSURE_ADVANCE`, for the whole job
+2. the lane's K
+3. the Spoolman filament's K
+4. the per-material default
+5. printer.cfg `pressure_advance`, the generic default
+
+### 7a. Developer doc: new section in `docs/devel/PRESSURE_ADVANCE_TUNING.md`
+
+It goes under § Persistence as `### Which value applies`, ahead of § Per material. The current
+§ Spoolman paragraph on activation moves into it, and § OrcaSlicer's "never during one" bullet
+points to it. Draft:
+
+> ### Which value applies
+>
+> Five sources can set an extruder's pressure advance. The higher one wins whenever both apply.
+> The app's decision is `lane_pa::decide_activation` (`src/printer/lane_pressure_advance.cpp`);
+> the job's table is `lane_pa::build_table`; the companion is `helix_lane_pa`.
+>
+> | # | Source | Stored in | Written by | Applied | Blocked by |
+> |---|---|---|---|---|---|
+> | 1 | Print file | the G-code (`SET_PRESSURE_ADVANCE ... ADVANCE=`; analysis field `sets_pressure_advance`) | the slicer (Orca: filament `enable_pressure_advance`) | where the file says, usually after the start G-code and at each filament change | nothing; it owns PA for the whole job once it sets it anywhere |
+> | 2 | Lane K | lane record `pressure_advance`, `pressure_advance_nozzle_mm`, `pressure_advance_source` (`lane_data`, or the extras namespace on AFC / Happy Hare / IFS) | Save to Spool in both tuners and the gauge panel; Edit Spool > Lane Settings | idle: when the lane starts feeding; print start: the start hint to `_HELIX_MATERIAL_PA`; mid-print: `helix_lane_pa` at each lane change | rule 1; a print in progress (app); a nonlinear model; a spool tag reader that owns PA; a nozzle of another size (falls to 3) |
+> | 3 | Spoolman filament K | filament extra `pressure_advance` | Save to Spool (with Spoolman) | as 2, for a lane with no K of its own; with no lane, when Spoolman's active spool changes | as 2 |
+> | 4 | Material default | `[save_variables]` `helix_pa_<material>_*`, switch `helix_material_pa_enabled` | Save for <material> in both tuners | print start, by `HELIX_MATERIAL_OFFSET` -> `_HELIX_MATERIAL_PA`; mid-print, as a table row for a lane with neither 2 nor 3 | rules 1-3 (start hint, table); more than one extruder; switch off |
+> | 5 | Config | `[extruder] pressure_advance` in printer.cfg | Save to Config | Klipper start; print start for a material with no entry (when 4's switch is on); as the table's last fallback | everything above |
+>
+> A print in progress stops only the app. Mid-print changes are made in Klipper, at the change
+> command, so they take effect before the new color's first move.
+>
+> **Examples.**
+> - *Orca file with PA on, four lanes.* The file sends its K after the start and at each change.
+>   HelixScreen loads no table and passes no start hint; the idle K applied before the job is
+>   replaced at once.
+> - *Orca file with PA off, lanes 1 and 3, lane 1 has K 0.032, lane 3 none, lane 3's filament has
+>   0.041 in Spoolman.* Start: the hint gives 0.032 to the material macro. At the change to lane 3
+>   the companion sends 0.041. Back to lane 1: 0.032.
+> - *No Spoolman, lane 2 has no K, PLA has a material entry 0.045.* Idle: nothing is sent. Start
+>   and changes to lane 2: 0.045, from the material entry (in the table row).
+> - *A lane with no K, no Spoolman K, no material entry.* The config's `pressure_advance`: at
+>   print start when the material switch is on, and as that lane's table row.
+
+### 7b. User doc: `docs/user/guide/filament-tracking.md` § Pressure advance per filament
+
+The section is rewritten around the order; `printing.md`'s Tune PA paragraph links to it. Draft:
+
+> ### Pressure advance per filament
+>
+> A printer can get its pressure advance from five places. When more than one has a value, the
+> first one in this list wins:
+>
+> 1. **Your print file.** If your slicer's filament profile has pressure advance turned on
+>    (OrcaSlicer: **Enable pressure advance**), the file sets it, and that value is used for
+>    the whole print.
+> 2. **The lane.** The value saved on the lane the spool is in: **Save to Spool** after a
+>    calibration, or **Edit Spool > Lane Settings > Pressure advance**.
+> 3. **The spool's filament in Spoolman.** Saved by **Save to Spool** when you use Spoolman.
+>    Every spool of that filament shares it.
+> 4. **The material.** Saved with **Save for PLA** (or your material) after a calibration.
+> 5. **The printer's config.** Saved with **Save to Config**. This is the default for every
+>    filament.
+>
+> HelixScreen sets the lane or Spoolman value when a spool starts feeding, at the start of a
+> print, and at each filament change during a print (this needs the HelixPrint plugin's
+> pressure advance helper; HelixScreen asks to restart Klipper once to install it).
+>
+> **Why didn't my saved value apply?**
+> - Your print file sets pressure advance. Turn it off in the slicer's filament profile to use
+>   saved values.
+> - The value was saved for a different nozzle size. Calibrate again on this nozzle.
+> - A spool tag reader is set to control pressure advance.
+> - Your printer uses a nonlinear pressure advance model (Kalico). Saved values are single
+>   numbers and are not used there.
+> - The change happened during a print and the pressure advance helper is not installed.
+> - A higher entry in the list has a value. A lane value hides the Spoolman one.
+>
+> **Which one is in use?** Open **Tune** while printing, or **Edit Spool > Lane Settings**. The
+> pressure advance row says where the current value came from, for example "From lane 2" or
+> "From the print file".
+
+### 7c. In-app: which source set the current K
+
+Nothing shows it today: the Tune PA row (`tune_pa_row`, `src/ui/print/ui_print_tune_overlay.cpp#update_pa_display`)
+shows the number only, and the material macro's `applied` variable is read for Z offset saves,
+not shown for PA. Proposed:
+- `helix::pa_source` (`include/pa_source.h`): from the live K of the active extruder, the last
+  decision the app sent (source + lane), the companion's `get_status` `last` row (lane, K), the
+  material macro's `applied`, the job's `sets_pressure_advance` and the config value, returns a
+  classification: `PrintFile`, `Lane(n)`, `Filament`, `Material(name)`, `Config`, `ByHand`.
+  A label matches only when its K equals the live K (within 5e-5); otherwise `ByHand`.
+- Tune PA row: one muted line under the value, "From lane 2" / "From the print file" /
+  "From PLA" / "Printer default" / "Set by hand".
+- Edit Spool > Lane Settings: the row's description (§3) says what applies while this lane is
+  unset.
+- Help behind the row's ⓘ, per the in-app help rule:
+  > Where this pressure advance came from.
+  > - The print file wins for the whole print.
+  > - Then the lane, then Spoolman, then the material, then the config.
+  > - "Set by hand": changed here or from another screen.
+
 ## Open questions (Preston)
 
-1. Mid-print lane swaps on a single-extruder MMU: keep today's rule (never mid-print), or apply
-   the new lane's K at a swap when the file does not set PA (`sets_pressure_advance` false)?
+1. Mid-print lane changes (§4b a): the safe hook is the `helix_lane_pa` companion, which needs
+   one Klipper restart at idle to install. OK to ship it in this series (commits 10-11), or land
+   1-9 first and the companion after?
 2. Creality's daemon `"pressure"`: does K2/K1 firmware apply it on load? If so the CFS daemon is a
    per-bay store we should read back, not only write. Jacobean likely knows.
 3. Registry K (commit 9): raise `filament.pressure_advance` with Dave as a lane-status-spec PR now,
