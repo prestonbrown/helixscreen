@@ -199,6 +199,13 @@ void PrintTuneOverlay::on_activate() {
 #if !defined(HELIX_PLATFORM_ESP32)
     lv_subject_set_int(&tune_pa_session_subject_,
                        helix::ui::get_global_pa_tuning_overlay().session_active() ? 1 : 0);
+    // The line naming where the K came from needs the config's and the filament's K, which
+    // only a lookup knows at idle.
+    helix::lane_pa::applier().refresh_lookups(api_, [this]() {
+        if (overlay_active_) {
+            update_pa_display();
+        }
+    });
 #endif
     spdlog::debug("[PrintTuneOverlay] Activated - synced to state");
 }

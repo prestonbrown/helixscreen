@@ -20,6 +20,7 @@
 #include "lane_pa_applier.h"
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
+#include "pa_source.h"
 #include "printer_capabilities_state.h"
 #include "printer_discovery.h"
 #include "printer_plugin_status_state.h"
@@ -597,4 +598,37 @@ TEST_CASE_METHOD(StartFixture,
     CHECK(started == 1);
     process_lvgl(helix::lane_pa::LanePaApplier::kTableWaitMs);
     CHECK(started == 1);
+}
+
+TEST_CASE_METHOD(HubFixture,
+                 "at idle the configured K is known, so the source line names the config",
+                 "[lane_pa][pa_source]") {
+    helix::MoonrakerClientMockTestAccess::set_method_handler(
+        db.client, "printer.objects.query",
+        [](MoonrakerClientMock*, const json&, helix::SharedCallback<void(const json&)> success_cb,
+           helix::SharedCallback<void(const MoonrakerError&)>) -> bool {
+            success_cb(
+                json{{"result",
+                      {{"status",
+                        {{"configfile",
+                          {{"settings", {{"extruder", {{"pressure_advance", 0.04}}}}}}}}}}}});
+            return true;
+        });
+    CHECK_FALSE(applier().config_k("extruder").has_value());
+
+    bool done = false;
+    applier().refresh_lookups(&db.api, [&]() { done = true; });
+    for (int i = 0; i < 50 && !done; ++i) {
+        pump();
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    REQUIRE(done);
+
+    helix::pa_source::Inputs in;
+    in.live_k = 0.04f;
+    in.config_k = applier().config_k("extruder");
+    REQUIRE(in.config_k.has_value());
+    CHECK(helix::pa_source::classify(in).kind == helix::pa_source::Kind::Config);
+    in.live_k = 0.05f;
+    CHECK(helix::pa_source::classify(in).kind == helix::pa_source::Kind::ByHand);
 }

@@ -86,9 +86,13 @@ class LanePaApplier {
     [[nodiscard]] std::optional<bool> job_sets_pressure_advance() const {
         return job_sets_pa_;
     }
-    /// The configured K of @p extruder, once a job's table has looked it up.
+    /// Look up the configured Ks and the Spoolman filament Ks of the lanes now feeding, for
+    /// the source line at idle; the table's own lookup fills the same maps. @p done runs on
+    /// the main thread when they are in.
+    void refresh_lookups(IMoonrakerAPI* api, std::function<void()> done = {});
+    /// The configured K of @p extruder, once a lookup has read it.
     [[nodiscard]] std::optional<float> config_k(const std::string& extruder) const;
-    /// The Spoolman filament K of @p spool_id, once a job's table has fetched it.
+    /// The Spoolman filament K of @p spool_id, once a lookup has fetched it.
     [[nodiscard]] std::optional<float> filament_k(int spool_id) const;
 
     /// A job began on the printer without this screen starting it: load its table the same way.
@@ -127,13 +131,15 @@ class LanePaApplier {
     /// The running or about-to-run job's table and what it was built from.
     struct JobTable {
         std::string file;
-        std::set<int> tools;                   ///< G-code tools the file prints with
-        std::map<std::string, float> config_k; ///< extruder -> its configured K
-        std::map<int, float> filament_k;       ///< Spoolman spool id -> its filament's K
+        std::set<int> tools; ///< G-code tools the file prints with
         std::map<std::string, std::pair<std::string, float>> sent; ///< lane -> (extruder, K)
         bool table_started = false;                                ///< CLEAR sent, rows may follow
         bool seen_holding = false; ///< the printer has held a job for it
     };
+    /// Look up the Spoolman filament Ks of @p spools and the configured Ks of @p extruders into
+    /// filament_k_ and config_k_, then run @p done on the main thread.
+    void fetch_lookups(IMoonrakerAPI* api, const std::set<std::string>& extruders,
+                       const std::set<int>& spools, std::function<void()> done);
     void begin_job(IMoonrakerAPI* api, const std::string& file, const std::set<int>& tools);
     /// Build the table from the lanes as they stand and send the rows that changed.
     void send_table();
@@ -159,6 +165,8 @@ class LanePaApplier {
     ObserverGuard state_observer_;
     bool companion_available_ = false;
     std::optional<JobTable> job_;
+    std::map<std::string, float> config_k_; ///< extruder -> its configured K
+    std::map<int, float> filament_k_;       ///< Spoolman spool id -> its filament's K
     /// The file on_job_start last looked at, until its job ends: a resume does not look again.
     std::string considered_file_;
     std::optional<bool> job_sets_pa_;

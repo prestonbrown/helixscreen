@@ -97,6 +97,8 @@ void LanePaApplier::detach() {
     job_sets_pa_.reset();
     ++job_generation_;
     seen_.clear();
+    config_k_.clear();
+    filament_k_.clear();
     baselined_ = false;
 }
 
@@ -365,19 +367,13 @@ void LanePaApplier::on_job_start(IMoonrakerAPI* api, const std::string& filename
 }
 
 std::optional<float> LanePaApplier::config_k(const std::string& extruder) const {
-    if (!job_) {
-        return std::nullopt;
-    }
-    const auto it = job_->config_k.find(extruder);
-    return it == job_->config_k.end() ? std::nullopt : std::optional<float>(it->second);
+    const auto it = config_k_.find(extruder);
+    return it == config_k_.end() ? std::nullopt : std::optional<float>(it->second);
 }
 
 std::optional<float> LanePaApplier::filament_k(int spool_id) const {
-    if (!job_) {
-        return std::nullopt;
-    }
-    const auto it = job_->filament_k.find(spool_id);
-    return it == job_->filament_k.end() ? std::nullopt : std::optional<float>(it->second);
+    const auto it = filament_k_.find(spool_id);
+    return it == filament_k_.end() ? std::nullopt : std::optional<float>(it->second);
 }
 
 void LanePaApplier::on_analysis(IMoonrakerAPI* api, const std::string& filename,
@@ -437,20 +433,6 @@ void LanePaApplier::begin_job(IMoonrakerAPI* api, const std::string& file,
     const uint64_t generation = job_generation_;
     auto& ams = AmsState::instance();
 
-    // What the lanes cannot say alone: each Spoolman filament's K, and each extruder's
-    // configured K. The table is sent once all of it is back.
-    auto pending = std::make_shared<int>(1);
-    const LifetimeToken token = lifetime_.token();
-    const auto settled = [this, token, pending, generation]() {
-        if (--*pending > 0) {
-            return;
-        }
-        token.defer("lane_pa::table", [this, generation]() {
-            if (generation == job_generation_ && job_) {
-                send_table();
-            }
-        });
-    };
     std::set<std::string> extruders;
     std::set<int> spools;
     for (const int tool : tools) {
@@ -466,15 +448,65 @@ void LanePaApplier::begin_job(IMoonrakerAPI* api, const std::string& file,
             spools.insert(lane->info.spoolman_id);
         }
     }
+    // The table is sent once the lookups are back.
+    fetch_lookups(api, extruders, spools, [this, generation]() {
+        if (generation == job_generation_ && job_) {
+            send_table();
+        }
+    });
+}
+
+void LanePaApplier::refresh_lookups(IMoonrakerAPI* api, std::function<void()> done) {
+    if (api == nullptr) {
+        if (done) {
+            done();
+        }
+        return;
+    }
+    auto& ams = AmsState::instance();
+    const auto& tool_list = ToolState::instance().tools();
+    std::set<std::string> extruders;
+    std::set<int> spools;
+    if (tool_list.empty()) {
+        extruders.insert("extruder");
+    }
+    for (size_t i = 0; i < tool_list.size(); ++i) {
+        extruders.insert(tool_list[i].effective_heater());
+        const auto lane = ams.lane_feeding_tool(static_cast<int>(i));
+        if (lane && lane->info.spoolman_id > 0 && !lane->info.pressure_advance.has_value()) {
+            spools.insert(lane->info.spoolman_id);
+        }
+    }
+    fetch_lookups(api, extruders, spools, std::move(done));
+}
+
+void LanePaApplier::fetch_lookups(IMoonrakerAPI* api, const std::set<std::string>& extruders,
+                                  const std::set<int>& spools, std::function<void()> done) {
+    // What the lanes cannot say alone: each Spoolman filament's K, and each extruder's
+    // configured K. @p done runs once all of it is back.
+    auto pending = std::make_shared<int>(1);
+    const LifetimeToken token = lifetime_.token();
+    const auto settled = [token, pending, done = std::move(done)]() {
+        if (--*pending > 0) {
+            return;
+        }
+        token.defer("lane_pa::lookups", [done]() {
+            if (done) {
+                done();
+            }
+        });
+    };
     *pending += static_cast<int>(spools.size()) + 1;
     for (const int spool_id : spools) {
         api->spoolman().get_spoolman_spool(
             spool_id,
-            [this, token, spool_id, generation, settled](const std::optional<SpoolInfo>& spool) {
+            [this, token, spool_id, settled](const std::optional<SpoolInfo>& spool) {
                 const std::optional<float> k = spool ? spool->pressure_advance : std::nullopt;
-                token.defer("lane_pa::filament_k", [this, spool_id, generation, k, settled]() {
-                    if (generation == job_generation_ && job_ && k) {
-                        job_->filament_k[spool_id] = *k;
+                token.defer("lane_pa::filament_k", [this, spool_id, k, settled]() {
+                    if (k) {
+                        filament_k_[spool_id] = *k;
+                    } else {
+                        filament_k_.erase(spool_id);
                     }
                     settled();
                 });
@@ -487,7 +519,7 @@ void LanePaApplier::begin_job(IMoonrakerAPI* api, const std::string& file,
     api->get_client().send_jsonrpc(
         "printer.objects.query",
         {{"objects", {{"configfile", nlohmann::json::array({"settings"})}}}},
-        [this, token, generation, extruders, settled](const nlohmann::json& response) {
+        [this, token, extruders, settled](const nlohmann::json& response) {
             std::map<std::string, float> found;
             const nlohmann::json* settings =
                 json_util::find_path(response, "result", "status", "configfile", "settings");
@@ -504,9 +536,14 @@ void LanePaApplier::begin_job(IMoonrakerAPI* api, const std::string& file,
                 }
             }
             token.defer("lane_pa::config_k",
-                        [this, generation, found = std::move(found), settled]() {
-                            if (generation == job_generation_ && job_) {
-                                job_->config_k = found;
+                        [this, extruders, found = std::move(found), settled]() {
+                            for (const std::string& extruder : extruders) {
+                                const auto it = found.find(extruder);
+                                if (it != found.end()) {
+                                    config_k_[extruder] = it->second;
+                                } else {
+                                    config_k_.erase(extruder);
+                                }
                             }
                             settled();
                         });
@@ -552,15 +589,14 @@ void LanePaApplier::send_table() {
             input.in.lane =
                 LaneK{*lane->info.pressure_advance, lane->info.pressure_advance_nozzle_mm};
         }
-        if (const auto cached = job_->filament_k.find(lane->info.spoolman_id);
-            cached != job_->filament_k.end()) {
+        if (const auto cached = filament_k_.find(lane->info.spoolman_id);
+            cached != filament_k_.end()) {
             input.in.filament_k = cached->second;
         }
         input.in.nozzle_mm = helix::nozzle_size::nozzle_on_extruder(state, input.extruder);
         input.material_k =
             material_zoffset::MaterialZOffsetState::instance().pa_k_for(lane->info.material);
-        if (const auto config = job_->config_k.find(input.extruder);
-            config != job_->config_k.end()) {
+        if (const auto config = config_k_.find(input.extruder); config != config_k_.end()) {
             input.config_k = config->second;
         }
         inputs.push_back(std::move(input));
@@ -627,6 +663,7 @@ void LanePaApplier::fetch_filament_k_then_apply(const std::string& extruder, int
             }
             const float k = *spool->pressure_advance;
             token.defer("lane_pa::filament_k", [this, extruder, slot, spoolman_id, why, k]() {
+                filament_k_[spoolman_id] = k;
                 // The lane may have been reloaded while the fetch was out.
                 const AmsBackend* backend = AmsState::instance().get_backend();
                 if (backend == nullptr) {
