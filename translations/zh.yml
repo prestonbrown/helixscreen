@@ -6252,6 +6252,7 @@ translations:
   This looks like a {}, but it is set up as a {}: 这台打印机看起来是 {}，但被设置为 {}
   This may take up to 30 seconds: 这可能需要 30 秒
   Needs file analysis, which isn't running.: "需要文件分析，但它未在运行。"
+  This network allows only WPA3, which this screen may not support. Try a network that allows WPA2.: 此网络仅允许 WPA3，此屏幕可能不支持。请尝试允许 WPA2 的网络。
   This nozzle size can't be changed here: "此处无法更改该喷嘴尺寸"
   This one is best: 这条最好
   'This one is hands-on. Stay at the printer and watch each strip as it prints: if one goes too low, back off at once.': 这项测试需要你在场。请守在打印机旁，观看每条测试条的打印：如果某条太低，立即后退。
@@ -6316,6 +6317,7 @@ translations:
   This screen can't play videos: '此屏幕无法播放视频'
   This screen can't play videos. Scan the code with your phone to watch the timelapse.: '此屏幕无法播放视频。用手机扫描二维码观看延时摄影。'
   This screen goes on once the printer is back.: "打印机恢复后，此屏幕将继续。"
+  This screen uses 2.4 GHz only. If your router steers devices to 5 GHz, turn that off or use a 2.4 GHz network.: 此屏幕仅使用 2.4 GHz。如果路由器将设备引导到 5 GHz，请关闭该功能或使用 2.4 GHz 网络。
   This sets the nozzle size in the printer config.: "这会在打印机配置中设置喷嘴尺寸。"
   This slot feeds no tool: '此槽位不向任何工具供料'
   This spool ran out, so the CFS cannot pull the leftover filament back.: '此料盘已用完，CFS 无法将剩余耗材抽回。'

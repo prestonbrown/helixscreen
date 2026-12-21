@@ -6010,6 +6010,7 @@
   <translation tag="This light chip controls" ko="이 조명 칩의 제어 대상"/>
   <translation tag="This looks like a {}, but it is set up as a {}" ko="&apos;{0}&apos;처럼 보이지만 현재 &apos;{1}&apos;(으)로 설정되어 있습니다"/>
   <translation tag="This may take up to 30 seconds" ko="최대 30초 정도 소요될 수 있습니다"/>
+  <translation tag="This network allows only WPA3, which this screen may not support. Try a network that allows WPA2." ko="이 네트워크는 WPA3만 허용하며, 이 화면은 WPA3를 지원하지 않을 수 있습니다. WPA2를 허용하는 네트워크를 사용해 보세요."/>
   <translation tag="This nozzle size can&apos;t be changed here" ko="이 노즐 크기는 여기에서 변경할 수 없습니다"/>
   <translation tag="This one is best" ko="이 항목이 가장 좋습니다"/>
   <translation tag="This one is hands-on. Stay at the printer and watch each strip as it prints: if one goes too low, back off at once." ko="이 작업은 직접 확인이 필요합니다. 프린터 곁에서 각 스트립이 출력되는 것을 지켜보고, 너무 낮게 눌리면 즉시 중단하세요."/>
@@ -6069,6 +6070,7 @@
   <translation tag="This screen can&apos;t play videos" ko="이 화면에서는 동영상을 재생할 수 없습니다"/>
   <translation tag="This screen can&apos;t play videos. Scan the code with your phone to watch the timelapse." ko="이 화면에서는 동영상을 재생할 수 없습니다. 휴대폰으로 QR 코드를 스캔해 타임랩스를 시청하세요."/>
   <translation tag="This screen goes on once the printer is back." ko="프린터가 다시 연결되면 이 화면이 계속 진행됩니다."/>
+  <translation tag="This screen uses 2.4 GHz only. If your router steers devices to 5 GHz, turn that off or use a 2.4 GHz network." ko="이 화면은 2.4 GHz만 사용합니다. 공유기가 기기를 5 GHz로 유도한다면 해당 기능을 끄거나 2.4 GHz 네트워크를 사용하세요."/>
   <translation tag="This sets the nozzle size in the printer config." ko="프린터 구성에 노즐 크기를 설정합니다."/>
   <translation tag="This slot feeds no tool" ko="이 슬롯은 어떤 툴에도 연결되어 있지 않습니다"/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." ko="이 스풀이 소진되어 CFS가 남은 필라멘트를 뒤로 되감을 수 없습니다."/>

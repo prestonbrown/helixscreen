@@ -6252,6 +6252,7 @@ translations:
   This looks like a {}, but it is set up as a {}: このプリンターは{}のようですが、{}として設定されています
   This may take up to 30 seconds: 最大30秒かかる場合があります
   Needs file analysis, which isn't running.: "ファイル解析が必要ですが、実行されていません。"
+  This network allows only WPA3, which this screen may not support. Try a network that allows WPA2.: このネットワークはWPA3のみを許可していますが、この画面はWPA3に対応していない可能性があります。WPA2を許可するネットワークをお試しください。
   This nozzle size can't be changed here: "このノズルサイズはここでは変更できません"
   This one is best: これが一番良い
   'This one is hands-on. Stay at the printer and watch each strip as it prints: if one goes too low, back off at once.': この作業には立ち会いが必要です。プリンターのそばで各ストリップの印刷を見守り、低すぎるものがあればすぐに戻してください。
@@ -6316,6 +6317,7 @@ translations:
   This screen can't play videos: 'この画面では動画を再生できません'
   This screen can't play videos. Scan the code with your phone to watch the timelapse.: 'この画面では動画を再生できません。スマートフォンでコードを読み取ってタイムラプスをご覧ください。'
   This screen goes on once the printer is back.: "プリンターが復帰すると、この画面で続行します。"
+  This screen uses 2.4 GHz only. If your router steers devices to 5 GHz, turn that off or use a 2.4 GHz network.: この画面は2.4 GHzのみを使用します。ルーターが機器を5 GHzに誘導している場合は、その機能をオフにするか、2.4 GHzのネットワークを使用してください。
   This sets the nozzle size in the printer config.: "プリンターの設定でノズルサイズを設定します。"
   This slot feeds no tool: 'このスロットはどのツールにも供給しません'
   This spool ran out, so the CFS cannot pull the leftover filament back.: 'このスプールは使い切られたため、CFS は残ったフィラメントを引き戻せません。'

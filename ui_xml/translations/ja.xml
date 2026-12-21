@@ -6010,6 +6010,7 @@
   <translation tag="This light chip controls" ja="このライトチップの制御対象"/>
   <translation tag="This looks like a {}, but it is set up as a {}" ja="このプリンターは{}のようですが、{}として設定されています"/>
   <translation tag="This may take up to 30 seconds" ja="最大30秒かかる場合があります"/>
+  <translation tag="This network allows only WPA3, which this screen may not support. Try a network that allows WPA2." ja="このネットワークはWPA3のみを許可していますが、この画面はWPA3に対応していない可能性があります。WPA2を許可するネットワークをお試しください。"/>
   <translation tag="This nozzle size can&apos;t be changed here" ja="このノズルサイズはここでは変更できません"/>
   <translation tag="This one is best" ja="これが一番良い"/>
   <translation tag="This one is hands-on. Stay at the printer and watch each strip as it prints: if one goes too low, back off at once." ja="この作業には立ち会いが必要です。プリンターのそばで各ストリップの印刷を見守り、低すぎるものがあればすぐに戻してください。"/>
@@ -6069,6 +6070,7 @@
   <translation tag="This screen can&apos;t play videos" ja="この画面では動画を再生できません"/>
   <translation tag="This screen can&apos;t play videos. Scan the code with your phone to watch the timelapse." ja="この画面では動画を再生できません。スマートフォンでコードを読み取ってタイムラプスをご覧ください。"/>
   <translation tag="This screen goes on once the printer is back." ja="プリンターが復帰すると、この画面で続行します。"/>
+  <translation tag="This screen uses 2.4 GHz only. If your router steers devices to 5 GHz, turn that off or use a 2.4 GHz network." ja="この画面は2.4 GHzのみを使用します。ルーターが機器を5 GHzに誘導している場合は、その機能をオフにするか、2.4 GHzのネットワークを使用してください。"/>
   <translation tag="This sets the nozzle size in the printer config." ja="プリンターの設定でノズルサイズを設定します。"/>
   <translation tag="This slot feeds no tool" ja="このスロットはどのツールにも供給しません"/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." ja="このスプールは使い切られたため、CFS は残ったフィラメントを引き戻せません。"/>

@@ -6211,6 +6211,7 @@ translations:
   This looks like a {}, but it is set up as a {}: '''{0}''처럼 보이지만 현재 ''{1}''(으)로 설정되어 있습니다'
   This may take up to 30 seconds: '최대 30초 정도 소요될 수 있습니다'
   Needs file analysis, which isn't running.: '파일 분석 기능이 필요하지만 현재 실행 중이 아닙니다.'
+  This network allows only WPA3, which this screen may not support. Try a network that allows WPA2.: 이 네트워크는 WPA3만 허용하며, 이 화면은 WPA3를 지원하지 않을 수 있습니다. WPA2를 허용하는 네트워크를 사용해 보세요.
   This nozzle size can't be changed here: '이 노즐 크기는 여기에서 변경할 수 없습니다'
   This one is best: '이 항목이 가장 좋습니다'
   'This one is hands-on. Stay at the printer and watch each strip as it prints: if one goes too low, back off at once.': '이 작업은 직접 확인이 필요합니다. 프린터 곁에서 각 스트립이 출력되는 것을 지켜보고, 너무 낮게 눌리면 즉시 중단하세요.'
@@ -6275,6 +6276,7 @@ translations:
   This screen can't play videos: '이 화면에서는 동영상을 재생할 수 없습니다'
   This screen can't play videos. Scan the code with your phone to watch the timelapse.: '이 화면에서는 동영상을 재생할 수 없습니다. 휴대폰으로 QR 코드를 스캔해 타임랩스를 시청하세요.'
   This screen goes on once the printer is back.: '프린터가 다시 연결되면 이 화면이 계속 진행됩니다.'
+  This screen uses 2.4 GHz only. If your router steers devices to 5 GHz, turn that off or use a 2.4 GHz network.: 이 화면은 2.4 GHz만 사용합니다. 공유기가 기기를 5 GHz로 유도한다면 해당 기능을 끄거나 2.4 GHz 네트워크를 사용하세요.
   This sets the nozzle size in the printer config.: '프린터 구성에 노즐 크기를 설정합니다.'
   This slot feeds no tool: '이 슬롯은 어떤 툴에도 연결되어 있지 않습니다'
   This spool ran out, so the CFS cannot pull the leftover filament back.: '이 스풀이 소진되어 CFS가 남은 필라멘트를 뒤로 되감을 수 없습니다.'

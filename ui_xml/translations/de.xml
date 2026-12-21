@@ -6010,6 +6010,7 @@
   <translation tag="This light chip controls" de="Dieser Lichtchip steuert"/>
   <translation tag="This looks like a {}, but it is set up as a {}" de="Dieser Drucker wirkt wie ein {}, ist aber als {} eingerichtet"/>
   <translation tag="This may take up to 30 seconds" de="Dies kann bis zu 30 Sekunden dauern"/>
+  <translation tag="This network allows only WPA3, which this screen may not support. Try a network that allows WPA2." de="Dieses Netzwerk erlaubt nur WPA3, was dieser Bildschirm eventuell nicht unterstützt. Versuchen Sie ein Netzwerk, das WPA2 erlaubt."/>
   <translation tag="This nozzle size can&apos;t be changed here" de="Diese Düsengröße kann hier nicht geändert werden"/>
   <translation tag="This one is best" de="Dieser ist der beste"/>
   <translation tag="This one is hands-on. Stay at the printer and watch each strip as it prints: if one goes too low, back off at once." de="Hier bist du gefragt. Bleib am Drucker und beobachte jeden Streifen beim Drucken: Wenn einer zu tief wird, nimm sofort zurück."/>
@@ -6069,6 +6070,7 @@
   <translation tag="This screen can&apos;t play videos" de="Dieser Bildschirm kann keine Videos abspielen"/>
   <translation tag="This screen can&apos;t play videos. Scan the code with your phone to watch the timelapse." de="Dieser Bildschirm kann keine Videos abspielen. Scannen Sie den Code mit Ihrem Telefon, um den Zeitraffer anzusehen."/>
   <translation tag="This screen goes on once the printer is back." de="Dieser Bildschirm macht weiter, sobald der Drucker wieder da ist."/>
+  <translation tag="This screen uses 2.4 GHz only. If your router steers devices to 5 GHz, turn that off or use a 2.4 GHz network." de="Dieser Bildschirm nutzt nur 2,4 GHz. Wenn Ihr Router Geräte auf 5 GHz lenkt, schalten Sie das aus oder nutzen Sie ein 2,4-GHz-Netzwerk."/>
   <translation tag="This sets the nozzle size in the printer config." de="Dies setzt die Düsengröße in der Druckerkonfiguration."/>
   <translation tag="This slot feeds no tool" de="Dieser Slot versorgt kein Werkzeug"/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." de="Diese Spule ist leer, daher kann das CFS das restliche Filament nicht zurückziehen."/>

@@ -92,6 +92,27 @@ bool wifi_saved_join_needs_password(WiFiResult result);
 /// to it.
 std::string wifi_saved_join_retry_message(WiFiResult result);
 
+/// A likely cause of a failed join that the network itself can tell us,
+/// beyond what the backend reported.
+enum class JoinFailureHint {
+    None,
+    Wpa3Only,   ///< The network accepts only WPA3
+    Band24Only, ///< This screen's radio is 2.4 GHz only; the router may steer it away
+};
+
+/// Which hint a failed join to `network` (nullptr: not in the last scan) gets.
+/// Only failures the network's setup can explain get one: a refused
+/// permission, a stalled daemon or an out-of-range network do not.
+JoinFailureHint wifi_join_failure_hint(WiFiResult result, const WiFiNetwork* network,
+                                       bool supports_5ghz);
+
+/// wifi_join_failure_hint() for the network named `ssid` in `scanned`.
+JoinFailureHint wifi_join_failure_hint(WiFiResult result, const std::vector<WiFiNetwork>& scanned,
+                                       const std::string& ssid, bool supports_5ghz);
+
+/// `message`, followed on its own line by the translated hint when there is one.
+std::string wifi_with_join_hint(const std::string& message, JoinFailureHint hint);
+
 /**
  * @brief Get device MAC address for specified network interface
  *

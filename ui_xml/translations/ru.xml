@@ -6082,6 +6082,7 @@
   <translation tag="This light chip controls" ru="Этот значок света управляет"/>
   <translation tag="This looks like a {}, but it is set up as a {}" ru="Похоже, это {}, но принтер настроен как {}"/>
   <translation tag="This may take up to 30 seconds" ru="Это может занять до 30 секунд"/>
+  <translation tag="This network allows only WPA3, which this screen may not support. Try a network that allows WPA2." ru="Эта сеть допускает только WPA3, который этот экран может не поддерживать. Попробуйте сеть с поддержкой WPA2."/>
   <translation tag="This nozzle size can&apos;t be changed here" ru="Размер этого сопла здесь изменить нельзя"/>
   <translation tag="This one is best" ru="Эта лучшая"/>
   <translation tag="This one is hands-on. Stay at the printer and watch each strip as it prints: if one goes too low, back off at once." ru="Этот тест требует вашего присутствия. Оставайтесь у принтера и следите за каждой полоской во время печати: если какая-то пойдёт слишком низко, сразу поднимитесь."/>
@@ -6141,6 +6142,7 @@
   <translation tag="This screen can&apos;t play videos" ru="Этот экран не может воспроизводить видео"/>
   <translation tag="This screen can&apos;t play videos. Scan the code with your phone to watch the timelapse." ru="Этот экран не может воспроизводить видео. Отсканируйте код телефоном, чтобы посмотреть таймлапс."/>
   <translation tag="This screen goes on once the printer is back." ru="Этот экран продолжит, когда принтер снова будет на связи."/>
+  <translation tag="This screen uses 2.4 GHz only. If your router steers devices to 5 GHz, turn that off or use a 2.4 GHz network." ru="Этот экран работает только в диапазоне 2,4 ГГц. Если роутер переводит устройства на 5 ГГц, отключите это или используйте сеть 2,4 ГГц."/>
   <translation tag="This sets the nozzle size in the printer config." ru="Задаёт размер сопла в конфигурации принтера."/>
   <translation tag="This slot feeds no tool" ru="Этот слот не подаёт филамент ни в один инструмент"/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." ru="Эта катушка закончилась, поэтому CFS не может втянуть оставшийся филамент."/>

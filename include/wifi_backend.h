@@ -244,6 +244,9 @@ struct WiFiNetwork {
     /// The backend holds credentials for this SSID, so connect_saved_network()
     /// can join it without a password.
     bool saved{false};
+    /// Every BSS of this SSID accepts only WPA3 (SAE), so a radio without
+    /// WPA3 cannot join it. A WPA2/WPA3 transition network is false.
+    bool wpa3_only{false};
 
     WiFiNetwork() : signal_strength(0), is_secured(false) {}
 

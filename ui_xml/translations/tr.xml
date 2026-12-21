@@ -6010,6 +6010,7 @@
   <translation tag="This light chip controls" tr="Bu ışık çipi şunu kontrol eder:"/>
   <translation tag="This looks like a {}, but it is set up as a {}" tr="Bu cihaz {} gibi görünüyor ancak {} olarak yapılandırılmış"/>
   <translation tag="This may take up to 30 seconds" tr="Bu işlem 30 saniyeye kadar sürebilir"/>
+  <translation tag="This network allows only WPA3, which this screen may not support. Try a network that allows WPA2." tr="Bu ağ yalnızca WPA3&apos;e izin veriyor; bu ekran WPA3&apos;ü desteklemeyebilir. WPA2&apos;ye izin veren bir ağ deneyin."/>
   <translation tag="This nozzle size can&apos;t be changed here" tr="Nozul boyutu burada değiştirilemez"/>
   <translation tag="This one is best" tr="En iyisi bu"/>
   <translation tag="This one is hands-on. Stay at the printer and watch each strip as it prints: if one goes too low, back off at once." tr="Bu test manuel takip gerektirir. Yazıcının yanında kalın ve her şeridi baskı sırasında izleyin. Nozul fazla alçalırsa hemen geri çekilin."/>
@@ -6069,6 +6070,7 @@
   <translation tag="This screen can&apos;t play videos" tr="Bu ekran video oynatamıyor"/>
   <translation tag="This screen can&apos;t play videos. Scan the code with your phone to watch the timelapse." tr="Bu ekran video oynatamıyor. Hızlandırılmış çekimi izlemek için kodu telefonunuzla tarayın."/>
   <translation tag="This screen goes on once the printer is back." tr="Yazıcı yeniden bağlandığında bu ekran devam eder."/>
+  <translation tag="This screen uses 2.4 GHz only. If your router steers devices to 5 GHz, turn that off or use a 2.4 GHz network." tr="Bu ekran yalnızca 2,4 GHz kullanır. Yönlendiriciniz cihazları 5 GHz&apos;e yönlendiriyorsa bunu kapatın veya 2,4 GHz bir ağ kullanın."/>
   <translation tag="This sets the nozzle size in the printer config." tr="Bu işlem yazıcı yapılandırmasındaki nozul çapını ayarlar."/>
   <translation tag="This slot feeds no tool" tr="Bu yuva hiçbir baskı kafasına filament beslemiyor"/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." tr="Bu makarada filament bittiği için CFS kalan filamenti geri çekemiyor."/>
