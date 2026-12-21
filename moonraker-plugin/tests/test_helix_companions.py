@@ -417,3 +417,21 @@ async def test_sync_leaves_an_unreadable_save_config_block_alone(tmp_path):
     await manager.sync()
     assert cfg.read_text() == bad
     assert "restart_required" not in manager.status()["helix_pa_gauge"]
+
+
+@pytest.mark.asyncio
+async def test_a_klippy_restart_clears_the_pending_and_required_flags(tmp_path):
+    manager, cfg, config = _split_manager(tmp_path, "standby")
+    await manager.sync()
+    assert manager.status()["helix_pa_gauge"]["restart_pending"] is True
+    cfg.write_text("[printer]\n" + _SPLIT)
+    await manager.sync()
+    assert manager.status()["helix_pa_gauge"]["restart_required"] is True
+    # Another sync with no restart keeps both.
+    await manager.sync()
+    entry = manager.status()["helix_pa_gauge"]
+    assert entry["restart_pending"] is True and entry["restart_required"] is True
+    await manager._on_klippy_started()
+    entry = manager.status()["helix_pa_gauge"]
+    assert entry["restart_pending"] is False
+    assert "restart_required" not in entry and "message" not in entry

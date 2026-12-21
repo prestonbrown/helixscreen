@@ -70,6 +70,8 @@
 #if !defined(HELIX_PLATFORM_ESP32)
 #include "tip_forming_runner.h"
 #endif
+#include "ui_config_restart_offer.h"
+
 #include "companion_status_publisher.h"
 #include "core/update_queue.h"
 #include "external_print_nozzle_warning.h"
@@ -610,7 +612,11 @@ void SubjectInitializer::init_observers(helix::IMoonrakerAPI* api) {
 
     // The plugin's feature map, read again at each job start and on the
     // plugin's word, so every plugin-or-fallback choice reads it current.
-    m_plugin_status_refresh = std::make_unique<helix::PluginStatusRefresh>();
+    m_plugin_status_refresh =
+        std::make_unique<helix::PluginStatusRefresh>([](const std::string& message) {
+            // The plugin's companion sync edited Klipper's SAVE_CONFIG block.
+            helix::ui::announce_config_edit(message, /*restart_required=*/true);
+        });
 
     // Camera photos in history, taken by this screen when the plugin cannot.
     // A build without a camera has no snapshot to take, so the plugin takes

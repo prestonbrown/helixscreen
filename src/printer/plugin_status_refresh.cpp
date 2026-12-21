@@ -47,7 +47,8 @@ void fetch_signal_migration_report(IMoonrakerClient& client) {
 }
 } // namespace
 
-PluginStatusRefresh::PluginStatusRefresh() {
+PluginStatusRefresh::PluginStatusRefresh(std::function<void(const std::string&)> on_restart_needed)
+    : on_restart_needed_(std::move(on_restart_needed)) {
     auto& ps = get_printer_state();
     probe_observer_ = observe<int>(
         ps.plugin_status_state().get_helix_plugin_probe_seq_subject(), this,
@@ -60,6 +61,12 @@ PluginStatusRefresh::PluginStatusRefresh() {
 }
 
 void PluginStatusRefresh::on_probed() {
+    if (on_restart_needed_) {
+        const std::string message = get_printer_state().plugin_status_state().take_restart_offer();
+        if (!message.empty()) {
+            on_restart_needed_(message);
+        }
+    }
     IMoonrakerAPI* api = get_moonraker_api();
     if (api == nullptr) {
         return;

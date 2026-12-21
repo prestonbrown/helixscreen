@@ -159,6 +159,12 @@ class PrinterPluginStatusState {
             return;
         }
         features_ = std::move(features);
+        // A restart offer is made once per pending restart: a fresh read of an
+        // unchanged map (a new connection) offers it again while it is pending,
+        // and a map without it re-arms the next one.
+        if (announce == FeatureAnnounce::Always || plugin_restart_message(features_).empty()) {
+            restart_offered_ = false;
+        }
         publish_features();
         if (subjects_initialized_) {
             lv_subject_set_int(&helix_plugin_probe_seq_,
@@ -167,6 +173,18 @@ class PrinterPluginStatusState {
     }
     const PluginFeatureMap& features() const {
         return features_;
+    }
+
+    /// The restart message to offer now: set when a feature reports a pending
+    /// restart that has not been offered since it began or since the last
+    /// connection. Each pending restart is returned once.
+    std::string take_restart_offer() {
+        std::string message = plugin_restart_message(features_);
+        if (message.empty() || restart_offered_) {
+            return {};
+        }
+        restart_offered_ = true;
+        return message;
     }
 
     /// Forget what the plugin's status reported, touching no subject. For
@@ -331,6 +349,7 @@ class PrinterPluginStatusState {
     std::string version_;
     bool disabled_ = false;
     PluginFeatureMap features_;
+    bool restart_offered_ = false;
 
     // Plugin status subjects (tri-state: -1=unknown, 0=no, 1=yes)
     helix::Subject helix_plugin_installed_{}; // HelixPrint Klipper plugin

@@ -279,12 +279,20 @@ class CompanionManager:
         self.state: Dict[str, Dict[str, Any]] = {}
         self._lock = asyncio.Lock()
         self._seen_opt_ins: Optional[Dict[str, Any]] = None
+        self._klippy_restarted = False
 
     def start(self) -> None:
         server = self.helix.server
-        for event in ("server:klippy_ready", "server:klippy_started"):
-            server.register_event_handler(event, self.sync)
+        server.register_event_handler("server:klippy_ready", self.sync)
+        server.register_event_handler("server:klippy_started", self._on_klippy_started)
         server.register_endpoint("/server/helix/companions/sync", ["POST"], self._handle_sync)
+
+    async def _on_klippy_started(self, *_: Any) -> None:
+        """Klipper restarted, so it has read every file the plugin wrote: no
+        restart is pending any more, and none is required to keep a
+        SAVE_CONFIG block edit."""
+        self._klippy_restarted = True
+        await self.sync()
 
     async def _handle_sync(self, web_request: Any) -> Dict[str, Any]:
         await self.sync()
@@ -342,6 +350,12 @@ class CompanionManager:
                                job_active=job_active)
         by_name = {c.name: c for c in COMPANIONS}
         before = self.status()
+        if self._klippy_restarted:
+            self._klippy_restarted = False
+            for entry in self.state.values():
+                entry["restart_pending"] = False
+                entry.pop("restart_required", None)
+                entry.pop("message", None)
         block_edit = None
         for action in actions:
             kind = action[0]
