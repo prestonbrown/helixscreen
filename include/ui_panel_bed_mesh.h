@@ -77,7 +77,7 @@ class BedMeshPanel : public OverlayBase {
     void deinit_subjects();
     void register_callbacks() override;
     lv_obj_t* create(lv_obj_t* parent) override;
-    /// Freed on close; the next open rebuilds it.
+    /// Freed on close, or kept for a fast reopen (OverlayRetention).
     bool destroy_on_close() const override {
         return true;
     }

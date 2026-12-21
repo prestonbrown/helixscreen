@@ -108,7 +108,7 @@ class PrinterManagerOverlay : public OverlayBase {
      */
     void on_deactivating(DeactivateReason reason) override;
 
-    /// Freed on close; the next open rebuilds it.
+    /// Freed on close, or kept for a fast reopen (OverlayRetention).
     bool destroy_on_close() const override {
         return true;
     }

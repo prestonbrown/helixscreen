@@ -177,6 +177,11 @@ class AmsEditOverlay : public OverlayBase {
     bool destroy_on_close() const override {
         return true;
     }
+    /// An editor seeded per open (the slot, its draft, the detail fields and
+    /// picker rows): every open builds a fresh tree.
+    bool keep_tree_when_closed() const override {
+        return false;
+    }
     void on_activate() override;
     /// A long-dwell screen: full width, never a layer over the page behind.
     [[nodiscard]] bool is_destination() const override {

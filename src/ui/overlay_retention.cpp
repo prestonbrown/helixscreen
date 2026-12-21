@@ -146,7 +146,7 @@ OverlayRetentionBudget OverlayRetention::current_budget() const {
 
 bool OverlayRetention::retain_closed(OverlayBase& overlay) {
     lv_obj_t* root = overlay.get_root();
-    if (!enabled_ || !root) {
+    if (!enabled_ || !root || !overlay.keep_tree_when_closed()) {
         return false;
     }
     const std::size_t objects = count_tree_objects(root);

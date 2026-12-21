@@ -136,6 +136,14 @@ class CountingOverlay : public OverlayBase {
     int children_;
 };
 
+/// An editor seeded per open: every open builds a fresh tree.
+class PerOpenOverlay : public CountingOverlay {
+  public:
+    bool keep_tree_when_closed() const override {
+        return false;
+    }
+};
+
 OverlayRetentionBudget g_budget;
 OverlayRetentionBudget test_budget() {
     return g_budget;
@@ -224,6 +232,18 @@ TEST_CASE_METHOD(RetentionFixture, "pressure arriving later frees the trees alre
     CHECK(overlay.get_root() == nullptr);
 
     open_and_close(overlay);
+    CHECK(overlay.create_calls == 2);
+}
+
+TEST_CASE_METHOD(RetentionFixture, "an overlay that opts out is rebuilt on every open",
+                 "[overlay_retention]") {
+    PerOpenOverlay overlay;
+    open_and_close(overlay);
+    CHECK(overlay.get_root() == nullptr);
+    CHECK_FALSE(OverlayRetention::instance().is_retained(&overlay));
+    open_and_close(overlay);
+    CHECK(overlay.create_calls == 2);
+    CHECK_FALSE(overlay.prebuild(test_screen()));
     CHECK(overlay.create_calls == 2);
 }
 

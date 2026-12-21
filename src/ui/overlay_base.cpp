@@ -180,7 +180,7 @@ bool OverlayBase::show(lv_obj_t* parent_screen) {
 }
 
 bool OverlayBase::prebuild(lv_obj_t* parent_screen) {
-    if (overlay_root_ || !destroy_on_close() || !parent_screen) {
+    if (overlay_root_ || !destroy_on_close() || !keep_tree_when_closed() || !parent_screen) {
         return false;
     }
     auto& retention = helix::ui::OverlayRetention::instance();
@@ -212,10 +212,7 @@ bool OverlayBase::embed(lv_obj_t* container) {
         return false;
     }
     // A closed tree kept for a fast reopen gives way to the page.
-    if (overlay_root_ && helix::ui::OverlayRetention::instance().is_retained(this)) {
-        helix::ui::OverlayRetention::instance().forget(this);
-        destroy_overlay_ui();
-    }
+    drop_kept_tree();
     if (overlay_root_) {
         spdlog::debug("[{}] embed refused: its tree is built ({})", get_name(),
                       embedded_ ? "embedded" : "on the stack");
@@ -320,6 +317,14 @@ bool OverlayBase::raise_to_top(int attempts_left) {
     }
     raise_in_progress_ = false;
     show(lv_screen_active());
+    return true;
+}
+
+bool OverlayBase::drop_kept_tree() {
+    if (!overlay_root_ || !helix::ui::OverlayRetention::instance().is_retained(this)) {
+        return false;
+    }
+    destroy_overlay_ui();
     return true;
 }
 

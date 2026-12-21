@@ -136,6 +136,17 @@ class OverlayBase : public ViewLifecycleBase, public helix::FullPageContent {
     }
 
     /**
+     * @brief Whether helix::ui::OverlayRetention may keep the closed tree
+     *
+     * An overlay that seeds per-open state in create() (an editor opened on
+     * one item, a wizard's step, a form) returns false, so every open builds
+     * a fresh tree. Only consulted while destroy_on_close() is true.
+     */
+    virtual bool keep_tree_when_closed() const {
+        return true;
+    }
+
+    /**
      * @brief Open this overlay: the one lazy-create-and-push sequence
      *
      * Initializes subjects once, and on each build registers callbacks (XML
@@ -163,8 +174,9 @@ class OverlayBase : public ViewLifecycleBase, public helix::FullPageContent {
      * The tree is freed at once when the budget refuses it. For the idle prewarm.
      *
      * @return true when a tree was built and kept; false when one already
-     *         exists, a destroy_on_close() overlay keeps its own, or the build
-     *         or the budget refused
+     *         exists, the overlay keeps its own tree (destroy_on_close() false)
+     *         or opts out (keep_tree_when_closed() false), or the build or the
+     *         budget refused
      */
     bool prebuild(lv_obj_t* parent_screen);
 
@@ -389,6 +401,11 @@ class OverlayBase : public ViewLifecycleBase, public helix::FullPageContent {
     /// (helix::ui::OverlayRetention): the teardown stops when the work it
     /// drains has pushed the tree again.
     void release_kept_tree();
+
+    /// Free the tree now when it is a closed one OverlayRetention keeps, so
+    /// another host (a home page, a side band) can build its own.
+    /// @return true when a kept tree was freed
+    bool drop_kept_tree();
 
     /**
      * @brief Check if subjects have been initialized

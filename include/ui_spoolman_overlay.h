@@ -104,6 +104,11 @@ class SpoolmanOverlay : public OverlayBase {
     bool destroy_on_close() const override {
         return true;
     }
+    /// A setup form: the host and port fields and the Connect state live only
+    /// in the widgets.
+    bool keep_tree_when_closed() const override {
+        return false;
+    }
 
     /**
      * @brief Null widget pointers after destroy-on-close

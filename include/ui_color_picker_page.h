@@ -43,6 +43,11 @@ class ColorPickerPage : public OverlayBase {
     bool destroy_on_close() const override {
         return true;
     }
+    /// before_show() builds the picker and the host's controls into the tree for
+    /// each open, so a kept tree would hold the last open's copies too.
+    bool keep_tree_when_closed() const override {
+        return false;
+    }
     HELIX_KIND_TAG(ColorPickerPage)
 
   protected:

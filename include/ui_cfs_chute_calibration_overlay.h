@@ -54,7 +54,7 @@ class CfsChuteCalibrationOverlay : public OverlayBase {
     const char* xml_component() const override {
         return "cfs_chute_calibration_overlay";
     }
-    /// Freed on close; the next open rebuilds it.
+    /// Freed on close, or kept for a fast reopen (OverlayRetention).
     bool destroy_on_close() const override {
         return true;
     }
