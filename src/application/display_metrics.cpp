@@ -3,6 +3,7 @@
 
 #include "display_metrics.h"
 
+#include "core/breakpoint.h"
 #include "core/text_io.h"
 
 #include <algorithm>
@@ -196,6 +197,10 @@ ScaleDecision DisplayMetrics::decide_scale(int user_override_dpi,
                        ? ui_scale_for_dpi(d.resolved.dpi)
                        : std::min(ui_scale_for_dpi(d.resolved.dpi / factor) * factor, kMaxScale);
     d.ui_scale = scale_for_setting(scale_setting, d.auto_scale, factor);
+    if (scale_setting != kScaleSettingAutomatic && logical_w > 0 && logical_h > 0 &&
+        !scale_fits(logical_w, logical_h, d.ui_scale)) {
+        d.ui_scale = scale_for_setting(kScaleSettingAutomatic, d.auto_scale, factor);
+    }
     d.lvgl_dpi = static_cast<int32_t>(std::lround(kReferenceDpi * d.ui_scale));
     return d;
 }
@@ -305,6 +310,13 @@ double DisplayMetrics::setting_scale(int percent, double layout_factor) {
     const double factor =
         (std::isfinite(layout_factor) && layout_factor > 1.0) ? layout_factor : 1.0;
     return static_cast<double>(percent) / 100.0 * factor;
+}
+
+bool DisplayMetrics::scale_fits(int width, int height, double scale) {
+    const double long_side = std::max(width, height);
+    const double short_side = std::min(width, height);
+    return long_side >= UI_SCREEN_MICRO_W * scale - 1e-6 &&
+           short_side >= UI_SCREEN_MICRO_H * scale - 1e-6;
 }
 
 double DisplayMetrics::scale_for_setting(int user_scale_percent, double auto_scale,

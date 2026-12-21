@@ -274,7 +274,7 @@ For layout, use Edit Mode on the Home screen. **Settings > Display** also has a 
 
 Yes. Use **Settings > Display > UI Scale**. It makes text, icons and buttons bigger together, and it applies after HelixScreen restarts.
 
-- On an 800x480 screen, 125% and 150% fit. Bigger sizes leave too little room.
+- It offers only the sizes that fit your screen. An 800x480 screen gets 125% and 150%.
 - A bigger size fits less on each screen, so some screens use a more compact layout.
 - The smallest screens, such as 480x272, have no room for a bigger size.
 
