@@ -9,6 +9,7 @@
 #include "ams_unit_shell.h"
 #include "core/update_queue.h"
 #include "display_settings_manager.h"
+#include "image_cache_env.h"
 #include "printer_discovery.h"
 #include "src/ui/filament/unit_art_internal.h"
 #include "standalone_dryer_providers.h"
@@ -1308,6 +1309,83 @@ TEST_CASE_METHOD(LVGLTestFixture, "unit art: memory pressure frees the decoded l
     unit_art_set_drawing(art, "cfs", wound_lanes(0.5f, 0xD9822B));
     CHECK(unit_art_detail::flat_images_built() == images + 1);
     CHECK(g_png_opens > 0);
+}
+
+namespace {
+/// A good-tier board's image cache for one test, emptied and off again after it.
+struct GoodTierImageCache {
+    GoodTierImageCache() {
+        helix::apply_image_cache_bytes(helix::image_cache_bytes(helix::kImageCacheGoodTierKb));
+    }
+    ~GoodTierImageCache() {
+        helix::apply_image_cache_bytes(0);
+    }
+};
+} // namespace
+
+TEST_CASE_METHOD(
+    LVGLTestFixture,
+    "unit art: with the image cache serving, a part-wound drawing keeps no pixels of its own",
+    "[ams][unit-art][unit-art-decode]") {
+    count_png_opens();
+    GoodTierImageCache cache;
+    lv_obj_t* art = full_cfs(test_screen());
+    g_png_opens = 0;
+    unit_art_set_drawing(art, "cfs", wound_lanes(0.5f));
+    REQUIRE(unit_art_is_flattened(art));
+    // The cache reads each layer's PNG once however many strips draw it.
+    CHECK(g_png_opens > 0);
+    CHECK(g_png_opens <= static_cast<int>(unit_art_compose_order(art).size()));
+    CHECK(unit_art_detail::decoded_layer_bytes(art) == 0);
+
+    g_png_opens = 0;
+    const int images = unit_art_detail::flat_images_built();
+    unit_art_set_drawing(art, "cfs", wound_lanes(0.5f, 0xD9822B));
+    CHECK(unit_art_detail::flat_images_built() == images + 1);
+    CHECK(g_png_opens == 0);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "unit art: a cache too small to serve the layers is not filled by them",
+                 "[ams][unit-art][unit-art-decode]") {
+    count_png_opens();
+    // 2 MB cannot hold a drawing's layers, so the drawing keeps its own decoded copies.
+    helix::apply_image_cache_bytes(helix::image_cache_bytes(2048));
+    struct Off {
+        ~Off() {
+            helix::apply_image_cache_bytes(0);
+        }
+    } off;
+    lv_obj_t* art = full_cfs(test_screen());
+    const int decoded_before = unit_art_detail::layers_decoded();
+    unit_art_set_drawing(art, "cfs", wound_lanes(0.5f));
+    REQUIRE(unit_art_detail::decoded_layer_bytes(art) > 0);
+    // Each layer was read once for the drawing; the cache did not take a second copy.
+    const int decoded = unit_art_detail::layers_decoded() - decoded_before;
+    CHECK(decoded > 0);
+    CHECK(decoded <= static_cast<int>(unit_art_compose_order(art).size()));
+    CHECK(lv_cache_get_size(LV_GLOBAL_DEFAULT()->img_cache, nullptr) == 0u);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "unit art: a cache emptied under pressure hands the layers back to the drawing",
+                 "[ams][unit-art][unit-art-decode]") {
+    count_png_opens();
+    GoodTierImageCache cache;
+    lv_obj_t* art = full_cfs(test_screen());
+    unit_art_set_drawing(art, "cfs", wound_lanes(0.5f));
+    REQUIRE(unit_art_detail::decoded_layer_bytes(art) == 0);
+
+    helix::apply_image_cache_bytes(0);
+    g_png_opens = 0;
+    unit_art_set_drawing(art, "cfs", wound_lanes(0.5f, 0xD9822B));
+    CHECK(unit_art_detail::decoded_layer_bytes(art) > 0);
+    CHECK(g_png_opens <= static_cast<int>(unit_art_compose_order(art).size()));
+
+    // The cache coming back lets the drawing drop what it held.
+    helix::apply_image_cache_bytes(helix::image_cache_bytes(helix::kImageCacheGoodTierKb));
+    unit_art_set_drawing(art, "cfs", wound_lanes(0.5f, 0x3FA34D));
+    CHECK(unit_art_detail::decoded_layer_bytes(art) == 0);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,

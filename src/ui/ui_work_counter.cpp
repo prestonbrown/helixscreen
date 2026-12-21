@@ -22,6 +22,8 @@ namespace {
 UiWorkSample g_totals;
 bool g_in_refresh = false;
 
+constexpr std::size_t kMaxPathsPerWindow = 4096;
+
 // Decoders run on the draw thread when LVGL draws on one, so their tally is locked.
 struct DecodeTally {
     std::mutex mu;
@@ -72,6 +74,11 @@ lv_result_t counted_open(lv_image_decoder_t* decoder, lv_image_decoder_dsc_t* ds
         }
         if (original && dsc->src_type == LV_IMAGE_SRC_FILE && dsc->src) {
             ++t.decodes;
+            // Only the current window's entries can mark a repeat, so a window never holds
+            // more than the paths drawn in it.
+            if (t.window_of_path.size() >= kMaxPathsPerWindow) {
+                t.window_of_path.clear();
+            }
             uint32_t& seen = t.window_of_path[static_cast<const char*>(dsc->src)];
             if (seen == t.window) {
                 ++t.repeats;
@@ -133,6 +140,7 @@ void read_decodes(UiWorkSample& s, bool new_window) {
     s.repeat_image_decodes = t.repeats;
     if (new_window) {
         ++t.window;
+        t.window_of_path.clear();
     }
 }
 

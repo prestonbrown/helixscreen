@@ -4,6 +4,8 @@
 #include "ui_work_counter.h"
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/memory_monitor_test_access.h"
+#include "core/update_queue.h"
 #include "image_cache_env.h"
 #include "lvgl/lvgl.h"
 #include "lvgl/src/core/lv_global.h" // img_cache: no public reader of its size
@@ -13,7 +15,9 @@
 #include "../catch_amalgamated.hpp"
 
 using helix::MemoryInfo;
+using helix::MemoryMonitor;
 using helix::MemoryPressureLevel;
+using helix::MemoryStats;
 
 namespace {
 
@@ -138,4 +142,38 @@ TEST_CASE_METHOD(LVGLTestFixture,
 
     cache.on_pressure(MemoryPressureLevel::elevated);
     CHECK(image.redraw(2) == 1);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "Image cache: a memory warning empties it at once, not at the next poll",
+                 "[image_cache]") {
+    CacheOffAfter off;
+    const uint32_t budget = helix::image_cache_budget_bytes(std::nullopt, kGoodTier);
+    {
+        helix::ImageCacheGovernor cache(budget);
+        cache.on_pressure(MemoryPressureLevel::none);
+        cache.watch(MemoryMonitor::instance());
+        REQUIRE(helix::image_cache_max_bytes() == budget);
+
+        // Below a warning nothing changes.
+        helix::MemoryMonitorTestAccess::fire_warning(MemoryMonitor::instance(),
+                                                     MemoryPressureLevel::elevated, "test",
+                                                     MemoryStats{}, MemoryInfo{}, 0);
+        helix::ui::UpdateQueue::instance().drain();
+        CHECK(helix::image_cache_max_bytes() == budget);
+
+        helix::MemoryMonitorTestAccess::fire_warning(MemoryMonitor::instance(),
+                                                     MemoryPressureLevel::critical, "test",
+                                                     MemoryStats{}, MemoryInfo{}, 0);
+        helix::ui::UpdateQueue::instance().drain();
+        CHECK(helix::image_cache_max_bytes() == 0u);
+    }
+
+    // A governor that is gone no longer answers the monitor.
+    helix::apply_image_cache_bytes(budget);
+    helix::MemoryMonitorTestAccess::fire_warning(MemoryMonitor::instance(),
+                                                 MemoryPressureLevel::critical, "test",
+                                                 MemoryStats{}, MemoryInfo{}, 0);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(helix::image_cache_max_bytes() == budget);
 }

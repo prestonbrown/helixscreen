@@ -20,6 +20,7 @@
 #include "memory_monitor.h"
 #include "print_lifecycle_state.h"
 #include "printer_print_state.h"
+#include "system/crash_handler.h"
 
 // Private LVGL header for direct flush_cb capture (matches application.cpp pattern)
 #include "ui_effects.h"
@@ -41,6 +42,7 @@
 #include "i_moonraker_client.h"
 #include "locale_formats.h"
 #include "lvgl.h"
+#include "lvgl/src/core/lv_global.h"                            // img_cache
 #include "lvgl/src/misc/cache/instance/lv_image_cache.h"        // not in the lvgl.h umbrella
 #include "lvgl/src/misc/cache/instance/lv_image_header_cache.h" // not in the lvgl.h umbrella
 #include "lvgl/src/misc/lv_timer_private.h" // lv_timer_t::period; LVGL has no period getter
@@ -173,6 +175,7 @@ namespace helix {
 void apply_image_cache_bytes(uint32_t bytes) {
     spdlog::info("[DisplayManager] Image cache: {} KB", bytes / 1024u);
     if (bytes == 0) {
+        crash_handler::breadcrumb::note("lvgl_imgcache", "drop");
         lv_image_cache_drop(nullptr);
     }
     lv_image_cache_resize(bytes, false);
@@ -220,9 +223,10 @@ bool DisplayManager::init(const Config& config) {
     // so they can be sized here rather than at compile time.
     m_image_cache = std::make_unique<helix::ImageCacheGovernor>(image_cache_budget());
     m_image_cache->on_pressure(helix::MemoryPressureLevel::none);
-    // The memory monitor samples every 5 s on its own thread and publishes the level
-    // lock-free; reading it here keeps the cache on the main thread, and catches the
-    // return to no pressure, which fires no pressure responder.
+    m_image_cache->watch(helix::MemoryMonitor::instance());
+    // The governor empties the cache from a pressure responder at once; this poll catches
+    // the return to no pressure, which fires no responder. The monitor publishes its level
+    // lock-free, so reading it here stays on the main thread.
     m_image_cache_pressure_timer.reset(lv_timer_create(
         [](lv_timer_t* t) {
             static_cast<DisplayManager*>(lv_timer_get_user_data(t))

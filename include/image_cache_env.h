@@ -3,11 +3,17 @@
 
 #pragma once
 
+#include "core/update_queue.h"
+#include "lvgl/src/core/lv_global.h" // img_cache: no public reader of its size
+#include "lvgl/src/misc/cache/instance/lv_image_cache.h"
+#include "lvgl/src/misc/cache/lv_cache.h"
 #include "memory_monitor.h"
 #include "memory_utils.h"
 
 #include <cstdint>
+#include <memory>
 #include <optional>
+#include <string>
 
 namespace helix {
 
@@ -47,16 +53,66 @@ inline uint32_t image_cache_bytes_at(uint32_t budget, MemoryPressureLevel level)
     return level >= MemoryPressureLevel::warning ? 0 : budget;
 }
 
+/// Forgets LVGL's decoded copy of the file at `lvgl_path` ("A:..."), on the main thread, so
+/// the next draw reads what is on disk now. LVGL keys the copy by path alone: a file
+/// rewritten under the same path keeps showing the old pixels until this runs. Call it
+/// from the thread that rewrote the file; it queues itself when that is not the main one,
+/// ahead of any callback queued after it.
+inline void drop_decoded_image(std::string lvgl_path) {
+    ui::run_on_main("drop_decoded_image", [path = std::move(lvgl_path)]() {
+        if (lv_is_initialized()) {
+            lv_image_cache_drop(path.c_str());
+        }
+    });
+}
+
 /// Sets LVGL's decoded-image cache to `bytes`. Shrinking it frees what no longer fits
 /// at once, so the memory comes back when pressure asks for it, not at the next
 /// insert. Main thread only.
 void apply_image_cache_bytes(uint32_t bytes);
+
+/// The size LVGL's decoded-image cache holds right now: 0 while it is off or emptied
+/// under memory pressure.
+inline uint32_t image_cache_max_bytes() {
+    return static_cast<uint32_t>(lv_cache_get_max_size(LV_GLOBAL_DEFAULT()->img_cache, nullptr));
+}
 
 /// Keeps LVGL's decoded-image cache at its budget, emptied while memory is under
 /// pressure. Main thread only.
 class ImageCacheGovernor {
   public:
     explicit ImageCacheGovernor(uint32_t budget) : budget_(budget) {}
+
+    ~ImageCacheGovernor() {
+        if (watched_) {
+            watched_->remove_pressure_responder(responder_);
+        }
+    }
+
+    ImageCacheGovernor(const ImageCacheGovernor&) = delete;
+    ImageCacheGovernor& operator=(const ImageCacheGovernor&) = delete;
+
+    /// Empties the cache as soon as `monitor` reports a warning or worse, without
+    /// waiting for a poll: the responder runs on the monitor thread and hands the level
+    /// to the main thread. The return to no pressure fires no responder, so the owner
+    /// still polls for that. Main thread only.
+    void watch(MemoryMonitor& monitor) {
+        if (watched_) {
+            return;
+        }
+        watched_ = &monitor;
+        std::weak_ptr<int> alive = alive_;
+        responder_ = monitor.add_pressure_responder([this, alive](MemoryPressureLevel level) {
+            if (level < MemoryPressureLevel::warning) {
+                return;
+            }
+            helix::ui::queue_update("ImageCacheGovernor::on_pressure", [this, alive, level]() {
+                if (alive.lock()) {
+                    on_pressure(level);
+                }
+            });
+        });
+    }
 
     uint32_t budget() const {
         return budget_;
@@ -75,6 +131,9 @@ class ImageCacheGovernor {
   private:
     uint32_t budget_;
     std::optional<uint32_t> applied_;
+    std::shared_ptr<int> alive_ = std::make_shared<int>(0);
+    MemoryMonitor* watched_ = nullptr;
+    MemoryMonitor::PressureResponderId responder_ = 0;
 };
 
 } // namespace helix

@@ -10,6 +10,7 @@
 #include "gcode_parser.h"
 #include "helix_fs.h"
 #include "http_request_epoch.h"
+#include "image_cache_env.h"
 #include "system/crash_handler.h"
 #include "system/helix_paths.h"
 #include "three_mf_reader.h"
@@ -739,6 +740,7 @@ void ThumbnailCache::fetch(IMoonrakerAPI* api, const std::string& relative_path,
             // whether to evict, or the cache is over its limit by a file it
             // does not know it has.
             note_write_and_evict(local_path);
+            helix::drop_decoded_image(to_lvgl_path(local_path));
             if (on_success) {
                 on_success(to_lvgl_path(local_path), /*degraded=*/false);
             }
@@ -836,6 +838,7 @@ std::string ThumbnailCache::save_raw_png(ThumbnailSource source, const std::stri
 
     // Index the file we just wrote, then check whether it pushed us over.
     note_write_and_evict(cache_path);
+    helix::drop_decoded_image(to_lvgl_path(cache_path));
 
     return to_lvgl_path(cache_path);
 }
@@ -855,6 +858,7 @@ std::string ThumbnailCache::save_prescaled(ThumbnailSource source, const std::st
         const ProcessResult result = ThumbnailProcessor::instance().process_sync(
             image_data, thumbnail_cache_id(source, id), target);
         if (result.success) {
+            helix::drop_decoded_image(result.output_path);
             return result.output_path;
         }
         spdlog::warn("[ThumbnailCache] Pre-scaling {} failed ({}), keeping the PNG", id,
@@ -1149,6 +1153,7 @@ void ThumbnailCache::fetch_optimized(IMoonrakerAPI* api, const std::string& rela
 
             // Process the downloaded PNG
             std::string lvgl_path = to_lvgl_path(local_path);
+            helix::drop_decoded_image(lvgl_path);
             process_and_callback(lvgl_path, relative_path, target, on_success, on_error);
         },
         // Error callback - download failed
