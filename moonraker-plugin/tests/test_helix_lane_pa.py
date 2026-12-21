@@ -69,6 +69,10 @@ class FakeGcode:
     def run_script_from_command(self, script):
         self.scripts.append(script)
 
+    def run_script(self, script):
+        """A script from outside a command: one of the companion's own."""
+        self.ready_gcode_handlers[script.split()[0]](FakeGcmd())
+
     def run(self, name, **params):
         gcmd = FakeGcmd(**params)
         self.ready_gcode_handlers[name](gcmd)
@@ -464,6 +468,54 @@ def test_the_loaded_row_is_the_loaded_lanes_or_nothing():
     printer.objects["AFC"].status["current_load"] = "lane2"
     assert companion.get_status(0)["loaded_row"] == {"lane": "lane2", "extruder": "extruder",
                                                      "k": 0.05}
+
+
+# --- a lane loaded with no command ------------------------------------------
+
+def tick(printer, companion):
+    companion._tick(0.0)
+
+
+def test_a_runout_swap_applies_the_new_lanes_row():
+    # AFC's infinite spool loads the backup lane with a Python call, not CHANGE_TOOL.
+    printer, companion = make()
+    load_row(printer, lane="lane1", pa=0.04)
+    load_row(printer, lane="lane2", pa=0.06)
+    tick(printer, companion)
+    assert printer.gcode.scripts == []
+    printer.objects["AFC"].status["current_load"] = "lane2"
+    tick(printer, companion)
+    assert printer.gcode.scripts == ["SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.06000"]
+    tick(printer, companion)
+    assert len(printer.gcode.scripts) == 1
+
+
+def test_a_lane_loaded_by_hand_while_paused_applies_its_row():
+    printer, companion = make(state="paused")
+    load_row(printer, lane="lane2", pa=0.06)
+    tick(printer, companion)
+    printer.objects["AFC"].status["current_load"] = "lane2"
+    tick(printer, companion)
+    assert printer.gcode.scripts == ["SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.06000"]
+
+
+def test_a_change_the_wrapper_applied_is_not_applied_again():
+    printer, companion = make()
+    load_row(printer, lane="lane2", pa=0.06)
+    tick(printer, companion)
+    printer.gcode.run("CHANGE_TOOL", LANE="lane2")
+    assert len(printer.gcode.scripts) == 1
+    tick(printer, companion)
+    assert len(printer.gcode.scripts) == 1
+
+
+def test_no_job_watch_apply_without_a_running_job():
+    printer, companion = make(state="standby")
+    load_row(printer, lane="lane2", pa=0.06)
+    tick(printer, companion)
+    printer.objects["AFC"].status["current_load"] = "lane2"
+    tick(printer, companion)
+    assert printer.gcode.scripts == []
 
 
 # --- HELIX_LANE_PA_APPLY and availability -----------------------------------

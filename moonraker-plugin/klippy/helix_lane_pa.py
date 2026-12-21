@@ -13,6 +13,8 @@
 # inside the same command, SET_PRESSURE_ADVANCE EXTRUDER= ADVANCE= goes out for
 # the lane the backend's status now names. The file's next line runs after
 # that, so the value lands between the change and the new color's first move.
+# A lane a backend loads with no command (a runout swap, a load by hand while
+# paused) is caught by the job watch within JOB_POLL_S and gets its row then.
 # status `job_rows` holds the rows that apply to the running job, and
 # `loaded_row` the row of the lane loaded now ({} when it has none).
 #
@@ -107,6 +109,8 @@ class HelixLanePa:
         self.file = None
         self.rows = {}
         self.job_seen = False
+        # provider name -> the lane last seen loaded while the job had rows
+        self.followed = {}
         self.printer.register_event_handler("klippy:ready", self._ready)
         for event in sorted({e for p in providers.PROVIDERS for e in p.events}):
             self.printer.register_event_handler(event, self._backend_ready)
@@ -116,6 +120,9 @@ class HelixLanePa:
         self.gcode.register_command(
             "HELIX_LANE_PA_APPLY", self.cmd_HELIX_LANE_PA_APPLY,
             desc="Apply the loaded lane's stored pressure advance now")
+        self.gcode.register_command(
+            "_HELIX_LANE_PA_FOLLOW", self.cmd__HELIX_LANE_PA_FOLLOW,
+            desc="Apply the row of a lane loaded without a lane-change command")
 
     # A missing or differently shaped backend leaves the commands refusing
     # with a reason; it must never fail Klipper's ready callback.
@@ -218,6 +225,7 @@ class HelixLanePa:
     def _clear(self):
         self.file = None
         self.rows = {}
+        self.followed = {}
 
     def _note_job(self):
         """Clear the table once a job that was running is over. A table
@@ -232,9 +240,40 @@ class HelixLanePa:
     def _tick(self, eventtime):
         try:
             self._note_job()
+            self._follow_lanes()
         except Exception:
             logging.exception("helix_lane_pa: job watch failed")
         return eventtime + JOB_POLL_S
+
+    def _lane_moved(self):
+        """Whether a backend's loaded lane differs from the last one seen
+        while the job had rows. The first look of a job is only recorded."""
+        if not self.job_seen or not self._job_rows():
+            return False
+        moved = False
+        for provider in self.active:
+            lane = self._loaded_lane(provider)
+            if provider.name not in self.followed:
+                self.followed[provider.name] = lane
+            elif lane != self.followed[provider.name]:
+                moved = True
+        return moved
+
+    def _follow_lanes(self):
+        """A lane loaded without a wrapped command (an AFC or Happy Hare
+        runout swap, a load by hand while paused) gets its row too. The
+        check is made again inside the command, once G-code is free, so it
+        reads the lane the swap settled on."""
+        if self._lane_moved():
+            self.gcode.run_script("_HELIX_LANE_PA_FOLLOW")
+
+    def cmd__HELIX_LANE_PA_FOLLOW(self, gcmd):
+        if not self.available:
+            return
+        for provider in self.active:
+            if provider.name in self.followed \
+                    and self._loaded_lane(provider) != self.followed[provider.name]:
+                self._apply_loaded(gcmd, provider)
 
     def _require(self, gcmd, command):
         if not self.available:
@@ -291,6 +330,7 @@ class HelixLanePa:
         if not rows:
             return False
         lane = self._loaded_lane(provider)
+        self.followed[provider.name] = lane
         row = rows.get(lane) if lane is not None else None
         if row is None:
             return False
