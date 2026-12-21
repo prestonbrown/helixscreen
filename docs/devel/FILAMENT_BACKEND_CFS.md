@@ -312,6 +312,10 @@ whole, `null` between commands, and a frame without the key leaves it as it was
   app started is unseen until Klipper restarts, so the reason also names that restart. No signal
   tells a Klipper restart the app missed from one it saw, so the app keeps no calibration across
   its own restarts: keeping one could lift the gate over a position that was reverted.
+- **Known limit, stuck toolhead sensor:** the gate trusts the toolhead sensor. One stuck
+  reading filament (a faulty switch, or a broken piece above the cutter that cannot be pulled)
+  keeps load and unload Unavailable, and `CALIBRATE_CUT_POS` refuses too. The way out is the
+  console: set `[box] cut_pos_x` in printer.cfg and restart Klipper.
 - **Current slot:** a frame that reports no loaded bay clears the current slot while the module
   runs a command, except for a fresh load or resume the app dispatched, whose target slot is the
   app's until the box names it. Without `operation` the old rule holds (kept while the action is
