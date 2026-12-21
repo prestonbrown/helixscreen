@@ -24,6 +24,7 @@ import logging
 import os
 import subprocess
 import sys
+import tempfile
 import time
 
 VERSION = 1
@@ -534,22 +535,25 @@ class HelixPaGauge:
             self.gcode.run_script_from_command("\n".join(lines))
 
     def _fit(self, name):
-        proc = subprocess.Popen(fit_argv(FIT, self.out_dir, name),
-                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        # Klipper's gcode queue waits on this, so a hung fit must not.
-        deadline = self.reactor.monotonic() + FIT_TIMEOUT
-        while proc.poll() is None:
-            if self.reactor.monotonic() > deadline:
-                proc.kill()
-                proc.communicate()
+        # Files, not pipes: nothing reads a pipe while the reactor polls, so a
+        # fit writing past the pipe buffer would stall.
+        with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+            proc = subprocess.Popen(fit_argv(FIT, self.out_dir, name), stdout=out, stderr=err)
+            # Klipper's gcode queue waits on this, so a hung fit must not.
+            deadline = self.reactor.monotonic() + FIT_TIMEOUT
+            while proc.poll() is None:
+                if self.reactor.monotonic() > deadline:
+                    proc.kill()
+                    proc.wait()
+                    return {"fitted": None, "reliable": False,
+                            "problems": ["fit timed out after %d s" % FIT_TIMEOUT]}
+                self.reactor.pause(self.reactor.monotonic() + 0.2)
+            out.seek(0)
+            err.seek(0)
+            if proc.returncode != 0:
                 return {"fitted": None, "reliable": False,
-                        "problems": ["fit timed out after %d s" % FIT_TIMEOUT]}
-            self.reactor.pause(self.reactor.monotonic() + 0.2)
-        out, err = proc.communicate()
-        if proc.returncode != 0:
-            return {"fitted": None, "reliable": False,
-                    "problems": ["fit failed: %s" % err.decode(errors="replace")[-200:]]}
-        return json.loads(out.decode())
+                        "problems": ["fit failed: %s" % err.read()[-200:].decode(errors="replace")]}
+            return json.loads(out.read().decode())
 
     @staticmethod
     def _guarded(step, what):

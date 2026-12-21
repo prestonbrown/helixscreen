@@ -3888,3 +3888,10 @@ def test_uninstall_mesh_include_reports_a_config_that_is_not_utf8(plr):
     problem = helix_plr.uninstall_mesh_include(config)
     assert problem is not None
     assert "printer.cfg" in problem
+
+
+def test_mesh_include_below_the_save_config_block_reads_as_not_present():
+    save = ("\n#*# <---------------------- SAVE_CONFIG ---------------------->\n"
+            "#*# DO NOT EDIT THIS BLOCK OR BELOW. The contents are auto-generated.\n#*#\n")
+    text = "[printer]\n" + save + helix_plr.MESH_INCLUDE_LINE + "\n"
+    assert not helix_plr.mesh_include_present(text)

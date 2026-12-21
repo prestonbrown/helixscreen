@@ -589,8 +589,8 @@ def test_a_hung_fit_is_killed_and_reported(monkeypatch):
         def kill(self):
             self.killed = True
 
-        def communicate(self):
-            return b"", b""
+        def wait(self):
+            return -9
     proc = Hung()
     monkeypatch.setattr(gauge.subprocess, "Popen", lambda *a, **k: proc)
     result = companion._fit("helix_pa")
@@ -598,3 +598,15 @@ def test_a_hung_fit_is_killed_and_reported(monkeypatch):
     assert result["fitted"] is None and not result["reliable"]
     assert "timed out" in result["problems"][0]
     assert now[0] <= gauge.FIT_TIMEOUT + 1
+
+
+def test_a_fit_writing_far_past_a_pipe_buffer_still_returns(monkeypatch):
+    code = ("import sys\nsys.stderr.write('x' * 1000000)\n"
+            "sys.stdout.write('y' * 1000000 + '\\n')\nsys.exit(3)\n")
+    monkeypatch.setattr(gauge, "fit_argv", lambda *a: [sys.executable, "-c", code])
+    companion = _ready({})
+    companion.reactor = SimpleNamespace(
+        monotonic=__import__("time").monotonic, pause=lambda t: __import__("time").sleep(0.01))
+    result = companion._fit("helix_pa")
+    assert result["problems"][0].startswith("fit failed: xxx")
+    assert not result["reliable"]

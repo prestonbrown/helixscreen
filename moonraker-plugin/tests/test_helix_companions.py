@@ -311,3 +311,39 @@ async def test_a_switched_feature_syncs_when_the_status_is_next_read(tmp_path):
     await task
     assert (config / "helix_companions" / "helix_pa_gauge.cfg").exists()
     assert manager.note_opt_ins({"pa_gauge": True}) is None
+
+
+_SAVE = ("\n#*# <---------------------- SAVE_CONFIG ---------------------->\n"
+         "#*# DO NOT EDIT THIS BLOCK OR BELOW. The contents are auto-generated.\n"
+         "#*#\n#*# [stepper_z]\n#*# position_endstop = 0.5\n")
+
+
+@pytest.mark.asyncio
+async def test_sync_moves_an_include_left_below_the_save_config_block(tmp_path):
+    plugin, klipper, config = _tree(tmp_path)
+    cfg = config / "printer.cfg"
+    cfg.write_text("[printer]\n")
+    apis = FakeApis({"klipper_path": str(klipper), "state": "ready"}, objects=FORCE)
+    manager = hc.CompanionManager(FakeHelix(apis, {"pa_gauge"}, str(config)),
+                                  plugin_dir=str(plugin))
+    await manager.sync()
+    block = hc.INCLUDE_MARKER + "\n" + hc.INCLUDE_LINE + "\n"
+    cfg.write_text("[printer]\n" + _SAVE + block)
+    await manager.sync()
+    assert cfg.read_text() == "[printer]\n" + block + _SAVE
+
+
+@pytest.mark.asyncio
+async def test_sync_leaves_a_correct_printer_cfg_byte_identical(tmp_path):
+    plugin, klipper, config = _tree(tmp_path)
+    cfg = config / "printer.cfg"
+    cfg.write_text("[printer]\n" + _SAVE)
+    apis = FakeApis({"klipper_path": str(klipper), "state": "ready"}, objects=FORCE)
+    manager = hc.CompanionManager(FakeHelix(apis, {"pa_gauge"}, str(config)),
+                                  plugin_dir=str(plugin))
+    await manager.sync()
+    first = cfg.read_bytes()
+    backup = (config / "printer.cfg.helixscreen-bak").read_bytes()
+    await manager.sync()
+    assert cfg.read_bytes() == first
+    assert (config / "printer.cfg.helixscreen-bak").read_bytes() == backup

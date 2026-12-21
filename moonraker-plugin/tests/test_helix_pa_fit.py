@@ -189,3 +189,10 @@ def test_an_inverted_load_cell_gives_the_same_k():
     assert upright["reliable"], upright["problems"]
     assert flipped["fitted"] == upright["fitted"]
     assert flipped["reliable"], flipped["problems"]
+
+
+def test_a_flat_force_signal_is_refused_without_dividing_by_zero():
+    pressure, moves, marks = _run("pla220_06_run4")
+    result = fit.analyse([(t, 500000) for t, _ in pressure], moves, marks)
+    assert result["fitted"] is None and not result["reliable"]
+    assert "flow step" in result["problems"][0]

@@ -197,6 +197,9 @@ def analyse(pressure, moves, marks):
     # the same as an upright one.
     step_signed = p_fast - p_slow
     step_counts = abs(step_signed)
+    if step_counts < MIN_STEP:
+        return _no_result("flow step %.0f counts < %d" % (step_counts, MIN_STEP),
+                          glitches=glitches)
     snr = step_counts / noise if noise else float("inf")
 
     table = []
@@ -225,8 +228,6 @@ def analyse(pressure, moves, marks):
     problems = []
     if snr < MIN_SNR:
         problems.append("signal/noise %.1f < %.0f" % (snr, MIN_SNR))
-    if step_counts < MIN_STEP:
-        problems.append("flow step %.0f counts < %d" % (step_counts, MIN_STEP))
     few = [r["k"] for r in table if r["n_down"] < MIN_DOWN_PER_K]
     if few:
         problems.append("fewer than %d clean slow-down steps at K %s"
