@@ -258,6 +258,7 @@
   <translation tag="A print is on the bed. {} may move the toolhead into it. Run it?" pt="Há uma impressão na mesa. {} pode mover o cabeçote contra ela. Executar?"/>
   <translation tag="A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes." pt="Uma impressão está em andamento neste gate. O HelixScreen limpou a própria cópia; limpe-o novamente quando a impressão terminar."/>
   <translation tag="A print is running. Apply the result after it ends." pt="Há uma impressão em andamento. Aplique o resultado quando ela terminar."/>
+  <translation tag="A print is running. Restart Klipper after it ends." pt="Há uma impressão em andamento. Reinicie o Klipper quando terminar."/>
   <translation tag="A print started" pt="Uma impressão foi iniciada"/>
   <translation tag="A print started while spools are marked as on the bed. If they are still there, stop the printer now with the E-stop." pt="Uma impressão começou com carretéis marcados como na mesa. Se ainda estiverem lá, pare a impressora agora com a Parada de Emergência."/>
   <translation tag="A print started, so the calibration did not start." pt="Uma impressão foi iniciada, por isso a calibração não foi iniciada."/>

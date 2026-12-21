@@ -258,6 +258,7 @@
   <translation tag="A print is on the bed. {} may move the toolhead into it. Run it?" zh="热床上有打印件。{} 可能会将工具头移入打印件。要运行吗？"/>
   <translation tag="A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes." zh="此通道正在打印中。HelixScreen 已清除本地副本；打印结束后请再次清空。"/>
   <translation tag="A print is running. Apply the result after it ends." zh="正在打印。请在打印结束后应用结果。"/>
+  <translation tag="A print is running. Restart Klipper after it ends." zh="正在打印。结束后请重启 Klipper。"/>
   <translation tag="A print started" zh="打印已开始"/>
   <translation tag="A print started while spools are marked as on the bed. If they are still there, stop the printer now with the E-stop." zh="在料盘仍标记为放在热床上时开始了打印。如果料盘还在，请立即用紧急停止停下打印机。"/>
   <translation tag="A print started, so the calibration did not start." zh="打印已开始，因此未启动校准。"/>

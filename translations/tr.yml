@@ -286,6 +286,7 @@ translations:
   A print is on the bed. {} may move the toolhead into it. Run it?: 'Tablada bir baskı var. {} baskı kafasını ona çarptırabilir. Çalıştırılsın mı?'
   "A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes.": "Bu geçitte baskı devam ediyor. HelixScreen kendi kaydını temizledi; baskı bitince yeniden temizleyin."
   "A print is running. Apply the result after it ends.": "Baskı devam ediyor. Sonucu baskı bitince uygula."
+  A print is running. Restart Klipper after it ends.: "Bir baskı sürüyor. Bittikten sonra Klipper'ı yeniden başlatın."
   "A print started": "Baskı başladı"
   "A print started while spools are marked as on the bed. If they are still there, stop the printer now with the E-stop.": "Makaralar tablaya yerleştirilmiş olarak işaretliyken baskı başladı. Makaralar hâlâ tabladaysa yazıcıyı hemen acil durdurma (E-stop) ile durdurun."
   "A print started, so the calibration did not start.": "Baskı başladığı için kalibrasyon başlatılmadı."

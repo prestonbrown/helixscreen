@@ -258,6 +258,7 @@
   <translation tag="A print is on the bed. {} may move the toolhead into it. Run it?" ko="베드 위에 출력물이 있습니다. {} 실행 시 툴헤드가 출력물과 충돌할 수 있습니다. 실행할까요?"/>
   <translation tag="A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes." ko="이 게이트에서 출력이 진행 중입니다. HelixScreen 자체 사본은 비웠으며, 출력이 끝나면 다시 비우세요."/>
   <translation tag="A print is running. Apply the result after it ends." ko="출력이 진행 중입니다. 출력이 끝난 후 결과를 적용하세요."/>
+  <translation tag="A print is running. Restart Klipper after it ends." ko="출력 중입니다. 끝난 후에 Klipper를 다시 시작하세요."/>
   <translation tag="A print started" ko="출력이 시작되었습니다"/>
   <translation tag="A print started while spools are marked as on the bed. If they are still there, stop the printer now with the E-stop." ko="베드 위에 스풀이 올려진 상태로 표시된 채 출력이 시작되었습니다. 아직 베드에 있다면 지금 비상 정지(E-stop)로 프린터를 멈추세요."/>
   <translation tag="A print started, so the calibration did not start." ko="출력이 시작되어 보정을 시작하지 않았습니다."/>

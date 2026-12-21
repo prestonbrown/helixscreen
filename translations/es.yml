@@ -288,6 +288,7 @@ translations:
   A print is on the bed. {} may move the toolhead into it. Run it?: 'Hay una impresión en la cama. {} puede mover el cabezal contra ella. ¿Ejecutarlo?'
   A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes.: Se está imprimiendo en este gate. HelixScreen borró su propia copia; bórralo de nuevo cuando termine la impresión.
   A print is running. Apply the result after it ends.: Hay una impresión en curso. Aplica el resultado cuando termine.
+  A print is running. Restart Klipper after it ends.: "Hay una impresión en curso. Reinicia Klipper cuando termine."
   A print started: 'Se inició una impresión'
   A print started while spools are marked as on the bed. If they are still there, stop the printer now with the E-stop.: "Se inició una impresión con bobinas marcadas como en la cama. Si siguen ahí, detén la impresora ahora con la Parada de Emergencia."
   A print started, so the calibration did not start.: "Se inició una impresión, así que la calibración no se inició."
