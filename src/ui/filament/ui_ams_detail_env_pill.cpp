@@ -85,6 +85,13 @@ int label_keep_outs(lv_area_t* keep) {
         const int32_t half = shown_text_width(label) / 2;
         const int32_t mid = (la.x1 + la.x2) / 2;
         keep[kept++] = {std::max(la.x1, mid - half), la.y1, std::min(la.x2, mid + half), la.y2};
+        // Its tool tag stands right of the text, on the layer with it.
+        lv_obj_t* tag = ui_ams_slot_get_tool_badge(slot);
+        if (tag && !lv_obj_is_hidden(tag) && lv_obj_get_parent(tag) == s_tray.labels_layer) {
+            lv_area_t ta;
+            lv_obj_get_coords(tag, &ta);
+            keep[kept++] = ta;
+        }
     }
     if (kept == 0)
         return 0;
@@ -159,7 +166,7 @@ void update_env_pill() {
         lv_obj_get_coords(parent, &view);
     const int32_t gap = theme_manager_get_spacing("space_xs");
 
-    lv_area_t keep[2 * kAmsDetailMaxSlots];
+    lv_area_t keep[3 * kAmsDetailMaxSlots];
     EnvPillRoom labels{view, gap, keep, 0};
     lv_obj_t* art = s_tray.art_obj;
     const bool over_art = plan.over_unit && s_tray.art && art && s_tray.container;

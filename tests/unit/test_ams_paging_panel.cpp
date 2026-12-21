@@ -234,6 +234,23 @@ TEST_CASE_METHOD(PagingFixture, "Unit view: the arrows are 48 px touch targets",
     CHECK(next.x1 > hub.x2);
 }
 
+TEST_CASE_METHOD(PagingFixture, "Unit view: each arrow's chevron is centered in its disc",
+                 "[ams][pages][panel]") {
+    open_at(2);
+    lv_obj_update_layout(root());
+    for (const char* name : {"page_prev_disc", "page_next_disc"}) {
+        CAPTURE(name);
+        lv_obj_t* disc = named(name);
+        REQUIRE(lv_obj_get_child_count(disc) == 1);
+        lv_area_t d;
+        lv_area_t icon;
+        lv_obj_get_coords(disc, &d);
+        lv_obj_get_coords(lv_obj_get_child(disc, 0), &icon);
+        CHECK(std::abs((icon.x1 + icon.x2) - (d.x1 + d.x2)) <= 1);
+        CHECK(std::abs((icon.y1 + icon.y2) - (d.y1 + d.y2)) <= 1);
+    }
+}
+
 TEST_CASE_METHOD(PagingFixture, "Unit view: one dot per page, the current one in the accent",
                  "[ams][pages][panel]") {
     open_at(2);

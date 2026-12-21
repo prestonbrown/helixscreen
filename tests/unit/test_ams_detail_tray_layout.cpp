@@ -2329,6 +2329,40 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     CHECK((after.x1 == pa.x1 && after.y1 == pa.y1));
 }
 
+TEST_CASE_METHOD(
+    AmsTrayPanelFixture,
+    "AMS unit with baked art: the environment pill stays clear of the lanes' tool tags",
+    "[ams][tray][ui_integration][unit-art][slow]") {
+    // The panel's width on a small screen, narrowing until the labels crowd the pill.
+    const int width = GENERATE(range(260, 361, 10));
+    CAPTURE(width);
+    host_sized(480, 320, width, 250);
+    unit_name_ = "ACE 1";
+    build_mock("passive", 4, /*ace=*/true, /*openams=*/false, /*buffer=*/false, -1);
+    static_cast<AmsBackendMock*>(AmsState::instance().get_backend())
+        ->apply_remap_overrides("0:3,1:0,2:2,3:1");
+    build_panel(/*tool_changer=*/false);
+    lv_obj_update_layout(test_screen());
+
+    lv_obj_t* pill = lv_obj_find_by_name(panel_obj_, "env_indicator");
+    REQUIRE(pill != nullptr);
+    REQUIRE_FALSE(lv_obj_is_hidden(pill));
+    lv_area_t pa;
+    lv_obj_get_coords(pill, &pa);
+    int tags = 0;
+    for (int i = 0; i < 4; ++i) {
+        lv_obj_t* tag = ui_ams_slot_get_tool_badge(slot(i));
+        if (!tag || lv_obj_is_hidden(tag))
+            continue;
+        ++tags;
+        lv_area_t ta;
+        lv_obj_get_coords(tag, &ta);
+        CAPTURE(i, ta.x1, ta.y1, ta.x2, ta.y2, pa.x1, pa.y1, pa.x2, pa.y2);
+        CHECK_FALSE((ta.x1 <= pa.x2 && ta.x2 >= pa.x1 && ta.y1 <= pa.y2 && ta.y2 >= pa.y1));
+    }
+    CHECK(tags > 0);
+}
+
 TEST_CASE_METHOD(AmsTrayPanelFixture,
                  "AMS unit view: the environment pill holds its place as the bypass comes and goes",
                  "[ams][tray][ui_integration][bypass][no-jump][slow]") {
