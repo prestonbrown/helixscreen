@@ -17,6 +17,15 @@ double round1(double v) {
     return std::round(v * 10.0) / 10.0;
 }
 
+nlohmann::json work_to_json(const ui::UiWork& w) {
+    return {
+        {"created", w.widgets_created},
+        {"deleted", w.widgets_deleted},
+        {"forced_layouts", w.forced_layouts},
+        {"sync_refreshes", w.sync_refreshes},
+    };
+}
+
 } // namespace
 
 UiPerfSnapshot capture_ui_perf(lv_display_t* display) {
@@ -57,6 +66,8 @@ nlohmann::json ui_perf_to_json(const UiPerfSnapshot& snapshot) {
             {"last_ms", round1(r->last_ms)},
             {"max_ms", round1(r->max_ms)},
             {"mean_ms", r->opens > 0 ? round1(r->total_ms / r->opens) : 0.0},
+            {"first_build", work_to_json(r->first_build)},
+            {"last_work", work_to_json(r->last)},
         });
     }
 

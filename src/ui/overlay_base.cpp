@@ -11,6 +11,7 @@
 #include "ui_panel_common.h"
 #include "ui_toast_manager.h"
 #include "ui_utils.h"
+#include "ui_work_counter.h"
 
 #include "core/update_queue.h"
 #include "system/crash_handler.h"
@@ -114,6 +115,8 @@ lv_obj_t* OverlayBase::create(lv_obj_t* parent) {
 
 bool OverlayBase::show(lv_obj_t* parent_screen) {
     const auto requested_at = std::chrono::steady_clock::now();
+    const helix::ui::UiWorkSample work_at_request =
+        helix::ui::sample_ui_work(lv_display_get_default());
     // One tree at a time: a page hosting this overlay gives it up, and builds it
     // again the next time that page is shown.
     release_embed();
@@ -163,7 +166,11 @@ bool OverlayBase::show(lv_obj_t* parent_screen) {
     shown_root_ref_ = overlay_root_.get();
     before_show();
     helix::nav::register_overlay(overlay_root_, this);
-    helix::nav::overlay_open_requested(overlay_root_, get_name(), builds_tree, requested_at);
+    const uint32_t sync_refreshes =
+        helix::ui::ui_work_between(work_at_request, helix::ui::sample_ui_work_counters())
+            .sync_refreshes;
+    helix::nav::overlay_open_requested(overlay_root_, get_name(), builds_tree, requested_at,
+                                       work_at_request, sync_refreshes);
     helix::nav::push_overlay(overlay_root_);
     return true;
 }

@@ -121,3 +121,60 @@ TEST_CASE("the bundle's ui_perf section carries the provider's snapshot, and onl
     CHECK(perf["overlays"][0]["mean_ms"] == 250.0);
     CHECK(perf["overlays"][0]["builds"] == 3);
 }
+
+TEST_CASE("ui_work_between reads deleted widgets from what was created and what is still alive",
+          "[overlay_open_trace][ui_work]") {
+    using helix::ui::UiWorkSample;
+    const UiWorkSample from{100, 7, 40, 1000};
+
+    SECTION("everything created is still alive: nothing deleted") {
+        const auto w = helix::ui::ui_work_between(from, UiWorkSample{150, 9, 42, 1050});
+        CHECK(w.widgets_created == 50);
+        CHECK(w.widgets_deleted == 0);
+        CHECK(w.forced_layouts == 2);
+        CHECK(w.sync_refreshes == 2);
+    }
+    SECTION("a list built twice: the first build is deleted") {
+        const auto w = helix::ui::ui_work_between(from, UiWorkSample{160, 7, 40, 1030});
+        CHECK(w.widgets_created == 60);
+        CHECK(w.widgets_deleted == 30);
+    }
+    SECTION("more deleted than created counts the older widgets too") {
+        const auto w = helix::ui::ui_work_between(from, UiWorkSample{110, 7, 40, 995});
+        CHECK(w.widgets_deleted == 15);
+    }
+    SECTION("a sample from before the counters grew reads as no work") {
+        const auto w = helix::ui::ui_work_between(from, UiWorkSample{90, 6, 30, 1100});
+        CHECK(w.widgets_created == 0);
+        CHECK(w.forced_layouts == 0);
+        CHECK(w.widgets_deleted == 0);
+    }
+}
+
+TEST_CASE("OverlayOpenTracker keeps the first build's work and the last open's",
+          "[overlay_open_trace][ui_work]") {
+    using helix::ui::UiWorkSample;
+    OverlayOpenTracker t;
+    t.requested(&g_root_a, "LEDs", true, 0.0, UiWorkSample{10, 1, 5, 500}, 1);
+    t.pushed(&g_root_a);
+    t.frame_drawn(40.0, UiWorkSample{210, 4, 6, 690});
+    REQUIRE(t.records().size() == 1);
+    const auto& r = t.records()[0];
+    CHECK(r.first_build.widgets_created == 200);
+    CHECK(r.first_build.widgets_deleted == 10);
+    CHECK(r.first_build.forced_layouts == 3);
+    CHECK(r.first_build.sync_refreshes == 1);
+
+    // A reopen of the kept tree builds nothing: the last open changes, the first build stays.
+    t.requested(&g_root_a, "LEDs", false, 100.0, UiWorkSample{210, 4, 6, 690}, 0);
+    t.pushed(&g_root_a);
+    t.frame_drawn(120.0, UiWorkSample{212, 5, 7, 692});
+    CHECK(r.last.widgets_created == 2);
+    CHECK(r.last.forced_layouts == 1);
+    CHECK(r.first_build.widgets_created == 200);
+
+    const nlohmann::json j = helix::ui_perf_to_json({true, {}, t.records()});
+    CHECK(j["overlays"][0]["first_build"]["created"] == 200);
+    CHECK(j["overlays"][0]["first_build"]["deleted"] == 10);
+    CHECK(j["overlays"][0]["last_work"]["forced_layouts"] == 1);
+}

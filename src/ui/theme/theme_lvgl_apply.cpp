@@ -8,6 +8,7 @@
 #include "ui_breakpoint.h"
 #include "ui_effects.h"
 #include "ui_fonts.h"
+#include "ui_work_counter.h"
 
 #include "border_radius_sizes.h"
 #if !defined(HELIX_PLATFORM_ESP32)
@@ -320,6 +321,7 @@ static void init_extra_styles(const theme_palette_t* palette) {
  */
 static void helix_theme_apply(lv_theme_t* theme, lv_obj_t* obj) {
     (void)theme;
+    helix::ui::note_widget_created();
 
     // First apply LVGL default theme (provides base padding, switch tracks, etc.)
     if (default_theme_backup && default_theme_backup->apply_cb) {

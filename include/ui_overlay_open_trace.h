@@ -2,6 +2,8 @@
 
 #pragma once
 
+#include "ui_work_counter.h"
+
 #include <array>
 #include <chrono>
 #include <cstddef>
@@ -25,6 +27,12 @@ struct OverlayOpenRecord {
     double last_ms = 0;
     double max_ms = 0;
     double total_ms = 0;
+    /// The work of the first measured open that built the tree, from show() to its frame.
+    /// sync_refreshes counts only the refreshes drawn inside show() itself.
+    ui::UiWork first_build;
+    bool first_build_measured = false;
+    /// The work of the last measured open.
+    ui::UiWork last;
 };
 
 /// Times an overlay open from its show() request to the end of the first frame drawn
@@ -39,13 +47,19 @@ class OverlayOpenTracker {
     /// push was cancelled, or the display slept and the wait measures the sleep.
     static constexpr double kStaleMs = 10000.0;
 
-    void requested(const void* root, const char* name, bool built, double t0_ms);
+    /// `at_request` is the work sampled when show() began; `sync_refreshes` the display
+    /// refreshes drawn while show() ran.
+    void requested(const void* root, const char* name, bool built, double t0_ms,
+                   const ui::UiWorkSample& at_request = {}, uint32_t sync_refreshes = 0);
     void pushed(const void* root);
-    /// A frame finished drawing: ends every open whose push has run.
-    void frame_drawn(double now_ms);
+    /// A frame finished drawing: ends every open whose push has run, with `now` the work
+    /// sampled at that frame.
+    void frame_drawn(double now_ms, const ui::UiWorkSample& now = {});
     bool awaiting_frame() const {
         return pending_count_ > 0;
     }
+    /// An open is waiting whose push has run, so the next frame ends it.
+    bool awaiting_pushed() const;
     const std::vector<OverlayOpenRecord>& records() const {
         return records_;
     }
@@ -56,6 +70,9 @@ class OverlayOpenTracker {
         std::size_t record = 0;
         double t0_ms = 0;
         bool pushed = false;
+        bool built = false;
+        ui::UiWorkSample at_request;
+        uint32_t sync_refreshes = 0;
     };
     std::size_t record_for(const char* name);
     void drop_pending(std::size_t index);
@@ -68,7 +85,8 @@ class OverlayOpenTracker {
 /// The process-wide tracker, fed by OverlayBase::show(), the queued overlay push and the
 /// default display's RENDER_READY event. Main thread only.
 void overlay_open_requested(lv_obj_t* root, const char* name, bool built,
-                            std::chrono::steady_clock::time_point t0);
+                            std::chrono::steady_clock::time_point t0,
+                            const ui::UiWorkSample& at_request = {}, uint32_t sync_refreshes = 0);
 void overlay_open_pushed(lv_obj_t* root);
 std::vector<OverlayOpenRecord> overlay_open_records();
 /// Forget every record and pending open, so a test starts with an empty trace and
