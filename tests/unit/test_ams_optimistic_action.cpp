@@ -1222,6 +1222,33 @@ ForkCfs& build_fork_cfs(OptimisticSidebarFixture& fx) {
 } // namespace
 
 TEST_CASE_METHOD(OptimisticSidebarFixture,
+                 "CFS box.py unload: the step list shows from the preheat to the end",
+                 "[ams][optimistic_action][cfs][preheat]") {
+    auto& cfs = build_fork_cfs(*this);
+    const nlohmann::json stall = load_cfs_fixture("cfs_k2plus_unload_hub_stall.json");
+    set_nozzle(25, 0);
+
+    sidebar_->handle_unload(1);
+    REQUIRE(heater_.get().pending());
+    REQUIRE(cfs.dispatched.empty());
+    // The sidebar's preheat: the module has said nothing yet.
+    let_watchdog_run();
+    settle_queue();
+    CHECK(shown_action() != AmsAction::IDLE);
+    CHECK(shown_steps() == helix::StepOperationType::UNLOAD);
+    CHECK(steps_shown());
+
+    set_nozzle(220, 220);
+    REQUIRE(cfs.dispatched.size() == 1);
+    cfs.fire_status(nlohmann::json{{"params", nlohmann::json::array({stall["running"], 0.0})}});
+    let_watchdog_run();
+    settle_queue();
+    CHECK(shown_action() == AmsAction::UNLOADING);
+    CHECK(shown_steps() == helix::StepOperationType::UNLOAD);
+    CHECK(steps_shown());
+}
+
+TEST_CASE_METHOD(OptimisticSidebarFixture,
                  "CFS box.py: no Reset button where the module has no error clear",
                  "[ams][cfs][reset]") {
     (void)build_fork_cfs(*this);

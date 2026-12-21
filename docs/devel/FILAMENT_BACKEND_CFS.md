@@ -287,6 +287,9 @@ whole, `null` between commands, and a frame without the key leaves it as it was
   command starts, or Klipper restarts. A console command that failed reaches ERROR this way too.
   In a print the module pauses the job and states its own instruction, so the fault is left to
   it. An `advisory` fault (a box off the load path, a noisy cable) is no error.
+- **UI preheat:** an unload the sidebar starts on a cold nozzle heats first and sends the script
+  after, so the backend publishes no action through that wait. `holds_optimistic_action` keeps
+  the sidebar's HEATING and its step list up until the backend's first action.
 - **No error clear:** box.py registers no `BOX_ERROR_CLEAR`, so `reset_available()` is false:
   the sidebar hides Reset, the device operations overlay hides Home, and `reset()` refuses. A
   fault's modal says what clears it instead: running the command again, or a Klipper restart.

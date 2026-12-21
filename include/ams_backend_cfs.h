@@ -250,6 +250,9 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
         // sensor reads empty for the whole time the printer sits idle.
         t.parks_filament_off_toolhead_when_idle = true;
         t.firmware_owns_lane_identity = true;
+        // The action is set when the script is sent, which an unload's UI
+        // preheat comes before: nothing is published through that wait.
+        t.holds_optimistic_action = true;
         return t;
     }();
     /// kTraits, plus the pre-print send on Fork firmware with BOX_PRINT_MAP.
