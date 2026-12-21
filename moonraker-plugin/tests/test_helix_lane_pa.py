@@ -523,6 +523,26 @@ def test_a_backup_lane_whose_row_comes_after_the_swap_gets_it():
     assert len(printer.gcode.scripts) == 2
 
 
+def test_a_table_sent_again_leaves_a_lane_only_seen_loaded_alone():
+    # No lane command ran at the start: the job watch only recorded lane1. A
+    # later full resend must not undo a K set since (Tune, a macro).
+    printer, companion = make()
+    load_row(printer, lane="lane1", pa=0.04)
+    tick(printer, companion)
+    printer.gcode.run("HELIX_PA_TABLE", CLEAR=1)
+    load_row(printer, lane="lane1", pa=0.04)
+    assert printer.gcode.scripts == []
+
+
+def test_a_new_k_for_the_applied_lane_applies():
+    printer, companion = make()
+    load_row(printer, lane="lane1", pa=0.04)
+    printer.gcode.run("HELIX_LANE_PA_APPLY")
+    load_row(printer, lane="lane1", pa=0.05)
+    assert printer.gcode.scripts == ["SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.04000",
+                                     "SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.05000"]
+
+
 def test_a_row_for_a_lane_not_loaded_applies_nothing():
     printer, companion = make()
     load_row(printer, lane="lane1", pa=0.04)

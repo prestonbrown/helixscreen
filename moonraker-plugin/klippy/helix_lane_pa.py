@@ -113,6 +113,8 @@ class HelixLanePa:
         self.followed = {}
         # provider name -> (lane, K) last applied for the job
         self.applied = {}
+        # provider name -> a lane loaded by a change that found no row for it
+        self.awaiting = {}
         self.printer.register_event_handler("klippy:ready", self._ready)
         for event in sorted({e for p in providers.PROVIDERS for e in p.events}):
             self.printer.register_event_handler(event, self._backend_ready)
@@ -234,6 +236,7 @@ class HelixLanePa:
         self._clear()
         self.followed = {}
         self.applied = {}
+        self.awaiting = {}
 
     def _note_job(self):
         """Clear the table once a job that was running is over. A table
@@ -307,17 +310,22 @@ class HelixLanePa:
         self._apply_arrived(gcmd, lane)
 
     def _apply_arrived(self, gcmd, lane):
-        """A row that arrives for the lane a running job has loaded applies at
-        once: a swap to a lane the table had no row for gets it when the app
-        sends one."""
+        """A row that arrives for the loaded lane of a running job applies at
+        once in two cases only: a change loaded that lane and found no row
+        for it, or the lane's row was applied and its K is new. A lane only
+        seen loaded keeps whatever set the K since, a Tune edit or a macro."""
         if not self.job_seen:
             return
+        row = self._job_rows().get(lane)
+        if row is None:
+            return
         for provider in self.active:
-            if self.followed.get(provider.name) != lane \
-                    or self._loaded_lane(provider) != lane:
+            if self._loaded_lane(provider) != lane:
                 continue
-            row = self._job_rows().get(lane)
-            if row is not None and self.applied.get(provider.name) != (lane, row["k"]):
+            applied = self.applied.get(provider.name)
+            waiting = self.awaiting.get(provider.name) == lane
+            edited = applied is not None and applied[0] == lane and applied[1] != row["k"]
+            if waiting or edited:
                 self._apply_loaded(gcmd, provider)
 
     # --- applying -----------------------------------------------------------
@@ -358,7 +366,9 @@ class HelixLanePa:
         self.followed[provider.name] = lane
         row = rows.get(lane) if lane is not None else None
         if row is None:
+            self.awaiting[provider.name] = lane
             return False
+        self.awaiting.pop(provider.name, None)
         self.gcode.run_script_from_command(
             "SET_PRESSURE_ADVANCE EXTRUDER=%s ADVANCE=%.5f" % (row["extruder"], row["k"]))
         self.applied[provider.name] = (lane, row["k"])
