@@ -424,6 +424,31 @@ TEST_CASE_METHOD(TableFixture, "a file name with a space travels in quotes",
           "HELIX_PA_TABLE FILE=\"two part.gcode\" LANE=0 EXTRUDER=extruder PA=0.04500");
 }
 
+TEST_CASE("a parameter value is written the way Klipper's reader takes it back", "[lane_pa]") {
+    using helix::lane_pa::script_param;
+    // Each pair is what the companion's FILE= must read back as the left name.
+    CHECK(script_param("benchy.gcode") == "benchy.gcode");
+    CHECK(script_param("a=b.gcode") == "a=b.gcode");
+    CHECK(script_param("sub/dir/x-1_2.gcode") == "sub/dir/x-1_2.gcode");
+    CHECK(script_param("two part.gcode") == "\"two part.gcode\"");
+    CHECK(script_param("it's.gcode") == "\"it's.gcode\"");
+    CHECK(script_param("say \"hi\".gcode") == "\"say \\\"hi\\\".gcode\"");
+    CHECK(script_param("a\\b.gcode") == "\"a\\\\b.gcode\"");
+    CHECK(script_param("a#b;c.gcode") == "\"a#b;c.gcode\"");
+    CHECK(script_param("Ünïcode.gcode") == "Ünïcode.gcode");
+    CHECK_FALSE(script_param("").has_value());
+    CHECK_FALSE(script_param("a\nb.gcode").has_value());
+    CHECK_FALSE(script_param("a\tb.gcode").has_value());
+}
+
+TEST_CASE_METHOD(TableFixture, "a file name with quotes and an equals sign travels whole",
+                 "[lane_pa][lane_table]") {
+    load("a=b \"c\" it's.gcode", record_using({0}, false));
+    REQUIRE(scripts.sent.size() == 2);
+    CHECK(scripts.sent[1] == "HELIX_PA_TABLE FILE=\"a=b \\\"c\\\" it's.gcode\" LANE=0 "
+                             "EXTRUDER=extruder PA=0.04500");
+}
+
 TEST_CASE_METHOD(TableFixture, "no table when the file owns pressure advance or says nothing",
                  "[lane_pa][lane_table]") {
     SECTION("the file sets it") {
@@ -433,7 +458,7 @@ TEST_CASE_METHOD(TableFixture, "no table when the file owns pressure advance or 
         applier().on_analysis(&db.api, "benchy.gcode", record_using({0, 1}, std::nullopt));
     }
     SECTION("a name that cannot travel in a command") {
-        applier().on_analysis(&db.api, "a;b.gcode", record_using({0, 1}, false));
+        applier().on_analysis(&db.api, "a\nb.gcode", record_using({0, 1}, false));
     }
     SECTION("the companion is not there") {
         applier().update_from_status({{"helix_lane_pa", {{"available", false}}}});

@@ -27,6 +27,8 @@
 
 #include <spdlog/spdlog.h>
 
+#include <cctype>
+
 #include "hv/json.hpp"
 
 namespace helix::lane_pa {
@@ -240,22 +242,34 @@ std::string lane_key(const AmsBackend& backend, int slot, int tool) {
     }
 }
 
-/// A file name Klipper's parameter reader hands over whole: no quote, comment, escape or
-/// control character. A space is carried in double quotes.
-std::optional<std::string> script_file_param(const std::string& file) {
-    if (file.empty()) {
+} // namespace
+
+std::optional<std::string> script_param(const std::string& value) {
+    if (value.empty()) {
         return std::nullopt;
     }
-    for (const char c : file) {
-        if (c == '"' || c == '\'' || c == '\\' || c == '#' || c == ';' ||
-            static_cast<unsigned char>(c) < 0x20) {
-            return std::nullopt;
+    bool plain = true;
+    for (const char c : value) {
+        const auto u = static_cast<unsigned char>(c);
+        if (u < 0x20 || u == 0x7f) {
+            return std::nullopt; // a newline starts another command
         }
+        const bool word = std::isalnum(u) != 0 || u >= 0x80 || c == '_' || c == '.' || c == '-' ||
+                          c == '/' || c == '+' || c == ':' || c == ',' || c == '=';
+        plain = plain && word;
     }
-    return file.find(' ') == std::string::npos ? file : "\"" + file + "\"";
+    if (plain) {
+        return value;
+    }
+    std::string quoted = "\"";
+    for (const char c : value) {
+        if (c == '"' || c == '\\') {
+            quoted += '\\';
+        }
+        quoted += c;
+    }
+    return quoted + "\"";
 }
-
-} // namespace
 
 void LanePaApplier::send_script(const std::string& gcode, std::function<void()> done) {
     if (script_sender_) {
@@ -313,7 +327,7 @@ void LanePaApplier::on_job_start(IMoonrakerAPI* api, const std::string& filename
         release_start();
         return;
     }
-    if (!script_file_param(filename)) {
+    if (!script_param(filename)) {
         spdlog::info("[LanePaApplier] No lane table for {}: its name cannot travel in a command",
                      filename);
         release_start();
@@ -368,7 +382,7 @@ std::optional<float> LanePaApplier::filament_k(int spool_id) const {
 
 void LanePaApplier::on_analysis(IMoonrakerAPI* api, const std::string& filename,
                                 const FileAnalysisRecord& record) {
-    if (!companion_available_ || !script_file_param(filename)) {
+    if (!companion_available_ || !script_param(filename)) {
         release_start();
         return;
     }
@@ -557,7 +571,11 @@ void LanePaApplier::send_table() {
         release_start();
         return;
     }
-    const std::string file = *script_file_param(job_->file);
+    const std::optional<std::string> file = script_param(job_->file);
+    if (!file) {
+        release_start();
+        return;
+    }
     // The held print start goes once every script of this send is acknowledged; the extra
     // count keeps a synchronous acknowledgment from releasing it before the last is sent.
     const uint64_t generation = job_generation_;
@@ -584,8 +602,12 @@ void LanePaApplier::send_table() {
         job_->sent[row.lane] = {row.extruder, row.k};
         spdlog::info("[LanePaApplier] Lane {} -> K={:.4f} on {} ({})", row.lane, row.k,
                      row.extruder, row.source);
-        send_counted(fmt::format("HELIX_PA_TABLE FILE={} LANE={} EXTRUDER={} PA={:.5f}", file,
-                                 row.lane, row.extruder, row.k));
+        const std::optional<std::string> lane = script_param(row.lane);
+        if (!lane) {
+            continue;
+        }
+        send_counted(fmt::format("HELIX_PA_TABLE FILE={} LANE={} EXTRUDER={} PA={:.5f}", *file,
+                                 *lane, row.extruder, row.k));
     }
     acknowledged();
 }

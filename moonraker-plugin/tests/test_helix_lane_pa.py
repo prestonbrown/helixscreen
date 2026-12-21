@@ -6,6 +6,7 @@ the wrapped lane-change command, and a ready callback that never raises.
 Run with: pytest tests/test_helix_lane_pa.py -v
 """
 
+import shlex
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -138,6 +139,44 @@ def job_rows(companion):
 
 
 # --- the table --------------------------------------------------------------
+
+# --- the app's quoting -------------------------------------------------------
+
+def klipper_extended_params(commandline, command="HELIX_PA_TABLE"):
+    """What Klipper's and Kalico's klippy/gcode.py _get_extended_params makes of
+    a command line: the raw text after the command, split shell style with
+    `#` and `;` as comment starts, each word cut at its first `=`, keys
+    upper-cased."""
+    raw = commandline[len(command):].lstrip(" ")
+    lexer = shlex.shlex(raw, posix=True)
+    lexer.whitespace_split = True
+    lexer.commenters = "#;"
+    return {k.upper(): v for k, v in (word.split("=", 1) for word in lexer)}
+
+
+# (the job's file name, the value the app writes after FILE=). The app side pins the same
+# pairs in tests/unit/test_lane_pa_applier.cpp.
+APP_FILE_QUOTING = [
+    ("benchy.gcode", "benchy.gcode"),
+    ("a=b.gcode", "a=b.gcode"),
+    ("two part.gcode", '"two part.gcode"'),
+    ("it's.gcode", '"it\'s.gcode"'),
+    ('say "hi".gcode', '"say \\"hi\\".gcode"'),
+    ("a\\b.gcode", '"a\\\\b.gcode"'),
+    ("a#b;c.gcode", '"a#b;c.gcode"'),
+]
+
+
+@pytest.mark.parametrize("name,written", APP_FILE_QUOTING)
+def test_a_file_name_the_app_quotes_is_stored_whole(name, written):
+    printer, companion = make(job=name)
+    line = "HELIX_PA_TABLE FILE=%s LANE=lane2 EXTRUDER=extruder PA=0.04500" % written
+    params = klipper_extended_params(line)
+    assert params["FILE"] == name
+    printer.gcode.run("HELIX_PA_TABLE", **params)
+    assert companion.file == name
+    assert job_rows(companion) == {"lane2": {"extruder": "extruder", "k": 0.045}}
+
 
 def test_a_row_changes_no_pressure_advance():
     printer, _ = make()

@@ -170,6 +170,12 @@ class LanePaApplier {
     AsyncLifetimeGuard lifetime_;
 };
 
+/// @p value as one extended G-code parameter value: written bare when plain, else in double
+/// quotes with `"` and `\` escaped, which is what Klipper's and Kalico's `shlex` reading of
+/// `KEY=value` takes back whole (a space, `=`, quote, `#`, `;` included). Nullopt when the value
+/// is empty or holds a control character, which would end the command.
+[[nodiscard]] std::optional<std::string> script_param(const std::string& value);
+
 /// The one applier.
 [[nodiscard]] LanePaApplier& applier();
 
