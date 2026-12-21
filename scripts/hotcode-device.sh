@@ -161,7 +161,7 @@ def with_regs(r, changes):
     return n
 held = []                                              # attached threads
 running = False                                        # the main thread runs under us
-at = None                                              # the main thread's stop: 'attach', 'entry', 'exit', 'parked'
+at = None                                              # the main thread's stop: 'attach', 'handler', 'entry', 'exit', 'parked'
 orig = back = None                                     # its registers at attach, and as they go back
 def wait_main():
     """Wait for the main thread's next stop and return its signal."""
@@ -175,11 +175,28 @@ def resume(req, sig=0):
     running = True
 def to_syscall_stop():
     """Run the main thread to its next syscall stop, passing any signal on."""
+    global at
     resume(SYSCALL)
     sig = wait_main()
     while sig != SYSCALL_STOP:
+        if sig != signal.SIGSTOP and at == 'attach':
+            at = 'handler'                             # its handler runs before the injected call
         resume(SYSCALL, 0 if sig == signal.SIGSTOP else sig)
         sig = wait_main()
+def to_madvise_entry(epc):
+    """Run the main thread to the injected madvise's entry stop.
+
+    A signal passed on before it runs a handler on the injected registers, and the
+    handler's own syscalls stop first. The injected entry is the one stop with madvise's
+    number in v0 at our syscall instruction: an exit stop there carries a return value."""
+    global at
+    to_syscall_stop()
+    r = getregs()
+    while (r[V0] & 0xffffffff, r[EPC] & 0xffffffff) != (NR_MADVISE, epc):
+        at = 'handler'
+        to_syscall_stop()
+        r = getregs()
+    at = 'entry'
 def park():
     """Move the main thread from a syscall stop to a SIGSTOP stop, where losing us is harmless."""
     global at
@@ -236,7 +253,7 @@ try:
         back = with_regs(orig, ((0, 0),))
     setregs(with_regs(orig, ((0, 0), (V0, NR_MADVISE), (A0, start), (A1, kb * 1024),
                              (A2, 4), (A3, 0), (EPC, epc - 4))))   # madvise(start, len, MADV_DONTNEED)
-    to_syscall_stop(); at = 'entry'
+    to_madvise_entry(epc)
     to_syscall_stop(); at = 'exit'
     res = getregs()
     setregs(back); back = None
@@ -253,11 +270,18 @@ finally:
         if back is not None:                           # registers still rewritten: put them back
             if running:
                 libc.syscall(NR_TGKILL, pid, pid, signal.SIGSTOP)
-                if wait_main() == SYSCALL_STOP:
+                if wait_main() == SYSCALL_STOP and at != 'handler':
                     at = 'exit' if at == 'entry' else 'entry'
-            while at == 'entry':                       # restoring at madvise's entry reruns it on app values
-                to_syscall_stop(); at = 'exit'
-            setregs(back)
+            if at == 'handler':
+                # The injected registers sit in the handler's signal frame. Left alone,
+                # the handler returns into madvise, and the interrupted call returns 0.
+                print('ptrace: a signal handler holds the injected call; madvise runs when it returns',
+                      file=sys.stderr)
+                rc = 1
+            else:
+                while at == 'entry':                   # restoring at madvise's entry reruns it on app values
+                    to_syscall_stop(); at = 'exit'
+                setregs(back)
     except (Abort, OSError) as e:
         print('ptrace: registers not restored:', e, file=sys.stderr)
         rc = 1
