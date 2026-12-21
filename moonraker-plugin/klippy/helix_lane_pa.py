@@ -1,0 +1,213 @@
+# Apply a lane's pressure advance in step with the G-code file.
+#
+# HELIX_PA_TABLE FILE= LANE= EXTRUDER= PA=   store one row of the job's table
+# HELIX_PA_TABLE CLEAR=1                     empty the table
+#     Storing a row moves nothing and changes no pressure advance, so it is
+#     safe while a job runs. Rows count only while print_stats names FILE, and
+#     the table clears when the job ends or a row names another file.
+# HELIX_LANE_PA_APPLY                        send the loaded lane's row now
+#
+# The backend's lane-change command (helix_lane_pa_providers.py) is wrapped
+# the way rename_existing wraps a command: the original runs first, then,
+# inside the same command, SET_PRESSURE_ADVANCE EXTRUDER= ADVANCE= goes out for
+# the lane the backend's status now names. The file's next line runs after
+# that, so the value lands between the change and the new color's first move.
+# status `job_rows` holds the rows that apply to the running job.
+#
+# Installed and kept current by the HelixPrint Moonraker plugin.
+#
+# This file may be distributed under the terms of the GNU GPLv3 license.
+import logging
+
+try:
+    from . import helix_lane_pa_providers as providers
+except ImportError:
+    import helix_lane_pa_providers as providers
+
+VERSION = 1
+MAX_K = 2.0
+ACTIVE_JOB_STATES = ("printing", "paused")
+JOB_POLL_S = 2.0
+
+
+class HelixLanePa:
+    def __init__(self, config):
+        self.printer = config.get_printer()
+        self.reactor = self.printer.get_reactor()
+        self.gcode = self.printer.lookup_object("gcode")
+        self.available, self.reason = False, "not ready"
+        self.active = []
+        self.wrapped = {}
+        self.file = None
+        self.rows = {}
+        self.job_seen = False
+        self.printer.register_event_handler("klippy:ready", self._ready)
+        for event in sorted({e for p in providers.PROVIDERS for e in p.events}):
+            self.printer.register_event_handler(event, self._rescan)
+        self.gcode.register_command(
+            "HELIX_PA_TABLE", self.cmd_HELIX_PA_TABLE,
+            desc="Store one lane's pressure advance for the running job")
+        self.gcode.register_command(
+            "HELIX_LANE_PA_APPLY", self.cmd_HELIX_LANE_PA_APPLY,
+            desc="Apply the loaded lane's stored pressure advance now")
+
+    # A missing or differently shaped backend leaves the commands refusing
+    # with a reason; it must never fail Klipper's ready callback.
+    def _ready(self):
+        try:
+            self.available, self.reason = self._setup()
+        except Exception as e:
+            logging.exception("helix_lane_pa: setup failed")
+            self.available, self.reason = False, "setup failed: %s" % (e,)
+        try:
+            self.reactor.register_timer(self._tick, self.reactor.NOW)
+        except Exception:
+            logging.exception("helix_lane_pa: job watch not started")
+
+    def _setup(self):
+        self.active = [p for p in providers.PROVIDERS
+                       if self.printer.lookup_object(p.status_object, None) is not None]
+        if not self.active:
+            return False, "no lane backend"
+        self._rescan()
+        return True, None
+
+    def _rescan(self, *_):
+        """Wrap every lane-change command the active backends have registered
+        by now. Commands a backend registers later (per-tool T<n>) are picked
+        up on its event and whenever a table row is stored."""
+        try:
+            handlers = self.gcode.ready_gcode_handlers
+            for name in sorted(handlers):
+                provider = next((p for p in self.active if p.matches(name)), None)
+                if provider is None or getattr(handlers[name], "helix_lane_pa", False):
+                    continue
+                self._wrap(name, provider)
+        except Exception:
+            logging.exception("helix_lane_pa: wrapping lane-change commands failed")
+
+    def _wrap(self, name, provider):
+        help_text = getattr(self.gcode, "gcode_help", {}).get(name)
+        original = self.gcode.register_command(name, None)
+        if original is None:
+            return
+
+        def wrapped(gcmd):
+            result = original(gcmd)
+            self._apply_loaded(gcmd, provider)
+            return result
+
+        wrapped.helix_lane_pa = True
+        self.gcode.register_command(name, wrapped, desc=help_text)
+        self.wrapped[name] = provider.name
+
+    def get_status(self, eventtime):
+        try:
+            rows = self._job_rows()
+        except Exception:
+            rows = {}
+        return {"version": VERSION, "available": self.available, "reason": self.reason,
+                "file": self.file, "job_rows": rows, "wrapped": sorted(self.wrapped)}
+
+    # --- the table ----------------------------------------------------------
+
+    def _print_stats(self):
+        stats = self.printer.lookup_object("print_stats", None)
+        if stats is None or not hasattr(stats, "get_status"):
+            return "", None
+        status = stats.get_status(self.reactor.monotonic())
+        return status.get("state", ""), status.get("filename")
+
+    def _job_rows(self):
+        """The stored rows, only while print_stats names their file."""
+        _, filename = self._print_stats()
+        if self.file is None or not filename or filename != self.file:
+            return {}
+        return {lane: dict(row) for lane, row in self.rows.items()}
+
+    def _clear(self):
+        self.file = None
+        self.rows = {}
+
+    def _note_job(self):
+        """Clear the table once a job that was running is over. A table
+        loaded for a job that has not started yet stays."""
+        state, _ = self._print_stats()
+        if state in ACTIVE_JOB_STATES:
+            self.job_seen = True
+        elif self.job_seen:
+            self.job_seen = False
+            self._clear()
+
+    def _tick(self, eventtime):
+        try:
+            self._note_job()
+        except Exception:
+            logging.exception("helix_lane_pa: job watch failed")
+        return eventtime + JOB_POLL_S
+
+    def _require(self, gcmd, command):
+        if not self.available:
+            raise gcmd.error("%s: unavailable: %s" % (command, self.reason))
+
+    def cmd_HELIX_PA_TABLE(self, gcmd):
+        self._require(gcmd, "HELIX_PA_TABLE")
+        self._note_job()
+        if gcmd.get_int("CLEAR", 0):
+            self._clear()
+            return
+        file = gcmd.get("FILE", "")
+        lane = gcmd.get("LANE", "")
+        extruder = gcmd.get("EXTRUDER", "")
+        if not (file and lane and extruder):
+            raise gcmd.error("HELIX_PA_TABLE: FILE, LANE and EXTRUDER are required")
+        k = gcmd.get_float("PA", minval=0., maxval=MAX_K)
+        if file != self.file:
+            self._clear()
+            self.file = file
+        self.rows[lane] = {"extruder": extruder, "k": k}
+        self._rescan()
+
+    # --- applying -----------------------------------------------------------
+
+    def _loaded_lane(self, provider):
+        obj = self.printer.lookup_object(provider.status_object, None)
+        if obj is None or not hasattr(obj, "get_status"):
+            return None
+        return provider.loaded_lane(obj.get_status(self.reactor.monotonic()))
+
+    def _apply_loaded(self, gcmd, provider):
+        """After a change command: the loaded lane's row, if the job has one.
+        The change itself has succeeded, so nothing here may fail it."""
+        try:
+            self._send_row(gcmd, provider)
+        except Exception:
+            logging.exception("helix_lane_pa: could not apply the loaded lane's value")
+            try:
+                gcmd.respond_info("HELIX_LANE_PA: could not apply the loaded lane's value")
+            except Exception:
+                pass
+
+    def _send_row(self, gcmd, provider):
+        rows = self._job_rows()
+        if not rows:
+            return False
+        lane = self._loaded_lane(provider)
+        row = rows.get(lane) if lane is not None else None
+        if row is None:
+            return False
+        self.gcode.run_script_from_command(
+            "SET_PRESSURE_ADVANCE EXTRUDER=%s ADVANCE=%.5f" % (row["extruder"], row["k"]))
+        gcmd.respond_info("HELIX_LANE_PA: lane %s ADVANCE=%.5f" % (lane, row["k"]))
+        return True
+
+    def cmd_HELIX_LANE_PA_APPLY(self, gcmd):
+        self._require(gcmd, "HELIX_LANE_PA_APPLY")
+        self._note_job()
+        for provider in self.active:
+            if self._send_row(gcmd, provider):
+                return
+
+
+def load_config(config):
+    return HelixLanePa(config)

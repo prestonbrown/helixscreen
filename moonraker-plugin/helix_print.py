@@ -1080,7 +1080,8 @@ class HelixPrint:
         always runs; `pa_gauge` heats and moves, so it is opted into."""
         if helix_companions is None:
             reason = SIBLING_LOAD_ERRORS.get("helix_companions", "module_missing")
-            for name, acts in (("klipper_companions", False), ("pa_gauge", True)):
+            for name, acts in (("klipper_companions", False), ("pa_gauge", True),
+                               ("lane_pa", True)):
                 self.register_feature(name, 1, acts=acts, available=False, reason=reason)
             return
         self.companions = helix_companions.CompanionManager(self)
@@ -1089,15 +1090,20 @@ class HelixPrint:
         async def companions_extra() -> Dict[str, Any]:
             return {"companions": self.companions.status()}
 
-        def pa_gauge_availability() -> Tuple[bool, Optional[str]]:
-            reason = self.companions.status().get("helix_pa_gauge", {}).get("reason")
-            return reason is None, reason
+        def companion_availability(name: str) -> FeatureProbe:
+            def probe() -> Tuple[bool, Optional[str]]:
+                reason = self.companions.status().get(name, {}).get("reason")
+                return reason is None, reason
+            return probe
 
         self.register_feature(
             helix_companions.COMPANIONS_FEATURE, helix_companions.COMPANIONS_FEATURE_VERSION,
             acts=False, switch=always_on, extra=companions_extra,
         )
-        self.register_feature("pa_gauge", 1, acts=True, probe=pa_gauge_availability)
+        self.register_feature("pa_gauge", 1, acts=True,
+                              probe=companion_availability("helix_pa_gauge"))
+        self.register_feature("lane_pa", 1, acts=True,
+                              probe=companion_availability("helix_lane_pa"))
 
     def _start_storage(self) -> None:
         """Storage report, cleanup and free-space guard (helix_storage.py). The
