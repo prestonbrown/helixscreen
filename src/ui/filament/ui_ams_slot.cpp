@@ -63,6 +63,13 @@ using namespace helix;
 // Used for safe cleanup during lv_deinit() when user_data may be unreliable
 static helix::WidgetDataRegistry<AmsSlotData> s_slot_registry;
 
+/// How many slots have been made (helix::ams_slots_made()).
+static int s_slots_made = 0;
+
+int helix::ams_slots_made() {
+    return s_slots_made;
+}
+
 /**
  * @brief Get AmsSlotData for an object from the registry
  */
@@ -932,6 +939,8 @@ static void* ams_slot_xml_create(lv_xml_parser_state_t* state, const char** attr
             "[AmsSlot] Failed to create from XML - ams_slot_view component may not be registered");
         return nullptr;
     }
+
+    ++s_slots_made;
 
     // Allocate user data
     auto data_ptr = std::make_unique<AmsSlotData>();

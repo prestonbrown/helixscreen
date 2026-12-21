@@ -39,6 +39,7 @@
 #include "src/ui/filament/ui_ams_detail_env_pill.h"
 #include "src/ui/filament/ui_ams_detail_labels.h"
 #include "src/ui/filament/ui_ams_detail_tray.h"
+#include "src/ui/filament/ui_ams_slot_internal.h"
 #include "src/ui/filament/ui_filament_path_internal.h"
 #include "src/ui/filament/ui_filament_path_plan.h"
 #include "src/ui/filament/unit_art_internal.h"
@@ -1865,7 +1866,7 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
 }
 
 TEST_CASE_METHOD(AmsTrayPanelFixture,
-                 "AMS unit art: a unit cut to fit its path builds its flat image once",
+                 "AMS unit art: a unit cut to fit its path builds its slots and flat image once",
                  "[ams][tray][ui_integration][unit-art][art-fit][2374][slow]") {
     // [slow]: the panel lays a drawn unit out at several sizes, about 200 ms.
     // An 800x480 screen leaves the AMS 2 Pro's drawing, at the size its width gives it, too
@@ -1873,6 +1874,7 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     host_at(1);
     unit_name_ = "AMS2";
     const int before = helix::ui::unit_art_detail::flat_images_built();
+    const int slots_before = helix::ams_slots_made();
     helix::TextLogCapture log;
     build("passive", 4, /*tool_changer=*/false, /*ace=*/false, /*openams=*/true,
           /*buffer=*/true);
@@ -1882,6 +1884,11 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     REQUIRE(log.contains("drawn at"));
     // Each flat image decodes every layer, seconds on a slow board: one, at the size it shows.
     CHECK(helix::ui::unit_art_detail::flat_images_built() - before == 1);
+    // Each slot builds its widgets and spool, most of a second for four on a slow board: one
+    // slot a lane, standing at the size the unit was cut to.
+    CHECK(helix::ams_slots_made() - slots_before == 4);
+    const int32_t width = lv_obj_get_content_width(lv_obj_get_parent(slot_grid_));
+    CHECK(lv_obj_get_width(slot(0)) == helix::ui::ams_detail_spool_size(width, 4));
     std::vector<int32_t> tops;
     CHECK(helix::ui::unit_art_column_tops(drawing, tops)); // the image is at its shown size
 }
