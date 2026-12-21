@@ -270,3 +270,13 @@ TEST_CASE_METHOD(RetentionFixture, "under memory pressure the prebuild builds no
     CHECK(overlay.create_calls == 0);
     CHECK(overlay.get_root() == nullptr);
 }
+
+TEST_CASE_METHOD(RetentionFixture, "a layout rebuild reaches a prebuilt tree never shown",
+                 "[overlay_retention][overlay_prewarm]") {
+    CountingOverlay overlay;
+    REQUIRE(overlay.prebuild(test_screen()));
+    NavigationManager::instance().rebuild_active_views();
+    settle();
+    CHECK(overlay.create_calls == 2);
+    CHECK(overlay.get_root() != nullptr);
+}

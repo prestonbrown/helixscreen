@@ -197,6 +197,8 @@ bool OverlayBase::prebuild(lv_obj_t* parent_screen) {
     }
     overlay_root_ = root;
     open_overlays().add(this);
+    // Registered as a closed tree is, so a theme or layout rebuild reaches it.
+    helix::nav::register_overlay(overlay_root_, this);
     if (!retention.retain_closed(*this)) {
         destroy_overlay_ui();
         return false;
