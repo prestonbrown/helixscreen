@@ -314,16 +314,18 @@ class HelixLanePa:
         return {}
 
     def _apply_loaded(self, gcmd, provider):
-        """After a change command: the loaded lane's row, if the job has one.
-        The change itself has succeeded, so nothing here may fail it."""
+        """The loaded lane's row, if the job has one; whether one went out.
+        It runs after a change and inside PRINT_START, so nothing here may
+        fail the command it runs in."""
         try:
-            self._send_row(gcmd, provider)
+            return self._send_row(gcmd, provider)
         except Exception:
             logging.exception("helix_lane_pa: could not apply the loaded lane's value")
             try:
                 gcmd.respond_info("HELIX_LANE_PA: could not apply the loaded lane's value")
             except Exception:
                 pass
+            return True
 
     def _send_row(self, gcmd, provider):
         rows = self._job_rows()
@@ -343,7 +345,7 @@ class HelixLanePa:
         self._require(gcmd, "HELIX_LANE_PA_APPLY")
         self._note_job()
         for provider in self.active:
-            if self._send_row(gcmd, provider):
+            if self._apply_loaded(gcmd, provider):
                 return
 
 

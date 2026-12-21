@@ -316,6 +316,19 @@ def test_a_failure_applying_never_fails_the_change():
     assert "could not apply" in gcmd.info[-1]
 
 
+def test_a_failure_applying_at_print_start_never_fails_print_start():
+    # HELIX_LANE_PA_APPLY runs inside PRINT_START: an error there would abort the print.
+    printer, _ = make()
+    load_row(printer, lane="lane1", extruder="no_such_extruder")
+
+    def refused(script):
+        raise GcodeError("unknown extruder")
+
+    printer.gcode.run_script_from_command = refused
+    gcmd = printer.gcode.run("HELIX_LANE_PA_APPLY")
+    assert "could not apply" in gcmd.info[-1]
+
+
 def test_every_registered_t_command_is_wrapped_once():
     printer, companion = make()
     load_row(printer, lane="lane1", pa=0.03)
