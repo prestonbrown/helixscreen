@@ -2392,7 +2392,7 @@ std::string AmsBackendCfs::uncalibrated_cutter_reason() const {
         // swap skip the cut and pull on filament still held at the nozzle.
         // Nothing in the toolhead means nothing to cut.
         if (macro_variant_ != CfsMacroVariant::Fork || configured_cut_position_ != false ||
-            !system_info_.filament_loaded) {
+            !system_info_.filament_loaded || cut_position_saved_.load(std::memory_order_relaxed)) {
             return {};
         }
     }
@@ -4895,6 +4895,11 @@ AmsBackendCfs::classify_error(const std::string& raw_line,
     // router presents every event as an error. Nothing is claimed, so the line
     // still reaches every other reader.
     const std::string_view text = helix::strip_respond_info_prefix(raw_line);
+    // motor_control.py's CALIBRATE_CUT_POS, from our routine or a console:
+    // "Cut calibration saved cut_pos_x=-8.7000".
+    if (text.rfind("Cut calibration saved cut_pos_x=", 0) == 0) {
+        cut_position_saved_.store(true, std::memory_order_relaxed);
+    }
     if (helix::text_io::contains_ignore_case(text, "Loading Box ")) {
         if (const auto loaded = flat_box_slot_named(text)) {
             tube_runout_warned_.erase(*loaded);

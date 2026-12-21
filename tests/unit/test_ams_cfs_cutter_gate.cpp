@@ -153,6 +153,21 @@ TEST_CASE_METHOD(CutterGateFixture, "A cutter calibrated this session lets the u
     }
 }
 
+TEST_CASE_METHOD(CutterGateFixture, "A cut position saved from the console lets the unload run",
+                 "[ams][cfs][cutter_gate]") {
+    answer_configfile(box_settings);
+    filament_at_toolhead(true);
+    REQUIRE(ops().unload == FilamentOpSupport::Unavailable);
+
+    // CALIBRATE_CUT_POS run from Fluidd: configfile keeps the old answer.
+    (void)backend->classify_error("// Config update without restart successful",
+                                  helix::ClassifyContext{});
+    CHECK(ops().unload == FilamentOpSupport::Unavailable);
+    (void)backend->classify_error("// Cut calibration saved cut_pos_x=-8.7000",
+                                  helix::ClassifyContext{});
+    CHECK(ops().unload == FilamentOpSupport::Automatic);
+}
+
 TEST_CASE_METHOD(CutterGateFixture, "An empty toolhead loads without a cut",
                  "[ams][cfs][cutter_gate]") {
     answer_configfile(box_settings);

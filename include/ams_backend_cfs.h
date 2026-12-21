@@ -1365,6 +1365,9 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// configfile's `[box] cut_pos_x` is set (cfs::has_cut_position), read with
     /// the unit registration. nullopt until that answer lands. Guarded by mutex_.
     std::optional<bool> configured_cut_position_;
+    /// CALIBRATE_CUT_POS reported a saved cut position on the console this
+    /// session, whoever ran it: configfile shows it only after a restart.
+    mutable std::atomic<bool> cut_position_saved_{false};
     /// True once kRegisteredUnitSettle has passed this session without the
     /// frames showing a unit. Guarded by mutex_.
     bool unit_settle_expired_ = false;
