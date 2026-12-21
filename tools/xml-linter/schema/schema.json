@@ -1922,17 +1922,6 @@
       },
       "inherits": "lv_obj"
     },
-    "endless_spool_arrows": {
-      "attributes": {
-        "slot_count": {
-          "type": "int"
-        },
-        "slot_width": {
-          "type": "int"
-        }
-      },
-      "inherits": "lv_obj"
-    },
     "ui_split_button": {
       "attributes": {
         "variant": {
@@ -3200,7 +3189,6 @@
     "spool_canvas",
     "filament_path_canvas",
     "system_path_canvas",
-    "endless_spool_arrows",
     "ui_split_button",
     "z_offset_indicator",
     "belt_gap_gauge",

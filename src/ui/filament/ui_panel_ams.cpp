@@ -7,13 +7,14 @@
 #include "ui_ams_device_operations_overlay.h"
 #include "ui_ams_dryer_entry.h"
 #include "ui_ams_environment_overlay.h"
+#include "ui_callback_helpers.h"
+#include "ui_toast_manager.h"
 #if HELIX_HAS_PATH_SENSORS
 #include "ui_ams_path_sensors_overlay.h"
 #endif
 #include "ui_ams_sidebar.h"
 #include "ui_ams_slot.h"
 #include "ui_ams_slot_layout.h"
-#include "ui_endless_spool_arrows.h"
 #include "ui_error_reporting.h"
 #include "ui_event_safety.h"
 #include "ui_external_spool_menu.h"
@@ -71,9 +72,6 @@
 
 using namespace helix;
 
-// Default slot width for endless arrows canvas (when layout not yet computed)
-static constexpr int32_t kDefaultSlotWidth = 80;
-
 // Unit index handed to the shared ams_detail_* helpers, which take a unit to
 // scope to or -1 for "every unit". This panel is always the whole-system view:
 // the AMS Overview panel owns the per-unit presentation, via its own inline
@@ -111,7 +109,6 @@ void ensure_ams_widgets_registered() {
     ui_spool_canvas_register();
     ui_ams_slot_register();
     ui_filament_path_canvas_register();
-    ui_endless_spool_arrows_register();
 
     // Register sidebar callbacks BEFORE XML parsing (callbacks must exist when parser sees them)
     helix::ui::AmsOperationSidebar::register_callbacks_static();
@@ -129,6 +126,13 @@ void ensure_ams_widgets_registered() {
     helix::ui::get_ams_device_operations_overlay().register_callbacks();
     helix::ui::get_ams_environment_overlay().register_callbacks();
     helix::ui::ams_dryer_entry_register_callbacks();
+    // The header's Endless Spool chip is one word; a tap shows the whole sentence.
+    register_xml_callbacks(
+        {{"on_ams_endless_chip_clicked", [](lv_event_t*) {
+              ToastManager::instance().show(
+                  ToastSeverity::INFO,
+                  lv_subject_get_string(AmsState::instance().get_endless_text_subject()), 6000);
+          }}});
 
     // Context menu callbacks registered by helix::ui::AmsContextMenu class
     // Slot editor and color picker callbacks registered by helix::ui::AmsEditOverlay class
@@ -434,28 +438,6 @@ void AmsPanel::init_subjects() {
         [](AmsPanel* self, int /*shown*/) { self->sync_bypass_path(); },
         SettingsManager::instance().get_subjects_lifetime());
 
-    // ams_panel.xml hides the line for kinds Hidden and On (hide_when_healthy); the path stands
-    // over it, so it showing or hiding lays the unit and its path out again.
-    endless_status_observer_ = observe<int>(
-        AmsState::instance().get_endless_state_subject(), this,
-        [](AmsPanel* self, int kind) {
-            const int shown =
-                kind != static_cast<int>(helix::printer::EndlessSpoolStatusKind::Hidden) &&
-                kind != static_cast<int>(helix::printer::EndlessSpoolStatusKind::On);
-            const bool changed =
-                self->endless_status_shown_ >= 0 && shown != self->endless_status_shown_;
-            self->endless_status_shown_ = shown;
-            if (!changed || !self->open_ || !self->panel_ || self->slot_creation_pending_)
-                return;
-            self->slot_creation_pending_ = true;
-            self->object_lifetime_.defer("AmsPanel::endless_status_relayout", [self]() {
-                self->slot_creation_pending_ = false;
-                if (self->open_ && self->current_slot_count_ > 0)
-                    self->create_slots(self->current_slot_count_);
-            });
-        },
-        AmsState::instance().get_subjects_lifetime());
-
     // UI module subjects are now encapsulated in their respective classes:
     // - helix::ui::AmsEditOverlay
 
@@ -484,9 +466,6 @@ void AmsPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
 
     // Setup bypass spool holder (left column, below path canvas)
     setup_bypass_spool();
-
-    // Setup endless spool arrows
-    setup_endless_arrows();
 
     // Setup shared sidebar component
     sidebar_ = helix::ui::AmsOperationSidebar::attach(printer_state_, panel_);
@@ -562,8 +541,6 @@ void AmsPanel::on_activate() {
     // material label stays stale until the next slots_version bump (#981).
     // refresh_slots() guards panel_ && subjects_initialized_ internally.
     refresh_slots();
-
-    update_endless_arrows_from_backend();
 
     // Ensure filament path canvas redraws after being stopped on deactivate
     if (path_canvas_) {
@@ -697,11 +674,6 @@ void AmsPanel::on_lane_row_scrolled(lv_event_t* e) {
     if (self->path_canvas_)
         ui_filament_path_canvas_refresh(self->path_canvas_);
     self->update_bypass_spool_position();
-    // A row that scrolls starts at the left (no centering offset), so the arrows shift by the
-    // scroll alone; reading the layout again here would re-enter LVGL's layout every step.
-    lv_obj_t* row = self->lane_row_;
-    if (self->endless_arrows_ && lv_obj_get_scroll_left(row) + lv_obj_get_scroll_right(row) > 0)
-        ui_endless_spool_arrows_set_slot_offset(self->endless_arrows_, -lv_obj_get_scroll_x(row));
 }
 
 void AmsPanel::detach_path_canvas_hooks() {
@@ -736,7 +708,6 @@ void AmsPanel::clear_panel_reference() {
     detail_widgets_ = AmsDetailWidgets{};
     path_canvas_ = nullptr;
     bypass_widgets_ = {};
-    endless_arrows_ = nullptr;
     current_slot_count_ = 0;
 
     for (int i = 0; i < kMaxVisibleSlots; ++i) {
@@ -998,77 +969,6 @@ void AmsPanel::update_bypass_spool_from_state() {
     // Placed again whether shown or not: the material label's visibility moves what stands
     // above the card, and a hidden spool gives the canvas back its default spot.
     update_bypass_spool_position();
-}
-
-void AmsPanel::setup_endless_arrows() {
-    endless_arrows_ = helix::ui::find_required(panel_, "endless_arrows", get_name());
-    if (!endless_arrows_) {
-        return;
-    }
-
-    spdlog::info("[{}] Found endless_arrows widget", get_name());
-
-    // Initial configuration from backend
-    update_endless_arrows_from_backend();
-
-    spdlog::info("[{}] Endless spool arrows setup complete", get_name());
-}
-
-void AmsPanel::update_endless_arrows_from_backend() {
-    if (!endless_arrows_) {
-        return;
-    }
-
-    AmsBackend* backend = AmsState::instance().get_backend();
-    if (!backend) {
-        ui_endless_spool_arrows_clear(endless_arrows_);
-        return;
-    }
-
-    // Check if endless spool is supported
-    auto capabilities = backend->get_endless_spool_capabilities();
-    if (!capabilities.available()) {
-        ui_endless_spool_arrows_clear(endless_arrows_);
-        return;
-    }
-
-    // The widget receives the whole group relation and decides per group
-    // whether it is a bracket (unordered) or arrows (ordered).
-    const auto config = backend->get_endless_spool_config();
-    int slot_count = std::min(backend->get_system_info().total_slots, helix::kAmsMaxSlots);
-    if (config.empty() || slot_count <= 0 ||
-        helix::ui::endless_spool_marks(config, slot_count).empty()) {
-        spdlog::trace("[{}] No endless spool backups configured - hiding arrows", get_name());
-        ui_endless_spool_arrows_clear(endless_arrows_);
-        return;
-    }
-    spdlog::trace("[{}] Endless spool relation has {} group(s) over {} slots", get_name(),
-                  config.groups.size(), slot_count);
-
-    int32_t slot_width = kDefaultSlotWidth;
-    int32_t overlap = 0;
-    int32_t offset = 0;
-    if (slot_grid_) {
-        lv_obj_t* slot_area = lv_obj_get_parent(slot_grid_);
-        if (slot_area) {
-            lv_obj_update_layout(slot_area);
-            int32_t available_width = lv_obj_get_content_width(slot_area);
-            auto layout = helix::ui::ams_detail_slot_layout(available_width, slot_count);
-            slot_width = layout.slot_width > 0 ? layout.slot_width : kDefaultSlotWidth;
-            overlap = layout.overlap;
-            // A row that scrolls starts at the left, where its scroll leaves it.
-            offset = layout.centering_offset - lv_obj_get_scroll_x(slot_area);
-        }
-    }
-
-    ui_endless_spool_arrows_set_slot_count(endless_arrows_, slot_count);
-    ui_endless_spool_arrows_set_slot_width(endless_arrows_, slot_width);
-    ui_endless_spool_arrows_set_slot_overlap(endless_arrows_, overlap);
-    ui_endless_spool_arrows_set_slot_offset(endless_arrows_, offset);
-    // Shows the widget: the relation draws at least one mark.
-    ui_endless_spool_arrows_set_groups(endless_arrows_, config);
-
-    spdlog::debug("[{}] Endless arrows updated with {} slots", get_name(), slot_count);
 }
 
 // Step progress, start_operation, preheat methods moved to AmsOperationSidebar

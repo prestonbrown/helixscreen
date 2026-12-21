@@ -23,7 +23,6 @@
 
 #include "ui_ams_sidebar.h"
 #include "ui_ams_slot.h"
-#include "ui_endless_spool_arrows.h"
 #include "ui_filament_path_canvas.h"
 #include "ui_panel_ams.h"
 #include "ui_spool_canvas.h"
@@ -51,7 +50,6 @@ void register_ams_widgets_and_xml_once() {
     ui_spool_canvas_register();
     ui_ams_slot_register();
     ui_filament_path_canvas_register();
-    ui_endless_spool_arrows_register();
     helix::ui::AmsOperationSidebar::register_callbacks_static();
     lv_xml_register_component_from_file("A:ui_xml/components/ams_unit_detail.xml");
     lv_xml_register_component_from_file("A:ui_xml/components/ams_loaded_card.xml");

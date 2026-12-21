@@ -102,12 +102,88 @@ EndlessSpoolStatus endless_spool_status(const EndlessSpoolCapabilities& caps) {
     // Second line: why it is the way it is, or why you cannot change it here.
     // Both halves matter - "nothing will switch" without "and the firmware owns
     // that decision" is the greyed-control-with-no-explanation complaint.
-    out.headline = out.text;
     const std::string reason = endless_spool_restriction_text(caps.restriction);
     if (!reason.empty()) {
         out.text += "\n" + reason;
     }
     return out;
+}
+
+EndlessSpoolChip endless_spool_chip(EndlessSpoolStatusKind kind, const EndlessSpoolConfig& config,
+                                    int slot_count,
+                                    const std::function<std::string(int)>& lane_name) {
+    EndlessSpoolChip chip;
+    switch (kind) {
+    case EndlessSpoolStatusKind::Hidden:
+        return chip;
+    case EndlessSpoolStatusKind::OnWithoutBackup:
+        chip.shown = true;
+        chip.text = lv_tr("No backup");
+        chip.tone = EndlessSpoolChipTone::Warn;
+        return chip;
+    case EndlessSpoolStatusKind::Off:
+        chip.shown = true;
+        chip.text = lv_tr("Off");
+        chip.tone = EndlessSpoolChipTone::Dim;
+        return chip;
+    case EndlessSpoolStatusKind::Unknown:
+        chip.shown = true;
+        chip.text = lv_tr("Unknown");
+        chip.tone = EndlessSpoolChipTone::Dim;
+        return chip;
+    case EndlessSpoolStatusKind::NeedsPlugin:
+        chip.shown = true;
+        chip.text = lv_tr("Unavailable");
+        chip.tone = EndlessSpoolChipTone::Dim;
+        return chip;
+    case EndlessSpoolStatusKind::On:
+        break;
+    }
+
+    // U+00B7 joins lanes that stand in for each other, U+00BB points a hand-off:
+    // both are in every text font's Latin-1 range.
+    constexpr const char* kTogether = "\xC2\xB7";
+    constexpr const char* kHandsOff = "\xC2\xBB";
+    const auto in_range = [slot_count](int slot) { return slot >= 0 && slot < slot_count; };
+    std::vector<std::string> pairings;
+    // A lane keeps only its first successor, as endless_spool_backup_for() does.
+    std::vector<bool> has_successor(slot_count > 0 ? static_cast<size_t>(slot_count) : 0, false);
+    for (const auto& group : config.groups) {
+        if (group.ordered) {
+            for (size_t i = 0; i + 1 < group.members.size(); ++i) {
+                const int from = group.members[i];
+                const int to = group.members[i + 1];
+                if (!in_range(from) || !in_range(to) || from == to ||
+                    has_successor[static_cast<size_t>(from)]) {
+                    continue;
+                }
+                has_successor[static_cast<size_t>(from)] = true;
+                pairings.push_back(lane_name(from) + kHandsOff + lane_name(to));
+            }
+            continue;
+        }
+        std::vector<int> members;
+        for (int member : group.members) {
+            if (in_range(member)) {
+                members.push_back(member);
+            }
+        }
+        std::sort(members.begin(), members.end());
+        members.erase(std::unique(members.begin(), members.end()), members.end());
+        if (members.size() < 2) {
+            continue;
+        }
+        std::string joined;
+        for (int member : members) {
+            joined += (joined.empty() ? "" : kTogether) + lane_name(member);
+        }
+        pairings.push_back(std::move(joined));
+    }
+    for (const auto& pairing : pairings) {
+        chip.text += (chip.text.empty() ? "" : " ") + pairing;
+    }
+    chip.shown = !pairings.empty();
+    return chip;
 }
 
 EndlessSpoolConfig endless_spool_config_from_edges(const std::vector<int>& edges) {

@@ -23,7 +23,6 @@
 
 #include "ui_ams_sidebar.h"
 #include "ui_ams_slot.h"
-#include "ui_endless_spool_arrows.h"
 #include "ui_filament_path_canvas.h"
 #include "ui_panel_ams.h"
 #include "ui_spool_canvas.h"

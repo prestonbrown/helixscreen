@@ -13,7 +13,6 @@
 #include "ui_ams_slot.h"
 #include "ui_button.h"
 #include "ui_bypass_spool_widget.h"
-#include "ui_endless_spool_arrows.h"
 #include "ui_filament_path_canvas.h"
 #include "ui_panel_ams.h"
 #include "ui_spool_canvas.h"
@@ -61,7 +60,6 @@ void register_ams_widgets_and_xml_once() {
     ui_spool_canvas_register();
     ui_ams_slot_register();
     ui_filament_path_canvas_register();
-    ui_endless_spool_arrows_register();
     helix::ui::AmsOperationSidebar::register_callbacks_static();
     for (const auto& [name, path] : kAmsComponents) {
         (void)name;
