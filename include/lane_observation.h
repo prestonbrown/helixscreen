@@ -65,6 +65,12 @@ struct Observation {
     std::optional<float> remaining_weight_g;
     std::optional<float> total_weight_g;
 
+    /// The lane's pressure advance K. The outer optional is "a source stated it"; an engaged
+    /// empty inner one states "none", which withdraws a K a weaker source holds.
+    std::optional<std::optional<float>> pressure_advance;
+    std::optional<std::optional<double>> pressure_advance_nozzle_mm;
+    std::optional<std::string> pressure_advance_source;
+
     /// Every optional field above, as a tuple of references. Code that must
     /// touch all of them (amending one record onto another) folds over this
     /// instead of keeping its own field list, so a field added here reaches
@@ -73,14 +79,16 @@ struct Observation {
         return std::tie(present, tool_docked, color_rgb, multi_color_hexes, color_mode, translucent,
                         color_name, material, brand, spool_name, catalog_id, product_name,
                         spoolman_id, local_spool_id, spoolman_filament_id, spoolman_vendor_id,
-                        spoolman_orca_filament_id, remaining_weight_g, total_weight_g);
+                        spoolman_orca_filament_id, remaining_weight_g, total_weight_g,
+                        pressure_advance, pressure_advance_nozzle_mm, pressure_advance_source);
     }
 
     auto fields() const {
         return std::tie(present, tool_docked, color_rgb, multi_color_hexes, color_mode, translucent,
                         color_name, material, brand, spool_name, catalog_id, product_name,
                         spoolman_id, local_spool_id, spoolman_filament_id, spoolman_vendor_id,
-                        spoolman_orca_filament_id, remaining_weight_g, total_weight_g);
+                        spoolman_orca_filament_id, remaining_weight_g, total_weight_g,
+                        pressure_advance, pressure_advance_nozzle_mm, pressure_advance_source);
     }
 };
 

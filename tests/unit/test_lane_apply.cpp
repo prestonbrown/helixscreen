@@ -287,7 +287,7 @@ TEST_CASE("copy_resolver_owned_identity carries every field a paint can write",
 }
 
 TEST_CASE("clear_lane_only_identity blanks every field only a lane record states",
-          "[lane][apply][1632]") {
+          "[lane][apply][1632][lane_pa]") {
     // The set has to mirror the fields no firmware states, field for field.
     // A repaint narrows the cached struct through this; one field short and a
     // dropped record's value keeps standing beside a binding it no longer
@@ -300,6 +300,9 @@ TEST_CASE("clear_lane_only_identity blanks every field only a lane record states
         slot.product_name = "PolyLite PETG";
         slot.spoolman_filament_id = 55;
         slot.spoolman_vendor_id = 3;
+        slot.pressure_advance = 0.03f;
+        slot.pressure_advance_nozzle_mm = 0.4;
+        slot.pressure_advance_source = "calibration";
         return slot;
     };
 
@@ -312,6 +315,9 @@ TEST_CASE("clear_lane_only_identity blanks every field only a lane record states
         CHECK(slot.product_name.empty());
         CHECK(slot.spoolman_filament_id == 0);
         CHECK(slot.spoolman_vendor_id == 0);
+        CHECK_FALSE(slot.pressure_advance.has_value());
+        CHECK_FALSE(slot.pressure_advance_nozzle_mm.has_value());
+        CHECK(slot.pressure_advance_source.empty());
     }
 
     SECTION("a kept record restates its own values") {
@@ -320,7 +326,12 @@ TEST_CASE("clear_lane_only_identity blanks every field only a lane record states
         kept.brand = "Bambu";
         kept.spoolman_filament_id = 61;
         kept.spoolman_vendor_id = 8;
+        kept.pressure_advance = 0.07f;
+        kept.pressure_advance_source = "user";
         helix::ams::clear_lane_only_identity(slot, &kept);
+        CHECK(slot.pressure_advance == std::optional<float>(0.07f));
+        CHECK(slot.pressure_advance_source == "user");
+        CHECK_FALSE(slot.pressure_advance_nozzle_mm.has_value());
         CHECK(slot.brand == "Bambu");
         CHECK(slot.spool_name.empty());
         CHECK(slot.spoolman_filament_id == 61);
