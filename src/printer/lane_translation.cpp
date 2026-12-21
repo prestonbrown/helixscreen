@@ -211,6 +211,17 @@ Observation user_edit_observation(const SlotInfo& opened, const SlotInfo& commit
             }
         }
     });
+    // A product names the spool its brand and material named. An edit that
+    // re-declares either states the product it carries, an empty one included,
+    // so the product of the spool that was there never labels the new one.
+    const auto moved = [](const std::string& before, const std::string& after) {
+        return text_io::to_lower(before) != text_io::to_lower(after);
+    };
+    if ((obs.material.has_value() && moved(original.material, edited.material)) ||
+        (obs.brand.has_value() && moved(original.brand, edited.brand))) {
+        obs.product_name = edited.product_name;
+        obs.catalog_id = edited.catalog_id;
+    }
     return obs;
 }
 
