@@ -44,9 +44,13 @@ inline bool decide_antialias_enabled(const char* ssao_env) {
  * @brief Decide whether the viewer starts with enhanced shading enabled.
  *
  * Pure function. Enhanced shading (the silhouette outline pass) is on by
- * default on every tier: it needs no full-canvas buffer, records only the
- * pixels it darkens (about 6KB where a full canvas is 427KB), and costs about
- * 2ms per cache revalidation, measured on a real AD5M.
+ * default on every tier: it needs no full-canvas source copy, and costs about
+ * 2ms per cache revalidation, measured on a real AD5M. It records 8 bytes per
+ * pixel it darkens, one per edge pixel. An antialiased thin stroke is nearly all
+ * edge, so a dense fine-line preview can log as much as the 4-byte-per-pixel
+ * canvas itself. The hard bound is 1.6x the canvas: an edge pixel needs an
+ * outside neighbor, and one outside pixel serves at most four, so at most 80%
+ * of pixels are edges.
  *
  * HELIX_SSAO overrides it in either direction so the effect can be compared.
  * Any other value of the variable (including empty) is ignored: only the exact
