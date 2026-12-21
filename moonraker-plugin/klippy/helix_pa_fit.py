@@ -193,7 +193,10 @@ def analyse(pressure, moves, marks):
         return _no_result("no steady flow before the steps", glitches=glitches)
     p_slow, p_fast = statistics.median(pre_slow), statistics.median(pre_fast)
     noise = statistics.pstdev(resid)
-    step_counts = abs(p_fast - p_slow)
+    # Signed, so a load cell that reads force with the opposite sign scores
+    # the same as an upright one.
+    step_signed = p_fast - p_slow
+    step_counts = abs(step_signed)
     snr = step_counts / noise if noise else float("inf")
 
     table = []
@@ -209,7 +212,7 @@ def analyse(pressure, moves, marks):
             if len(early) < 10 or len(ref) < 10:
                 continue
             # Both scores are positive when the step is under-advanced.
-            e = (statistics.mean(early) - statistics.median(ref)) / step_counts
+            e = (statistics.mean(early) - statistics.median(ref)) / step_signed
             excess[kind].append(e if kind == "down" else -e)
         down, down_se = _mean_se(excess["down"])
         up, up_se = _mean_se(excess["up"])
