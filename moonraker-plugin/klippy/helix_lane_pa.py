@@ -3,7 +3,8 @@
 # HELIX_PA_TABLE FILE= LANE= EXTRUDER= PA=   store one row of the job's table
 # HELIX_PA_TABLE CLEAR=1                     empty the table
 #     Storing a row moves nothing and changes no pressure advance, so it is
-#     safe while a job runs. Rows count only while print_stats names FILE, and
+#     safe while a job runs. Rows count only while print_stats names FILE (or
+#     a copy of it an edited start prints, see printed_original()), and
 #     the table clears when the job ends or a row names another file.
 # HELIX_LANE_PA_APPLY                        send the loaded lane's row now
 #
@@ -18,6 +19,7 @@
 #
 # This file may be distributed under the terms of the GNU GPLv3 license.
 import logging
+import re
 
 try:
     from . import helix_lane_pa_providers as providers
@@ -28,6 +30,69 @@ VERSION = 1
 MAX_K = 2.0
 ACTIVE_JOB_STATES = ("printing", "paused")
 JOB_POLL_S = 2.0
+
+
+# A start the app or the HelixPrint plugin edits prints from a copy, so
+# print_stats names the copy, not the FILE the table was loaded for. The
+# shapes, as src/core/gcode_filename.cpp#parse_rewrite reads them:
+#   [gcodes/]<staging>/modified_<ts>p_<escaped path>[~p<plate>.gcode]
+#       the whole gcodes-relative path, '~' written "~~" and '/' "~s"
+#   [gcodes/]<staging>/modified_<ts>_<file name>[~p<plate>.gcode]
+#       the file name alone
+#   .helix_print/full/<path>    the whole path, through the plugin's link
+#   .helix_print/<file name>    the file name alone
+STAGING_DIRS = (".helix_temp", "helix_staging")
+LINK_DIR = ".helix_print"
+_STAGED = re.compile(r"(?:gcodes/)?(?:%s)/modified_\d+(p?)_(.+)"
+                     % "|".join(re.escape(d) for d in STAGING_DIRS))
+_PLATE = re.compile(r"~p\d+\.gcode")
+_PLATED = re.compile(r"(.+)~p\d+\.gcode")
+
+
+def _unescape(name):
+    """The escaped path, ending at a plate suffix."""
+    out, i = [], 0
+    while i < len(name):
+        if name[i] == "~" and i + 1 < len(name):
+            if name[i + 1] == "p" and _PLATE.fullmatch(name, i):
+                break
+            out.append("/" if name[i + 1] == "s" else name[i + 1])
+            i += 2
+        else:
+            out.append(name[i])
+            i += 1
+    return "".join(out)
+
+
+def printed_original(filename):
+    """(the original's name, whether it is its whole gcodes-relative path)
+    for a copy print_stats names; None for a file printed as itself."""
+    prefix = LINK_DIR + "/"
+    if filename.startswith(prefix + "full/") and len(filename) > len(prefix) + 5:
+        return filename[len(prefix) + 5:], True
+    if filename.startswith(prefix) and len(filename) > len(prefix):
+        return filename[len(prefix):], False
+    staged = _STAGED.fullmatch(filename)
+    if staged is None:
+        return None
+    name = staged.group(2)
+    if staged.group(1) == "p":
+        return _unescape(name), True
+    plated = _PLATED.fullmatch(name)
+    return (plated.group(1) if plated else name), False
+
+
+def names_file(printed, file):
+    """Whether the file print_stats names is a print of the table's FILE."""
+    if not printed or not file:
+        return False
+    if printed == file:
+        return True
+    original = printed_original(printed)
+    if original is None:
+        return False
+    name, whole_path = original
+    return name == file if whole_path else name == file.rsplit("/", 1)[-1]
 
 
 class HelixLanePa:
@@ -121,7 +186,7 @@ class HelixLanePa:
     def _job_rows(self):
         """The stored rows, only while print_stats names their file."""
         _, filename = self._print_stats()
-        if self.file is None or not filename or filename != self.file:
+        if not names_file(filename, self.file):
             return {}
         return {lane: dict(row) for lane, row in self.rows.items()}
 

@@ -339,6 +339,48 @@ def test_a_command_of_another_backend_is_left_alone():
     assert "MMU_CHANGE_TOOL" not in companion.wrapped
 
 
+# --- a print of an edited copy ----------------------------------------------
+
+# (the file the table was loaded for, what print_stats names while a copy of it
+# prints). The copies are the names src/core/gcode_filename.cpp#staged_path and
+# the HelixPrint plugin give them.
+PRINTED_AS_A_COPY = [
+    ("benchy.gcode", ".helix_temp/modified_1766300000p_benchy.gcode"),
+    ("parts/benchy.gcode", ".helix_temp/modified_1766300000p_parts~sbenchy.gcode"),
+    ("a~b/c.gcode", "helix_staging/modified_1766300000p_a~~b~sc.gcode"),
+    ("parts/benchy.gcode", "gcodes/.helix_temp/modified_1766300000p_parts~sbenchy.gcode"),
+    ("parts/long.gcode", ".helix_temp/modified_1766300000_long.gcode"),
+    ("parts/benchy.gcode", ".helix_print/full/parts/benchy.gcode"),
+    ("benchy.gcode", ".helix_print/benchy.gcode"),
+    ("cube.3mf", ".helix_temp/modified_1766300000p_cube.3mf~p2.gcode"),
+    ("cube.3mf", ".helix_temp/modified_1766300000_cube.3mf~p2.gcode"),
+]
+
+NOT_A_COPY_OF_IT = [
+    ("parts/benchy.gcode", ".helix_temp/modified_1766300000p_other~sbenchy.gcode"),
+    ("benchy.gcode", ".helix_temp/modified_1766300000_cube.gcode"),
+    ("benchy.gcode", "parts/.helix_temp/modified_1766300000p_benchy.gcode"),
+    ("benchy.gcode", ".helix_print/full/other/benchy.gcode"),
+    ("benchy.gcode", "other.gcode"),
+]
+
+
+@pytest.mark.parametrize("file,printed", PRINTED_AS_A_COPY)
+def test_a_copy_of_the_file_printing_gets_its_rows(file, printed):
+    printer, companion = make(job=printed)
+    load_row(printer, file=file, lane="lane2", pa=0.05)
+    assert job_rows(companion) == {"lane2": {"extruder": "extruder", "k": 0.05}}
+    printer.gcode.run("CHANGE_TOOL", LANE="lane2")
+    assert printer.gcode.scripts == ["SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.05000"]
+
+
+@pytest.mark.parametrize("file,printed", NOT_A_COPY_OF_IT)
+def test_a_copy_of_another_file_gets_no_rows(file, printed):
+    printer, companion = make(job=printed)
+    load_row(printer, file=file, lane="lane2", pa=0.05)
+    assert job_rows(companion) == {}
+
+
 # --- the providers ----------------------------------------------------------
 
 @pytest.mark.parametrize("name,status,expected", [
