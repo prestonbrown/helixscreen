@@ -40,6 +40,11 @@ enum class SpoolLookup {
 /// hold the value, which the user experiences the same as having no spool.
 SpoolLookup classify_spool(const std::optional<SpoolInfo>& spool);
 
+/// The tool a result is saved against: @p tuned_tool when a head was chosen for the run, else the
+/// active tool, since lanes into one extruder leave no head to choose and the lane that feeds it
+/// is the active tool's. Main thread.
+int result_tool(int tuned_tool);
+
 /// The Spoolman spool on the lane feeding `tool`, or 0 when no lane feeds it
 /// or the lane names no spool. Main thread.
 int spool_feeding_tool(int tool);

@@ -11,6 +11,7 @@
 #include "lane_pressure_advance.h"
 #include "nozzle_size.h"
 #include "printer_state.h"
+#include "tool_state.h"
 
 #include <spdlog/spdlog.h>
 
@@ -21,6 +22,10 @@ namespace helix::pa {
 
 SpoolLookup classify_spool(const std::optional<SpoolInfo>& spool) {
     return spool && spool->filament_id > 0 ? SpoolLookup::Found : SpoolLookup::NoSpool;
+}
+
+int result_tool(int tuned_tool) {
+    return tuned_tool >= 0 ? tuned_tool : ToolState::instance().active_tool_index();
 }
 
 int spool_feeding_tool(int tool) {

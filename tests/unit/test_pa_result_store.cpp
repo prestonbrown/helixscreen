@@ -224,6 +224,23 @@ TEST_CASE_METHOD(LaneSaveFixture, "a result saves to the lane feeding the tool",
     CHECK_FALSE(lane(2).pressure_advance.has_value());
 }
 
+TEST_CASE_METHOD(LaneSaveFixture,
+                 "a run with no chosen head saves to the lane the active tool names",
+                 "[pa_result_store][lane_pa]") {
+    helix::ToolTopology topology;
+    topology.tool_count = 3;
+    topology.active_tool = 2;
+    topology.tool_to_slot = {0, 1, 2};
+    topology.tool_extruder = {"extruder", "extruder", "extruder"};
+    tools.set_ams_topology(topology);
+
+    CHECK(result_tool(-1) == 2);
+    CHECK(result_tool(1) == 1);
+    const auto target = lane_for_result(result_tool(-1));
+    REQUIRE(target.has_value());
+    CHECK(target->slot == 2);
+}
+
 TEST_CASE_METHOD(LaneSaveFixture, "a result with no lane to hold it is refused",
                  "[pa_result_store][lane_pa]") {
     CHECK_FALSE(lane_for_result(7).has_value());

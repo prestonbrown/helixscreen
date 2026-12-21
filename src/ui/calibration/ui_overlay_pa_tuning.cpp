@@ -1428,7 +1428,7 @@ void PaTuningOverlay::show_result() {
                                "slicer's filament profile, or save it to the spool.")),
             extruder_label(), text)
             .c_str());
-    lane_target_ = helix::pa::lane_for_result(tuned_tool_);
+    lane_target_ = helix::pa::lane_for_result(helix::pa::result_tool(tuned_tool_));
     lv_subject_set_int(&can_save_spool_, lane_target_ ? 1 : 0);
     lv_subject_set_string(&spoolman_text_, spoolman_status_text(std::nullopt).c_str());
     lv_subject_set_int(&can_save_config_, api_ ? 1 : 0);
@@ -1441,7 +1441,7 @@ void PaTuningOverlay::show_result() {
     // The tuned tool's own spool when the printer assigns spools per tool;
     // Spoolman's single active spool otherwise.
     helix::pa::find_result_spool(
-        *api_, helix::pa::spool_feeding_tool(tuned_tool_),
+        *api_, helix::pa::spool_feeding_tool(helix::pa::result_tool(tuned_tool_)),
         object_lifetime_.bg_cb(
             "PaTuningOverlay::result_spool",
             [this](helix::pa::SpoolLookup found, const std::optional<SpoolInfo>& spool) {
@@ -1496,7 +1496,8 @@ void PaTuningOverlay::save_to_spool() {
             helix::notify_error_tr(TR_NOOP("Failed to save to Spoolman: {}"), err);
         });
     done.lane_refused = [this]() { lv_subject_set_int(&can_save_spool_, 1); };
-    helix::pa::save_result(api_, tuned_tool_, *k, helix::pa::nozzle_on(extruder_),
+    helix::pa::save_result(api_, helix::pa::result_tool(tuned_tool_), *k,
+                           helix::pa::nozzle_on(extruder_),
                            has_filament ? active_spool_ : std::nullopt, std::move(done));
 }
 
