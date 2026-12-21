@@ -448,3 +448,20 @@ async def test_sync_leaves_the_block_alone_when_the_print_state_cannot_be_read(t
     manager.helix.klippy_apis.print_state = "unreadable"
     await manager.sync()
     assert cfg.read_text() == broken
+
+
+@pytest.mark.asyncio
+async def test_a_block_edit_in_a_sync_that_restarts_klipper_asks_for_no_second_restart(tmp_path):
+    plugin, klipper, config = _tree(tmp_path)
+    (config / "helix_companions").mkdir()
+    (config / "helix_companions" / "helix_pa_gauge.cfg").write_text("[helix_pa_gauge]\n")
+    cfg = config / "printer.cfg"
+    cfg.write_text("[printer]\n" + _SPLIT)
+    apis = FakeApis({"klipper_path": str(klipper), "state": "error",
+                     "state_message": "Section 'helix_pa_gauge' is not a valid config section"})
+    manager = hc.CompanionManager(FakeHelix(apis, {"pa_gauge"}, str(config)),
+                                  plugin_dir=str(plugin))
+    await manager.sync()
+    assert apis.gcode == ["RESTART"]
+    assert cfg.read_text().count("<--") == 1  # the block was merged
+    assert "restart_required" not in manager.status()["helix_pa_gauge"]

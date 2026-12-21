@@ -405,9 +405,11 @@ class CompanionManager:
             if (objects is not None and self.state[c.name].get("reason") == c.missing_reason
                     and any(o in objects for o in c.needs_any)):
                 self.state[c.name]["reason"] = None
-        if block_edit is not None and block_edit.message():
+        restarting = any(a[0] == "restart" for a in actions)
+        if block_edit is not None and block_edit.message() and not restarting:
             # Klipper must restart before a SAVE_CONFIG, or the edit is lost;
-            # the screen offers its own restart on this flag.
+            # the screen offers its own restart on this flag. A restart this
+            # sync already sent needs no offer.
             for entry in self.state.values():
                 entry["restart_required"] = True
                 entry["message"] = block_edit.message()
