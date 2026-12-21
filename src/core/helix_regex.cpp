@@ -2,6 +2,7 @@
 
 #include "helix_regex.h"
 
+#include <algorithm>
 #include <cctype>
 #include <memory>
 
@@ -35,6 +36,23 @@ bool kinds_match(uint8_t kinds, unsigned char c) {
     const bool w = is_word(c);
     return ((kinds & KDigit) && d) || ((kinds & KNotDigit) && !d) || ((kinds & KSpace) && s) ||
            ((kinds & KNotSpace) && !s) || ((kinds & KWord) && w) || ((kinds & KNotWord) && !w);
+}
+
+bool class_accepts(const Regex::CharClass& cc, bool icase, unsigned char c) {
+    auto in = [&](unsigned char ch) {
+        if (cc.kinds && kinds_match(cc.kinds, ch))
+            return true;
+        for (const auto& r : cc.ranges)
+            if (ch >= r.first && ch <= r.second)
+                return true;
+        return false;
+    };
+    bool hit = in(c);
+    if (!hit && icase) {
+        hit = in(static_cast<unsigned char>(std::tolower(c))) ||
+              in(static_cast<unsigned char>(std::toupper(c)));
+    }
+    return hit != cc.negate;
 }
 
 struct Node {
@@ -556,6 +574,129 @@ Regex::Regex(std::string_view pattern, unsigned flags) : icase_((flags & ICase) 
     em.emit(Op::Match);
     marks_ = em.marks;
     anchored_ = prog_.size() > 1 && prog_[1].op == Op::Bol;
+    plan_search();
+}
+
+// Two cheap rejections for search(), both read off the compiled program: the
+// bytes a match can begin with, and one consuming instruction every path to
+// Match passes through. Lookahead bodies are stepped over, so neither ever
+// rejects a start or a subject the full run would accept.
+void Regex::plan_search() {
+    const int n = static_cast<int>(prog_.size());
+
+    auto bytes_of = [&](const Inst& in) {
+        std::bitset<256> set;
+        for (int b = 0; b < 256; ++b) {
+            const auto c = static_cast<unsigned char>(b);
+            bool hit = false;
+            if (in.op == Op::Char) {
+                hit = static_cast<unsigned char>(in.c) == c ||
+                      (icase_ && std::tolower(static_cast<unsigned char>(in.c)) == std::tolower(c));
+            } else if (in.op == Op::Any) {
+                hit = c != '\n' && c != '\r';
+            } else if (in.op == Op::Class) {
+                hit = class_accepts(classes_[static_cast<size_t>(in.x)], icase_, c);
+            }
+            set[b] = hit;
+        }
+        return set;
+    };
+    auto consumes = [](Op op) { return op == Op::Char || op == Op::Any || op == Op::Class; };
+    // Successors of a top-level instruction. Match has none; a Look continues
+    // past its body, which only constrains the position.
+    auto next = [&](int pc, std::vector<int>& out) {
+        const Inst& in = prog_[static_cast<size_t>(pc)];
+        switch (in.op) {
+        case Op::Match:
+            break;
+        case Op::Split:
+            out.push_back(in.x);
+            out.push_back(in.y);
+            break;
+        case Op::Jmp:
+        case Op::Look:
+            out.push_back(in.x);
+            break;
+        case Op::Check:
+            out.push_back(pc + 1);
+            out.push_back(in.y);
+            break;
+        default:
+            out.push_back(pc + 1);
+            break;
+        }
+    };
+    // Whether Match is reachable from pc 0 without passing @p blocked; fills
+    // @p seen with what was reached.
+    auto reaches_match = [&](int blocked, std::vector<char>& seen) {
+        seen.assign(static_cast<size_t>(n), 0);
+        std::vector<int> work{0};
+        std::vector<int> succ;
+        bool found = false;
+        while (!work.empty()) {
+            const int pc = work.back();
+            work.pop_back();
+            if (pc < 0 || pc >= n || pc == blocked || seen[static_cast<size_t>(pc)])
+                continue;
+            seen[static_cast<size_t>(pc)] = 1;
+            if (prog_[static_cast<size_t>(pc)].op == Op::Match)
+                found = true;
+            succ.clear();
+            next(pc, succ);
+            work.insert(work.end(), succ.begin(), succ.end());
+        }
+        return found;
+    };
+
+    if (n == 0)
+        return;
+
+    // First bytes: walk the zero-width prefix of every path from pc 0.
+    {
+        std::vector<char> seen(static_cast<size_t>(n), 0);
+        std::vector<int> work{0};
+        std::vector<int> succ;
+        bool empty_match = false;
+        while (!work.empty() && !empty_match) {
+            const int pc = work.back();
+            work.pop_back();
+            if (pc < 0 || pc >= n || seen[static_cast<size_t>(pc)])
+                continue;
+            seen[static_cast<size_t>(pc)] = 1;
+            const Inst& in = prog_[static_cast<size_t>(pc)];
+            if (consumes(in.op)) {
+                first_ |= bytes_of(in);
+                continue;
+            }
+            if (in.op == Op::Match) {
+                empty_match = true;
+                continue;
+            }
+            succ.clear();
+            next(pc, succ);
+            work.insert(work.end(), succ.begin(), succ.end());
+        }
+        use_first_ = !empty_match;
+    }
+
+    // Required byte sets: each consuming instruction narrow enough to be
+    // worth a scan that Match cannot be reached without.
+    constexpr size_t kMaxNeedBytes = 32;
+    std::vector<char> reachable;
+    if (!reaches_match(-1, reachable))
+        return;
+    std::vector<char> scratch;
+    for (int pc = 0; pc < n; ++pc) {
+        const Inst& in = prog_[static_cast<size_t>(pc)];
+        if (!reachable[static_cast<size_t>(pc)] || !consumes(in.op))
+            continue;
+        const std::bitset<256> set = bytes_of(in);
+        if (set.count() > kMaxNeedBytes ||
+            std::find(needs_.begin(), needs_.end(), set) != needs_.end() ||
+            reaches_match(pc, scratch))
+            continue;
+        needs_.push_back(set);
+    }
 }
 
 class RegexMatcher {
@@ -578,6 +719,13 @@ class RegexMatcher {
         aborted_ = false;
         if (!re_.ok() || from > s_.size())
             return false;
+        for (const auto& need : re_.needs_) {
+            bool present = false;
+            for (size_t i = from; i < s_.size() && !present; ++i)
+                present = need[static_cast<unsigned char>(s_[i])];
+            if (!present)
+                return false;
+        }
         size_t first = from;
         if (not_null_at_from) {
             if (run_at(from, false, true))
@@ -587,6 +735,9 @@ class RegexMatcher {
         for (size_t start = first; start <= s_.size() && !aborted_; ++start) {
             if (re_.anchored_ && start != 0)
                 break;
+            if (re_.use_first_ &&
+                (start == s_.size() || !re_.first_[static_cast<unsigned char>(s_[start])]))
+                continue;
             if (run_at(start, false, false))
                 return fill(m);
         }
@@ -642,20 +793,7 @@ class RegexMatcher {
     }
 
     bool class_has(const Regex::CharClass& cc, unsigned char c) const {
-        auto in = [&](unsigned char ch) {
-            if (cc.kinds && kinds_match(cc.kinds, ch))
-                return true;
-            for (const auto& r : cc.ranges)
-                if (ch >= r.first && ch <= r.second)
-                    return true;
-            return false;
-        };
-        bool hit = in(c);
-        if (!hit && re_.icase_) {
-            hit = in(static_cast<unsigned char>(std::tolower(c))) ||
-                  in(static_cast<unsigned char>(std::toupper(c)));
-        }
-        return hit != cc.negate;
+        return class_accepts(cc, re_.icase_, c);
     }
 
     bool word_at(long pos) const {
