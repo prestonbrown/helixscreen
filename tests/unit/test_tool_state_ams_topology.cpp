@@ -1239,6 +1239,10 @@ class RemapToolChanger : public helix::AmsBackendToolChanger {
         }
         set_discovered_tools(std::move(names));
     }
+    explicit RemapToolChanger(std::vector<std::string> names)
+        : helix::AmsBackendToolChanger(nullptr, nullptr) {
+        set_discovered_tools(std::move(names));
+    }
     void feed(const nlohmann::json& status) {
         handle_status_update(nlohmann::json{{"method", "notify_status_update"},
                                             {"params", nlohmann::json::array({status, 0.0})}});
@@ -1287,6 +1291,44 @@ TEST_CASE_METHOD(ToolStateFixture,
         const int tool = heads[i].representative_tool(active);
         CHECK(ts.tools()[static_cast<size_t>(tool)].backend_slot == static_cast<int>(i));
     }
+
+    ts.clear_ams_topology();
+    UpdateQueue::instance().drain();
+}
+
+TEST_CASE_METHOD(ToolStateFixture,
+                 "A tool changer whose numbers skip names each head by its own number (#2297)",
+                 "[tool-state][ams-topology][toolchanger][2297]") {
+    nlohmann::json objects = {"toolchanger", "tool T0", "tool T2", "extruder", "extruder1"};
+    helix::PrinterDiscovery disc;
+    disc.parse_objects(objects);
+    auto& ts = helix::ToolState::instance();
+    ts.init_tools(disc);
+
+    RemapToolChanger backend(std::vector<std::string>{"T0", "T2"});
+    const auto listing = [&](const char* first, const char* second) {
+        backend.feed(
+            {{"toolchanger",
+              {{"tool_numbers", {0, 2}}, {"tool_names", {first, second}}, {"tool_number", 0}}}});
+    };
+    listing("tool T0", "tool T2");
+
+    SECTION("unremapped") {}
+    SECTION("remapped: T2's head holds number 0") {
+        listing("tool T2", "tool T0");
+    }
+
+    const auto topo = helix::build_ams_topology(&backend);
+    REQUIRE(topo.has_value());
+    ts.set_ams_topology(*topo);
+    UpdateQueue::instance().drain();
+
+    const auto& heads = ts.physical_heads();
+    REQUIRE(heads.size() == 2);
+    CHECK(ts.head_identity(heads[0]).name == "T0");
+    CHECK(ts.head_identity(heads[1]).name == "T2");
+    CHECK(ts.tools()[0].name == "T0");
+    CHECK(ts.tools()[1].name == "T2");
 
     ts.clear_ams_topology();
     UpdateQueue::instance().drain();

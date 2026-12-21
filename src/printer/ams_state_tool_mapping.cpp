@@ -10,6 +10,7 @@
  */
 
 #include "ams_lane_state.h"
+#include "ams_own_tool_numbers.h"
 #include "ams_print_routing.h"
 #include "ams_remap.h"
 #include "ams_state.h"
@@ -62,10 +63,15 @@ std::optional<helix::ToolTopology> build_ams_topology(AmsBackend* backend,
     // lanes into one head, and the head keeps whichever is seated there while
     // it is parked.
     topo.tool_seated.reserve(mapping.size());
+    const auto* own_numbers = tools_are_heads ? backend->as<IOwnToolNumbers>() : nullptr;
+    if (own_numbers)
+        topo.tool_numbers.reserve(mapping.size());
     for (const int slot : mapping) {
         const SlotInfo* info_slot = slot >= 0 ? info.get_slot_global(slot) : nullptr;
         topo.tool_extruder.push_back(info_slot ? info_slot->extruder_name : std::string());
         topo.tool_seated.push_back(slot >= 0 && backend->slot_is_actively_loaded(slot));
+        if (own_numbers)
+            topo.tool_numbers.push_back(slot >= 0 ? own_numbers->lane_own_tool_number(slot) : -1);
     }
     topo.tool_to_slot = std::move(mapping);
     topo.active_tool = tools_are_heads ? info.current_slot : backend->get_current_tool();
