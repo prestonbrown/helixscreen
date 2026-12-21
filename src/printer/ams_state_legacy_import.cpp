@@ -9,12 +9,14 @@
 
 #include "ams_state.h"
 #include "ams_state_internal.h"
+#include "app_globals.h"
 #include "config.h"
 #include "core/file_io.h"
 #include "core/update_queue.h"
 #include "helix_fs.h"
 #include "i_moonraker_api.h"
 #include "legacy_spool_import.h"
+#include "runtime_config.h"
 #include "system/helix_paths.h"
 
 #include <spdlog/spdlog.h>
@@ -37,6 +39,11 @@ void AmsState::start_legacy_spool_import(const std::string& tool_spools_path) {
     assert_main_thread();
     legacy_import_ = LegacyImport{};
     legacy_import_.generation = ++legacy_import_generations_;
+    if (const RuntimeConfig* runtime = get_runtime_config();
+        runtime != nullptr && runtime->test_state_meets_real_printer()) {
+        spdlog::info("{} skipped: the test config's spool links are mock data", kTag);
+        return;
+    }
     legacy_import_.printer_id = legacy_printer_id();
 
     // The 1.0 bypass spool, parked by the v34 config migration.
