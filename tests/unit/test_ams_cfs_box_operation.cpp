@@ -3,10 +3,13 @@
 //
 // The step bar of a CFS box whose module publishes `operation`.
 //
-// The frames follow the plans box_change.py builds (_change_plan, _unload_plan):
-// a swap is heat, cut, unload, load, heat, purge; an unload is heat, cut, unload.
-// The module inserts a step it did not plan and leaves a skipped one out, so the
-// list changes while the command runs.
+// The frames follow the plans box_change.py builds (_change_plan, _unload_plan,
+// prepare_resume): a swap is heat, cut, unload, load, heat, purge; a cold bay load
+// is load, heat, purge (it heats while the CFS feeds); an unload is heat, cut,
+// unload; a runout is unload, load, purge, return; a resume is heat, purge,
+// temperature. Operation.step() inserts a step it did not plan right after the
+// active one and skips pending steps it passes over (never the active one), and
+// status() leaves skipped steps out, so the list changes while the command runs.
 
 #include "ui_ams_sidebar.h"
 #include "ui_step_progress.h"
@@ -330,17 +333,20 @@ TEST_CASE_METHOD(OperationFixture,
 TEST_CASE_METHOD(OperationFixture,
                  "Heat steps, the post-purge wait included, show the live temperature",
                  "[ams][cfs][operation]") {
-    feed_operation(operation("load", "running",
+    // A print's bay -> bay change at its wait for the print temperature.
+    feed_operation(operation("change", "running",
                              {{"heat", "done"},
+                              {"cut", "done"},
+                              {"unload", "done"},
                               {"load", "done"},
                               {"purge", "done"},
                               {"temperature", "active"},
                               {"return", "pending"}}));
-    const auto model = steps()->get_operation_step_model(StepOperationType::LOAD_FRESH);
-    REQUIRE(model.steps.size() == 5);
+    const auto model = steps()->get_operation_step_model(StepOperationType::LOAD_SWAP);
+    REQUIRE(model.steps.size() == 7);
     CHECK(model.steps[0].live_temp);
-    CHECK_FALSE(model.steps[1].live_temp);
-    CHECK(model.steps[3].live_temp);
+    CHECK_FALSE(model.steps[3].live_temp);
+    CHECK(model.steps[5].live_temp);
     CHECK(published_action() == AmsAction::HEATING);
 }
 
@@ -381,34 +387,33 @@ TEST_CASE_METHOD(OperationFixture, "An unload plan is heat, cut, unload", "[ams]
 TEST_CASE_METHOD(OperationFixture,
                  "A step inserted mid-run changes the list and keeps the index true",
                  "[ams][cfs][operation]") {
-    feed_operation(
-        operation("load", "running", {{"heat", "done"}, {"load", "active"}, {"purge", "pending"}}));
-    CHECK(model_labels().size() == 3);
-    CHECK(phase() == 1);
+    // A bay load planned hot: load, purge.
+    feed_operation(operation("load", "running", {{"load", "active"}, {"purge", "pending"}}));
+    CHECK(model_labels().size() == 2);
+    CHECK(phase() == 0);
     const int revision = AmsState::instance().system_info()->operation_steps_revision;
 
-    // The module found the nozzle short of the purge temperature and heats again.
+    // _prepare_filament found the nozzle short of the purge temperature after the
+    // feed: step("heat") inserts it right after the active load.
     feed_operation(
-        operation("load", "running",
-                  {{"heat", "done"}, {"load", "done"}, {"heat", "active"}, {"purge", "pending"}}));
-    CHECK(model_labels() ==
-          std::vector<std::string>{"Heat nozzle", "Feed filament", "Heat nozzle", "Purge"});
-    CHECK(phase() == 2);
+        operation("load", "running", {{"load", "done"}, {"heat", "active"}, {"purge", "pending"}}));
+    CHECK(model_labels() == std::vector<std::string>{"Feed filament", "Heat nozzle", "Purge"});
+    CHECK(phase() == 1);
     CHECK(published_action() == AmsAction::HEATING);
     CHECK(AmsState::instance().system_info()->operation_steps_revision != revision);
 }
 
 TEST_CASE_METHOD(OperationFixture, "A skipped step leaves the list and the index follows",
                  "[ams][cfs][operation]") {
-    feed_operation(operation("load", "running",
-                             {{"heat", "active"}, {"load", "pending"}, {"purge", "pending"}}));
+    feed_operation(operation("unload", "running",
+                             {{"heat", "active"}, {"cut", "pending"}, {"unload", "pending"}}));
     REQUIRE(model_labels().size() == 3);
 
-    // Heat was not needed after all: the module leaves it out.
-    feed_operation(operation("load", "running", {{"load", "active"}, {"purge", "pending"}}));
-    CHECK(model_labels() == std::vector<std::string>{"Feed filament", "Purge"});
-    CHECK(phase() == 0);
-    CHECK(published_action() == AmsAction::LOADING);
+    // No cutter ready: cut is never activated, and step("unload") skips it.
+    feed_operation(operation("unload", "running", {{"heat", "done"}, {"unload", "active"}}));
+    CHECK(model_labels() == std::vector<std::string>{"Heat nozzle", "Unload filament"});
+    CHECK(phase() == 1);
+    CHECK(published_action() == AmsAction::UNLOADING);
 }
 
 TEST_CASE_METHOD(OperationFixture, "Advancing within one list does not move the revision",
@@ -543,24 +548,40 @@ TEST_CASE_METHOD(OperationFixture,
                  "The sidebar keeps its bar while the list holds and rebuilds when it changes",
                  "[ams][cfs][operation][sidebar]") {
     open_sidebar();
-    feed_operation(operation("load", "running",
-                             {{"heat", "active"}, {"load", "pending"}, {"purge", "pending"}}));
-    REQUIRE(bar_labels().size() == 3);
+    // A bay -> bay change whose new filament needs no hotter purge.
+    feed_operation(operation("change", "running",
+                             {{"heat", "active"},
+                              {"cut", "pending"},
+                              {"unload", "pending"},
+                              {"load", "pending"},
+                              {"purge", "pending"}}));
+    REQUIRE(bar_labels().size() == 5);
     lv_obj_t* const first = bar();
 
-    feed_operation(
-        operation("load", "running", {{"heat", "done"}, {"load", "active"}, {"purge", "pending"}}));
+    feed_operation(operation("change", "running",
+                             {{"heat", "done"},
+                              {"cut", "active"},
+                              {"unload", "pending"},
+                              {"load", "pending"},
+                              {"purge", "pending"}}));
     CHECK(bar() == first);
     CHECK(bar_active() == 1);
 
-    feed_operation(
-        operation("load", "running",
-                  {{"heat", "done"}, {"load", "done"}, {"heat", "active"}, {"purge", "pending"}}));
-    REQUIRE(bar_labels().size() == 4);
-    CHECK(bar_active() == 2);
+    // The nozzle cooled during the feed: heat inserted after the load.
+    feed_operation(operation("change", "running",
+                             {{"heat", "done"},
+                              {"cut", "done"},
+                              {"unload", "done"},
+                              {"load", "done"},
+                              {"heat", "active"},
+                              {"purge", "pending"}}));
+    REQUIRE(bar_labels().size() == 6);
+    CHECK(bar_active() == 4);
     // The steps already finished read as finished on the new bar.
-    CHECK(ui_step_progress_test_get_state(bar(), 0) == StepState::Completed);
-    CHECK(ui_step_progress_test_get_state(bar(), 1) == StepState::Completed);
+    for (int i = 0; i < 4; ++i) {
+        INFO("step " << i);
+        CHECK(ui_step_progress_test_get_state(bar(), i) == StepState::Completed);
+    }
 }
 
 TEST_CASE_METHOD(OperationFixture, "A sidebar opened mid-run draws the running command's steps",
@@ -809,7 +830,13 @@ TEST_CASE_METHOD(OperationFixture,
 
     json waiting = operation("change", "waiting", plan);
     waiting["message"] = "Box 1, slot 2 is next. Pull the External filament out, then resume.";
-    feed_operation(waiting);
+    // block_resume publishes the recovery in the same frame.
+    feed(box_frame(json{{"operation", waiting},
+                        {"recovery", json{{"blocked", true},
+                                          {"automatic", true},
+                                          {"target", 1},
+                                          {"step", "attendance"},
+                                          {"reason", "Box 1, slot 2 is next"}}}}));
 
     CHECK(published_action() == AmsAction::IDLE);
     CHECK(backend().get_system_info().operation_stopped);
@@ -1113,4 +1140,84 @@ TEST_CASE_METHOD(OperationFixture, "A bay load that has not begun its feed marks
 
     CHECK(phase() == -1);
     CHECK(published_action() == AmsAction::LOADING);
+}
+
+// A runout (change() with kind runout): unload, load, purge, return. A tail is
+// purged out through the nozzle at the unload step (_eject_tail), which heats and
+// steps unload again: on a cold nozzle heat goes in after the first unload and a
+// second unload after it.
+
+TEST_CASE_METHOD(OperationFixture, "A runout walks its plan, with the inserted heat and unload",
+                 "[ams][cfs][operation]") {
+    feed_operation(operation(
+        "runout", "running",
+        {{"unload", "active"}, {"load", "pending"}, {"purge", "pending"}, {"return", "pending"}}));
+    CHECK(steps()->running_step_operation() == StepOperationType::LOAD_SWAP);
+    CHECK(model_labels() ==
+          std::vector<std::string>{"Unload filament", "Feed filament", "Purge", "Resume"});
+    CHECK(published_action() == AmsAction::UNLOADING);
+
+    feed_operation(operation("runout", "running",
+                             {{"unload", "done"},
+                              {"heat", "active"},
+                              {"load", "pending"},
+                              {"purge", "pending"},
+                              {"return", "pending"}}));
+    CHECK(phase() == 1);
+    CHECK(published_action() == AmsAction::HEATING);
+
+    feed_operation(operation("runout", "running",
+                             {{"unload", "done"},
+                              {"heat", "done"},
+                              {"unload", "active"},
+                              {"load", "pending"},
+                              {"purge", "pending"},
+                              {"return", "pending"}}));
+    CHECK(model_labels().size() == 6);
+    CHECK(phase() == 2);
+    CHECK(published_action() == AmsAction::UNLOADING);
+
+    feed_operation(operation("runout", "running",
+                             {{"unload", "done"},
+                              {"heat", "done"},
+                              {"unload", "done"},
+                              {"load", "done"},
+                              {"purge", "done"},
+                              {"return", "active"}}));
+    CHECK(phase() == 5);
+    CHECK(published_action() == AmsAction::LOADING);
+}
+
+// RESUME (prepare_resume): heat, purge, temperature, or temperature alone when the
+// prepared change left the filament primed. A failure stops it with its message.
+
+TEST_CASE_METHOD(OperationFixture, "A resume walks heat, purge and the print temperature",
+                 "[ams][cfs][operation]") {
+    feed(json{{"extruder", json{{"temperature", 140.0}, {"target", 140.0}}}});
+    feed_operation(
+        operation("resume", "running",
+                  {{"heat", "pending"}, {"purge", "pending"}, {"temperature", "pending"}}));
+    CHECK(steps()->running_step_operation() == StepOperationType::LOAD_FRESH);
+    CHECK(model_labels() == std::vector<std::string>{"Heat nozzle", "Purge", "Heat nozzle"});
+
+    json op = operation("resume", "running",
+                        {{"heat", "done"}, {"purge", "done"}, {"temperature", "active"}});
+    op["steps"][2]["temperature"] = 215.0;
+    feed_operation(op);
+    CHECK(phase() == 2);
+    CHECK(model_labels()[2] == "Heat nozzle");
+    CHECK(published_action() == AmsAction::HEATING);
+}
+
+TEST_CASE_METHOD(OperationFixture, "A resume that fails shows why", "[ams][cfs][operation]") {
+    feed_operation(operation("resume", "running",
+                             {{"heat", "done"}, {"purge", "active"}, {"temperature", "pending"}}));
+    json failed = operation("resume", "failed",
+                            {{"heat", "done"}, {"purge", "active"}, {"temperature", "pending"}});
+    failed["message"] = "RESUME preparation failed: CFS did not respond during load";
+    feed_operation(failed);
+
+    CHECK(published_action() == AmsAction::IDLE);
+    CHECK(backend().get_system_info().operation_stopped);
+    CHECK(status_line() == failed["message"].get<std::string>());
 }
