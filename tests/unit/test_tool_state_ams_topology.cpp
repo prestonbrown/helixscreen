@@ -1350,3 +1350,40 @@ TEST_CASE_METHOD(ToolStateFixture,
     ts.clear_ams_topology();
     UpdateQueue::instance().drain();
 }
+
+TEST_CASE_METHOD(
+    ToolStateFixture,
+    "A G-code tool number resolves the head that holds it on a remapped changer (#2297)",
+    "[tool-state][ams-topology][toolchanger][2297]") {
+    auto& ts = helix::ToolState::instance();
+    ts.init_tools(make_toolchanger_discovery());
+    helix::test::RegisteredBackend<RemapToolChanger> harness(4);
+    RemapToolChanger& backend = *harness;
+    const auto listing = [&](std::initializer_list<const char*> names) {
+        backend.feed({{"toolchanger",
+                       {{"tool_numbers", {0, 1, 2, 3}},
+                        {"tool_names", nlohmann::json(names)},
+                        {"tool_number", 0}}}});
+    };
+    listing({"tool T0", "tool T1", "tool T2", "tool T3"});
+    // ASSIGN_TOOL: head T1 now answers to number 0, head T0 to number 1.
+    listing({"tool T1", "tool T0", "tool T2", "tool T3"});
+    const auto topo = helix::build_ams_topology(&backend, 0);
+    REQUIRE(topo.has_value());
+    ts.set_ams_topology(*topo);
+    UpdateQueue::instance().drain();
+
+    auto& ams = helix::AmsState::instance();
+    const auto zero = ams.lane_feeding_gcode_tool(0);
+    REQUIRE(zero.has_value());
+    CHECK(zero->slot == 1);
+    const auto one = ams.lane_feeding_gcode_tool(1);
+    REQUIRE(one.has_value());
+    CHECK(one->slot == 0);
+    CHECK(ams.lane_feeding_gcode_tool(2)->slot == 2);
+    // The ToolState-index question still names the head by position.
+    CHECK(ams.lane_feeding_tool(0)->slot == 0);
+
+    ts.clear_ams_topology();
+    UpdateQueue::instance().drain();
+}
