@@ -132,3 +132,19 @@ TEST_CASE("T-keyed payload arriving before the mapping is parked and replayed",
     CHECK(afc.get_slot_info(0).spool_name == "Red PLA");
     CHECK(afc.get_slot_info(0).brand == "Overture");
 }
+
+TEST_CASE("a lane frame that maps nothing leaves a T-keyed payload parked",
+          "[afc][lane_data][tool_keys]") {
+    AmsBackendAfc afc(nullptr, nullptr);
+    helix::test::init_afc_lanes(afc, {"lane1", "lane2"});
+    feed_lane_data(afc, {{"T0", tool_record("#FF0000", "PLA", "Red PLA", "Overture", 7)}});
+
+    // A live sensor delta can reach the backend before the subscription's
+    // snapshot does, and it says nothing about which lane holds T0.
+    feed_lane_status(afc, "lane2", {{"prep", true}});
+    CHECK(afc.get_slot_info(0).color_rgb == kDefaultColor);
+
+    feed_lane_status(afc, "lane1", {{"map", "T0"}});
+    CHECK(afc.get_slot_info(0).color_rgb == 0xFF0000);
+    CHECK(afc.get_slot_info(0).spoolman_id == 7);
+}
