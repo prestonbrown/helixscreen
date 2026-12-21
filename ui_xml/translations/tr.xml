@@ -2218,6 +2218,7 @@
   <translation tag="Fit the heater model with the part fan off" tr="Parça fanı kapalıyken ısıtıcı modelini ayarla"/>
   <translation tag="Fit the induction heater&apos;s safety model" tr="İndüksiyon ısıtıcısının güvenlik modelini ayarla"/>
   <translation tag="Fix or remove that include line, then restart Klipper." tr="İlgili include satırını düzeltin veya kaldırın, ardından Klipper&apos;ı yeniden başlatın."/>
+  <translation tag="Fix the cause, then run the command again. A Klipper restart also clears the error." tr="Nedeni giderin, ardından komutu yeniden çalıştırın. Klipper&apos;ı yeniden başlatmak da hatayı temizler."/>
   <translation tag="Fix the macro on that line, then restart Klipper." tr="O satırdaki makroyu düzeltip Klipper&apos;ı yeniden başlatın."/>
   <translation tag="Fix the reason shown for the shutdown, then restart the firmware." tr="Kapanmaya neden olan sorunu giderin, ardından firmware’i yeniden başlatın."/>
   <translation tag="Fix the spelling or remove the line from the printer&apos;s configuration, then restart Klipper." tr="Yazıcı yapılandırmasındaki yazımı düzeltin veya satırı kaldırın, ardından Klipper&apos;ı yeniden başlatın."/>

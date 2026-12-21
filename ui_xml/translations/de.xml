@@ -2218,6 +2218,7 @@
   <translation tag="Fit the heater model with the part fan off" de="Heizungsmodell bei ausgeschaltetem Bauteillüfter ermitteln"/>
   <translation tag="Fit the induction heater&apos;s safety model" de="Sicherheitsmodell der Induktionsheizung ermitteln"/>
   <translation tag="Fix or remove that include line, then restart Klipper." de="Diese Include-Zeile korrigieren oder entfernen, dann Klipper neu starten."/>
+  <translation tag="Fix the cause, then run the command again. A Klipper restart also clears the error." de="Die Ursache beheben und den Befehl erneut ausführen. Ein Neustart von Klipper löscht den Fehler ebenfalls."/>
   <translation tag="Fix the macro on that line, then restart Klipper." de="Makro in dieser Zeile korrigieren, dann Klipper neu starten."/>
   <translation tag="Fix the reason shown for the shutdown, then restart the firmware." de="Die angezeigte Ursache der Abschaltung beheben, dann die Firmware neu starten."/>
   <translation tag="Fix the spelling or remove the line from the printer&apos;s configuration, then restart Klipper." de="Schreibweise korrigieren oder die Zeile aus der Druckerkonfiguration entfernen, dann Klipper neu starten."/>

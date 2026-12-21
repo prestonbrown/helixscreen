@@ -2339,6 +2339,7 @@ translations:
   Fit the heater model with the part fan off: Bepaal het verwarmingsmodel met de printventilator uit
   Fit the induction heater's safety model: Bepaal het veiligheidsmodel van de inductieverwarming
   Fix or remove that include line, then restart Klipper.: Herstel of verwijder die include-regel en herstart Klipper.
+  Fix the cause, then run the command again. A Klipper restart also clears the error.: "Verhelp de oorzaak en voer de opdracht opnieuw uit. Een herstart van Klipper wist de fout ook."
   Fix the macro on that line, then restart Klipper.: Herstel de macro op die regel en herstart Klipper.
   Fix the reason shown for the shutdown, then restart the firmware.: Verhelp de getoonde oorzaak van de shutdown en herstart de firmware.
   Fix the spelling or remove the line from the printer's configuration, then restart Klipper.: Corrigeer de spelling of verwijder de regel uit de printerconfiguratie en herstart Klipper.

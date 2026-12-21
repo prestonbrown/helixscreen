@@ -2331,6 +2331,7 @@ translations:
   Fit the heater model with the part fan off: 在模型风扇关闭时测定加热器模型
   Fit the induction heater's safety model: 测定感应加热器的安全模型
   Fix or remove that include line, then restart Klipper.: 请修正或删除该 include 行，然后重启 Klipper。
+  Fix the cause, then run the command again. A Klipper restart also clears the error.: "排除原因后重新运行该命令。重启 Klipper 也会清除该错误。"
   Fix the macro on that line, then restart Klipper.: 请修正该行的宏，然后重启 Klipper。
   Fix the reason shown for the shutdown, then restart the firmware.: '请修复显示的关机原因，然后重启固件。'
   Fix the spelling or remove the line from the printer's configuration, then restart Klipper.: 请修正拼写，或从打印机配置中删除该行，然后重启 Klipper。

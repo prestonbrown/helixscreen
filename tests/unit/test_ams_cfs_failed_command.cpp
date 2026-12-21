@@ -176,6 +176,17 @@ TEST_CASE_METHOD(FailedCommandFixture, "A fatal box fault stays on the status li
     CHECK(status_line() == "Idle");
 }
 
+TEST_CASE_METHOD(FailedCommandFixture, "The fault says what clears it where no command does",
+                 "[ams][cfs][operation][reset]") {
+    failed_unload();
+    const auto fault = backend->current_error();
+    REQUIRE(fault.has_value());
+    // box.py has no error-clear command for a button to send.
+    CHECK(fault->recovery_actions.empty());
+    CHECK(fault->detail.rfind(status_line(), 0) == 0);
+    CHECK(fault->detail.size() > status_line().size());
+}
+
 TEST_CASE_METHOD(FailedCommandFixture, "A Klipper restart forgets the box's fault",
                  "[ams][cfs][operation]") {
     failed_unload();

@@ -2331,6 +2331,7 @@ translations:
   Fit the heater model with the part fan off: パーツファンをオフにしてヒーターモデルを測定
   Fit the induction heater's safety model: 誘導ヒーターの安全モデルを測定
   Fix or remove that include line, then restart Klipper.: そのインクルード行を修正または削除してから、Klipper を再起動してください。
+  Fix the cause, then run the command again. A Klipper restart also clears the error.: "原因を取り除いてから、コマンドをもう一度実行してください。Klipper を再起動してもエラーは解除されます。"
   Fix the macro on that line, then restart Klipper.: その行のマクロを修正してから、Klipper を再起動してください。
   Fix the reason shown for the shutdown, then restart the firmware.: '表示された停止理由を解決してから、ファームウェアを再起動してください。'
   Fix the spelling or remove the line from the printer's configuration, then restart Klipper.: 綴りを修正するか、プリンター設定からその行を削除してから、Klipper を再起動してください。

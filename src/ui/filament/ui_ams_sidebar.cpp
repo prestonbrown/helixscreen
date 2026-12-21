@@ -1899,7 +1899,8 @@ void AmsOperationSidebar::refresh_button_gating() {
     lv_subject_set_int(&s_enable_disabled, enable_blocked_by_job() ? 1 : 0);
 
     AmsBackend* backend = AmsState::instance().get_backend();
-    lv_subject_set_int(&s_supports_reset, backend && backend->supports_reset() ? 1 : 0);
+    lv_subject_set_int(&s_supports_reset,
+                       backend && backend->supports_reset() && backend->reset_available() ? 1 : 0);
     update_check_gates_visibility();
 
     // Cancel stands in for the action buttons while an operation runs that the

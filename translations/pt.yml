@@ -2331,6 +2331,7 @@ translations:
   Fit the heater model with the part fan off: Ajustar o modelo do aquecedor com a ventoinha da peça desligada
   Fit the induction heater's safety model: Ajustar o modelo de segurança do aquecedor por indução
   Fix or remove that include line, then restart Klipper.: Corrija ou remova essa linha de include e reinicie o Klipper.
+  Fix the cause, then run the command again. A Klipper restart also clears the error.: "Corrija a causa e execute o comando novamente. Reiniciar o Klipper também limpa o erro."
   Fix the macro on that line, then restart Klipper.: Corrija a macro nessa linha e reinicie o Klipper.
   Fix the reason shown for the shutdown, then restart the firmware.: 'Corrija o motivo exibido para o desligamento e reinicie o firmware.'
   Fix the spelling or remove the line from the printer's configuration, then restart Klipper.: Corrija a grafia ou remova a linha da configuração da impressora e reinicie o Klipper.

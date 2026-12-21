@@ -2511,14 +2511,10 @@ AmsError AmsBackendCfs::reset() {
     auto err = check_preconditions();
     if (err.result != AmsResult::SUCCESS)
         return err;
-    const std::string gcode = reset_gcode(macro_variant_);
-    if (gcode.empty()) {
-        // Nothing to clear on this dialect: re-read the box so the sidebar
-        // shows what the firmware holds now.
-        query_box_state();
-        return AmsErrorHelper::success();
+    if (!reset_available()) {
+        return AmsErrorHelper::not_supported("Reset");
     }
-    return execute_gcode(gcode);
+    return execute_gcode(reset_gcode(macro_variant_));
 }
 
 AmsError AmsBackendCfs::recover() {
@@ -4681,9 +4677,15 @@ std::optional<helix::ErrorEvent> AmsBackendCfs::current_error() const {
     if (const std::string clear = reset_gcode(macro_variant_); !clear.empty()) {
         actions.push_back({lv_tr("Reset CFS"), clear, "cfs::error_clear", "danger"});
     }
+    std::string detail = lv_tr(system_info_.operation_detail.c_str());
+    if (actions.empty()) {
+        // No command clears the box's error: say what does.
+        detail += "\n\n";
+        detail += lv_tr("Fix the cause, then run the command again. A Klipper restart also clears "
+                        "the error.");
+    }
     return helix::make_ams_fault_event(helix::ErrorSource::CFS, lv_tr("Filament operation failed"),
-                                       lv_tr(system_info_.operation_detail.c_str()),
-                                       std::move(actions));
+                                       std::move(detail), std::move(actions));
 }
 
 bool AmsBackendCfs::job_end_clears_box_error(PrintState prev, PrintState now,

@@ -2343,6 +2343,7 @@ translations:
   Fit the heater model with the part fan off: Dopasuj model grzałki przy wyłączonym wentylatorze modelu
   Fit the induction heater's safety model: Dopasuj model bezpieczeństwa grzałki indukcyjnej
   Fix or remove that include line, then restart Klipper.: Popraw lub usuń tę linię include, potem uruchom ponownie Klippera.
+  Fix the cause, then run the command again. A Klipper restart also clears the error.: "Usuń przyczynę, a potem uruchom polecenie ponownie. Restart Klippera także kasuje błąd."
   Fix the macro on that line, then restart Klipper.: Popraw makro w tej linii, potem uruchom ponownie Klippera.
   Fix the reason shown for the shutdown, then restart the firmware.: Usuń podaną przyczynę wyłączenia, potem uruchom ponownie firmware.
   Fix the spelling or remove the line from the printer's configuration, then restart Klipper.: Popraw pisownię albo usuń linię z konfiguracji drukarki, potem uruchom ponownie Klippera.

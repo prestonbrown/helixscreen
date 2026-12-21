@@ -49,6 +49,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <fstream>
 #include <memory>
 #include <string>
 #include <vector>
@@ -1185,4 +1186,47 @@ TEST_CASE_METHOD(OptimisticSidebarFixture,
         CHECK(AmsState::instance().get_active_step_operation() ==
               helix::StepOperationType::LOAD_FRESH);
     }
+}
+
+namespace {
+
+nlohmann::json load_cfs_fixture(const char* name) {
+    const std::string src = __FILE__;
+    const std::string path = src.substr(0, src.rfind("tests/unit/")) + "tests/fixtures/" + name;
+    std::ifstream f(path);
+    INFO("fixture missing: " << path);
+    REQUIRE(f.is_open());
+    nlohmann::json j;
+    f >> j;
+    return j;
+}
+
+/// Jacobean's box.py module with slot 1 loaded and at the toolhead sensor.
+using ForkCfs = helix::test::WiredBackend<helix::printer::CfsOptimisticBackend>;
+
+ForkCfs& build_fork_cfs(OptimisticSidebarFixture& fx) {
+    auto& cfs = fx.build<ForkCfs>();
+    REQUIRE(cfs.start().success());
+    for (const nlohmann::json& params :
+         {nlohmann::json{{"box", load_cfs_fixture("cfs_fork_four_box_L8MMBCCK.json")}},
+          nlohmann::json{
+              {"box", {{"loaded_slot", 1}, {"filament_detected", true}}},
+              {"filament_switch_sensor filament_sensor", {{"filament_detected", true}}}}}) {
+        cfs.fire_status(nlohmann::json{{"params", nlohmann::json::array({params, 0.0})}});
+    }
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    AmsState::instance().sync_from_backend();
+    return cfs;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(OptimisticSidebarFixture,
+                 "CFS box.py: no Reset button where the module has no error clear",
+                 "[ams][cfs][reset]") {
+    (void)build_fork_cfs(*this);
+    let_watchdog_run();
+    lv_subject_t* reset_shown = lv_xml_get_subject(nullptr, "ams_sidebar_supports_reset");
+    REQUIRE(reset_shown != nullptr);
+    CHECK(lv_subject_get_int(reset_shown) == 0);
 }

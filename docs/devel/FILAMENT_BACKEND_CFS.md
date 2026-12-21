@@ -287,6 +287,9 @@ whole, `null` between commands, and a frame without the key leaves it as it was
   command starts, or Klipper restarts. A console command that failed reaches ERROR this way too.
   In a print the module pauses the job and states its own instruction, so the fault is left to
   it. An `advisory` fault (a box off the load path, a noisy cable) is no error.
+- **No error clear:** box.py registers no `BOX_ERROR_CLEAR`, so `reset_available()` is false:
+  the sidebar hides Reset, the device operations overlay hides Home, and `reset()` refuses. A
+  fault's modal says what clears it instead: running the command again, or a Klipper restart.
 - **Uncalibrated cutter:** without `[box] cut_pos_x` in configfile (`cfs::has_cut_position`)
   his unload and swap skip the cut and pull on filament still held at the nozzle, and
   `CALIBRATE_CUT_POS` refuses while filament is loaded. With the toolhead sensor reading

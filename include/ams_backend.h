@@ -1553,7 +1553,7 @@ class AmsBackend : public AmsCapabilityHost {
      *
      * A runtime answer, unlike supports_reset(): one backend can drive machines
      * where the command exists and machines where it does not. The device
-     * operations overlay's Home button follows it.
+     * operations overlay's Home button and the sidebar's Reset button follow it.
      */
     [[nodiscard]] virtual bool reset_available() const {
         return true;

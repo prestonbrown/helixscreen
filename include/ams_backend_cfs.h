@@ -282,6 +282,12 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
 
   public:
     AmsError reset() override;
+    /// False on Jacobean's module: it has no error-clear command. Its latched
+    /// fault clears when the next command takes the path, when the box answers
+    /// OK again, or on a Klipper restart.
+    [[nodiscard]] bool reset_available() const override {
+        return !reset_gcode(macro_variant_).empty();
+    }
     AmsError recover() override;
 
   protected:

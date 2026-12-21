@@ -300,7 +300,8 @@
         <bind_state_if_eq subject="ams_sidebar_park_disabled" state="disabled" ref_value="1"/>
         <event_cb trigger="clicked" callback="ams_sidebar_park_clicked"/>
       </ui_button>
-      <!-- Reset Button - hidden where the backend has no reset to offer (supports_reset) -->
+      <!-- Reset Button - hidden where the backend has no reset to offer (supports_reset,
+           reset_available) -->
       <!-- Disabled state comes from ams_sidebar_reset_disabled, which
            AmsOperationSidebar::refresh_button_gating() computes through the
            shared compute_machine_op_gating() rule. Reset is state-only on most

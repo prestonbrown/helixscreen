@@ -2275,6 +2275,7 @@
   <translation tag="Fit the heater model with the part fan off" pl="Dopasuj model grzałki przy wyłączonym wentylatorze modelu"/>
   <translation tag="Fit the induction heater&apos;s safety model" pl="Dopasuj model bezpieczeństwa grzałki indukcyjnej"/>
   <translation tag="Fix or remove that include line, then restart Klipper." pl="Popraw lub usuń tę linię include, potem uruchom ponownie Klippera."/>
+  <translation tag="Fix the cause, then run the command again. A Klipper restart also clears the error." pl="Usuń przyczynę, a potem uruchom polecenie ponownie. Restart Klippera także kasuje błąd."/>
   <translation tag="Fix the macro on that line, then restart Klipper." pl="Popraw makro w tej linii, potem uruchom ponownie Klippera."/>
   <translation tag="Fix the reason shown for the shutdown, then restart the firmware." pl="Usuń podaną przyczynę wyłączenia, potem uruchom ponownie firmware."/>
   <translation tag="Fix the spelling or remove the line from the printer&apos;s configuration, then restart Klipper." pl="Popraw pisownię albo usuń linię z konfiguracji drukarki, potem uruchom ponownie Klippera."/>

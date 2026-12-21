@@ -2319,6 +2319,7 @@ translations:
   Fit the heater model with the part fan off: '파트 쿨링 팬을 끈 상태에서 히터 모델 보정'
   Fit the induction heater's safety model: '유도 가열 히터의 안전 모델 보정'
   Fix or remove that include line, then restart Klipper.: '해당 include 줄을 수정하거나 제거한 후 Klipper를 재시작하세요.'
+  Fix the cause, then run the command again. A Klipper restart also clears the error.: "원인을 해결한 뒤 명령을 다시 실행하세요. Klipper를 재시작해도 오류가 지워집니다."
   Fix the macro on that line, then restart Klipper.: '해당 줄의 매크로를 수정한 후 Klipper를 재시작하세요.'
   Fix the reason shown for the shutdown, then restart the firmware.: '표시된 셧다운 원인을 해결한 후 펌웨어를 재시작하세요.'
   Fix the spelling or remove the line from the printer's configuration, then restart Klipper.: '프린터 구성에서 철자를 수정하거나 해당 줄을 제거한 후 Klipper를 재시작하세요.'
