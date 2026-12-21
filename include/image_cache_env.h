@@ -52,6 +52,10 @@ inline uint32_t image_cache_bytes_at(uint32_t budget, MemoryPressureLevel level)
 /// insert. Main thread only.
 void apply_image_cache_bytes(uint32_t bytes);
 
+/// The size LVGL's decoded-image cache holds right now: 0 while it is off or emptied
+/// under memory pressure.
+uint32_t image_cache_max_bytes();
+
 /// Keeps LVGL's decoded-image cache at its budget, emptied while memory is under
 /// pressure. Main thread only.
 class ImageCacheGovernor {

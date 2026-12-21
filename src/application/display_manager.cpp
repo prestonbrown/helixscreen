@@ -41,6 +41,7 @@
 #include "i_moonraker_client.h"
 #include "locale_formats.h"
 #include "lvgl.h"
+#include "lvgl/src/core/lv_global.h"                            // img_cache
 #include "lvgl/src/misc/cache/instance/lv_image_cache.h"        // not in the lvgl.h umbrella
 #include "lvgl/src/misc/cache/instance/lv_image_header_cache.h" // not in the lvgl.h umbrella
 #include "lvgl/src/misc/lv_timer_private.h" // lv_timer_t::period; LVGL has no period getter
@@ -176,6 +177,10 @@ void apply_image_cache_bytes(uint32_t bytes) {
         lv_image_cache_drop(nullptr);
     }
     lv_image_cache_resize(bytes, false);
+}
+
+uint32_t image_cache_max_bytes() {
+    return static_cast<uint32_t>(lv_cache_get_max_size(LV_GLOBAL_DEFAULT()->img_cache, nullptr));
 }
 
 } // namespace helix

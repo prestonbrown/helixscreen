@@ -17,6 +17,7 @@
 #include "helix-xml/src/xml/lv_xml_utils.h"
 #include "helix-xml/src/xml/lv_xml_widget.h"
 #include "helix-xml/src/xml/parsers/lv_xml_obj_parser.h"
+#include "image_cache_env.h"
 #include "lv_draw_buf_guard.h"
 #include "lvgl/src/misc/cache/instance/lv_image_cache.h"
 #include "memory_monitor.h"
@@ -463,9 +464,18 @@ void apply_fill_mask(ArtData* data, int i, int pct, int32_t w, int32_t h) {
 /// How many layer PNGs have been decoded (unit_art_detail::layers_decoded()).
 int s_layers_decoded = 0;
 
+/// True while LVGL's image cache is big enough to keep the layers' pixels itself. The drawings
+/// then keep none: a second copy would double what a drawing costs.
+bool image_cache_serves_layers() {
+    return helix::image_cache_max_bytes() >= kDecodedLayerBudgetBytes;
+}
+
 /// Decodes each shown layer of @p data that still draws from its file, so a snapshot reads
-/// every PNG once however many strips it draws a layer in.
+/// every PNG once however many strips it draws a layer in. With the image cache serving the
+/// layers they stay file sources and the cache does that.
 void decode_shown_layers(ArtData* data) {
+    if (image_cache_serves_layers())
+        return;
     const uint32_t start = lv_tick_get();
     int count = 0;
     size_t bytes = 0;
@@ -516,7 +526,8 @@ uint64_t s_decoded_use = 0;
 /// color or fill costs only the drawing, up to kDecodedLayerBudgetBytes in all and while memory
 /// is not short. Past the budget the drawings built longest ago let theirs go.
 void settle_decoded_layers(ArtData* data) {
-    if (MemoryMonitor::instance().pressure_level() >= MemoryPressureLevel::warning) {
+    if (image_cache_serves_layers() ||
+        MemoryMonitor::instance().pressure_level() >= MemoryPressureLevel::warning) {
         release_decoded_layers(data);
         return;
     }
