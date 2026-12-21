@@ -207,14 +207,16 @@ def with_lane_table(job_rows, **kw):
 
 def test_a_job_with_lane_rows_applies_the_loaded_lane_and_not_the_material():
     lines = render("_HELIX_MATERIAL_PA", with_lane_table(LANE_ROWS), {"KEY": "pla"})
-    assert "HELIX_LANE_PA_APPLY" in lines
-    assert SET_LANE in lines
-    assert pa_lines(lines) == []
+    assert lines == ["_HELIX_MATERIAL_PA_LANE"]
+    lane = render("_HELIX_MATERIAL_PA_LANE", with_lane_table(LANE_ROWS), {})
+    assert lane[0] == "HELIX_LANE_PA_APPLY"
+    assert SET_LANE in lane
+    assert pa_lines(lines + lane) == []
 
 
 def test_a_job_with_no_rows_keeps_the_material_entry():
     lines = render("_HELIX_MATERIAL_PA", with_lane_table({}), {"KEY": "pla"})
-    assert "HELIX_LANE_PA_APPLY" not in lines
+    assert "_HELIX_MATERIAL_PA_LANE" not in lines
     assert len(pa_lines(lines)) == 1
     assert "SET_GCODE_VARIABLE MACRO=_HELIX_MATERIAL_PA VARIABLE=applied VALUE='\"PLA\"'" in lines
 
@@ -223,7 +225,7 @@ def test_without_the_companion_the_material_entry_applies():
     p = with_lane_table(LANE_ROWS)
     del p["helix_lane_pa"]
     lines = render("_HELIX_MATERIAL_PA", p, {"KEY": "pla"})
-    assert "HELIX_LANE_PA_APPLY" not in lines
+    assert "_HELIX_MATERIAL_PA_LANE" not in lines
     assert len(pa_lines(lines)) == 1
 
 
@@ -237,7 +239,7 @@ def test_several_extruders_still_apply_the_lane_table():
     p = with_lane_table(LANE_ROWS)
     p["configfile"]["settings"]["extruder1"] = KLIPPER_CFG
     lines = render("_HELIX_MATERIAL_PA", p, {"KEY": "pla"})
-    assert "HELIX_LANE_PA_APPLY" in lines
+    assert "_HELIX_MATERIAL_PA_LANE" in lines
     # Several extruders without a lane table stay silent about the material.
     p["helix_lane_pa"]["job_rows"] = {}
     assert pa_lines(render("_HELIX_MATERIAL_PA", p, {"KEY": "pla"})) == []
