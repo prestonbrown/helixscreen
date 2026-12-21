@@ -197,9 +197,12 @@ class LanePaApplier {
 };
 
 /// @p value as one extended G-code parameter value: written bare when plain, else in double
-/// quotes with `"` and `\` escaped, which is what Klipper's and Kalico's `shlex` reading of
-/// `KEY=value` takes back whole (a space, `=`, quote, `#`, `;` included). Nullopt when the value
-/// is empty or holds a control character, which would end the command.
+/// quotes with `"` and `\` escaped, which current Klipper's and Kalico's `shlex` reading of
+/// `KEY=value` takes back whole (a space, `=`, quote, `#`, `;` included). Older Klipper (the
+/// `extended_r` regex reader, as on stock Creality K1 firmware) ends the parameters at `#`, `;`
+/// or `*` even inside quotes: such a name is refused there as a malformed command, and that
+/// job loads no table. Nullopt when the value is empty or holds a control character, which
+/// would end the command.
 [[nodiscard]] std::optional<std::string> script_param(const std::string& value);
 
 /// The name the companion's rows key the lane at @p slot by, feeding G-code tool @p tool:
