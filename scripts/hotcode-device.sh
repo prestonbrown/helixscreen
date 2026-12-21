@@ -101,13 +101,15 @@ if state in ('printing', 'paused'):
 #
 # A tracer that dies outright leaves each thread as it stopped. At an attach stop that
 # is harmless: the threads keep the SIGSTOP, and the SIGCONT the shell sends (and the
-# guard it starts) resumes them. At a syscall stop the 4.4 kernel sends the thread a
-# SIGTRAP, and with the registers rewritten the app runs on wrong values: either way
-# it crashes. So the main thread spends as little as possible there: one GETREGS, one
-# SETREGS in, madvise's entry and exit stops, one SETREGS back, then it parks at a
-# SIGSTOP. SIGHUP/SIGTERM/SIGPIPE/SIGINT and a deadline end the session through the
-# cleanup below at the next wait; only SIGKILL inside those few milliseconds can still
-# crash the app.
+# guard it starts) resumes them. A thread left in a syscall stop gets no signal (the
+# stop's code, 0x85 with TRACESYSGOOD, is no valid signal on MIPS; the K1C confirms it,
+# with and without TRACESYSGOOD) and runs on with the registers it holds. Between the
+# injecting SETREGS and the restoring one that means madvise runs and its 0 comes back
+# as the interrupted call's result, with no restart. The injection only interrupts a
+# sleep, poll, epoll wait or futex wait, where an early 0 reads as a timeout or a
+# spurious wakeup the app already handles. SIGHUP/SIGTERM/SIGPIPE/SIGINT and a deadline
+# end the session through the cleanup below at the next wait; only SIGKILL inside those
+# few milliseconds can cut the interrupted call short.
 libc.ptrace.restype = ctypes.c_long
 libc.ptrace.argtypes = [ctypes.c_long, ctypes.c_long, ctypes.c_void_p, ctypes.c_void_p]
 PEEKTEXT, CONT, ATTACH, DETACH, GETREGS, SETREGS, SYSCALL, SETOPTIONS = 1, 7, 16, 17, 12, 13, 24, 0x4200
@@ -115,6 +117,10 @@ V0, A0, A1, A2, A3, R26, EPC = 2, 4, 5, 6, 7, 26, 34   # indexes into struct use
 RESTART_CODES = (512, 513, 514)                        # ERESTARTSYS, ERESTARTNOINTR, ERESTARTNOHAND
 RESTART_BLOCK = 516                                    # ERESTART_RESTARTBLOCK
 NR_MADVISE, NR_RESTART_SYSCALL, NR_TGKILL = base + 218, base + 253, base + 266
+WAITS = {base + n for n in (166, 265,                  # nanosleep, clock_nanosleep
+                            188, 302,                  # poll, ppoll
+                            250, 313,                  # epoll_wait, epoll_pwait
+                            238)}                      # futex
 DEADLINE_S, CLEANUP_S, TRIES = 20, 5, 20
 SYSCALL_STOP = signal.SIGTRAP | 0x80
 # The abort signals stay blocked for the whole session and are read only where the
@@ -232,15 +238,15 @@ try:
             sys.exit('helix-screen is gone')
         at, r = 'attach', getregs()
         epc = r[EPC] & 0xffffffff
-        # Inject only where the thread stopped right after a syscall instruction: inside
-        # a blocking call (usually its sleep), whose restart the kernel left to us.
-        if r[0] and pt(PEEKTEXT, pid, epc - 4) & 0xfc00003f == 0x0c:
+        # Inject only where the thread stopped right after a syscall instruction, inside
+        # a wait (usually its sleep) whose restart the kernel left to us.
+        if r[0] & 0xffffffff in WAITS and pt(PEEKTEXT, pid, epc - 4) & 0xfc00003f == 0x0c:
             orig = r
             break
         detach_all()
         time.sleep(0.05)
     if orig is None:
-        sys.exit('ptrace: the main thread never stopped inside a syscall')
+        sys.exit('ptrace: the main thread never stopped inside a wait')
     pt(SETOPTIONS, pid, 0, 1)                          # PTRACE_O_TRACESYSGOOD
     for t in sorted(int(t) for t in os.listdir('/proc/%d/task' % pid) if int(t) != pid):
         attach(t)
