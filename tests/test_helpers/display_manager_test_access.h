@@ -89,6 +89,9 @@ class DisplayManagerTestAccess {
     static void enter_sleep(DisplayManager& dm, int timeout_sec) {
         dm.m_sleep.enter_sleep(timeout_sec);
     }
+    static void follow_host_never_sleeps(DisplayManager& dm, bool host_never_sleeps) {
+        dm.m_sleep.follow_host_never_sleeps(host_never_sleeps);
+    }
 
     // Creates the pointer from the manager's backend and runs init()'s input
     // setup on it (the default scroll throw/limit), without init()'s LVGL and

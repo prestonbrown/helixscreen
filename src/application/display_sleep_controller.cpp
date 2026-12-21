@@ -105,9 +105,12 @@ static int android_get_resume_seq() {
     return static_cast<int>(seq);
 }
 
+static constexpr uint32_t kNeverSleepsRecheckMs = 10000;
+
 /// True when Android will never turn the panel off on its own: kiosk mode, "Stay
 /// awake" while plugged in, or a "never" screen timeout (HelixActivity.hostNeverSleeps()).
-/// Read at every sleep entry so a settings change takes effect without a restart.
+/// Read at every sleep entry so a settings change takes effect without a restart, and
+/// every kNeverSleepsRecheckMs while asleep, since an unplug changes it.
 static bool android_host_never_sleeps() {
     JNIEnv* env = static_cast<JNIEnv*>(SDL_AndroidGetJNIEnv());
     if (!env)
@@ -511,6 +514,31 @@ void DisplaySleepController::set_window_dim(bool dim) {
 #endif
 }
 
+void DisplaySleepController::follow_host_never_sleeps(bool host_never_sleeps) {
+    const SleepMechanism next =
+        helix::android_sleep_after_host_change(m_last_sleep_mechanism, host_never_sleeps);
+    if (next == m_last_sleep_mechanism) {
+        return;
+    }
+    if (next == SleepMechanism::HostSleep) {
+        // The overlay and the dim stay up; Android's own timeout now powers the panel off.
+#ifdef HELIX_SANDBOXED_APP_BUILD
+        m_resume_seq_at_sleep = host_resume_seq();
+#endif
+        set_keep_screen_on(false);
+    } else {
+        // Android keeps the panel on from here, so darken it ourselves and let touch wake it.
+        // Host sleep already hides the screen, so the overlay takes no hold of its own.
+        create_sleep_overlay(/*hold_screen=*/false);
+        set_window_dim(true);
+        set_keep_screen_on(true);
+    }
+    spdlog::info("[DisplaySleep] Android {} the panel awake: sleeping by {} now",
+                 host_never_sleeps ? "keeps" : "no longer keeps",
+                 helix::sleep_mechanism_name(next));
+    m_last_sleep_mechanism = next;
+}
+
 // Software sleep overlay
 
 void DisplaySleepController::create_sleep_overlay(bool hold_screen, lv_opa_t opa) {
@@ -734,6 +762,15 @@ void DisplaySleepController::tick_decide_and_act() {
             m_display_sleeping, backlight ? "yes" : "no");
         last_log_time = now;
     }
+
+#ifdef __ANDROID__
+    // "Stay awake while plugged in" changes with the cable, so a sleep under way follows it.
+    if (m_display_sleeping && m_fade_phase == FadePhase::Idle &&
+        now - m_never_sleeps_checked_ms >= kNeverSleepsRecheckMs) {
+        m_never_sleeps_checked_ms = now;
+        follow_host_never_sleeps(android_host_never_sleeps());
+    }
+#endif
 
     // Android host sleep (#1245): Android pauses the app when it powers the panel
     // down and resumes it when the panel comes back, and neither transition is a

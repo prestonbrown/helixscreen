@@ -302,6 +302,27 @@ inline SleepMechanism select_sleep_mechanism(bool host_owns_panel, bool use_hard
 }
 
 /**
+ * @brief The mechanism an Android sleep under way moves to when Android starts or stops
+ *        keeping the panel awake, such as the tablet being unplugged under "Stay awake
+ *        while plugged in" (prestonbrown/helixscreen#2370). Pure.
+ *
+ * Android only; every other mechanism stays as it is.
+ *
+ * @param current            The mechanism the sleep is using now
+ * @param host_never_sleeps  Android keeps the panel awake right now
+ */
+inline SleepMechanism android_sleep_after_host_change(SleepMechanism current,
+                                                      bool host_never_sleeps) {
+    if (current == SleepMechanism::SoftwareOverlay && !host_never_sleeps) {
+        return SleepMechanism::HostSleep;
+    }
+    if (current == SleepMechanism::HostSleep && host_never_sleeps) {
+        return SleepMechanism::SoftwareOverlay;
+    }
+    return current;
+}
+
+/**
  * @brief Whether a host-sleeping display must self-wake (#1245). Pure.
  *
  * Android pauses the app when it powers the panel down and resumes it when the
