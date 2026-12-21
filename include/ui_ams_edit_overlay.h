@@ -177,6 +177,11 @@ class AmsEditOverlay : public OverlayBase {
     bool destroy_on_close() const override {
         return true;
     }
+    /// An editor seeded per open (the slot, its draft, the detail fields and
+    /// picker rows): every open builds a fresh tree.
+    bool keep_tree_when_closed() const override {
+        return false;
+    }
     void on_activate() override;
     /// A long-dwell screen: full width, never a layer over the page behind.
     [[nodiscard]] bool is_destination() const override {
@@ -297,8 +302,10 @@ class AmsEditOverlay : public OverlayBase {
     int size_chip_ = 0;
     float size_remaining_g_ = spool_assign::kDefaultSpoolGrams;
     float size_total_g_ = spool_assign::kDefaultSpoolGrams;
-    /// Assign Spool's list load is in flight; a cover that drops it re-arms it.
+    /// Assign Spool's list load is in flight.
     bool picker_pending_ = false;
+    /// A cover dropped that load while it was in flight; the next activation re-arms it.
+    bool picker_dropped_ = false;
     /// The lane history behind cached_spools_ (without Spoolman), index for index.
     std::vector<lane_spool_history::Entry> history_entries_;
     /// What the rendered list was built from, so a form tap that changes

@@ -9,6 +9,7 @@
 #include "ui_panel_bed_mesh.h"
 #include "ui_panel_calibration_zoffset.h"
 #include "ui_toast_manager.h"
+#include "ui_utils.h"
 
 #include "app_globals.h"
 #include "bed_plate_context.h"
@@ -475,8 +476,9 @@ void ProbeOverlay::load_type_panel() {
         return;
     }
 
-    // Clear existing type panel children
-    lv_obj_clean(type_panel_container_);
+    // A kept tree shown again still holds the last open's panel. Detached now
+    // and freed off the activation path, which runs inside LVGL's event dispatch.
+    helix::ui::safe_clean_children(type_panel_container_);
 
     const auto probe = ProbeSensorManager::instance().active_probe();
 

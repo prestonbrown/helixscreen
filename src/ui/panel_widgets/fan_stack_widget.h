@@ -35,6 +35,9 @@ class FanStackWidget : public PanelWidget {
     std::string get_component_name() const override;
     void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
     void detach() override;
+    /// A fan icon spins only while the panel shows the tile.
+    void on_activate() override;
+    void on_deactivate() override;
     void on_size_changed(int colspan, int rowspan, int width_px, int height_px) override;
     bool has_edit_configure() const override {
         return true;
@@ -132,6 +135,10 @@ class FanStackWidget : public PanelWidget {
     int aux_speed_ = 0;
 
     bool animations_enabled_ = false;
+    /// True between on_activate() and on_deactivate(): a spin under an overlay
+    /// or on another page redraws every frame for nothing.
+    bool on_screen_ = false;
+    void set_on_screen(bool on_screen);
     bool rebuilding_carousel_ = false;
     uint32_t carousel_gen_ = 0;
     /// The fans version the widget last bound to. The version observer's

@@ -78,8 +78,8 @@ class LedControlOverlay : public OverlayBase {
     /// session calls it as its last word, while the printer can still be told.
     void before_disconnect();
 
-    /// Freed on close; the next open rebuilds it. Focus and the current look live
-    /// in members, the page in subjects, so nothing is lost with the widgets.
+    /// Freed on close, or kept for a fast reopen (OverlayRetention). Focus and the current look
+    /// live in members, the page in subjects, so nothing is lost with the widgets.
     bool destroy_on_close() const override {
         return true;
     }

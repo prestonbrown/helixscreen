@@ -42,6 +42,8 @@ LVGL_PATCHED_FILES := \
 	src/core/lv_refr.c \
 	src/draw/sw/lv_draw_sw_img.c \
 	src/widgets/image/lv_image.c \
+	src/widgets/textarea/lv_textarea.c \
+	src/widgets/textarea/lv_textarea_private.h \
 	src/draw/sw/lv_draw_sw_blur.c \
 	src/core/lv_obj_pos.c \
 	src/core/lv_obj_style.c \
@@ -601,6 +603,7 @@ $(PATCHES_STAMP): $(PATCH_FILES) $(LVGL_HEAD) $(LIBHV_HEAD) $(LUA_HEAD) $(APPLIE
 	$(Q)$(APPLY_PATCH) $(LVGL_DIR) $(PATCH_DIR)/lvgl_libinput_rescan_null_context.patch "LVGL libinput rescan NULL context guard" "Without it a rescan that cannot create a libinput context (no file descriptors or memory left) hands NULL to libinput_path_add_device(), which faults (#2284)."
 	$(Q)$(APPLY_PATCH) $(LVGL_DIR) $(PATCH_DIR)/lvgl_draw_sw_asm_custom_include.patch "LVGL SW blend custom ASM include" "Without it LV_DRAW_SW_ASM_CUSTOM never includes LV_DRAW_SW_ASM_CUSTOM_INCLUDE from the blend sources, so the ESP32 S3 blend hooks have no prototypes and the firmware does not compile."
 	$(Q)$(APPLY_PATCH) $(LVGL_DIR) $(PATCH_DIR)/lvgl_img_warn_obj_name.patch "LVGL image-warn obj-name patch"
+	$(Q)$(APPLY_PATCH) $(LVGL_DIR) $(PATCH_DIR)/lvgl_defer_layout_until_sized.patch "LVGL textarea and image skip forced layouts before their first size" "Without it every text area and inner-aligned image a screen builds forces a layout of the whole screen (#2374)."
 	$(Q)$(APPLY_PATCH) $(LVGL_DIR) $(PATCH_DIR)/lvgl_blur_null_guard.patch "LVGL blur goto_xy NULL guard patch"
 	$(Q)$(APPLY_PATCH) $(LVGL_DIR) $(PATCH_DIR)/lvgl_obj_pos_null_guards.patch "LVGL obj_pos NULL guards patch (blur_walk_cb + layout_update_core)"
 	$(Q)$(APPLY_PATCH) $(LVGL_DIR) $(PATCH_DIR)/lvgl_layout_dirty_refr_request_once.patch "LVGL layout-dirty refresh request once per layout pass"

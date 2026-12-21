@@ -52,6 +52,8 @@ class HeaterTempWidget : public FullPageTileWidget {
 
     void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
     void detach() override;
+    void on_activate() override;
+    void on_deactivate() override;
 
     // Shared XML event callback. All three heater components register their
     // distinct callback names (temp_clicked_cb / bed_temp_clicked_cb /

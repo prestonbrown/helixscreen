@@ -13,6 +13,7 @@
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "helix_thread.h"
+#include "image_cache_env.h"
 #include "lvgl_image_writer.h"
 #include "memory_monitor.h"
 #include "stb_alloc_budget.h"
@@ -114,8 +115,11 @@ void ThumbnailProcessor::deliver_result(const ProcessResult& result, const std::
                 std::string path;
             };
             auto ctx = std::make_unique<SuccessCtx>(SuccessCtx{on_success, result.output_path});
-            helix::ui::queue_update<SuccessCtx>(std::move(ctx),
-                                                [](SuccessCtx* c) { c->callback(c->path); });
+            helix::ui::queue_update<SuccessCtx>(std::move(ctx), [](SuccessCtx* c) {
+                // The .bin was just rewritten in place.
+                helix::drop_decoded_image(c->path);
+                c->callback(c->path);
+            });
         }
     } else {
         spdlog::warn("[ThumbnailProcessor] Failed to process {}: {}", source, result.error);

@@ -370,23 +370,13 @@ void stagger_spool_rows(helix::ui::WidgetRef slot_widgets[], int count, const Am
 }
 } // namespace
 
-AmsDetailSlotResult ams_detail_create_slots(AmsDetailWidgets& w,
-                                            helix::ui::WidgetRef slot_widgets[], int max_slots,
-                                            int unit_index, lv_event_cb_t click_cb,
-                                            void* user_data) {
-    AmsDetailSlotResult result;
-    s_view_unit = unit_index;
-
-    if (!w.slot_grid)
-        return result;
-
-    // Determine slot count and offset from backend
+namespace {
+/// The lanes @p unit_index's view shows: how many (no more than @p max_slots) and the global
+/// index of the first. 0 lanes with no backend or none to show.
+int view_lane_count(int unit_index, int max_slots, int& slot_offset, helix::AmsSystemInfo& info) {
     int count = 0;
-    int slot_offset = 0;
-    helix::AmsSystemInfo info;
-
-    auto* backend = helix::AmsState::instance().get_backend();
-    if (backend) {
+    slot_offset = 0;
+    if (auto* backend = helix::AmsState::instance().get_backend()) {
         info = backend->get_system_info();
         if (unit_index >= 0 && unit_index < static_cast<int>(info.units.size())) {
             count = info.units[unit_index].slot_count;
@@ -395,14 +385,17 @@ AmsDetailSlotResult ams_detail_create_slots(AmsDetailWidgets& w,
             count = info.total_slots;
         }
     }
-
-    if (count <= 0)
-        return result;
     if (count > max_slots) {
         spdlog::warn("[AmsDetail] Clamping slot_count {} to max {}", count, max_slots);
         count = max_slots;
     }
+    return count;
+}
 
+/// The row @p count lanes of @p unit_index take in the slot container, at the size its width
+/// and the unit's fit give each spool; @p available_width is that width.
+AmsSlotLayout plan_slot_row(const AmsDetailWidgets& w, const helix::AmsSystemInfo& info,
+                            int unit_index, int count, int32_t& available_width) {
     // The row's layout comes from the slot container's width alone, so each slot is made for
     // it: a staggered row's labels stand in their slots from the start.
     // A tray-drawn unit whose selector the path draws (either of its drawings, open or
@@ -413,8 +406,81 @@ AmsDetailSlotResult ams_detail_create_slots(AmsDetailWidgets& w,
                     !drawn && shell && tray::unit_shell_face_art(*shell, count) != nullptr);
     lv_obj_t* slot_area = lv_obj_get_parent(w.slot_grid);
     lv_obj_update_layout(slot_area);
-    int32_t available_width = lv_obj_get_content_width(slot_area);
-    result.layout = helix::ui::ams_detail_slot_layout(available_width, count);
+    available_width = lv_obj_get_content_width(slot_area);
+    return helix::ui::ams_detail_slot_layout(available_width, count);
+}
+
+/// Sizes the row's @p count slots, each already told its place in a row of @p layout's spool
+/// rows, to @p layout: spools, label rows, widths, tap bands and the row's place in its
+/// container. Fills in @p layout's label rows.
+void size_slot_row(AmsDetailWidgets& w, helix::ui::WidgetRef slot_widgets[], int count,
+                   int32_t available_width, AmsSlotLayout& layout) {
+    helix::ui::ams_detail_sync_slot_states(slot_widgets, count);
+
+    lv_obj_set_style_pad_column(w.slot_grid, layout.overlap > 0 ? -layout.overlap : 0,
+                                LV_PART_MAIN);
+
+    // A drawn unit's labels stand above it, each centered over its own spool with a short
+    // tick down to it: one row when every label fits a lane's pitch, else two alternating.
+    if (helix::ui::ams_slot_spool_size() > 0) {
+        const int32_t spool = helix::ui::ams_detail_spool_size(available_width, count);
+        for (int i = 0; i < count; ++i) {
+            if (slot_widgets[i])
+                ui_ams_slot_set_spool_size(slot_widgets[i], spool);
+        }
+    }
+    if (draws_tray() && helix::ui::ams_slot_spool_size() > 0) {
+        // The labels read what they will read over the unit (its short form among them) while
+        // their rows are counted: a slot not yet spread reads its card's text.
+        for (int i = 0; i < count; ++i) {
+            if (slot_widgets[i])
+                ui_ams_slot_set_layout_info(slot_widgets[i], i, count, 1);
+        }
+        // A unit with every lane empty keeps one row's height, so it stands the same size as
+        // a filled one and does not grow when its lanes empty.
+        layout.label_rows =
+            std::max(count > 0 ? 1 : 0, over_lane_label_rows(slot_widgets, count, layout,
+                                                             lv_obj_get_parent(w.slot_grid)));
+        for (int i = 0; i < count; ++i) {
+            if (slot_widgets[i])
+                ui_ams_slot_set_layout_info(slot_widgets[i], i, count, layout.label_rows);
+        }
+    }
+
+    // Center the row (and the box around it) in the slot container
+    lv_obj_set_style_pad_left(w.slot_grid, layout.centering_offset, LV_PART_MAIN);
+    size_lane_row(w, layout);
+
+    for (int i = 0; i < count; ++i) {
+        if (slot_widgets[i]) {
+            lv_obj_set_width(slot_widgets[i], layout.slot_width);
+            helix::ui::ams_slot_set_hit_band(slot_widgets[i],
+                                             helix::ui::ams_slot_hit_band(layout, i, count));
+        }
+    }
+    stagger_spool_rows(slot_widgets, count, layout,
+                       helix::ui::ams_detail_spool_size(available_width, count));
+}
+} // namespace
+
+AmsDetailSlotResult ams_detail_create_slots(AmsDetailWidgets& w,
+                                            helix::ui::WidgetRef slot_widgets[], int max_slots,
+                                            int unit_index, lv_event_cb_t click_cb,
+                                            void* user_data) {
+    AmsDetailSlotResult result;
+    s_view_unit = unit_index;
+
+    if (!w.slot_grid)
+        return result;
+
+    int slot_offset = 0;
+    helix::AmsSystemInfo info;
+    const int count = view_lane_count(unit_index, max_slots, slot_offset, info);
+    if (count <= 0)
+        return result;
+
+    int32_t available_width = 0;
+    result.layout = plan_slot_row(w, info, unit_index, count, available_width);
 
     // ams_slot_view.xml wires these to each slot's press, release and lost press.
     lv_xml_register_event_cb(nullptr, "on_ams_detail_slot_pressed", slot_pressed_cb);
@@ -437,57 +503,43 @@ AmsDetailSlotResult ams_detail_create_slots(AmsDetailWidgets& w,
     }
 
     result.slot_count = count;
-    helix::ui::ams_detail_sync_slot_states(slot_widgets, count);
-
-    lv_obj_set_style_pad_column(w.slot_grid, result.layout.overlap > 0 ? -result.layout.overlap : 0,
-                                LV_PART_MAIN);
-
-    // A drawn unit's labels stand above it, each centered over its own spool with a short
-    // tick down to it: one row when every label fits a lane's pitch, else two alternating.
-    if (helix::ui::ams_slot_spool_size() > 0) {
-        const int32_t spool = helix::ui::ams_detail_spool_size(available_width, count);
-        for (int i = 0; i < count; ++i) {
-            if (slot_widgets[i])
-                ui_ams_slot_set_spool_size(slot_widgets[i], spool);
-        }
-    }
-    if (draws_tray() && helix::ui::ams_slot_spool_size() > 0) {
-        // The labels read what they will read over the unit (its short form among them) while
-        // their rows are counted: a slot not yet spread reads its card's text.
-        for (int i = 0; i < count; ++i) {
-            if (slot_widgets[i])
-                ui_ams_slot_set_layout_info(slot_widgets[i], i, count, 1);
-        }
-        // A unit with every lane empty keeps one row's height, so it stands the same size as
-        // a filled one and does not grow when its lanes empty.
-        result.layout.label_rows =
-            std::max(count > 0 ? 1 : 0, over_lane_label_rows(slot_widgets, count, result.layout,
-                                                             lv_obj_get_parent(w.slot_grid)));
-        for (int i = 0; i < count; ++i) {
-            if (slot_widgets[i])
-                ui_ams_slot_set_layout_info(slot_widgets[i], i, count, result.layout.label_rows);
-        }
-    }
-
-    // Center the row (and the box around it) in the slot container
-    lv_obj_set_style_pad_left(w.slot_grid, result.layout.centering_offset, LV_PART_MAIN);
-    size_lane_row(w, result.layout);
-
-    for (int i = 0; i < count; ++i) {
-        if (slot_widgets[i]) {
-            lv_obj_set_width(slot_widgets[i], result.layout.slot_width);
-            helix::ui::ams_slot_set_hit_band(slot_widgets[i],
-                                             helix::ui::ams_slot_hit_band(result.layout, i, count));
-        }
-    }
-    stagger_spool_rows(slot_widgets, count, result.layout,
-                       helix::ui::ams_detail_spool_size(available_width, count));
+    size_slot_row(w, slot_widgets, count, available_width, result.layout);
 
     spdlog::debug("[AmsDetail] Created {} slots (offset={}, width={}, overlap={}, center_pad={}, "
                   "scrolling width={})",
                   count, slot_offset, result.layout.slot_width, result.layout.overlap,
                   result.layout.centering_offset, result.layout.content_width);
 
+    return result;
+}
+
+AmsDetailSlotResult helix::ui::ams_detail_resize_slots(AmsDetailWidgets& w,
+                                                       helix::ui::WidgetRef slot_widgets[],
+                                                       int slot_count, int unit_index) {
+    AmsDetailSlotResult result;
+    if (!w.slot_grid || slot_count <= 0 || unit_index != s_view_unit)
+        return result;
+    int slot_offset = 0;
+    helix::AmsSystemInfo info;
+    if (view_lane_count(unit_index, INT32_MAX, slot_offset, info) != slot_count)
+        return result;
+    for (int i = 0; i < slot_count; ++i) {
+        if (!slot_widgets[i] || lv_obj_get_parent(slot_widgets[i]) != w.slot_grid)
+            return result;
+    }
+    int32_t available_width = 0;
+    result.layout = plan_slot_row(w, info, unit_index, slot_count, available_width);
+    // Two spool rows stagger slots made for them (stagger_spool_rows()): such a row is made new.
+    if (result.layout.spool_rows > 1)
+        return {};
+    for (int i = 0; i < slot_count; ++i)
+        ui_ams_slot_set_layout_info(slot_widgets[i], i, slot_count, 0, result.layout.spool_rows);
+
+    result.slot_count = slot_count;
+    size_slot_row(w, slot_widgets, slot_count, available_width, result.layout);
+
+    spdlog::debug("[AmsDetail] Resized {} slots (width={}, overlap={}, center_pad={})", slot_count,
+                  result.layout.slot_width, result.layout.overlap, result.layout.centering_offset);
     return result;
 }
 
@@ -1286,14 +1338,23 @@ bool helix::ui::ams_detail_lay_out_unit(AmsDetailWidgets& w,
                                         const helix::ui::WidgetRef slot_widgets[], int slot_count,
                                         int unit_index, lv_obj_t* canvas, int& passes,
                                         const std::function<void()>& relayout) {
-    ams_detail_update_tray(w, slot_widgets, slot_count, unit_index);
-    if (!helix::ui::ams_detail_sync_lane_entry(canvas, w.slot_grid) ||
-        passes >= helix::ui::kAmsDetailMaxRelayoutPasses)
-        return false;
-    ++passes;
-    relayout();
-    --passes;
-    return true;
+    bool relaid = false;
+    {
+        // The drawing is flattened once, when the outermost pass ends, at the size the passes
+        // settle at: each flat image decodes every layer, seconds on a slow board.
+        const helix::ui::UnitArtFlattenHold hold;
+        ams_detail_update_tray(w, slot_widgets, slot_count, unit_index);
+        if (helix::ui::ams_detail_sync_lane_entry(canvas, w.slot_grid) &&
+            passes < helix::ui::kAmsDetailMaxRelayoutPasses) {
+            ++passes;
+            relayout();
+            --passes;
+            relaid = true;
+        }
+    }
+    // The pill stands clear of the drawing's outline, read from its flat image.
+    update_env_pill();
+    return relaid;
 }
 
 bool ams_detail_setup_path_canvas(lv_obj_t* canvas, lv_obj_t* slot_grid, int unit_index) {

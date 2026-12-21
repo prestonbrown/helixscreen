@@ -29,6 +29,7 @@
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/chaining_mock_backend.h"
+#include "../test_helpers/kept_overlay_trees.h"
 #include "../test_helpers/print_state_test_drivers.h"
 #include "../ui_test_utils.h"
 #include "ams_backend_mock.h"
@@ -308,6 +309,39 @@ TEST_CASE_METHOD(DeviceOpsBypassFixture,
     helix::ui::set_test_notification_event_hook(nullptr);
 
     CHECK(std::find(surfaced.begin(), surfaced.end(), "Bypass canceled") != surfaced.end());
+}
+
+TEST_CASE_METHOD(DeviceOpsBypassFixture,
+                 "Closing Device Operations mid-chain cancels the bypass when the tree is kept",
+                 "[ui_integration][ams][bypass-device-ops][overlay_retention]") {
+    helix::test::KeptOverlayTrees kept;
+    std::vector<std::string> surfaced;
+    helix::ui::set_test_notification_event_hook(
+        [&surfaced](const helix::ui::NotificationEvent& e) { surfaced.push_back(e.message); });
+
+    lv_obj_t* toggle = show_and_find_toggle();
+    backend->close_gate();
+    tap(toggle);
+
+    NavigationManager::instance().go_back();
+    for (int i = 0; i < 20; ++i) {
+        settle();
+        process_lvgl(50);
+    }
+    REQUIRE(
+        helix::ui::OverlayRetention::instance().is_retained(&get_ams_device_operations_overlay()));
+
+    // The unload finishes with the overlay closed: nobody is waiting on a bypass.
+    backend->open_gate();
+    backend->wait_for_operation_thread();
+    for (int i = 0; i < 5; ++i) {
+        settle();
+        process_lvgl(20);
+    }
+    helix::ui::set_test_notification_event_hook(nullptr);
+
+    CHECK(std::find(surfaced.begin(), surfaced.end(), "Bypass canceled") != surfaced.end());
+    CHECK_FALSE(backend->is_bypass_active());
 }
 
 TEST_CASE_METHOD(DeviceOpsBypassFixture,

@@ -69,7 +69,7 @@ class QrScannerOverlay : public OverlayBase {
     /// Fullscreen: built directly from XML, without the standard overlay header setup.
     lv_obj_t* create(lv_obj_t* parent) override;
     void register_callbacks() override;
-    /// Freed on close; the next open rebuilds it.
+    /// Freed on close, or kept for a fast reopen (OverlayRetention).
     bool destroy_on_close() const override {
         return true;
     }

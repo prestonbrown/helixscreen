@@ -141,6 +141,9 @@ std::shared_ptr<bool> subjects_lifetime();
 /// True while an overlay covers the main panel: the push deactivated it.
 bool main_panel_covered();
 
+/// True while any overlay is open or on its way onto the stack.
+bool has_open_overlays();
+
 /// Open or close the printer switch menu under the navbar's printer badge.
 void toggle_printer_menu();
 

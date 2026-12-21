@@ -61,6 +61,11 @@ class SpoolWizardOverlay : public OverlayBase {
     bool destroy_on_close() const override {
         return true;
     }
+    /// A form seeded per open: its search, price, lot and notes fields live only
+    /// in the widgets.
+    bool keep_tree_when_closed() const override {
+        return false;
+    }
     void on_activate() override;
     void on_deactivating(DeactivateReason reason) override;
 

@@ -746,6 +746,16 @@ class AmsState {
     [[nodiscard]] std::optional<ToolLane> lane_feeding_tool(int tool) const;
 
     /**
+     * @brief The lane feeding G-code tool number @p tool_number, as a slicer or
+     *        a file names it. Where a backend's ToolState tools are heads (a
+     *        tool changer), the number goes through the backend's own tool map
+     *        (SlotInfo::mapped_tool), so an ASSIGN_TOOL remap or a gap in the
+     *        numbers resolves the head that runs T<n>, not the n-th head.
+     *        Elsewhere it is lane_feeding_tool(). Main thread.
+     */
+    [[nodiscard]] std::optional<ToolLane> lane_feeding_gcode_tool(int tool_number) const;
+
+    /**
      * @brief Import HelixScreen 1.0's spool links, once, at connect.
      *
      * Reads the 1.0 per-tool links (Moonraker key helix-screen/
@@ -2427,6 +2437,9 @@ class AmsState {
 
   private:
     friend class AmsStateTestAccess;
+
+    /// The primary backend's first lane whose mapped_tool is @p tool.
+    [[nodiscard]] std::optional<ToolLane> lane_mapped_to_tool(int tool) const;
 
     /// The backend's system_info() reading and the generation it was read at.
     struct SystemInfoSnapshot {

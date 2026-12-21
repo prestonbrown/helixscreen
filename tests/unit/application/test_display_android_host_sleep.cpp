@@ -201,6 +201,29 @@ TEST_CASE("an Android kiosk tablet sleeps behind the overlay, never by host slee
             SleepMechanism::HostSleep);
 }
 
+TEST_CASE("an Android sleep follows Android starting or stopping keeping the panel awake",
+          "[application][display][sleep][android][kiosk]") {
+    // Unplugged under "Stay awake while plugged in": Android's timeout can now power it off.
+    REQUIRE(helix::android_sleep_after_host_change(SleepMechanism::SoftwareOverlay, false) ==
+            SleepMechanism::HostSleep);
+    // Plugged in before that timeout ran: Android keeps it lit, so the overlay darkens it.
+    REQUIRE(helix::android_sleep_after_host_change(SleepMechanism::HostSleep, true) ==
+            SleepMechanism::SoftwareOverlay);
+    // No change in Android's answer, no move.
+    REQUIRE(helix::android_sleep_after_host_change(SleepMechanism::SoftwareOverlay, true) ==
+            SleepMechanism::SoftwareOverlay);
+    REQUIRE(helix::android_sleep_after_host_change(SleepMechanism::HostSleep, false) ==
+            SleepMechanism::HostSleep);
+    // Real panel control is never moved.
+    for (bool never_sleeps : {false, true}) {
+        CAPTURE(never_sleeps);
+        REQUIRE(helix::android_sleep_after_host_change(
+                    SleepMechanism::HardwareBlank, never_sleeps) == SleepMechanism::HardwareBlank);
+        REQUIRE(helix::android_sleep_after_host_change(
+                    SleepMechanism::PanelPowerOff, never_sleeps) == SleepMechanism::PanelPowerOff);
+    }
+}
+
 TEST_CASE("the kiosk input changes nothing off Android", "[application][display][sleep][kiosk]") {
     for (bool hw_blank : {false, true}) {
         for (bool power_off : {false, true}) {
@@ -279,6 +302,31 @@ TEST_CASE_METHOD(LVGLTestFixture, "enter_sleep records the selected mechanism (o
     DisplayManagerTestAccess::restore_display_output(mgr);
     REQUIRE(DisplayManagerTestAccess::sleep_overlay(mgr) == nullptr);
     REQUIRE(DisplayManagerTestAccess::keep_screen_on(mgr));
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "an overlay sleep handed to Android and back keeps the panel dark until a wake",
+                 "[application][display][sleep][android][kiosk]") {
+    DisplayManager mgr;
+    DisplayManagerTestAccess::set_backend(mgr, std::make_unique<FakeSdlBackend>());
+    DisplayManagerTestAccess::set_use_hardware_blank(mgr, false);
+    DisplayManagerTestAccess::set_use_power_off(mgr, false);
+    DisplayManagerTestAccess::enter_sleep(mgr, 60);
+    REQUIRE(DisplayManagerTestAccess::last_sleep_mechanism(mgr) == SleepMechanism::SoftwareOverlay);
+
+    // Unplugged: Android's timeout takes over, and the panel stays dark until it runs.
+    DisplayManagerTestAccess::follow_host_never_sleeps(mgr, false);
+    REQUIRE(DisplayManagerTestAccess::last_sleep_mechanism(mgr) == SleepMechanism::HostSleep);
+    REQUIRE(DisplayManagerTestAccess::sleep_overlay(mgr) != nullptr);
+    REQUIRE(mgr.is_display_sleeping());
+
+    // Plugged back in before the timeout ran: the overlay sleep resumes.
+    DisplayManagerTestAccess::follow_host_never_sleeps(mgr, true);
+    REQUIRE(DisplayManagerTestAccess::last_sleep_mechanism(mgr) == SleepMechanism::SoftwareOverlay);
+    REQUIRE(DisplayManagerTestAccess::sleep_overlay(mgr) != nullptr);
+
+    DisplayManagerTestAccess::restore_display_output(mgr);
+    REQUIRE(DisplayManagerTestAccess::sleep_overlay(mgr) == nullptr);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "hardware-blank device still blanks and paints no overlay",

@@ -37,7 +37,7 @@ flowchart LR
     SND -->|"M300 gcode"| MR
     LED -->|"LED gcode / WLED bridge"| MR
     MM -->|"memory_warning, hang, update failures"| TLM
-    MM -->|"critical: drop image cache,<br/>clear G-code viewers"| Q
+    MM -->|"critical: clear G-code viewers"| Q
     UC --> Q
     TS --> Q
     POC --> Q
@@ -153,10 +153,10 @@ The free space of the gcodes disk is the one reading that costs its own request,
 |---------|----------|--------|
 | Any threshold breach | TelemetryManager | `record_memory_warning` event |
 | Main loop silent past threshold | TelemetryManager + crash breadcrumb | `record_main_loop_hang()` (a `ui`/`main_loop_hang` error carrying the active panel, top overlay and GL renderer from `telemetry_context`, plus MemAvailable, pressure level, major faults and the main thread's scheduler state and kernel wait channel the callback reads): detection only, by design: the UI thread is wedged, so UpdateQueue would never drain |
-| `critical` | LVGL image cache | Drop decoded-image cache (re-decode on next draw beats an OOM kill) |
+| `warning` and above | LVGL image cache | Emptied, and held empty until the level drops below `warning`. DisplayManager reads the level every 5 s on the main thread (`src/application/display_manager.cpp#on_memory_pressure`), so the return to `none` restores it too |
 | `critical` | G-code viewers | Clear all live viewers; each panel's callback flips its mode subject back to thumbnail |
 
-Both `critical` responders fire on the monitor thread and defer the actual LVGL calls through `queue_update()` (`src/application/application_startup.cpp#init_monitoring_services/"Drop all live G-code viewer state on critical pressure"`). Outside pressure monitoring, MemoryMonitor also takes heap snapshots at boot milestones (`log_now("after_fonts_loaded")` in `src/application/application_display.cpp#init_assets`, and one per session phase) that anchor the memory stats panel.
+The `critical` responders fire on the monitor thread and defer the actual LVGL calls through `queue_update()` (`src/application/application_startup.cpp#init_monitoring_services/"Drop all live G-code viewer state on critical pressure"`). Outside pressure monitoring, MemoryMonitor also takes heap snapshots at boot milestones (`log_now("after_fonts_loaded")` in `src/application/application_display.cpp#init_assets`, and one per session phase) that anchor the memory stats panel.
 
 **PostOpCooldownManager** is the single funnel for heater cooldown after filament operations: FilamentPanel, the AMS sidebar, and AMS backends all call `schedule()`/`cancel()` instead of owning timers. `schedule()` reads two config keys directly (`/filament/cooldown_delay_seconds`, default 120s, and the `/filament/auto_cooldown` opt-out) rather than the SettingsManager subject, because it must be callable from any thread; timer mutations defer to the main thread via `queue_update()`. At fire time it checks extruder target > 0 and print state not `PRINTING`/`PAUSED` before sending the cooldown. The header ([`include/post_op_cooldown_manager.h`](../../../include/post_op_cooldown_manager.h)) documents all of this in ~75 lines and is its own deep dive.
 

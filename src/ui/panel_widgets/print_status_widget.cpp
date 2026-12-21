@@ -417,12 +417,20 @@ void PrintStatusWidget::on_activate() {
     if (widget_obj_ && !job_holds_machine(printer_state_.print_state().get_print_lifecycle()))
         defer_reset_print_card_to_idle();
     on_screen_ = widget_obj_ != nullptr;
+    sync_icon_pulses();
     sync_idle_tips();
     schedule_refresh();
 }
 
+void PrintStatusWidget::sync_icon_pulses() {
+    nozzle_icon_binder_.set_on_screen(on_screen_);
+    bed_icon_binder_.set_on_screen(on_screen_);
+    chamber_icon_binder_.set_on_screen(on_screen_);
+}
+
 void PrintStatusWidget::on_deactivate() {
     on_screen_ = false;
+    sync_icon_pulses();
     sync_idle_tips();
 }
 
@@ -623,6 +631,7 @@ void PrintStatusWidget::bind_active_branch() {
             nozzle_icon_binder_.bind(temps, printer_state_, helix::HeaterType::Nozzle);
             bed_icon_binder_.bind(temps, printer_state_, helix::HeaterType::Bed);
             chamber_icon_binder_.bind(temps, printer_state_, helix::HeaterType::Chamber);
+            sync_icon_pulses();
         }
     }
     // Scheduled-pause ticks on the bar; its fill stays on the XML binding.

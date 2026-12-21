@@ -365,6 +365,7 @@ bool AmsEditOverlay::show_for_slot(lv_obj_t* parent, int slot_index, const SlotI
     history_entries_.clear();
     listed_query_.reset();
     picker_pending_ = false;
+    picker_dropped_ = false;
     spools_from_tracker_ = false;
     picker_search_debounce_.cancel();
 
@@ -375,6 +376,9 @@ bool AmsEditOverlay::show_for_slot(lv_obj_t* parent, int slot_index, const SlotI
         return false;
     }
     // After show(): the first one initializes the subjects these write.
+    // The list cleared above is not loaded yet: a summary or filter change must not
+    // render the previous session's list state before this session's load lands.
+    lv_subject_set_int(&picker_state_subject_, 0);
     load_lane_settings();
 #if HELIX_HAS_AMS_DEVICE_EXTRAS
     update_measured_row(initial_info);
@@ -817,7 +821,7 @@ void AmsEditOverlay::on_activate() {
             fetch_recents();
         }
         // Assign Spool's list load died with the cover too.
-        if (picker_pending_ && lv_subject_get_int(&mode_subject_) == kModeAssign) {
+        if (picker_dropped_ && lv_subject_get_int(&mode_subject_) == kModeAssign) {
             populate_picker();
         }
         // The lane may have filled or run out while the editor was covered.
@@ -836,6 +840,7 @@ void AmsEditOverlay::on_deactivating(DeactivateReason reason) {
     if (reason != DeactivateReason::Suspended) {
         linked_fetch_pending_ = false;
         recents_pending_ = false;
+        picker_dropped_ = picker_pending_;
     }
     spdlog::debug("[AmsEditOverlay] on_deactivating()");
 }
@@ -1739,6 +1744,7 @@ void AmsEditOverlay::populate_picker() {
         return;
     }
     picker_search_debounce_.cancel();
+    picker_dropped_ = false;
     cached_spools_.clear();
     cached_searchables_.clear();
     listed_.clear();

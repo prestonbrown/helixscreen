@@ -87,7 +87,7 @@ class ToolOffsetCalibrationPanel : public OverlayBase {
     const char* xml_component() const override {
         return "calibration_tool_offset_panel";
     }
-    /// Freed on close; the next open rebuilds it.
+    /// Freed on close, or kept for a fast reopen (OverlayRetention).
     bool destroy_on_close() const override {
         return true;
     }

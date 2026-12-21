@@ -24,7 +24,7 @@ class ColdPullOverlay : public OverlayBase {
     const char* xml_component() const override {
         return "cold_pull_overlay";
     }
-    /// Freed on close; each opening builds from the runner's current state.
+    /// Freed on close, or kept; its widgets bind the runner's subjects.
     bool destroy_on_close() const override {
         return true;
     }

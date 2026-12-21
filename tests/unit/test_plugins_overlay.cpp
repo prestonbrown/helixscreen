@@ -7,6 +7,7 @@
 #include "ui_nav_manager.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/kept_overlay_trees.h"
 #include "../test_helpers/plugin_host_test_support.h"
 #include "display_settings_manager.h"
 #include "plugin_consent.h"
@@ -242,3 +243,34 @@ TEST_CASE_METHOD(ListFx, "populate_rows after the screen closed is a no-op",
 }
 
 #endif // HELIX_HAS_PLUGINS
+
+TEST_CASE_METHOD(ListFx, "a kept Plugins tree shows a plugin enabled while it was closed",
+                 "[plugin][plugins_overlay][overlay_retention]") {
+    helix::test::KeptOverlayTrees kept;
+    rig = std::make_unique<HostRig>(json::object());
+    rig->host->load_from(kPluginsDir);
+    PluginsOverlay& ov = get_plugins_overlay();
+    const auto open_overlay = [&] {
+        REQUIRE(ov.show(lv_screen_active()));
+        drain();
+        process_lvgl(50);
+        root = ov.root();
+    };
+
+    open_overlay();
+    REQUIRE(desc_text(row("hello")).find("disabled") != std::string::npos);
+    lv_obj_t* first = root;
+    NavigationManager::instance().go_back();
+    process_lvgl(600);
+    drain();
+    REQUIRE(ov.root() == first);
+
+    REQUIRE(rig->host->enable("hello"));
+    open_overlay();
+    CHECK(root == first);
+    CHECK(desc_text(row("hello")).find("loaded") != std::string::npos);
+
+    NavigationManager::instance().go_back();
+    process_lvgl(600);
+    drain();
+}

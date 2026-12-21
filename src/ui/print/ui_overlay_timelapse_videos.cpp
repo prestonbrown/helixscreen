@@ -170,10 +170,12 @@ lv_obj_t* TimelapseVideosOverlay::create(lv_obj_t* parent) {
 
     video_grid_container_ =
         helix::ui::find_required(overlay_root_, "video_grid_container", get_name());
+    return overlay_root_;
+}
+
+void TimelapseVideosOverlay::before_show() {
     // The grid shows, empty, until this open's listing says otherwise.
     lv_subject_set_int(&videos_empty_subject_, 0);
-
-    return overlay_root_;
 }
 
 void TimelapseVideosOverlay::on_activate() {
@@ -1157,6 +1159,8 @@ lv_obj_t* TimelapseVideosOverlay::create(lv_obj_t*) {
 void TimelapseVideosOverlay::on_activate() {
     OverlayBase::on_activate();
 }
+
+void TimelapseVideosOverlay::before_show() {}
 
 void TimelapseVideosOverlay::on_deactivating(DeactivateReason) {}
 

@@ -450,7 +450,8 @@ bool CameraStream::configure_from_printer(std::string&, std::string&) {
 // Reports failure rather than returning silently: the debug-bundle modal shows
 // a progress state with no buttons while it waits for this callback, so never
 // invoking it strands the user there with no way out but a reboot.
-void DebugBundleCollector::upload_async(const BundleOptions&, ResultCallback callback) {
+void DebugBundleCollector::upload_async(const BundleOptions&, ResultCallback callback,
+                                        std::function<void()>) {
     if (callback) {
         BundleResult result;
         result.success = false;

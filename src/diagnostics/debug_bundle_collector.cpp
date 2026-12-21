@@ -30,6 +30,7 @@
 #include "printer_profile_state.h"
 #include "printer_state.h"
 #include "printer_versions_state.h"
+#include "system/bundle_timeline.h"
 #include "system/crash_history.h"
 #include "system/crash_record.h"
 #include "system/diag_upload_gate.h"
@@ -73,12 +74,21 @@ namespace helix {
 
 namespace {
 double read_uptime_s();
+
+/// The timeline of the bundle run on this thread, so collect() adds its steps
+/// to the same record as the dump, gzip and upload that follow it.
+BundleTimeline*& active_timeline() {
+    thread_local BundleTimeline* timeline = nullptr;
+    return timeline;
+}
 } // namespace
 
 // Main collect
 
 json DebugBundleCollector::collect(const BundleOptions& options) {
     json bundle;
+    BundleTimeline local_timeline;
+    BundleTimeline& tl = active_timeline() ? *active_timeline() : local_timeline;
 
     bundle["version"] = HELIX_VERSION;
     // The commit the binary was built from: scripts/debug-bundle.sh flags one
@@ -113,6 +123,8 @@ json DebugBundleCollector::collect(const BundleOptions& options) {
         spdlog::warn("[DebugBundle] Failed to collect diagnostics: {}", e.what());
     }
 
+    tl.mark("diagnostics");
+
     try {
         bundle["system"] = collect_system_info(
             diag, helix::diag::collect_host_census("", options.printer.print_active));
@@ -120,6 +132,8 @@ json DebugBundleCollector::collect(const BundleOptions& options) {
         spdlog::warn("[DebugBundle] Failed to collect system info: {}", e.what());
         bundle["system"] = json{{"error", e.what()}};
     }
+
+    tl.mark("system");
 
     // The resolved layout. A sibling of `system` rather than a nesting of it:
     // `system` answers what the machine is, this answers where this process put
@@ -131,6 +145,8 @@ json DebugBundleCollector::collect(const BundleOptions& options) {
         bundle["diagnostics"] = json{{"error", e.what()}};
     }
 
+    tl.mark("diagnostics_info");
+
     // Why the in-app updater is (or isn't) usable on this device. Kept as a
     // top-level sibling of `system` because the answer to "cannot update" is a
     // handful of specific predicates, not general host facts.
@@ -141,6 +157,8 @@ json DebugBundleCollector::collect(const BundleOptions& options) {
         bundle["update"] = json{{"error", e.what()}};
     }
 
+    tl.mark("update");
+
     try {
         // Only upload_async() may fill options.printer: it captures on the main
         // thread, and this runs on the slow lane where PrinterState is not safe
@@ -150,6 +168,8 @@ json DebugBundleCollector::collect(const BundleOptions& options) {
         spdlog::warn("[DebugBundle] Failed to collect printer info: {}", e.what());
         bundle["printer"] = json{{"error", e.what()}};
     }
+
+    tl.mark("printer");
 
     // Sanitized like klipper_log/moonraker_log below. This is defence in depth,
     // not the primary control: it catches MACs, tokens and emails, but an SSID
@@ -164,6 +184,8 @@ json DebugBundleCollector::collect(const BundleOptions& options) {
         spdlog::warn("[DebugBundle] Failed to collect log tail: {}", e.what());
     }
 
+    tl.mark("log_tail");
+
     // Link telemetry only (frequency, RSSI, quality, retry counters): no SSID,
     // BSSID or MAC may enter this section.
     bundle["network"] = helix::WifiLinkMonitor::instance().to_json();
@@ -175,6 +197,8 @@ json DebugBundleCollector::collect(const BundleOptions& options) {
         }
     }
 
+    tl.mark("network_ui_perf");
+
     // log_meta records the active sink target, the persistent level, and whether
     // the log_tail came from the live ring buffer or the on-disk cascade — so a
     // future reader knows whether debug detail was even being captured.
@@ -183,6 +207,8 @@ json DebugBundleCollector::collect(const BundleOptions& options) {
     } catch (const std::exception& e) {
         spdlog::warn("[DebugBundle] Failed to collect log meta: {}", e.what());
     }
+
+    tl.mark("log_meta");
 
     // The launcher records every helix-screen exit code; the app's own log
     // cannot outlive the process it describes.
@@ -196,6 +222,8 @@ json DebugBundleCollector::collect(const BundleOptions& options) {
     } catch (const std::exception& e) {
         spdlog::warn("[DebugBundle] Failed to collect launcher log: {}", e.what());
     }
+
+    tl.mark("launcher_log");
 
     // Crash data: report text, history, and device ID for R2 cross-referencing.
     // Use the canonical resolver so we look in the same directory CrashReporter
@@ -249,12 +277,16 @@ json DebugBundleCollector::collect(const BundleOptions& options) {
         spdlog::warn("[DebugBundle] Failed to collect crash data: {}", e.what());
     }
 
+    tl.mark("crash_data");
+
     try {
         bundle["touch"] = collect_touch_info();
     } catch (const std::exception& e) {
         spdlog::warn("[DebugBundle] Failed to collect touch info: {}", e.what());
         bundle["touch"] = json{{"error", e.what()}};
     }
+
+    tl.mark("touch");
 
     try {
         bundle["settings"] = collect_sanitized_settings();
@@ -263,8 +295,12 @@ json DebugBundleCollector::collect(const BundleOptions& options) {
         bundle["settings"] = json{{"error", e.what()}};
     }
 
+    tl.mark("settings");
+
     // Read once: the moonraker and filament_system sections both select from it.
     const json object_list = fetch_object_list(get_moonraker_url());
+
+    tl.mark("object_list");
 
     try {
         bundle["moonraker"] = collect_moonraker_info(options.printer, object_list);
@@ -272,6 +308,8 @@ json DebugBundleCollector::collect(const BundleOptions& options) {
         spdlog::warn("[DebugBundle] Failed to collect moonraker info: {}", e.what());
         bundle["moonraker"] = json{{"error", e.what()}};
     }
+
+    tl.mark("moonraker");
 
     // Always, not only when the REST calls failed: knowing Moonraker was up AND
     // where it was bound is the control case that makes the down-case readable.
@@ -282,6 +320,8 @@ json DebugBundleCollector::collect(const BundleOptions& options) {
         bundle["moonraker_local"] = json{{"error", e.what()}};
     }
 
+    tl.mark("moonraker_local");
+
     // A daemon that exited on its own leaves no trace in its log; the kernel
     // says whether it was OOM-killed or crashed.
     try {
@@ -291,12 +331,16 @@ json DebugBundleCollector::collect(const BundleOptions& options) {
         bundle["kernel_log"] = json{{"error", e.what()}};
     }
 
+    tl.mark("kernel_log");
+
     try {
         bundle["filament_system"] = collect_filament_system_info(object_list);
     } catch (const std::exception& e) {
         spdlog::warn("[DebugBundle] Failed to collect filament system info: {}", e.what());
         bundle["filament_system"] = json{{"error", e.what()}};
     }
+
+    tl.mark("filament_system");
 
     try {
         auto platform_files = collect_platform_files();
@@ -308,6 +352,8 @@ json DebugBundleCollector::collect(const BundleOptions& options) {
         bundle["platform_files"] = json{{"error", e.what()}};
     }
 
+    tl.mark("platform_files");
+
     try {
         auto printer_config = collect_printer_config();
         if (!printer_config.empty()) {
@@ -317,6 +363,8 @@ json DebugBundleCollector::collect(const BundleOptions& options) {
         spdlog::warn("[DebugBundle] Failed to collect printer config: {}", e.what());
         bundle["printer_config"] = json{{"error", e.what()}};
     }
+
+    tl.mark("printer_config");
 
     try {
         json plugin_response;
@@ -331,6 +379,8 @@ json DebugBundleCollector::collect(const BundleOptions& options) {
         bundle["event_journal"] = json{{"error", e.what()}};
     }
 
+    tl.mark("event_journal");
+
     std::string klipper_log;
     LogOrigin klipper_origin;
     if (options.include_klipper_logs) {
@@ -340,6 +390,8 @@ json DebugBundleCollector::collect(const BundleOptions& options) {
             spdlog::warn("[DebugBundle] Failed to collect klipper log: {}", e.what());
         }
     }
+
+    tl.mark("klipper_log", klipper_log.size());
 
     std::string moonraker_log;
     if (options.include_moonraker_logs) {
@@ -352,6 +404,8 @@ json DebugBundleCollector::collect(const BundleOptions& options) {
             spdlog::warn("[DebugBundle] Failed to collect moonraker log: {}", e.what());
         }
     }
+
+    tl.mark("moonraker_log", moonraker_log.size());
 
     // A klippy.log tail is only evidence if it covers the running Klippy: a
     // file last written before Klippy's latest connection is some earlier
@@ -373,6 +427,7 @@ json DebugBundleCollector::collect(const BundleOptions& options) {
         }
         bundle["klipper_log"] = klipper_log;
     }
+    tl.mark("klipper_log_meta");
 
     return bundle;
 }
@@ -3158,14 +3213,35 @@ DebugBundleCollector::PreparedBundle DebugBundleCollector::prepare(const BundleO
 }
 
 std::vector<uint8_t> DebugBundleCollector::build_compressed(const PreparedBundle& prepared) {
-    spdlog::info("[DebugBundle] Collecting debug bundle...");
-    json bundle = prepared.collect ? prepared.collect(prepared.options) : collect(prepared.options);
-    std::string json_str = helix::json_util::safe_dump(bundle);
-    spdlog::info("[DebugBundle] Compressing {} bytes...", json_str.size());
-    return gzip_compress(json_str);
+    BundleTimeline timeline;
+    return build_compressed_timed(prepared, timeline);
 }
 
-void DebugBundleCollector::upload_async(const BundleOptions& options, ResultCallback callback) {
+std::vector<uint8_t> DebugBundleCollector::build_compressed_timed(const PreparedBundle& prepared,
+                                                                  BundleTimeline& timeline) {
+    spdlog::info("[DebugBundle] Collecting debug bundle...");
+    BundleTimeline*& active = active_timeline();
+    active = &timeline;
+    json bundle;
+    try {
+        bundle = prepared.collect ? prepared.collect(prepared.options) : collect(prepared.options);
+    } catch (...) {
+        active = nullptr;
+        throw;
+    }
+    active = nullptr;
+    // The time after collect()'s last own step, so no step is billed to json_dump.
+    timeline.mark("collect_tail");
+    std::string json_str = helix::json_util::safe_dump(bundle);
+    timeline.mark("json_dump", json_str.size());
+    spdlog::info("[DebugBundle] Compressing {} bytes...", json_str.size());
+    auto compressed = gzip_compress(json_str);
+    timeline.mark("gzip", compressed.size());
+    return compressed;
+}
+
+void DebugBundleCollector::upload_async(const BundleOptions& options, ResultCallback callback,
+                                        std::function<void()> on_uploading) {
     // The upload gate, before any collection or worker submission: a build that
     // may not ship diagnostics must not even assemble a bundle off-device
     // (prestonbrown/helixscreen#1410). The callback fires synchronously on the
@@ -3193,11 +3269,13 @@ void DebugBundleCollector::upload_async(const BundleOptions& options, ResultCall
     // to avoid head-of-line blocking REST calls AND to avoid raw std::thread spawn,
     // which crashes with std::terminate on AD5M under thread exhaustion (#837, #724).
     helix::http::HttpExecutor::slow().submit([prepared = std::move(prepared),
-                                              callback = std::move(callback), url]() {
+                                              callback = std::move(callback), url,
+                                              on_uploading = std::move(on_uploading)]() {
         BundleResult result;
+        BundleTimeline timeline;
 
         try {
-            const std::vector<uint8_t> compressed = build_compressed(prepared);
+            const std::vector<uint8_t> compressed = build_compressed_timed(prepared, timeline);
 
             if (compressed.empty()) {
                 result.error_message = "Compression failed";
@@ -3207,11 +3285,21 @@ void DebugBundleCollector::upload_async(const BundleOptions& options, ResultCall
             }
 
             spdlog::info("[DebugBundle] Uploading {} bytes...", compressed.size());
+            if (on_uploading) {
+                helix::ui::queue_update("DebugBundleCollector::on_uploading", on_uploading);
+            }
 
+            const auto post_start = BundleTimeline::Clock::now();
             auto [status, response_body] = helix::ingest::post(
                 url,
                 std::string(reinterpret_cast<const char*>(compressed.data()), compressed.size()),
                 30, "gzip");
+            timeline.record("upload",
+                            std::chrono::duration_cast<std::chrono::milliseconds>(
+                                BundleTimeline::Clock::now() - post_start)
+                                .count(),
+                            compressed.size());
+            timeline.log_summary();
 
             if (status >= 200 && status < 300) {
                 try {

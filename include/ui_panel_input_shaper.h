@@ -127,7 +127,7 @@ class InputShaperPanel : public OverlayBase {
      * @brief Get human-readable overlay name
      * @return "Input Shaper"
      */
-    /// Freed on close; the next open rebuilds it.
+    /// Freed on close, or kept for a fast reopen (OverlayRetention).
     bool destroy_on_close() const override {
         return true;
     }

@@ -31,6 +31,9 @@ class PreheatWidget : public PanelWidget {
     void set_config(const nlohmann::json& config) override;
     void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
     void detach() override;
+    /// The heater icons pulse only while the panel shows the tile.
+    void on_activate() override;
+    void on_deactivate() override;
 
     /// Nozzle/bed targets this widget would apply for preset slot `slot`.
     /// Pure function of the user's configured preset materials + the filament

@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include <bitset>
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
@@ -86,6 +87,15 @@ class Regex {
     int marks_ = 0;
     bool icase_ = false;
     bool anchored_ = false;
+    /// Bytes a match can start with; a search skips every other start. Off
+    /// when the pattern can match without consuming a byte.
+    std::bitset<256> first_;
+    bool use_first_ = false;
+    /// Byte sets every match consumes one of (each narrow Char or Class on
+    /// every path to Match): a subject missing any of them cannot match.
+    std::vector<std::bitset<256>> needs_;
+
+    void plan_search();
 };
 
 /// Result of a search or match, like std::smatch. Positions are relative to

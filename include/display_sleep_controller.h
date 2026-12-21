@@ -151,6 +151,10 @@ class DisplaySleepController {
     /// off, and the sleep callbacks: the whole of an instant sleep, and the end of a fade out.
     void finish_sleep_entry(SleepMechanism mechanism, int timeout_sec);
 
+    /// Moves an Android sleep under way between the overlay and host sleep when Android
+    /// starts or stops keeping the panel awake (an unplug under "Stay awake").
+    void follow_host_never_sleeps(bool host_never_sleeps);
+
     /// The fade style for a sleep taking @p mechanism, resolved from the backlight, the
     /// backend and the animation setting each time.
     SleepFadeMode fade_mode_for(SleepMechanism mechanism) const;
@@ -266,6 +270,9 @@ class DisplaySleepController {
     bool m_keep_screen_on = true;
     /// Android window brightness override is at its minimum (kiosk overlay sleep).
     bool m_window_dimmed = false;
+
+    /// When an Android sleep last asked whether Android keeps the panel awake.
+    uint32_t m_never_sleeps_checked_ms = 0;
 
     /// HelixActivity.onResume() counter captured at host-sleep entry.
     int m_resume_seq_at_sleep = 0;
