@@ -148,10 +148,11 @@ def _load_sibling(name: str) -> Optional[Any]:
 
 
 helix_capabilities = _load_sibling("helix_capabilities")
-# Dependencies first: helix_3mf, helix_analysis and helix_plr import these by name.
+# Dependencies first: helix_3mf, helix_analysis, helix_config and helix_plr import these by name.
 helix_file_queue = _load_sibling("helix_file_queue")
 helix_gcode_reader = _load_sibling("helix_gcode_reader")
 helix_3mf = _load_sibling("helix_3mf")
+helix_config = _load_sibling("helix_config")
 helix_plr_scan = _load_sibling("helix_plr_scan")
 helix_plr_render = _load_sibling("helix_plr_render")
 helix_plr_qidi = _load_sibling("helix_plr_qidi")
@@ -159,7 +160,6 @@ helix_plr = _load_sibling("helix_plr")
 helix_analysis = _load_sibling("helix_analysis")
 helix_fitcheck = _load_sibling("helix_fitcheck")
 helix_journal = _load_sibling("helix_journal")
-helix_config = _load_sibling("helix_config")
 helix_edits = _load_sibling("helix_edits")
 helix_print_hooks = _load_sibling("helix_print_hooks")
 # Dependencies first: helix_storage imports helix_photos by name.

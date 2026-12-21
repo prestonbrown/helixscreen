@@ -3763,6 +3763,63 @@ def test_mesh_include_add_appends_after_a_file_with_no_final_newline(plr):
     assert printer_cfg(plr).read_text().startswith("[printer]\nkinematics: corexy\n#")
 
 
+AUTOSAVE_TAIL = (
+    "\n"
+    "#*# <---------------------- SAVE_CONFIG ---------------------->\n"
+    "#*# DO NOT EDIT THIS BLOCK OR BELOW. The contents are auto-generated.\n"
+    "#*#\n"
+    "#*# [stepper_z]\n"
+    "#*# position_endstop = 1.234\n"
+    "#*#\n"
+    "#*# [bed_mesh default]\n"
+    "#*# version = 1\n")
+MESH_LINES = (
+    "# Added by HelixScreen: lets a power-loss resume reload the print's bed mesh\n"
+    "[include helix-plr/*.cfg]\n")
+
+
+def test_mesh_include_add_goes_above_the_autosave_block(plr):
+    head = "[printer]\nkinematics: corexy\n"
+    cfg = printer_cfg(plr, head + AUTOSAVE_TAIL)
+    reply = run(plr.handle_mesh_include(Req(action="add")))
+    assert reply == {"present": True, "changed": True}
+    assert cfg.read_text() == head + MESH_LINES + AUTOSAVE_TAIL
+
+
+def test_mesh_include_below_the_autosave_block_is_moved_above_it(plr):
+    head = "[printer]\nkinematics: corexy\n"
+    cfg = printer_cfg(plr, head + AUTOSAVE_TAIL + MESH_LINES)
+    assert run(plr.handle_mesh_include(Req())) == {"present": False}
+    reply = run(plr.handle_mesh_include(Req(action="add")))
+    assert reply == {"present": True, "changed": True}
+    assert cfg.read_text() == head + MESH_LINES + AUTOSAVE_TAIL
+    assert run(plr.handle_mesh_include(Req())) == {"present": True}
+
+
+def test_mesh_include_move_leaves_a_hand_include_above_the_block_alone(plr):
+    head = "[printer]\n[include helix-plr/*.cfg]\n"
+    cfg = printer_cfg(plr, head + AUTOSAVE_TAIL + MESH_LINES)
+    run(plr.handle_mesh_include(Req(action="add")))
+    assert cfg.read_text() == head + AUTOSAVE_TAIL
+
+
+def test_mesh_include_add_below_a_block_in_a_file_with_no_final_newline(plr):
+    head = "[printer]\n"
+    tail = AUTOSAVE_TAIL.rstrip("\n")
+    cfg = printer_cfg(plr, head + tail)
+    run(plr.handle_mesh_include(Req(action="add")))
+    assert cfg.read_text() == head + MESH_LINES + tail
+
+
+def test_mesh_include_add_in_autosave_file_is_idempotent(plr):
+    cfg = printer_cfg(plr, "[printer]\n" + AUTOSAVE_TAIL)
+    run(plr.handle_mesh_include(Req(action="add")))
+    once = cfg.read_text()
+    assert run(plr.handle_mesh_include(Req(action="add"))) == {"present": True,
+                                                               "changed": False}
+    assert cfg.read_text() == once
+
+
 def test_mesh_include_add_is_idempotent(plr):
     printer_cfg(plr, "[printer]\n")
     assert run(plr.handle_mesh_include(Req(action="add"))) == {"present": True,

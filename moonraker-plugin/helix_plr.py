@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, NamedTuple, Optional, Tuple
 
 # helix_print.py loads its siblings into sys.modules in dependency order.
+import helix_config
 import helix_gcode_reader
 import helix_plr_render
 import helix_plr_scan
@@ -926,22 +927,57 @@ def offer_verdict(i: OfferInputs) -> OfferVerdict:
 # The mesh-include line in printer.cfg
 # ============================================================================
 
+def _line_ends_stripped(lines: List[str]) -> List[str]:
+    return [l.rstrip("\r\n") for l in lines]
+
+
+def _ours_after_autosave(lines: List[str]) -> List[int]:
+    """Indexes of our marker and include lines that sit below Klipper's
+    SAVE_CONFIG header, where Klipper discards the whole autosave block."""
+    header = helix_config.find_autosave_header(_line_ends_stripped(lines))
+    if header is None:
+        return []
+    return [i for i in range(header, len(lines))
+            if lines[i].strip() in (MESH_INCLUDE_MARKER, MESH_INCLUDE_LINE)]
+
+
 def mesh_include_present(text: str) -> bool:
-    """True when printer.cfg's text carries the include line, whosever hand
-    added it: a resume then reloads the saved mesh."""
-    return any(line.strip() == MESH_INCLUDE_LINE for line in text.splitlines())
+    """True when printer.cfg's text carries the include line above any
+    SAVE_CONFIG block, whosever hand added it: a resume then reloads the saved
+    mesh. A line below the block is not present: add moves it."""
+    lines = text.splitlines(True)
+    return (any(l.strip() == MESH_INCLUDE_LINE for l in lines)
+            and not _ours_after_autosave(lines))
 
 
 def add_mesh_include(text: str) -> Optional[str]:
-    """`text` with the marker and include appended, or None when the include
-    is already there. A marker left behind by a hand-removed include is
-    dropped first, so the file never carries two."""
+    """`text` with the marker and include placed above the SAVE_CONFIG block
+    (at the end when there is none), or None when the include is already
+    there. Our lines found below the block are moved above it and nothing else
+    changes. A marker left behind by a hand-removed include is dropped first,
+    so the file never carries two."""
     if mesh_include_present(text):
         return None
-    if any(line.strip() == MESH_INCLUDE_MARKER for line in text.splitlines()):
+    lines = text.splitlines(True)
+    below = _ours_after_autosave(lines)
+    if below:
+        lines = [l for i, l in enumerate(lines) if i not in below]
+        text = "".join(lines)
+        if any(l.strip() == MESH_INCLUDE_LINE for l in lines):
+            return text
+    elif any(l.strip() == MESH_INCLUDE_MARKER for l in lines):
         text, _ = strip_mesh_include(text)
-    prefix = text if text == "" or text.endswith("\n") else text + "\n"
-    return prefix + MESH_INCLUDE_MARKER + "\n" + MESH_INCLUDE_LINE + "\n"
+        lines = text.splitlines(True)
+    insert = MESH_INCLUDE_MARKER + "\n" + MESH_INCLUDE_LINE + "\n"
+    header = helix_config.find_autosave_header(_line_ends_stripped(lines))
+    if header is None:
+        prefix = text if text == "" or text.endswith("\n") else text + "\n"
+        return prefix + insert
+    # Klipper writes a blank line above its header; the include goes above it.
+    at = header
+    while at > 0 and not lines[at - 1].strip():
+        at -= 1
+    return "".join(lines[:at]) + insert + "".join(lines[at:])
 
 
 def strip_mesh_include(text: str) -> Tuple[str, int]:

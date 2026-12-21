@@ -208,17 +208,23 @@ class ConfigTree:
 # Reading
 # ============================================================================
 
+def find_autosave_header(lines: List[str]) -> Optional[int]:
+    """Index of the first SAVE_CONFIG header line (lines without their line
+    ends), whether or not the block under it is intact."""
+    header = len(AUTOSAVE_HEADER_LINES)
+    # Klipper finds the header after a newline, so never on the first line.
+    for i in range(1, len(lines) - header + 1):
+        if tuple(lines[i:i + header]) == AUTOSAVE_HEADER_LINES:
+            return i
+    return None
+
+
 def split_autosave(lines: List[str]) -> Optional[int]:
     """Index of the first SAVE_CONFIG header line in the root file's lines, or
     None when there is no block or Klipper would read it as corrupted (and so
     as plain comments)."""
     header = len(AUTOSAVE_HEADER_LINES)
-    start = None
-    # Klipper finds the header after a newline, so never on the first line.
-    for i in range(1, len(lines) - header + 1):
-        if tuple(lines[i:i + header]) == AUTOSAVE_HEADER_LINES:
-            start = i
-            break
+    start = find_autosave_header(lines)
     if start is None:
         return None
     if any(line.startswith("#*# ") for line in lines[:start]):
