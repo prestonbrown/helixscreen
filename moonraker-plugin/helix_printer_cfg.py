@@ -15,6 +15,7 @@ import os
 from pathlib import Path
 from typing import Callable, Optional, Tuple
 
+import helix_config
 import helix_gcode_reader
 
 # printer.cfg's single rolling backup, beside the file.
@@ -33,16 +34,39 @@ def strip_include(text: str, marker: str, line: str) -> Tuple[str, int]:
     return "".join(kept), len(lines) - len(kept)
 
 
+def _header_at(lines: list) -> Optional[int]:
+    """Where the SAVE_CONFIG header sits in `lines` (line endings kept)."""
+    return helix_config.find_autosave_header([l.rstrip("\r\n") for l in lines])
+
+
 def add_include(text: str, marker: str, line: str) -> Optional[str]:
-    """`text` with the marker and include appended, or None when the include
+    """`text` with the marker and include added above the SAVE_CONFIG block
+    (Klipper discards the saved values when anything but the block follows its
+    header), or at the end when there is none. Returns None when the include
     is already there. A marker left behind by a hand-removed include is
-    dropped first, so the file never carries two."""
-    if include_present(text, line):
+    dropped first, so the file never carries two; an include sitting below
+    the header moves above it and nothing else changes."""
+    lines = text.splitlines(True)
+    header = _header_at(lines)
+    below = header is not None and any(l.strip() == line for l in lines[header:])
+    if include_present(text, line) and not below:
         return None
-    if any(l.strip() == marker for l in text.splitlines()):
-        text, _ = strip_include(text, marker, line)
-    prefix = text if text == "" or text.endswith("\n") else text + "\n"
-    return prefix + marker + "\n" + line + "\n"
+    ours = (marker, line)
+    if below:
+        lines = lines[:header] + [l for l in lines[header:] if l.strip() not in ours]
+    elif any(l.strip() == marker for l in lines):
+        lines = [l for l in lines if l.strip() != marker]
+        header = _header_at(lines)
+    block = [marker + "\n", line + "\n"]
+    if header is None:
+        if lines and not lines[-1].endswith("\n"):
+            lines[-1] += "\n"
+        return "".join(lines + block)
+    # Stay clear of the blank line Klipper writes before its header.
+    at = header
+    while at > 0 and not lines[at - 1].strip():
+        at -= 1
+    return "".join(lines[:at] + block + lines[at:])
 
 
 def write_change(path: Path, old_text: str, new_text: str,

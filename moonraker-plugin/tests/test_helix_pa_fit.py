@@ -164,3 +164,28 @@ def test_a_log_without_flow_steps_reports_instead_of_raising():
     assert not result["reliable"]
     assert result["fitted"] is None
     assert result["problems"]
+
+
+def _table(scores):
+    return [{"k": 0.01 * i, "down": m, "down_se": 0.01} for i, m in enumerate(scores)]
+
+
+def test_a_noisy_early_dip_gives_no_crossing():
+    # The score dips below zero at K 0.01, climbs back, and only crosses for
+    # good at K 0.04: the first crossing is noise, so there is no answer.
+    assert fit._crossing(_table([0.2, -0.05, 0.1, 0.05, -0.1, -0.3]), "down") == (None, None)
+
+
+def test_a_clean_crossing_is_interpolated():
+    k, _ = fit._crossing(_table([0.3, 0.1, -0.1, -0.3]), "down")
+    assert k == pytest.approx(0.015)
+
+
+def test_an_inverted_load_cell_gives_the_same_k():
+    pressure, moves, marks = _run("pla220_06_run4")
+    upright = fit.analyse(pressure, moves, marks)
+    # Reflect about a constant well above the data so every sample stays positive.
+    flipped = fit.analyse([(t, 1_000_000 - v) for t, v in pressure], moves, marks)
+    assert upright["reliable"], upright["problems"]
+    assert flipped["fitted"] == upright["fitted"]
+    assert flipped["reliable"], flipped["problems"]

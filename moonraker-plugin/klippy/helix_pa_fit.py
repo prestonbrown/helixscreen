@@ -121,10 +121,14 @@ def _window(samples, times, t0, t1):
 
 def _crossing(table, key):
     """K where a falling per-value score crosses zero, interpolated between
-    the two tested values that straddle it, with its standard deviation."""
-    for r0, r1 in zip(table, table[1:]):
+    the two tested values that straddle it, with its standard deviation.
+    A score that climbs back to zero or above after crossing is noise on a
+    curve that does not fall with PA, and gives no crossing."""
+    for i, (r0, r1) in enumerate(zip(table, table[1:])):
         m0, m1 = r0[key], r1[key]
         if m0 is not None and m1 is not None and m0 >= 0 > m1:
+            if any(r[key] is not None and r[key] >= 0 for r in table[i + 2:]):
+                return None, None
             slope = (m0 - m1) / (r1["k"] - r0["k"])
             return r0["k"] + m0 / slope, max(r0[key + "_se"], r1[key + "_se"]) / slope
     return None, None
@@ -189,7 +193,10 @@ def analyse(pressure, moves, marks):
         return _no_result("no steady flow before the steps", glitches=glitches)
     p_slow, p_fast = statistics.median(pre_slow), statistics.median(pre_fast)
     noise = statistics.pstdev(resid)
-    step_counts = abs(p_fast - p_slow)
+    # Signed, so a load cell that reads force with the opposite sign scores
+    # the same as an upright one.
+    step_signed = p_fast - p_slow
+    step_counts = abs(step_signed)
     snr = step_counts / noise if noise else float("inf")
 
     table = []
@@ -205,7 +212,7 @@ def analyse(pressure, moves, marks):
             if len(early) < 10 or len(ref) < 10:
                 continue
             # Both scores are positive when the step is under-advanced.
-            e = (statistics.mean(early) - statistics.median(ref)) / step_counts
+            e = (statistics.mean(early) - statistics.median(ref)) / step_signed
             excess[kind].append(e if kind == "down" else -e)
         down, down_se = _mean_se(excess["down"])
         up, up_se = _mean_se(excess["up"])

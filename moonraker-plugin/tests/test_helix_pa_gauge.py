@@ -467,3 +467,134 @@ def test_the_fit_runs_beside_an_extras_module_named_like_the_stdlib(tmp_path):
     proc = subprocess.run(gauge.fit_argv(str(fit), str(out), "missing"),
                           capture_output=True, text=True)
     assert "extras shadow" not in proc.stderr
+
+
+# --- a calibration that fails midway ----------------------------------------
+
+class _Heater:
+    def get_status(self, _):
+        return {"target": 220.}
+
+
+class _Extruder:
+    def get_heater(self):
+        return _Heater()
+
+    def get_status(self, _):
+        return {"pressure_advance": 0.05}
+
+
+class _Toolhead:
+    def get_extruder(self):
+        return _Extruder()
+
+    def get_status(self, _):
+        return {"homed_axes": "xyz"}
+
+
+class _Gcmd:
+    error = RuntimeError
+
+    def __init__(self, **params):
+        self.params = params
+        self.said = []
+
+    def get(self, key, default=None):
+        return self.params.get(key, default)
+
+    def get_int(self, key, default=None, **_):
+        return int(self.params.get(key, default))
+
+    def get_float(self, key, default=None, **_):
+        return float(self.params.get(key, default))
+
+    def respond_info(self, text):
+        self.said.append(text)
+
+
+def _failing_sweep(monkeypatch, **params):
+    """A companion whose sweep dies after the force log started."""
+    monkeypatch.setattr(gauge, "preflight", lambda profile, status_of: None)
+    monkeypatch.setattr(gauge, "feed_start_gcode", lambda profile, status_of: [])
+    monkeypatch.setattr(gauge, "warmup_gcode", lambda profile: [])
+    monkeypatch.setattr(gauge, "sweep_gcode", lambda profile, ks: ["SWEEP"])
+    companion = _ready({"toolhead": _Toolhead(), "heaters": object()})
+    companion.available = True
+    companion.profile = {"goto": [], "feed_stop": ["FEED_STOP"], "wipe": [], "park": ["PARK"]}
+    companion.reactor = SimpleNamespace(monotonic=lambda: 0.0, pause=lambda t: None)
+    companion.source = SimpleNamespace(ended=0)
+    companion.source.end = lambda: setattr(companion.source, "ended", companion.source.ended + 1)
+    scripts = []
+
+    def run(script):
+        scripts.append(script)
+        if script == "SWEEP":
+            companion.logging = True
+            raise RuntimeError("sweep died")
+    companion.gcode = SimpleNamespace(run_script_from_command=run)
+    with pytest.raises(RuntimeError, match="sweep died"):
+        companion.cmd_HELIX_PA_CALIBRATE(_Gcmd(**params))
+    return companion, scripts
+
+
+def test_a_sweep_that_raises_ends_the_stream_restores_pa_and_cools_the_heater(monkeypatch):
+    companion, scripts = _failing_sweep(monkeypatch)
+    assert companion.logging is False
+    assert companion.source.ended == 1
+    assert companion.running is False
+    # PA comes back before the feed stops, and the heater is turned off.
+    assert scripts[-3:] == ["SET_PRESSURE_ADVANCE ADVANCE=0.0500", "FEED_STOP", "M104 S0"]
+
+
+def test_a_failing_feed_stop_cannot_skip_the_rest(monkeypatch):
+    monkeypatch.setattr(gauge, "preflight", lambda profile, status_of: None)
+    monkeypatch.setattr(gauge, "feed_start_gcode", lambda profile, status_of: [])
+    monkeypatch.setattr(gauge, "warmup_gcode", lambda profile: [])
+    monkeypatch.setattr(gauge, "sweep_gcode", lambda profile, ks: ["SWEEP"])
+    companion = _ready({"toolhead": _Toolhead(), "heaters": object()})
+    companion.available = True
+    companion.profile = {"goto": [], "feed_stop": ["FEED_STOP"], "wipe": [], "park": []}
+    companion.reactor = SimpleNamespace(monotonic=lambda: 0.0, pause=lambda t: None)
+    companion.source = SimpleNamespace(end=lambda: None)
+    scripts = []
+
+    def run(script):
+        scripts.append(script)
+        if script in ("SWEEP", "FEED_STOP"):
+            raise RuntimeError(script + " died")
+    companion.gcode = SimpleNamespace(run_script_from_command=run)
+    with pytest.raises(RuntimeError, match="SWEEP died"):
+        companion.cmd_HELIX_PA_CALIBRATE(_Gcmd())
+    assert scripts[-1] == "M104 S0"
+
+
+def test_a_failed_sweep_leaves_the_heater_on_inside_a_print_start(monkeypatch):
+    _, scripts = _failing_sweep(monkeypatch, PRINT_START=1)
+    assert "M104 S0" not in scripts
+    assert scripts[-2:] == ["SET_PRESSURE_ADVANCE ADVANCE=0.0500", "FEED_STOP"]
+
+
+def test_a_hung_fit_is_killed_and_reported(monkeypatch):
+    now = [0.0]
+    companion = _ready({})
+    companion.reactor = SimpleNamespace(
+        monotonic=lambda: now[0], pause=lambda t: now.__setitem__(0, t))
+
+    class Hung:
+        killed = False
+
+        def poll(self):
+            return -9 if self.killed else None
+
+        def kill(self):
+            self.killed = True
+
+        def communicate(self):
+            return b"", b""
+    proc = Hung()
+    monkeypatch.setattr(gauge.subprocess, "Popen", lambda *a, **k: proc)
+    result = companion._fit("helix_pa")
+    assert proc.killed
+    assert result["fitted"] is None and not result["reliable"]
+    assert "timed out" in result["problems"][0]
+    assert now[0] <= gauge.FIT_TIMEOUT + 1

@@ -50,3 +50,40 @@ def test_write_change_backs_up_the_old_text(tmp_path):
     pc.write_change(cfg, USER, USER + A_LINE + "\n")
     assert cfg.read_text() == USER + A_LINE + "\n"
     assert (tmp_path / ("printer.cfg" + pc.BACKUP_SUFFIX)).read_text() == USER
+
+
+SAVE = (
+    "\n#*# <---------------------- SAVE_CONFIG ---------------------->\n"
+    "#*# DO NOT EDIT THIS BLOCK OR BELOW. The contents are auto-generated.\n"
+    "#*#\n#*# [stepper_z]\n#*# position_endstop = 0.5\n"
+)
+BLOCK = A_MARK + "\n" + A_LINE + "\n"
+
+
+def test_add_goes_above_the_autosave_block():
+    assert pc.add_include(USER + SAVE, A_MARK, A_LINE) == USER + BLOCK + SAVE
+
+
+def test_add_without_a_blank_line_before_the_header():
+    save = SAVE.lstrip("\n")
+    assert pc.add_include(USER + save, A_MARK, A_LINE) == USER + BLOCK + save
+
+
+def test_an_include_below_the_header_moves_up_and_nothing_else_changes():
+    text = USER + SAVE + BLOCK
+    assert pc.add_include(text, A_MARK, A_LINE) == USER + BLOCK + SAVE
+
+
+def test_a_correctly_placed_include_is_left_alone():
+    assert pc.add_include(USER + BLOCK + SAVE, A_MARK, A_LINE) is None
+
+
+def test_repair_keeps_another_features_lines_below_untouched():
+    text = USER + SAVE + B_MARK + "\n" + B_LINE + "\n" + BLOCK
+    out = pc.add_include(text, A_MARK, A_LINE)
+    assert out == USER + BLOCK + SAVE + B_MARK + "\n" + B_LINE + "\n"
+
+
+def test_a_stray_marker_is_replaced_not_duplicated_above_the_block():
+    out = pc.add_include(USER + A_MARK + "\n" + SAVE, A_MARK, A_LINE)
+    assert out.count(A_MARK) == 1 and out == USER + BLOCK + SAVE
