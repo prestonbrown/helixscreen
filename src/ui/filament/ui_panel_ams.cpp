@@ -1273,6 +1273,10 @@ void AmsPanel::show_loading_error_modal() {
     if (backend->current_error().has_value()) {
         return;
     }
+    // The firmware's own coded raise already told the user.
+    if (backend->failure_reported_by_firmware()) {
+        return;
+    }
 
     // Create modal on first use (lazy initialization)
     if (!error_modal_) {

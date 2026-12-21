@@ -281,6 +281,7 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     [[nodiscard]] HeadFilamentOps head_filament_ops(int head) const override;
     void note_operation_pending() override;
     void note_operation_abandoned() override;
+    [[nodiscard]] bool failure_reported_by_firmware() const override;
 
   protected:
     AmsError do_change_tool(int tool_number) override;
@@ -1629,9 +1630,9 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// text is withdrawn. Under mutex_.
     BoxNotice box_notice_ = BoxNotice::None;
     std::string box_notice_detail_;
-    /// The Failed notice is a script Klipper refused with a coded `!!` raise,
-    /// which GcodeErrorRouter shows decoded; it settles to IDLE once AmsState
-    /// has seen it. Under mutex_.
+    /// The last failure is a script Klipper refused with a coded `!!` raise,
+    /// which GcodeErrorRouter shows decoded; its ERROR settles to IDLE once
+    /// AmsState has seen it. Cleared when a command starts. Under mutex_.
     bool failure_shown_by_console_ = false;
     /// The stopped command's message as last applied. Under mutex_.
     std::string box_stopped_message_;

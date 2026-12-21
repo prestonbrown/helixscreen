@@ -7,6 +7,7 @@
 // drive the router, the bridge and the presenter as production wires them.
 
 #include "ui_notification.h"
+#include "ui_panel_ams.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/gcode_error_router_test_access.h"
@@ -30,6 +31,7 @@
 #include "test_helpers/cfs_test_access.h"
 #include "test_helpers/telemetry_test_fixture.h"
 
+#include <algorithm>
 #include <fstream>
 #include <string>
 #include <vector>
@@ -104,7 +106,7 @@ struct RefusalSurfaceFixture : public LVGLUITestFixture {
 
     /// Klipper's answer to the app's script, as the request tracker delivers
     /// it: the ownership record the caller's promise earns, then the callback.
-    void script_refused(const std::string& klipper_message) {
+    void script_refused(const std::string& klipper_message, bool then_settle = true) {
         auto& calls = backend->wire().fake_client().rpc_calls;
         const auto it = std::find_if(calls.rbegin(), calls.rend(), [](const auto& c) {
             return c.method == "printer.gcode.script";
@@ -119,7 +121,9 @@ struct RefusalSurfaceFixture : public LVGLUITestFixture {
             rpc_error_correlation::record_caller_handled(err.message);
         }
         it->error_cb(err);
-        settle(0);
+        if (then_settle) {
+            settle(0);
+        }
     }
 
     void console(const std::string& line) {
@@ -191,18 +195,37 @@ TEST_CASE_METHOD(RefusalSurfaceFixture,
     feed(json{{"filament_switch_sensor filament_sensor", {{"filament_detected", true}}},
               {"box", {{"filament", 1}}}});
     bridge.start();
+    // The panel the sidebar sits on, with its own loading-error dialog.
+    ensure_ams_widgets_registered();
+    AmsPanel panel(get_printer_state(), nullptr);
+    panel.init_subjects();
+    auto* panel_obj = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "ams_panel", nullptr));
+    REQUIRE(panel_obj != nullptr);
+    panel.setup(panel_obj, test_screen());
+    panel.on_activate();
     settle(0);
 
     REQUIRE(backend->unload_filament(0).success());
     settle(0);
     // Klipper broadcasts the `!!` copy ahead of the script's answer.
     console(std::string("!! ") + kKey849);
-    script_refused(kKey849);
-    settle(400);
+    // Counted after every queue pass, as the screen would draw them.
+    size_t most = 0;
+    script_refused(kKey849, /*then_settle=*/false);
+    for (int i = 0; i < 10; ++i) {
+        helix::ui::UpdateQueue::instance().drain();
+        process_lvgl(20);
+        most = std::max(most, surfaces() + (panel.is_error_modal_visible() ? 1 : 0));
+    }
 
     INFO("first surface: " << shown_text());
-    CHECK(surfaces() == 1);
+    CHECK(most == 1);
     CHECK(shown_text().find("unit 1 slot A") != std::string::npos);
+
+    panel.on_deactivate(DeactivateReason::NavigateAway);
+    panel.clear_panel_reference();
+    lv_obj_delete(panel_obj);
+    settle(0);
 }
 
 TEST_CASE_METHOD(RefusalSurfaceFixture, "A box.py refusal shows one dialog with the module's words",

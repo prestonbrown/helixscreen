@@ -1648,6 +1648,11 @@ void AmsBackendCfs::note_operation_pending() {
     }
 }
 
+bool AmsBackendCfs::failure_reported_by_firmware() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return failure_shown_by_console_;
+}
+
 void AmsBackendCfs::note_operation_abandoned() {
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -4042,6 +4047,7 @@ void AmsBackendCfs::begin_phase_tracking() {
     clear_box_notice_locked(BoxNotice::UserStop);
     clear_box_notice_locked(BoxNotice::Failed);
     acknowledged_box_fault_.reset();
+    failure_shown_by_console_ = false;
     box_stop_predates_dispatch_ = box_operation_ && !box_operation_->running;
     // Latch the intent NOW. Every caller sets system_info_.action immediately
     // before calling us, and apply_synthesized_action_locked() will overwrite

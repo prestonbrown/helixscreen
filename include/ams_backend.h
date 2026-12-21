@@ -3081,6 +3081,17 @@ class AmsBackend : public AmsCapabilityHost {
     virtual void note_operation_abandoned() {}
 
     /**
+     * @brief Whether the last operation's failure reached the user from the firmware
+     *
+     * True from a failure the firmware raised as its own coded fault, which
+     * GcodeErrorRouter shows decoded, until the next operation starts. A
+     * fallback error dialog for it would say less, a second time. Default: false.
+     */
+    [[nodiscard]] virtual bool failure_reported_by_firmware() const {
+        return false;
+    }
+
+    /**
      * @brief Whether an unload here is always a whole operation, never the
      *        first half of a swap
      *
