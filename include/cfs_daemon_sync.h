@@ -38,8 +38,8 @@ namespace helix::cfs {
 inline constexpr int kDaemonBoxCount = 4;
 inline constexpr int kDaemonBaysPerBox = 4;
 
-/// The daemon's constant pressure-advance field; HelixScreen keeps none per slot.
-inline constexpr const char* kDaemonDefaultPressure = "0.04";
+/// The value Creality Print sends for a bay with none.
+inline constexpr const char* kDaemonUnsetPressure = "0.04";
 
 /// What one modifyMaterial notice says about a bay.
 struct DaemonMaterial {
@@ -52,6 +52,8 @@ struct DaemonMaterial {
     uint32_t color_rgb = 0; ///< only the low 24 bits are sent
     int min_temp_c = 0;
     int max_temp_c = 0;
+    /// The lane's pressure advance; the unset value goes out when the bay has none.
+    std::optional<float> pressure_advance;
 };
 
 struct DaemonAddress {
@@ -87,6 +89,7 @@ struct SlotWrite {
     std::string written_code; ///< material_type code the write sets, "" when it sets none
     std::string held_code;    ///< material_type code the box held before the write
     uint32_t color_rgb = 0;
+    std::optional<float> pressure_advance; ///< the lane's K as the write leaves it
 };
 
 /// The record for one write, or nullopt when the bay has no address or a color-only

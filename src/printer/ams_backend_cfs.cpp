@@ -2757,6 +2757,7 @@ AmsError AmsBackendCfs::push_slot_identity_to_firmware(
             write.written_code = material_data;
             write.held_code = base_material;
             write.color_rgb = info.color_rgb;
+            write.pressure_advance = info.pressure_advance;
             daemon_record = helix::cfs::daemon_material_for(write);
         }
         if (material_data.empty() || material_data == "-1") {
