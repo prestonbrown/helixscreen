@@ -18,13 +18,16 @@
 #   faults              one timestamped line of major faults and text RSS, for a
 #                       long idle run sampled every few minutes
 #
-# Paging out uses process_madvise(MADV_PAGEOUT) where the kernel has it (5.10+), and on
-# MIPS kernels without it (the K1 series, 4.4) runs madvise(MADV_DONTNEED) inside the app
-# under ptrace, which stops it for a few milliseconds.
+# Paging out uses process_madvise(MADV_PAGEOUT) where the kernel has it (5.10+). MIPS
+# kernels without it (the K1 series, 4.4) need HOTCODE_PTRACE=1: madvise(MADV_DONTNEED)
+# then runs inside the app under ptrace, which stops every thread for a few milliseconds
+# and rewrites the main thread's registers for one syscall. Never during a print: that
+# path refuses unless Moonraker (HOTCODE_MOONRAKER, default http://127.0.0.1:7125)
+# answers with a print_stats state other than printing or paused.
 #
-# Read-only for the printer: nothing here moves, heats or talks to Klipper; the
-# only state it changes is our own process's page residency and read_ahead_kb,
-# which `ra-set` puts back when the caller asks.
+# Nothing here moves, heats or talks to Klipper. It changes our own process's page
+# residency and read_ahead_kb (which `ra-set` puts back when the caller asks), and the
+# ptrace path briefly stops and edits the running helix-screen.
 
 ts() { date '+%Y-%m-%dT%H:%M:%S%z'; }
 BLK=${HOTCODE_BLOCK_DEV:-mmcblk0}
@@ -67,6 +70,18 @@ if fd >= 0:
     sys.exit(print('process_madvise', r, 'errno', e))
 if not mips:
     sys.exit('pidfd_open errno %d' % ctypes.get_errno())
+if os.environ.get('HOTCODE_PTRACE') != '1':
+    sys.exit('no process_madvise on this kernel; HOTCODE_PTRACE=1 pages out under ptrace '
+             '(stops helix-screen for milliseconds; never during a print)')
+import json, urllib.request
+url = os.environ.get('HOTCODE_MOONRAKER', 'http://127.0.0.1:7125')
+try:
+    with urllib.request.urlopen(url + '/printer/objects/query?print_stats=state', timeout=5) as r:
+        state = json.load(r)['result']['status']['print_stats']['state']
+except Exception as e:
+    sys.exit('ptrace refused: print state unknown (%s)' % e)
+if state in ('printing', 'paused'):
+    sys.exit('ptrace refused: the printer is %s' % state)
 # Kernels before 5.10 (the K1 series runs 4.4) have no process_madvise. Once one of the
 # main thread's syscalls returns, every other thread is stopped under ptrace, that syscall
 # instruction runs again as madvise(MADV_DONTNEED) on the text, and every register goes
