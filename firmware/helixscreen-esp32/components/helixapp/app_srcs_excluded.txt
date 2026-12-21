@@ -433,3 +433,6 @@ src/ui/ui_timelapse_macro_card.cpp  # scope decision 2026-08-12: unreachable whi
 src/plugin/plugin_table.cpp  # not in the v1 Core+AMS cut
 src/plugin/lua_bind_table.cpp  # not in the v1 Core+AMS cut
 src/application/install_root_chdir.cpp  # chdir() into the install root: ESP-IDF has no working directory
+
+# --- unreachable on the K-Touch ---
+src/ui/ui_markdown.cpp  # <ui_markdown> appears only in update_notify_modal and telemetry_info_modal, two screens the firmware never opens

@@ -782,7 +782,8 @@
 
 #define LV_USE_MSGBOX     1
 
-#define LV_USE_ROLLER     1   /*Requires: lv_label*/
+/* Off: no screen the firmware opens has one. */
+#define LV_USE_ROLLER     0   /*Requires: lv_label*/
 
 #define LV_USE_SCALE      1
 
@@ -794,7 +795,8 @@
     #define LV_SPAN_SNIPPET_STACK_SIZE 64
 #endif
 
-#define LV_USE_SPINBOX    1
+/* Off: no screen the firmware opens has one. */
+#define LV_USE_SPINBOX    0
 
 #define LV_USE_SPINNER    1
 

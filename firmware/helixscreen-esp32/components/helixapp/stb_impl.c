@@ -9,6 +9,15 @@
  * stbir_resize_uint8 used by the image-loading path (lvgl_image_writer,
  * prerendered_images, printer_image_manager).
  */
+/* stbi_load() tries every decoder compiled in, so each one links. The firmware
+ * reads PNG and JPEG assets and thumbnails, and printer-image import accepts
+ * .bmp and .gif (printer_image_manager.cpp); the formats nothing hands it stay out. */
+#define STBI_NO_PSD
+#define STBI_NO_TGA
+#define STBI_NO_HDR
+#define STBI_NO_PIC
+#define STBI_NO_PNM
+#define STBI_NO_LINEAR
 #define STB_IMAGE_IMPLEMENTATION
 #define STB_IMAGE_RESIZE_IMPLEMENTATION
 #include "stb_image.h"

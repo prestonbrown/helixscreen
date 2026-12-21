@@ -82,9 +82,6 @@
 # references every breakpoint tier's font symbols by address, so the other tiers'
 # faces are satisfied by aliases to real medium-tier faces in font_aliases.cpp rather
 # than compiling their glyph data — see that file's header for the full symbol set.
-lib/lv_markdown/deps/md4c/md4c.c
-lib/lv_markdown/src/lv_markdown.c
-lib/lv_markdown/src/lv_markdown_style.c
 src/abort/abort_manager.cpp
 src/application/asset_manager.cpp
 src/application/data_root_resolver.cpp
@@ -633,7 +630,6 @@ src/ui/ui_led_control_overlay.cpp
 src/ui/ui_lock_screen.cpp
 src/ui/ui_maintenance_overlay.cpp
 src/ui/ui_manual_pull_prompt.cpp
-src/ui/ui_markdown.cpp
 src/ui/ui_modal.cpp
 src/ui/ui_nav_backdrop.cpp
 src/ui/ui_nav_manager.cpp
