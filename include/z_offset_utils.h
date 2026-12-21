@@ -361,12 +361,13 @@ struct SavedOffsetLine {
 /// offset (@p per_tool_z: a machine-wide value says nothing about the mounted
 /// one), or the saved value has not been read.
 ///
-/// @param live_microns what a save folds in (folded_offset_microns()), so the
-///        projection names only a change the Save button would make
+/// @param folded_microns what a save folds in (folded_offset_microns()): the
+///        pending adjustment where the firmware sets the rest of the live
+///        offset, the whole live offset elsewhere
 [[nodiscard]] std::optional<SavedOffsetLine> saved_offset_line(const SaveAvailability& facts,
                                                                bool per_tool_z,
                                                                std::optional<int> saved_microns,
-                                                               int live_microns);
+                                                               int folded_microns);
 
 /// What the Tune readout leads with. A firmware that re-applies each head's own
 /// offset at pickup mixes the mounted head's calibration into the live offset,
@@ -387,6 +388,7 @@ struct SavedOffsetLine {
 
 /// folded_offset_microns() asked of live state.
 [[nodiscard]] int folded_offset_microns();
+[[nodiscard]] int folded_offset_microns(PrinterState& ps);
 
 /// headline_offset_microns() asked of live state.
 [[nodiscard]] int headline_offset_microns(int live_microns);

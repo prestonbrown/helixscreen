@@ -671,15 +671,20 @@ bool save_enabled() {
 
 std::optional<SavedOffsetLine> saved_offset_line(const SaveAvailability& facts, bool per_tool_z,
                                                  std::optional<int> saved_microns,
-                                                 int live_microns) {
+                                                 int folded_microns) {
     if (!facts.manual_save_supported || !facts.save_enabled || per_tool_z || !saved_microns) {
         return std::nullopt;
     }
-    return SavedOffsetLine{*saved_microns, *saved_microns - live_microns};
+    return SavedOffsetLine{*saved_microns, *saved_microns - folded_microns};
 }
 
 std::optional<SavedOffsetLine> saved_offset_line() {
     PrinterState& ps = get_printer_state();
+    // With Z offset by material on, a save writes the material's variable and the
+    // probe never changes, so a projection of the probe would be a false promise.
+    if (material_owns_gcode_offset()) {
+        return std::nullopt;
+    }
     // 0 is "nothing read": the endstop's unset default, and the probe reading of
     // a probe whose config carries no z_offset (Beacon and Cartographer keep
     // theirs in their own models). The probe subject's -1 is "no Z probe".
@@ -700,7 +705,10 @@ std::optional<SavedOffsetLine> saved_offset_line() {
 }
 
 int folded_offset_microns() {
-    PrinterState& ps = get_printer_state();
+    return folded_offset_microns(get_printer_state());
+}
+
+int folded_offset_microns(PrinterState& ps) {
     return folded_offset_microns(folds_adjustment_only(ps),
                                  lv_subject_get_int(ps.motion_state().get_gcode_z_offset_subject()),
                                  ps.motion_state().get_pending_z_offset_delta());
@@ -1165,7 +1173,7 @@ std::string adjustment_fold_gcode(PrinterState* ps, ZOffsetCalibrationStrategy s
         return {};
     }
     return fmt::format("SET_GCODE_OFFSET Z={:.3f}",
-                       static_cast<double>(folded_offset_microns()) / 1000.0);
+                       static_cast<double>(folded_offset_microns(*ps)) / 1000.0);
 }
 
 /// SAVE_CONFIG for tool parameters already staged in Klipper, from the main thread.

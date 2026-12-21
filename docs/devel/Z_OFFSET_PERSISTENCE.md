@@ -371,20 +371,18 @@ or "Saved 1.250 mm, 1.230 mm after Save" once the session offset is non-zero
 (prestonbrown/helixscreen#1998). `helix::zoffset::saved_offset_line()`
 (`include/z_offset_utils.h`) decides it:
 
-The projection subtracts `folded_offset_microns()`, the same amount the save itself
-folds: the pending adjustment where the firmware sets part of the live offset, the
-whole live offset elsewhere. A save that would fold nothing reads just "Saved X mm".
-
 - **The saved value** is `PrinterState::get_configured_z_offset_microns()`: the Z probe's
   `z_offset` where the probe holds Z0 (`PrinterState::z_offset_reference_is_probe()`),
   `stepper_z.position_endstop` otherwise, both from `configfile.settings`, so what
   Klipper loaded at startup.
-- **The projection** is saved minus the session offset on both kinds of printer:
-  `Z_OFFSET_APPLY_PROBE` stores `z_offset - homing_origin.z` and
-  `Z_OFFSET_APPLY_ENDSTOP` stores `position_endstop - homing_origin.z`. It moves
-  opposite to the buttons, which is why it is context and not the readout.
+- **The projection** is saved minus `folded_offset_microns()`, the amount the save itself
+  folds: the pending adjustment where the firmware sets part of the live offset, the
+  whole live offset elsewhere. `Z_OFFSET_APPLY_PROBE` stores `z_offset - folded` and
+  `Z_OFFSET_APPLY_ENDSTOP` stores `position_endstop - folded`. It moves opposite to the
+  buttons, which is why it is context and not the readout. A save that would fold
+  nothing reads just "Saved X mm".
 - **No line** where it would mislead: a `FIRMWARE_MANAGED` printer (no manual save),
-  saving turned off, per-tool Z offsets (a machine-wide value says nothing about the
+  saving turned off, Z offset by material on (a save writes the material's value, not the probe), per-tool Z offsets (a machine-wide value says nothing about the
   mounted tool), or no saved value read. A probe reading of 0 counts as not read:
   Beacon and Cartographer keep their offset in their own models, not a `z_offset` key.
 - **Not read:** `configfile.save_config_pending_items`. The app's own save sends

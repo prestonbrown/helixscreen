@@ -272,7 +272,7 @@ TEST_CASE("saved_offset_line: only the amount Save folds moves the projection",
     CHECK(folded == 0);
     auto line = saved_offset_line(manual_saves(), false, kSaved, folded);
     REQUIRE(line);
-    CHECK(line->after_save_microns == line->saved_microns);
+    CHECK(line->after_save_microns == 1250);
 
     // The whole live offset is the user's adjustment: Save folds it all.
     // Klipper's rule new = saved - folded gives 1250 - (-40) = 1290.
