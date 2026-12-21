@@ -432,6 +432,15 @@ void AmsDeviceOperationsOverlay::on_ui_destroyed() {
     if (rebuilding_tree()) {
         return;
     }
+    abandon_pending_bypass();
+}
+
+void AmsDeviceOperationsOverlay::on_dismissed() {
+    // A close that keeps the tree frees nothing, so the chain ends here.
+    abandon_pending_bypass();
+}
+
+void AmsDeviceOperationsOverlay::abandon_pending_bypass() {
     // The user was told the unload leads to bypass, so closing must say it no longer will.
     if (bypass_toggle_.pending_enable()) {
         NOTIFY_INFO("{}", lv_tr("Bypass canceled"));
