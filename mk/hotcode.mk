@@ -39,4 +39,11 @@ $(HOTCODE_LD): $(HOTCODE_LIST) scripts/hotcode.py
 hotcode-coverage = python3 scripts/hotcode.py coverage $(HOTCODE_LIST) $(HOTCODE_MAP) \
 	--warn-below $(HOTCODE_WARN_BELOW) --out $(HOTCODE_COVERAGE) || true
 endif
+
+# The link flags change with HOTCODE, and the link has no object that moves with
+# them: this stamp, rewritten only when the flag text differs, makes the main
+# binary relink when HOTCODE flips over an existing build dir.
+HOTCODE_LINK_STAMP := $(HOTCODE_DIR)/.link-flags
+HOTCODE_LINK_STAMP_TEXT := $(HOTCODE_LINK_FLAGS)
+$(eval $(call write_flags_stamp,$(HOTCODE_LINK_STAMP),HOTCODE_LINK_STAMP_TEXT))
 endif
