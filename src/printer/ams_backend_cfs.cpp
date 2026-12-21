@@ -3870,6 +3870,9 @@ void AmsBackendCfs::begin_phase_tracking() {
     phase_fault_spool_used_up_ = false;
     phase_tracker_.active = true;
     system_info_.operation_stopped = false;
+    box_user_step_.reset();
+    clear_box_notice_locked(BoxNotice::UserStop);
+    box_stop_predates_dispatch_ = box_operation_ && !box_operation_->running;
     // Latch the intent NOW. Every caller sets system_info_.action immediately
     // before calling us, and apply_synthesized_action_locked() will overwrite
     // that field with CUTTING/PURGING/... as the operation progresses, so this
@@ -3889,25 +3892,35 @@ struct BoxStepLook {
     bool live_temp;
 };
 
-BoxStepLook box_step_look(cfs::BoxStepName name) {
+/// @p cooling: a temperature step that brings the nozzle down to the print temperature.
+BoxStepLook box_step_look(cfs::BoxStepName name, bool cooling) {
     using cfs::BoxStepName;
     switch (name) {
     case BoxStepName::Heat:
         return {lv_tr("Heat nozzle"), AmsAction::HEATING, true};
     case BoxStepName::Cut:
         return {lv_tr("Cut filament"), AmsAction::CUTTING, false};
+    // Retracts through the box, or after a runout purges the tail out through
+    // the nozzle (_eject_tail): the frame does not say which.
     case BoxStepName::Unload:
-        return {lv_tr("Retract filament"), AmsAction::UNLOADING, false};
+        return {lv_tr("Unload filament"), AmsAction::UNLOADING, false};
+    // The extruder lets go and the module waits for the user to pull the
+    // filament out: nothing moves on its own.
     case BoxStepName::Pull:
-        return {lv_tr("Pull"), AmsAction::UNLOADING, false};
+        return {lv_tr("Pull out by hand"), AmsAction::UNLOADING, false};
     case BoxStepName::Insert:
         return {lv_tr("Insert filament"), AmsAction::LOADING, false};
     case BoxStepName::Load:
         return {lv_tr("Feed filament"), AmsAction::LOADING, false};
     case BoxStepName::Purge:
         return {lv_tr("Purge"), AmsAction::PURGING, false};
-    // The wait for the print's own nozzle temperature after the purge.
+    // The wait for the print's own nozzle temperature after the purge, which
+    // ran at the hotter of the two filaments' temperatures, so often a cool-down
+    // (the module forces the part fan on for it).
     case BoxStepName::Temperature:
+        if (cooling) {
+            return {lv_tr("Cool nozzle"), std::nullopt, true};
+        }
         return {lv_tr("Heat nozzle"), AmsAction::HEATING, true};
     // The toolhead going back to the print: it only positions the machine.
     case BoxStepName::Return:
@@ -3922,12 +3935,25 @@ AmsAction box_direction(cfs::BoxOperationKind kind) {
 
 } // namespace
 
+int AmsBackendCfs::box_shown_step_locked() const {
+    if (!box_operation_running_locked()) {
+        return -1;
+    }
+    const auto& op = *box_operation_;
+    if (op.active_index >= 0) {
+        return op.active_index;
+    }
+    // _start_heat_home_and_wait: M104, then HOME_IF_NEEDED, then the heat step.
+    return op.nothing_started && op.steps.front() == cfs::BoxStepName::Heat ? 0 : -1;
+}
+
 std::optional<AmsAction> AmsBackendCfs::step_action_locked() const {
-    if (!box_operation_running_locked() || box_operation_->active_index < 0) {
+    const int shown = box_shown_step_locked();
+    if (shown < 0) {
         return std::nullopt;
     }
     const auto& op = *box_operation_;
-    return box_step_look(op.steps[static_cast<size_t>(op.active_index)])
+    return box_step_look(op.steps[static_cast<size_t>(shown)], box_temperature_cooling_)
         .action.value_or(box_direction(op.kind));
 }
 
@@ -3939,7 +3965,7 @@ helix::OperationStepModel AmsBackendCfs::get_operation_step_model(StepOperationT
     }
     int index = 0;
     for (const cfs::BoxStepName step : box_operation_->steps) {
-        const BoxStepLook look = box_step_look(step);
+        const BoxStepLook look = box_step_look(step, box_temperature_cooling_);
         model.steps.push_back({look.label, index++, false, look.live_temp,
                                look.action.value_or(box_direction(box_operation_->kind))});
     }
@@ -3985,17 +4011,50 @@ void AmsBackendCfs::apply_box_operation(const nlohmann::json& operation) {
         }
     }
 
+    // His module waits within 2 degrees of the print temperature (TEMP_TOLERANCE).
+    constexpr double kBoxTempToleranceC = 2.0;
+    const auto temperature_active = [](const std::optional<cfs::BoxOperation>& op) {
+        return op && op->running && op->active_index >= 0 &&
+               op->steps[static_cast<size_t>(op->active_index)] == cfs::BoxStepName::Temperature;
+    };
+    const bool was_cooling = box_temperature_cooling_;
+    if (!parsed || !parsed->running) {
+        box_temperature_cooling_ = false;
+    } else {
+        const auto first_temperature =
+            std::find(parsed->steps.begin(), parsed->steps.end(), cfs::BoxStepName::Temperature);
+        const int temperature_at =
+            first_temperature == parsed->steps.end()
+                ? -1
+                : static_cast<int>(first_temperature - parsed->steps.begin());
+        if (temperature_at < 0 || parsed->active_index < temperature_at) {
+            // Not reached yet: a new command, even one whose null fell between polls.
+            box_temperature_cooling_ = false;
+        } else if (temperature_active(parsed) && !temperature_active(box_operation_)) {
+            // _wait_for_temperature_target decides once, as the step starts; a
+            // heat-up that overshoots later is still a heat-up.
+            box_temperature_cooling_ =
+                parsed->active_temperature &&
+                last_extruder_temp_deci_ >
+                    helix::units::to_decidegrees(*parsed->active_temperature + kBoxTempToleranceC);
+        }
+    }
+
     // The list on offer is the running command's; a stopped one offers none.
     const auto shown = [](const std::optional<cfs::BoxOperation>& op) {
         return op && op->running ? std::make_optional(std::make_pair(op->kind, op->steps))
                                  : std::nullopt;
     };
-    if (shown(box_operation_) != shown(parsed)) {
+    if (shown(box_operation_) != shown(parsed) || was_cooling != box_temperature_cooling_) {
         ++box_operation_revision_;
+    }
+    const bool was_stopped = box_operation_ && !box_operation_->running;
+    if (parsed && (parsed->running || (was_stopped && parsed->elapsed < box_operation_->elapsed))) {
+        box_stop_predates_dispatch_ = false;
     }
     box_operation_ = parsed;
     const bool running = box_operation_running_locked();
-    system_info_.operation_phase = running ? box_operation_->active_index : -1;
+    system_info_.operation_phase = box_shown_step_locked();
     spdlog::debug("{} box.operation {} steps={} active={} revision={}", backend_log_tag(),
                   parsed ? (running ? "running" : "stopped") : "none",
                   parsed ? parsed->steps.size() : size_t{0}, parsed ? parsed->active_index : -1,
@@ -4009,6 +4068,33 @@ void AmsBackendCfs::apply_box_operation(const nlohmann::json& operation) {
     // direction and hands IDLE back when the command ends.
     if (running) {
         system_info_.operation_stopped = false;
+        clear_box_notice_locked(BoxNotice::Stopped);
+        clear_box_notice_locked(BoxNotice::UserStop);
+        box_error_lines_at_frame_ = box_error_lines_.load(std::memory_order_relaxed);
+        // A change stops on pull and insert (UserStep): _op_step() and the raise run
+        // in one reactor slice, so the last frame shows the step still ahead. Outside
+        // a print the command just ends there; in a print the stopped frame can
+        // trail the script's answer. Either way that end is not the change finishing.
+        box_user_step_.reset();
+        if (box_operation_->kind != cfs::BoxOperationKind::Unload) {
+            for (size_t i = 0; i < box_operation_->steps.size(); ++i) {
+                const cfs::BoxStepName name = box_operation_->steps[i];
+                if ((name == cfs::BoxStepName::Pull || name == cfs::BoxStepName::Insert) &&
+                    !box_operation_->done[i]) {
+                    box_user_step_ = BoxUserStep{name, box_operation_->target};
+                    break;
+                }
+            }
+        }
+        const int active = box_operation_->active_index;
+        const std::optional<cfs::BoxStepName> step =
+            active >= 0 ? std::make_optional(box_operation_->steps[static_cast<size_t>(active)])
+                        : std::nullopt;
+        if (step == cfs::BoxStepName::Pull) {
+            set_box_notice_locked(BoxNotice::PullPrompt, TR_NOOP("Pull the filament out by hand"));
+        } else {
+            clear_box_notice_locked(BoxNotice::PullPrompt);
+        }
         if (system_info_.action != AmsAction::ERROR &&
             (phase_tracker_.active || system_info_.action == AmsAction::IDLE ||
              box_operation_borrowed_action_)) {
@@ -4018,22 +4104,118 @@ void AmsBackendCfs::apply_box_operation(const nlohmann::json& operation) {
                 box_operation_borrowed_action_ = direction;
             }
         }
-    } else if (phase_tracker_.active) {
+        return;
+    }
+
+    clear_box_notice_locked(BoxNotice::PullPrompt);
+    if (parsed) {
+        // The module says itself what the stop needs.
+        box_user_step_.reset();
+        // Stopped in a print: the module pauses the job and keeps the command on
+        // show with what it needs (insert or pull the External filament, load a
+        // slot, resume to retry). The status line carries that instruction until
+        // the module drops the command (RESUME, or the job ending).
+        if (system_info_.action == AmsAction::ERROR && phase_fault_ != PhaseVerdict::Ok &&
+            system_info_.operation_detail == phase_fault_detail_) {
+            // The script's toolhead-switch verdict landed first, and it only
+            // guessed at why: the module's word replaces it.
+            system_info_.action = AmsAction::IDLE;
+            system_info_.operation_detail.clear();
+            on_fault_cleared_locked();
+        }
+        // elapsed ticks, so a paused command comes again every second: act on the
+        // stop and on a new message only.
+        if (!was_stopped || parsed->message != box_stopped_message_) {
+            box_stopped_message_ = parsed->message;
+            if (!parsed->message.empty()) {
+                set_box_notice_locked(BoxNotice::Stopped, parsed->message);
+            }
+            spdlog::info("{} box.operation stopped: {}", backend_log_tag(),
+                         parsed->message.empty() ? "(no message)" : parsed->message);
+        }
+    } else if (was_stopped) {
+        clear_box_notice_locked(BoxNotice::Stopped);
+    }
+
+    if (phase_tracker_.active) {
         // With a print open the module only warns when the app's own command stops,
         // so its script still succeeds; finish_action() settles the action.
-        if (parsed) {
+        if (parsed && !box_stop_predates_dispatch_) {
             system_info_.operation_stopped = true;
         }
         box_operation_borrowed_action_.reset();
     } else if (box_operation_borrowed_action_) {
         if (system_info_.action == *box_operation_borrowed_action_) {
+            // An error line since the last running frame is a failure, not a stop.
+            if (!parsed && box_user_step_ &&
+                box_error_lines_.load(std::memory_order_relaxed) == box_error_lines_at_frame_) {
+                settle_box_user_stop_locked();
+                return;
+            }
             system_info_.action = AmsAction::IDLE;
             // A command that stopped on the user or failed ends without finishing:
-            // its IDLE is not a success to report.
-            system_info_.operation_stopped = parsed.has_value();
+            // its IDLE is not a success to report. Outside a print a failure ends
+            // on null like a success, with only its `!!` error line, sent after the
+            // command ended, to tell them apart. Warnings during the command (an
+            // uncalibrated cutter, an unknown tag) come before its last frame.
+            system_info_.operation_stopped =
+                parsed.has_value() ||
+                box_error_lines_.load(std::memory_order_relaxed) != box_error_lines_at_frame_;
         }
         box_operation_borrowed_action_.reset();
     }
+}
+
+void AmsBackendCfs::settle_box_user_stop_locked() {
+    const BoxUserStep stop = *box_user_step_;
+    box_user_step_.reset();
+    clear_box_notice_locked(BoxNotice::PullPrompt);
+    end_phase_tracking();
+    box_operation_borrowed_action_.reset();
+    system_info_.action = AmsAction::IDLE;
+    system_info_.operation_stopped = true;
+    // In a print the module pauses and states its own instruction (the stopped
+    // frame); outside one an insert never stops, it times out with a `!!` error.
+    if (stop.step != cfs::BoxStepName::Pull || job_holds_machine(last_lifecycle_)) {
+        spdlog::info("{} box command stopped at its {} step", backend_log_tag(),
+                     stop.step == cfs::BoxStepName::Pull ? "pull" : "insert");
+        return;
+    }
+    // _stop_for_user outside a print: the External filament is released, and
+    // selecting the slot again carries on once the user has pulled it out.
+    const std::string label =
+        stop.target >= 0 ? helix::ui::lane_label(lane_noun(), stop.target) : std::string{};
+    std::string text =
+        label.empty()
+            ? std::string(
+                  lv_tr("Pull the External filament out by hand, then load the slot again."))
+            : fmt::format(fmt::runtime(
+                              lv_tr("Pull the External filament out by hand, then load {} again.")),
+                          label);
+    spdlog::info("{} box change stopped for the user: {}", backend_log_tag(), text);
+    set_box_notice_locked(BoxNotice::UserStop, text);
+    helix::Notice notice{helix::NoticeSeverity::WARNING, std::move(text), 10000};
+    notice.keep_in_history = true;
+    lifetime_.token().defer("AmsBackendCfs::user_stop_notice",
+                            [notice]() { helix::publish_notice(notice); });
+}
+
+void AmsBackendCfs::set_box_notice_locked(BoxNotice kind, std::string text) {
+    box_notice_ = kind;
+    box_notice_detail_ = std::move(text);
+    system_info_.operation_detail = box_notice_detail_;
+}
+
+void AmsBackendCfs::clear_box_notice_locked(BoxNotice kind) {
+    if (box_notice_ != kind) {
+        return;
+    }
+    // Something else may own the status line by now (a phase fault).
+    if (system_info_.operation_detail == box_notice_detail_) {
+        system_info_.operation_detail.clear();
+    }
+    box_notice_ = BoxNotice::None;
+    box_notice_detail_.clear();
 }
 
 bool AmsBackendCfs::keeps_optimistic_slot_locked() const {
@@ -4055,6 +4237,7 @@ void AmsBackendCfs::drop_box_operation_locked() {
     box_operation_.reset();
     system_info_.operation_phase = -1;
     system_info_.operation_stopped = false;
+    clear_box_notice_locked(box_notice_);
     if (box_operation_borrowed_action_) {
         if (system_info_.action == *box_operation_borrowed_action_ && !phase_tracker_.active) {
             system_info_.action = AmsAction::IDLE;
@@ -4321,6 +4504,20 @@ void AmsBackendCfs::finish_action() {
 }
 
 void AmsBackendCfs::settle_finished_action_locked() {
+    if (box_operation_ && !box_operation_->running && !box_stop_predates_dispatch_) {
+        // The module stopped the command and said why (apply_box_operation). Its
+        // word outranks the toolhead switch, and a stop is not a success.
+        spdlog::info("{} Action script complete; the box stopped the command - action {} -> IDLE",
+                     backend_log_tag(), ams_action_to_string(system_info_.action));
+        end_phase_tracking();
+        system_info_.operation_stopped = true;
+        system_info_.action = AmsAction::IDLE;
+        return;
+    }
+    if (box_user_step_) {
+        settle_box_user_stop_locked();
+        return;
+    }
     // Gcode acceptance is not evidence the operation worked: the BOX_*
     // primitives record and queue failures instead of raising, so the script
     // drains and every RPC succeeds while nothing moved (#968). Check the
@@ -4354,6 +4551,7 @@ void AmsBackendCfs::settle_finished_action_locked() {
     }
     spdlog::info("{} Action script complete — action {} -> IDLE", backend_log_tag(),
                  static_cast<int>(system_info_.action));
+    clear_box_notice_locked(BoxNotice::PullPrompt);
     system_info_.action = AmsAction::IDLE;
     PostOpCooldownManager::instance().schedule();
 }
@@ -4577,6 +4775,9 @@ AmsBackendCfs::classify_error(const std::string& raw_line,
         // the job, which clears nothing when no error is latched.
         if (is_box_fault_line(raw_line)) {
             box_fault_reported_ = true;
+        }
+        if (raw_line.find("[BOX]") != std::string::npos) {
+            box_error_lines_.fetch_add(1, std::memory_order_relaxed);
         }
         return std::nullopt;
     }

@@ -105,6 +105,20 @@ struct BoxOperation {
     int active_index = -1;
     /// Names the parse dropped, in the order met.
     std::vector<std::string> unknown_steps;
+    /// What a stopped command needs from the user (the module's recovery
+    /// instruction), empty while it runs or when the frame carries none.
+    std::string message;
+    /// Seconds since the command started, or since it stopped once stopped.
+    int elapsed = 0;
+    /// The slot the command loads, -1 when it names none (an unload).
+    int target = -1;
+    /// Per entry of `steps`: the module marked it done.
+    std::vector<bool> done;
+    /// The target temperature the active step states, if any.
+    std::optional<double> active_temperature;
+    /// Every listed step is still pending: the command has started and has not
+    /// begun a step yet (it homes first, with the heater already on).
+    bool nothing_started = false;
 };
 
 /// The `operation` value of a flat box frame. nullopt for null (no command

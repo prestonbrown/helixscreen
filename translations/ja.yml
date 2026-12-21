@@ -1398,6 +1398,7 @@ translations:
   Controls: コントロール
   Cool: クール
   Cool Down: 冷却
+  Cool nozzle: "ノズルを冷却"
   Cool nozzle after filament ops: フィラメント操作後にノズルを冷却
   Cool-down: '冷却温度'
   Cooling: 冷却中
@@ -4395,6 +4396,10 @@ translations:
   Provide {}: '{} を入力してください'
   Pull: "引く"
   Pull now: "今すぐ引く"
+  Pull out by hand: "手で引き抜く"
+  Pull the External filament out by hand, then load the slot again.: "外部フィラメントを手で引き抜いてから、スロットをもう一度装填してください。"
+  Pull the External filament out by hand, then load {} again.: "外部フィラメントを手で引き抜いてから、{}をもう一度装填してください。"
+  Pull the filament out by hand: "フィラメントを手で引き抜いてください"
   Pull the filament out of the toolhead by hand, then load again.: ツールヘッドからフィラメントを手で引き抜いてから、もう一度装填してください。
   ? Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off, then put the strand back into its lane so the unit loads it for the next pass.
   : 'まだ出ていなければフィラメントをユニットから引き出し、先端を見てください。成形した先端を切り落とし、次のパスのためにユニットが装填できるようフィラメントをレーンに戻してください。'

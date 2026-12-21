@@ -232,7 +232,10 @@ whole, `null` between commands, and a frame without the key leaves it as it was
   key (a `null` counts). A box that never does, stock K1/K2 and older forks, keeps the phase
   synth below, unchanged. A stock unit frame takes the capability back.
 - **Model and index:** the model is the list as reported, minus step names this build does not
-  know (logged once), and `operation_phase` is the active step's position in it. Both are
+  know (logged once), and `operation_phase` is the active step's position in it. A command
+  that has begun no step and plans `heat` first marks that step: an unload, a swap and an
+  External change turn the heater on and home before they activate `heat` (a primed resume
+  moves to the wastebin first) (`src/printer/ams_backend_cfs.cpp#box_shown_step_locked`). Both are
   written in one frame. `AmsSystemInfo::operation_steps_revision` moves when the list changes
   and the sidebar rebuilds its bar then; advancing within a list leaves the bar alone, and a
   list that empties at the end keeps the bar until the action goes idle.
@@ -248,16 +251,45 @@ whole, `null` between commands, and a frame without the key leaves it as it was
   `AmsSystemInfo::operation_stopped`, so telemetry does not record its idle as a success: with a
   print open the module only warns, and the app's script still succeeds. A stopped command
   (`state` not `running`) names no step and offers no step list.
+- **Stopped in a print:** `_stop_for_user` and `_operation_failed` pause the job and keep the
+  command with `state` `waiting` or `failed` and `message` set to the module's recovery
+  instruction ("The External spool is next. Insert the External filament, then resume."). The
+  status line (`operation_detail`) shows that message, with the action IDLE, until the module
+  drops the command (RESUME starts a `resume` command; the job ending clears it). The app's own
+  command settles as stopped, never through the toolhead-switch verdict, and a verdict fault
+  that landed before the stop frame gives way to the message. A stop already on show when the
+  app dispatches (the pause the user answers with a load) does not settle that command; a running
+  frame or a stop whose `elapsed` restarted is the new command's. No dialog: the module's `!!`
+  lines for the same stop already reach `GcodeErrorRouter`.
+- **Stopped outside a print:** the module ends the command (`null`) and only prints its
+  instruction. `_op_step("pull")` or `_op_step("insert")` and the UserStep it raises share one
+  reactor slice, so no running frame shows either step active: a change (not `unload`) whose last
+  running frame still has `pull` or `insert` ahead, not done (`box_user_step_`), stopped there when
+  it ends. The app's own command settles that way when its script answers (a failure answers
+  with an error instead); a borrowed one when the `null` frame arrives with no `!! [BOX]:` line
+  since the last running frame (one is his failure error, sent after the command ended). A `pull`
+  outside a print is the External -> bay change: the status line and a toast say to pull the
+  External filament out by hand and load the slot again. An `unload` command's `pull` waits for
+  the user and is not a stop. Chosen over reading his console line ("Pull the External filament
+  out, then load <slot>."): the step list is the wire contract, the English sentence is not.
+  The same count marks a borrowed command (a console `BOX_UNLOAD`) that ends `null` after such a
+  line as stopped for telemetry; his warnings during a command (an uncalibrated cutter, an unknown
+  RFID tag) come before its last running frame and do not count.
 - **Current slot:** a frame that reports no loaded bay clears the current slot while the module
   runs a command, except for a fresh load or resume the app dispatched, whose target slot is the
   app's until the box names it. Without `operation` the old rule holds (kept while the action is
   LOADING).
 - **Restarts:** a Klipper restart and a backend start forget the command; the next snapshot
   restates it.
-- **Labels:** the existing strings Heat nozzle, Cut filament, Retract filament, Pull, Insert
-  filament, Feed filament, Purge and Resume (return); the wait after the purge (`temperature`)
-  reads Heat nozzle with the live temperature.
-- **Not shown yet:** `done_mm` / `total_mm` progress within a step and `message`.
+- **Labels:** Heat nozzle, Cut filament, Unload filament (it retracts through the box, or after
+  a runout purges the tail out through the nozzle), Pull out by hand, Insert filament, Feed
+  filament, Purge and Resume (return). The wait after the purge (`temperature`) shows the live
+  temperature and reads Heat nozzle, or Cool nozzle (with the operation's direction as its action)
+  when the nozzle stood more than 2 degrees above the step's `temperature` on the frame it turned active (decided once, as his module decides; a later overshoot stays a heat-up):
+  the purge runs at the hotter filament's temperature. While `pull` is active (the extruder is released and the
+  module waits, with no time limit, for the switch to clear) the status line says to pull the
+  filament out by hand.
+- **Not shown yet:** `done_mm` / `total_mm` progress within a step.
 
 `AmsBackendCfs::macro_variant_` starts in the constructor from the model, `K1` when `PrinterDetector::is_creality_k1()` or `is_creality_hi()` matches and `K2` otherwise, and that model answer is kept in `model_macro_variant_`. The first flat frame carrying `api_version == 1` switches it to `Fork`; a later stock (`T<n>`) frame hands back the model's variant (`src/printer/ams_backend_cfs.cpp#handle_box_frame`). All member operations (`load_filament`, `unload_filament`, `change_tool`) thread `macro_variant_` into the gcode helpers. Static call sites without an explicit variant default to `K2` to preserve existing test behavior.
 

@@ -164,6 +164,9 @@ std::optional<BoxOperation> parse_box_operation(const nlohmann::json& operation)
         parsed.kind = BoxOperationKind::Resume;
     }
     parsed.running = json_util::safe_string(operation, "state", "running") == "running";
+    parsed.message = json_util::safe_string(operation, "message", "");
+    parsed.target = json_util::safe_int(operation, "target", -1);
+    parsed.elapsed = json_util::safe_int(operation, "elapsed", 0);
 
     const auto* steps = json_util::find_array(operation, "steps");
     if (steps == nullptr) {
@@ -179,12 +182,15 @@ std::optional<BoxOperation> parse_box_operation(const nlohmann::json& operation)
         {"purge", BoxStepName::Purge},   {"temperature", BoxStepName::Temperature},
         {"return", BoxStepName::Return},
     };
+    bool all_pending = true;
     for (const auto& entry : *steps) {
         if (!entry.is_object()) {
             continue;
         }
         const std::string name = json_util::safe_string(entry, "name", "");
-        const bool active = json_util::safe_string(entry, "state", "") == "active";
+        const std::string step_state = json_util::safe_string(entry, "state", "");
+        const bool active = step_state == "active";
+        all_pending = all_pending && step_state == "pending";
         const auto* known = std::find_if(std::begin(kKnown), std::end(kKnown),
                                          [&](const auto& k) { return name == k.name; });
         if (known == std::end(kKnown)) {
@@ -193,9 +199,15 @@ std::optional<BoxOperation> parse_box_operation(const nlohmann::json& operation)
         }
         if (active && parsed.active_index < 0) {
             parsed.active_index = static_cast<int>(parsed.steps.size());
+            if (const nlohmann::json* t = json_util::find_member(entry, "temperature");
+                t != nullptr && t->is_number()) {
+                parsed.active_temperature = t->get<double>();
+            }
         }
         parsed.steps.push_back(known->step);
+        parsed.done.push_back(step_state == "done");
     }
+    parsed.nothing_started = all_pending && !parsed.steps.empty();
     return parsed;
 }
 

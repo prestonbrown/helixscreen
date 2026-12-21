@@ -1344,6 +1344,7 @@
   <translation tag="Controls" ja="コントロール"/>
   <translation tag="Cool" ja="クール"/>
   <translation tag="Cool Down" ja="冷却"/>
+  <translation tag="Cool nozzle" ja="ノズルを冷却"/>
   <translation tag="Cool nozzle after filament ops" ja="フィラメント操作後にノズルを冷却"/>
   <translation tag="Cool-down" ja="冷却温度"/>
   <translation tag="Cooling" ja="冷却中"/>
@@ -4251,6 +4252,10 @@
   <translation tag="Provide {}" ja="{} を入力してください"/>
   <translation tag="Pull" ja="引く"/>
   <translation tag="Pull now" ja="今すぐ引く"/>
+  <translation tag="Pull out by hand" ja="手で引き抜く"/>
+  <translation tag="Pull the External filament out by hand, then load the slot again." ja="外部フィラメントを手で引き抜いてから、スロットをもう一度装填してください。"/>
+  <translation tag="Pull the External filament out by hand, then load {} again." ja="外部フィラメントを手で引き抜いてから、{}をもう一度装填してください。"/>
+  <translation tag="Pull the filament out by hand" ja="フィラメントを手で引き抜いてください"/>
   <translation tag="Pull the filament out of the toolhead by hand, then load again." ja="ツールヘッドからフィラメントを手で引き抜いてから、もう一度装填してください。"/>
   <translation tag="Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off, then put the strand back into its lane so the unit loads it for the next pass." ja="まだ出ていなければフィラメントをユニットから引き出し、先端を見てください。成形した先端を切り落とし、次のパスのためにユニットが装填できるようフィラメントをレーンに戻してください。"/>
   <translation tag="Pulled" ja="引き抜き完了"/>
