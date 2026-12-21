@@ -223,6 +223,13 @@ int whole_pixel_width(float width);
 void thick_line(const RasterTarget& t, float x0, float y0, float x1, float y1, uint32_t argb,
                 float width, Aa aa);
 
+namespace detail {
+/// thick_line()'s Aa::On walk. Returns how many pixels it visited, on or off
+/// the surface, so a test can hold the walk to the visible area.
+size_t line_coverage(const RasterTarget& t, float x0, float y0, float x1, float y1, uint32_t argb,
+                     float width);
+} // namespace detail
+
 /**
  * @brief Paint the white selection silhouette, in place, from the alpha tag.
  *

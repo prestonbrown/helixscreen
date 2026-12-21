@@ -872,15 +872,22 @@ TEST_CASE("a 1.5 px line is a solid core with quarter-covered edges", "[gcode_ra
 TEST_CASE("a stroke far wider than the surface covers all of it and nothing else",
           "[gcode_raster]") {
     // Antialiased strokes have no width cap; the walk is clipped to the surface
-    // instead, and the clip must not lose the edge rows or columns.
+    // instead, and the clip must not lose the edge rows or columns. Each pixel
+    // write is bounds-checked anyway, so only the count of pixels visited shows
+    // whether the walk stayed on the surface: at most one pixel past each edge.
+    constexpr size_t kMostVisited = (16 + 2) * (12 + 2);
     for (const bool steep : {false, true}) {
         Surface s(16, 12);
+        size_t visited = 0;
         if (steep) {
-            thick_line(s.target(), 8.0f, -500.0f, 8.3f, 500.0f, kOpaqueWhite, 300.0f, Aa::On);
+            visited = detail::line_coverage(s.target(), 8.0f, -500.0f, 8.3f, 500.0f, kOpaqueWhite,
+                                            300.0f);
         } else {
-            thick_line(s.target(), -500.0f, 6.0f, 500.0f, 6.3f, kOpaqueWhite, 300.0f, Aa::On);
+            visited = detail::line_coverage(s.target(), -500.0f, 6.0f, 500.0f, 6.3f, kOpaqueWhite,
+                                            300.0f);
         }
-        CAPTURE(steep);
+        CAPTURE(steep, visited);
+        REQUIRE(visited <= kMostVisited);
         for (int y = 0; y < 12; ++y) {
             for (int x = 0; x < 16; ++x) {
                 CAPTURE(x, y);

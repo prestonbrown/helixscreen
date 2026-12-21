@@ -134,6 +134,8 @@ inline int floor_to_int(float v) {
     return i;
 }
 
+} // namespace
+
 /// A stroke of `width` pixels between continuous points, each pixel covered by
 /// the fraction of its area the stroke overlaps.
 ///
@@ -143,8 +145,8 @@ inline int floor_to_int(float v) {
 /// overlaps gets that overlap times the length of the column the segment
 /// covers. The end columns are partial, so consecutive segments of one path
 /// share their joint pixel instead of each painting it in full.
-void line_coverage(const RasterTarget& t, float x0, float y0, float x1, float y1, uint32_t argb,
-                   float width) {
+size_t detail::line_coverage(const RasterTarget& t, float x0, float y0, float x1, float y1,
+                             uint32_t argb, float width) {
     const bool steep = std::abs(y1 - y0) > std::abs(x1 - x0);
     if (steep) {
         std::swap(x0, y0);
@@ -157,11 +159,12 @@ void line_coverage(const RasterTarget& t, float x0, float y0, float x1, float y1
 
     const float dx = x1 - x0;
     if (dx < kMinLineLength) {
-        return; // no length, no area
+        return 0; // no length, no area
     }
     const float gradient = (y1 - y0) / dx;
     const float half = 0.5f * width * std::sqrt(1.0f + gradient * gradient);
     const uint32_t rgb = argb & 0x00FFFFFF;
+    size_t visited = 0;
 
     // Only the columns and rows on the surface are walked. Coordinates reach
     // here unclipped, and a zoomed-in model runs far off the canvas, so the
@@ -186,11 +189,11 @@ void line_coverage(const RasterTarget& t, float x0, float y0, float x1, float y1
             const float overlap =
                 std::min(hi, static_cast<float>(row + 1)) - std::max(lo, static_cast<float>(row));
             plot_fractional(t, steep, col, row, rgb, overlap * run);
+            ++visited;
         }
     }
+    return visited;
 }
-
-} // namespace
 
 int whole_pixel_width(float width) {
     return std::max(1, static_cast<int>(std::lround(width)));
@@ -199,7 +202,7 @@ int whole_pixel_width(float width) {
 void thick_line(const RasterTarget& t, float x0, float y0, float x1, float y1, uint32_t argb,
                 float width, Aa aa) {
     if (aa == Aa::On) {
-        line_coverage(t, x0, y0, x1, y1, argb, width);
+        detail::line_coverage(t, x0, y0, x1, y1, argb, width);
         return;
     }
     // Truncated exactly as project() truncates, so a whole-pixel stroke lands
