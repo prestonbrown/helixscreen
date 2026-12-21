@@ -67,16 +67,28 @@ if fd >= 0:
     sys.exit(print('process_madvise', r, 'errno', e))
 if not mips:
     sys.exit('pidfd_open errno %d' % ctypes.get_errno())
-# Kernels before 5.10 (the K1 series runs 4.4) have no process_madvise. Every thread is
-# stopped under ptrace; once one of the main thread's syscalls returns, that syscall
+# Kernels before 5.10 (the K1 series runs 4.4) have no process_madvise. Once one of the
+# main thread's syscalls returns, every other thread is stopped under ptrace, that syscall
 # instruction runs again as madvise(MADV_DONTNEED) on the text, and every register goes
-# back. The page cache drop happens while all threads are still stopped, so nothing
-# maps a page back (with its fault-around neighbors) in between.
+# back. The page cache drop happens while all threads are still stopped, so nothing maps
+# a page back (with its fault-around neighbors) in between. The other threads are attached
+# only then: one stopped early could hold a lock the main thread waits on, and the main
+# thread would never reach a syscall exit.
+#
+# A deadline and SIGHUP/SIGTERM/SIGPIPE/SIGINT end the session through the cleanup below;
+# the shell resumes the app with SIGCONT after python exits, however it exits.
 libc.ptrace.restype = ctypes.c_long
 libc.ptrace.argtypes = [ctypes.c_long, ctypes.c_long, ctypes.c_void_p, ctypes.c_void_p]
-PEEKTEXT, PEEKUSER, POKEUSER, ATTACH, DETACH, SYSCALL, SETOPTIONS = 1, 3, 6, 16, 17, 24, 0x4200
+PEEKTEXT, PEEKUSER, POKEUSER, CONT, ATTACH, DETACH, SYSCALL, SETOPTIONS = 1, 3, 6, 7, 16, 17, 24, 0x4200
 PC = 64
 REGS = [i for i in range(1, 32) if i not in (26, 27)] + [PC, 67, 68]   # GPRs, pc, hi, lo
+DEADLINE_S, CLEANUP_S = 20, 5
+class Abort(Exception):
+    pass
+def on_signal(signum, frame):
+    raise Abort('signal %d' % signum)
+for s in (signal.SIGALRM, signal.SIGHUP, signal.SIGTERM, signal.SIGPIPE, signal.SIGINT):
+    signal.signal(s, on_signal)
 def pt(req, tid, addr=0, data=0):
     ctypes.set_errno(0)
     r = libc.ptrace(req, tid, addr, data)
@@ -84,30 +96,40 @@ def pt(req, tid, addr=0, data=0):
     if e and (r == -1 or req in (PEEKTEXT, PEEKUSER)):
         raise OSError(e, 'ptrace %d: %s' % (req, os.strerror(e)))
     return r & 0xffffffff
+held, saved, syscall_stop, inside, running = [], None, signal.SIGTRAP | 0x80, False, False
+def go(req, data=0):
+    global running
+    pt(req, pid, 0, data)
+    running = True
 def stop(tid):
+    global running
     st = os.waitpid(tid, 0x40000000)[1]                # __WALL
     if not os.WIFSTOPPED(st):
         sys.exit('helix-screen thread %d left during ptrace: status %#x' % (tid, st))
+    if tid == pid:
+        running = False
     return os.WSTOPSIG(st)
-held, saved, syscall_stop, inside = [], None, signal.SIGTRAP | 0x80, False
-try:
-    for t in [pid] + sorted(int(t) for t in os.listdir('/proc/%d/task' % pid) if int(t) != pid):
-        try:
-            pt(ATTACH, t)
-        except OSError:
-            continue                                   # the thread ended
-        held.append(t)
+def attach(t):
+    try:
+        pt(ATTACH, t)
+    except OSError:
+        return                                         # the thread ended
+    held.append(t)
+    sig = stop(t)
+    while t != pid and sig != signal.SIGSTOP:          # deliver what came first, wait for our stop
+        pt(CONT, t, 0, sig)
         sig = stop(t)
-        if t == pid:
-            first = sig
-            continue
-        while sig != signal.SIGSTOP:                   # deliver what came first, wait for our stop
-            pt(7, t, 0, sig)                           # PTRACE_CONT
-            sig = stop(t)
+    return sig
+rc = 1
+signal.alarm(DEADLINE_S)
+try:
+    first = attach(pid)
+    if first is None:
+        sys.exit('helix-screen is gone')
     pt(SETOPTIONS, pid, 0, 1)                          # PTRACE_O_TRACESYSGOOD
     deliver = 0 if first == signal.SIGSTOP else first
     for _ in range(2000):
-        pt(SYSCALL, pid, 0, deliver)
+        go(SYSCALL, deliver)
         sig = stop(pid)
         deliver = 0 if sig in (signal.SIGSTOP, syscall_stop) else sig
         if sig != syscall_stop:
@@ -124,18 +146,40 @@ try:
         break
     if saved is None:
         sys.exit('ptrace: no syscall returned')
+    for t in sorted(int(t) for t in os.listdir('/proc/%d/task' % pid) if int(t) != pid):
+        attach(t)
     for r, v in ((2, base + 218), (4, start), (5, kb * 1024), (6, 4), (7, 0), (PC, pc - 4)):
         pt(POKEUSER, pid, r, v)                        # madvise(start, len, MADV_DONTNEED)
-    pt(SYSCALL, pid); stop(pid); pt(SYSCALL, pid); stop(pid)
+    go(SYSCALL); stop(pid); go(SYSCALL); stop(pid)
     res, err = pt(PEEKUSER, pid, 2), pt(PEEKUSER, pid, 7)
     drop()
     print('ptrace madvise', res, 'error' if err else 'ok', 'threads stopped', len(held))
+    rc = 1 if err else 0
+except Abort as e:
+    print('ptrace session ended early:', e, file=sys.stderr)
 finally:
-    for r, v in (saved or {}).items():
-        pt(POKEUSER, pid, r, v)
+    signal.alarm(CLEANUP_S)
+    try:
+        if running and pid in held:                    # stop the main thread again to restore it
+            libc.syscall(base + 266, pid, pid, signal.SIGSTOP)   # tgkill
+            stop(pid)
+        for r, v in (saved or {}).items():
+            pt(POKEUSER, pid, r, v)
+    except (Abort, OSError) as e:
+        print('ptrace: registers not restored:', e, file=sys.stderr)
+        rc = 1
     for t in held:
-        pt(DETACH, t)
+        try:
+            pt(DETACH, t)
+        except (Abort, OSError):
+            pass
+    signal.alarm(0)
+sys.exit(rc)
 EOF
+  rc=$?
+  # A tracer that dies while attached leaves threads in the SIGSTOP the attach sent.
+  kill -CONT "$P" 2>/dev/null
+  return $rc
 }
 
 # Twice: whatever the app maps again while the first round runs, the second drops.
