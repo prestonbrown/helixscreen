@@ -272,6 +272,12 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     AmsError do_load_filament(int slot_index) override;
     AmsError do_unload_filament(int slot_index) override;
     AmsError do_select_slot(int slot_index) override;
+
+  public:
+    /// Unavailable both ways while uncalibrated_cutter_reason() holds.
+    [[nodiscard]] HeadFilamentOps head_filament_ops(int head) const override;
+
+  protected:
     AmsError do_change_tool(int tool_number) override;
 
   public:
@@ -1347,6 +1353,9 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// with the unit registration. False until that answer lands. Guarded by
     /// mutex_.
     bool has_chute_extrude_pos_ = false;
+    /// configfile's `[box] cut_pos_x` is set (cfs::has_cut_position), read with
+    /// the unit registration. nullopt until that answer lands. Guarded by mutex_.
+    std::optional<bool> configured_cut_position_;
     /// True once kRegisteredUnitSettle has passed this session without the
     /// frames showing a unit. Guarded by mutex_.
     bool unit_settle_expired_ = false;
@@ -1366,6 +1375,10 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// Adopt what box.cfg says about the purge chute: the wiper behind it and
     /// whether it declares an extrude position. Main thread.
     void apply_chute_config(const std::optional<ChuteWiperLine>& wiper, bool chute);
+    /// Why a load or unload must not start: on Jacobean's module with filament
+    /// in the toolhead and no cutter position, both skip the cut and stall.
+    /// Empty when nothing stands in the way. Main thread.
+    [[nodiscard]] std::string uncalibrated_cutter_reason() const;
     void finish_unit_settle();
     /// Re-runs the empty-bus verdict outside a frame and announces a change.
     /// Main thread; takes mutex_.

@@ -5744,6 +5744,7 @@ translations:
   The corners, from above and the side. Measure up from the plate.: "Die Ecken, von oben und von der Seite. Vom Heizbett aus nach oben messen."
   The curve draws in as the axis sweeps: 'Die Kurve entsteht während des Achsdurchlaufs'
   The cutter blade didn't return — check for filament wrapped around the cutting mechanism: Die Schneidklinge ist nicht zurückgefahren. Prüfen, ob Filament um den Schneidmechanismus gewickelt ist
+  The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration > Cutter position.: "Der Schneider ist nicht kalibriert. Das Filament von Hand aus dem Werkzeugkopf ziehen, dann Kalibrierung > Schneiderposition ausführen."
   The cutter is out of alignment — recalibrate with CALIBRATE_CUT_POS: Der Schneider ist verstellt. Mit CALIBRATE_CUT_POS neu kalibrieren
   The drawing shown for this unit. Automatic uses what the system reports: 'Die Zeichnung für diese Einheit. Automatisch nutzt, was das System meldet'
   The driver for {1} got too hot, usually from a run current set too high or too little cooling over the drivers.: Der Treiber für {1} wurde zu heiß, meist durch einen zu hohen Motorstrom oder zu wenig Kühlung der Treiber.

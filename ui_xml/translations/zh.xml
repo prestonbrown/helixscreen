@@ -5556,6 +5556,7 @@
   <translation tag="The corners, from above and the side. Measure up from the plate." zh="从上方和侧面观察拐角。从热床向上测量。"/>
   <translation tag="The curve draws in as the axis sweeps" zh="曲线随轴扫描绘制"/>
   <translation tag="The cutter blade didn&apos;t return — check for filament wrapped around the cutting mechanism" zh="切刀未复位。请检查切刀机构上是否缠绕耗材"/>
+  <translation tag="The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration &gt; Cutter position." zh="切刀未校准。请先手动将耗材从工具头中拉出，然后运行 校准 &gt; 切刀位置。"/>
   <translation tag="The cutter is out of alignment — recalibrate with CALIBRATE_CUT_POS" zh="切刀未对准。请使用 CALIBRATE_CUT_POS 重新校准"/>
   <translation tag="The drawing shown for this unit. Automatic uses what the system reports" zh="此单元显示的图示。自动使用系统报告的内容"/>
   <translation tag="The driver for {1} got too hot, usually from a run current set too high or too little cooling over the drivers." zh="{1} 的驱动过热，通常是运行电流设置过高或驱动散热不足。"/>

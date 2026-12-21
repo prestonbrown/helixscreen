@@ -287,6 +287,12 @@ whole, `null` between commands, and a frame without the key leaves it as it was
   command starts, or Klipper restarts. A console command that failed reaches ERROR this way too.
   In a print the module pauses the job and states its own instruction, so the fault is left to
   it. An `advisory` fault (a box off the load path, a noisy cable) is no error.
+- **Uncalibrated cutter:** without `[box] cut_pos_x` in configfile (`cfs::has_cut_position`)
+  his unload and swap skip the cut and pull on filament still held at the nozzle, and
+  `CALIBRATE_CUT_POS` refuses while filament is loaded. With the toolhead sensor reading
+  filament, `head_filament_ops()` makes load and unload Unavailable and both refuse, the reason
+  saying to pull the filament out by hand and calibrate. configfile changes only on a Klipper
+  restart, so a cutter calibration recorded this session (`CalibrationHistory`) lifts it too.
 - **Current slot:** a frame that reports no loaded bay clears the current slot while the module
   runs a command, except for a fresh load or resume the app dispatched, whose target slot is the
   app's until the box names it. Without `operation` the old rule holds (kept while the action is

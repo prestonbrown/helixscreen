@@ -5556,6 +5556,7 @@
   <translation tag="The corners, from above and the side. Measure up from the plate." it="Gli angoli, dall&apos;alto e di lato. Misura verso l&apos;alto dal piano."/>
   <translation tag="The curve draws in as the axis sweeps" it="La curva si disegna durante la scansione dell&apos;asse"/>
   <translation tag="The cutter blade didn&apos;t return — check for filament wrapped around the cutting mechanism" it="La lama non è rientrata. Verificare che non ci sia filamento avvolto attorno al meccanismo di taglio"/>
+  <translation tag="The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration &gt; Cutter position." it="La taglierina non è calibrata. Estrai a mano il filamento dalla testina, poi esegui Calibrazione &gt; Posizione taglierina."/>
   <translation tag="The cutter is out of alignment — recalibrate with CALIBRATE_CUT_POS" it="La taglierina è disallineata. Ricalibrare con CALIBRATE_CUT_POS"/>
   <translation tag="The drawing shown for this unit. Automatic uses what the system reports" it="Il disegno mostrato per questa unità. Automatico usa ciò che il sistema riporta"/>
   <translation tag="The driver for {1} got too hot, usually from a run current set too high or too little cooling over the drivers." it="Il driver di {1} si è surriscaldato, di solito per una corrente di funzionamento troppo alta o un raffreddamento insufficiente dei driver."/>

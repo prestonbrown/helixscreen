@@ -8,6 +8,7 @@
 #include "ams_fault_event.h"
 #include "ams_state.h"
 #include "ams_tool_map_sync.h"
+#include "calibration_history_store.h"
 #include "cfs_status_parse.h"
 #include "core/error_reporting.h"
 #include "core/observer_factory.h"
@@ -1836,10 +1837,17 @@ void AmsBackendCfs::begin_unit_settle() {
             const std::optional<ChuteWiperLine> wiper =
                 settings ? cfs::parse_chute_wiper(*settings) : std::nullopt;
             const bool chute = settings && cfs::has_chute_extrude_pos(*settings);
-            token.defer("AmsBackendCfs::unit_registration", [this, registration, wiper, chute]() {
-                apply_chute_config(wiper, chute);
-                apply_unit_registration(registration);
-            });
+            const std::optional<bool> cut =
+                settings ? cfs::has_cut_position(*settings) : std::nullopt;
+            token.defer("AmsBackendCfs::unit_registration",
+                        [this, registration, wiper, chute, cut]() {
+                            apply_chute_config(wiper, chute);
+                            {
+                                std::lock_guard<std::mutex> lock(mutex_);
+                                configured_cut_position_ = cut;
+                            }
+                            apply_unit_registration(registration);
+                        });
         },
         [this, token = lifetime_.token()](const MoonrakerError& err) {
             spdlog::warn("[AMS CFS] configfile query failed, no registered unit assumed: {}",
@@ -2288,6 +2296,10 @@ AmsError AmsBackendCfs::do_load_filament(int slot_index) {
     auto err = reject_if_flat_schema("Load");
     if (err.result != AmsResult::SUCCESS)
         return err;
+    // With filament in the toolhead a load is a swap, which cuts first.
+    if (std::string reason = uncalibrated_cutter_reason(); !reason.empty()) {
+        return AmsError(AmsResult::WRONG_STATE, "Cutter position not calibrated", reason, "");
+    }
 
     // The bypass sentinel is a target, not a bad slot. load_gcode() resolves
     // through CfsMaterialDb::slot_to_tnn(), which has no TNN for it, so this
@@ -2373,10 +2385,45 @@ AmsError AmsBackendCfs::do_load_filament(int slot_index) {
     return dispatch_action_script(std::move(gcode));
 }
 
+std::string AmsBackendCfs::uncalibrated_cutter_reason() const {
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        // box_change.py's _cutter_ready(): without cut_pos_x the unload and the
+        // swap skip the cut and pull on filament still held at the nozzle.
+        // Nothing in the toolhead means nothing to cut.
+        if (macro_variant_ != CfsMacroVariant::Fork || configured_cut_position_ != false ||
+            !system_info_.filament_loaded) {
+            return {};
+        }
+    }
+    // The module takes the new position at once; configfile shows it only
+    // after Klipper's next restart.
+    if (helix::calibration::CalibrationHistory::instance().recorded_this_session("cutter")) {
+        return {};
+    }
+    // CALIBRATE_CUT_POS refuses while filament is loaded, so it comes out by hand.
+    return lv_tr("The cutter is not calibrated. Pull the filament out of the toolhead by hand, "
+                 "then run Calibration > Cutter position.");
+}
+
+HeadFilamentOps AmsBackendCfs::head_filament_ops(int head) const {
+    HeadFilamentOps ops = AmsBackend::head_filament_ops(head);
+    if (std::string reason = uncalibrated_cutter_reason(); !reason.empty()) {
+        ops.load = FilamentOpSupport::Unavailable;
+        ops.unload = FilamentOpSupport::Unavailable;
+        ops.load_reason = reason;
+        ops.unload_reason = std::move(reason);
+    }
+    return ops;
+}
+
 AmsError AmsBackendCfs::do_unload_filament(int slot_index) {
     auto err = reject_if_flat_schema("Unload");
     if (err.result != AmsResult::SUCCESS)
         return err;
+    if (std::string reason = uncalibrated_cutter_reason(); !reason.empty()) {
+        return AmsError(AmsResult::WRONG_STATE, "Cutter position not calibrated", reason, "");
+    }
 
     // The slot is passed on although CFS ignores it for a bay and
     // runs one unload script: the bypass sentinel needs it, because the

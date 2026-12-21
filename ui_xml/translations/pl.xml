@@ -5628,6 +5628,7 @@
   <translation tag="The corners, from above and the side. Measure up from the plate." pl="Narożniki, od góry i z boku. Mierz od płyty w górę."/>
   <translation tag="The curve draws in as the axis sweeps" pl="Krzywa rysuje się w trakcie przemiatania osi"/>
   <translation tag="The cutter blade didn&apos;t return — check for filament wrapped around the cutting mechanism" pl="Ostrze obcinaka nie wróciło — sprawdź, czy filament nie owinął się wokół mechanizmu cięcia"/>
+  <translation tag="The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration &gt; Cutter position." pl="Obcinak nie jest skalibrowany. Wyciągnij filament z głowicy ręcznie, a potem uruchom Kalibracja &gt; Pozycja obcinaka."/>
   <translation tag="The cutter is out of alignment — recalibrate with CALIBRATE_CUT_POS" pl="Obcinak jest rozkalibrowany — skalibruj ponownie poleceniem CALIBRATE_CUT_POS"/>
   <translation tag="The drawing shown for this unit. Automatic uses what the system reports" pl="Rysunek pokazywany dla tej jednostki. Automatycznie używa tego, co zgłasza system"/>
   <translation tag="The driver for {1} got too hot, usually from a run current set too high or too little cooling over the drivers." pl="Sterownik {1} za bardzo się nagrzał, zwykle przez za wysoki prąd pracy albo słabe chłodzenie sterowników."/>

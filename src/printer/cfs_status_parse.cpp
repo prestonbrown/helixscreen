@@ -259,6 +259,15 @@ bool has_chute_extrude_pos(const nlohmann::json& configfile_settings) {
     return option && json_util::as_bool(*option);
 }
 
+std::optional<bool> has_cut_position(const nlohmann::json& configfile_settings) {
+    const nlohmann::json* section = json_util::find_member(configfile_settings, "box");
+    if (!section || !section->is_object()) {
+        return std::nullopt;
+    }
+    const nlohmann::json* option = json_util::find_member(*section, "cut_pos_x");
+    return option && std::isfinite(json_util::as_double(*option, std::nan("")));
+}
+
 bool has_registered_unit(const nlohmann::json& configfile_settings) {
     const nlohmann::json* section = json_util::find_member(configfile_settings, "auto_addr");
     const nlohmann::json* option =

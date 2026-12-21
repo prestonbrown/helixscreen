@@ -5744,6 +5744,7 @@ translations:
   The corners, from above and the side. Measure up from the plate.: "Углы, сверху и сбоку. Измеряйте вверх от стола."
   The curve draws in as the axis sweeps: 'Кривая строится по ходу развёртки оси'
   The cutter blade didn't return — check for filament wrapped around the cutting mechanism: Лезвие не вернулось. Проверьте, не намотался ли филамент на режущий механизм
+  The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration > Cutter position.: "Резак не откалиброван. Вытяните филамент из печатающей головки вручную, затем запустите Калибровка > Положение резака."
   The cutter is out of alignment — recalibrate with CALIBRATE_CUT_POS: Резак смещён. Выполните повторную калибровку командой CALIBRATE_CUT_POS
   The drawing shown for this unit. Automatic uses what the system reports: 'Рисунок, который показывается для этого узла. Автоматический использует то, что сообщает система'
   The driver for {1} got too hot, usually from a run current set too high or too little cooling over the drivers.: Драйвер {1} перегрелся, обычно из-за слишком высокого тока мотора или недостаточного охлаждения драйверов.

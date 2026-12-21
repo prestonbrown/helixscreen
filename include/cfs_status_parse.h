@@ -227,4 +227,9 @@ parse_stock_box(const nlohmann::json& box,
 /// section or option is absent or reads 0.
 [[nodiscard]] bool has_chute_extrude_pos(const nlohmann::json& configfile_settings);
 
+/// Whether configfile's `[box]` section holds a cutter position (`cut_pos_x`,
+/// which CALIBRATE_CUT_POS writes to box.cfg). nullopt when there is no `[box]`
+/// section to ask.
+[[nodiscard]] std::optional<bool> has_cut_position(const nlohmann::json& configfile_settings);
+
 } // namespace helix::cfs

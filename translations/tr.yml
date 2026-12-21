@@ -5658,6 +5658,7 @@ translations:
   "The corners, from above and the side. Measure up from the plate.": "Köşeleri üstten ve yandan inceleyin. Ölçümü plakadan yukarı doğru yapın."
   "The curve draws in as the axis sweeps": "Eksen tarama yaparken eğri çizilir"
   "The cutter blade didn't return — check for filament wrapped around the cutting mechanism": "Kesici bıçak geri dönmedi — kesme mekanizmasına dolanmış filament olup olmadığını kontrol edin"
+  The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration > Cutter position.: "Kesici kalibre edilmedi. Filamenti takım kafasından elle çekip çıkarın, ardından Kalibrasyon > Kesici konumu adımını çalıştırın."
   "The cutter is out of alignment — recalibrate with CALIBRATE_CUT_POS": "Kesici hizası bozulmuş — CALIBRATE_CUT_POS ile yeniden kalibre edin"
   "The drawing shown for this unit. Automatic uses what the system reports": "Bu ünite için gösterilecek çizim. Otomatik seçim sistemin bildirdiğini kullanır"
   "The driver for {1} got too hot, usually from a run current set too high or too little cooling over the drivers.": "{1} motor sürücüsü aşırı ısındı. Genellikle çalışma akımının çok yüksek olması veya sürücü soğutmasının yetersizliği nedeniyle olur."
