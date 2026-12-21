@@ -5520,6 +5520,7 @@
   <translation tag="Testing rotation: %d° (%d/%d) - %ds remaining" ru="Тест поворота: %d° (%d/%d) - осталось %ds"/>
   <translation tag="Testing, servo, and motor operations" ru="Тестирование, сервопривод и работа моторов"/>
   <translation tag="Text Clock" ru="Текстовые часы"/>
+  <translation tag="Text and button size. Applies after restart." ru="Размер текста и кнопок. Применяется после перезапуска."/>
   <translation tag="Thanks! Anonymous usage data helps improve HelixScreen." ru="Спасибо! Анонимные данные использования помогают улучшить HelixScreen."/>
   <translation tag="That file command cannot run here." ru="Эту файловую команду здесь выполнить нельзя."/>
   <translation tag="That lane is not known" ru="Этот канал неизвестен"/>

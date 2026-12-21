@@ -5622,6 +5622,7 @@ translations:
   'Testing rotation: %d° (%d/%d) - %ds remaining': 'Тест поворота: %d° (%d/%d) - осталось %ds'
   Testing, servo, and motor operations: 'Тестирование, сервопривод и работа моторов'
   Text Clock: Текстовые часы
+  Text and button size. Applies after restart.: Размер текста и кнопок. Применяется после перезапуска.
   Thanks! Anonymous usage data helps improve HelixScreen.: Спасибо! Анонимные данные использования помогают улучшить HelixScreen.
   That file command cannot run here.: 'Эту файловую команду здесь выполнить нельзя.'
   That lane is not known: 'Этот канал неизвестен'
