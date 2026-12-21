@@ -1398,6 +1398,7 @@
   <translation tag="Controls" ru="Управление"/>
   <translation tag="Cool" ru="Холодный"/>
   <translation tag="Cool Down" ru="Охладить"/>
+  <translation tag="Cool nozzle" ru="Охладить сопло"/>
   <translation tag="Cool nozzle after filament ops" ru="Остужать сопло после операций с филаментом"/>
   <translation tag="Cool-down" ru="Охлаждение"/>
   <translation tag="Cooling" ru="Охлаждение"/>

@@ -1344,6 +1344,7 @@
   <translation tag="Controls" zh="控制"/>
   <translation tag="Cool" zh="冷色"/>
   <translation tag="Cool Down" zh="冷却"/>
+  <translation tag="Cool nozzle" zh="冷却喷嘴"/>
   <translation tag="Cool nozzle after filament ops" zh="耗材操作后冷却喷嘴"/>
   <translation tag="Cool-down" zh="冷却温度"/>
   <translation tag="Cooling" zh="冷却中"/>

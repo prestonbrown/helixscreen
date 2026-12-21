@@ -1344,6 +1344,7 @@
   <translation tag="Controls" ja="コントロール"/>
   <translation tag="Cool" ja="クール"/>
   <translation tag="Cool Down" ja="冷却"/>
+  <translation tag="Cool nozzle" ja="ノズルを冷却"/>
   <translation tag="Cool nozzle after filament ops" ja="フィラメント操作後にノズルを冷却"/>
   <translation tag="Cool-down" ja="冷却温度"/>
   <translation tag="Cooling" ja="冷却中"/>

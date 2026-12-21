@@ -1344,6 +1344,7 @@
   <translation tag="Controls" tr="Kontroller"/>
   <translation tag="Cool" tr="Soğut"/>
   <translation tag="Cool Down" tr="Soğut"/>
+  <translation tag="Cool nozzle" tr="Nozulu Soğut"/>
   <translation tag="Cool nozzle after filament ops" tr="Filament işlemlerinden sonra nozulu soğut"/>
   <translation tag="Cool-down" tr="Soğuma"/>
   <translation tag="Cooling" tr="Soğutma"/>

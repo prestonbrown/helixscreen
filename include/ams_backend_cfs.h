@@ -1576,6 +1576,11 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// Step names already logged as unknown, so each is logged once. Under mutex_.
     std::set<std::string> box_unknown_steps_logged_;
 
+    /// The running command's temperature step lowers the nozzle to the print
+    /// temperature rather than raising it (the purge ran hotter). Latched when
+    /// the step turns active, cleared when the command ends. Under mutex_.
+    bool box_temperature_cooling_ = false;
+
     /// What the status line says on the module's behalf.
     enum class BoxNotice {
         None,

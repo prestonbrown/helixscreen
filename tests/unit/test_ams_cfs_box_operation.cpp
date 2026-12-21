@@ -311,9 +311,9 @@ TEST_CASE_METHOD(OperationFixture,
     CHECK(phase() == -1);
 
     const std::vector<std::pair<AmsAction, std::string>> expected = {
-        {AmsAction::HEATING, "Heat nozzle"},        {AmsAction::CUTTING, "Cut filament"},
-        {AmsAction::UNLOADING, "Retract filament"}, {AmsAction::LOADING, "Feed filament"},
-        {AmsAction::HEATING, "Heat nozzle"},        {AmsAction::PURGING, "Purge"}};
+        {AmsAction::HEATING, "Heat nozzle"},       {AmsAction::CUTTING, "Cut filament"},
+        {AmsAction::UNLOADING, "Unload filament"}, {AmsAction::LOADING, "Feed filament"},
+        {AmsAction::HEATING, "Heat nozzle"},       {AmsAction::PURGING, "Purge"}};
     for (size_t i = 0; i < expected.size(); ++i) {
         INFO("step " << i);
         feed_operation(swap_at(i));
@@ -372,7 +372,7 @@ TEST_CASE_METHOD(OperationFixture, "An unload plan is heat, cut, unload", "[ams]
     feed_operation(operation("unload", "running",
                              {{"heat", "done"}, {"cut", "active"}, {"unload", "pending"}}));
     CHECK(model_labels() ==
-          std::vector<std::string>{"Heat nozzle", "Cut filament", "Retract filament"});
+          std::vector<std::string>{"Heat nozzle", "Cut filament", "Unload filament"});
     CHECK(phase() == 1);
     CHECK(published_action() == AmsAction::CUTTING);
 }
@@ -1029,4 +1029,62 @@ TEST_CASE_METHOD(OperationFixture, "The pull step asks the user to pull the fila
     feed(box_frame(json{{"operation", nullptr}}));
     CHECK(status_line() != "Pull the filament out by hand");
     CHECK(backend().get_system_info().operation_detail.empty());
+}
+
+// The temperature step (_wait_for_final_temperature): the purge ran at the hotter
+// of the two filaments' temperatures, and this step waits for the print's own,
+// forcing the part fan on when the nozzle is hotter than that.
+
+namespace {
+
+/// A print's bay -> bay change at its temperature step, which states @p target_c.
+json change_at_temperature(double target_c) {
+    json op = operation("change", "running",
+                        {{"heat", "done"},
+                         {"cut", "done"},
+                         {"unload", "done"},
+                         {"load", "done"},
+                         {"purge", "done"},
+                         {"temperature", "active"},
+                         {"return", "pending"}});
+    op["steps"][5]["temperature"] = target_c;
+    return op;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(OperationFixture, "A temperature step that lowers the nozzle reads as a cool-down",
+                 "[ams][cfs][operation]") {
+    feed(json{{"extruder", json{{"temperature", 240.0}, {"target", 240.0}}}});
+    feed_operation(operation("change", "running",
+                             {{"heat", "done"},
+                              {"cut", "done"},
+                              {"unload", "done"},
+                              {"load", "done"},
+                              {"purge", "active"},
+                              {"temperature", "pending"},
+                              {"return", "pending"}}));
+    REQUIRE(model_labels()[5] == "Heat nozzle");
+    const int revision = AmsState::instance().system_info()->operation_steps_revision;
+
+    feed_operation(change_at_temperature(220.0));
+
+    CHECK(model_labels()[5] == "Cool nozzle");
+    CHECK(published_action() != AmsAction::HEATING);
+    // The bar rebuilds to show the new label.
+    CHECK(AmsState::instance().system_info()->operation_steps_revision != revision);
+
+    // Reaching the print temperature does not turn it back into a heat step.
+    feed(json{{"extruder", json{{"temperature", 221.0}}}});
+    feed_operation(change_at_temperature(220.0));
+    CHECK(model_labels()[5] == "Cool nozzle");
+}
+
+TEST_CASE_METHOD(OperationFixture, "A temperature step that raises the nozzle reads as heating",
+                 "[ams][cfs][operation]") {
+    feed(json{{"extruder", json{{"temperature", 200.0}, {"target", 210.0}}}});
+    feed_operation(change_at_temperature(220.0));
+
+    CHECK(model_labels()[5] == "Heat nozzle");
+    CHECK(published_action() == AmsAction::HEATING);
 }

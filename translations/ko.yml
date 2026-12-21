@@ -1397,6 +1397,7 @@ translations:
   Controls: '제어'
   Cool: '냉각'
   Cool Down: '냉각'
+  Cool nozzle: "노즐 냉각"
   Cool nozzle after filament ops: '필라멘트 작업 후 노즐 냉각'
   Cool-down: '냉각'
   Cooling: '냉각 중'

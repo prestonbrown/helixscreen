@@ -195,6 +195,10 @@ std::optional<BoxOperation> parse_box_operation(const nlohmann::json& operation)
         }
         if (active && parsed.active_index < 0) {
             parsed.active_index = static_cast<int>(parsed.steps.size());
+            if (const nlohmann::json* t = json_util::find_member(entry, "temperature");
+                t != nullptr && t->is_number()) {
+                parsed.active_temperature = t->get<double>();
+            }
         }
         parsed.steps.push_back(known->step);
     }

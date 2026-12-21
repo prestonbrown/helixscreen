@@ -110,6 +110,8 @@ struct BoxOperation {
     std::string message;
     /// The slot the command loads, -1 when it names none (an unload).
     int target = -1;
+    /// The target temperature the active step states, if any.
+    std::optional<double> active_temperature;
 };
 
 /// The `operation` value of a flat box frame. nullopt for null (no command

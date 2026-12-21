@@ -3880,15 +3880,18 @@ struct BoxStepLook {
     bool live_temp;
 };
 
-BoxStepLook box_step_look(cfs::BoxStepName name) {
+/// @p cooling: a temperature step that brings the nozzle down to the print temperature.
+BoxStepLook box_step_look(cfs::BoxStepName name, bool cooling) {
     using cfs::BoxStepName;
     switch (name) {
     case BoxStepName::Heat:
         return {lv_tr("Heat nozzle"), AmsAction::HEATING, true};
     case BoxStepName::Cut:
         return {lv_tr("Cut filament"), AmsAction::CUTTING, false};
+    // Retracts through the box, or after a runout purges the tail out through
+    // the nozzle (_eject_tail): the frame does not say which.
     case BoxStepName::Unload:
-        return {lv_tr("Retract filament"), AmsAction::UNLOADING, false};
+        return {lv_tr("Unload filament"), AmsAction::UNLOADING, false};
     // The extruder lets go and the module waits for the user to pull the
     // filament out: nothing moves on its own.
     case BoxStepName::Pull:
@@ -3899,8 +3902,13 @@ BoxStepLook box_step_look(cfs::BoxStepName name) {
         return {lv_tr("Feed filament"), AmsAction::LOADING, false};
     case BoxStepName::Purge:
         return {lv_tr("Purge"), AmsAction::PURGING, false};
-    // The wait for the print's own nozzle temperature after the purge.
+    // The wait for the print's own nozzle temperature after the purge, which
+    // ran at the hotter of the two filaments' temperatures, so often a cool-down
+    // (the module forces the part fan on for it).
     case BoxStepName::Temperature:
+        if (cooling) {
+            return {lv_tr("Cool nozzle"), std::nullopt, true};
+        }
         return {lv_tr("Heat nozzle"), AmsAction::HEATING, true};
     // The toolhead going back to the print: it only positions the machine.
     case BoxStepName::Return:
@@ -3920,7 +3928,7 @@ std::optional<AmsAction> AmsBackendCfs::step_action_locked() const {
         return std::nullopt;
     }
     const auto& op = *box_operation_;
-    return box_step_look(op.steps[static_cast<size_t>(op.active_index)])
+    return box_step_look(op.steps[static_cast<size_t>(op.active_index)], box_temperature_cooling_)
         .action.value_or(box_direction(op.kind));
 }
 
@@ -3932,7 +3940,7 @@ helix::OperationStepModel AmsBackendCfs::get_operation_step_model(StepOperationT
     }
     int index = 0;
     for (const cfs::BoxStepName step : box_operation_->steps) {
-        const BoxStepLook look = box_step_look(step);
+        const BoxStepLook look = box_step_look(step, box_temperature_cooling_);
         model.steps.push_back({look.label, index++, false, look.live_temp,
                                look.action.value_or(box_direction(box_operation_->kind))});
     }
@@ -3978,12 +3986,26 @@ void AmsBackendCfs::apply_box_operation(const nlohmann::json& operation) {
         }
     }
 
+    // His module waits within 2 degrees of the print temperature (TEMP_TOLERANCE).
+    constexpr double kBoxTempToleranceC = 2.0;
+    const bool was_cooling = box_temperature_cooling_;
+    if (!parsed || !parsed->running) {
+        box_temperature_cooling_ = false;
+    } else if (parsed->active_index >= 0 &&
+               parsed->steps[static_cast<size_t>(parsed->active_index)] ==
+                   cfs::BoxStepName::Temperature &&
+               parsed->active_temperature &&
+               last_extruder_temp_deci_ >
+                   helix::units::to_decidegrees(*parsed->active_temperature + kBoxTempToleranceC)) {
+        box_temperature_cooling_ = true;
+    }
+
     // The list on offer is the running command's; a stopped one offers none.
     const auto shown = [](const std::optional<cfs::BoxOperation>& op) {
         return op && op->running ? std::make_optional(std::make_pair(op->kind, op->steps))
                                  : std::nullopt;
     };
-    if (shown(box_operation_) != shown(parsed)) {
+    if (shown(box_operation_) != shown(parsed) || was_cooling != box_temperature_cooling_) {
         ++box_operation_revision_;
     }
     const bool was_stopped = box_operation_ && !box_operation_->running;

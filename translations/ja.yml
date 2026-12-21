@@ -1398,6 +1398,7 @@ translations:
   Controls: コントロール
   Cool: クール
   Cool Down: 冷却
+  Cool nozzle: "ノズルを冷却"
   Cool nozzle after filament ops: フィラメント操作後にノズルを冷却
   Cool-down: '冷却温度'
   Cooling: 冷却中

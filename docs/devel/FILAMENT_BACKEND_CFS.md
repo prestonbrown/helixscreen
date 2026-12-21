@@ -270,9 +270,12 @@ whole, `null` between commands, and a frame without the key leaves it as it was
   LOADING).
 - **Restarts:** a Klipper restart and a backend start forget the command; the next snapshot
   restates it.
-- **Labels:** Heat nozzle, Cut filament, Retract filament, Pull out by hand, Insert filament,
-  Feed filament, Purge and Resume (return); the wait after the purge (`temperature`) reads Heat
-  nozzle with the live temperature. While `pull` is active (the extruder is released and the
+- **Labels:** Heat nozzle, Cut filament, Unload filament (it retracts through the box, or after
+  a runout purges the tail out through the nozzle), Pull out by hand, Insert filament, Feed
+  filament, Purge and Resume (return). The wait after the purge (`temperature`) shows the live
+  temperature and reads Heat nozzle, or Cool nozzle (with the operation's direction as its action)
+  when the nozzle stood more than 2 degrees above the step's `temperature` as it turned active:
+  the purge runs at the hotter filament's temperature. While `pull` is active (the extruder is released and the
   module waits, with no time limit, for the switch to clear) the status line says to pull the
   filament out by hand.
 - **Not shown yet:** `done_mm` / `total_mm` progress within a step.
