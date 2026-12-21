@@ -320,9 +320,11 @@ class OverlayBase : public ViewLifecycleBase, public helix::FullPageContent {
      * Dev-only. Called by NavigationManager after XML hot-reload re-registers
      * a component. Deactivates with DeactivateReason::Rebuild to drop state,
      * calls create() for a new widget, rekeys NavigationManager maps, restores
-     * visibility, and schedules async deletion of the old widget.
+     * visibility, and schedules async deletion of the old widget. A closed tree
+     * kept by OverlayRetention is freed instead, with no deactivation.
      *
-     * @return true if rebuilt, false if no current widget or create() failed
+     * @return true if rebuilt, false if no current widget, a kept tree was
+     *         freed, or create() failed
      */
     bool rebuild() override;
 
@@ -572,6 +574,9 @@ class OverlayBase : public ViewLifecycleBase, public helix::FullPageContent {
     /// destroy_overlay_ui() and release_kept_tree(); @p unless_reshown stops the
     /// teardown when its drain pushed the tree again.
     void teardown_tree(lv_obj_t*& cached_panel, bool unless_reshown);
+    /// rebuild() of a closed tree kept for a reopen: free it now instead. A closed
+    /// overlay is not deactivated again, and its next show() builds at the new layout.
+    void drop_closed_tree_for_rebuild();
 
     /// from_event() when the overlay's kind_tag() is @p kind, else nullptr.
     static OverlayBase* from_event_of_kind(lv_event_t* e, std::size_t kind);

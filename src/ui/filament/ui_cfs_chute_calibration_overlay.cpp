@@ -205,6 +205,9 @@ void CfsChuteCalibrationOverlay::on_deactivating(DeactivateReason reason) {
                 backend->exit_chute_calibration();
             }
         }
+        // The session is over: a closed tree kept for a reopen holds no flow
+        // its observers or a later deactivation could act on.
+        set_state(State::IDLE);
     }
 }
 
