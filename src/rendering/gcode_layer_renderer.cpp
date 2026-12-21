@@ -1073,6 +1073,25 @@ int GCodeLayerRenderer::render_layers_to_cache(int from_layer, int to_layer) {
             const glm::ivec2 p1(static_cast<int>(f1.x), static_cast<int>(f1.y));
             const glm::ivec2 p2(static_cast<int>(f2.x), static_cast<int>(f2.y));
 
+            // Selection and exclusion, classified on the interned index — no
+            // per-segment string allocation on this hot path. A selected object
+            // draws in its own color at its own width, exactly like an
+            // unselected one, and carries kSelectedAlpha in the alpha byte. The
+            // rim scan after the cache completes turns that tag into the white
+            // silhouette; nothing here paints white.
+            const SelectionFlags sel = selection_.classify(seg.object_name_index);
+            const auto style = selection::resolve(sel.excluded, sel.highlighted, seg.is_extrusion);
+
+            // A tagged segment must not be antialiased: blend_coverage writes
+            // coverage into alpha, which would strip the tag from precisely the
+            // edge pixels the rim and the hatch are derived from.
+            const bool aa = antialias_enabled_.load(std::memory_order_relaxed) && !style.tagged;
+            // An aliased stroke truncates its endpoints, so a sub-pixel segment
+            // would land as a whole-pixel dot; an antialiased one covers only
+            // the area it spans.
+            if (!aa && p1 == p2)
+                continue;
+
             // Per-segment tool color (or fallback to single extrusion color)
             lv_color_t seg_color = color_extrusion_;
             if (tool_palette_.has_tool_colors()) {
@@ -1128,24 +1147,11 @@ int GCodeLayerRenderer::render_layers_to_cache(int from_layer, int to_layer) {
                 apply_shading(r, g, b, brightness, rim);
             }
 
-            // Selection and exclusion, classified on the interned index — no
-            // per-segment string allocation on this hot path. A selected object
-            // draws in its own color at its own width, exactly like an
-            // unselected one, and carries kSelectedAlpha in the alpha byte. The
-            // rim scan after the cache completes turns that tag into the white
-            // silhouette; nothing here paints white.
-            const SelectionFlags sel = selection_.classify(seg.object_name_index);
-            const auto style = selection::resolve(sel.excluded, sel.highlighted, seg.is_extrusion);
             uint32_t rgb = (r << 16) | (g << 8) | b;
             if (style.grey) {
                 rgb = selection::excluded_grey(rgb);
             }
             const uint32_t color = (static_cast<uint32_t>(style.opa) << 24) | rgb;
-
-            // A tagged segment must not be antialiased: blend_coverage writes
-            // coverage into alpha, which would strip the tag from precisely the
-            // edge pixels the rim and the hatch are derived from.
-            const bool aa = antialias_enabled_.load(std::memory_order_relaxed) && !style.tagged;
             helix::gcode::thick_line(cache_target(), f1.x, f1.y, f2.x, f2.y, color, line_width,
                                      aa ? helix::gcode::Aa::On : helix::gcode::Aa::Off);
             ++segments_rendered;

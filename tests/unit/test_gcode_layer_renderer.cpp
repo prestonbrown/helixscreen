@@ -1857,6 +1857,45 @@ TEST_CASE("adaptive layers per frame climbs from 1 under budget, shrinks over it
     CHECK(next_adaptive_layers_per_frame(7, 0, 16, 2.0f, 100) == 7);  // no sample yet
 }
 
+TEST_CASE_METHOD(LVGLTestFixture, "an aliased sub-pixel segment draws nothing",
+                 "[layer_renderer]") {
+    // A 0.002mm extrusion in a 200mm frame spans about a thousandth of a pixel:
+    // truncated, both ends land in one pixel. Drawn, that would be a whole dot.
+    ParsedGCodeFile gcode;
+    Layer layer;
+    layer.z_height = 0.2f;
+    ToolpathSegment seg;
+    seg.start = glm::vec3(97.3f, 101.1f, 0.2f);
+    seg.end = glm::vec3(97.302f, 101.1f, 0.2f);
+    seg.is_extrusion = true;
+    seg.feature_type = FeatureType::InnerWall;
+    layer.segments.push_back(seg);
+    layer.segment_count_extrusion = 1;
+    gcode.layers.push_back(std::move(layer));
+    gcode.total_segments = 1;
+    gcode.global_bounding_box.expand(glm::vec3(0.0f, 0.0f, 0.0f));
+    gcode.global_bounding_box.expand(glm::vec3(200.0f, 200.0f, 0.4f));
+
+    GCodeLayerRenderer r;
+    r.set_gcode(&gcode);
+    r.set_ghost_mode(false);
+    r.set_antialias_enabled(false);
+    r.set_canvas_size(120, 120);
+    r.auto_fit();
+    const glm::ivec2 a = r.project_to_screen(97.3f, 101.1f, 0.2f);
+    const glm::ivec2 b = r.project_to_screen(97.302f, 101.1f, 0.2f);
+    REQUIRE(a == b);
+    GCodeLayerRendererTestAccess::render_solid_batch(r, 0, 0, 120, 120);
+
+    int painted = 0;
+    for (int y = 0; y < 120; ++y) {
+        for (int x = 0; x < 120; ++x) {
+            painted += (GCodeLayerRendererTestAccess::cache_pixel(r, x, y) >> 24) != 0;
+        }
+    }
+    CHECK(painted == 0);
+}
+
 TEST_CASE_METHOD(LVGLTestFixture, "an edge-on outer wall renders brighter than an inner wall",
                  "[layer_renderer][depth_shading]") {
     // One segment along world (1, 1), which the FRONT view sees edge-on, in a
