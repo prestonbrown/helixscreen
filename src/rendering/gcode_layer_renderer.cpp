@@ -1018,8 +1018,16 @@ int GCodeLayerRenderer::render_layers_to_cache(int from_layer, int to_layer) {
                     layer_idx, unreadable_retries_, kMaxUnreadableRetries);
                 break;
             }
-            spdlog::warn("[GCodeLayerRenderer] Layer {} unreadable after {} retries, skipping it",
-                         layer_idx, kMaxUnreadableRetries);
+            if (partial_layer_.layer == layer_idx) {
+                // The segments already drawn stay; the rest of the layer is lost.
+                spdlog::warn("[GCodeLayerRenderer] Layer {} unreadable after {} retries, "
+                             "skipping it with {} segments already drawn",
+                             layer_idx, kMaxUnreadableRetries, partial_layer_.next_segment);
+            } else {
+                spdlog::warn("[GCodeLayerRenderer] Layer {} unreadable after {} retries, "
+                             "skipping it",
+                             layer_idx, kMaxUnreadableRetries);
+            }
             partial_layer_ = {};
             last_rendered = layer_idx;
             continue;
