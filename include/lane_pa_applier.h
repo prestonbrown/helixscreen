@@ -66,7 +66,16 @@ class LanePaApplier {
     /// Klipper companion so each lane's K applies at its change. Nothing is loaded when the
     /// companion is missing, the file sets pressure advance itself, or its analysis is not
     /// there to say. Rows are a table only: loading one changes no K.
-    void on_job_start(IMoonrakerAPI* api, const std::string& filename);
+    ///
+    /// @p proceed is the screen's print start. It runs once, on the main thread, after the
+    /// table's last script is acknowledged, so the companion's rows are in before PRINT_START
+    /// reads them; at once when there is no table to load, and after kTableWaitMs at the
+    /// latest.
+    void on_job_start(IMoonrakerAPI* api, const std::string& filename,
+                      std::function<void()> proceed = {});
+
+    /// The longest a print start waits for the lane table.
+    static constexpr uint32_t kTableWaitMs = 4000;
 
     /// What @p filename's analysis says: with a file that leaves pressure advance to the
     /// printer, build the table and send it. Public for the tests; on_job_start() calls it.
@@ -86,7 +95,8 @@ class LanePaApplier {
     void on_print_state_changed();
 
     /// Where the companion's G-code goes; an empty function restores the Moonraker send. For tests.
-    using ScriptSender = std::function<void(const std::string&)>;
+    /// Calls @p done on the main thread once the script has run (or failed).
+    using ScriptSender = std::function<void(const std::string&, std::function<void()> done)>;
     void set_script_sender(ScriptSender sender);
     /// The rows the table last sent for the running job, by lane name ("" extruder when none).
     [[nodiscard]] std::map<std::string, std::pair<std::string, float>> sent_rows() const;
@@ -127,7 +137,22 @@ class LanePaApplier {
     void begin_job(IMoonrakerAPI* api, const std::string& file, const std::set<int>& tools);
     /// Build the table from the lanes as they stand and send the rows that changed.
     void send_table();
-    void send_script(const std::string& gcode);
+    void send_script(const std::string& gcode, std::function<void()> done = {});
+    /// Run the print start that on_job_start() is holding, if any.
+    void release_start();
+
+    /// The print start on_job_start() holds back; fires once, from whichever of the table's
+    /// acknowledgment or the timer gets there first.
+    struct StartGate {
+        std::function<void()> proceed;
+        void fire() {
+            if (auto go = std::move(proceed)) {
+                proceed = nullptr;
+                go();
+            }
+        }
+    };
+    std::shared_ptr<StartGate> start_gate_;
 
     ObserverGuard slots_observer_;
     ObserverGuard tool_observer_;

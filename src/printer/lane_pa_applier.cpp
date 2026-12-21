@@ -5,6 +5,7 @@
 #include "ams_state.h"
 #include "app_globals.h"
 #include "core/observer_factory.h"
+#include "core/run_after.h"
 #include "core/update_queue.h"
 #include "file_analysis.h"
 #include "i_moonraker_api.h"
@@ -85,6 +86,7 @@ void LanePaApplier::attach() {
 }
 
 void LanePaApplier::detach() {
+    release_start();
     slots_observer_.reset();
     tool_observer_.reset();
     state_observer_.reset();
@@ -255,36 +257,66 @@ std::optional<std::string> script_file_param(const std::string& file) {
 
 } // namespace
 
-void LanePaApplier::send_script(const std::string& gcode) {
+void LanePaApplier::send_script(const std::string& gcode, std::function<void()> done) {
     if (script_sender_) {
-        script_sender_(gcode);
+        script_sender_(gcode, std::move(done));
         return;
     }
     IMoonrakerAPI* api = get_moonraker_api();
     if (api == nullptr) {
+        if (done) {
+            done();
+        }
         return;
     }
+    // The replies arrive off the main thread.
+    const LifetimeToken token = lifetime_.token();
+    auto finished = std::make_shared<std::function<void()>>(std::move(done));
+    const auto finish = [token, finished]() {
+        token.defer("lane_pa::script_done", [finished]() {
+            if (*finished) {
+                (*finished)();
+            }
+        });
+    };
     api->execute_gcode(
-        gcode, nullptr,
-        [gcode](const MoonrakerError& err) {
+        gcode, [finish]() { finish(); },
+        [gcode, finish](const MoonrakerError& err) {
             spdlog::warn("[LanePaApplier] {} failed: {}", gcode, err.message);
+            finish();
         },
         0, /*silent=*/true, nullptr, /*caller_surfaces_errors=*/false);
 }
 
-void LanePaApplier::on_job_start(IMoonrakerAPI* api, const std::string& filename) {
+void LanePaApplier::release_start() {
+    if (auto gate = std::move(start_gate_)) {
+        start_gate_ = nullptr;
+        gate->fire();
+    }
+}
+
+void LanePaApplier::on_job_start(IMoonrakerAPI* api, const std::string& filename,
+                                 std::function<void()> proceed) {
+    release_start();
+    if (proceed) {
+        start_gate_ = std::make_shared<StartGate>();
+        start_gate_->proceed = std::move(proceed);
+    }
     if (api == nullptr) {
+        release_start();
         return;
     }
     considered_file_ = filename;
     if (!companion_available_) {
         spdlog::debug("[LanePaApplier] No lane table for {}: the companion is not available",
                       filename);
+        release_start();
         return;
     }
     if (!script_file_param(filename)) {
         spdlog::info("[LanePaApplier] No lane table for {}: its name cannot travel in a command",
                      filename);
+        release_start();
         return;
     }
     if (file_analysis_source(get_printer_state().plugin_status_state().plugin_feature(
@@ -292,11 +324,15 @@ void LanePaApplier::on_job_start(IMoonrakerAPI* api, const std::string& filename
                              filename) != FileAnalysisSource::Plugin) {
         spdlog::debug("[LanePaApplier] No lane table for {}: no analysis to say what it sets",
                       filename);
+        release_start();
         return;
     }
     const uint64_t generation = ++job_generation_;
     job_.reset();
     const LifetimeToken token = lifetime_.token();
+    if (start_gate_) {
+        run_after_ms(kTableWaitMs, [gate = start_gate_]() { gate->fire(); });
+    }
     request_file_analysis(
         api, filename, [this, token, api, filename, generation](FileAnalysisReply reply) {
             token.defer("lane_pa::analysis", [this, api, filename, generation,
@@ -306,6 +342,7 @@ void LanePaApplier::on_job_start(IMoonrakerAPI* api, const std::string& filename
                 }
                 if (reply.status != FileAnalysisReply::Status::Ready || !reply.record) {
                     spdlog::info("[LanePaApplier] No lane table for {}: no analysis yet", filename);
+                    release_start();
                     return;
                 }
                 on_analysis(api, filename, *reply.record);
@@ -332,6 +369,7 @@ std::optional<float> LanePaApplier::filament_k(int spool_id) const {
 void LanePaApplier::on_analysis(IMoonrakerAPI* api, const std::string& filename,
                                 const FileAnalysisRecord& record) {
     if (!companion_available_ || !script_file_param(filename)) {
+        release_start();
         return;
     }
     job_sets_pa_ = record.sets_pressure_advance;
@@ -340,6 +378,7 @@ void LanePaApplier::on_analysis(IMoonrakerAPI* api, const std::string& filename,
                      record.sets_pressure_advance
                          ? "the file sets pressure advance itself"
                          : "the analysis does not say whether it sets pressure advance");
+        release_start();
         return;
     }
     std::set<int> tools;
@@ -467,12 +506,14 @@ void LanePaApplier::begin_job(IMoonrakerAPI* api, const std::string& file,
 
 void LanePaApplier::send_table() {
     if (!job_ || !companion_available_) {
+        release_start();
         return;
     }
     auto& ams = AmsState::instance();
     auto& state = get_printer_state();
     const AmsBackend* backend = ams.get_backend();
     if (backend == nullptr) {
+        release_start();
         return;
     }
     const auto& tool_list = ToolState::instance().tools();
@@ -513,11 +554,25 @@ void LanePaApplier::send_table() {
     const std::vector<TableRow> rows = build_table(inputs, JobFacts{false, job_->file});
     if (rows.empty()) {
         spdlog::info("[LanePaApplier] No lane rows for {}", job_->file);
+        release_start();
         return;
     }
     const std::string file = *script_file_param(job_->file);
+    // The held print start goes once every script of this send is acknowledged; the extra
+    // count keeps a synchronous acknowledgment from releasing it before the last is sent.
+    const uint64_t generation = job_generation_;
+    auto unacknowledged = std::make_shared<int>(1);
+    const auto acknowledged = [this, generation, unacknowledged]() {
+        if (--*unacknowledged == 0 && generation == job_generation_) {
+            release_start();
+        }
+    };
+    const auto send_counted = [&](const std::string& gcode) {
+        ++*unacknowledged;
+        send_script(gcode, acknowledged);
+    };
     if (!job_->table_started) {
-        send_script("HELIX_PA_TABLE CLEAR=1");
+        send_counted("HELIX_PA_TABLE CLEAR=1");
         job_->table_started = true;
     }
     for (const TableRow& row : rows) {
@@ -529,9 +584,10 @@ void LanePaApplier::send_table() {
         job_->sent[row.lane] = {row.extruder, row.k};
         spdlog::info("[LanePaApplier] Lane {} -> K={:.4f} on {} ({})", row.lane, row.k,
                      row.extruder, row.source);
-        send_script(fmt::format("HELIX_PA_TABLE FILE={} LANE={} EXTRUDER={} PA={:.5f}", file,
-                                row.lane, row.extruder, row.k));
+        send_counted(fmt::format("HELIX_PA_TABLE FILE={} LANE={} EXTRUDER={} PA={:.5f}", file,
+                                 row.lane, row.extruder, row.k));
     }
+    acknowledged();
 }
 
 void LanePaApplier::fetch_filament_k_then_apply(const std::string& extruder, int slot,

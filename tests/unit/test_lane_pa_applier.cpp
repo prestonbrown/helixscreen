@@ -5,6 +5,7 @@
 // when Spoolman names an active spool, and when the lane feeding an extruder changes.
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/mock_printer.h"
+#include "../test_helpers/moonraker_client_mock_test_access.h"
 #include "../test_helpers/unique_temp_dir.h"
 #include "ams_backend_mock.h"
 #include "ams_backend_toolchanger.h"
@@ -21,6 +22,7 @@
 #include "moonraker_client_mock.h"
 #include "printer_capabilities_state.h"
 #include "printer_discovery.h"
+#include "printer_plugin_status_state.h"
 #include "printer_state.h"
 #include "printer_temperature_state.h"
 #include "spool_tag_controller.h"
@@ -30,6 +32,7 @@
 
 #include <chrono>
 #include <filesystem>
+#include <functional>
 #include <string>
 #include <thread>
 #include <utility>
@@ -341,8 +344,18 @@ namespace {
 /// What the companion's table receives.
 struct Scripts {
     std::vector<std::string> sent;
+    /// Acknowledge each script as it is sent, or hold the acknowledgments in `unacked`.
+    bool hold = false;
+    std::vector<std::function<void()>> unacked;
     Scripts() {
-        applier().set_script_sender([this](const std::string& gcode) { sent.push_back(gcode); });
+        applier().set_script_sender([this](const std::string& gcode, std::function<void()> done) {
+            sent.push_back(gcode);
+            if (hold) {
+                unacked.push_back(std::move(done));
+            } else if (done) {
+                done();
+            }
+        });
     }
     ~Scripts() {
         applier().set_script_sender({});
@@ -460,4 +473,103 @@ TEST_CASE_METHOD(TableFixture, "a lane on a nonlinear extruder gets no row",
         pump();
     }
     CHECK(scripts.sent.empty());
+}
+
+namespace {
+
+/// The plugin's file analysis answering @p tools for any file, and the lane table's
+/// companion present.
+struct StartFixture : TableFixture {
+    bool analysis_answers = true;
+
+    StartFixture() {
+        helix::PluginFeatureEntry entry;
+        entry.version = helix::kFileAnalysisMinVersion;
+        entry.available = true;
+        entry.enabled = true;
+        auto& plugin = get_printer_state().plugin_status_state();
+        plugin.set_installed(true);
+        plugin.set_features({{helix::kFileAnalysisFeature, entry}});
+        helix::MoonrakerClientMockTestAccess::set_method_handler(
+            db.client, helix::kFileAnalysisRpc,
+            [this](MoonrakerClientMock*, const json&,
+                   helix::SharedCallback<void(const json&)> success_cb,
+                   helix::SharedCallback<void(const MoonrakerError&)>) -> bool {
+                if (analysis_answers) {
+                    success_cb(
+                        json{{"result",
+                              {{"status", "ready"},
+                               {"analysis",
+                                {{"schema", 1},
+                                 {"filename", "benchy.gcode"},
+                                 {"sets_pressure_advance", false},
+                                 {"tools", json::array({{{"tool", 0}}, {{"tool", 1}}})}}}}}});
+                }
+                return true;
+            });
+    }
+    ~StartFixture() override {
+        auto& plugin = get_printer_state().plugin_status_state();
+        plugin.set_features({});
+        plugin.set_installed(false);
+    }
+
+    /// Let the lookups behind the table come back until it has been sent.
+    void wait_for_table() {
+        for (int i = 0; i < 50 && scripts.sent.size() < 3; ++i) {
+            pump();
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        pump();
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(StartFixture, "the screen's print start waits for the lane table's acknowledgment",
+                 "[lane_pa][lane_table]") {
+    scripts.hold = true;
+    bool started = false;
+    applier().on_job_start(&db.api, "benchy.gcode", [&]() { started = true; });
+    CHECK_FALSE(started);
+
+    wait_for_table();
+    REQUIRE(scripts.sent.size() == 3);
+    CHECK_FALSE(started);
+
+    // Every script is answered before the start goes, the first included.
+    scripts.unacked[1]();
+    scripts.unacked[2]();
+    CHECK_FALSE(started);
+    scripts.unacked[0]();
+    CHECK(started);
+}
+
+TEST_CASE_METHOD(StartFixture, "the screen's print start goes at once when no table is coming",
+                 "[lane_pa][lane_table]") {
+    int started = 0;
+    SECTION("the companion is not there") {
+        applier().update_from_status({{"helix_lane_pa", {{"available", false}}}});
+    }
+    SECTION("the file's name cannot travel in a command") {
+        applier().on_job_start(&db.api, "two\nlines.gcode", [&]() { ++started; });
+        CHECK(started == 1);
+        return;
+    }
+    applier().on_job_start(&db.api, "benchy.gcode", [&]() { ++started; });
+    CHECK(started == 1);
+    CHECK(scripts.sent.empty());
+}
+
+TEST_CASE_METHOD(StartFixture,
+                 "the screen's print start does not wait on an analysis that never comes",
+                 "[lane_pa][lane_table]") {
+    analysis_answers = false;
+    int started = 0;
+    applier().on_job_start(&db.api, "benchy.gcode", [&]() { ++started; });
+    CHECK(started == 0);
+    process_lvgl(helix::lane_pa::LanePaApplier::kTableWaitMs + 100);
+    CHECK(started == 1);
+    process_lvgl(helix::lane_pa::LanePaApplier::kTableWaitMs);
+    CHECK(started == 1);
 }

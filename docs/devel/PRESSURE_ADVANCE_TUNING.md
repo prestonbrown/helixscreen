@@ -131,8 +131,10 @@ A print in progress stops only the app. Mid-print changes are made in Klipper, a
 command, so they take effect before the new color's first move. The table is built from the
 file's analysis (plugin feature `file_analysis`), the Spoolman filament Ks and the configured
 Ks; it is sent when a print starts from the screen or begins elsewhere, and a K saved while the
-job runs resends only its row. The lookups are asynchronous, so the table can arrive after
-`PRINT_START`; it then applies at the first lane change.
+job runs resends only its row. A print the screen starts waits for the table's acknowledgment
+(at most 4 seconds) before it sends the start, so `PRINT_START` sees the rows. A job started
+elsewhere (Mainsail, a macro) loads its table once it begins, after `PRINT_START`; its lanes
+apply at the first lane change.
 
 Examples:
 
@@ -142,6 +144,9 @@ Examples:
   0.041 in Spoolman.* At the change to lane 3 the companion sends 0.041; back to lane 1, 0.032.
 - *No Spoolman, lane 2 has no K, PLA has a material entry 0.045.* Idle: nothing is sent. Changes
   to lane 2 apply 0.045 from the material entry.
+- *A job started from Mainsail, lane 2 has K 0.032, PLA has a material entry 0.045.* The table
+  loads after `PRINT_START` ran, so the start applies the material entry's 0.045 to the first
+  lane; the first lane change applies each lane's own K.
 - *A lane with no K, no Spoolman K, no material entry.* The config's `pressure_advance`.
 
 The Tune PA row says which source set the K now running (`src/printer/pa_source.cpp#classify`):
