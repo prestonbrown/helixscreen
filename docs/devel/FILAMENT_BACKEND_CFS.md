@@ -304,8 +304,10 @@ whole, `null` between commands, and a frame without the key leaves it as it was
 - **Uncalibrated cutter:** without `[box] cut_pos_x` in configfile (`cfs::has_cut_position`)
   his unload and swap skip the cut and pull on filament still held at the nozzle, and
   `CALIBRATE_CUT_POS` refuses while filament is loaded. With the toolhead sensor reading
-  filament, `head_filament_ops()` makes load and unload Unavailable and both refuse, the reason
-  saying to pull the filament out by hand and calibrate. configfile changes only on a Klipper
+  filament, `head_filament_ops()` makes load and unload Unavailable. Load, unload, a swap sent
+  as a tool change, and turning bypass off (its `_free_filament` skips the cut too) all refuse
+  through `refuse_uncalibrated_cut()`, the reason saying to pull the filament out by hand and
+  calibrate. configfile changes only on a Klipper
   restart (Kalico builds `configfile.settings` once, at config load), so a cutter calibration
   recorded this session (`CalibrationHistory`) or CALIBRATE_CUT_POS's console line "Cut
   calibration saved cut_pos_x=..." from any client lifts it too. A calibration from before the

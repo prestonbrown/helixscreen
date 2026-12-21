@@ -1392,6 +1392,9 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// in the toolhead and no cutter position, both skip the cut and stall.
     /// Empty when nothing stands in the way. Main thread.
     [[nodiscard]] std::string uncalibrated_cutter_reason() const;
+    /// The refusal a command that cuts gets while uncalibrated_cutter_reason()
+    /// holds; success otherwise. Main thread.
+    [[nodiscard]] AmsError refuse_uncalibrated_cut() const;
     void finish_unit_settle();
     /// Re-runs the empty-bus verdict outside a frame and announces a change.
     /// Main thread; takes mutex_.

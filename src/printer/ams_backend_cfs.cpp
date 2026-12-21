@@ -2310,8 +2310,8 @@ AmsError AmsBackendCfs::do_load_filament(int slot_index) {
     if (err.result != AmsResult::SUCCESS)
         return err;
     // With filament in the toolhead a load is a swap, which cuts first.
-    if (std::string reason = uncalibrated_cutter_reason(); !reason.empty()) {
-        return AmsError(AmsResult::WRONG_STATE, "Cutter position not calibrated", reason, "");
+    if (auto refused = refuse_uncalibrated_cut(); !refused.success()) {
+        return refused;
     }
 
     // The bypass sentinel is a target, not a bad slot. load_gcode() resolves
@@ -2422,6 +2422,15 @@ std::string AmsBackendCfs::uncalibrated_cutter_reason() const {
            " " + lv_tr("Just calibrated it? Restart Klipper to load the position.");
 }
 
+AmsError AmsBackendCfs::refuse_uncalibrated_cut() const {
+    std::string reason = uncalibrated_cutter_reason();
+    if (reason.empty()) {
+        return AmsErrorHelper::success();
+    }
+    return AmsError(AmsResult::WRONG_STATE, "Cutter position not calibrated", std::move(reason),
+                    "");
+}
+
 HeadFilamentOps AmsBackendCfs::head_filament_ops(int head) const {
     HeadFilamentOps ops = AmsBackend::head_filament_ops(head);
     if (std::string reason = uncalibrated_cutter_reason(); !reason.empty()) {
@@ -2437,8 +2446,8 @@ AmsError AmsBackendCfs::do_unload_filament(int slot_index) {
     auto err = reject_if_flat_schema("Unload");
     if (err.result != AmsResult::SUCCESS)
         return err;
-    if (std::string reason = uncalibrated_cutter_reason(); !reason.empty()) {
-        return AmsError(AmsResult::WRONG_STATE, "Cutter position not calibrated", reason, "");
+    if (auto refused = refuse_uncalibrated_cut(); !refused.success()) {
+        return refused;
     }
 
     // The slot is passed on although CFS ignores it for a bay and
@@ -2496,9 +2505,9 @@ AmsError AmsBackendCfs::do_change_tool(int tool) {
         needs_unload = needs_unload_before_load(system_info_, tool);
     }
     // A swap cuts first: the same gate as an unload.
-    if (std::string reason = needs_unload ? uncalibrated_cutter_reason() : std::string();
-        !reason.empty()) {
-        return AmsError(AmsResult::WRONG_STATE, "Cutter position not calibrated", reason, "");
+    if (auto refused = needs_unload ? refuse_uncalibrated_cut() : AmsErrorHelper::success();
+        !refused.success()) {
+        return refused;
     }
 
     // `tool` is a routing key over firmware's T0-T15 table, not a bay index:
@@ -3278,6 +3287,11 @@ AmsError AmsBackendCfs::disable_bypass() {
         // loaded_slot.
         if (!is_bypass_active()) {
             return AmsErrorHelper::success();
+        }
+        // Its _free_filament skips the cut without a cut position, as the bay
+        // unload does.
+        if (auto refused = refuse_uncalibrated_cut(); !refused.success()) {
+            return refused;
         }
         {
             std::lock_guard<std::mutex> lock(mutex_);

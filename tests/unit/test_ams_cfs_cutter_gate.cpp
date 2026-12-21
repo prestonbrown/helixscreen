@@ -147,6 +147,29 @@ TEST_CASE_METHOD(CutterGateFixture, "An uncalibrated cutter blocks a swap sent a
     }
 }
 
+TEST_CASE_METHOD(CutterGateFixture, "An uncalibrated cutter blocks disengaging the external spool",
+                 "[ams][cfs][cutter_gate][bypass]") {
+    // box.py's BOX_UNLOAD frees external filament through _free_filament,
+    // which skips the cut the same way.
+    const json external_at_head{
+        {"box", {{"loaded_slot", 16}, {"filament_detected", true}}},
+        {"filament_switch_sensor filament_sensor", {{"filament_detected", true}}}};
+    SECTION("no cut position: refused, nothing sent") {
+        answer_configfile(box_settings);
+        feed(external_at_head);
+        REQUIRE(backend->is_bypass_active());
+        CHECK(backend->disable_bypass().result == AmsResult::WRONG_STATE);
+        CHECK(backend->scripts.empty());
+    }
+    SECTION("calibrated: the unload runs") {
+        answer_configfile(calibrated_settings());
+        feed(external_at_head);
+        REQUIRE(backend->is_bypass_active());
+        CHECK(backend->disable_bypass().success());
+        CHECK(backend->scripts.size() == 1);
+    }
+}
+
 TEST_CASE_METHOD(CutterGateFixture, "A cutter position in box.cfg lets the unload run",
                  "[ams][cfs][cutter_gate]") {
     answer_configfile(calibrated_settings());
