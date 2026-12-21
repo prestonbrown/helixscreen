@@ -38,6 +38,7 @@ class AmsBackendMock;
 #endif
 class AmsState;
 class ILaneEmptySettle;
+class IOwnToolNumbers;
 class IMoonrakerClient;
 class PrinterDiscovery;
 } // namespace helix
@@ -3992,6 +3993,11 @@ class AmsBackend {
 
     /// This backend's ILaneEmptySettle (ams_lane_empty_settle.h), or nullptr.
     [[nodiscard]] virtual ILaneEmptySettle* lane_empty_settle() {
+        return nullptr;
+    }
+
+    /// This backend's IOwnToolNumbers (ams_own_tool_numbers.h), or nullptr.
+    [[nodiscard]] virtual IOwnToolNumbers* own_tool_numbers() {
         return nullptr;
     }
 

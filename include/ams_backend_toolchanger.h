@@ -7,6 +7,7 @@
 #include "ui_toast_manager.h"
 
 #include "ams_lane_empty_settle.h"
+#include "ams_own_tool_numbers.h"
 #include "ams_subscription_backend.h"
 #include "filament_slot_override_store.h"
 #include "mount_feed_sequence.h"
@@ -61,7 +62,9 @@ class ToolChangerTestAccess;
  * - UNSELECT_TOOL          - Unmount current tool (park it)
  * - T{n}                   - Tool change macro (same as SELECT_TOOL)
  */
-class AmsBackendToolChanger : public AmsSubscriptionBackend, public helix::ILaneEmptySettle {
+class AmsBackendToolChanger : public AmsSubscriptionBackend,
+                              public helix::ILaneEmptySettle,
+                              public helix::IOwnToolNumbers {
   public:
     /**
      * @brief Construct tool changer backend
@@ -493,6 +496,10 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend, public helix::ILane
     [[nodiscard]] helix::ILaneEmptySettle* lane_empty_settle() override {
         return this;
     }
+    [[nodiscard]] helix::IOwnToolNumbers* own_tool_numbers() override {
+        return this;
+    }
+    [[nodiscard]] int lane_own_tool_number(int slot_index) const override;
     void remember_lane_spool(int slot_index) override;
     [[nodiscard]] bool lane_holds_another_spool(int slot_index) const override;
     [[nodiscard]] AmsError can_set_tool_mapping(int tool_number, int slot_index) const override;
@@ -1175,6 +1182,9 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend, public helix::ILane
      * @return Slot index or -1 if not found
      */
     [[nodiscard]] int find_slot_for_tool(const std::string& tool_name) const;
+
+    /// lane_own_tool_number() for a caller that holds mutex_.
+    [[nodiscard]] int own_tool_number_locked(int slot_index) const;
 
     // === Optimistic dispatch + macro-ack resolution =========================
     //
