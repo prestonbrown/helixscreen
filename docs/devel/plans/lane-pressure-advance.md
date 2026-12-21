@@ -1,0 +1,247 @@
+# Per-lane pressure advance
+
+Status: design, awaiting go. Base `feature/gauge-pa` d685e76798 (pa_result_store, gauge PA
+Save to Spool, lane-menu Calibrate PA). Branch `feature/lane-pa`. Delete this file in the
+change that ships the last commit below.
+
+Fixed by Preston (2026-12-21):
+- A lane carries a pressure-advance K.
+- A calibration result saves to the lane AND to Spoolman (`helix::pa::save_to_filament`, filament
+  extra `pressure_advance`).
+- On activation: the lane's K, else the Spoolman filament's K, else the per-material default.
+- printer.cfg "Save to Config" stays only as the all-filament default, and says so.
+
+## 0. What exists today
+
+| Piece | Where | Note |
+|---|---|---|
+| Spoolman K | `include/spoolman_types.h#kSpoolmanPaExtraKey`, `SpoolInfo::pressure_advance`, `src/api/moonraker_spoolman_api.cpp` | filament-level, no nozzle |
+| Apply on activation | `src/printer/spoolman_active_spool_sync.cpp#apply_saved_pressure_advance` + `src/printer/pa_tuning.cpp#should_auto_apply_on_activation` | only on Moonraker's `notify_active_spool_set`, never on the startup sync, never printing / nonlinear / tag reader owns |
+| Material default | `assets/config/helix_macros.cfg` `_HELIX_MATERIAL_PA`, called from `HELIX_MATERIAL_OFFSET` in PRINT_START; written by `MaterialZOffsetState::save_pa` (`include/material_pa.h`) | printer-side, single-extruder only. When enabled it sends the material entry **or the config's values** at every print start, so today it already overwrites a K the Spoolman path applied before the print |
+| Config default | `settings_apply::rules::pressure_advance` / `nonlinear_pressure_advance` | Save to Config buttons |
+| Lane record | `lane_data` (or an extras namespace on AFC / Happy Hare / IFS-with-writer), `FilamentSlotOverride`, `to_lane_data_record` / `from_lane_data_record`, `extras_only` | `docs/devel/FILAMENT_SLOT_METADATA.md` |
+| Slicer file sets PA | `moonraker-plugin/helix_analysis.py` `sets_pressure_advance` (43514a2cbf) | no C++ consumer yet |
+| CFS daemon | `include/cfs_daemon_sync.h#kDaemonDefaultPressure` | constant `"0.04"` per bay |
+
+## 1. Where the lane K lives
+
+**Firmware survey (read-only, ~/Code clones):**
+
+| System | Per-lane PA stored? |
+|---|---|
+| AFC-Klipper-Add-On (`extras/AFC*.py`, `config/macros`) | No. Only `Cut.cfg` saves and restores the extruder's PA around a cut. (J0eB0l's out-of-tree fork reads a Spoolman `flow_k` extra; not upstream: lane-status-spec REFERENCE.md Part A.) |
+| Happy-Hare (`extras/mmu/*`) | No gate-map PA field. `cmd_SET_PRESSURE_ADVANCE` in `extras/mmu/unit/mmu_extruder_wrapper.py` and `_wrap_pressure_advance` only zero PA around tip forming. |
+| klipper-toolchanger | No per-tool store beyond each tool's `[extruderN] pressure_advance` config: that is the per-tool config default, Klipper's own. |
+| Snapmaker U1 extended firmware | No. |
+| Creality CFS | Klipper's `tn_data` has no PA part (`BOX_MODIFY_TN_DATA` PARTs are tn_data.json fields). The local daemon's `modifyMaterial` carries a per-bay `"pressure"` string. Whether Creality's stack applies it on load is unknown (question 2). No box.py source is in ~/Code to check. |
+| ACE / MultiACE, QIDI, IFS, OpenAMS | No PA in any status we read. |
+
+So no firmware owns a per-lane K, and every backend keeps it in HelixScreen's lane record.
+
+**Decision: the lane record, filed into `SlotInfo`.**
+- `SlotInfo` gains `std::optional<float> pressure_advance`, `std::optional<double> pressure_advance_nozzle_mm`
+  and `std::string pressure_advance_source`. `FilamentSlotOverride` gains the same three.
+- The record writes the RFC keys `pressure_advance` (s), `pressure_advance_source`, and the new
+  `pressure_advance_nozzle_mm` (§2). On AFC, Happy Hare and IFS-with-writer the store holds extras
+  only: `extras_only()` (`src/printer/filament_slot_override_store.cpp#extras_only`) keeps the three
+  keys, because no firmware holds them. Every backend gets it through the one store path
+  (`open_lane_record_store` / `refresh_lane_records`). The mock gets it for free; toolchanger and
+  Snapmaker use `T<n>` keys, same fields.
+- It is spool identity, not a lane setting: K belongs to the spool in the lane. It joins
+  `SlotInfo::identity_fields` (`include/ams_types.h#identity_fields`), `ResolvedLane`
+  (`include/lane_resolver.h`) and `clear_lane_only_identity` (`src/printer/lane_apply.cpp`).
+  So Clear Spool, linking another spool, a material change in the editor, and the insert rule
+  (spec §6) all drop it. An editor save that changes material or spool link clears K unless
+  the same save sets it.
+- **Spoolman-backed lanes:** the K goes in the lane record too, plus the filament extra.
+  The lane value is per spool and nozzle; the filament value is shared by every spool of that
+  filament and is the fallback (§4).
+- **Registry (Spoolman-free) lanes:** the lane record carries it, which is enough while the spool
+  stays in its lane. Following a spool across lanes needs a `filament.pressure_advance` field in
+  the local spool record. That is a spec change the owner (lanetag-klipper) must accept (§2b), so it
+  is commit 9, gated on Dave.
+- The bypass / external spool record (`kBypassSlotIndex`) is a lane record and takes the same
+  fields. A printer with no filament backend has no lane: results go to Spoolman only, as today.
+
+## 2. Spec change
+
+### 2a. Lane record (`docs/specs/filament_slots.md` §3, and lane-status-spec REFERENCE.md Part B §7)
+
+REFERENCE.md Part B §7 already lists `pressure_advance` (number, s, MAY) and
+`pressure_advance_source` (`"spoolman"`, `"calibration"`, `"tag"`, `"user"`). Proposed diff to
+lane-status-spec REFERENCE.md:
+
+```diff
+ | `pressure_advance` | number | s | MAY | Klipper `pressure_advance` for this spool on `extruder_index`'s nozzle | no | (fork: Spoolman `flow_k`) |
+-| `pressure_advance_source` | string | | with PA | `"spoolman"`, `"calibration"`, `"tag"`, `"user"` | no | — |
++| `pressure_advance_source` | string | | with PA | `"spoolman"`, `"calibration"`, `"tag"`, `"user"`. `"calibration"` is a value a tuner or a printer measured | no | H |
++| `pressure_advance_nozzle_mm` | number | mm | MAY | Nozzle diameter the K was found with. A consumer SHOULD NOT apply the K on a nozzle of another size; absent means unknown, and the K applies | no | H |
+```
+
+and a sentence under the table: "A linear K only. A value for Klipper's nonlinear models is not a
+lane value; writers MUST NOT put `linear_advance` here."
+
+Same rows go into HelixScreen's `docs/specs/filament_slots.md` §3 field reference, changelog
+**v2.5 (2026-12)**, and `docs/devel/FILAMENT_SLOT_METADATA.md` §2's table. Units: seconds, Klipper's
+K. Written as a number rounded to 4 decimals, `null` when unset (RFC §5: every key present).
+
+One K per nozzle size, not a per-size map: the record holds what the lane prints with now, a
+nozzle swap is rare, and a mismatch falls back to the filament K rather than to a stale value.
+
+### 2b. Local spool record (lane-status-spec SPEC.md §6.1), commit 9 only
+
+```diff
+ | `filament.orca_filament_id` | string or null | no | Section 6's slicer id, as a plain string |
++| `filament.pressure_advance` | number or null, s | no | Klipper's linear pressure advance K for this filament, as Spoolman's filament extra `pressure_advance` |
+```
+Export table: `filament.pressure_advance` -> filament extra `pressure_advance`, JSON-encoded,
+never over a non-empty value. Owner interface: `spool_set` accepts it under `filament`.
+
+## 3. Save paths
+
+One new helper in `src/printer/pa_result_store.cpp`:
+
+```cpp
+/// The lane feeding `tool` (lane_feeding_tool), with `k` found on `nozzle_mm` set on it
+/// through commit_slot_edit(User). Returns the commit's error; NoLane when none feeds it.
+AmsError save_to_lane(int tool, float k, std::optional<double> nozzle_mm, std::string_view source);
+```
+
+It builds the edited `SlotInfo` from the lane's current one and commits it, so every backend's
+own write path runs (lane_data, extras namespace, writer rule, Pending echo).
+
+| Screen | Today | After |
+|---|---|---|
+| PA tuning overlay (`src/ui/calibration/ui_overlay_pa_tuning.cpp#save_to_spool`) | Save to Spool = Spoolman filament | **Save to Spool** writes the lane feeding `tuned_tool_` (source `calibration`) and, when `active_spool_` has a filament, the filament extra. Enabled when either target exists. The note names what was written ("Saved to Lane 2 and its Spoolman filament."). |
+| Gauge PA panel (`src/ui/calibration/ui_panel_calibration_pa.cpp`, around `save_to_filament`) | Save to Spool | Same as above for `result_tool_`. |
+| Nonlinear overlay (`ui_overlay_pa_nonlinear.cpp`) | Save to Config, Save for material | No lane save. A nonlinear result is five parameters for one extruder's model; a lane K is linear and the apply refuses nonlinear extruders anyway. |
+| Save to Config (both overlays) | "Save to Config writes it to the extruder section..." | Label stays; the hint becomes "Sets the default for every filament on this extruder. A spool's or lane's saved value replaces it while that spool is loaded." `pa_tuning_overlay.xml` line ~410, `pa_nonlinear_overlay.xml` ~415 (nonlinear: "...every filament..."). All locales. |
+| Save for <material> | `_HELIX_MATERIAL_PA` entry | Unchanged. |
+
+Which lane: `AmsState::lane_feeding_tool(tool)` for the tuned tool (it is what
+`pa::spool_feeding_tool` already reads). A single-extruder MMU's tool 0 resolves to the loaded
+lane. No loaded lane: lane save is unavailable, Spoolman as today.
+
+**Edit Spool:** a `setting_value_row` on the Lane Settings page (page 4 of
+`ui_xml/ams_edit_overlay.xml`), label "Pressure advance", value text "0.0320" or "Not set", and a
+bound description: "From calibration, 0.4 mm" / "Spoolman filament: 0.0280 applies" / "Config default
+applies". Tap opens `ui_keypad_show` (`include/ui_component_keypad.h`) with decimals, `validate` =
+`lane_pa::valid_k`, and an empty entry meaning clear. A user value saves with source `user` and
+the extruder's current nozzle. It joins the page's commit-on-close like the tool and backup
+dropdowns (`AmsEditOverlay`). Hidden where `AmsState` has no lane record store (the edit would be
+refused).
+
+## 4. Apply
+
+New pure module `include/lane_pressure_advance.h` + `src/printer/lane_pressure_advance.cpp`
+(header sketched below, clang `-fsyntax-only` clean). It replaces
+`pa::should_auto_apply_on_activation` (delete it and its test; move its cases).
+
+```cpp
+namespace helix::lane_pa {
+inline constexpr float kMaxK = 2.0f;
+[[nodiscard]] bool valid_k(float k);
+enum class Source { None, Lane, Filament };
+enum class Skip { None, Printing, NonlinearModel, OwnedElsewhere, NothingSaved, AlreadyApplied };
+struct LaneK { float k = 0.0f; std::optional<double> nozzle_mm; };
+struct Inputs {
+    bool printing = false; bool nonlinear_model = false; bool owned_elsewhere = false;
+    std::optional<LaneK> lane; std::optional<float> filament_k;
+    std::optional<double> nozzle_mm; std::optional<float> live_k;
+};
+struct Decision { std::optional<float> k; Source source = Source::None; Skip skip = Skip::None; };
+[[nodiscard]] bool nozzle_matches(std::optional<double> tuned_mm, std::optional<double> now_mm);
+[[nodiscard]] Decision decide_activation(const Inputs& in);
+[[nodiscard]] std::optional<float> start_hint_k(const Inputs& in);
+[[nodiscard]] std::string source_name(Source s);
+}
+```
+
+Order inside `decide_activation`: Printing, OwnedElsewhere, NonlinearModel skip first; then lane K
+(when `nozzle_matches`), else filament K, else NothingSaved; then AlreadyApplied when
+`|live_k - k| < 5e-5`. The material default is not a client value: `_HELIX_MATERIAL_PA` applies it
+at print start, so "nothing" here leaves it to the macro, and to the config without one.
+
+**Applier.** `src/printer/lane_pa_applier.cpp` (`LanePaApplier`, owned beside the spoolman sync
+in `Application`), main thread, `ObserverGuard`s only:
+- **Lane activation:** the lane feeding each tool changes (observe `AmsState` slots version +
+  current slot; compare `lane_feeding_tool(t)` per tool against the last seen). Not on the first
+  observation after connect: a reconnect must not overwrite a K set by hand (the rule the
+  spoolman sync already keeps).
+- **Tool change** (active tool subject): on a single-extruder MMU this is the same lane change.
+  On a tool changer each extruder keeps its own K, so the applier targets that tool's extruder
+  (`ToolInfo::effective_heater`) and applies when the lane on that tool changes, whichever tool is
+  active.
+- **Spoolman notification:** `on_active_spool_set` stops applying on its own. It hands the spool's
+  `pressure_advance` to the applier, which finds the lane holding that spool
+  (`AmsState::lane_holding_spool`), builds `Inputs` with that lane's K, and decides. With no lane
+  it behaves as today (filament K on `pa::extruder_for_spool`).
+- A lane linked to Spoolman whose spool was not in the notification: the applier fetches
+  `get_spoolman_spool` once for `filament_k`, guarded by `AsyncLifetimeGuard`.
+- Sends through `helix::tune::set_pressure_advance` (unchanged). One `info` log line per
+  decision with the source or skip reason.
+
+**When it never runs:** during a print (`job_holds_machine`). So a mid-print lane swap on an MMU
+keeps whatever K the start or the file set; that is today's behavior (question 1).
+
+**Print start.** Today `_HELIX_MATERIAL_PA` sends the material entry, or the config's values, at
+every print start when enabled, which overwrites a lane K applied at idle. So the start passes the
+lane value to the macro the way the material name is passed:
+- `_HELIX_MATERIAL_PA` gains `variable_next_advance: -1` and `variable_next_file: ""`. When
+  `next_file == print_stats.filename`, `next_advance >= 0` and the model is linear, it uses
+  `next_advance` as `advance` with source `LANE`, then clears both. Pack version v2.4.0 -> v2.5.0.
+- `MaterialZOffsetState::note_screen_start` (`src/printer/material_z_offset_state.cpp`) appends
+  the hint, from `lane_pa::start_hint_k` for the lane feeding the start tool, and the clearing form
+  when there is none. `src/printer/material_z_offset.cpp#start_hint_gcode` grows the second variable pair.
+  Sent only where the pack has the variable (`printer["gcode_macro _HELIX_MATERIAL_PA"]` reports
+  `next_advance`).
+- Multi-extruder printers: the macro already refuses; the idle activation K stands.
+- Material PA off: no macro runs, the idle activation K stands.
+
+**Slicer sets PA** (`sets_pressure_advance`): the file's SET_PRESSURE_ADVANCE comes after
+PRINT_START and wins for that job. No code fights it. The print-start confirmation can say so
+later; not in this plan.
+
+**Spool tags:** `spool_tags::controller().owns_pressure_advance()` stays the `owned_elsewhere`
+input: the reader's override wins and HelixScreen sends nothing.
+
+## 5. CFS daemon
+
+`DaemonMaterial` gains `std::optional<float> pressure_advance`. `encode_modify_material` writes
+`fmt::format("{:.3f}", k)` when set, else `kDaemonDefaultPressure` (renamed
+`kDaemonUnsetPressure`; comment: "the value Creality Print sends for a bay with none"). The
+CFS backend fills it from the edited slot. A K-only edit has no `BOX_MODIFY_TN_DATA` write, so
+the backend posts the daemon notice directly for it (same worker, same per-bay ordering in
+`src/printer/cfs_daemon_sync.cpp`).
+
+## 6. Tests and commits
+
+New Catch2 tag `[lane_pa]` on every case below, plus the file's own tag. Each new case is broken
+by hand once (flip the precedence, drop the nozzle check, drop the clear) and seen red.
+
+| # | Commit | Files | Tests |
+|---|---|---|---|
+| 1 | `docs(spec): lane pressure advance keys` | `docs/specs/filament_slots.md`, `docs/devel/FILAMENT_SLOT_METADATA.md` | none |
+| 2 | `feat(ams): a lane record carries pressure advance` | `include/ams_types.h`, `include/filament_slot_override.h`, `src/printer/filament_slot_override.cpp`, `src/printer/filament_slot_override_store.cpp`, `include/lane_resolver.h`, `src/printer/lane_resolver.cpp`, `src/printer/lane_apply.cpp` | `[filament_slot_override]`: round trip of the three keys, null when unset, out-of-range K read as unset, extras namespace keeps them; `[lane_resolver]`: a material or link change clears K, Clear Spool clears it, insert rule clears it |
+| 3 | `feat(pa): one decision for a lane's pressure advance` | `include/lane_pressure_advance.h`, `src/printer/lane_pressure_advance.cpp`, `include/pa_tuning.h`, `src/printer/pa_tuning.cpp`, tests | `[pa]`: lane beats filament, filament when lane unset, nozzle mismatch falls to filament, unknown nozzle applies, each skip, AlreadyApplied tolerance, `start_hint_k` ignores printing |
+| 4 | `feat(pa): apply a lane's K when it starts feeding` | `include/lane_pa_applier.h`, `src/printer/lane_pa_applier.cpp`, `src/printer/spoolman_active_spool_sync.cpp`, `include/spoolman_active_spool_sync.h`, `src/application/*` wiring | `[spoolman_sync]` existing cases move to the applier; `[lane_pa]` mock: lane change at idle sends `SET_PRESSURE_ADVANCE EXTRUDER=... ADVANCE=`, none on connect, none printing, tool changer targets the tool's extruder |
+| 5 | `feat(macros): a print start passes the lane's K to the material macro` | `assets/config/helix_macros.cfg`, `src/printer/material_z_offset.cpp`, `include/material_z_offset.h`, `src/printer/material_z_offset_state.cpp`, `src/mock/moonraker_client_mock_material_zoffset.cpp` | `[material_zoffset]`: hint gcode with and without K, cleared form; mock macro uses the hint for the matching file only, a linear model only |
+| 6 | `feat(pa): Save to Spool also saves to the lane` | `include/pa_result_store.h`, `src/printer/pa_result_store.cpp`, `src/ui/calibration/ui_overlay_pa_tuning.cpp`, `src/ui/calibration/ui_panel_calibration_pa.cpp`, `ui_xml/pa_tuning_overlay.xml`, `ui_xml/calibration_pa_panel.xml`, `ui_xml/pa_nonlinear_overlay.xml`, translations (all locales) | `[pa_result_store]` save_to_lane commits K + nozzle + source on the feeding lane, NoLane without one; `[pa_calibration_panel]` button enabled with lane only / Spoolman only |
+| 7 | `feat(ams): edit a lane's pressure advance` | `ui_xml/ams_edit_overlay.xml`, `src/ui/filament/ui_ams_edit_overlay.cpp`, `include/ui_ams_edit_overlay.h`, translations | `[ams_edit]`: entered K commits on page close, empty clears, invalid refused, description names the fallback |
+| 8 | `feat(cfs): the daemon notice carries the lane's K` | `include/cfs_daemon_sync.h`, `src/printer/cfs_daemon_sync.cpp`, `src/printer/ams_backend_cfs.cpp` | `[cfs_daemon]`: encoded `pressure` from K, unset form, K-only edit posts a notice |
+| 9 | (gated on lanetag-klipper) `feat(spools): a registry spool carries pressure advance` | `include/spool_registry.h`, `src/printer/spool_registry.cpp`, `pa_result_store`, applier `filament_k` from the record | `[spool_registry]` parse, limits |
+| 10 | `docs(pa): lane pressure advance` | `docs/devel/PRESSURE_ADVANCE_TUNING.md`, `docs/devel/FILAMENT_MANAGEMENT.md`, delete this plan | none |
+
+Build cadence: `make t F='[lane_pa]'` plus the touched file tags after each commit; one review,
+one screenshot each of Edit Spool page 4 and the tuning result card, one `make land-gate` at the
+end. Run every check headless. ESP32: the new `.cpp` files go into the ESP32 manifest where the
+lane store already builds (`helix::cfs` daemon code stays off there).
+
+## Open questions (Preston)
+
+1. Mid-print lane swaps on a single-extruder MMU: keep today's rule (never mid-print), or apply
+   the new lane's K at a swap when the file does not set PA (`sets_pressure_advance` false)?
+2. Creality's daemon `"pressure"`: does K2/K1 firmware apply it on load? If so the CFS daemon is a
+   per-bay store we should read back, not only write. Jacobean likely knows.
+3. Registry K (commit 9): raise `filament.pressure_advance` with Dave as a lane-status-spec PR now,
+   or after 1-8 land?
