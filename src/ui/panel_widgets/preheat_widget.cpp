@@ -125,6 +125,8 @@ void PreheatWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
     // of each glyph name.
     nozzle_icon_binder_.bind(widget_obj_, printer_state_, helix::HeaterType::Nozzle);
     bed_icon_binder_.bind(widget_obj_, printer_state_, helix::HeaterType::Bed);
+    nozzle_icon_binder_.set_on_screen(false); // on_activate() starts the pulses
+    bed_icon_binder_.set_on_screen(false);
 
     // Observe heater targets to toggle preheat/cooldown mode
     using helix::ui::observe;
@@ -149,6 +151,16 @@ void PreheatWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
 
     spdlog::debug("[PreheatWidget] Attached (material={}, tool_target={})",
                   presets::name(selected_material_), tool_target_);
+}
+
+void PreheatWidget::on_activate() {
+    nozzle_icon_binder_.set_on_screen(true);
+    bed_icon_binder_.set_on_screen(true);
+}
+
+void PreheatWidget::on_deactivate() {
+    nozzle_icon_binder_.set_on_screen(false);
+    bed_icon_binder_.set_on_screen(false);
 }
 
 void PreheatWidget::detach() {

@@ -33,6 +33,9 @@ class TempStackWidget : public PanelWidget {
     std::string get_component_name() const override;
     void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
     void detach() override;
+    /// The icons pulse only while the panel shows the tile.
+    void on_activate() override;
+    void on_deactivate() override;
     bool has_edit_configure() const override {
         return true;
     }
@@ -75,6 +78,7 @@ class TempStackWidget : public PanelWidget {
     helix::AsyncLifetimeGuard lifetime_;
 
     bool is_carousel_mode() const;
+    void set_icons_on_screen(bool on_screen);
     void attach_stack(lv_obj_t* widget_obj);
     void attach_carousel(lv_obj_t* widget_obj);
 
