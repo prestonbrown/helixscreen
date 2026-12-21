@@ -2,6 +2,8 @@
 
 #include "ui_perf_report.h"
 
+#include "lvgl.h"
+#include "lvgl/src/core/lv_global.h" // img_cache: no public reader of its size
 #include "system/debug_bundle_collector.h"
 
 #include <algorithm>
@@ -32,6 +34,13 @@ UiPerfSnapshot capture_ui_perf(lv_display_t* display) {
     snapshot.captured = true;
     snapshot.sample = read_print_health_sample(display);
     snapshot.overlays = nav::overlay_open_records();
+    snapshot.images = ui::image_decode_totals(40);
+    if (lv_image_cache_is_enabled()) {
+        snapshot.image_cache_max_kb = static_cast<uint32_t>(
+            lv_cache_get_max_size(LV_GLOBAL_DEFAULT()->img_cache, nullptr) / 1024);
+        snapshot.image_cache_used_kb = static_cast<uint32_t>(
+            lv_cache_get_size(LV_GLOBAL_DEFAULT()->img_cache, nullptr) / 1024);
+    }
     return snapshot;
 }
 
@@ -70,15 +79,27 @@ nlohmann::json ui_perf_to_json(const UiPerfSnapshot& snapshot) {
         });
     }
 
+    nlohmann::json top = nlohmann::json::array();
+    for (const auto& [source, n] : snapshot.images.top) {
+        top.push_back({{"source", source}, {"decodes", n}});
+    }
+    nlohmann::json images = {
+        {"decodes", snapshot.images.decodes},
+        {"decode_ms", round1(static_cast<double>(snapshot.images.decode_us) / 1000.0)},
+        {"cache_max_kb", snapshot.image_cache_max_kb},
+        {"cache_used_kb", snapshot.image_cache_used_kb},
+        {"top", top},
+    };
+
     return {
-        {"frames", frames},
-        {"rss_kb", s.rss_kb},
-        {"peak_rss_kb", s.peak_rss_kb},
+        {"frames", frames},     {"images", images},
+        {"rss_kb", s.rss_kb},   {"peak_rss_kb", s.peak_rss_kb},
         {"overlays", overlays},
     };
 }
 
 void install_ui_perf_bundle_provider() {
+    ui::hook_image_decoders();
     DebugBundleCollector::set_ui_perf_provider(
         [] { return ui_perf_to_json(capture_ui_perf(lv_display_get_default())).dump(); });
 }

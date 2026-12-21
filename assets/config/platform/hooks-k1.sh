@@ -160,9 +160,8 @@ platform_pre_start() {
     # measured on a K1C: -14% process CPU over a scroll-the-grid scenario, RSS
     # slightly BELOW the uncached run, and the first size at which no image is
     # too large to store (1 MB leaves 28 of them uncacheable). Larger buys 0.4
-    # points for four times the memory. The K1 family is the only board where
-    # this resolved cleanly - the K2 and AD5X measured inside their own run-to-run
-    # spread, so they stay at the built-in 0.
+    # points for four times the memory. The K1 sits below the good memory tier,
+    # whose boards get a cache by default, so it names its own size here.
     export HELIX_IMAGE_CACHE_KB="${HELIX_IMAGE_CACHE_KB:-2048}"
 
     # Logging policy: write to /usr/data (mmcblk0p10 ext4, ~5.7 GB free on

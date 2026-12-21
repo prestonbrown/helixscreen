@@ -6,8 +6,11 @@
 #include "lvgl/src/display/lv_display_private.h"     // screens[]: no public screen iterator
 #include "lvgl/src/image/lv_image_decoder_private.h" // open_cb: no public decode hook
 
+#include <algorithm>
 #include <array>
 #include <atomic>
+#include <chrono>
+#include <cstring>
 #include <mutex>
 #include <string>
 #include <unordered_map>
@@ -28,14 +31,37 @@ struct DecodeTally {
     uint32_t window = 1;
     uint32_t decodes = 0;
     uint32_t repeats = 0;
+    uint64_t decode_us = 0;
+    std::unordered_map<std::string, uint32_t> count_of_source;
 };
 DecodeTally& tally() {
     static DecodeTally t;
     return t;
 }
 
+// An encoded image in memory (PNG or JPEG bytes) is a decode too; the binary decoder
+// opening a raw pixel map in memory is not.
+const char* decode_source_key(const lv_image_decoder_t* decoder,
+                              const lv_image_decoder_dsc_t* dsc) {
+    if (!dsc->src) {
+        return nullptr;
+    }
+    if (dsc->src_type == LV_IMAGE_SRC_FILE) {
+        // The file name alone: a path carries the device's user and install directories.
+        const char* path = static_cast<const char*>(dsc->src);
+        const char* slash = std::strrchr(path, '/');
+        return slash ? slash + 1 : path;
+    }
+    if (dsc->src_type == LV_IMAGE_SRC_VARIABLE && decoder->name &&
+        std::strcmp(decoder->name, "BIN") != 0) {
+        return decoder->name;
+    }
+    return nullptr;
+}
+
 lv_result_t counted_open(lv_image_decoder_t* decoder, lv_image_decoder_dsc_t* dsc) {
     lv_image_decoder_open_f_t original = nullptr;
+    const char* key = nullptr;
     {
         DecodeTally& t = tally();
         std::lock_guard<std::mutex> lock(t.mu);
@@ -52,8 +78,25 @@ lv_result_t counted_open(lv_image_decoder_t* decoder, lv_image_decoder_dsc_t* ds
             }
             seen = t.window;
         }
+        if (original) {
+            key = decode_source_key(decoder, dsc);
+        }
     }
-    return original ? original(decoder, dsc) : LV_RESULT_INVALID;
+    if (!original) {
+        return LV_RESULT_INVALID;
+    }
+    const auto start = std::chrono::steady_clock::now();
+    const lv_result_t res = original(decoder, dsc);
+    if (key) {
+        const auto us = std::chrono::duration_cast<std::chrono::microseconds>(
+                            std::chrono::steady_clock::now() - start)
+                            .count();
+        DecodeTally& t = tally();
+        std::lock_guard<std::mutex> lock(t.mu);
+        ++t.count_of_source[key];
+        t.decode_us += static_cast<uint64_t>(us);
+    }
+    return res;
 }
 
 // Wraps each decoder's open once; a decoder created since (after lv_init, or one an
@@ -179,6 +222,27 @@ UiWorkSample sample_ui_work_counters() {
     s.live_widgets = 0;
     read_decodes(s, false);
     return s;
+}
+
+void hook_image_decoders() {
+    hook_decoders();
+}
+
+ImageDecodeTotals image_decode_totals(std::size_t top_n) {
+    ImageDecodeTotals out;
+    DecodeTally& t = tally();
+    std::lock_guard<std::mutex> lock(t.mu);
+    for (const auto& [source, n] : t.count_of_source) {
+        out.decodes += n;
+        out.top.emplace_back(source, n);
+    }
+    out.decode_us = t.decode_us;
+    std::sort(out.top.begin(), out.top.end(),
+              [](const auto& a, const auto& b) { return a.second > b.second; });
+    if (out.top.size() > top_n) {
+        out.top.resize(top_n);
+    }
+    return out;
 }
 
 UiWorkSample sample_ui_work(lv_display_t* display) {

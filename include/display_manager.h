@@ -58,7 +58,9 @@
  */
 namespace helix {
 class Config;
-}
+class ImageCacheGovernor;
+enum class MemoryPressureLevel;
+} // namespace helix
 
 #if HELIX_ENABLE_SCREENSAVER
 namespace helix::ui {
@@ -641,6 +643,10 @@ class DisplayManager : public helix::ICalibrationSink {
         return m_resize_fanout_suspended;
     }
 
+    /// Holds LVGL's decoded-image cache at the board's budget, empty while memory is
+    /// under pressure. Main thread only.
+    void on_memory_pressure(helix::MemoryPressureLevel level);
+
   private:
     /// Re-apply the user's brightness 20 s after startup on boards whose stock firmware
     /// dims the panel behind our back (board::Info::firmware_dims_backlight_after_boot).
@@ -684,6 +690,7 @@ class DisplayManager : public helix::ICalibrationSink {
 
     // Backlight control
     std::unique_ptr<BacklightBackend> m_backlight;
+    std::unique_ptr<helix::ImageCacheGovernor> m_image_cache;
 
     // Per-channel framebuffer color correction (gamma + warmth)
     helix::ColorTransform m_color_transform;
@@ -728,6 +735,7 @@ class DisplayManager : public helix::ICalibrationSink {
     lv_obj_t* m_resize_screen = nullptr;
     // Its callback dereferences this manager, so it must not outlive it.
     helix::ui::LvglTimerGuard m_brightness_reassert_timer;
+    helix::ui::LvglTimerGuard m_image_cache_pressure_timer;
     // Armed while the pointer device is gone, retrying the backend's reopen
     // every kPointerReopenPeriodMs (#2069). Its callback dereferences this
     // manager, so it must not outlive it.

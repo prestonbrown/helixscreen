@@ -441,13 +441,13 @@ HELIX_SCREEN_SIZE=medium
 
 ### `HELIX_IMAGE_CACHE_KB`
 
-Size of LVGL's decoded-image cache. `0` (the built-in default) means no image is ever held between draws: every re-show of a PNG decodes it again. The K1 platform hook exports `2048` because that board measurably gains from caching shipped printer images; the K2 and AD5X measured inside their own run-to-run spread and stay at 0.
+Size of LVGL's decoded-image cache, overriding the memory tier's default. Without a cache every redraw of a PNG decodes it again, once per draw-buffer band inside a masked or transformed layer. A good-tier board (448 MB or more) gets 8 MB, enough for a printer image, a four-lane unit drawing and a page of thumbnails; smaller boards get none. The K1 platform hook exports `2048`, measured on a K1C. Whatever the size, the cache is emptied and held empty while memory pressure is at `warning` or above.
 
 | Property | Value |
 |----------|-------|
-| **Values** | kilobytes of decoded-image cache, at most `65536` (64 MB; larger values are capped with a warning); `0` or unset disables caching |
-| **Default** | `0` (K1 hook: `2048`) |
-| **File** | `src/application/display_manager.cpp#apply_image_cache_env`, exported by `assets/config/platform/hooks-k1.sh` |
+| **Values** | kilobytes of decoded-image cache, at most `65536` (64 MB; larger values are capped with a warning); `0` disables caching |
+| **Default** | `8192` on the good memory tier, `0` below it (K1 hook: `2048`) |
+| **File** | `include/image_cache_env.h#image_cache_budget_bytes`, read in `src/application/display_manager.cpp#image_cache_budget`, exported by `assets/config/platform/hooks-k1.sh` |
 
 ### `HELIX_DPI`
 

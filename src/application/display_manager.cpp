@@ -17,6 +17,7 @@
 
 #include "image_cache_env.h"
 #include "lvgl/src/misc/lv_timer_private.h" // lv_timer_t::timer_cb: LVGL has no getter
+#include "memory_monitor.h"
 #include "print_lifecycle_state.h"
 #include "printer_print_state.h"
 
@@ -141,7 +142,8 @@ long env_count(const char* name, long fallback) {
     return parsed;
 }
 
-/// Sizes LVGL's decoded-image cache from the environment. 0, the default, leaves it off.
+/// Sizes LVGL's decoded-image cache: HELIX_IMAGE_CACHE_KB when set, else the board's
+/// memory tier decides (image_cache_budget_bytes).
 ///
 /// Any size is safe. An image whose decoded size exceeds the whole cache cannot be
 /// stored - LVGL reports that before it evicts anything - and
@@ -150,23 +152,39 @@ long env_count(const char* name, long fallback) {
 /// buys less, it does not blank anything.
 ///
 /// Decoded size is the source asset's w*h*4: lodepng always produces ARGB8888, so a
-/// 16bpp panel does not shrink it. Shipped printer PNGs reach 18 MB decoded, well beyond
-/// any cache worth giving an embedded board.
-void apply_image_cache_env() {
-    const long cache_kb = env_count("HELIX_IMAGE_CACHE_KB", 0);
-    const uint32_t bytes = helix::image_cache_bytes(cache_kb);
-    if (bytes == 0) {
-        return;
-    }
-    if (cache_kb > helix::kImageCacheMaxKb) {
+/// 16bpp panel does not shrink it. Shipped printer PNGs reach 10 MB decoded.
+uint32_t image_cache_budget() {
+    const long env_kb = env_count("HELIX_IMAGE_CACHE_KB", -1);
+    if (env_kb > helix::kImageCacheMaxKb) {
         spdlog::warn("[DisplayManager] HELIX_IMAGE_CACHE_KB={} is over the {} KB cap, using {} KB",
-                     cache_kb, helix::kImageCacheMaxKb, helix::kImageCacheMaxKb);
+                     env_kb, helix::kImageCacheMaxKb, helix::kImageCacheMaxKb);
     }
-    lv_image_cache_resize(bytes, false);
-    spdlog::info("[DisplayManager] Image cache: {} KB", bytes / 1024u);
+    const uint32_t bytes = helix::image_cache_budget_bytes(
+        env_kb >= 0 ? std::optional<long>(env_kb) : std::nullopt, helix::get_system_memory_info());
+    spdlog::info("[DisplayManager] Image cache budget: {} KB{}", bytes / 1024u,
+                 env_kb >= 0 ? " (HELIX_IMAGE_CACHE_KB)" : "");
+    return bytes;
 }
 
 } // namespace
+
+namespace helix {
+
+void apply_image_cache_bytes(uint32_t bytes) {
+    spdlog::info("[DisplayManager] Image cache: {} KB", bytes / 1024u);
+    if (bytes == 0) {
+        lv_image_cache_drop(nullptr);
+    }
+    lv_image_cache_resize(bytes, false);
+}
+
+} // namespace helix
+
+void DisplayManager::on_memory_pressure(helix::MemoryPressureLevel level) {
+    if (m_image_cache) {
+        m_image_cache->on_pressure(level);
+    }
+}
 
 void DisplayManager::schedule_brightness_reassert() {
     // Schedule delayed brightness override to counteract ForgeX's delayed_gcode.
@@ -199,9 +217,18 @@ bool DisplayManager::init(const Config& config) {
     lv_init();
 
     // lv_init() builds both cache objects even when lv_conf.h sizes them at 0,
-    // so they can be sized here rather than at compile time. Both default to 0,
-    // which is the behaviour every board ships with today.
-    apply_image_cache_env();
+    // so they can be sized here rather than at compile time.
+    m_image_cache = std::make_unique<helix::ImageCacheGovernor>(image_cache_budget());
+    m_image_cache->on_pressure(helix::MemoryPressureLevel::none);
+    // The memory monitor samples every 5 s on its own thread and publishes the level
+    // lock-free; reading it here keeps the cache on the main thread, and catches the
+    // return to no pressure, which fires no pressure responder.
+    m_image_cache_pressure_timer.reset(lv_timer_create(
+        [](lv_timer_t* t) {
+            static_cast<DisplayManager*>(lv_timer_get_user_data(t))
+                ->on_memory_pressure(helix::MemoryMonitor::instance().pressure_level());
+        },
+        5000, this));
 
     // Register LVGL log handler immediately after lv_init() so that DRM/fbdev
     // driver errors are captured via spdlog (lv_init resets callbacks, so this
@@ -559,6 +586,7 @@ void DisplayManager::shutdown() {
 
     m_sleep.abandon_lvgl_state();
     m_brightness_reassert_timer.reset();
+    m_image_cache_pressure_timer.reset();
     m_pointer_reopen_timer.reset();
 
     // Release backends

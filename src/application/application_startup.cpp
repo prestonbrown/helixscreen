@@ -70,7 +70,6 @@
 #include "helix-xml/src/xml/lv_xml_translation.h"
 #include "lvgl.h"
 
-#include <lvgl/src/misc/cache/instance/lv_image_cache.h>
 #include <spdlog/spdlog.h>
 
 #include <chrono>
@@ -491,22 +490,8 @@ void Application::init_monitoring_services() {
     helix::MemoryMonitor::instance().set_hang_callback(
         [](uint32_t stalled_ms) { Application::report_main_loop_stall(stalled_ms); });
 
-    // Drop LVGL's decoded-image cache on critical pressure. Printer images,
-    // thumbnails, and XML-loaded PNGs live here as full ARGB8888 pixel buffers
-    // (e.g. a 300x300 printer image is ~360KB decoded). Freeing them forces
-    // the next draw to re-decode, which is cheap compared to an OOM kill.
-    // Responder fires on the monitor thread — defer to UI thread via
-    // queue_update: lv_image_cache_drop() reaches into the draw units
-    // (LV_EVENT_INVALIDATE_AREA broadcast) which is not safe off the UI thread.
-    helix::MemoryMonitor::instance().add_pressure_responder([](helix::MemoryPressureLevel level) {
-        if (level >= helix::MemoryPressureLevel::critical) {
-            helix::ui::queue_update("Application::run", []() {
-                spdlog::warn("[Application] Pressure response: dropping LVGL image cache");
-                crash_handler::breadcrumb::note("lvgl_imgcache", "drop");
-                lv_image_cache_drop(nullptr);
-            });
-        }
-    });
+    // LVGL's decoded-image cache follows the pressure level from DisplayManager's own
+    // poll (DisplayManager::on_memory_pressure): emptied and held empty from a warning.
 
     // Drop all live G-code viewer state on critical pressure. ParsedGCodeFile
     // + GPU geometry can easily run hundreds of MB; on devices that nominally
