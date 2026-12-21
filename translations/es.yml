@@ -2901,7 +2901,6 @@ translations:
   ? Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small.
   : "Evalúa la parte delantera, el lado rápido. Anota la altura donde se ve más limpia; ilumínala desde un lado, las diferencias son pequeñas."
   Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest.: "Evalúa el lado izquierdo, donde la torre cambia entre lento y rápido. Anota la altura donde esos cambios se ven más limpios."
-  Just calibrated it? Restart Klipper to load the position.: "¿Acabas de calibrarlo? Reinicia Klipper para cargar la posición."
   Just now: Justo ahora
   Just queued: 'Recién puesto en cola'
   K so far: 'K hasta ahora'
@@ -5746,7 +5745,7 @@ translations:
   The corners, from above and the side. Measure up from the plate.: "Las esquinas, desde arriba y de lado. Mide hacia arriba desde la cama."
   The curve draws in as the axis sweeps: 'La curva se dibuja mientras el eje hace el barrido'
   The cutter blade didn't return — check for filament wrapped around the cutting mechanism: La cuchilla no regresó. Compruebe si hay filamento enrollado en el mecanismo de corte
-  The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration > Cutter position.: "El cortador no está calibrado. Saque el filamento del cabezal a mano y luego ejecute Calibración > Posición del cortador."
+  The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration > Cutter position. Just calibrated it? Restart Klipper to load the position.: "El cortador no está calibrado. Saque el filamento del cabezal a mano y luego ejecute Calibración > Posición del cortador. ¿Acabas de calibrarlo? Reinicia Klipper para cargar la posición."
   The cutter is out of alignment — recalibrate with CALIBRATE_CUT_POS: El cortador está desalineado. Recalíbrelo con CALIBRATE_CUT_POS
   The drawing shown for this unit. Automatic uses what the system reports: 'El dibujo que se muestra para esta unidad. Automático usa lo que informa el sistema'
   The driver for {1} got too hot, usually from a run current set too high or too little cooling over the drivers.: El driver de {1} se calentó demasiado, normalmente por una corriente de trabajo demasiado alta o poca refrigeración en los drivers.

@@ -2901,7 +2901,6 @@ translations:
   ? Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small.
   : "手前側（高速側）を確認してください。最もきれいに見える高さを控えます。差はわずかなので、横から光を当ててください。"
   Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest.: "左側（タワーが低速と高速で切り替わる部分）を確認してください。その切り替わりが最もきれいに見える高さを控えます。"
-  Just calibrated it? Restart Klipper to load the position.: "キャリブレーションしたばかりですか？Klipperを再起動して位置を読み込んでください。"
   Just now: たった今
   Just queued: 'たった今キューへ追加'
   K so far: '現在の K'
@@ -5746,7 +5745,7 @@ translations:
   The corners, from above and the side. Measure up from the plate.: "角を上と横から見ます。ベッドから上へ測ってください。"
   The curve draws in as the axis sweeps: '軸のスイープに合わせて曲線が描かれます'
   The cutter blade didn't return — check for filament wrapped around the cutting mechanism: カッターの刃が戻りませんでした。切断機構にフィラメントが巻き付いていないか確認してください
-  The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration > Cutter position.: "カッターがキャリブレーションされていません。フィラメントをツールヘッドから手で引き抜いてから、キャリブレーション > カッター位置 を実行してください。"
+  The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration > Cutter position. Just calibrated it? Restart Klipper to load the position.: "カッターがキャリブレーションされていません。フィラメントをツールヘッドから手で引き抜いてから、キャリブレーション > カッター位置 を実行してください。キャリブレーションしたばかりですか？Klipperを再起動して位置を読み込んでください。"
   The cutter is out of alignment — recalibrate with CALIBRATE_CUT_POS: カッターの位置がずれています。CALIBRATE_CUT_POS で再校正してください
   The drawing shown for this unit. Automatic uses what the system reports: 'このユニットに表示する図。自動はシステムの報告に従います'
   The driver for {1} got too hot, usually from a run current set too high or too little cooling over the drivers.: '{1} のドライバーが過熱しました。通常、run current の設定が高すぎるか、ドライバーの冷却不足が原因です。'

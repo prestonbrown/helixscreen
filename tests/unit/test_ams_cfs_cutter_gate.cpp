@@ -13,6 +13,7 @@
 #include "core/update_queue.h"
 #include "test_helpers/backend_harness.h"
 #include "test_helpers/cfs_test_access.h"
+#include "translation_loader.h"
 
 #include <algorithm>
 #include <fstream>
@@ -123,6 +124,26 @@ TEST_CASE_METHOD(CutterGateFixture,
     const AmsError swap = backend->load_filament(2);
     CHECK(swap.result == AmsResult::WRONG_STATE);
     CHECK(backend->scripts.empty());
+}
+
+TEST_CASE_METHOD(CutterGateFixture, "The cutter reason reads as one passage in a CJK locale",
+                 "[ams][cfs][cutter_gate][i18n]") {
+    struct RestoreLanguage {
+        ~RestoreLanguage() {
+            lv_translation_set_language(helix::ui::kIdentityLocale);
+        }
+    } restore;
+    helix::ui::ensure_translation_loaded("ja");
+    lv_translation_set_language("ja");
+    answer_configfile(box_settings);
+    filament_at_toolhead(true);
+
+    const std::string reason = ops().unload_reason;
+    INFO(reason);
+    REQUIRE_FALSE(reason.empty());
+    // Japanese runs its sentences together: no space after the full stop.
+    CHECK(reason.find("\xe3\x80\x82 ") == std::string::npos); // 。 then a space
+    CHECK(reason.find("Klipper") != std::string::npos);
 }
 
 TEST_CASE_METHOD(CutterGateFixture, "An uncalibrated cutter blocks a swap sent as a tool change",

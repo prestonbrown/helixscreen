@@ -2774,7 +2774,6 @@
   <translation tag="Joining Wi-Fi disconnects the wired network." tr="Wi-Fi ağına bağlanmak kablolu ağ bağlantısını keser."/>
   <translation tag="Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small." tr="Ön yüzün hızlı tarafını inceleyin. En temiz göründüğü yüksekliği belirleyin; yandan ışık tutun, farklar küçüktür."/>
   <translation tag="Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest." tr="Kulenin yavaş ve hızlı bölüm arasında geçiş yaptığı sol yüzü inceleyin. Bu geçişlerin en temiz göründüğü yüksekliği belirleyin."/>
-  <translation tag="Just calibrated it? Restart Klipper to load the position." tr="Az önce kalibre ettiniz mi? Konumu yüklemek için Klipper&apos;ı yeniden başlatın."/>
   <translation tag="Just now" tr="Az önce"/>
   <translation tag="Just queued" tr="Az önce sıraya eklendi"/>
   <translation tag="K so far" tr="Şimdiye kadarki K"/>
@@ -5558,7 +5557,7 @@
   <translation tag="The corners, from above and the side. Measure up from the plate." tr="Köşeleri üstten ve yandan inceleyin. Ölçümü plakadan yukarı doğru yapın."/>
   <translation tag="The curve draws in as the axis sweeps" tr="Eksen tarama yaparken eğri çizilir"/>
   <translation tag="The cutter blade didn&apos;t return — check for filament wrapped around the cutting mechanism" tr="Kesici bıçak geri dönmedi — kesme mekanizmasına dolanmış filament olup olmadığını kontrol edin"/>
-  <translation tag="The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration &gt; Cutter position." tr="Kesici kalibre edilmedi. Filamenti takım kafasından elle çekip çıkarın, ardından Kalibrasyon &gt; Kesici konumu adımını çalıştırın."/>
+  <translation tag="The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration &gt; Cutter position. Just calibrated it? Restart Klipper to load the position." tr="Kesici kalibre edilmedi. Filamenti takım kafasından elle çekip çıkarın, ardından Kalibrasyon &gt; Kesici konumu adımını çalıştırın. Az önce kalibre ettiniz mi? Konumu yüklemek için Klipper&apos;ı yeniden başlatın."/>
   <translation tag="The cutter is out of alignment — recalibrate with CALIBRATE_CUT_POS" tr="Kesici hizası bozulmuş — CALIBRATE_CUT_POS ile yeniden kalibre edin"/>
   <translation tag="The drawing shown for this unit. Automatic uses what the system reports" tr="Bu ünite için gösterilecek çizim. Otomatik seçim sistemin bildirdiğini kullanır"/>
   <translation tag="The driver for {1} got too hot, usually from a run current set too high or too little cooling over the drivers." tr="{1} motor sürücüsü aşırı ısındı. Genellikle çalışma akımının çok yüksek olması veya sürücü soğutmasının yetersizliği nedeniyle olur."/>

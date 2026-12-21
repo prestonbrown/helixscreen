@@ -2774,7 +2774,6 @@
   <translation tag="Joining Wi-Fi disconnects the wired network." pt="Conectar-se ao WiFi desconecta a rede com fio."/>
   <translation tag="Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small." pt="Avalie a frente, o lado rápido. Anote a altura em que ela parece mais limpa; ilumine de lado, as diferenças são pequenas."/>
   <translation tag="Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest." pt="Avalie o lado esquerdo, onde a torre alterna entre lento e rápido. Anote a altura em que essas mudanças parecem mais limpas."/>
-  <translation tag="Just calibrated it? Restart Klipper to load the position." pt="Acabou de calibrar? Reinicie o Klipper para carregar a posição."/>
   <translation tag="Just now" pt="Agora mesmo"/>
   <translation tag="Just queued" pt="Recém-adicionado à fila"/>
   <translation tag="K so far" pt="K até agora"/>
@@ -5558,7 +5557,7 @@
   <translation tag="The corners, from above and the side. Measure up from the plate." pt="Os cantos, vistos de cima e de lado. Meça para cima a partir da mesa."/>
   <translation tag="The curve draws in as the axis sweeps" pt="A curva é desenhada durante a varredura do eixo"/>
   <translation tag="The cutter blade didn&apos;t return — check for filament wrapped around the cutting mechanism" pt="A lâmina não retornou. Verifique se há filamento enrolado no mecanismo de corte"/>
-  <translation tag="The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration &gt; Cutter position." pt="O cortador não está calibrado. Puxe o filamento do cabeçote à mão e depois execute Calibração &gt; Posição do cortador."/>
+  <translation tag="The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration &gt; Cutter position. Just calibrated it? Restart Klipper to load the position." pt="O cortador não está calibrado. Puxe o filamento do cabeçote à mão e depois execute Calibração &gt; Posição do cortador. Acabou de calibrar? Reinicie o Klipper para carregar a posição."/>
   <translation tag="The cutter is out of alignment — recalibrate with CALIBRATE_CUT_POS" pt="O cortador está desalinhado. Recalibre com CALIBRATE_CUT_POS"/>
   <translation tag="The drawing shown for this unit. Automatic uses what the system reports" pt="O desenho mostrado para esta unidade. Automático usa o que o sistema informa"/>
   <translation tag="The driver for {1} got too hot, usually from a run current set too high or too little cooling over the drivers." pt="O driver de {1} esquentou demais, geralmente por uma corrente de operação alta demais ou pouco resfriamento sobre os drivers."/>

@@ -2774,7 +2774,6 @@
   <translation tag="Joining Wi-Fi disconnects the wired network." nl="Verbinden met WiFi verbreekt het bekabelde netwerk."/>
   <translation tag="Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small." nl="Beoordeel de voorkant, de snelle kant. Noteer de hoogte waar die het netst oogt; belicht hem van opzij, de verschillen zijn klein."/>
   <translation tag="Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest." nl="Beoordeel de linkerkant, waar de toren wisselt tussen langzaam en snel. Noteer de hoogte waar die wisselingen het netst ogen."/>
-  <translation tag="Just calibrated it? Restart Klipper to load the position." nl="Net gekalibreerd? Herstart Klipper om de positie te laden."/>
   <translation tag="Just now" nl="Zojuist"/>
   <translation tag="Just queued" nl="Net in de wachtrij"/>
   <translation tag="K so far" nl="K tot nu toe"/>
@@ -5558,7 +5557,7 @@
   <translation tag="The corners, from above and the side. Measure up from the plate." nl="De hoeken, van boven en van opzij. Meet omhoog vanaf de plaat."/>
   <translation tag="The curve draws in as the axis sweeps" nl="De curve wordt getekend terwijl de as zwaait"/>
   <translation tag="The cutter blade didn&apos;t return — check for filament wrapped around the cutting mechanism" nl="Het snijmes keerde niet terug — controleer of er filament om het snijmechanisme gewikkeld zit"/>
-  <translation tag="The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration &gt; Cutter position." nl="De snijder is niet gekalibreerd. Trek het filament met de hand uit de printkop en voer daarna Kalibratie &gt; Snijderpositie uit."/>
+  <translation tag="The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration &gt; Cutter position. Just calibrated it? Restart Klipper to load the position." nl="De snijder is niet gekalibreerd. Trek het filament met de hand uit de printkop en voer daarna Kalibratie &gt; Snijderpositie uit. Net gekalibreerd? Herstart Klipper om de positie te laden."/>
   <translation tag="The cutter is out of alignment — recalibrate with CALIBRATE_CUT_POS" nl="De snijder is niet goed uitgelijnd — kalibreer opnieuw met CALIBRATE_CUT_POS"/>
   <translation tag="The drawing shown for this unit. Automatic uses what the system reports" nl="De afbeelding voor deze unit. Automatisch gebruikt wat het systeem meldt"/>
   <translation tag="The driver for {1} got too hot, usually from a run current set too high or too little cooling over the drivers." nl="De driver voor {1} werd te heet, meestal door een te hoge run current of te weinig koeling boven de drivers."/>

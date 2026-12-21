@@ -2917,7 +2917,6 @@ translations:
   ? Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small.
   : Beoordeel de voorkant, de snelle kant. Noteer de hoogte waar die het netst oogt; belicht hem van opzij, de verschillen zijn klein.
   Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest.: Beoordeel de linkerkant, waar de toren wisselt tussen langzaam en snel. Noteer de hoogte waar die wisselingen het netst ogen.
-  Just calibrated it? Restart Klipper to load the position.: "Net gekalibreerd? Herstart Klipper om de positie te laden."
   Just now: Zojuist
   Just queued: Net in de wachtrij
   K so far: K tot nu toe
@@ -5839,7 +5838,7 @@ translations:
   The corners, from above and the side. Measure up from the plate.: De hoeken, van boven en van opzij. Meet omhoog vanaf de plaat.
   The curve draws in as the axis sweeps: De curve wordt getekend terwijl de as zwaait
   The cutter blade didn't return — check for filament wrapped around the cutting mechanism: Het snijmes keerde niet terug — controleer of er filament om het snijmechanisme gewikkeld zit
-  The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration > Cutter position.: "De snijder is niet gekalibreerd. Trek het filament met de hand uit de printkop en voer daarna Kalibratie > Snijderpositie uit."
+  The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration > Cutter position. Just calibrated it? Restart Klipper to load the position.: "De snijder is niet gekalibreerd. Trek het filament met de hand uit de printkop en voer daarna Kalibratie > Snijderpositie uit. Net gekalibreerd? Herstart Klipper om de positie te laden."
   The cutter is out of alignment — recalibrate with CALIBRATE_CUT_POS: De snijder is niet goed uitgelijnd — kalibreer opnieuw met CALIBRATE_CUT_POS
   The drawing shown for this unit. Automatic uses what the system reports: De afbeelding voor deze unit. Automatisch gebruikt wat het systeem meldt
   The driver for {1} got too hot, usually from a run current set too high or too little cooling over the drivers.: De driver voor {1} werd te heet, meestal door een te hoge run current of te weinig koeling boven de drivers.

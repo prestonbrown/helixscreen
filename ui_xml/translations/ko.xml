@@ -2774,7 +2774,6 @@
   <translation tag="Joining Wi-Fi disconnects the wired network." ko="WiFi에 연결하면 유선 네트워크 연결이 끊어집니다."/>
   <translation tag="Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small." ko="고속 구간인 전면을 확인하세요. 측면에서 빛을 비춰 가장 깔끔하게 출력된 높이를 기록하세요(차이가 미세합니다)."/>
   <translation tag="Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest." ko="타워에서 저속과 고속이 전환되는 왼쪽 면을 확인하세요. 전환 구간이 가장 깔끔하게 출력된 높이를 기록하세요."/>
-  <translation tag="Just calibrated it? Restart Klipper to load the position." ko="방금 보정했나요? 위치를 불러오려면 Klipper를 재시작하세요."/>
   <translation tag="Just now" ko="방금 전"/>
   <translation tag="Just queued" ko="방금 대기열에 추가됨"/>
   <translation tag="K so far" ko="현재 K 값"/>
@@ -5558,7 +5557,7 @@
   <translation tag="The corners, from above and the side. Measure up from the plate." ko="위쪽과 측면에서 본 모서리 형태입니다. 플레이트 바닥에서부터 높이를 측정하세요."/>
   <translation tag="The curve draws in as the axis sweeps" ko="축이 스윕하는 동안 응답 곡선이 실시간으로 그려집니다"/>
   <translation tag="The cutter blade didn&apos;t return — check for filament wrapped around the cutting mechanism" ko="커터 날이 원래 위치로 복귀하지 않았습니다 — 절단 장치 주변에 필라멘트가 감겨 있는지 확인하세요"/>
-  <translation tag="The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration &gt; Cutter position." ko="커터가 보정되지 않았습니다. 필라멘트를 툴헤드에서 손으로 빼낸 다음 보정 &gt; 커터 위치를 실행하세요."/>
+  <translation tag="The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration &gt; Cutter position. Just calibrated it? Restart Klipper to load the position." ko="커터가 보정되지 않았습니다. 필라멘트를 툴헤드에서 손으로 빼낸 다음 보정 &gt; 커터 위치를 실행하세요. 방금 보정했나요? 위치를 불러오려면 Klipper를 재시작하세요."/>
   <translation tag="The cutter is out of alignment — recalibrate with CALIBRATE_CUT_POS" ko="커터 정렬이 어긋났습니다 — CALIBRATE_CUT_POS 명령으로 다시 보정하세요"/>
   <translation tag="The drawing shown for this unit. Automatic uses what the system reports" ko="이 유닛에 표시할 그래픽입니다. 자동을 선택하면 시스템에서 보고된 장치를 사용합니다"/>
   <translation tag="The driver for {1} got too hot, usually from a run current set too high or too little cooling over the drivers." ko="{1}의 드라이버가 과열되었습니다. 주로 구동 전류(run current)가 너무 높게 설정되었거나 드라이버 냉각이 부족한 것이 원인입니다."/>
