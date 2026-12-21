@@ -89,7 +89,8 @@ class AmsContextMenu : public ContextMenu {
         MOUNT,            ///< Mount the tool this slot feeds
         PARK,             ///< Put the mounted tool back in its dock
         CLEAR_FAULT,      ///< Clear a fault the firmware still latches on this slot
-        MARK_AVAILABLE    ///< Tell the firmware a gate it marked empty has filament
+        MARK_AVAILABLE,   ///< Tell the firmware a gate it marked empty has filament
+        CALIBRATE_PA      ///< Measure pressure advance for the filament at the nozzle
     };
 
     using ActionCallback = std::function<void(MenuAction action, int slot_index)>;
@@ -162,6 +163,12 @@ class AmsContextMenu : public ContextMenu {
     // metadata is printed with and an edit aims a Spoolman write at the previous
     // spool. An empty lane's stale metadata is cosmetic.
     static bool should_show_clear_spool(const SlotInfo& slot);
+
+    // Pure: whether "Calibrate PA" is offered for this slot. The printer measures
+    // the filament at the nozzle, so only the slot feeding it qualifies, and
+    // only while nothing else holds the machine.
+    static bool decide_offers_pa_calibration(bool printer_measures_pa, bool filament_at_nozzle,
+                                             bool print_blocks_op, bool system_busy);
 
   protected:
     const char* xml_component_name() const override {
@@ -244,6 +251,8 @@ class AmsContextMenu : public ContextMenu {
     // 1 disabled, 2 enabled.
     static helix::Subject slot_mount_subject_;
     static helix::Subject slot_park_subject_;
+    // 1 when Calibrate PA is offered for the slot.
+    static helix::Subject slot_pa_cal_subject_;
     // Clear error for a fault that outlived its dialog
     // (ILaneFaults::has_clearable_fault()): 0 hidden, 1 disabled, 2 enabled.
     static helix::Subject slot_clear_error_subject_;
@@ -307,6 +316,7 @@ class AmsContextMenu : public ContextMenu {
     void handle_preload();
     void handle_mount();
     void handle_park();
+    void handle_calibrate_pa();
     void handle_edit();
     void handle_clear_spool();
     void handle_clear_fault();
@@ -456,6 +466,7 @@ class AmsContextMenu : public ContextMenu {
     static void on_preload_cb(lv_event_t* e);
     static void on_mount_cb(lv_event_t* e);
     static void on_park_cb(lv_event_t* e);
+    static void on_pa_cal_cb(lv_event_t* e);
     static void on_edit_cb(lv_event_t* e);
     static void on_clear_spool_cb(lv_event_t* e);
     static void on_clear_fault_cb(lv_event_t* e);

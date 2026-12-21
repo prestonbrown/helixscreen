@@ -857,6 +857,7 @@ translations:
   "Calibrate Encoder": "Enkoderi Kalibre Et"
   "Calibrate Gates": "Geçitleri Kalibre Et"
   "Calibrate Gear": "Dişliyi Kalibre Et"
+  Calibrate PA: PA kalibre et
   "Calibrate Purge Chute": "Atık Kanalını Kalibre Et"
   "Calibrate Toolhead": "Baskı Kafasını Kalibre Et"
   "Calibrate Toolhead Offsets": "Baskı Kafası Ofsetlerini Kalibre Et"
@@ -2801,6 +2802,8 @@ translations:
   "Installing the timelapse plugin...": "Timelapse eklentisi kuruluyor..."
   "Installing {} firmware from this screen is not available yet.": "{} firmware'inin bu ekrandan kurulması henüz desteklenmiyor."
   "Installing...": "Yükleniyor..."
+  ? Installs a Klipper module that measures pressure advance with the nozzle's force sensor. It appears under Calibration after the next Klipper restart.
+  : Nozulun kuvvet sensörüyle basınç ilerlemesini ölçen bir Klipper modülü kurar. Bir sonraki Klipper yeniden başlatmasından sonra Kalibrasyon altında görünür.
   "Intensity": "Yoğunluk"
   "Interactive calibration for all lanes": "Tüm Kanallar İçin Etkileşimli Kalibrasyon"
   "Interactive probe calibration": "Etkileşimli Prob Kalibrasyonu"
@@ -2930,6 +2933,7 @@ translations:
   Klipper is not ready.: "Klipper hazır değil."
   "Klipper is restarting. Timelapse frames are captured from the next print.": "Klipper yeniden başlatılıyor. Timelapse kareleri sonraki baskıdan itibaren kaydedilecek."
   "Klipper may restart": "Klipper yeniden başlayabilir"
+  Klipper modules: Klipper modülleri
   ? "Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper's message below lists the boards."
   : "Ana bilgisayardaki Klipper güncellendi ancak bazı kontrol kartlarının firmware’i daha eski. İlgili kartlar aşağıdaki Klipper mesajında listeleniyor."
   "Klipper or Moonraker may restart while it updates.": "Güncelleme sırasında Klipper veya Moonraker yeniden başlayabilir."
@@ -3375,6 +3379,7 @@ translations:
   "Moonraker at {} requires an API key.": "{} adresindeki Moonraker API anahtarı gerektiriyor."
   "Moonraker did not restart in time. Turn the printer off and on again.": "Moonraker zamanında yeniden başlamadı. Yazıcıyı kapatıp açın."
   "Moonraker did not restart: {}": "Moonraker yeniden başlamadı: {}"
+  Moonraker doesn't say where Klipper is installed.: Moonraker, Klipper'ın nereye kurulduğunu bildirmiyor.
   "Moonraker has no G-code folder.": "Moonraker'da G-code klasörü yok."
   ? "Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it."
   : "Moonraker bu yazıcıda durdu ve HelixScreen burada onu yeniden başlatamıyor. Yeniden başlatmak için yazıcıyı kapatıp açın."
@@ -4133,6 +4138,7 @@ translations:
   "Pressure advance by material": "Malzemeye göre basınç ilerlemesi"
   ? "Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value."
   : "Kule yükseldikçe Pressure Advance artar. Köşeleri inceleyin: istediğiniz an - veya + tuşuna dokunarak artışı durdurabilir ve değeri değerlendirebilirsiniz."
+  Pressure advance from the nozzle sensor: Nozul sensöründen basınç ilerlemesi
   "Pressure advance keeps corners sharp and lines even.": "Pressure Advance köşeleri keskin, çizgileri dengeli tutar."
   "Pressure advance tuning": "Basınç ilerlemesi ayarı"
   "Pressure advance {} is written to the {} section.": "Pressure Advance {} değeri {} bölümüne yazıldı."
@@ -6161,6 +6167,7 @@ translations:
   "This printer has no INDX LOAD_FILAMENT macro": "Bu yazıcıda INDX LOAD_FILAMENT makrosu yok"
   "This printer has no [save_variables] store yet. Update the helper macros to add one, then restart Klipper.": "Bu yazıcıda henüz [save_variables] depolaması yok. Eklemek için yardımcı makroları güncelleyin, ardından Klipper'ı yeniden başlatın."
   "This printer has no automatic unload. Cut the filament at the head and pull it out by hand.": "Bu yazıcı otomatik filament boşaltmayı desteklemiyor. Filamenti kafada kesin ve elle çıkarın."
+  This printer has no nozzle force sensor.: Bu yazıcıda nozul kuvvet sensörü yok.
   "This printer has no such toolhead": "Bu yazıcıda böyle bir baskı kafası yok"
   This printer has no timelapse recording: 'Bu yazıcıda timelapse kaydı yok'
   "This printer has no timezone, so its clock reads UTC. Pick yours.": "Bu yazıcıda saat dilimi ayarlı değil; saat UTC gösteriyor. Kendi saat diliminizi seçin."
@@ -7371,6 +7378,8 @@ translations:
   "~{:.1f} Hz / turn": "~{:.1f} Hz / tur"
   "RUNNING": "ÇALIŞIYOR"
   "NOT AVAILABLE HERE": "BURADA KULLANILAMIYOR"
+  The plugin couldn't install its Klipper module.: Eklenti Klipper modülünü kuramadı.
+  The plugin couldn't remove its Klipper module.: Eklenti Klipper modülünü kaldıramadı.
   "The plugin didn't say why.": "Eklenti nedenini belirtmedi."
   "About right": "Uygun görünüyor"
   "Applied: the next print uses it. Save it to keep it after a restart.": "Uygulandı: sonraki baskıda kullanılır. Yeniden başlatma sonrasında korumak için kaydedin."

@@ -866,6 +866,7 @@ translations:
   Calibrate Encoder: ''
   Calibrate Gates: ''
   Calibrate Gear: ''
+  Calibrate PA: ''
   Calibrate Purge Chute: ''
   Calibrate Toolhead: ''
   Calibrate Toolhead Offsets: ''
@@ -2826,6 +2827,8 @@ translations:
   Installing the timelapse plugin...: ''
   Installing {} firmware from this screen is not available yet.: ''
   Installing...: ''
+  ? Installs a Klipper module that measures pressure advance with the nozzle's force sensor. It appears under Calibration after the next Klipper restart.
+  : ''
   Intensity: ''
   Interactive calibration for all lanes: ''
   Interactive probe calibration: ''
@@ -2958,6 +2961,7 @@ translations:
   Klipper is not ready.: ''
   Klipper is restarting. Timelapse frames are captured from the next print.: ''
   Klipper may restart: ''
+  Klipper modules: ''
   ? Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper's message below lists the boards.
   : ''
   Klipper or Moonraker may restart while it updates.: ''
@@ -3406,6 +3410,7 @@ translations:
   Moonraker at {} requires an API key.: ''
   Moonraker did not restart in time. Turn the printer off and on again.: ''
   'Moonraker did not restart: {}': ''
+  Moonraker doesn't say where Klipper is installed.: ''
   Moonraker has no G-code folder.: ''
   ? Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it.
   : ''
@@ -4171,6 +4176,7 @@ translations:
   Pressure advance by material: ''
   ? 'Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value.'
   : ''
+  Pressure advance from the nozzle sensor: ''
   Pressure advance keeps corners sharp and lines even.: ''
   Pressure advance tuning: ''
   Pressure advance {} is written to the {} section.: ''
@@ -6231,6 +6237,7 @@ translations:
   This printer has no INDX LOAD_FILAMENT macro: ''
   This printer has no [save_variables] store yet. Update the helper macros to add one, then restart Klipper.: ''
   This printer has no automatic unload. Cut the filament at the head and pull it out by hand.: ''
+  This printer has no nozzle force sensor.: ''
   This printer has no such toolhead: ''
   This printer has no timelapse recording: ''
   This printer has no timezone, so its clock reads UTC. Pick yours.: ''
@@ -7459,6 +7466,8 @@ translations:
   ~{:.1f} Hz / turn: ''
   RUNNING: ""
   NOT AVAILABLE HERE: ""
+  The plugin couldn't install its Klipper module.: ''
+  The plugin couldn't remove its Klipper module.: ''
   The plugin didn't say why.: ""
   '• Below 100%: the extruder pulls less than the gear feeds.': ''
   • It never means the nozzle over-extrudes.: ''

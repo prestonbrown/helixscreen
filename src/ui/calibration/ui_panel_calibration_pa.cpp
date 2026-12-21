@@ -20,12 +20,14 @@
 #include "core/temperature_units.h"
 #include "core/text_io.h"
 #include "core/timer_guard.h"
+#include "filament_database.h"
 #include "filament_op_slot_resolver.h"
 #include "i18n_plural.h"
 #include "i_moonraker_api.h"
 #include "lvgl.h"
 #include "pa_calibration.h"
 #include "pa_calibration_run.h"
+#include "pa_result_store.h"
 #include "pa_tuning.h"
 #include "preset_materials.h"
 #include "printer_discovery.h"
@@ -63,6 +65,12 @@ std::string format_clock(int seconds) {
 int slot_nozzle_temp(int slot) {
     const auto temps = helix::presets::slot_temps(slot);
     return temps ? temps->nozzle : PACalibrationPanel::kTempDefault;
+}
+
+/// The nozzle temperature the filament database recommends for @p material.
+int material_nozzle_temp(const std::string& material) {
+    auto mat = filament::find_material(material.c_str());
+    return mat ? mat->nozzle_recommended() : PACalibrationPanel::kTempDefault;
 }
 
 } // namespace
@@ -130,6 +138,8 @@ void PACalibrationPanel::init_subjects() {
         UI_MANAGED_SUBJECT_STRING(prog_foot_, prog_foot_buf_, "", "pa_cal_prog_foot", subjects_);
         UI_MANAGED_SUBJECT_STRING(result_, result_buf_, "--", "pa_cal_result", subjects_);
         UI_MANAGED_SUBJECT_STRING(keep_note_, keep_note_buf_, "", "pa_cal_keep_note", subjects_);
+        UI_MANAGED_SUBJECT_STRING(spool_text_, spool_text_buf_, "", "pa_cal_spool_text", subjects_);
+        UI_MANAGED_SUBJECT_INT(can_save_spool_, 0, "pa_cal_can_save_spool", subjects_);
         UI_MANAGED_SUBJECT_STRING(result_sanity_, result_sanity_buf_, "", "pa_cal_result_sanity",
                                   subjects_);
         UI_MANAGED_SUBJECT_STRING(error_title_, error_title_buf_, "", "pa_cal_error_title",
@@ -159,6 +169,7 @@ void PACalibrationPanel::register_callbacks() {
              }
          }},
         {"on_pa_cal_start", [](lv_event_t*) { get_global_pa_cal_panel().confirm_and_start(); }},
+        {"on_pa_cal_save_spool", [](lv_event_t*) { get_global_pa_cal_panel().save_to_spool(); }},
         {"on_pa_cal_tower",
          [](lv_event_t*) {
              // Pressure advance by eye on a printed tower, for printers or
@@ -209,6 +220,7 @@ void PACalibrationPanel::register_callbacks() {
                      const std::string name = helix::presets::name(slot);
                      if (!name.empty()) {
                          panel.selected_preset_ = slot;
+                         panel.filament_material_.clear();
                          panel.target_temp_ =
                              std::clamp(slot_nozzle_temp(slot), kTempMin, kTempMax);
                          panel.refresh_presets();
@@ -277,7 +289,10 @@ void PACalibrationPanel::on_activate() {
 
     // Seed from the mounted tool exactly once, as the screen opens.
     refresh_tools(/*adopt_active=*/true);
-    adopt_loaded_preset();
+    // A slot's Calibrate PA already chose the filament and its temperature.
+    if (filament_material_.empty()) {
+        adopt_loaded_preset();
+    }
     refresh_presets();
     update_temp_display();
     refresh_intro();
@@ -709,7 +724,8 @@ void PACalibrationPanel::on_result(float k) {
     have_result_ = true;
     result_tool_ = selected_tool_;
     result_temp_ = target_temp_;
-    result_material_ = selected_preset_ >= 0 ? helix::presets::name(selected_preset_) : "";
+    result_material_ =
+        selected_preset_ >= 0 ? helix::presets::name(selected_preset_) : filament_material_;
 
     // The nozzle has no more work to do.
     finish_run_heat();
@@ -753,7 +769,83 @@ void PACalibrationPanel::on_result(float k) {
     lv_subject_set_int(&progress_, 100);
     refresh_intro();
     set_state(COMPLETE);
+    store_result(traits ? traits->provider_id : std::string{});
     spdlog::info("[{}] Result K={:.4f} (plausible={})", get_name(), k, plausible);
+}
+
+void PACalibrationPanel::store_result(const std::string& provider_id) {
+    result_spool_.reset();
+    lv_subject_set_int(&can_save_spool_, 0);
+    lv_subject_set_string(&spool_text_, "");
+    if (!api_) {
+        return;
+    }
+    lv_subject_set_string(&spool_text_, lv_tr("Looking for the active spool..."));
+
+    helix::pa::SavedK saved;
+    saved.k = result_k_;
+    saved.extruder = selected_heater();
+    saved.material = result_material_;
+    saved.nozzle_temp = result_temp_;
+    saved.updated = helix::pa::utc_now_iso();
+    saved.source = helix::pa::measured_source(provider_id);
+
+    // The measured tool's own spool when the printer assigns spools per tool;
+    // Spoolman's single active spool otherwise.
+    helix::pa::find_result_spool(
+        *api_, helix::pa::spool_feeding_tool(result_tool_),
+        object_lifetime_.bg_cb(
+            "PACalibrationPanel::result_spool",
+            [this, saved](helix::pa::SpoolLookup found, const std::optional<SpoolInfo>& spool) {
+                // The API is gone once the client disconnected or the printer changed.
+                if (api_) {
+                    helix::pa::publish_result(*api_, helix::pa::with_spool(saved, spool));
+                }
+                // The screen may have moved on to another run since.
+                if (state_ != COMPLETE || saved.k != result_k_) {
+                    return;
+                }
+                result_spool_ = spool;
+                switch (found) {
+                case helix::pa::SpoolLookup::Found:
+                    lv_subject_set_string(
+                        &spool_text_,
+                        fmt::format(fmt::runtime(lv_tr("Active spool: {}")), spool->display_name())
+                            .c_str());
+                    lv_subject_set_int(&can_save_spool_, 1);
+                    break;
+                case helix::pa::SpoolLookup::NoSpool:
+                    lv_subject_set_string(&spool_text_, lv_tr("No active Spoolman spool."));
+                    break;
+                case helix::pa::SpoolLookup::Unavailable:
+                    lv_subject_set_string(&spool_text_, "");
+                    break;
+                }
+            }));
+}
+
+void PACalibrationPanel::save_to_spool() {
+    if (state_ != COMPLETE || !api_ || !result_spool_ || result_spool_->filament_id <= 0) {
+        return;
+    }
+    lv_subject_set_int(&can_save_spool_, 0);
+    const std::string name = result_spool_->display_name();
+    helix::pa::save_to_filament(
+        *api_, result_spool_->filament_id, result_k_, lv_tr("Pressure advance"),
+        object_lifetime_.bg_cb(
+            "PACalibrationPanel::spool_saved",
+            [this, name]() {
+                lv_subject_set_string(
+                    &spool_text_, fmt::format(fmt::runtime(lv_tr("Saved to {}. It applies whenever "
+                                                                 "this filament becomes active.")),
+                                              name)
+                                      .c_str());
+            }),
+        object_lifetime_.bg_cb(
+            "PACalibrationPanel::spool_save_failed", [this](const MoonrakerError& err) {
+                lv_subject_set_int(&can_save_spool_, 1);
+                helix::notify_error_tr(TR_NOOP("Failed to save to Spoolman: {}"), err);
+            }));
 }
 
 void PACalibrationPanel::on_error(const std::string& message) {
@@ -993,9 +1085,47 @@ std::string PACalibrationPanel::selected_heater() const {
 
 // EVENT TRAMPOLINES
 
+int PACalibrationPanel::temp_for_filament(const std::string& material, int nozzle_temp_min,
+                                          int nozzle_temp_max) {
+    int temp = nozzle_temp_min > 0 && nozzle_temp_max >= nozzle_temp_min
+                   ? (nozzle_temp_min + nozzle_temp_max) / 2
+                   : material_nozzle_temp(material);
+    temp = (temp + kTempStep / 2) / kTempStep * kTempStep;
+    return std::clamp(temp, kTempMin, kTempMax);
+}
+
+void PACalibrationPanel::prepare_for_filament(const std::string& material, int nozzle_temp_min,
+                                              int nozzle_temp_max) {
+    if (state_ == HEATING || state_ == MEASURING) {
+        return;
+    }
+    target_temp_ = temp_for_filament(material, nozzle_temp_min, nozzle_temp_max);
+    filament_material_ = material;
+    selected_preset_ = -1;
+    for (int i = 0; i < helix::presets::kPresetCount; ++i) {
+        if (!material.empty() &&
+            helix::text_io::equals_ignore_case(helix::presets::name(i), material)) {
+            selected_preset_ = i;
+        }
+    }
+    if (subjects_initialized_) {
+        refresh_presets();
+        update_temp_display();
+    }
+}
+
 void open_pa_cal_panel(lv_obj_t* parent_screen) {
     auto& panel = get_global_pa_cal_panel();
     panel.set_api(get_moonraker_api());
+    panel.clear_filament();
+    panel.show(parent_screen);
+}
+
+void open_pa_cal_panel_for_filament(lv_obj_t* parent_screen, const std::string& material,
+                                    int nozzle_temp_min, int nozzle_temp_max) {
+    auto& panel = get_global_pa_cal_panel();
+    panel.set_api(get_moonraker_api());
+    panel.prepare_for_filament(material, nozzle_temp_min, nozzle_temp_max);
     panel.show(parent_screen);
 }
 

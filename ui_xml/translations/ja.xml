@@ -821,6 +821,7 @@
   <translation tag="Calibrate Encoder" ja="エンコーダーをキャリブレート"/>
   <translation tag="Calibrate Gates" ja="ゲートをキャリブレート"/>
   <translation tag="Calibrate Gear" ja="ギアをキャリブレート"/>
+  <translation tag="Calibrate PA" ja="PA をキャリブレート"/>
   <translation tag="Calibrate Purge Chute" ja="パージシュートをキャリブレート"/>
   <translation tag="Calibrate Toolhead" ja="ツールヘッドをキャリブレート"/>
   <translation tag="Calibrate Toolhead Offsets" ja="ツールヘッドオフセットをキャリブレート"/>
@@ -2709,6 +2710,7 @@
   <translation tag="Installing the timelapse plugin..." ja="タイムラプスプラグインをインストール中..."/>
   <translation tag="Installing {} firmware from this screen is not available yet." ja="この画面からの {} ファームウェアのインストールはまだ利用できません。"/>
   <translation tag="Installing..." ja="インストール中..."/>
+  <translation tag="Installs a Klipper module that measures pressure advance with the nozzle&apos;s force sensor. It appears under Calibration after the next Klipper restart." ja="ノズルの力センサーで Pressure Advance を測定する Klipper モジュールをインストールします。次回の Klipper 再起動後、キャリブレーションに表示されます。"/>
   <translation tag="Intensity" ja="強度"/>
   <translation tag="Interactive calibration for all lanes" ja="全レーンの対話式キャリブレーション"/>
   <translation tag="Interactive probe calibration" ja="インタラクティブプローブキャリブレーション"/>
@@ -2838,6 +2840,7 @@
   <translation tag="Klipper is restarting. Timelapse frames are captured from the next print." ja="Klipper を再起動しています。タイムラプスのフレームは次の印刷から撮影されます。"/>
   <translation tag="Klipper isn&apos;t ready, so the nozzle size can&apos;t be changed" ja="Klipperの準備ができていないため、ノズルサイズを変更できません"/>
   <translation tag="Klipper may restart" ja="Klipperが再起動する場合があります"/>
+  <translation tag="Klipper modules" ja="Klipper モジュール"/>
   <translation tag="Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper&apos;s message below lists the boards." ja="ホストの Klipper が更新され、1 台以上の制御ボードのファームウェアが古くなっています。対象のボードは下の Klipper のメッセージに示されています。"/>
   <translation tag="Klipper or Moonraker may restart while it updates." ja="更新中に Klipper または Moonraker が再起動する場合があります。"/>
   <translation tag="Klipper ready" ja="Klipper準備完了"/>
@@ -3291,6 +3294,7 @@
   <translation tag="Moonraker at {} requires an API key." ja="{} のMoonrakerはAPIキーを要求しています。"/>
   <translation tag="Moonraker did not restart in time. Turn the printer off and on again." ja="Moonrakerが時間内に再起動しませんでした。プリンターの電源を一度切ってから入れ直してください。"/>
   <translation tag="Moonraker did not restart: {}" ja="Moonrakerを再起動できませんでした: {}"/>
+  <translation tag="Moonraker doesn&apos;t say where Klipper is installed." ja="Moonraker が Klipper のインストール先を示していません。"/>
   <translation tag="Moonraker has no G-code folder." ja="MoonrakerにG-codeフォルダーがありません。"/>
   <translation tag="Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it." ja="このプリンターのMoonrakerが停止しており、HelixScreenはここから再起動できません。プリンターの電源を一度切ってから入れ直して再起動してください。"/>
   <translation tag="Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect." ja="このプリンターのMoonrakerが停止しているため、HelixScreenはKlipperに接続できません。再起動して再接続してください。"/>
@@ -4049,6 +4053,7 @@
   <translation tag="Pressure advance" ja="Pressure Advance"/>
   <translation tag="Pressure advance by material" ja="素材別 Pressure Advance"/>
   <translation tag="Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value." ja="タワーが高くなるにつれてPressure Advanceが上がります。角を見てください: いつでも-か+をタップするとランプが止まり、自分の値を判断できます。"/>
+  <translation tag="Pressure advance from the nozzle sensor" ja="ノズルセンサーによる Pressure Advance"/>
   <translation tag="Pressure advance keeps corners sharp and lines even." ja="Pressure Advance は角をシャープに、線を均一に保ちます。"/>
   <translation tag="Pressure advance tuning" ja="Pressure Advance調整"/>
   <translation tag="Pressure advance {} is written to the {} section." ja="Pressure advance {}を{}セクションに書き込みます。"/>
@@ -5705,6 +5710,8 @@
   <translation tag="The plucks disagree. Pluck at the same spot each time." ja="弾いた結果がばらついています。毎回同じ位置を弾いてください。"/>
   <translation tag="The plugin can&apos;t reach the camera, so this screen takes the photos." ja="プラグインがカメラに接続できないため、この画面が写真を撮ります。"/>
   <translation tag="The plugin can&apos;t save its recovery data to disk." ja="プラグインが復帰データを保存できません。"/>
+  <translation tag="The plugin couldn&apos;t install its Klipper module." ja="プラグインが Klipper モジュールをインストールできませんでした。"/>
+  <translation tag="The plugin couldn&apos;t remove its Klipper module." ja="プラグインが Klipper モジュールを削除できませんでした。"/>
   <translation tag="The plugin didn&apos;t say why." ja="プラグインは理由を示していません。"/>
   <translation tag="The plugin is turned off in moonraker.conf." ja="プラグインはmoonraker.confでオフになっています。"/>
   <translation tag="The plugin that drives this dryer stopped. A cycle already running continues on the dryer." ja="このドライヤーを制御するプラグインが停止しました。実行中のサイクルはドライヤー側で続行されます。"/>
@@ -6025,6 +6032,7 @@
   <translation tag="This printer has no INDX LOAD_FILAMENT macro" ja="このプリンターにはINDXのLOAD_FILAMENTマクロがありません"/>
   <translation tag="This printer has no [save_variables] store yet. Update the helper macros to add one, then restart Klipper." ja="このプリンターにはまだ [save_variables] ストアがありません。ヘルパーマクロを更新して追加し、Klipper を再起動してください。"/>
   <translation tag="This printer has no automatic unload. Cut the filament at the head and pull it out by hand." ja="このプリンターには自動アンロード機能がありません。ヘッド部分でフィラメントを切り、手で引き抜いてください。"/>
+  <translation tag="This printer has no nozzle force sensor." ja="このプリンターにはノズルの力センサーがありません。"/>
   <translation tag="This printer has no such toolhead" ja="このプリンターにそのツールヘッドはありません"/>
   <translation tag="This printer has no timelapse recording" ja="このプリンターにはタイムラプス録画がありません"/>
   <translation tag="This printer has no timezone, so its clock reads UTC. Pick yours." ja="このプリンターにはタイムゾーンがないため、時計は UTC を表示しています。お住まいの地域を選んでください。"/>

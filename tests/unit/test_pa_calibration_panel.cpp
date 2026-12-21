@@ -21,6 +21,8 @@
 #include "core/update_queue.h"
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
+#include "moonraker_client_mock_spoolman.h"
+#include "pa_tuning.h"
 #include "printer_discovery.h"
 #include "printer_network_state.h"
 #include "printer_state.h"
@@ -528,6 +530,114 @@ TEST_CASE_METHOD(PAHeaterFixture,
     panel().flush_owed_off_for_test();
 
     CHECK_FALSE(heater_off_sent());
+}
+
+// === A measured result: its record, its spool, its filament ===
+
+namespace {
+
+/// A printer measuring through the HelixPrint nozzle force gauge, with Spoolman.
+class PAGaugeResultFixture : public PAHeaterFixture {
+  protected:
+    PAGaugeResultFixture() {
+        helix::PrinterDiscovery hw;
+        const std::vector<std::string> objects = {"extruder", "helix_pa_gauge"};
+        hw.parse_objects(objects);
+        hw.set_printer_objects(objects);
+        get_printer_state().set_hardware(std::move(hw));
+        client_.set_mock_spoolman_enabled(true);
+    }
+    ~PAGaugeResultFixture() override {
+        panel().clear_filament();
+        get_printer_state().set_hardware(helix::PrinterDiscovery{});
+    }
+
+    void finish_run(float k) {
+        panel().set_state_for_test(PACalibrationPanel::MEASURING);
+        panel().on_result_for_test(k);
+        settle();
+    }
+
+    static int subject_int(const char* name) {
+        return lv_subject_get_int(lv_xml_get_subject(nullptr, name));
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(PAGaugeResultFixture,
+                 "PA calibration: a measured K is recorded with the provider that measured it",
+                 "[pa_calibration][spoolman]") {
+    finish_run(0.0812f);
+    const nlohmann::json rec =
+        client_.mock_db_get(helix::pa::kMoonrakerNamespace, helix::pa::kMoonrakerKey);
+    REQUIRE(rec.is_object());
+    CHECK(rec["last"]["source"] == "measured:helix_gauge");
+    CHECK(rec["last"]["k"].get<double>() == Catch::Approx(0.0812));
+}
+
+TEST_CASE_METHOD(PAGaugeResultFixture,
+                 "PA calibration: a measured K saves to the active spool's filament",
+                 "[pa_calibration][spoolman]") {
+    auto& server = client_.spoolman_mock();
+    const int active = server.get_mock_active_spool_id();
+    REQUIRE(active > 0);
+    for (auto& spool : server.get_mock_spools()) {
+        if (spool.id == active) {
+            spool.filament_id = 7;
+        }
+    }
+
+    finish_run(0.0812f);
+    REQUIRE(subject_int("pa_cal_can_save_spool") == 1);
+
+    const size_t patches = server.filament_updates.size();
+    panel().save_to_spool_for_test();
+    settle();
+    REQUIRE(server.filament_updates.size() == patches + 1);
+    CHECK(server.filament_updates.back().filament_id == 7);
+    CHECK(server.filament_updates.back().data["extra"][kSpoolmanPaExtraKey] == "0.0812");
+    // Saved once: the button goes away rather than inviting a second write.
+    CHECK(subject_int("pa_cal_can_save_spool") == 0);
+}
+
+TEST_CASE_METHOD(PAGaugeResultFixture,
+                 "PA calibration: without Spoolman the result offers no spool to save to",
+                 "[pa_calibration][spoolman]") {
+    client_.set_mock_spoolman_enabled(false);
+    finish_run(0.05f);
+    CHECK(subject_int("pa_cal_can_save_spool") == 0);
+    const size_t patches = client_.spoolman_mock().filament_updates.size();
+    panel().save_to_spool_for_test();
+    settle();
+    CHECK(client_.spoolman_mock().filament_updates.size() == patches);
+}
+
+TEST_CASE("PA calibration: the measuring temperature follows the spool, then the material",
+          "[pa_calibration]") {
+    // The middle of the spool's stated range, on the panel's 5-degree step.
+    CHECK(PACalibrationPanel::temp_for_filament("PLA", 200, 230) == 215);
+    CHECK(PACalibrationPanel::temp_for_filament("PLA", 200, 222) == 210);
+    // No range: the material's recommendation, inside the panel's limits.
+    const int pla = PACalibrationPanel::temp_for_filament("PLA", 0, 0);
+    CHECK(pla >= PACalibrationPanel::kTempMin);
+    CHECK(pla <= PACalibrationPanel::kTempMax);
+    CHECK(pla % PACalibrationPanel::kTempStep == 0);
+    CHECK(PACalibrationPanel::temp_for_filament("PLA", 0, 0) !=
+          PACalibrationPanel::temp_for_filament("PC", 0, 0));
+    CHECK(PACalibrationPanel::temp_for_filament("", 400, 450) == PACalibrationPanel::kTempMax);
+}
+
+TEST_CASE_METHOD(PAGaugeResultFixture, "PA calibration: a slot's result names its filament",
+                 "[pa_calibration]") {
+    panel().prepare_for_filament("PETG-CF", 240, 260);
+    CHECK(panel().target_temp_for_test() == 250);
+    finish_run(0.06f);
+    const nlohmann::json rec =
+        client_.mock_db_get(helix::pa::kMoonrakerNamespace, helix::pa::kMoonrakerKey);
+    REQUIRE(rec.is_object());
+    CHECK(rec["last"]["material"] == "PETG-CF");
+    CHECK(rec["last"]["nozzle_temp"] == 250);
 }
 
 TEST_CASE_METHOD(PACalPanelFixture, "PA calibration: every head of an 8-tool changer has a chip",

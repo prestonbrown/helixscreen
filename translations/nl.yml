@@ -859,6 +859,7 @@ translations:
   Calibrate Encoder: Encoder kalibreren
   Calibrate Gates: Gates kalibreren
   Calibrate Gear: Tandwiel kalibreren
+  Calibrate PA: PA kalibreren
   Calibrate Purge Chute: Purgegoot kalibreren
   Calibrate Toolhead: Printkop kalibreren
   Calibrate Toolhead Offsets: Printkopoffsets kalibreren
@@ -2851,6 +2852,8 @@ translations:
   Installing the timelapse plugin...: Timelapse-plug-in installeren...
   Installing {} firmware from this screen is not available yet.: '{}-firmware installeren vanaf dit scherm is nog niet beschikbaar.'
   Installing...: Installeren...
+  ? Installs a Klipper module that measures pressure advance with the nozzle's force sensor. It appears under Calibration after the next Klipper restart.
+  : Installeert een Klipper-module die pressure advance meet met de krachtsensor van de nozzle. Verschijnt onder Kalibratie na de volgende herstart van Klipper.
   Intensity: Intensiteit
   Interactive calibration for all lanes: Interactieve kalibratie voor alle banen
   Interactive probe calibration: Interactieve probekalibratie
@@ -2983,6 +2986,7 @@ translations:
   Klipper is not ready.: "Klipper is niet gereed."
   Klipper is restarting. Timelapse frames are captured from the next print.: Klipper herstart. Timelapse-frames worden vanaf de volgende print vastgelegd.
   Klipper may restart: Klipper kan herstarten
+  Klipper modules: Klipper-modules
   ? Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper's message below lists the boards.
   : Klipper op de host is bijgewerkt en de firmware op een of meer controllerboards is ouder. De melding van Klipper hieronder noemt de boards.
   Klipper or Moonraker may restart while it updates.: Klipper of Moonraker kan herstarten tijdens het bijwerken.
@@ -3497,6 +3501,7 @@ translations:
   Moonraker at {} requires an API key.: Moonraker op {} vereist een API-sleutel.
   Moonraker did not restart in time. Turn the printer off and on again.: Moonraker is niet op tijd herstart. Zet de printer uit en weer aan.
   'Moonraker did not restart: {}': 'Moonraker is niet herstart: {}'
+  Moonraker doesn't say where Klipper is installed.: Moonraker geeft niet aan waar Klipper is geïnstalleerd.
   Moonraker has no G-code folder.: Moonraker heeft geen G-code-map.
   ? Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it.
   : Moonraker is gestopt op deze printer en HelixScreen kan het hier niet herstarten. Zet de printer uit en weer aan om het te herstarten.
@@ -4282,6 +4287,7 @@ translations:
   Pressure advance by material: Pressure advance per materiaal
   ? 'Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value.'
   : 'Pressure advance stijgt naarmate de toren groeit. Let op de hoeken: tik wanneer je wilt op - of + en de oploop stopt, zodat je zelf een waarde kunt beoordelen.'
+  Pressure advance from the nozzle sensor: Pressure advance via de nozzlesensor
   Pressure advance keeps corners sharp and lines even.: Pressure advance houdt hoeken scherp en lijnen gelijkmatig.
   Pressure advance tuning: Pressure advance afstellen
   Pressure advance {} is written to the {} section.: Pressure advance {} wordt in de sectie {} geschreven.
@@ -6368,6 +6374,7 @@ translations:
   This printer has no INDX LOAD_FILAMENT macro: Deze printer heeft geen INDX LOAD_FILAMENT-macro
   This printer has no [save_variables] store yet. Update the helper macros to add one, then restart Klipper.: Deze printer heeft nog geen [save_variables]-opslag. Werk de hulpmacro's bij om er een toe te voegen en herstart daarna Klipper.
   This printer has no automatic unload. Cut the filament at the head and pull it out by hand.: Deze printer heeft geen automatisch ontladen. Knip het filament bij de printkop af en trek het er handmatig uit.
+  This printer has no nozzle force sensor.: Deze printer heeft geen krachtsensor in de nozzle.
   This printer has no such toolhead: Deze printer heeft zo'n printkop niet
   This printer has no timelapse recording: 'Deze printer kan geen timelapses opnemen'
   This printer has no timezone, so its clock reads UTC. Pick yours.: Deze printer heeft geen tijdzone, dus de klok toont UTC. Kies de jouwe.
@@ -7614,6 +7621,8 @@ translations:
   ~{:.1f} Hz / turn: ~{:.1f} Hz / slag
   RUNNING: BEZIG
   NOT AVAILABLE HERE: HIER NIET BESCHIKBAAR
+  The plugin couldn't install its Klipper module.: De plug-in kon zijn Klipper-module niet installeren.
+  The plugin couldn't remove its Klipper module.: De plug-in kon zijn Klipper-module niet verwijderen.
   The plugin didn't say why.: De plug-in gaf geen reden.
   '• Below 100%: the extruder pulls less than the gear feeds.': '• Onder 100%: de extruder trekt minder dan het tandwiel toevoert.'
   • It never means the nozzle over-extrudes.: '• Het betekent nooit dat de nozzle overextrudeert.'

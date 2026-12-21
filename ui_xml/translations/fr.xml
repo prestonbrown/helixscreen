@@ -828,6 +828,7 @@
   <translation tag="Calibrate Encoder" fr="Calibrer l&apos;encodeur"/>
   <translation tag="Calibrate Gates" fr="Calibrer les gates"/>
   <translation tag="Calibrate Gear" fr="Calibrer l&apos;engrenage"/>
+  <translation tag="Calibrate PA" fr="Calibrer le PA"/>
   <translation tag="Calibrate Purge Chute" fr="Calibrer la goulotte de purge"/>
   <translation tag="Calibrate Toolhead" fr="Calibrer la tête d&apos;outil"/>
   <translation tag="Calibrate Toolhead Offsets" fr="Calibrer les offsets des têtes d&apos;outil"/>
@@ -2717,6 +2718,7 @@
   <translation tag="Installing the timelapse plugin..." fr="Installation du plugin timelapse..."/>
   <translation tag="Installing {} firmware from this screen is not available yet." fr="L&apos;installation du firmware {} depuis cet écran n&apos;est pas encore disponible."/>
   <translation tag="Installing..." fr="Installation..."/>
+  <translation tag="Installs a Klipper module that measures pressure advance with the nozzle&apos;s force sensor. It appears under Calibration after the next Klipper restart." fr="Installe un module Klipper qui mesure le Pressure Advance avec le capteur de force de la buse. Il apparaît dans Calibration après le prochain redémarrage de Klipper."/>
   <translation tag="Intensity" fr="Intensité"/>
   <translation tag="Interactive calibration for all lanes" fr="Calibration interactive pour toutes les voies"/>
   <translation tag="Interactive probe calibration" fr="Calibration interactive de la sonde"/>
@@ -2846,6 +2848,7 @@
   <translation tag="Klipper is restarting. Timelapse frames are captured from the next print." fr="Klipper redémarre. Les images du timelapse sont capturées à partir de la prochaine impression."/>
   <translation tag="Klipper isn&apos;t ready, so the nozzle size can&apos;t be changed" fr="Klipper n&apos;est pas prêt, la taille de la buse ne peut donc pas être modifiée"/>
   <translation tag="Klipper may restart" fr="Klipper peut redémarrer"/>
+  <translation tag="Klipper modules" fr="Modules Klipper"/>
   <translation tag="Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper&apos;s message below lists the boards." fr="Klipper a été mis à jour sur l&apos;hôte, et le firmware d&apos;une ou plusieurs cartes contrôleur est plus ancien. Le message de Klipper ci-dessous liste les cartes."/>
   <translation tag="Klipper or Moonraker may restart while it updates." fr="Klipper ou Moonraker peuvent redémarrer pendant la mise à jour."/>
   <translation tag="Klipper ready" fr="Klipper prêt"/>
@@ -3299,6 +3302,7 @@
   <translation tag="Moonraker at {} requires an API key." fr="Moonraker à {} exige une clé API."/>
   <translation tag="Moonraker did not restart in time. Turn the printer off and on again." fr="Moonraker n&apos;a pas redémarré à temps. Éteignez puis rallumez l&apos;imprimante."/>
   <translation tag="Moonraker did not restart: {}" fr="Moonraker n&apos;a pas redémarré : {}"/>
+  <translation tag="Moonraker doesn&apos;t say where Klipper is installed." fr="Moonraker n&apos;indique pas où Klipper est installé."/>
   <translation tag="Moonraker has no G-code folder." fr="Moonraker n&apos;a pas de dossier G-code."/>
   <translation tag="Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it." fr="Moonraker s&apos;est arrêté sur cette imprimante, et HelixScreen ne peut pas le redémarrer ici. Éteignez puis rallumez l&apos;imprimante pour le redémarrer."/>
   <translation tag="Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect." fr="Moonraker s&apos;est arrêté sur cette imprimante, donc HelixScreen ne peut pas joindre Klipper. Redémarrez-le pour vous reconnecter."/>
@@ -4057,6 +4061,7 @@
   <translation tag="Pressure advance" fr="Pressure Advance"/>
   <translation tag="Pressure advance by material" fr="Pressure Advance par matériau"/>
   <translation tag="Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value." fr="Le Pressure Advance augmente avec la hauteur de la tour. Observez les angles : touchez - ou + quand vous voulez et la rampe s&apos;arrête pour que vous jugiez votre propre valeur."/>
+  <translation tag="Pressure advance from the nozzle sensor" fr="Pressure Advance par le capteur de buse"/>
   <translation tag="Pressure advance keeps corners sharp and lines even." fr="Le Pressure Advance garde les angles nets et les lignes régulières."/>
   <translation tag="Pressure advance tuning" fr="Réglage du Pressure Advance"/>
   <translation tag="Pressure advance {} is written to the {} section." fr="Pressure advance {} est écrit dans la section {}."/>
@@ -5713,6 +5718,8 @@
   <translation tag="The plucks disagree. Pluck at the same spot each time." fr="Les pincements diffèrent. Pincez au même endroit à chaque fois."/>
   <translation tag="The plugin can&apos;t reach the camera, so this screen takes the photos." fr="Le plugin n&apos;atteint pas la caméra, cet écran prend donc les photos."/>
   <translation tag="The plugin can&apos;t save its recovery data to disk." fr="Le plugin ne peut pas enregistrer ses données de reprise."/>
+  <translation tag="The plugin couldn&apos;t install its Klipper module." fr="Le plugin n&apos;a pas pu installer son module Klipper."/>
+  <translation tag="The plugin couldn&apos;t remove its Klipper module." fr="Le plugin n&apos;a pas pu retirer son module Klipper."/>
   <translation tag="The plugin didn&apos;t say why." fr="Le plugin n&apos;a pas donné de raison."/>
   <translation tag="The plugin is turned off in moonraker.conf." fr="Le plugin est désactivé dans moonraker.conf."/>
   <translation tag="The plugin that drives this dryer stopped. A cycle already running continues on the dryer." fr="Le plugin qui pilote ce sécheur s&apos;est arrêté. Un cycle en cours continue sur le sécheur."/>
@@ -6033,6 +6040,7 @@
   <translation tag="This printer has no INDX LOAD_FILAMENT macro" fr="Cette imprimante n&apos;a pas de macro INDX LOAD_FILAMENT"/>
   <translation tag="This printer has no [save_variables] store yet. Update the helper macros to add one, then restart Klipper." fr="Cette imprimante n&apos;a pas encore de stockage [save_variables]. Mettez à jour les macros d&apos;aide pour en ajouter un, puis redémarrez Klipper."/>
   <translation tag="This printer has no automatic unload. Cut the filament at the head and pull it out by hand." fr="Cette imprimante n&apos;a pas de déchargement automatique. Coupez le filament au niveau de la tête et retirez-le à la main."/>
+  <translation tag="This printer has no nozzle force sensor." fr="Cette imprimante n&apos;a pas de capteur de force sur la buse."/>
   <translation tag="This printer has no such toolhead" fr="Cette imprimante n&apos;a pas de telle tête d&apos;outil"/>
   <translation tag="This printer has no timelapse recording" fr="Cette imprimante n&apos;a pas d&apos;enregistrement de timelapse"/>
   <translation tag="This printer has no timezone, so its clock reads UTC. Pick yours." fr="Cette imprimante n&apos;a pas de fuseau horaire, son horloge est donc en UTC. Choisissez le vôtre."/>

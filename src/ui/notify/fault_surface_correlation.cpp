@@ -22,7 +22,7 @@ constexpr auto kCausalWindow = std::chrono::milliseconds(3000);
 /// Runaway guard. Nothing prunes on a write-only workload — a printer spraying
 /// distinct error strings would otherwise grow this without bound between
 /// queries. Well above the ~5 entries one multi-line fault produces.
-constexpr size_t MAX_ENTRIES = 64;
+constexpr size_t kMaxEntries = 64;
 
 struct Entry {
     std::string detail;
@@ -87,7 +87,7 @@ void record_surfaced(const std::string& detail, bool as_modal) {
         return;
     std::lock_guard<std::mutex> lock(mu());
     prune_locked();
-    while (entries().size() >= MAX_ENTRIES) {
+    while (entries().size() >= kMaxEntries) {
         entries().pop_front();
     }
     entries().push_back(Entry{detail, Clock::now(), as_modal});

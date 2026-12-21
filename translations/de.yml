@@ -858,6 +858,7 @@ translations:
   Calibrate Encoder: 'Encoder kalibrieren'
   Calibrate Gates: 'Gates kalibrieren'
   Calibrate Gear: 'Zahnrad kalibrieren'
+  Calibrate PA: 'PA kalibrieren'
   Calibrate Purge Chute: Auswurfschacht kalibrieren
   Calibrate Toolhead: 'Werkzeugkopf kalibrieren'
   Calibrate Toolhead Offsets: Werkzeugkopf-Offsets kalibrieren
@@ -2834,6 +2835,8 @@ translations:
   Installing the timelapse plugin...: 'Zeitraffer-Plugin wird installiert...'
   Installing {} firmware from this screen is not available yet.: 'Die Installation der {}-Firmware über diesen Bildschirm ist noch nicht verfügbar.'
   Installing...: Installiere...
+  ? Installs a Klipper module that measures pressure advance with the nozzle's force sensor. It appears under Calibration after the next Klipper restart.
+  : 'Installiert ein Klipper-Modul, das Pressure Advance mit dem Kraftsensor der Düse misst. Es erscheint nach dem nächsten Klipper-Neustart unter Kalibrierung.'
   Intensity: Intensität
   Interactive calibration for all lanes: 'Interaktive Kalibrierung für alle Spuren'
   Interactive probe calibration: Interaktive Sondenkalibrierung
@@ -2966,6 +2969,7 @@ translations:
   'Klipper has not loaded the timelapse macros, so no frames are captured. Add this line to printer.cfg and restart Klipper:': 'Klipper hat die Zeitraffer-Makros nicht geladen, daher werden keine Bilder aufgenommen. Füge diese Zeile zur printer.cfg hinzu und starte Klipper neu:'
   Klipper is halted — restart firmware to continue: Klipper ist angehalten — Firmware neu starten, um fortzufahren
   Klipper is not ready.: "Klipper ist nicht bereit."
+  Klipper modules: 'Klipper-Module'
   Klipper is restarting. Timelapse frames are captured from the next print.: 'Klipper startet neu. Zeitraffer-Bilder werden ab dem nächsten Druck aufgenommen.'
   Klipper may restart: Klipper startet eventuell neu
   ? Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper's message below lists the boards.
@@ -3420,6 +3424,7 @@ translations:
   Month: Monat
   Month Day Year: Monat Tag Jahr
   Moonraker: Moonraker
+  Moonraker doesn't say where Klipper is installed.: 'Moonraker gibt nicht an, wo Klipper installiert ist.'
   Moonraker at {} rejected the API key.: 'Moonraker unter {} hat den API-Schlüssel abgelehnt.'
   Moonraker at {} requires an API key.: 'Moonraker unter {} verlangt einen API-Schlüssel.'
   Moonraker did not restart in time. Turn the printer off and on again.: 'Moonraker wurde nicht rechtzeitig neu gestartet. Schalten Sie den Drucker aus und wieder ein.'
@@ -4193,6 +4198,7 @@ translations:
   Pressure advance by material: 'Pressure Advance nach Material'
   ? 'Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value.'
   : 'Pressure Advance steigt mit der Turmhöhe. Beobachte die Ecken: Tippe jederzeit - oder +, dann stoppt die Rampe und du kannst deinen eigenen Wert beurteilen.'
+  Pressure advance from the nozzle sensor: 'Pressure Advance über den Düsensensor'
   Pressure advance keeps corners sharp and lines even.: Pressure Advance hält Ecken scharf und Linien gleichmäßig.
   Pressure advance tuning: 'Pressure-Advance-Tuning'
   Pressure advance {} is written to the {} section.: "Pressure Advance {} wird in den Abschnitt {} geschrieben."
@@ -5909,6 +5915,8 @@ translations:
   The plucks disagree. Pluck at the same spot each time.: 'Die Zupfer weichen voneinander ab. Zupfen Sie jedes Mal an derselben Stelle.'
   The plugin can't reach the camera, so this screen takes the photos.: "Das Plugin erreicht die Kamera nicht, daher macht dieser Bildschirm die Fotos."
   The plugin can't save its recovery data to disk.: "Das Plugin kann seine Wiederherstellungsdaten nicht speichern."
+  The plugin couldn't install its Klipper module.: 'Das Plugin konnte sein Klipper-Modul nicht installieren.'
+  The plugin couldn't remove its Klipper module.: 'Das Plugin konnte sein Klipper-Modul nicht entfernen.'
   The plugin is turned off in moonraker.conf.: "Das Plugin ist in moonraker.conf ausgeschaltet."
   The previous IPv4 settings come back when the print ends.: 'Die vorherigen IPv4-Einstellungen kehren zurück, wenn der Druck endet.'
   'The previous IPv4 settings could not be checked: {} could not be read': 'Die vorherigen IPv4-Einstellungen konnten nicht geprüft werden: {} konnte nicht gelesen werden'
@@ -6266,6 +6274,7 @@ translations:
   This printer has no INDX LOAD_FILAMENT macro: "Dieser Drucker hat kein INDX-Makro LOAD_FILAMENT"
   This printer has no [save_variables] store yet. Update the helper macros to add one, then restart Klipper.: "Dieser Drucker hat noch keinen [save_variables]-Speicher. Aktualisiere die Hilfsmakros, um einen hinzuzufügen, und starte dann Klipper neu."
   This printer has no automatic unload. Cut the filament at the head and pull it out by hand.: Dieser Drucker hat kein automatisches Entladen. Schneiden Sie das Filament am Werkzeugkopf ab und ziehen Sie es von Hand heraus.
+  This printer has no nozzle force sensor.: 'Dieser Drucker hat keinen Kraftsensor an der Düse.'
   This printer has no such toolhead: "Dieser Drucker hat keinen solchen Werkzeugkopf"
   This printer has no timelapse recording: 'Dieser Drucker hat keine Zeitraffer-Aufnahme'
   This printer has no timezone, so its clock reads UTC. Pick yours.: "Dieser Drucker hat keine Zeitzone, daher zeigt seine Uhr UTC. Wähle deine."

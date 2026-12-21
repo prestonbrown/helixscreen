@@ -858,6 +858,7 @@ translations:
   Calibrate Encoder: 'Калибровать энкодер'
   Calibrate Gates: 'Калибровать шлюзы'
   Calibrate Gear: 'Калибровать шестерню'
+  Calibrate PA: 'Калибровать PA'
   Calibrate Purge Chute: Калибровать лоток прочистки
   Calibrate Toolhead: 'Калибровать печатающую головку'
   Calibrate Toolhead Offsets: Калибровать смещения головок
@@ -2834,6 +2835,8 @@ translations:
   Installing the timelapse plugin...: 'Установка плагина таймлапса...'
   Installing {} firmware from this screen is not available yet.: 'Установка прошивки {} с этого экрана пока недоступна.'
   Installing...: Установка...
+  ? Installs a Klipper module that measures pressure advance with the nozzle's force sensor. It appears under Calibration after the next Klipper restart.
+  : 'Устанавливает модуль Klipper, который измеряет Pressure Advance датчиком усилия сопла. Он появится в разделе Калибровка после следующего перезапуска Klipper.'
   Intensity: Интенсивность
   Interactive calibration for all lanes: 'Интерактивная калибровка всех каналов'
   Interactive probe calibration: Интерактивная калибровка зонда
@@ -2966,6 +2969,7 @@ translations:
   'Klipper has not loaded the timelapse macros, so no frames are captured. Add this line to printer.cfg and restart Klipper:': 'Klipper не загрузил макросы таймлапса, поэтому кадры не снимаются. Добавьте эту строку в printer.cfg и перезапустите Klipper:'
   Klipper is halted — restart firmware to continue: Klipper остановлен — перезапустите прошивку, чтобы продолжить
   Klipper is not ready.: "Klipper не готов."
+  Klipper modules: 'Модули Klipper'
   Klipper is restarting. Timelapse frames are captured from the next print.: 'Klipper перезапускается. Кадры таймлапса будут сниматься со следующей печати.'
   Klipper may restart: Klipper может перезапуститься
   ? Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper's message below lists the boards.
@@ -3420,6 +3424,7 @@ translations:
   Month: Месяц
   Month Day Year: Месяц День Год
   Moonraker: Moonraker
+  Moonraker doesn't say where Klipper is installed.: 'Moonraker не сообщает, где установлен Klipper.'
   Moonraker at {} rejected the API key.: 'Moonraker по адресу {} отклонил API-ключ.'
   Moonraker at {} requires an API key.: 'Moonraker по адресу {} требует API-ключ.'
   Moonraker did not restart in time. Turn the printer off and on again.: 'Moonraker не перезапустился вовремя. Выключите и снова включите принтер.'
@@ -4193,6 +4198,7 @@ translations:
   Pressure advance by material: 'Pressure Advance по материалу'
   ? 'Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value.'
   : 'Pressure Advance растёт вместе с башней. Следите за углами: нажмите - или + в любой момент, и рампа остановится, чтобы вы оценили своё значение.'
+  Pressure advance from the nozzle sensor: 'Pressure Advance по датчику сопла'
   Pressure advance keeps corners sharp and lines even.: Pressure Advance сохраняет углы чёткими, а линии ровными.
   Pressure advance tuning: 'Настройка Pressure Advance'
   Pressure advance {} is written to the {} section.: "Pressure advance {} записывается в раздел {}."
@@ -5909,6 +5915,8 @@ translations:
   The plucks disagree. Pluck at the same spot each time.: 'Щипки расходятся. Щипайте каждый раз в одном и том же месте.'
   The plugin can't reach the camera, so this screen takes the photos.: "Плагин не может подключиться к камере, поэтому фотографирует этот экран."
   The plugin can't save its recovery data to disk.: "Плагин не может сохранить данные для восстановления."
+  The plugin couldn't install its Klipper module.: 'Плагину не удалось установить свой модуль Klipper.'
+  The plugin couldn't remove its Klipper module.: 'Плагину не удалось удалить свой модуль Klipper.'
   The plugin is turned off in moonraker.conf.: "Плагин выключен в moonraker.conf."
   The previous IPv4 settings come back when the print ends.: 'Прежние настройки IPv4 вернутся после окончания печати.'
   'The previous IPv4 settings could not be checked: {} could not be read': 'Не удалось проверить прежние настройки IPv4: не удалось прочитать {}'
@@ -6266,6 +6274,7 @@ translations:
   This printer has no INDX LOAD_FILAMENT macro: "На этом принтере нет макроса INDX LOAD_FILAMENT"
   This printer has no [save_variables] store yet. Update the helper macros to add one, then restart Klipper.: "На этом принтере ещё нет хранилища [save_variables]. Обновите вспомогательные макросы, чтобы добавить его, затем перезапустите Klipper."
   This printer has no automatic unload. Cut the filament at the head and pull it out by hand.: У этого принтера нет автоматической выгрузки. Отрежьте филамент у головки и вытащите его вручную.
+  This printer has no nozzle force sensor.: 'У этого принтера нет датчика усилия на сопле.'
   This printer has no such toolhead: "У этого принтера нет такой головки"
   This printer has no timelapse recording: 'У этого принтера нет записи таймлапса'
   This printer has no timezone, so its clock reads UTC. Pick yours.: "У этого принтера не задан часовой пояс, поэтому часы показывают UTC. Выберите свой."

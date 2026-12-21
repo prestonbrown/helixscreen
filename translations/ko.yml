@@ -859,6 +859,7 @@ translations:
   Calibrate Encoder: 엔코더 보정
   Calibrate Gates: 게이트 보정
   Calibrate Gear: 기어 보정
+  Calibrate PA: PA 보정
   Calibrate Purge Chute: 퍼지 슈트 보정
   Calibrate Toolhead: 툴헤드 보정
   Calibrate Toolhead Offsets: 툴헤드 오프셋 보정
@@ -2819,6 +2820,8 @@ translations:
   Installing the timelapse plugin...: '타임랩스 플러그인 설치 중...'
   Installing {} firmware from this screen is not available yet.: '이 화면에서 {} 펌웨어를 설치하는 기능은 아직 지원되지 않습니다.'
   Installing...: '설치 중...'
+  ? Installs a Klipper module that measures pressure advance with the nozzle's force sensor. It appears under Calibration after the next Klipper restart.
+  : 노즐의 힘 센서로 프레셔 어드밴스를 측정하는 Klipper 모듈을 설치합니다. 다음 Klipper 재시작 후 보정 메뉴에 나타납니다.
   Intensity: '강도'
   Interactive calibration for all lanes: '모든 레인 대화형 보정'
   Interactive probe calibration: '대화형 프로브 보정'
@@ -2951,6 +2954,7 @@ translations:
   Klipper is not ready.: "Klipper가 준비되지 않았습니다."
   Klipper is restarting. Timelapse frames are captured from the next print.: 'Klipper가 재시작 중입니다. 다음 출력부터 타임랩스 프레임이 캡처됩니다.'
   Klipper may restart: 'Klipper가 재시작될 수 있습니다'
+  Klipper modules: Klipper 모듈
   ? Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper's message below lists the boards.
   : '호스트의 Klipper가 업데이트되었으나 하나 이상의 컨트롤러 보드 펌웨어가 이전 버전입니다. 아래 Klipper 메시지에 해당 보드 목록이 표시됩니다.'
   Klipper or Moonraker may restart while it updates.: '업데이트하는 동안 Klipper 또는 Moonraker가 재시작될 수 있습니다.'
@@ -3400,6 +3404,7 @@ translations:
   Moonraker at {} requires an API key.: '{}의 Moonraker에는 API 키가 필요합니다.'
   Moonraker did not restart in time. Turn the printer off and on again.: 'Moonraker가 제시간에 재시작되지 않았습니다. 프린터 전원을 껐다가 다시 켜세요.'
   'Moonraker did not restart: {}': 'Moonraker 재시작 실패: {}'
+  Moonraker doesn't say where Klipper is installed.: Moonraker가 Klipper 설치 위치를 알려 주지 않습니다.
   Moonraker has no G-code folder.: 'Moonraker에 G-code 폴더가 없습니다.'
   ? Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it.
   : '이 프린터에서 Moonraker가 중지되었으며 HelixScreen에서 재시작할 방법이 없습니다. 프린터 전원을 껐다가 다시 켜서 재시작하세요.'
@@ -4165,6 +4170,7 @@ translations:
   Pressure advance by material: '재질별 프레셔 어드밴스'
   ? 'Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value.'
   : '타워가 높아질수록 프레셔 어드밴스 값이 증가합니다. 모서리를 관찰하다가 원하는 시점에 - 또는 + 를 누르면 증가가 멈추므로 직접 최적 값을 판별할 수 있습니다.'
+  Pressure advance from the nozzle sensor: 노즐 센서로 측정한 프레셔 어드밴스
   Pressure advance keeps corners sharp and lines even.: '프레셔 어드밴스는 모서리를 날카롭게 하고 압출 라인을 균일하게 유지합니다.'
   Pressure advance tuning: '프레셔 어드밴스 튜닝'
   Pressure advance {} is written to the {} section.: '프레셔 어드밴스 {} 값이 {} 섹션에 기록됩니다.'
@@ -6227,6 +6233,7 @@ translations:
   This printer has no INDX LOAD_FILAMENT macro: '이 프린터에 INDX LOAD_FILAMENT 매크로가 없습니다'
   This printer has no [save_variables] store yet. Update the helper macros to add one, then restart Klipper.: '이 프린터에 아직 [save_variables] 저장소가 없습니다. 보조 매크로를 업데이트하여 추가한 후 Klipper를 재시작하세요.'
   This printer has no automatic unload. Cut the filament at the head and pull it out by hand.: '이 프린터에는 자동 언로드 기능이 없습니다. 헤드에서 필라멘트를 절단한 후 손으로 당겨 빼내세요.'
+  This printer has no nozzle force sensor.: 이 프린터에는 노즐 힘 센서가 없습니다.
   This printer has no such toolhead: '이 프린터에 해당 툴헤드가 없습니다'
   This printer has no timelapse recording: '이 프린터에는 타임랩스 녹화 기능이 없습니다'
   This printer has no timezone, so its clock reads UTC. Pick yours.: '이 프린터에 시간대가 설정되어 있지 않아 UTC 기준으로 표시됩니다. 현지 시간대를 선택하세요.'
@@ -7455,6 +7462,8 @@ translations:
   ~{:.1f} Hz / turn: ~{:.1f} Hz / turn
   RUNNING: '실행 중'
   NOT AVAILABLE HERE: '여기에서 사용 불가'
+  The plugin couldn't install its Klipper module.: 플러그인이 Klipper 모듈을 설치하지 못했습니다.
+  The plugin couldn't remove its Klipper module.: 플러그인이 Klipper 모듈을 제거하지 못했습니다.
   The plugin didn't say why.: '플러그인에서 사유를 보고하지 않았습니다.'
   '• Below 100%: the extruder pulls less than the gear feeds.': '• 100% 미만: 익스트루더가 기어 공급량보다 적게 당깁니다.'
   • It never means the nozzle over-extrudes.: '• 노즐 과압출을 뜻하지는 않습니다.'

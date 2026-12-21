@@ -862,6 +862,7 @@ translations:
   Calibrate Encoder: Kalibruj enkoder
   Calibrate Gates: Kalibruj gate'y
   Calibrate Gear: Kalibruj koło
+  Calibrate PA: Kalibruj PA
   Calibrate Purge Chute: Kalibruj zsyp
   Calibrate Toolhead: Kalibruj głowicę
   Calibrate Toolhead Offsets: Kalibruj offsety głowic
@@ -2855,6 +2856,8 @@ translations:
   Installing the timelapse plugin...: Instalowanie wtyczki timelapse...
   Installing {} firmware from this screen is not available yet.: Instalacja firmware {} z tego ekranu nie jest jeszcze dostępna.
   Installing...: Instalowanie...
+  ? Installs a Klipper module that measures pressure advance with the nozzle's force sensor. It appears under Calibration after the next Klipper restart.
+  : Instaluje moduł Klippera, który mierzy pressure advance czujnikiem siły dyszy. Pojawi się w Kalibracji po następnym restarcie Klippera.
   Intensity: Intensywność
   Interactive calibration for all lanes: Interaktywna kalibracja wszystkich torów
   Interactive probe calibration: Interaktywna kalibracja sondy
@@ -2987,6 +2990,7 @@ translations:
   Klipper is not ready.: "Klipper nie jest gotowy."
   Klipper is restarting. Timelapse frames are captured from the next print.: Klipper się restartuje. Klatki timelapse będą rejestrowane od następnego druku.
   Klipper may restart: Klipper może się zrestartować
+  Klipper modules: Moduły Klippera
   ? Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper's message below lists the boards.
   : Klipper na hoście został zaktualizowany, a firmware na co najmniej jednej płycie sterującej jest starszy. Komunikat Klippera poniżej wymienia płyty.
   Klipper or Moonraker may restart while it updates.: Klipper lub Moonraker mogą się zrestartować podczas aktualizacji.
@@ -3491,6 +3495,7 @@ translations:
   Moonraker at {} requires an API key.: Moonraker pod {} wymaga klucza API.
   Moonraker did not restart in time. Turn the printer off and on again.: 'Moonraker nie uruchomił się ponownie na czas. Wyłącz i włącz drukarkę.'
   'Moonraker did not restart: {}': 'Moonraker nie uruchomił się ponownie: {}'
+  Moonraker doesn't say where Klipper is installed.: Moonraker nie podaje, gdzie zainstalowano Klippera.
   Moonraker has no G-code folder.: Moonraker nie ma folderu G-code.
   ? Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it.
   : 'Moonraker zatrzymał się na tej drukarce, a HelixScreen nie może go tutaj zrestartować. Wyłącz i włącz drukarkę, aby go zrestartować.'
@@ -4276,6 +4281,7 @@ translations:
   Pressure advance by material: Pressure advance według materiału
   ? 'Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value.'
   : 'Pressure advance rośnie wraz z wieżą. Obserwuj narożniki: dotknij - lub + w dowolnej chwili, a rampa się zatrzyma, abyś ocenił własną wartość.'
+  Pressure advance from the nozzle sensor: Pressure advance z czujnika dyszy
   Pressure advance keeps corners sharp and lines even.: Pressure advance utrzymuje ostre narożniki i równe linie.
   Pressure advance tuning: Strojenie pressure advance
   Pressure advance {} is written to the {} section.: Pressure advance {} zapisano w sekcji {}.
@@ -6360,6 +6366,7 @@ translations:
   This printer has no INDX LOAD_FILAMENT macro: Ta drukarka nie ma makra INDX LOAD_FILAMENT
   This printer has no [save_variables] store yet. Update the helper macros to add one, then restart Klipper.: Ta drukarka nie ma jeszcze magazynu [save_variables]. Zaktualizuj makra pomocnicze, aby go dodać, potem zrestartuj Klippera.
   This printer has no automatic unload. Cut the filament at the head and pull it out by hand.: Ta drukarka nie ma automatycznego rozładowania. Utnij filament przy głowicy i wyciągnij go ręcznie.
+  This printer has no nozzle force sensor.: Ta drukarka nie ma czujnika siły w dyszy.
   This printer has no such toolhead: "Ta drukarka nie ma takiej głowicy"
   This printer has no timelapse recording: 'Ta drukarka nie nagrywa timelapse'
   This printer has no timezone, so its clock reads UTC. Pick yours.: Ta drukarka nie ma ustawionej strefy czasowej, więc jej zegar pokazuje UTC. Wybierz swoją.
@@ -7602,6 +7609,8 @@ translations:
   ~{:.1f} Hz / turn: ~{:.1f} Hz / obrót
   RUNNING: DZIAŁA
   NOT AVAILABLE HERE: NIEDOSTĘPNE TUTAJ
+  The plugin couldn't install its Klipper module.: Wtyczka nie mogła zainstalować swojego modułu Klippera.
+  The plugin couldn't remove its Klipper module.: Wtyczka nie mogła usunąć swojego modułu Klippera.
   The plugin didn't say why.: Wtyczka nie podała przyczyny.
   '• Below 100%: the extruder pulls less than the gear feeds.': '• Poniżej 100%: ekstruder ciągnie mniej, niż podaje koło.'
   • It never means the nozzle over-extrudes.: '• Nigdy nie oznacza nadmiernej ekstruzji dyszy.'

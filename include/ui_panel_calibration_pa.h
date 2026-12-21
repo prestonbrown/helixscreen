@@ -11,6 +11,7 @@
 #include "overlay_base.h"
 #include "pa_calibration.h"
 #include "pa_calibration_run.h"
+#include "spoolman_types.h"
 #include "subject_managed_panel.h"
 
 #include <functional>
@@ -45,13 +46,14 @@
  *   IDLE --(Start, confirmed)--> HEATING --(at target)--> MEASURING
  *        <-------------------- COMPLETE / ERROR <--------'
  *
- * ## Nothing is applied and nothing is saved
+ * ## What happens to the number
  *
- * The printer reports a number; this panel does not send SET_PRESSURE_ADVANCE
- * and does not SAVE_CONFIG. The value belongs in the user's slicer profile,
- * per filament - which is the only place it can be right for the next spool
- * too. That is why COMPLETE carries one quiet button (Re-measure) instead of
- * three unequal acts dressed as equals.
+ * This panel never sends SET_PRESSURE_ADVANCE or SAVE_CONFIG; whether the
+ * printer keeps the value is the firmware's own behaviour, stated on the
+ * result. The panel records it in Moonraker for other clients and, when
+ * Spoolman names the spool it belongs to, offers Save to Spool: the filament
+ * then carries its K to every printer that activates it. Re-measure stays the
+ * quiet button.
  *
  * ## Subject bindings
  *
@@ -66,6 +68,7 @@
  * - pa_cal_phase_state_N (int 0=pending,1=now,2=done), _phase_name_N,
  *   _phase_meta_N (string)
  * - pa_cal_result / _result_sanity (string), pa_cal_result_plausible (int)
+ * - pa_cal_spool_text (string), pa_cal_can_save_spool (int)
  * - pa_cal_error_title / _detail / _hint (string)
  * - pa_cal_action_text (string), pa_cal_action_is_stop (int)
  * - intro: pa_cal_has_filament / pa_cal_filament_color (int), pa_cal_filament_name /
@@ -153,6 +156,21 @@ class PACalibrationPanel : public OverlayBase {
         return result_k_;
     }
 
+    /// The nozzle temperature to measure a filament at: the middle of its
+    /// spool's range when the slot states one, else its material's
+    /// recommendation, on the panel's step and inside its limits.
+    static int temp_for_filament(const std::string& material, int nozzle_temp_min,
+                                 int nozzle_temp_max);
+
+    /// Ready the panel for the filament at the nozzle: its temperature, and
+    /// its material on the result. The run still starts from Start.
+    void prepare_for_filament(const std::string& material, int nozzle_temp_min,
+                              int nozzle_temp_max);
+    /// Opened for no filament in particular: the result names a preset or nothing.
+    void clear_filament() {
+        filament_material_.clear();
+    }
+
     /// Ends a run while the client can still send, turning its heat off. Shutdown
     /// and printer switches reach the panel only after the client is gone.
     void before_disconnect();
@@ -195,6 +213,9 @@ class PACalibrationPanel : public OverlayBase {
     }
     void on_error_for_test(const std::string& message) {
         on_error(message);
+    }
+    void save_to_spool_for_test() {
+        save_to_spool();
     }
     int target_temp_for_test() const {
         return target_temp_;
@@ -256,6 +277,10 @@ class PACalibrationPanel : public OverlayBase {
     /// Selects the preset named like the selected tool's filament, and its
     /// temperature, when there is one. Called as the screen opens.
     void adopt_loaded_preset();
+    /// Find the spool the result belongs to, record the result for other
+    /// clients, and offer Save to Spool when the spool can hold it.
+    void store_result(const std::string& provider_id);
+    void save_to_spool();
 
     /// Split a firmware refusal into a short title and the verbatim detail.
     /// The machine's own sentence is the most valuable text on the screen when
@@ -299,6 +324,11 @@ class PACalibrationPanel : public OverlayBase {
     int result_tool_ = 0;
     int result_temp_ = 0;
     std::string result_material_;
+    /// The material of the filament the panel was opened for, named on the
+    /// result when no preset chip is selected.
+    std::string filament_material_;
+    /// The spool the result belongs to, when Spoolman named one.
+    std::optional<SpoolInfo> result_spool_;
 
     /// The run in progress, whatever kind the printer needs. Its stop() ends it
     /// at the next safe point and sends what the printer is owed.
@@ -375,6 +405,11 @@ class PACalibrationPanel : public OverlayBase {
     helix::Subject action_text_{};
     char action_text_buf_[24] = {};
 
+    /// Where Save to Spool writes, or why it cannot.
+    helix::Subject spool_text_{};
+    char spool_text_buf_[96] = {};
+    helix::Subject can_save_spool_{};
+
     helix::Subject filament_name_{};
     char filament_name_buf_[64] = {};
     helix::Subject filament_sub_{};
@@ -400,5 +435,9 @@ inline PACalibrationPanel& get_global_pa_cal_panel() {
 
 /// Open the PA calibration panel over @p parent_screen, wired to the active API.
 void open_pa_cal_panel(lv_obj_t* parent_screen);
+
+/// Open it ready to measure the filament at the nozzle (a slot's Calibrate PA).
+void open_pa_cal_panel_for_filament(lv_obj_t* parent_screen, const std::string& material,
+                                    int nozzle_temp_min, int nozzle_temp_max);
 
 } // namespace helix::ui

@@ -35,6 +35,10 @@ struct Provider {
     const char* name;
     Kind kind;
 
+    /// Stable identifier, recorded with a saved result as "measured:<id>".
+    /// Never shown and never translated; renaming one orphans saved records.
+    const char* id;
+
     /// Macro whose presence identifies the firmware. This is evidence, not a
     /// guess: a printer that does not define it cannot run the procedure, and
     /// the capability is reported absent rather than attempted and refused.
@@ -114,6 +118,7 @@ constexpr SaneRange kDirectDrive{0.02f, 0.08f, "direct drive"};
 constexpr Provider SNAPMAKER_U1{
     "Snapmaker U1 flow calibrator",
     Kind::FirmwareCommand,
+    "snapmaker_u1",
     /*detect_macro=*/nullptr,
     "filament_parameters",
     /*detect=*/nullptr,
@@ -156,6 +161,7 @@ constexpr SaneRange kFfCandidateSpan{0.01f, 0.04f, "direct drive"};
 constexpr Provider kFlashforgeEboard{
     "Klipper4FlashForge eBoard PA calibrator",
     Kind::FirmwareCommand,
+    "flashforge_eboard",
     /*detect_macro=*/nullptr,
     "ff_pa",
     /*detect=*/nullptr,
@@ -195,6 +201,7 @@ bool detect_stock_eboard_sweep(const PrinterDiscovery& hw) {
 constexpr Provider kStockEboardSweep{
     "FlashForge eBoard sweep",
     Kind::HostSweep,
+    "flashforge_eboard_sweep",
     /*detect_macro=*/nullptr,
     /*detect_object=*/nullptr,
     detect_stock_eboard_sweep,
@@ -211,10 +218,45 @@ constexpr Provider kStockEboardSweep{
     /*timeout_ms=*/600000,
 };
 
+// --- HelixPrint nozzle force gauge ------------------------------------------
+//
+// HELIX_PA_CALIBRATE comes from the [helix_pa_gauge] klippy extra the HelixPrint
+// plugin installs on a printer whose nozzle has a force sensor (the stock
+// Creality K2 strain gauge, or a load cell). It logs nozzle force through flow
+// steps at 0.02..0.14, fits where the outflow follows the commanded flow, and
+// applies the result:
+//   HELIX_PA: step 3/7
+//   HELIX_PA: measured K=0.0812 (signal/noise 14, 112 steps)
+//   HELIX_PA: no result: <why>
+// It measures the filament loaded now, so it is not per tool. The result can
+// only land inside the sweep, so that span is the plausibility band.
+constexpr SaneRange kGaugeSweepSpan{0.02f, 0.14f, "direct drive"};
+
+constexpr Provider kHelixGauge{
+    "HelixPrint nozzle force gauge",
+    Kind::FirmwareCommand,
+    "helix_gauge",
+    /*detect_macro=*/nullptr,
+    "helix_pa_gauge",
+    /*detect=*/nullptr,
+    "HELIX_PA_CALIBRATE TEMP={temp}",
+    /*per_tool=*/false,
+    R"(HELIX_PA: measured K=([0-9]*\.?[0-9]+))",
+    R"(HELIX_PA: step (\d+)/\d+)",
+    R"(HELIX_PA: no result:)",
+    /*expected_attempts=*/7,
+    Kept::ThisSession,
+    /*firmware_runs_procedure=*/true,
+    /*estimate_minutes=*/6, // measured on a K2 Plus: 5.7 min including homing and heat-up
+    kGaugeSweepSpan,
+    /*timeout_ms=*/1200000, // 20 min: homing, a cold heat-up and the full sweep
+};
+
 /// The table. One entry per firmware that can do this.
 // Klipper4FlashForge machines carry [pa_adjust] too; their own command is the
 // better path there, so it is matched first.
-constexpr const Provider* kProviders[] = {&SNAPMAKER_U1, &kFlashforgeEboard, &kStockEboardSweep};
+constexpr const Provider* kProviders[] = {&SNAPMAKER_U1, &kFlashforgeEboard, &kStockEboardSweep,
+                                          &kHelixGauge};
 
 const Provider* match(const PrinterDiscovery& hw) {
     for (const Provider* p : kProviders) {
@@ -245,6 +287,16 @@ std::string provider_name(const PrinterDiscovery& hw) {
     return p ? p->name : std::string{};
 }
 
+bool can_add_measuring(const PrinterDiscovery& hw) {
+    // The force sensors the plugin's helix_pa_gauge reads; it keeps the same
+    // list (COMPANIONS in moonraker-plugin/helix_companions.py).
+    constexpr const char* kForceSensors[] = {"prtouch_v3", "load_cell", "load_cell_probe"};
+    const auto& objects = hw.printer_objects();
+    return std::any_of(std::begin(kForceSensors), std::end(kForceSensors), [&](const char* s) {
+        return std::find(objects.begin(), objects.end(), s) != objects.end();
+    });
+}
+
 bool is_per_tool(const PrinterDiscovery& hw) {
     const Provider* p = match(hw);
     return p && p->per_tool;
@@ -257,6 +309,7 @@ std::optional<Traits> traits(const PrinterDiscovery& hw) {
     }
     Traits t;
     t.provider = p->name;
+    t.provider_id = p->id;
     t.per_tool = p->per_tool;
     t.kept = p->kept;
     t.firmware_runs_procedure = p->firmware_runs_procedure;
@@ -274,6 +327,7 @@ std::optional<Procedure> procedure_for(const PrinterDiscovery& hw, int tool_inde
 
     Procedure proc;
     proc.provider = p->name;
+    proc.provider_id = p->id;
     proc.start_gcode =
         fmt::format(fmt::runtime(p->gcode), fmt::arg("tool", tool_index), fmt::arg("temp", temp_c));
     proc.result_pattern = p->result_pattern;

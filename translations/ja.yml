@@ -858,6 +858,7 @@ translations:
   Calibrate Encoder: 'エンコーダーをキャリブレート'
   Calibrate Gates: 'ゲートをキャリブレート'
   Calibrate Gear: 'ギアをキャリブレート'
+  Calibrate PA: 'PA をキャリブレート'
   Calibrate Purge Chute: パージシュートをキャリブレート
   Calibrate Toolhead: 'ツールヘッドをキャリブレート'
   Calibrate Toolhead Offsets: ツールヘッドオフセットをキャリブレート
@@ -2834,6 +2835,8 @@ translations:
   Installing the timelapse plugin...: 'タイムラプスプラグインをインストール中...'
   Installing {} firmware from this screen is not available yet.: 'この画面からの {} ファームウェアのインストールはまだ利用できません。'
   Installing...: インストール中...
+  ? Installs a Klipper module that measures pressure advance with the nozzle's force sensor. It appears under Calibration after the next Klipper restart.
+  : 'ノズルの力センサーで Pressure Advance を測定する Klipper モジュールをインストールします。次回の Klipper 再起動後、キャリブレーションに表示されます。'
   Intensity: 強度
   Interactive calibration for all lanes: '全レーンの対話式キャリブレーション'
   Interactive probe calibration: インタラクティブプローブキャリブレーション
@@ -2966,6 +2969,7 @@ translations:
   'Klipper has not loaded the timelapse macros, so no frames are captured. Add this line to printer.cfg and restart Klipper:': 'Klipper がタイムラプスマクロを読み込んでいないため、フレームは撮影されません。この行を printer.cfg に追加して Klipper を再起動してください:'
   Klipper is halted — restart firmware to continue: Klipper が停止しています — 続行するにはファームウェアを再起動してください
   Klipper is not ready.: "Klipper の準備ができていません。"
+  Klipper modules: 'Klipper モジュール'
   Klipper is restarting. Timelapse frames are captured from the next print.: 'Klipper を再起動しています。タイムラプスのフレームは次の印刷から撮影されます。'
   Klipper may restart: Klipperが再起動する場合があります
   ? Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper's message below lists the boards.
@@ -3420,6 +3424,7 @@ translations:
   Month: 月
   Month Day Year: 月 日 年
   Moonraker: Moonraker
+  Moonraker doesn't say where Klipper is installed.: 'Moonraker が Klipper のインストール先を示していません。'
   Moonraker at {} rejected the API key.: '{} のMoonrakerがAPIキーを拒否しました。'
   Moonraker at {} requires an API key.: '{} のMoonrakerはAPIキーを要求しています。'
   Moonraker did not restart in time. Turn the printer off and on again.: 'Moonrakerが時間内に再起動しませんでした。プリンターの電源を一度切ってから入れ直してください。'
@@ -4193,6 +4198,7 @@ translations:
   Pressure advance by material: '素材別 Pressure Advance'
   ? 'Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value.'
   : 'タワーが高くなるにつれてPressure Advanceが上がります。角を見てください: いつでも-か+をタップするとランプが止まり、自分の値を判断できます。'
+  Pressure advance from the nozzle sensor: 'ノズルセンサーによる Pressure Advance'
   Pressure advance keeps corners sharp and lines even.: Pressure Advance は角をシャープに、線を均一に保ちます。
   Pressure advance tuning: 'Pressure Advance調整'
   Pressure advance {} is written to the {} section.: "Pressure advance {}を{}セクションに書き込みます。"
@@ -5909,6 +5915,8 @@ translations:
   The plucks disagree. Pluck at the same spot each time.: '弾いた結果がばらついています。毎回同じ位置を弾いてください。'
   The plugin can't reach the camera, so this screen takes the photos.: "プラグインがカメラに接続できないため、この画面が写真を撮ります。"
   The plugin can't save its recovery data to disk.: "プラグインが復帰データを保存できません。"
+  The plugin couldn't install its Klipper module.: 'プラグインが Klipper モジュールをインストールできませんでした。'
+  The plugin couldn't remove its Klipper module.: 'プラグインが Klipper モジュールを削除できませんでした。'
   The plugin is turned off in moonraker.conf.: "プラグインはmoonraker.confでオフになっています。"
   The previous IPv4 settings come back when the print ends.: '以前のIPv4設定は印刷の終了後に戻ります。'
   'The previous IPv4 settings could not be checked: {} could not be read': '以前のIPv4設定を確認できませんでした: {} を読み取れませんでした'
@@ -6266,6 +6274,7 @@ translations:
   This printer has no INDX LOAD_FILAMENT macro: "このプリンターにはINDXのLOAD_FILAMENTマクロがありません"
   This printer has no [save_variables] store yet. Update the helper macros to add one, then restart Klipper.: "このプリンターにはまだ [save_variables] ストアがありません。ヘルパーマクロを更新して追加し、Klipper を再起動してください。"
   This printer has no automatic unload. Cut the filament at the head and pull it out by hand.: このプリンターには自動アンロード機能がありません。ヘッド部分でフィラメントを切り、手で引き抜いてください。
+  This printer has no nozzle force sensor.: 'このプリンターにはノズルの力センサーがありません。'
   This printer has no such toolhead: "このプリンターにそのツールヘッドはありません"
   This printer has no timelapse recording: 'このプリンターにはタイムラプス録画がありません'
   This printer has no timezone, so its clock reads UTC. Pick yours.: "このプリンターにはタイムゾーンがないため、時計は UTC を表示しています。お住まいの地域を選んでください。"

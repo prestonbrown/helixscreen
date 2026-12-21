@@ -821,6 +821,7 @@
   <translation tag="Calibrate Encoder" en="Calibrate Encoder"/>
   <translation tag="Calibrate Gates" en="Calibrate Gates"/>
   <translation tag="Calibrate Gear" en="Calibrate Gear"/>
+  <translation tag="Calibrate PA" en="Calibrate PA"/>
   <translation tag="Calibrate Purge Chute" en="Calibrate Purge Chute"/>
   <translation tag="Calibrate Toolhead" en="Calibrate Toolhead"/>
   <translation tag="Calibrate Toolhead Offsets" en="Calibrate Toolhead Offsets"/>
@@ -2709,6 +2710,7 @@
   <translation tag="Installing the timelapse plugin..." en="Installing the timelapse plugin..."/>
   <translation tag="Installing {} firmware from this screen is not available yet." en="Installing {} firmware from this screen is not available yet."/>
   <translation tag="Installing..." en="Installing..."/>
+  <translation tag="Installs a Klipper module that measures pressure advance with the nozzle&apos;s force sensor. It appears under Calibration after the next Klipper restart." en="Installs a Klipper module that measures pressure advance with the nozzle&apos;s force sensor. It appears under Calibration after the next Klipper restart."/>
   <translation tag="Intensity" en="Intensity"/>
   <translation tag="Interactive calibration for all lanes" en="Interactive calibration for all lanes"/>
   <translation tag="Interactive probe calibration" en="Interactive probe calibration"/>
@@ -2838,6 +2840,7 @@
   <translation tag="Klipper is restarting. Timelapse frames are captured from the next print." en="Klipper is restarting. Timelapse frames are captured from the next print."/>
   <translation tag="Klipper isn&apos;t ready, so the nozzle size can&apos;t be changed" en="Klipper isn&apos;t ready, so the nozzle size can&apos;t be changed"/>
   <translation tag="Klipper may restart" en="Klipper may restart"/>
+  <translation tag="Klipper modules" en="Klipper modules"/>
   <translation tag="Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper&apos;s message below lists the boards." en="Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper&apos;s message below lists the boards."/>
   <translation tag="Klipper or Moonraker may restart while it updates." en="Klipper or Moonraker may restart while it updates."/>
   <translation tag="Klipper ready" en="Klipper ready"/>
@@ -3291,6 +3294,7 @@
   <translation tag="Moonraker at {} requires an API key." en="Moonraker at {} requires an API key."/>
   <translation tag="Moonraker did not restart in time. Turn the printer off and on again." en="Moonraker did not restart in time. Turn the printer off and on again."/>
   <translation tag="Moonraker did not restart: {}" en="Moonraker did not restart: {}"/>
+  <translation tag="Moonraker doesn&apos;t say where Klipper is installed." en="Moonraker doesn&apos;t say where Klipper is installed."/>
   <translation tag="Moonraker has no G-code folder." en="Moonraker has no G-code folder."/>
   <translation tag="Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it." en="Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it."/>
   <translation tag="Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect." en="Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect."/>
@@ -4049,6 +4053,7 @@
   <translation tag="Pressure advance" en="Pressure advance"/>
   <translation tag="Pressure advance by material" en="Pressure advance by material"/>
   <translation tag="Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value." en="Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value."/>
+  <translation tag="Pressure advance from the nozzle sensor" en="Pressure advance from the nozzle sensor"/>
   <translation tag="Pressure advance keeps corners sharp and lines even." en="Pressure advance keeps corners sharp and lines even."/>
   <translation tag="Pressure advance tuning" en="Pressure advance tuning"/>
   <translation tag="Pressure advance {} is written to the {} section." en="Pressure advance {} is written to the {} section."/>
@@ -5705,6 +5710,8 @@
   <translation tag="The plucks disagree. Pluck at the same spot each time." en="The plucks disagree. Pluck at the same spot each time."/>
   <translation tag="The plugin can&apos;t reach the camera, so this screen takes the photos." en="The plugin can&apos;t reach the camera, so this screen takes the photos."/>
   <translation tag="The plugin can&apos;t save its recovery data to disk." en="The plugin can&apos;t save its recovery data to disk."/>
+  <translation tag="The plugin couldn&apos;t install its Klipper module." en="The plugin couldn&apos;t install its Klipper module."/>
+  <translation tag="The plugin couldn&apos;t remove its Klipper module." en="The plugin couldn&apos;t remove its Klipper module."/>
   <translation tag="The plugin didn&apos;t say why." en="The plugin didn&apos;t say why."/>
   <translation tag="The plugin is turned off in moonraker.conf." en="The plugin is turned off in moonraker.conf."/>
   <translation tag="The plugin that drives this dryer stopped. A cycle already running continues on the dryer." en="The plugin that drives this dryer stopped. A cycle already running continues on the dryer."/>
@@ -6025,6 +6032,7 @@
   <translation tag="This printer has no INDX LOAD_FILAMENT macro" en="This printer has no INDX LOAD_FILAMENT macro"/>
   <translation tag="This printer has no [save_variables] store yet. Update the helper macros to add one, then restart Klipper." en="This printer has no [save_variables] store yet. Update the helper macros to add one, then restart Klipper."/>
   <translation tag="This printer has no automatic unload. Cut the filament at the head and pull it out by hand." en="This printer has no automatic unload. Cut the filament at the head and pull it out by hand."/>
+  <translation tag="This printer has no nozzle force sensor." en="This printer has no nozzle force sensor."/>
   <translation tag="This printer has no such toolhead" en="This printer has no such toolhead"/>
   <translation tag="This printer has no timelapse recording" en="This printer has no timelapse recording"/>
   <translation tag="This printer has no timezone, so its clock reads UTC. Pick yours." en="This printer has no timezone, so its clock reads UTC. Pick yours."/>

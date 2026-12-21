@@ -858,6 +858,7 @@ translations:
   Calibrate Encoder: '校准编码器'
   Calibrate Gates: '校准通道'
   Calibrate Gear: '校准齿轮'
+  Calibrate PA: '校准压力提前'
   Calibrate Purge Chute: 校准排料口
   Calibrate Toolhead: '校准工具头'
   Calibrate Toolhead Offsets: 校准工具头偏移
@@ -2834,6 +2835,8 @@ translations:
   Installing the timelapse plugin...: '正在安装延时摄影插件...'
   Installing {} firmware from this screen is not available yet.: '暂不支持从此屏幕安装 {} 固件。'
   Installing...: 正在安装...
+  ? Installs a Klipper module that measures pressure advance with the nozzle's force sensor. It appears under Calibration after the next Klipper restart.
+  : '安装一个 Klipper 模块，用喷嘴的力传感器测量压力提前。下次重启 Klipper 后，它会出现在校准中。'
   Intensity: 强度
   Interactive calibration for all lanes: '所有耗材通道的交互式校准'
   Interactive probe calibration: 交互式探针校准
@@ -2966,6 +2969,7 @@ translations:
   'Klipper has not loaded the timelapse macros, so no frames are captured. Add this line to printer.cfg and restart Klipper:': 'Klipper 尚未加载延时摄影宏，因此不会拍摄任何帧。请将这一行添加到 printer.cfg 并重启 Klipper：'
   Klipper is halted — restart firmware to continue: Klipper 已停止 — 请重启固件以继续
   Klipper is not ready.: "Klipper 尚未就绪。"
+  Klipper modules: 'Klipper 模块'
   Klipper is restarting. Timelapse frames are captured from the next print.: 'Klipper 正在重启。延时摄影帧将从下一次打印开始拍摄。'
   Klipper may restart: Klipper 可能会重启
   ? Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper's message below lists the boards.
@@ -3420,6 +3424,7 @@ translations:
   Month: 月
   Month Day Year: 月 日 年
   Moonraker: Moonraker
+  Moonraker doesn't say where Klipper is installed.: 'Moonraker 未说明 Klipper 的安装位置。'
   Moonraker at {} rejected the API key.: '{} 上的 Moonraker 拒绝了 API 密钥。'
   Moonraker at {} requires an API key.: '{} 上的 Moonraker 需要 API 密钥。'
   Moonraker did not restart in time. Turn the printer off and on again.: 'Moonraker 未能及时重启。请关闭打印机电源后重新开启。'
@@ -4193,6 +4198,7 @@ translations:
   Pressure advance by material: '按材料压力提前'
   ? 'Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value.'
   : '压力提前随测试塔升高而增加。查看角落: 随时点击-或+,自动步进就会停止,方便你判断自己的数值。'
+  Pressure advance from the nozzle sensor: '通过喷嘴传感器测量压力提前'
   Pressure advance keeps corners sharp and lines even.: 压力提前能让转角分明、线条均匀。
   Pressure advance tuning: '压力提前调校'
   Pressure advance {} is written to the {} section.: "Pressure advance {} 将写入 {} 部分。"
@@ -5909,6 +5915,8 @@ translations:
   The plucks disagree. Pluck at the same spot each time.: '几次拨弦结果不一致。请每次都拨在同一位置。'
   The plugin can't reach the camera, so this screen takes the photos.: "插件无法连接摄像头，因此由此屏幕拍照。"
   The plugin can't save its recovery data to disk.: "插件无法保存其恢复数据。"
+  The plugin couldn't install its Klipper module.: '插件无法安装其 Klipper 模块。'
+  The plugin couldn't remove its Klipper module.: '插件无法移除其 Klipper 模块。'
   The plugin is turned off in moonraker.conf.: "插件已在 moonraker.conf 中关闭。"
   The previous IPv4 settings come back when the print ends.: '打印结束后将恢复之前的 IPv4 设置。'
   'The previous IPv4 settings could not be checked: {} could not be read': '无法检查之前的 IPv4 设置：无法读取 {}'
@@ -6266,6 +6274,7 @@ translations:
   This printer has no INDX LOAD_FILAMENT macro: "此打印机没有 INDX LOAD_FILAMENT 宏"
   This printer has no [save_variables] store yet. Update the helper macros to add one, then restart Klipper.: "这台打印机还没有 [save_variables] 存储。请更新帮助宏以添加，然后重启 Klipper。"
   This printer has no automatic unload. Cut the filament at the head and pull it out by hand.: 此打印机没有自动退料功能。请在工具头处剪断耗材，然后用手拉出。
+  This printer has no nozzle force sensor.: '此打印机没有喷嘴力传感器。'
   This printer has no such toolhead: "此打印机没有该工具头"
   This printer has no timelapse recording: '此打印机没有延时摄影录制功能'
   This printer has no timezone, so its clock reads UTC. Pick yours.: "此打印机未设置时区，时钟显示的是 UTC。请选择您的时区。"

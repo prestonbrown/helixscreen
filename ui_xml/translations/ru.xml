@@ -872,6 +872,7 @@
   <translation tag="Calibrate Encoder" ru="Калибровать энкодер"/>
   <translation tag="Calibrate Gates" ru="Калибровать шлюзы"/>
   <translation tag="Calibrate Gear" ru="Калибровать шестерню"/>
+  <translation tag="Calibrate PA" ru="Калибровать PA"/>
   <translation tag="Calibrate Purge Chute" ru="Калибровать лоток прочистки"/>
   <translation tag="Calibrate Toolhead" ru="Калибровать печатающую головку"/>
   <translation tag="Calibrate Toolhead Offsets" ru="Калибровать смещения головок"/>
@@ -2769,6 +2770,7 @@
   <translation tag="Installing the timelapse plugin..." ru="Установка плагина таймлапса..."/>
   <translation tag="Installing {} firmware from this screen is not available yet." ru="Установка прошивки {} с этого экрана пока недоступна."/>
   <translation tag="Installing..." ru="Установка..."/>
+  <translation tag="Installs a Klipper module that measures pressure advance with the nozzle&apos;s force sensor. It appears under Calibration after the next Klipper restart." ru="Устанавливает модуль Klipper, который измеряет Pressure Advance датчиком усилия сопла. Он появится в разделе Калибровка после следующего перезапуска Klipper."/>
   <translation tag="Intensity" ru="Интенсивность"/>
   <translation tag="Interactive calibration for all lanes" ru="Интерактивная калибровка всех каналов"/>
   <translation tag="Interactive probe calibration" ru="Интерактивная калибровка зонда"/>
@@ -2898,6 +2900,7 @@
   <translation tag="Klipper is restarting. Timelapse frames are captured from the next print." ru="Klipper перезапускается. Кадры таймлапса будут сниматься со следующей печати."/>
   <translation tag="Klipper isn&apos;t ready, so the nozzle size can&apos;t be changed" ru="Klipper не готов, поэтому размер сопла нельзя изменить"/>
   <translation tag="Klipper may restart" ru="Klipper может перезапуститься"/>
+  <translation tag="Klipper modules" ru="Модули Klipper"/>
   <translation tag="Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper&apos;s message below lists the boards." ru="Klipper на хосте обновлён, а прошивка на одной или нескольких платах управления старше. Платы перечислены в сообщении Klipper ниже."/>
   <translation tag="Klipper or Moonraker may restart while it updates." ru="Во время обновления Klipper или Moonraker могут перезапуститься."/>
   <translation tag="Klipper ready" ru="Klipper готов"/>
@@ -3351,6 +3354,7 @@
   <translation tag="Moonraker at {} requires an API key." ru="Moonraker по адресу {} требует API-ключ."/>
   <translation tag="Moonraker did not restart in time. Turn the printer off and on again." ru="Moonraker не перезапустился вовремя. Выключите и снова включите принтер."/>
   <translation tag="Moonraker did not restart: {}" ru="Moonraker не перезапустился: {}"/>
+  <translation tag="Moonraker doesn&apos;t say where Klipper is installed." ru="Moonraker не сообщает, где установлен Klipper."/>
   <translation tag="Moonraker has no G-code folder." ru="У Moonraker нет папки G-code."/>
   <translation tag="Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it." ru="Moonraker остановился на этом принтере, и HelixScreen не может перезапустить его здесь. Выключите и снова включите принтер, чтобы перезапустить его."/>
   <translation tag="Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect." ru="Moonraker остановился на этом принтере, поэтому HelixScreen не может связаться с Klipper. Перезапустите его, чтобы переподключиться."/>
@@ -4115,6 +4119,7 @@
   <translation tag="Pressure advance" ru="Pressure Advance"/>
   <translation tag="Pressure advance by material" ru="Pressure Advance по материалу"/>
   <translation tag="Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value." ru="Pressure Advance растёт вместе с башней. Следите за углами: нажмите - или + в любой момент, и рампа остановится, чтобы вы оценили своё значение."/>
+  <translation tag="Pressure advance from the nozzle sensor" ru="Pressure Advance по датчику сопла"/>
   <translation tag="Pressure advance keeps corners sharp and lines even." ru="Pressure Advance сохраняет углы чёткими, а линии ровными."/>
   <translation tag="Pressure advance tuning" ru="Настройка Pressure Advance"/>
   <translation tag="Pressure advance {} is written to the {} section." ru="Pressure advance {} записывается в раздел {}."/>
@@ -5777,6 +5782,8 @@
   <translation tag="The plucks disagree. Pluck at the same spot each time." ru="Щипки расходятся. Щипайте каждый раз в одном и том же месте."/>
   <translation tag="The plugin can&apos;t reach the camera, so this screen takes the photos." ru="Плагин не может подключиться к камере, поэтому фотографирует этот экран."/>
   <translation tag="The plugin can&apos;t save its recovery data to disk." ru="Плагин не может сохранить данные для восстановления."/>
+  <translation tag="The plugin couldn&apos;t install its Klipper module." ru="Плагину не удалось установить свой модуль Klipper."/>
+  <translation tag="The plugin couldn&apos;t remove its Klipper module." ru="Плагину не удалось удалить свой модуль Klipper."/>
   <translation tag="The plugin didn&apos;t say why." ru="Плагин не указал причину."/>
   <translation tag="The plugin is turned off in moonraker.conf." ru="Плагин выключен в moonraker.conf."/>
   <translation tag="The plugin that drives this dryer stopped. A cycle already running continues on the dryer." ru="Плагин, управляющий этой сушилкой, остановлен. Уже идущий цикл продолжается на сушилке."/>
@@ -6097,6 +6104,7 @@
   <translation tag="This printer has no INDX LOAD_FILAMENT macro" ru="На этом принтере нет макроса INDX LOAD_FILAMENT"/>
   <translation tag="This printer has no [save_variables] store yet. Update the helper macros to add one, then restart Klipper." ru="На этом принтере ещё нет хранилища [save_variables]. Обновите вспомогательные макросы, чтобы добавить его, затем перезапустите Klipper."/>
   <translation tag="This printer has no automatic unload. Cut the filament at the head and pull it out by hand." ru="У этого принтера нет автоматической выгрузки. Отрежьте филамент у головки и вытащите его вручную."/>
+  <translation tag="This printer has no nozzle force sensor." ru="У этого принтера нет датчика усилия на сопле."/>
   <translation tag="This printer has no such toolhead" ru="У этого принтера нет такой головки"/>
   <translation tag="This printer has no timelapse recording" ru="У этого принтера нет записи таймлапса"/>
   <translation tag="This printer has no timezone, so its clock reads UTC. Pick yours." ru="У этого принтера не задан часовой пояс, поэтому часы показывают UTC. Выберите свой."/>

@@ -821,6 +821,7 @@
   <translation tag="Calibrate Encoder" nl="Encoder kalibreren"/>
   <translation tag="Calibrate Gates" nl="Gates kalibreren"/>
   <translation tag="Calibrate Gear" nl="Tandwiel kalibreren"/>
+  <translation tag="Calibrate PA" nl="PA kalibreren"/>
   <translation tag="Calibrate Purge Chute" nl="Purgegoot kalibreren"/>
   <translation tag="Calibrate Toolhead" nl="Printkop kalibreren"/>
   <translation tag="Calibrate Toolhead Offsets" nl="Printkopoffsets kalibreren"/>
@@ -2709,6 +2710,7 @@
   <translation tag="Installing the timelapse plugin..." nl="Timelapse-plug-in installeren..."/>
   <translation tag="Installing {} firmware from this screen is not available yet." nl="{}-firmware installeren vanaf dit scherm is nog niet beschikbaar."/>
   <translation tag="Installing..." nl="Installeren..."/>
+  <translation tag="Installs a Klipper module that measures pressure advance with the nozzle&apos;s force sensor. It appears under Calibration after the next Klipper restart." nl="Installeert een Klipper-module die pressure advance meet met de krachtsensor van de nozzle. Verschijnt onder Kalibratie na de volgende herstart van Klipper."/>
   <translation tag="Intensity" nl="Intensiteit"/>
   <translation tag="Interactive calibration for all lanes" nl="Interactieve kalibratie voor alle banen"/>
   <translation tag="Interactive probe calibration" nl="Interactieve probekalibratie"/>
@@ -2838,6 +2840,7 @@
   <translation tag="Klipper is restarting. Timelapse frames are captured from the next print." nl="Klipper herstart. Timelapse-frames worden vanaf de volgende print vastgelegd."/>
   <translation tag="Klipper isn&apos;t ready, so the nozzle size can&apos;t be changed" nl="Klipper is niet gereed, dus de nozzlemaat kan niet worden gewijzigd"/>
   <translation tag="Klipper may restart" nl="Klipper kan herstarten"/>
+  <translation tag="Klipper modules" nl="Klipper-modules"/>
   <translation tag="Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper&apos;s message below lists the boards." nl="Klipper op de host is bijgewerkt en de firmware op een of meer controllerboards is ouder. De melding van Klipper hieronder noemt de boards."/>
   <translation tag="Klipper or Moonraker may restart while it updates." nl="Klipper of Moonraker kan herstarten tijdens het bijwerken."/>
   <translation tag="Klipper ready" nl="Klipper gereed"/>
@@ -3291,6 +3294,7 @@
   <translation tag="Moonraker at {} requires an API key." nl="Moonraker op {} vereist een API-sleutel."/>
   <translation tag="Moonraker did not restart in time. Turn the printer off and on again." nl="Moonraker is niet op tijd herstart. Zet de printer uit en weer aan."/>
   <translation tag="Moonraker did not restart: {}" nl="Moonraker is niet herstart: {}"/>
+  <translation tag="Moonraker doesn&apos;t say where Klipper is installed." nl="Moonraker geeft niet aan waar Klipper is geïnstalleerd."/>
   <translation tag="Moonraker has no G-code folder." nl="Moonraker heeft geen G-code-map."/>
   <translation tag="Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it." nl="Moonraker is gestopt op deze printer en HelixScreen kan het hier niet herstarten. Zet de printer uit en weer aan om het te herstarten."/>
   <translation tag="Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect." nl="Moonraker is gestopt op deze printer, dus HelixScreen kan Klipper niet bereiken. Herstart het om opnieuw te verbinden."/>
@@ -4049,6 +4053,7 @@
   <translation tag="Pressure advance" nl="Pressure advance"/>
   <translation tag="Pressure advance by material" nl="Pressure advance per materiaal"/>
   <translation tag="Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value." nl="Pressure advance stijgt naarmate de toren groeit. Let op de hoeken: tik wanneer je wilt op - of + en de oploop stopt, zodat je zelf een waarde kunt beoordelen."/>
+  <translation tag="Pressure advance from the nozzle sensor" nl="Pressure advance via de nozzlesensor"/>
   <translation tag="Pressure advance keeps corners sharp and lines even." nl="Pressure advance houdt hoeken scherp en lijnen gelijkmatig."/>
   <translation tag="Pressure advance tuning" nl="Pressure advance afstellen"/>
   <translation tag="Pressure advance {} is written to the {} section." nl="Pressure advance {} wordt in de sectie {} geschreven."/>
@@ -5705,6 +5710,8 @@
   <translation tag="The plucks disagree. Pluck at the same spot each time." nl="De tokkels wijken af. Tokkel elke keer op dezelfde plek."/>
   <translation tag="The plugin can&apos;t reach the camera, so this screen takes the photos." nl="De plug-in kan de camera niet bereiken, dus dit scherm maakt de foto&apos;s."/>
   <translation tag="The plugin can&apos;t save its recovery data to disk." nl="De plug-in kan zijn herstelgegevens niet op schijf opslaan."/>
+  <translation tag="The plugin couldn&apos;t install its Klipper module." nl="De plug-in kon zijn Klipper-module niet installeren."/>
+  <translation tag="The plugin couldn&apos;t remove its Klipper module." nl="De plug-in kon zijn Klipper-module niet verwijderen."/>
   <translation tag="The plugin didn&apos;t say why." nl="De plug-in gaf geen reden."/>
   <translation tag="The plugin is turned off in moonraker.conf." nl="De plug-in is uitgeschakeld in moonraker.conf."/>
   <translation tag="The plugin that drives this dryer stopped. A cycle already running continues on the dryer." nl="De plug-in die deze droger aanstuurt is gestopt. Een lopende cyclus gaat door op de droger."/>
@@ -6025,6 +6032,7 @@
   <translation tag="This printer has no INDX LOAD_FILAMENT macro" nl="Deze printer heeft geen INDX LOAD_FILAMENT-macro"/>
   <translation tag="This printer has no [save_variables] store yet. Update the helper macros to add one, then restart Klipper." nl="Deze printer heeft nog geen [save_variables]-opslag. Werk de hulpmacro&apos;s bij om er een toe te voegen en herstart daarna Klipper."/>
   <translation tag="This printer has no automatic unload. Cut the filament at the head and pull it out by hand." nl="Deze printer heeft geen automatisch ontladen. Knip het filament bij de printkop af en trek het er handmatig uit."/>
+  <translation tag="This printer has no nozzle force sensor." nl="Deze printer heeft geen krachtsensor in de nozzle."/>
   <translation tag="This printer has no such toolhead" nl="Deze printer heeft zo&apos;n printkop niet"/>
   <translation tag="This printer has no timelapse recording" nl="Deze printer kan geen timelapses opnemen"/>
   <translation tag="This printer has no timezone, so its clock reads UTC. Pick yours." nl="Deze printer heeft geen tijdzone, dus de klok toont UTC. Kies de jouwe."/>

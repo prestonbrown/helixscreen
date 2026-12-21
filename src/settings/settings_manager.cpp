@@ -71,7 +71,7 @@ float jog_distance_default(helix::JogMode mode, bool outer) {
 
 using settings::Scope;
 // Row order is SettingsManager::Key. PerPrinter rows follow the active printer.
-static constexpr settings::PersistedSetting SETTINGS[] = {
+static constexpr settings::PersistedSetting kSettings[] = {
     // 0=Auto, 1=Bed Moves, 2=Nozzle Moves
     {"settings_z_movement_style", "z_movement_style", Scope::PerPrinter, false, 0, 0, 2,
      "z_movement_style"},
@@ -230,10 +230,10 @@ SettingsManager& SettingsManager::instance() {
 }
 
 settings::TableView SettingsManager::persisted_table() {
-    return {SETTINGS, std::size(SETTINGS)};
+    return {kSettings, std::size(kSettings)};
 }
 
-SettingsManager::SettingsManager() : settings_(SETTINGS) {
+SettingsManager::SettingsManager() : settings_(kSettings) {
     spdlog::trace("[SettingsManager] Constructor");
 }
 

@@ -66,7 +66,7 @@ void add_sub_time(FlipFace& face, const ClockTime& t, bool use_24h) {
 
 constexpr float kColonR = kFlipCardGeometry.stroke * 0.55f;
 /// Share of the screen the layout fills along its tighter axis; the rest is drift room.
-constexpr float FILL = 0.9f;
+constexpr float kFill = 0.9f;
 
 struct Metrics {
     int32_t glyph_w;
@@ -157,11 +157,11 @@ Arrangement arrange(int32_t w, int32_t h, const FlipShape& shape, const FlipShap
                                 : 0;
     const float tail = has_sub ? g.sub_gap + g.sub_scale * card_h : 0.0f;
     const float row_w = std::max(row_width(shape, card_w, g.card_gap, g.group_gap), sub_w);
-    const float row = std::min(FILL * static_cast<float>(w) / row_w,
-                               FILL * static_cast<float>(h) / (card_h + tail));
+    const float row = std::min(kFill * static_cast<float>(w) / row_w,
+                               kFill * static_cast<float>(h) / (card_h + tail));
     const float col_w = std::max(group_width(widest_group(shape), card_w, g.card_gap), sub_w);
-    const float col = std::min(FILL * static_cast<float>(w) / col_w,
-                               FILL * static_cast<float>(h) /
+    const float col = std::min(kFill * static_cast<float>(w) / col_w,
+                               kFill * static_cast<float>(h) /
                                    (groups * card_h + (groups - 1) * g.row_gap + tail));
     Arrangement a{};
     a.column = shape.group_count > 1 && col > row;
@@ -198,7 +198,7 @@ int32_t flip_row_card_px(int32_t w, int32_t h, const FlipShape& shape, const Car
     const float card_h = kStrokeDigitPathH + g.stroke + g.pad_top + g.pad_bottom;
     const float row_w = row_width(shape, card_w, g.card_gap, g.group_gap);
     const float row =
-        std::min(FILL * static_cast<float>(w) / row_w, FILL * static_cast<float>(h) / card_h);
+        std::min(kFill * static_cast<float>(w) / row_w, kFill * static_cast<float>(h) / card_h);
     const int32_t unit = std::max(1, static_cast<int32_t>(std::floor(row)));
     return metrics_for(unit, g).card_w;
 }

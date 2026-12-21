@@ -1800,8 +1800,8 @@ json DebugBundleCollector::bound_response(json resp, const char* map_key) {
 }
 
 json DebugBundleCollector::extract_gcode_macro_names(const json& object_list) {
-    static constexpr const char* PREFIX = "gcode_macro ";
-    static constexpr size_t PREFIX_LEN = 12; // strlen("gcode_macro ")
+    static constexpr const char* kPrefix = "gcode_macro ";
+    static constexpr size_t kPrefixLen = 12; // strlen("gcode_macro ")
 
     json result = json::array();
     if (!object_list.is_array())
@@ -1811,14 +1811,14 @@ json DebugBundleCollector::extract_gcode_macro_names(const json& object_list) {
         if (!obj.is_string())
             continue;
         const std::string name = obj.get<std::string>();
-        if (name.compare(0, PREFIX_LEN, PREFIX) != 0)
+        if (name.compare(0, kPrefixLen, kPrefix) != 0)
             continue;
         // Store the bare name: "gcode_macro A_CHANGE_FILAMENT" -> "A_CHANGE_FILAMENT".
         // A macro named exactly "gcode_macro " with nothing after it is not a
         // thing Klipper accepts, but an empty push would read as a real entry.
-        if (name.size() <= PREFIX_LEN)
+        if (name.size() <= kPrefixLen)
             continue;
-        result.push_back(name.substr(PREFIX_LEN));
+        result.push_back(name.substr(kPrefixLen));
         if (result.size() >= kMaxGcodeMacroNames)
             break;
     }

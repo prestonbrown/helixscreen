@@ -821,6 +821,7 @@
   <translation tag="Calibrate Encoder" zh="校准编码器"/>
   <translation tag="Calibrate Gates" zh="校准通道"/>
   <translation tag="Calibrate Gear" zh="校准齿轮"/>
+  <translation tag="Calibrate PA" zh="校准压力提前"/>
   <translation tag="Calibrate Purge Chute" zh="校准排料口"/>
   <translation tag="Calibrate Toolhead" zh="校准工具头"/>
   <translation tag="Calibrate Toolhead Offsets" zh="校准工具头偏移"/>
@@ -2709,6 +2710,7 @@
   <translation tag="Installing the timelapse plugin..." zh="正在安装延时摄影插件..."/>
   <translation tag="Installing {} firmware from this screen is not available yet." zh="暂不支持从此屏幕安装 {} 固件。"/>
   <translation tag="Installing..." zh="正在安装..."/>
+  <translation tag="Installs a Klipper module that measures pressure advance with the nozzle&apos;s force sensor. It appears under Calibration after the next Klipper restart." zh="安装一个 Klipper 模块，用喷嘴的力传感器测量压力提前。下次重启 Klipper 后，它会出现在校准中。"/>
   <translation tag="Intensity" zh="强度"/>
   <translation tag="Interactive calibration for all lanes" zh="所有耗材通道的交互式校准"/>
   <translation tag="Interactive probe calibration" zh="交互式探针校准"/>
@@ -2838,6 +2840,7 @@
   <translation tag="Klipper is restarting. Timelapse frames are captured from the next print." zh="Klipper 正在重启。延时摄影帧将从下一次打印开始拍摄。"/>
   <translation tag="Klipper isn&apos;t ready, so the nozzle size can&apos;t be changed" zh="Klipper 尚未就绪，因此无法更改喷嘴尺寸"/>
   <translation tag="Klipper may restart" zh="Klipper 可能会重启"/>
+  <translation tag="Klipper modules" zh="Klipper 模块"/>
   <translation tag="Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper&apos;s message below lists the boards." zh="主机上的 Klipper 已更新，但一块或多块控制板上的固件较旧。下方 Klipper 的消息列出了这些主板。"/>
   <translation tag="Klipper or Moonraker may restart while it updates." zh="更新期间 Klipper 或 Moonraker 可能会重启。"/>
   <translation tag="Klipper ready" zh="Klipper就绪"/>
@@ -3291,6 +3294,7 @@
   <translation tag="Moonraker at {} requires an API key." zh="{} 上的 Moonraker 需要 API 密钥。"/>
   <translation tag="Moonraker did not restart in time. Turn the printer off and on again." zh="Moonraker 未能及时重启。请关闭打印机电源后重新开启。"/>
   <translation tag="Moonraker did not restart: {}" zh="Moonraker 未能重启：{}"/>
+  <translation tag="Moonraker doesn&apos;t say where Klipper is installed." zh="Moonraker 未说明 Klipper 的安装位置。"/>
   <translation tag="Moonraker has no G-code folder." zh="Moonraker 没有 G-code 文件夹。"/>
   <translation tag="Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it." zh="此打印机上的 Moonraker 已停止，HelixScreen 无法在此重启它。请关闭打印机电源后重新开启以重启它。"/>
   <translation tag="Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect." zh="此打印机上的 Moonraker 已停止，因此 HelixScreen 无法连接 Klipper。重启它以重新连接。"/>
@@ -4049,6 +4053,7 @@
   <translation tag="Pressure advance" zh="压力提前"/>
   <translation tag="Pressure advance by material" zh="按材料压力提前"/>
   <translation tag="Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value." zh="压力提前随测试塔升高而增加。查看角落: 随时点击-或+,自动步进就会停止,方便你判断自己的数值。"/>
+  <translation tag="Pressure advance from the nozzle sensor" zh="通过喷嘴传感器测量压力提前"/>
   <translation tag="Pressure advance keeps corners sharp and lines even." zh="压力提前能让转角分明、线条均匀。"/>
   <translation tag="Pressure advance tuning" zh="压力提前调校"/>
   <translation tag="Pressure advance {} is written to the {} section." zh="Pressure advance {} 将写入 {} 部分。"/>
@@ -5705,6 +5710,8 @@
   <translation tag="The plucks disagree. Pluck at the same spot each time." zh="几次拨弦结果不一致。请每次都拨在同一位置。"/>
   <translation tag="The plugin can&apos;t reach the camera, so this screen takes the photos." zh="插件无法连接摄像头，因此由此屏幕拍照。"/>
   <translation tag="The plugin can&apos;t save its recovery data to disk." zh="插件无法保存其恢复数据。"/>
+  <translation tag="The plugin couldn&apos;t install its Klipper module." zh="插件无法安装其 Klipper 模块。"/>
+  <translation tag="The plugin couldn&apos;t remove its Klipper module." zh="插件无法移除其 Klipper 模块。"/>
   <translation tag="The plugin didn&apos;t say why." zh="插件未说明原因。"/>
   <translation tag="The plugin is turned off in moonraker.conf." zh="插件已在 moonraker.conf 中关闭。"/>
   <translation tag="The plugin that drives this dryer stopped. A cycle already running continues on the dryer." zh="驱动此干燥器的插件已停止。正在运行的周期会在干燥器上继续。"/>
@@ -6025,6 +6032,7 @@
   <translation tag="This printer has no INDX LOAD_FILAMENT macro" zh="此打印机没有 INDX LOAD_FILAMENT 宏"/>
   <translation tag="This printer has no [save_variables] store yet. Update the helper macros to add one, then restart Klipper." zh="这台打印机还没有 [save_variables] 存储。请更新帮助宏以添加，然后重启 Klipper。"/>
   <translation tag="This printer has no automatic unload. Cut the filament at the head and pull it out by hand." zh="此打印机没有自动退料功能。请在工具头处剪断耗材，然后用手拉出。"/>
+  <translation tag="This printer has no nozzle force sensor." zh="此打印机没有喷嘴力传感器。"/>
   <translation tag="This printer has no such toolhead" zh="此打印机没有该工具头"/>
   <translation tag="This printer has no timelapse recording" zh="此打印机没有延时摄影录制功能"/>
   <translation tag="This printer has no timezone, so its clock reads UTC. Pick yours." zh="此打印机未设置时区，时钟显示的是 UTC。请选择您的时区。"/>

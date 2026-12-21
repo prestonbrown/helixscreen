@@ -821,6 +821,7 @@
   <translation tag="Calibrate Encoder" tr="Enkoderi Kalibre Et"/>
   <translation tag="Calibrate Gates" tr="Geçitleri Kalibre Et"/>
   <translation tag="Calibrate Gear" tr="Dişliyi Kalibre Et"/>
+  <translation tag="Calibrate PA" tr="PA kalibre et"/>
   <translation tag="Calibrate Purge Chute" tr="Atık Kanalını Kalibre Et"/>
   <translation tag="Calibrate Toolhead" tr="Baskı Kafasını Kalibre Et"/>
   <translation tag="Calibrate Toolhead Offsets" tr="Baskı Kafası Ofsetlerini Kalibre Et"/>
@@ -2709,6 +2710,7 @@
   <translation tag="Installing the timelapse plugin..." tr="Timelapse eklentisi kuruluyor..."/>
   <translation tag="Installing {} firmware from this screen is not available yet." tr="{} firmware&apos;inin bu ekrandan kurulması henüz desteklenmiyor."/>
   <translation tag="Installing..." tr="Yükleniyor..."/>
+  <translation tag="Installs a Klipper module that measures pressure advance with the nozzle&apos;s force sensor. It appears under Calibration after the next Klipper restart." tr="Nozulun kuvvet sensörüyle basınç ilerlemesini ölçen bir Klipper modülü kurar. Bir sonraki Klipper yeniden başlatmasından sonra Kalibrasyon altında görünür."/>
   <translation tag="Intensity" tr="Yoğunluk"/>
   <translation tag="Interactive calibration for all lanes" tr="Tüm Kanallar İçin Etkileşimli Kalibrasyon"/>
   <translation tag="Interactive probe calibration" tr="Etkileşimli Prob Kalibrasyonu"/>
@@ -2838,6 +2840,7 @@
   <translation tag="Klipper is restarting. Timelapse frames are captured from the next print." tr="Klipper yeniden başlatılıyor. Timelapse kareleri sonraki baskıdan itibaren kaydedilecek."/>
   <translation tag="Klipper isn&apos;t ready, so the nozzle size can&apos;t be changed" tr="Klipper hazır değil, bu yüzden nozul boyutu değiştirilemez"/>
   <translation tag="Klipper may restart" tr="Klipper yeniden başlayabilir"/>
+  <translation tag="Klipper modules" tr="Klipper modülleri"/>
   <translation tag="Klipper on the host was updated, and the firmware on one or more controller boards is older. Klipper&apos;s message below lists the boards." tr="Ana bilgisayardaki Klipper güncellendi ancak bazı kontrol kartlarının firmware’i daha eski. İlgili kartlar aşağıdaki Klipper mesajında listeleniyor."/>
   <translation tag="Klipper or Moonraker may restart while it updates." tr="Güncelleme sırasında Klipper veya Moonraker yeniden başlayabilir."/>
   <translation tag="Klipper ready" tr="Klipper hazır"/>
@@ -3291,6 +3294,7 @@
   <translation tag="Moonraker at {} requires an API key." tr="{} adresindeki Moonraker API anahtarı gerektiriyor."/>
   <translation tag="Moonraker did not restart in time. Turn the printer off and on again." tr="Moonraker zamanında yeniden başlamadı. Yazıcıyı kapatıp açın."/>
   <translation tag="Moonraker did not restart: {}" tr="Moonraker yeniden başlamadı: {}"/>
+  <translation tag="Moonraker doesn&apos;t say where Klipper is installed." tr="Moonraker, Klipper&apos;ın nereye kurulduğunu bildirmiyor."/>
   <translation tag="Moonraker has no G-code folder." tr="Moonraker&apos;da G-code klasörü yok."/>
   <translation tag="Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it." tr="Moonraker bu yazıcıda durdu ve HelixScreen burada onu yeniden başlatamıyor. Yeniden başlatmak için yazıcıyı kapatıp açın."/>
   <translation tag="Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect." tr="Moonraker bu yazıcıda durdu; HelixScreen Klipper&apos;a ulaşamıyor. Yeniden bağlanmak için Moonraker&apos;ı yeniden başlatın."/>
@@ -4049,6 +4053,7 @@
   <translation tag="Pressure advance" tr="Basınç ilerlemesi"/>
   <translation tag="Pressure advance by material" tr="Malzemeye göre basınç ilerlemesi"/>
   <translation tag="Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value." tr="Kule yükseldikçe Pressure Advance artar. Köşeleri inceleyin: istediğiniz an - veya + tuşuna dokunarak artışı durdurabilir ve değeri değerlendirebilirsiniz."/>
+  <translation tag="Pressure advance from the nozzle sensor" tr="Nozul sensöründen basınç ilerlemesi"/>
   <translation tag="Pressure advance keeps corners sharp and lines even." tr="Pressure Advance köşeleri keskin, çizgileri dengeli tutar."/>
   <translation tag="Pressure advance tuning" tr="Basınç ilerlemesi ayarı"/>
   <translation tag="Pressure advance {} is written to the {} section." tr="Pressure Advance {} değeri {} bölümüne yazıldı."/>
@@ -5705,6 +5710,8 @@
   <translation tag="The plucks disagree. Pluck at the same spot each time." tr="Ölçümler uyuşmuyor. Kayışı her seferinde aynı noktadan çekip bırakın."/>
   <translation tag="The plugin can&apos;t reach the camera, so this screen takes the photos." tr="Eklenti kameraya erişemiyor; bu nedenle fotoğrafları bu ekran çekiyor."/>
   <translation tag="The plugin can&apos;t save its recovery data to disk." tr="Eklenti kurtarma verilerini diske kaydedemiyor."/>
+  <translation tag="The plugin couldn&apos;t install its Klipper module." tr="Eklenti Klipper modülünü kuramadı."/>
+  <translation tag="The plugin couldn&apos;t remove its Klipper module." tr="Eklenti Klipper modülünü kaldıramadı."/>
   <translation tag="The plugin didn&apos;t say why." tr="Eklenti nedenini belirtmedi."/>
   <translation tag="The plugin is turned off in moonraker.conf." tr="Eklenti moonraker.conf içinde devre dışı bırakılmış."/>
   <translation tag="The plugin that drives this dryer stopped. A cycle already running continues on the dryer." tr="Kurutucuyu yöneten eklenti durdu. Başlatılmış kurutma döngüsü cihazda devam eder."/>
@@ -6025,6 +6032,7 @@
   <translation tag="This printer has no INDX LOAD_FILAMENT macro" tr="Bu yazıcıda INDX LOAD_FILAMENT makrosu yok"/>
   <translation tag="This printer has no [save_variables] store yet. Update the helper macros to add one, then restart Klipper." tr="Bu yazıcıda henüz [save_variables] depolaması yok. Eklemek için yardımcı makroları güncelleyin, ardından Klipper&apos;ı yeniden başlatın."/>
   <translation tag="This printer has no automatic unload. Cut the filament at the head and pull it out by hand." tr="Bu yazıcı otomatik filament boşaltmayı desteklemiyor. Filamenti kafada kesin ve elle çıkarın."/>
+  <translation tag="This printer has no nozzle force sensor." tr="Bu yazıcıda nozul kuvvet sensörü yok."/>
   <translation tag="This printer has no such toolhead" tr="Bu yazıcıda böyle bir baskı kafası yok"/>
   <translation tag="This printer has no timelapse recording" tr="Bu yazıcıda timelapse kaydı yok"/>
   <translation tag="This printer has no timezone, so its clock reads UTC. Pick yours." tr="Bu yazıcıda saat dilimi ayarlı değil; saat UTC gösteriyor. Kendi saat diliminizi seçin."/>

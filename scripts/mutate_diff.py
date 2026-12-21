@@ -983,21 +983,31 @@ def changed_files(root, base):
     change -- still reaches the report instead of vanishing between the two.
     `-z` hands every path over unquoted, each in its own NUL-separated field.
     """
-    r = run(['git', 'diff', '--raw', '-z', base], cwd=root)
-    if r.returncode != 0:
-        sys.exit(f'git diff --raw failed:\n{r.stdout}')
-    fields, out, i = r.stdout.split('\0'), [], 0
-    while i < len(fields):
-        m = RAW_RE.match(fields[i])
-        if not m:
-            i += 1
-            continue
-        old_mode, new_mode, status = m.groups()
-        npaths = 2 if status in 'RC' else 1
-        path = fields[i + npaths]               # rename: destination is what exists now
-        out.append((path, '160000' in (old_mode, new_mode)))
-        i += 1 + npaths
-    return out
+    # Files: base against the working tree, so uncommitted edits count, but
+    # with submodules ignored: git refuses a submodule path that is a symlink
+    # in the working tree, which is how .githooks/pre-push's throwaway checkout
+    # carries lib/. Submodule pointers: base against HEAD, which never reads
+    # the working tree.
+    seen = {}
+    for args, gitlinks_only in ((['--ignore-submodules=all', base], False),
+                                ([base, 'HEAD'], True)):
+        r = run(['git', 'diff', '--raw', '-z', *args], cwd=root)
+        if r.returncode != 0:
+            sys.exit(f'git diff --raw failed:\n{r.stdout}')
+        fields, i = r.stdout.split('\0'), 0
+        while i < len(fields):
+            m = RAW_RE.match(fields[i])
+            if not m:
+                i += 1
+                continue
+            old_mode, new_mode, status = m.groups()
+            npaths = 2 if status in 'RC' else 1
+            path = fields[i + npaths]               # rename: destination is what exists now
+            gitlink = '160000' in (old_mode, new_mode)
+            if gitlink or not gitlinks_only:
+                seen.setdefault(path, gitlink)
+            i += 1 + npaths
+    return list(seen.items())
 
 
 def collect_hunks(root, base):
@@ -1014,7 +1024,8 @@ def collect_hunks(root, base):
     unquoted: the `diff --git a/X b/Y` line cannot be split reliably when a
     name holds ` b/` itself.
     """
-    r = run(['git', '-c', 'core.quotePath=false', 'diff', '-U3', base], cwd=root)
+    r = run(['git', '-c', 'core.quotePath=false', 'diff', '-U3', '--ignore-submodules=all', base],
+            cwd=root)
     if r.returncode != 0:
         sys.exit(f'git diff failed:\n{r.stdout}')
     hunks, path, old_path, current, hdr_lines = [], None, None, None, []
