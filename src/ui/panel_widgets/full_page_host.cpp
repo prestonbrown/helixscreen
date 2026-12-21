@@ -3,7 +3,7 @@
 
 #include "src/ui/panel_widgets/full_page_host.h"
 
-#include "ui_nav_manager.h"
+#include "ui_nav.h"
 #include "ui_obj_flags.h"
 #include "ui_panel_home.h"
 #include "ui_utils.h"
@@ -159,7 +159,7 @@ void FullPageHost::embed_if_shown() {
 void FullPageHost::release_tree() {
     if (hosts_tree()) {
         FullPageContent& content = content_();
-        released_under_cover_ = NavigationManager::instance().main_panel_deactivated_for_overlay();
+        released_under_cover_ = helix::nav::main_panel_covered();
         rearm_clicks(content.embedded_root());
         content.release_embed();
     }
