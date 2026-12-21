@@ -179,6 +179,32 @@ bool OverlayBase::show(lv_obj_t* parent_screen) {
     return true;
 }
 
+bool OverlayBase::prebuild(lv_obj_t* parent_screen) {
+    if (overlay_root_ || !destroy_on_close() || !parent_screen) {
+        return false;
+    }
+    auto& retention = helix::ui::OverlayRetention::instance();
+    if (!retention.current_budget().allows_any()) {
+        return false;
+    }
+    parent_screen_ = parent_screen;
+    ensure_subjects();
+    register_callbacks(); // XML callback slots are last-write-wins
+    lv_obj_t* root = create(parent_screen_);
+    if (!root) {
+        spdlog::warn("[{}] prebuild: create() failed", get_name());
+        return false;
+    }
+    overlay_root_ = root;
+    open_overlays().add(this);
+    if (!retention.retain_closed(*this)) {
+        destroy_overlay_ui();
+        return false;
+    }
+    spdlog::debug("[{}] prebuilt for its first open", get_name());
+    return true;
+}
+
 bool OverlayBase::embed(lv_obj_t* container) {
     if (!container) {
         return false;

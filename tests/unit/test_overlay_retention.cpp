@@ -250,3 +250,23 @@ TEST_CASE_METHOD(RetentionFixture, "a tree bigger than the budget is freed on cl
     CHECK(small.get_root() != nullptr);
     CHECK(big.get_root() == nullptr);
 }
+
+TEST_CASE_METHOD(RetentionFixture, "a prebuilt overlay opens without a build",
+                 "[overlay_retention][overlay_prewarm]") {
+    CountingOverlay overlay;
+    REQUIRE(overlay.prebuild(test_screen()));
+    CHECK(overlay.create_calls == 1);
+    CHECK(OverlayRetention::instance().is_retained(&overlay));
+
+    open_and_close(overlay);
+    CHECK(overlay.create_calls == 1);
+}
+
+TEST_CASE_METHOD(RetentionFixture, "under memory pressure the prebuild builds nothing",
+                 "[overlay_retention][overlay_prewarm]") {
+    g_budget = OverlayRetentionBudget{};
+    CountingOverlay overlay;
+    CHECK_FALSE(overlay.prebuild(test_screen()));
+    CHECK(overlay.create_calls == 0);
+    CHECK(overlay.get_root() == nullptr);
+}

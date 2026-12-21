@@ -156,6 +156,19 @@ class OverlayBase : public ViewLifecycleBase, public helix::FullPageContent {
     bool show(lv_obj_t* parent_screen);
 
     /**
+     * @brief Build the tree ahead of the first open, as a closed kept tree
+     *
+     * What show() builds, hidden and unpushed, handed to
+     * helix::ui::OverlayRetention so the next show() pushes it without a build.
+     * The tree is freed at once when the budget refuses it. For the idle prewarm.
+     *
+     * @return true when a tree was built and kept; false when one already
+     *         exists, a destroy_on_close() overlay keeps its own, or the build
+     *         or the budget refused
+     */
+    bool prebuild(lv_obj_t* parent_screen);
+
+    /**
      * @brief Build this overlay's tree inside @p container, off the navigation stack
      *
      * The full-page form of a home widget (prestonbrown/helixscreen#1931) hosts the
