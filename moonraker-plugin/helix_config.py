@@ -42,7 +42,7 @@ import os
 import re
 import time
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 import helix_gcode_reader as reader
 
@@ -372,6 +372,44 @@ def repair_autosave(text: str) -> AutosaveRepair:
     result.text = out
     result.changed = out != text
     return result
+
+
+_OPTION_RE = re.compile(r"^([A-Za-z0-9_.]+)\s*[:=]")
+
+
+def autosave_values(text: str) -> Dict[str, Dict[str, str]]:
+    """The options Klipper reads from the SAVE_CONFIG block of `text`
+    ({section: {option: value}}, as the loaded `configfile` config shows them):
+    the block's own, minus any option the regular config above the header also
+    defines, where Klipper keeps the regular value. Empty without a readable
+    block."""
+    lines = [l.rstrip("\r\n") for l in text.splitlines(True)]
+    start = find_autosave_header(lines)
+    if start is None or split_autosave(lines) is None:
+        return {}
+    regular: Set[Tuple[str, str]] = set()
+    section = None
+    for line in lines[:start]:
+        stripped = line.split("#", 1)[0].rstrip()
+        if stripped.startswith("["):
+            section = stripped.strip("[] ")
+        elif section is not None and not line[:1].isspace():
+            m = _OPTION_RE.match(stripped)
+            if m:
+                regular.add((section, m.group(1).lower()))
+    body = [l[4:].split("#", 1)[0] for l in lines[start + len(AUTOSAVE_HEADER_LINES):]
+            if _is_autosave_line(l)]
+    parser = configparser.RawConfigParser(strict=False, inline_comment_prefixes=(";", "#"))
+    try:
+        parser.read_string("\n".join(body))
+    except configparser.Error:
+        return {}
+    out: Dict[str, Dict[str, str]] = {}
+    for sec in parser.sections():
+        for option, value in parser.items(sec):
+            if (sec, option) not in regular:
+                out.setdefault(sec, {})[option] = value.strip()
+    return out
 
 
 def _strip_comment(raw: str) -> Tuple[str, bool]:

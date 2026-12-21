@@ -878,3 +878,21 @@ class TestRepairAutosave:
         backup = helix_config.write_backup(tmp_path, "printer.cfg", b"x", 0.0)
         assert backup.read_bytes() == b"x"
         assert backup.parent == tmp_path / helix_config.BACKUP_DIR
+
+
+class TestAutosaveValues:
+    BLOCK = ("\n#*# <---------------------- SAVE_CONFIG ---------------------->\n"
+             "#*# DO NOT EDIT THIS BLOCK OR BELOW. The contents are auto-generated.\n"
+             "#*#\n#*# [probe]\n#*# z_offset = 2.0\n#*#\n#*# [stepper_z]\n"
+             "#*# position_endstop = 0.5\n")
+
+    def test_the_blocks_values_are_the_ones_klipper_loads(self):
+        assert helix_config.autosave_values("[printer]\n" + self.BLOCK) == {
+            "probe": {"z_offset": "2.0"}, "stepper_z": {"position_endstop": "0.5"}}
+
+    def test_an_option_the_regular_config_defines_is_left_out(self):
+        text = "[printer]\n[probe]\nz_offset: 1.0\n" + self.BLOCK
+        assert helix_config.autosave_values(text) == {"stepper_z": {"position_endstop": "0.5"}}
+
+    def test_a_file_klipper_discards_has_no_values(self):
+        assert helix_config.autosave_values("[printer]\n" + self.BLOCK + "[extra]\n") == {}
