@@ -943,41 +943,48 @@ def _ours_after_autosave(lines: List[str]) -> List[int]:
 
 def mesh_include_present(text: str) -> bool:
     """True when printer.cfg's text carries the include line above any
-    SAVE_CONFIG block, whosever hand added it: a resume then reloads the saved
-    mesh. A line below the block is not present: add moves it."""
+    SAVE_CONFIG block, whosever hand added it, and the block is not one our
+    lines broke: a resume then reloads the saved mesh. Our lines below the
+    header, or the block split in two that a SAVE_CONFIG then leaves, are not
+    present: add repairs them."""
     lines = text.splitlines(True)
     return (any(l.strip() == MESH_INCLUDE_LINE for l in lines)
-            and not _ours_after_autosave(lines))
+            and not _ours_after_autosave(lines)
+            and helix_config.autosave_header_count(_line_ends_stripped(lines)) <= 1)
 
 
-def add_mesh_include(text: str) -> Optional[str]:
+def add_mesh_include(text: str) -> Tuple[Optional[str], helix_config.AutosaveRepair]:
     """`text` with the marker and include placed above the SAVE_CONFIG block
     (at the end when there is none), or None when the include is already
-    there. Our lines found below the block are moved above it and nothing else
-    changes. A marker left behind by a hand-removed include is dropped first,
-    so the file never carries two."""
+    there; and the repair made to the block. Our lines found below the block
+    leave it, then repair_autosave makes what is below the header one block
+    Klipper reads (merging split blocks, moving any other line above it).
+    A user's own include above the block stands in for ours, and a marker
+    left behind by a hand-removed include is dropped, so the file never
+    carries two of either."""
     if mesh_include_present(text):
-        return None
+        return None, helix_config.AutosaveRepair(text)
     lines = text.splitlines(True)
     below = _ours_after_autosave(lines)
-    if below:
-        lines = [l for i, l in enumerate(lines) if i not in below]
-        text = "".join(lines)
-        if any(l.strip() == MESH_INCLUDE_LINE for l in lines):
-            return text
-    elif any(l.strip() == MESH_INCLUDE_MARKER for l in lines):
+    text = "".join(l for i, l in enumerate(lines) if i not in below)
+    repair = helix_config.repair_autosave(text)
+    text = repair.text
+    lines = text.splitlines(True)
+    if any(l.strip() == MESH_INCLUDE_LINE for l in lines):
+        return text, repair
+    if any(l.strip() == MESH_INCLUDE_MARKER for l in lines):
         text, _ = strip_mesh_include(text)
         lines = text.splitlines(True)
     insert = MESH_INCLUDE_MARKER + "\n" + MESH_INCLUDE_LINE + "\n"
     header = helix_config.find_autosave_header(_line_ends_stripped(lines))
     if header is None:
         prefix = text if text == "" or text.endswith("\n") else text + "\n"
-        return prefix + insert
+        return prefix + insert, repair
     # Klipper writes a blank line above its header; the include goes above it.
     at = header
     while at > 0 and not lines[at - 1].strip():
         at -= 1
-    return "".join(lines[:at]) + insert + "".join(lines[at:])
+    return "".join(lines[:at]) + insert + "".join(lines[at:]), repair
 
 
 def strip_mesh_include(text: str) -> Tuple[str, int]:
@@ -2772,19 +2779,47 @@ class HelixPlr:
             return {"present": mesh_include_present(text)}
         if action not in ("add", "remove"):
             raise self._error("plr_bad_action", "unknown action '%s'" % action, 400)
+        repair = None
         if action == "add":
-            new_text = add_mesh_include(text)
+            new_text, repair = add_mesh_include(text)
         else:
             stripped, removed = strip_mesh_include(text)
             new_text = stripped if removed else None
         if new_text is None:
             return {"present": mesh_include_present(text), "changed": False}
+        # Rewriting Klipper's SAVE_CONFIG block waits for the printer to be
+        # idle, and keeps a timestamped backup the next rolling one never
+        # overwrites.
+        edits_block = repair is not None and (
+            repair.changed or bool(_ours_after_autosave(text.splitlines(True))))
+        if edits_block:
+            try:
+                status = await self._query({"print_stats": ["state"]})
+            except Exception:
+                # Klippy unreachable: nothing is printing.
+                status = {}
+            state = _obj(status, "print_stats").get("state")
+            if state in ("printing", "paused"):
+                raise self._error("plr_busy", "printer is %s" % state, 409)
         try:
+            if edits_block:
+                await loop.run_in_thread(self._backup_printer_cfg, config, text)
             await loop.run_in_thread(write_mesh_include_change, path, text, new_text)
         except OSError as e:
             raise self._error("plr_config_write", "printer.cfg unwritable: %s" % e, 500)
         logging.info("HelixPrint: PLR %s the mesh include in printer.cfg", action)
-        return {"present": mesh_include_present(new_text), "changed": True}
+        reply = {"present": mesh_include_present(new_text), "changed": True}
+        if repair is not None and repair.changed:
+            logging.warning("HelixPrint: PLR repaired printer.cfg's SAVE_CONFIG block: %s",
+                            repair.message())
+            reply["repaired"] = repair.to_json()
+            reply["message"] = repair.message()
+        return reply
+
+    def _backup_printer_cfg(self, config: Path, text: str) -> None:
+        root = Path(config)
+        helix_config.write_backup(root, "printer.cfg", text.encode("utf-8"), self.clock())
+        helix_config.prune_backups(root, "printer.cfg")
 
 
 # Notifications to clients: notify_plr_progress, notify_plr_plan_ready,

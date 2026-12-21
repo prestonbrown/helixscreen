@@ -3820,6 +3820,125 @@ def test_mesh_include_add_in_autosave_file_is_idempotent(plr):
     assert cfg.read_text() == once
 
 
+from klipper_autosave import read_autosave, save_config  # noqa: E402
+
+SPLIT_HEAD = "[printer]\nkinematics: corexy\n"
+
+
+def split_printer_cfg(head=SPLIT_HEAD):
+    """printer.cfg after the include was appended below the SAVE_CONFIG block
+    (Klipper discards the block) and a SAVE_CONFIG then wrote a second block."""
+    broken = head + AUTOSAVE_TAIL + MESH_LINES
+    assert read_autosave(broken) is None
+    return save_config(broken, {"probe": {"z_offset": "2.0"}})
+
+
+def printing(helix, state):
+    async def query(objects):
+        return {"print_stats": {"state": state}}
+    helix.klippy_apis.query_objects.side_effect = query
+
+
+def test_mesh_include_add_merges_a_split_autosave_block(plr):
+    cfg = printer_cfg(plr, split_printer_cfg())
+    assert run(plr.handle_mesh_include(Req())) == {"present": False}
+    reply = run(plr.handle_mesh_include(Req(action="add")))
+    assert reply["present"] is True and reply["changed"] is True
+    assert reply["repaired"] == {"blocks": 2, "moved": [], "overridden": []}
+    assert "merged 2 SAVE_CONFIG blocks" in reply["message"]
+    text = cfg.read_text()
+    assert read_autosave(text) == {
+        "stepper_z": {"position_endstop": "1.234"},
+        "bed_mesh default": {"version": "1"},
+        "probe": {"z_offset": "2.0"},
+    }
+    assert text.startswith(SPLIT_HEAD + MESH_LINES + "\n#*# <")
+    assert text.count(MESH_LINES) == 1
+    assert run(plr.handle_mesh_include(Req())) == {"present": True}
+    assert run(plr.handle_mesh_include(Req(action="add")))["changed"] is False
+
+
+def test_mesh_include_above_a_split_block_is_not_present_until_merged(plr):
+    # Our lines already sit above the header, but the blank line between the
+    # two blocks still makes Klipper discard both.
+    split = split_printer_cfg()
+    moved = SPLIT_HEAD + MESH_LINES + split[len(SPLIT_HEAD):].replace(MESH_LINES, "", 1)
+    assert read_autosave(moved) is None
+    cfg = printer_cfg(plr, moved)
+    assert run(plr.handle_mesh_include(Req())) == {"present": False}
+    assert run(plr.handle_mesh_include(Req(action="add")))["changed"] is True
+    assert read_autosave(cfg.read_text())["probe"] == {"z_offset": "2.0"}
+    assert cfg.read_text().count(MESH_LINES) == 1
+
+
+def test_mesh_include_merge_keeps_a_timestamped_backup(plr):
+    original = split_printer_cfg()
+    printer_cfg(plr, original)
+    run(plr.handle_mesh_include(Req(action="add")))
+    backups = list((plr._config_dir() / ".helix_backups").glob("printer.cfg.helixbak-*"))
+    assert [b.read_text() for b in backups] == [original]
+    assert (plr._config_dir() / "printer.cfg.helixscreen-bak").read_text() == original
+
+
+def test_mesh_include_plain_add_keeps_no_timestamped_backup(plr):
+    printer_cfg(plr, "[printer]\n" + AUTOSAVE_TAIL)
+    run(plr.handle_mesh_include(Req(action="add")))
+    assert not (plr._config_dir() / ".helix_backups").exists()
+
+
+def test_mesh_include_merge_waits_while_printing(plr, helix):
+    original = split_printer_cfg()
+    cfg = printer_cfg(plr, original)
+    for state in ("printing", "paused"):
+        printing(helix, state)
+        with pytest.raises(Exception, match="plr_busy"):
+            run(plr.handle_mesh_include(Req(action="add")))
+        assert cfg.read_text() == original
+    printing(helix, "standby")
+    assert run(plr.handle_mesh_include(Req(action="add")))["changed"] is True
+    assert read_autosave(cfg.read_text()) is not None
+
+
+def test_mesh_include_split_block_with_a_hand_include_above_is_not_present(plr):
+    head = "[printer]\n[include helix-plr/*.cfg]\n"
+    cfg = printer_cfg(plr, split_printer_cfg(head))
+    assert run(plr.handle_mesh_include(Req())) == {"present": False}
+    run(plr.handle_mesh_include(Req(action="add")))
+    text = cfg.read_text()
+    assert text.count("[include helix-plr/*.cfg]") == 1
+    assert "# Added by HelixScreen" not in text
+    assert read_autosave(text)["probe"] == {"z_offset": "2.0"}
+
+
+def test_mesh_include_stray_marker_above_and_include_below_leave_one_marker(plr):
+    cfg = printer_cfg(plr, "[printer]\n" + MESH_LINES.split("\n")[0] + "\n"
+                      + AUTOSAVE_TAIL + "[include helix-plr/*.cfg]\n")
+    run(plr.handle_mesh_include(Req(action="add")))
+    text = cfg.read_text()
+    assert text.count("# Added by HelixScreen") == 1
+    assert text.count("[include helix-plr/*.cfg]") == 1
+    assert read_autosave(text) is not None
+
+
+def test_mesh_include_user_lines_below_the_block_move_above_it(plr):
+    broken = SPLIT_HEAD + AUTOSAVE_TAIL + "[include my_macros.cfg]\n" + MESH_LINES
+    cfg = printer_cfg(plr, save_config(broken, {"probe": {"z_offset": "2.0"}}))
+    reply = run(plr.handle_mesh_include(Req(action="add")))
+    assert reply["repaired"]["moved"] == ["[include my_macros.cfg]"]
+    text = cfg.read_text()
+    assert text.index("[include my_macros.cfg]") < text.index("#*# <")
+    assert read_autosave(text)["probe"] == {"z_offset": "2.0"}
+
+
+def test_mesh_include_merge_in_a_crlf_file_without_a_final_newline(plr):
+    cfg = plr._config_dir() / "printer.cfg"
+    cfg.write_bytes(split_printer_cfg().rstrip("\n").replace("\n", "\r\n").encode())
+    run(plr.handle_mesh_include(Req(action="add")))
+    text = cfg.read_bytes().decode()
+    assert read_autosave(text)["probe"] == {"z_offset": "2.0"}
+    assert run(plr.handle_mesh_include(Req())) == {"present": True}
+
+
 def test_mesh_include_add_is_idempotent(plr):
     printer_cfg(plr, "[printer]\n")
     assert run(plr.handle_mesh_include(Req(action="add"))) == {"present": True,
