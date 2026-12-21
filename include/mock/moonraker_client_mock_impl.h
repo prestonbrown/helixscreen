@@ -2853,6 +2853,8 @@ class MoonrakerClientMock::Impl {
     /// Whether @p printed, as print_stats names a job, is a print of the table's file: the
     /// file itself or a staged copy of it.
     [[nodiscard]] bool lane_pa_names_job(const std::string& printed) const;
+    /// One HELIX_PA_TABLE line into the mock companion's table; false for any other command.
+    bool apply_lane_pa_table_line(const std::string& cmd, const std::string& line);
     /// Accrues the inner fan's work time over @p dt simulated seconds.
     void service_purifier(double dt);
     /// Advance a simulated update_manager upgrade by @p dt seconds.

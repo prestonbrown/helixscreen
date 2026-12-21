@@ -214,6 +214,30 @@ json MoonrakerClientMock::Impl::material_zoffset_status_json() const {
     return status;
 }
 
+bool MoonrakerClientMock::Impl::apply_lane_pa_table_line(const std::string& cmd,
+                                                         const std::string& line) {
+    if (cmd != "HELIX_PA_TABLE") {
+        return false;
+    }
+    {
+        std::lock_guard<std::mutex> lock(material_zoffset_mutex_);
+        if (param(line, "CLEAR") == "1") {
+            lane_pa_file_.clear();
+            lane_pa_rows_.clear();
+        } else {
+            const std::string file = param(line, "FILE");
+            if (file != lane_pa_file_) {
+                lane_pa_rows_.clear();
+                lane_pa_file_ = file;
+            }
+            lane_pa_rows_[param(line, "LANE")] =
+                helix::text_io::parse_leading<double>(param(line, "PA")).value_or(0.0);
+        }
+    }
+    spdlog::info("[MoonrakerClientMock] HELIX_PA_TABLE: {}", line);
+    return true;
+}
+
 MoonrakerClientMock::Impl::GcodeResult
 MoonrakerClientMock::Impl::gcode_material_zoffset(const std::string& gcode) {
     const MaterialZOffsetMock mode = material_zoffset_mock();
@@ -250,22 +274,8 @@ MoonrakerClientMock::Impl::gcode_material_zoffset(const std::string& gcode) {
         return std::nullopt;
     }
     if (cmd == "HELIX_PA_TABLE" && mode == MaterialZOffsetMock::HelixMacro) {
-        {
-            std::lock_guard<std::mutex> lock(material_zoffset_mutex_);
-            if (param(gcode, "CLEAR") == "1") {
-                lane_pa_file_.clear();
-                lane_pa_rows_.clear();
-            } else {
-                const std::string file = param(gcode, "FILE");
-                if (file != lane_pa_file_) {
-                    lane_pa_rows_.clear();
-                    lane_pa_file_ = file;
-                }
-                lane_pa_rows_[param(gcode, "LANE")] =
-                    helix::text_io::parse_leading<double>(param(gcode, "PA")).value_or(0.0);
-            }
-        }
-        spdlog::info("[MoonrakerClientMock] HELIX_PA_TABLE: {}", gcode);
+        // The app sends a table's CLEAR and rows as one script, a command per line.
+        gcode_each_command(gcode, &MoonrakerClientMock::Impl::apply_lane_pa_table_line);
         dispatch_status_update(material_zoffset_status_json());
         return 0;
     }

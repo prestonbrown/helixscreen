@@ -695,21 +695,11 @@ void LanePaApplier::send_table() {
         release_start();
         return;
     }
-    // The held print start goes once every script of this send is acknowledged; the extra
-    // count keeps a synchronous acknowledgment from releasing it before the last is sent.
-    const uint64_t generation = job_generation_;
-    auto unacknowledged = std::make_shared<int>(1);
-    const auto acknowledged = [this, generation, unacknowledged]() {
-        if (--*unacknowledged == 0 && generation == job_generation_) {
-            release_start();
-        }
-    };
-    const auto send_counted = [&](const std::string& gcode) {
-        ++*unacknowledged;
-        send_script(gcode, acknowledged);
-    };
+    // One script: Klipper runs it whole under its G-code mutex, so no lane change lands
+    // between the CLEAR and the rows that refill the table.
+    std::vector<std::string> lines;
     if (!job_->table_started) {
-        send_counted("HELIX_PA_TABLE CLEAR=1");
+        lines.emplace_back("HELIX_PA_TABLE CLEAR=1");
         job_->table_started = true;
     }
     for (const TableRow& row : rows) {
@@ -725,10 +715,24 @@ void LanePaApplier::send_table() {
         if (!lane) {
             continue;
         }
-        send_counted(fmt::format("HELIX_PA_TABLE FILE={} LANE={} EXTRUDER={} PA={:.5f}", *file,
-                                 *lane, row.extruder, row.k));
+        lines.push_back(fmt::format("HELIX_PA_TABLE FILE={} LANE={} EXTRUDER={} PA={:.5f}", *file,
+                                    *lane, row.extruder, row.k));
     }
-    acknowledged();
+    if (lines.empty()) {
+        release_start();
+        return;
+    }
+    // The held print start goes once the script is acknowledged.
+    const uint64_t generation = job_generation_;
+    std::string script;
+    for (const std::string& line : lines) {
+        script += script.empty() ? line : "\n" + line;
+    }
+    send_script(script, [this, generation]() {
+        if (generation == job_generation_) {
+            release_start();
+        }
+    });
 }
 
 void LanePaApplier::fetch_filament_k_then_apply(const std::string& extruder, int slot,

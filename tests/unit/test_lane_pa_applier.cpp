@@ -41,6 +41,7 @@
 #include <chrono>
 #include <filesystem>
 #include <functional>
+#include <sstream>
 #include <string>
 #include <thread>
 #include <utility>
@@ -351,13 +352,18 @@ namespace {
 
 /// What the companion's table receives.
 struct Scripts {
-    std::vector<std::string> sent;
+    std::vector<std::string> scripts; ///< each script as sent, its lines together
+    std::vector<std::string> sent;    ///< every line of them, in order
     /// Acknowledge each script as it is sent, or hold the acknowledgments in `unacked`.
     bool hold = false;
     std::vector<std::function<void()>> unacked;
     Scripts() {
         applier().set_script_sender([this](const std::string& gcode, std::function<void()> done) {
-            sent.push_back(gcode);
+            scripts.push_back(gcode);
+            std::istringstream lines(gcode);
+            for (std::string line; std::getline(lines, line);) {
+                sent.push_back(line);
+            }
             if (hold) {
                 unacked.push_back(std::move(done));
             } else if (done) {
@@ -531,13 +537,15 @@ TEST_CASE_METHOD(TableFixture, "a lane whose row goes away is withdrawn with the
     load("benchy.gcode", record_using({0, 1}, false));
     REQUIRE(scripts.sent.size() == 3);
     scripts.sent.clear();
+    scripts.scripts.clear();
 
     // No K of its own, no Spoolman filament, no configured K to fall back on.
     edit_lane(1, [](SlotInfo& s) { s.pressure_advance.reset(); });
     applier().on_lanes_changed();
-    CHECK(scripts.sent ==
+    // One script, so no lane change can land between the CLEAR and the rows.
+    CHECK(scripts.scripts ==
           std::vector<std::string>{
-              "HELIX_PA_TABLE CLEAR=1",
+              "HELIX_PA_TABLE CLEAR=1\n"
               "HELIX_PA_TABLE FILE=benchy.gcode LANE=0 EXTRUDER=extruder PA=0.04500"});
 }
 
@@ -622,11 +630,7 @@ TEST_CASE_METHOD(StartFixture, "the screen's print start waits for the lane tabl
 
     wait_for_table();
     REQUIRE(scripts.sent.size() == 3);
-    CHECK_FALSE(started);
-
-    // Every script is answered before the start goes, the first included.
-    scripts.unacked[1]();
-    scripts.unacked[2]();
+    REQUIRE(scripts.unacked.size() == 1);
     CHECK_FALSE(started);
     scripts.unacked[0]();
     CHECK(started);

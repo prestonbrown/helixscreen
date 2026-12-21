@@ -41,9 +41,9 @@ struct CompanionMock {
 TEST_CASE("a print start applies the lane's row once the table is loaded",
           "[lane_pa][mock][material_zoffset]") {
     CompanionMock rig;
-    REQUIRE(rig.mock.gcode_script("HELIX_PA_TABLE CLEAR=1") == 0);
-    REQUIRE(rig.mock.gcode_script(std::string("HELIX_PA_TABLE FILE=") + kJob +
-                                  " LANE=0 EXTRUDER=extruder PA=0.04500") == 0);
+    // CLEAR and the rows arrive as one script, as the app sends them.
+    REQUIRE(rig.mock.gcode_script(std::string("HELIX_PA_TABLE CLEAR=1\nHELIX_PA_TABLE FILE=") +
+                                  kJob + " LANE=0 EXTRUDER=extruder PA=0.04500") == 0);
 
     REQUIRE(rig.mock.impl().start_print_internal(kJob));
 
