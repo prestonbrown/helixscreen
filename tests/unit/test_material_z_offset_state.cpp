@@ -227,6 +227,39 @@ TEST_CASE_METHOD(MaterialStateFixture,
 }
 
 TEST_CASE_METHOD(MaterialStateFixture,
+                 "material zoffset state: the saved line names only what a Save would do",
+                 "[material_zoffset][zoffset]") {
+    discover_helix_macro();
+    status(kPetgApplied);
+    get_printer_state().capabilities_state().set_stepper_z_endstop_microns(1250);
+
+    SECTION("macro applies, setting off, nothing adjusted: no Save and no projection") {
+        REQUIRE(state().start_macro_applies());
+        REQUIRE_FALSE(state().active());
+        adjusted_mm(-0.040, 0.0);
+        CHECK_FALSE(helix::zoffset::save_available());
+        auto line = helix::zoffset::saved_offset_line();
+        REQUIRE(line);
+        CHECK(line->saved_microns == 1250);
+        CHECK(line->after_save_microns == 1250);
+    }
+    SECTION("macro applies, setting off, adjusted here: Save folds the adjustment alone") {
+        adjusted_mm(-0.040, -0.010);
+        CHECK(helix::zoffset::save_available());
+        auto line = helix::zoffset::saved_offset_line();
+        REQUIRE(line);
+        // Klipper's rule: new = saved - folded = 1250 - (-10).
+        CHECK(line->after_save_microns == 1260);
+    }
+    SECTION("by material on: a Save writes the material's value, so no probe projection") {
+        enable();
+        live_offset_mm(0.08);
+        REQUIRE(state().save_target().has_value());
+        CHECK_FALSE(helix::zoffset::saved_offset_line());
+    }
+}
+
+TEST_CASE_METHOD(MaterialStateFixture,
                  "material zoffset state: no save while the material is unknown",
                  "[material_zoffset][zoffset]") {
     SECTION("HelixScreen's macro has not run since Klipper started") {

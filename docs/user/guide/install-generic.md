@@ -75,7 +75,7 @@ The installer:
 3. Turns off other screen programs, such as KlipperScreen
 4. Installs HelixScreen (see [Where it installs](#where-it-installs))
 5. Sets up and starts the `helixscreen` service
-6. Adds HelixScreen to Moonraker's update manager, so you can update it from Mainsail or Fluidd
+6. Adds HelixScreen to Moonraker's update manager, so you can update it from Mainsail or Fluidd while you follow the Stable channel
 7. Installs `libturbojpeg` when it is missing, which speeds up the camera view
 
 It prints its plan first and asks `Continue? [Y/n]`. To see the plan without changing anything:

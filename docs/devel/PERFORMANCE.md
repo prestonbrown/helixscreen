@@ -454,7 +454,11 @@ Z-Mod, 800x480. Idle on Home, no print. For each row: stop the UI, drop the page
 - **Hot-code ordering is not in either build.** Its list covers armv7 only, and this kernel
   has no `/proc/<pid>/smaps` or `pagemap` to trace a MIPS one with.
 - The beta.1 runs had the HelixPrint plugin prompt open over Home, so they read slightly high.
-- **Not measured here:** a print, and OpenCreator's own kernel and services.
+- **During a print** (a 1.2 development build, a four-color tool-changer print, sampled every
+  20 s for 4.4 min of printing): `VmRSS` 45.5-45.7 MB, `MemAvailable` 133.6-133.9 MB, CPU 9.6%
+  of one core (`utime` + `stime` over the window). Idle on Home just before it read 43.7 MB
+  `VmRSS` and 135.6 MB `MemAvailable`.
+- **Not measured here:** a long print, and OpenCreator's own kernel and services.
 - The GrumpyScreen release is a legacy-NaN binary that the stock kernel refuses. The run used
   a copy with the NaN2008 bit set in its ELF header, code unchanged.
 

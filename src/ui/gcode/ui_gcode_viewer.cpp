@@ -719,6 +719,7 @@ static void gcode_viewer_size_changed_cb(lv_event_t* e) {
 void helix::gcode_viewer::gcode_viewer_watchdog_restart(gcode_viewer_state_t* st) {
     st->watchdog_last_cached_layer_ = -2;
     st->watchdog_last_target_layer_ = -2;
+    st->watchdog_last_partial_segments_ = 0;
     st->watchdog_stall_streak_ = 0;
 }
 
@@ -747,6 +748,7 @@ static void gcode_viewer_watchdog_cb(lv_timer_t* timer) {
 
     int cached = st->layer_renderer_2d_->get_cached_up_to_layer();
     int target = st->layer_renderer_2d_->get_current_layer();
+    const size_t partial = st->layer_renderer_2d_->get_partial_layer_segments();
 
     // Decide whether to kick (self-heal a dropped invalidate) or give up (the
     // render is wedged on a persistent external failure — e.g. disk full — that
@@ -759,7 +761,9 @@ static void gcode_viewer_watchdog_cb(lv_timer_t* timer) {
                                                        st->watchdog_last_cached_layer_,
                                                        st->watchdog_last_target_layer_,
                                                        st->watchdog_stall_streak_,
-                                                       lv_obj_is_visible(obj)};
+                                                       lv_obj_is_visible(obj),
+                                                       partial,
+                                                       st->watchdog_last_partial_segments_};
     const auto decision =
         helix::gcode_viewer::watchdog_evaluate(obs, gcode_viewer_state_t::kWatchdogMaxStallKicks);
     st->watchdog_stall_streak_ = decision.stall_streak;
@@ -804,6 +808,7 @@ static void gcode_viewer_watchdog_cb(lv_timer_t* timer) {
 
     st->watchdog_last_cached_layer_ = cached;
     st->watchdog_last_target_layer_ = target;
+    st->watchdog_last_partial_segments_ = partial;
 }
 
 void helix::test_access::gcode_viewer_run_watchdog_tick(lv_obj_t* viewer) {

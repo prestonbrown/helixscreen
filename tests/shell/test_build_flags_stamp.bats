@@ -68,3 +68,18 @@ age_stamp() {
     [ "$(stat -c %Y "$STAMP")" != "946684800" ]
     [ -z "$(find "$OBJ" -maxdepth 1 -name '.build-flags.new.*')" ]
 }
+
+# The main binary's link flags change with HOTCODE and nothing it links moves
+# with them, so a stamp of those flags is what makes the link rerun.
+@test "flipping HOTCODE rewrites the link-flags stamp and leaving it alone does not" {
+    local dir="$BATS_TEST_TMPDIR/hc" stamp
+    stamp="$dir/hotcode/.link-flags"
+    p() { make --no-print-directory BUILD_DIR="$dir" PLATFORM_TARGET=armv7 CROSS_COMPILE= CC=gcc CXX=g++ "$@" print-var-CC >/dev/null 2>&1; }
+    p HOTCODE=1
+    [ -s "$stamp" ]
+    touch -d @946684800 "$stamp"
+    p HOTCODE=1
+    [ "$(stat -c %Y "$stamp")" = "946684800" ]
+    p HOTCODE=0
+    [ "$(stat -c %Y "$stamp")" != "946684800" ]
+}

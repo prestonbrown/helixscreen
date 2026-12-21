@@ -233,6 +233,16 @@ PY
     [[ "$output" != *'ENABLE_REMOTE_CONTROL=yes'* ]]
 }
 
+@test "HOTCODE=0 reaches the container, and nothing is passed by default" {
+    run bash -c "make -n armv7-docker HOTCODE=0 2>/dev/null | grep -c -- '-e HOTCODE=0'"
+    [ "$output" = 1 ]
+    run bash -c "HOTCODE=0 make -n armv7-docker 2>/dev/null | grep -c -- '-e HOTCODE=0'"
+    [ "$output" = 1 ]
+    run bash -c "make -n armv7-docker 2>/dev/null | grep 'docker run'"
+    [ "$status" -eq 0 ]
+    [[ "$output" != *"-e HOTCODE="* ]]
+}
+
 @test "package-% marks packaging for every platform, shared docker targets included" {
     # package-mips, package-k1 and package-ad5x all drive mips-docker. A
     # per-target variable written on the docker rule instead of the package rule

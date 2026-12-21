@@ -361,11 +361,13 @@ struct SavedOffsetLine {
 /// offset (@p per_tool_z: a machine-wide value says nothing about the mounted
 /// one), or the saved value has not been read.
 ///
-/// @param live_microns gcode_move.homing_origin[2], the session adjustment
+/// @param folded_microns what a save folds in (folded_offset_microns()): the
+///        pending adjustment where the firmware sets the rest of the live
+///        offset, the whole live offset elsewhere
 [[nodiscard]] std::optional<SavedOffsetLine> saved_offset_line(const SaveAvailability& facts,
                                                                bool per_tool_z,
                                                                std::optional<int> saved_microns,
-                                                               int live_microns);
+                                                               int folded_microns);
 
 /// What the Tune readout leads with. A firmware that re-applies each head's own
 /// offset at pickup mixes the mounted head's calibration into the live offset,
@@ -375,6 +377,18 @@ struct SavedOffsetLine {
                                                     int pending_microns) {
     return reapplied_per_head ? pending_microns : live_microns;
 }
+
+/// What a save folds into the saved offset: the pending adjustment where the
+/// firmware sets the rest of the live offset itself, the whole live offset
+/// elsewhere. The one rule behind the fold command and the saved-offset line.
+[[nodiscard]] constexpr int folded_offset_microns(bool adjustment_only, int live_microns,
+                                                  int pending_microns) {
+    return adjustment_only ? pending_microns : live_microns;
+}
+
+/// folded_offset_microns() asked of live state.
+[[nodiscard]] int folded_offset_microns();
+[[nodiscard]] int folded_offset_microns(PrinterState& ps);
 
 /// headline_offset_microns() asked of live state.
 [[nodiscard]] int headline_offset_microns(int live_microns);

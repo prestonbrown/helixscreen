@@ -286,6 +286,8 @@ else ifneq ($(filter armv7 ad5m cc1,$(PLATFORM_TARGET)),)
                       -Wl,-u,pthread_mutex_timedlock -Wl,-u,pthread_mutex_clocklock \
                       -Wl,-u,pthread_cond_destroy
     STATIC_PTHREAD_CHECK := yes
+    # The code this binary runs at idle, traced on a CC1, is linked first (mk/hotcode.mk).
+    HOTCODE_LIST := mk/hotcode/armv7.list
     # SSL enabled for HTTPS/WSS support with Moonraker
     ENABLE_SSL := yes
     DISPLAY_BACKEND := fbdev
@@ -1017,7 +1019,11 @@ DOCKER_MOCKS = $(if $(filter-out default file undefined,$(origin ENABLE_MOCKS)),
 # --init: without it the container's make is PID 1, which no make is written to
 # be. Every orphan in the build reparents to it and stays a zombie whenever it is
 # not sitting in wait() (prestonbrown/helixscreen#1583).
-DOCKER_HOST_CONTEXT = --init $(DOCKER_WORKTREE_MOUNT) $(DOCKER_GIT_HASH_ENV) -e SKIP_COMPILE_COMMANDS=1
+DOCKER_HOST_CONTEXT = --init $(DOCKER_WORKTREE_MOUNT) $(DOCKER_GIT_HASH_ENV) $(DOCKER_HOTCODE_ENV) -e SKIP_COMPILE_COMMANDS=1
+
+# HOTCODE=0 links in the default order (mk/hotcode.mk). The container's make sees only
+# what is passed to it, so the caller's choice is forwarded, and only when there is one.
+DOCKER_HOTCODE_ENV = $(if $(filter-out default file undefined,$(origin HOTCODE)),-e HOTCODE=$(HOTCODE))
 
 # Direct cross-compilation (requires toolchain installed)
 # A sub-make given -j leaves its parent's jobserver, so under a live jobpool
