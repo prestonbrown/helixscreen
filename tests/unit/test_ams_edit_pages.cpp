@@ -1808,6 +1808,9 @@ TEST_CASE_METHOD(PagesFixture,
     REQUIRE(access.page() == AmsEditOverlay::kPageList);
     lv_obj_t* row = history_row(access, "Polymaker PolyLite ASA");
     REQUIRE(row != nullptr);
+    // The history knows no spool's weight, so its row claims none.
+    CHECK(std::string(lv_label_get_text(lv_obj_find_by_name(row, "row_detail")))
+              .find(lv_tr("Full")) == std::string::npos);
     lv_obj_send_event(lv_obj_find_by_name(row, "row_use"), LV_EVENT_CLICKED, nullptr);
     for (int i = 0; i < 4; ++i) {
         settle();
@@ -1819,6 +1822,9 @@ TEST_CASE_METHOD(PagesFixture,
     CHECK(now.brand == "Polymaker");
     CHECK(now.product_name == "PolyLite ASA");
     CHECK(now.spool_name != "ABS");
+    // The spool in the lane is the one re-described: it keeps its 750 g.
+    CHECK(now.remaining_weight_g == Catch::Approx(750));
+    CHECK(now.total_weight_g == Catch::Approx(1000));
     REQUIRE_FALSE(toasts.shown.empty());
     CHECK(toasts.shown.back().message.find("PolyLite ASA") != std::string::npos);
     CHECK(toasts.shown.back().message.find("ABS") == std::string::npos);

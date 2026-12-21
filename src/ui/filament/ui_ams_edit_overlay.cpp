@@ -2016,7 +2016,8 @@ void AmsEditOverlay::render_spool_list(const std::string& filter) {
         if (spool.id > 0) {
             detail = "#" + std::to_string(spool.id);
         }
-        // An unused spool reads "Full"; a used one, what is left.
+        // An unused spool reads "Full"; a used one, what is left; one whose weight
+        // nobody knows, nothing.
         if (spool.initial_weight_g > 0 &&
             spool.remaining_weight_g >= spool.initial_weight_g - 0.5) {
             detail += (detail.empty() ? "" : " · ") + std::string(lv_tr("Full"));
@@ -2057,7 +2058,9 @@ void AmsEditOverlay::render_spool_list(const std::string& filter) {
                                       spool.is_translucent());
             const double total = spool.initial_weight_g;
             ui_spool_canvas_set_fill_level(
-                canvas, total > 0 ? static_cast<float>(spool.remaining_weight_g / total) : 1.0f);
+                canvas, total > 0 && spool.remaining_known()
+                            ? static_cast<float>(spool.remaining_weight_g / total)
+                            : 1.0f);
         }
     }
 
@@ -2119,9 +2122,11 @@ void AmsEditOverlay::handle_row_use(size_t row) {
             working_info_.catalog_id = ef->id;
         }
         working_info_.product_name = spool.filament_name;
-        // A spool going in is the size the chips say.
-        working_info_.total_weight_g = size_total_g_;
-        working_info_.remaining_weight_g = size_remaining_g_;
+        // The history names a filament, not a spool: the lane's own spool keeps its weight.
+        const spool_assign::SpoolSize size = spool_assign::size_for_history_pick(
+            original_info_, {size_chip_, size_remaining_g_, size_total_g_});
+        working_info_.total_weight_g = size.total_g;
+        working_info_.remaining_weight_g = size.remaining_g;
     }
     SpoolChange change = change_from_form(spool.id > 0 ? SpoolOp::Take : SpoolOp::Untracked);
     working_info_ = form;

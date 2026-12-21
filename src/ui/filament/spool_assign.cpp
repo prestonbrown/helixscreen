@@ -340,6 +340,13 @@ SpoolSize size_for_reading(float remaining_g, float total_g) {
     return {size_chip_for(remaining, total), remaining, total};
 }
 
+SpoolSize size_for_history_pick(const SlotInfo& lane, const SpoolSize& staged) {
+    if (screen_for_lane(lane) != LaneScreen::Edit || lane.remaining_weight_g < 0) {
+        return staged;
+    }
+    return size_for_reading(lane.remaining_weight_g, lane.total_weight_g);
+}
+
 bool undo_still_applies(const SlotInfo& now, const SlotInfo& after) {
     return spool_link_of(now) == spool_link_of(after) && now.material == after.material &&
            now.brand == after.brand && now.color_rgb == after.color_rgb;

@@ -1947,8 +1947,10 @@ row does the same; a row with no Use button (the lane's own spool) ignores the t
   (§ "Saving"). A lane a print draws from, or whose clear is refused, stops the move before
   anything is written, and the row's **Use** is disabled for a spool the print draws from.
 - A Spoolman spool links the lane (`apply_spool_to_slot()`); a lane-history entry
-  describes the lane with no link, at the size staged for it, and a catalog id it carries
-  brings its product's temperatures back.
+  describes the lane with no link and a catalog id it carries brings its product's
+  temperatures back. The history keeps no spool's weight, so a lane holding a spool keeps
+  the weight it reads and an empty one takes the size staged for it
+  (`spool_assign::size_for_history_pick()`); a history row states no weight.
 - The editor commits and closes (`commit_and_close()`).
 
 The list's states ride `edit_picker_state`: loading, a failed fetch (a tap on it
