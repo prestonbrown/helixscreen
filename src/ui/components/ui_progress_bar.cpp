@@ -3,6 +3,8 @@
 
 #include "ui_progress_bar.h"
 
+#include "ui_animations_pref.h"
+
 #include "helix-xml/src/xml/lv_xml.h"
 #include "helix-xml/src/xml/lv_xml_parser.h"
 #include "helix-xml/src/xml/lv_xml_utils.h"
@@ -163,11 +165,13 @@ lv_area_t motion_area(lv_obj_t* bar, const helix::ProgressLook& look) {
     return area;
 }
 
-/// Whether @p bar has motion to show under @p look: it is part-way done, and a
-/// sheen needs a fill wide enough to carry its band, while a pulse breathes on
-/// any fill.
+/// Whether @p bar has motion to show under @p look: the Animations preference
+/// is on (its default is off on the boards whose tier cannot afford it), it is
+/// part-way done, and a sheen needs a fill wide enough to carry its band, while
+/// a pulse breathes on any fill.
 bool shows_motion(lv_obj_t* bar, const helix::ProgressLook& look) {
-    if (look.motion == helix::ProgressMotion::Still || !part_way(bar)) {
+    if (look.motion == helix::ProgressMotion::Still || !part_way(bar) ||
+        !helix::ui::animations_enabled(helix::ui::animations_pref_subject())) {
         return false;
     }
     if (look.motion != helix::ProgressMotion::Sheen) {
