@@ -28,7 +28,8 @@ class FailingDiscoveryClient : public helix::testing::MockClientSubclass {
             return 1;
         }
         if (const auto it = failing.find(method); it != failing.end()) {
-            silent_failures += silent || (intent && intent->silent) ? 1 : 0;
+            const bool quiet = intent ? intent->silent : silent;
+            (quiet ? silent_failures : loud_failures[method]) += 1;
             const MoonrakerError err = it->second;
             if (error_cb) {
                 error_cb(err);
@@ -44,6 +45,14 @@ class FailingDiscoveryClient : public helix::testing::MockClientSubclass {
                                                  std::move(error_cb), timeout_ms, silent, intent);
     }
 
+    RequestId send_jsonrpc(const std::string& method, const json& params,
+                           helix::SharedCallback<void(const json&)> cb) override {
+        if (failing.count(method) != 0) {
+            return send_jsonrpc(method, params, std::move(cb), nullptr);
+        }
+        return MoonrakerClientMock::send_jsonrpc(method, params, std::move(cb));
+    }
+
     void discover(helix::SharedCallback<void()> on_complete,
                   helix::SharedCallback<void(const std::string&)> on_error = nullptr) {
         MoonrakerClient::discover_printer(std::move(on_complete), std::move(on_error));
@@ -57,7 +66,8 @@ class FailingDiscoveryClient : public helix::testing::MockClientSubclass {
     std::map<std::string, json> replies;
     std::map<std::string, int> requests;
     int silent_failures = 0;
-    std::string hold_method; ///< Never answered
+    std::map<std::string, int> loud_failures; ///< Not silent, so each can raise a toast
+    std::string hold_method;                  ///< Never answered
 };
 
 } // namespace helix::test
