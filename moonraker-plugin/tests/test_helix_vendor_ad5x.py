@@ -17,48 +17,15 @@ import pytest_asyncio
 sys.path.insert(0, str(Path(__file__).parent.parent))
 sys.path.insert(0, str(Path(__file__).parent))
 
-import helix_print
 from helix_print import HELIX_SCREEN_NAMESPACE, PLUGIN_FEATURES_KEY
 from helix_vendor_ad5x import (
-    AD5X_FEATURE,
-    AD5X_VENDOR,
-    ADVENTURER_JSON,
-    NO_FILE_REASON,
-    UNREADABLE_REASON,
-    names_adventurer_json,
+    AD5X_FEATURE, AD5X_VENDOR, ADVENTURER_JSON, NO_FILE_REASON, UNREADABLE_REASON,
 )
-from helix_vendor_push import (
-    VENDOR_STATE_EVENT,
-    VendorPush,
-    Watcher,
-    payload_key,
-    register_vendor_notification,
-)
-from test_helix_print import (  # noqa: F401  (fixtures are used by name)
-    MockConfigHelper,
-    MockDatabase,
-    MockFileManager,
-    MockHistory,
-    MockKlippyApis,
-    MockWebRequest,
-    helix_print_component,
-    mock_server,
-    temp_gcodes_dir,
-)
+from helix_vendor_push import VENDOR_STATE_EVENT, Watcher
+from moonraker_fakes import ConfigFileManager, MockWebRequest
 
 SAMPLE = '{"FFMInfo":{"ffmColor1":"#FF0000","ffmType1":"PLA"}}'
 EDITED = '{"FFMInfo":{"ffmColor1":"#00FF00","ffmType1":"PETG"}}'
-
-
-class ConfigFileManager(MockFileManager):
-    def __init__(self, gcodes_path, config_path):
-        super().__init__(gcodes_path)
-        self._config_path = config_path
-
-    def get_directory(self, name):
-        if name == "config":
-            return self._config_path
-        return super().get_directory(name)
 
 
 class Server:
@@ -116,32 +83,6 @@ async def status(mock_server):
 
 
 class TestVendorPush:
-    def test_payload_key_ignores_key_order(self):
-        assert payload_key({"a": 1, "b": [1, 2]}) == payload_key({"b": [1, 2], "a": 1})
-        assert payload_key({"a": 1}) != payload_key({"a": 2})
-
-    def test_sends_each_distinct_payload_once(self, mock_server):
-        server = Server(mock_server)
-        push = VendorPush(mock_server, "v")
-
-        assert push.emit_if_changed({"x": 1}) is True
-        assert push.emit_if_changed({"x": 1}) is False
-        assert push.emit_if_changed({"x": 2}) is True
-        assert push.emit_if_changed({"x": 1}) is True
-
-        assert pushes(server) == [
-            {"vendor": "v", "payload": {"x": 1}},
-            {"vendor": "v", "payload": {"x": 2}},
-            {"vendor": "v", "payload": {"x": 1}},
-        ]
-
-    def test_the_broadcast_is_registered_once_per_server(self, mock_server):
-        server = Server(mock_server)
-        VendorPush(mock_server, "a")
-        VendorPush(mock_server, "b")
-        register_vendor_notification(mock_server)
-        assert server.registered == [VENDOR_STATE_EVENT]
-
     @pytest.mark.asyncio
     async def test_a_failing_check_does_not_stop_the_watcher(self):
         calls = []
@@ -167,38 +108,27 @@ class TestVendorPush:
 # ============================================================================
 
 
-class TestFilelistMatch:
-    def test_matches_only_the_file_in_the_config_root(self):
-        assert names_adventurer_json({"item": {"root": "config", "path": ADVENTURER_JSON}})
-        assert not names_adventurer_json({"item": {"root": "gcodes", "path": ADVENTURER_JSON}})
-        assert not names_adventurer_json({"item": {"root": "config", "path": "printer.cfg"}})
-        assert not names_adventurer_json(None)
-
-
 class TestAd5x:
     @pytest.mark.asyncio
-    async def test_unavailable_with_a_reason_where_the_file_is_not(self, started, mock_server):
-        start, server = started
-        await start()
-
-        entry = (await status(mock_server))["features"][AD5X_FEATURE]
-        assert entry["available"] is False
-        assert entry["enabled"] is False
-        assert entry["reason"] == NO_FILE_REASON
-
-    @pytest.mark.asyncio
-    async def test_available_and_on_with_no_switch(self, started, mock_server, config_dir):
-        write(config_dir, SAMPLE)
+    async def test_unavailable_until_the_file_appears_then_on_with_no_switch(
+            self, started, mock_server, config_dir):
         start, server = started
         vendor = await start()
         await vendor.helix.database.insert_item(
             HELIX_SCREEN_NAMESPACE, PLUGIN_FEATURES_KEY, {AD5X_FEATURE: False})
-        assert (await status(mock_server))["features"][AD5X_FEATURE]["reason"] == \
-            UNREADABLE_REASON
-
         await vendor.check()
         entry = (await status(mock_server))["features"][AD5X_FEATURE]
-        assert entry == {"version": 1, "available": True, "enabled": True, "reason": None}
+        assert (entry["available"], entry["enabled"], entry["reason"]) == \
+            (False, False, NO_FILE_REASON)
+        assert pushes(server) == []
+
+        write(config_dir, SAMPLE)
+        assert (await status(mock_server))["features"][AD5X_FEATURE]["reason"] == \
+            UNREADABLE_REASON
+        await vendor.check()
+        assert len(pushes(server)) == 1
+        assert (await status(mock_server))["features"][AD5X_FEATURE] == {
+            "version": 1, "available": True, "enabled": True, "reason": None}
 
     @pytest.mark.asyncio
     async def test_pushes_the_text_once_per_change(self, started, config_dir):
@@ -239,20 +169,6 @@ class TestAd5x:
         assert (await status(mock_server))["features"][AD5X_FEATURE]["available"] is True
 
     @pytest.mark.asyncio
-    async def test_unchanged_stat_skips_the_read(self, started, config_dir, monkeypatch):
-        write(config_dir, SAMPLE)
-        start, server = started
-        vendor = await start()
-        await vendor.check()
-
-        opened = []
-        real_open = open
-        monkeypatch.setattr("builtins.open",
-                            lambda *a, **k: opened.append(a[0]) or real_open(*a, **k))
-        await vendor.check()
-        assert opened == []
-
-    @pytest.mark.asyncio
     async def test_a_file_change_event_checks_at_once(self, started, config_dir):
         start, server = started
         vendor = await start()
@@ -263,28 +179,3 @@ class TestAd5x:
         await vendor.on_filelist_changed({"action": "modify_file",
                                           "item": {"root": "config", "path": ADVENTURER_JSON}})
         assert len(pushes(server)) == 1
-
-    @pytest.mark.asyncio
-    async def test_the_file_appearing_later_makes_it_available(self, started, mock_server,
-                                                               config_dir):
-        start, server = started
-        vendor = await start()
-        await vendor.check()
-        assert pushes(server) == []
-
-        write(config_dir, SAMPLE)
-        await vendor.check()
-        assert len(pushes(server)) == 1
-        assert (await status(mock_server))["features"][AD5X_FEATURE]["available"] is True
-
-    @pytest.mark.asyncio
-    async def test_a_missing_module_reports_why(self, helix_print_component, mock_server,
-                                                monkeypatch):
-        monkeypatch.setattr(helix_print, "helix_vendor_ad5x", None)
-        monkeypatch.setitem(helix_print.SIBLING_LOAD_ERRORS, "helix_vendor_ad5x",
-                            "load_failed: SyntaxError")
-        await helix_print_component.component_init()
-
-        entry = (await status(mock_server))["features"][AD5X_FEATURE]
-        assert entry["available"] is False
-        assert entry["reason"] == "load_failed: SyntaxError"

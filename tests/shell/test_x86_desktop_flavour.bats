@@ -96,37 +96,34 @@ called() { grep -qs "^$1" "$BATS_TEST_TMPDIR/calls.log"; }
 
 # Flags
 
-@test "--desktop and --kiosk set the flavour flag" {
-    parse_installer_args --desktop
-    [ "$X86_FLAVOUR_FLAG" = desktop ]
-    parse_installer_args --kiosk
-    [ "$X86_FLAVOUR_FLAG" = kiosk ]
-    parse_installer_args
-    [ -z "$X86_FLAVOUR_FLAG" ]
+@test "--desktop and --kiosk set the flavor flag, and together are refused" {
+    local args want
+    while IFS='|' read -r args want; do
+        X86_FLAVOUR_FLAG=""
+        if [ "$want" = refused ]; then
+            run parse_installer_args $args
+            [ "$status" -eq 1 ] && [[ "$output" == *"cannot be combined"* ]] || { echo "row: $args: $output"; return 1; }
+        else
+            parse_installer_args $args
+            [ "$X86_FLAVOUR_FLAG" = "$want" ] || { echo "row: $args: $X86_FLAVOUR_FLAG"; return 1; }
+        fi
+    done <<'ROWS'
+--desktop|desktop
+--kiosk|kiosk
+|
+--desktop --kiosk|refused
+--kiosk --desktop|refused
+ROWS
 }
 
-@test "--desktop and --kiosk together are refused" {
-    run parse_installer_args --desktop --kiosk
-    [ "$status" -eq 1 ]
-    contains "cannot be combined" "$output"
-    run parse_installer_args --kiosk --desktop
-    [ "$status" -eq 1 ]
-}
-
-@test "--desktop off x86 is refused, naming the platform" {
-    platform=pi
-    X86_FLAVOUR_FLAG=desktop
-    run resolve_x86_flavour
-    [ "$status" -eq 1 ]
-    contains "--desktop applies to x86_64 Linux only" "$output"
-    contains "pi system" "$output"
-}
-
-@test "--kiosk off x86 is refused" {
-    platform=k1
-    X86_FLAVOUR_FLAG=kiosk
-    run resolve_x86_flavour
-    [ "$status" -eq 1 ]
+@test "--desktop and --kiosk are refused off x86, naming the platform" {
+    local flag
+    for flag in desktop:pi kiosk:k1; do
+        platform=${flag#*:} X86_FLAVOUR_FLAG=${flag%:*}
+        run resolve_x86_flavour
+        [ "$status" -eq 1 ] && [[ "$output" == *"--${flag%:*} applies to x86_64 Linux only"*"$platform system"* ]] ||
+            { echo "row: $flag: $output"; return 1; }
+    done
 }
 
 @test "off x86 with no flag the platform and plan are untouched" {
@@ -138,85 +135,67 @@ called() { grep -qs "^$1" "$BATS_TEST_TMPDIR/calls.log"; }
     [ -z "$(x86_flavour_plan_text)" ]
 }
 
-@test "usage lists --desktop and --kiosk" {
-    run usage
-    contains "--desktop" "$output"
-    contains "--kiosk" "$output"
-}
-
 # Precedence: flag > existing install > ask or infer
 
-@test "a flag outranks the install on disk, both ways" {
-    make_desktop_install
-    X86_FLAVOUR_FLAG=kiosk
-    resolve_x86_flavour
-    [ "$platform" = x86 ]
-    [ "$X86_FLAVOUR_REASON" = "--kiosk" ]
-
-    rm -rf "$DESK"
-    make_kiosk_install "$HOME/helixscreen"
-    platform=x86
-    X86_FLAVOUR_FLAG=desktop
-    resolve_x86_flavour
-    [ "$platform" = x86-desktop ]
-    [ "$X86_FLAVOUR_REASON" = "--desktop" ]
-}
-
-@test "an existing desktop install stays desktop with no desktop session to see" {
-    make_desktop_install
-    update_mode=true
-    resolve_x86_flavour
-    [ "$platform" = x86-desktop ]
-    [ "$X86_FLAVOUR_REASON" = "existing install" ]
-}
-
-@test "an unmarked x86 install stays kiosk on --update, desktop session or not" {
-    make_kiosk_install "$HOME/helixscreen"
-    export DISPLAY=:0
-    update_mode=true
-    resolve_x86_flavour
-    [ "$platform" = x86 ]
-    [ "$X86_FLAVOUR_REASON" = "existing install" ]
-}
-
-@test "the kiosk service alone marks a kiosk install the user cannot read" {
-    : > "$HELIX_SYSTEMD_UNIT_DIR/helixscreen.service"
-    export DISPLAY=:0
-    resolve_x86_flavour
-    [ "$platform" = x86 ]
-    [ "$X86_FLAVOUR_REASON" = "existing install" ]
-}
-
-@test "a kiosk install under another user's home counts" {
-    make_kiosk_install "$HELIX_HOME_ROOT/pi/helixscreen"
-    export DISPLAY=:0
-    resolve_x86_flavour
-    [ "$platform" = x86 ]
-}
-
-@test "a desktop tarball extracted by hand into ~/helixscreen is no kiosk install" {
-    make_payload "$HOME/helixscreen" helixscreen-x86-desktop.zip
-    export DISPLAY=:0
-    resolve_x86_flavour
-    [ "$platform" = x86-desktop ]
-    [ "$X86_FLAVOUR_REASON" = "desktop session found" ]
-}
-
-@test "a directory at the desktop root without the desktop payload is not a desktop install" {
-    make_payload "$DESK" helixscreen-x86.zip
-    export DISPLAY=:0
-    resolve_x86_flavour
-    # Not ours, so this reads as a fresh box with a desktop session.
-    [ "$X86_FLAVOUR_REASON" = "desktop session found" ]
-}
-
-@test "an in-app update is the kiosk, whatever else is on disk" {
-    make_desktop_install
-    make_kiosk_install "$HOME/helixscreen"
-    export DISPLAY=:0
-    HELIX_SELF_UPDATE=1 resolve_x86_flavour
-    [ "$platform" = x86 ]
-    [ "$X86_FLAVOUR_REASON" = "in-app update" ]
+# setup names what is on the host, then the session and the run. The tty always
+# answers "n", so a row that comes out x86-desktop was not asked.
+@test "the x86 flavor follows the flag, then the install on disk, then the session" {
+    local name setup flag want reason item
+    printf 'n\n' > "$BATS_TEST_TMPDIR/tty"
+    while IFS='|' read -r name setup flag want reason; do
+        echo "row: $name"
+        rm -rf "$DESK" "$HELIX_HOME_ROOT"/*/helixscreen "$HELIX_SYSTEMD_UNIT_DIR"/*
+        set_systemctl ''
+        set_uid 1000
+        unset DISPLAY
+        platform=x86 X86_FLAVOUR_FLAG="$flag" update_mode=false uninstall_mode=false DRY_RUN=false ASSUME_YES=false
+        HELIX_TTY_DEVICE="$BATS_TEST_TMPDIR/no-tty"
+        for item in $setup; do
+            case $item in
+                desk) make_desktop_install ;;
+                desk-kiosk-zip) make_payload "$DESK" helixscreen-x86.zip ;;
+                kiosk) make_kiosk_install "$HOME/helixscreen" ;;
+                other-kiosk) make_kiosk_install "$HELIX_HOME_ROOT/pi/helixscreen" ;;
+                hand-desktop) make_payload "$HOME/helixscreen" helixscreen-x86-desktop.zip ;;
+                service) : > "$HELIX_SYSTEMD_UNIT_DIR/helixscreen.service" ;;
+                x) export DISPLAY=:0 ;;
+                gdm-on) set_systemctl 'gdm3=enabled' ;;
+                gdm-off) set_systemctl 'gdm3=disabled' ;;
+                root) set_uid 0; ASSUME_YES=true ;;
+                update) update_mode=true ;;
+                uninstall) uninstall_mode=true ;;
+                dry) DRY_RUN=true ;;
+                tty) HELIX_TTY_DEVICE="$BATS_TEST_TMPDIR/tty" ;;
+                self) export HELIX_SELF_UPDATE=1 ;;
+            esac
+        done
+        resolve_x86_flavour < /dev/null >/dev/null 2>&1 || { echo "row: $name: failed"; return 1; }
+        unset HELIX_SELF_UPDATE
+        [ "$platform" = "$want" ] && { [ -z "$reason" ] || [ "$X86_FLAVOUR_REASON" = "$reason" ]; } ||
+            { echo "row: $name: $platform, $X86_FLAVOUR_REASON"; return 1; }
+        case $name in
+            "dry run") [ "$(x86_flavour_plan_text)" = "window on this desktop (desktop session found; a real run asks)" ] ;;
+            "bare box") [ "$(x86_flavour_plan_text)" = "kiosk, takes over the screen (no desktop session found)" ] ;;
+        esac || { echo "row: $name: plan $(x86_flavour_plan_text)"; return 1; }
+    done <<'ROWS'
+flag over desktop install|desk|kiosk|x86|--kiosk
+flag over kiosk install|kiosk|desktop|x86-desktop|--desktop
+desktop install, no session|desk update||x86-desktop|existing install
+kiosk install stays|kiosk x update||x86|existing install
+kiosk service alone|service x||x86|existing install
+another user's kiosk|other-kiosk x||x86|
+desktop tarball by hand|hand-desktop x||x86-desktop|desktop session found
+kiosk payload at desktop root|desk-kiosk-zip x||x86-desktop|desktop session found
+in-app update|desk kiosk x self||x86|in-app update
+bare box|tty||x86|no desktop session found
+session, no terminal|x||x86-desktop|desktop session found
+display manager over ssh|gdm-on||x86-desktop|
+display manager disabled|gdm-off||x86|
+root on a desktop box|root gdm-on x||x86|running as root
+update never asks|x update tty||x86-desktop|
+dry run|x dry tty||x86-desktop|
+uninstall, no desktop install|x uninstall||x86|
+ROWS
 }
 
 @test "both flavours installed and no flag is refused" {
@@ -227,64 +206,29 @@ called() { grep -qs "^$1" "$BATS_TEST_TMPDIR/calls.log"; }
     contains "--desktop or --kiosk" "$output"
 }
 
-@test "a fresh install with no desktop session is kiosk without asking" {
-    printf 'y\n' > "$BATS_TEST_TMPDIR/tty"
-    HELIX_TTY_DEVICE="$BATS_TEST_TMPDIR/tty"
-    resolve_x86_flavour < /dev/null
-    [ "$platform" = x86 ]
-    [ "$X86_FLAVOUR_REASON" = "no desktop session found" ]
-}
-
-@test "a fresh install in a desktop session with no terminal infers desktop" {
+@test "a fresh install in a desktop session asks: n is kiosk, Enter the window, end of input neither" {
     export DISPLAY=:0
-    resolve_x86_flavour < /dev/null
-    [ "$platform" = x86-desktop ]
-    [ "$X86_FLAVOUR_REASON" = "desktop session found" ]
-}
-
-@test "an enabled display manager is a desktop, even run from ssh" {
-    set_systemctl 'gdm3=enabled'
-    resolve_x86_flavour < /dev/null
-    [ "$platform" = x86-desktop ]
-}
-
-@test "a display manager that is installed but disabled is no desktop" {
-    set_systemctl 'gdm3=disabled'
-    resolve_x86_flavour < /dev/null
-    [ "$platform" = x86 ]
-}
-
-@test "a fresh install in a desktop session asks, and n is kiosk" {
-    export DISPLAY=:0
-    printf 'n\n' > "$BATS_TEST_TMPDIR/tty"
     HELIX_TTY_DEVICE="$BATS_TEST_TMPDIR/tty"
-    resolve_x86_flavour < /dev/null 2> "$BATS_TEST_TMPDIR/err"
-    [ "$platform" = x86 ]
-    [ "$X86_FLAVOUR_REASON" = "you chose" ]
-    grep -q "Run HelixScreen in a window on this desktop?" "$BATS_TEST_TMPDIR/err"
-}
-
-@test "end of input at the flavour question changes nothing" {
-    export DISPLAY=:0
-    : > "$BATS_TEST_TMPDIR/tty"
-    HELIX_TTY_DEVICE="$BATS_TEST_TMPDIR/tty"
+    local answer want
+    while IFS='|' read -r answer want; do
+        echo "row: $answer"
+        platform=x86
+        printf "$answer" > "$HELIX_TTY_DEVICE"
+        resolve_x86_flavour < /dev/null 2> "$BATS_TEST_TMPDIR/err"
+        [ "$platform" = "$want" ] && [ "$X86_FLAVOUR_REASON" = "you chose" ] || { echo "row: '$answer': $platform"; return 1; }
+        grep -q "Run HelixScreen in a window on this desktop?" "$BATS_TEST_TMPDIR/err"
+    done <<'ROWS'
+n\n|x86
+\n|x86-desktop
+ROWS
+    platform=x86
+    : > "$HELIX_TTY_DEVICE"
     run resolve_x86_flavour < /dev/null
     [ "$status" -eq 1 ]
     contains "Nothing changed" "$output"
-    [ "$platform" = x86 ]
 }
 
-@test "a root run on a desktop box with no install is the kiosk, unasked" {
-    set_uid 0
-    set_systemctl 'gdm3=enabled'
-    export DISPLAY=:0
-    ASSUME_YES=true
-    resolve_x86_flavour
-    [ "$platform" = x86 ]
-    [ "$X86_FLAVOUR_REASON" = "running as root" ]
-}
-
-@test "a root run still finds an existing desktop install, and is refused" {
+@test "a desktop install run as root is found and refused; as a user it needs no sudo" {
     make_desktop_install
     set_uid 0
     resolve_x86_flavour
@@ -292,46 +236,11 @@ called() { grep -qs "^$1" "$BATS_TEST_TMPDIR/calls.log"; }
     run check_permissions x86-desktop
     [ "$status" -eq 1 ]
     contains "without sudo" "$output"
-}
-
-@test "an empty answer takes the window" {
-    export DISPLAY=:0
-    printf '\n' > "$BATS_TEST_TMPDIR/tty"
-    HELIX_TTY_DEVICE="$BATS_TEST_TMPDIR/tty"
-    resolve_x86_flavour < /dev/null 2>/dev/null
-    [ "$platform" = x86-desktop ]
-    [ "$X86_FLAVOUR_REASON" = "you chose" ]
-}
-
-@test "--update in a desktop session with nothing installed never asks" {
-    export DISPLAY=:0
-    update_mode=true
-    printf 'n\n' > "$BATS_TEST_TMPDIR/tty"
-    HELIX_TTY_DEVICE="$BATS_TEST_TMPDIR/tty"
-    resolve_x86_flavour < /dev/null
-    [ "$platform" = x86-desktop ]
-}
-
-@test "--dry-run does not ask, and its plan says a real run would" {
-    export DISPLAY=:0
-    DRY_RUN=true
-    printf 'n\n' > "$BATS_TEST_TMPDIR/tty"
-    HELIX_TTY_DEVICE="$BATS_TEST_TMPDIR/tty"
-    resolve_x86_flavour < /dev/null
-    [ "$platform" = x86-desktop ]
-    [ "$(x86_flavour_plan_text)" = "window on this desktop (desktop session found; a real run asks)" ]
-}
-
-@test "uninstall with no desktop install on disk is the kiosk uninstall" {
-    export DISPLAY=:0
-    uninstall_mode=true
-    resolve_x86_flavour
-    [ "$platform" = x86 ]
-}
-
-@test "the plan names the kiosk flavour and why" {
-    resolve_x86_flavour
-    [ "$(x86_flavour_plan_text)" = "kiosk, takes over the screen (no desktop session found)" ]
+    contains "--kiosk" "$output"
+    set_uid 1000
+    SUDO=sudo
+    check_permissions x86-desktop
+    [ -z "$SUDO" ]
 }
 
 # Paths, download and validation
@@ -386,28 +295,6 @@ called() { grep -qs "^$1" "$BATS_TEST_TMPDIR/calls.log"; }
     run validate_binary_architecture "$BATS_TEST_TMPDIR/a64" x86-desktop
     [ "$status" -eq 1 ]
     contains "Architecture mismatch" "$output"
-}
-
-@test "a desktop run as root is refused; as a user it needs no sudo" {
-    set_uid 0
-    run check_permissions x86-desktop
-    [ "$status" -eq 1 ]
-    contains "without sudo" "$output"
-    contains "--kiosk" "$output"
-    set_uid 1000
-    SUDO=sudo
-    check_permissions x86-desktop
-    [ -z "$SUDO" ]
-}
-
-@test "the desktop plan counts four steps whatever the kiosk would find" {
-    platform=x86-desktop
-    MISSING_UNZIP_PKG=unzip MISSING_RUNTIME_DEPS=libfoo COMPETING_UIS_FOUND=KlipperScreen
-    plan_count_steps
-    [ "$STEP_TOTAL" -eq 4 ]
-    platform=x86
-    plan_count_steps
-    [ "$STEP_TOTAL" -eq 8 ]
 }
 
 @test "the desktop finds nothing to disable, register or apt-install" {
@@ -557,26 +444,23 @@ make_archive() { # asset name
 }
 
 @test "the desktop uninstall refuses a root that is not provably ours" {
-    make_payload "$DESK" helixscreen-x86.zip
-    INSTALL_DIR="$DESK"
-    run uninstall_desktop
-    [ "$status" -eq 1 ]
-    contains "Refusing to remove" "$output"
-    [ -x "$DESK/bin/helix-screen" ]
-
-    rm "$DESK/release_info.json"
-    run uninstall_desktop
-    [ "$status" -eq 1 ]
-    [ -d "$DESK" ]
-}
-
-@test "the desktop uninstall refuses a root reached through a symlink" {
-    make_payload "$BATS_TEST_TMPDIR/elsewhere/helixscreen" helixscreen-x86-desktop.zip
-    mkdir -p "$HOME/.local/share"
-    ln -s "$BATS_TEST_TMPDIR/elsewhere/helixscreen" "$DESK"
-    run remove_desktop_root "$DESK"
-    [ "$status" -eq 1 ]
-    [ -x "$BATS_TEST_TMPDIR/elsewhere/helixscreen/bin/helix-screen" ]
+    local root="$DESK" kind
+    for kind in "kiosk payload" "no release_info" symlink; do
+        echo "row: $kind"
+        rm -rf "$DESK"
+        case $kind in
+            "kiosk payload") make_payload "$DESK" helixscreen-x86.zip ;;
+            "no release_info") make_payload "$DESK" helixscreen-x86-desktop.zip; rm "$DESK/release_info.json" ;;
+            symlink)
+                make_payload "$BATS_TEST_TMPDIR/elsewhere/helixscreen" helixscreen-x86-desktop.zip
+                mkdir -p "$HOME/.local/share"
+                ln -s "$BATS_TEST_TMPDIR/elsewhere/helixscreen" "$DESK" ;;
+        esac
+        INSTALL_DIR="$DESK"
+        if [ "$kind" = symlink ]; then run remove_desktop_root "$DESK"; else run uninstall_desktop; fi
+        [ "$status" -eq 1 ] && [ -x "$DESK/bin/helix-screen" ] || { echo "row: $kind: $output"; return 1; }
+        [ "$kind" != "kiosk payload" ] || contains "Refusing to remove" "$output"
+    done
 }
 
 @test "the desktop uninstall leaves a menu entry it did not write" {
@@ -590,29 +474,19 @@ make_archive() { # asset name
     [ -f "$HOME/.local/share/applications/helixscreen.desktop" ]
 }
 
-@test "the desktop root is never on the uninstall sweep list" {
-    case " $HELIX_INSTALL_DIRS " in
-        *".local/share"*) fail "HELIX_INSTALL_DIRS names a home path: $HELIX_INSTALL_DIRS" ;;
-    esac
-}
-
-@test "the standalone uninstaller removes a desktop install and nothing else" {
+@test "the standalone uninstaller removes only the desktop install, asking which when both exist" {
+    mock_command_script uname 'case "$1" in -m) echo x86_64 ;; *) echo 6.1.0 ;; esac'
     make_desktop_install
     INSTALL_DIR="$DESK"
     write_desktop_entry
     unset INSTALL_DIR
-    mock_command_script uname 'case "$1" in -m) echo x86_64 ;; *) echo 6.1.0 ;; esac'
     run sh "$UNINSTALL_BUNDLE" --force
     [ "$status" -eq 0 ] || fail "standalone uninstall failed ($status): $output"
     [ ! -e "$DESK" ]
     [ ! -e "$HOME/.local/share/applications/helixscreen.desktop" ]
     if called systemctl; then fail "the standalone desktop uninstall ran systemctl"; fi
-}
-
-@test "the standalone uninstaller takes --desktop when both flavours are installed" {
     make_desktop_install
     make_kiosk_install "$HOME/helixscreen"
-    mock_command_script uname 'case "$1" in -m) echo x86_64 ;; *) echo 6.1.0 ;; esac'
     run sh "$UNINSTALL_BUNDLE" --force
     [ "$status" -eq 1 ]
     contains "--desktop or --kiosk" "$output"

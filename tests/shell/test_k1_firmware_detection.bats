@@ -64,41 +64,24 @@ write_stock_start_app() {
     chmod +x "$MOCK_ROOT/etc/init.d/S99start_app"
 }
 
-@test "Simple AF tree alone is simple_af" {
-    write_pellcorp
-    [ "$(detect_k1_firmware)" = "simple_af" ]
-}
-
-@test "Simple AF with GuppyScreen is simple_af" {
-    write_pellcorp
-    write_guppyscreen
-    [ "$(detect_k1_firmware)" = "simple_af" ]
-}
-
-@test "Helper Script with GuppyScreen is guilouz, not simple_af" {
-    write_helper_script
-    write_guppyscreen
-    [ "$(detect_k1_firmware)" = "guilouz" ]
-}
-
-@test "Helper Script alone is guilouz" {
-    write_helper_script
-    [ "$(detect_k1_firmware)" = "guilouz" ]
-}
-
-@test "GuppyScreen alone proves nothing: stock_klipper" {
-    write_guppyscreen
-    [ "$(detect_k1_firmware)" = "stock_klipper" ]
-}
-
-@test "a bare K1 is stock_klipper" {
-    [ "$(detect_k1_firmware)" = "stock_klipper" ]
-}
-
-@test "Simple AF outranks a leftover Helper Script directory" {
-    write_pellcorp
-    write_helper_script
-    [ "$(detect_k1_firmware)" = "simple_af" ]
+# Columns: what is on the printer, the verdict.
+@test "firmware verdict: Simple AF outranks the Helper Script, GuppyScreen proves neither" {
+    local have want w got
+    while IFS='|' read -r have want; do
+        rm -rf "$MOCK_ROOT/usr/data" "$MOCK_ROOT/etc/init.d"
+        mkdir -p "$MOCK_ROOT/usr/data" "$MOCK_ROOT/etc/init.d"
+        for w in $have; do "write_$w"; done
+        got=$(detect_k1_firmware)
+        [ "$got" = "$want" ] || fail "'$have': $got"
+    done <<'EOF'
+pellcorp|simple_af
+pellcorp guppyscreen|simple_af
+helper_script guppyscreen|guilouz
+helper_script|guilouz
+guppyscreen|stock_klipper
+|stock_klipper
+pellcorp helper_script|simple_af
+EOF
 }
 
 @test "on a Helper Script printer the competing-UI loop stops GuppyScreen and the stock UI" {
@@ -117,23 +100,20 @@ write_stock_start_app() {
     grep -q "^sysv-chmod:.*S99start_app" "$DISABLED_SERVICES_FILE"
 }
 
-@test "a Helper Script printer gets the Creality backend init script" {
+@test "only a printer still on the stock stack gets the Creality backend init script" {
+    local script="$MOCK_ROOT/etc/init.d/S99creality-backend"
+    write_guppyscreen
     write_helper_script
-    write_guppyscreen
     prepare_k1_install
-
     run install_k1_creality_backend
     [ "$status" -eq 0 ]
-    [ -x "$MOCK_ROOT/etc/init.d/S99creality-backend" ]
+    [ -x "$script" ]
     grep -q "^sysv-created:.*S99creality-backend" "$DISABLED_SERVICES_FILE"
-}
 
-@test "a Simple AF printer gets no Creality backend init script" {
+    rm -f "$script"
     write_pellcorp
-    write_guppyscreen
     prepare_k1_install
-
     run install_k1_creality_backend
     [ "$status" -eq 0 ]
-    [ ! -e "$MOCK_ROOT/etc/init.d/S99creality-backend" ]
+    [ ! -e "$script" ]
 }

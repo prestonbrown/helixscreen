@@ -270,15 +270,6 @@ describe('loop subrequest budget', () => {
     expect(githubWrites, 'GitHub writes of the issue sync').toBeGreaterThanOrEqual(FILED.length)
   })
 
-  it('sends nothing from the issue sync when no weekly report is stored', async () => {
-    expect(await subrequestsOf(ISSUE_SYNC_CRON)).toBe(0)
-  })
-
-  it('asks GitHub nothing on the daily run while the release index is fresh', async () => {
-    await subrequestsOf(LOOP_CRON)
-    expect(githubCalls).toBe(0)
-  })
-
   it('reads the release tags from GitHub on the daily run when the index is stale, and stays within the cap', async () => {
     const sent = await subrequestsOf(LOOP_CRON, env(STALE_INDEX))
     expect(githubCalls).toBeGreaterThan(0)

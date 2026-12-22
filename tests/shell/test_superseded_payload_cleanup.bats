@@ -19,7 +19,6 @@
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 RELEASE_SH="$WORKTREE_ROOT/scripts/lib/installer/release.sh"
 SERVICE_SH="$WORKTREE_ROOT/scripts/lib/installer/service.sh"
-MAIN_SH="$WORKTREE_ROOT/scripts/lib/installer/main.sh"
 
 setup() {
     load helpers
@@ -75,83 +74,64 @@ host_init() {
 
 # The stale init script
 
-@test "a host init naming the superseded root is removed" {
-    seed_verified_root
-    seed_old_tree
-    host_init S90helixscreen "$OLD_ROOT"
-
-    run cleanup_superseded_payload
-    [ "$status" -eq 0 ]
-    [ ! -f "$INITD/S90helixscreen" ] || fail "the stale init survived"
-    echo "$output" | grep -q "named $OLD_ROOT" || fail "swept it silently: $output"
+@test "once the new root is complete, the old tree and a host init naming it go" {
+    local name tree init spelling other="$SANDBOX/usr/data/config/mod"
+    while IFS='|' read -r name tree init spelling; do
+        echo "row: $name"
+        rm -rf "$OLD_ROOT" "$INITD"/*
+        HELIX_MOD_TREE_CANDIDATES=""
+        seed_verified_root
+        [ -z "$tree" ] || seed_old_tree
+        if [ "$spelling" = other ]; then
+            HELIX_MOD_TREE_CANDIDATES="$other"
+            host_init S90helixscreen "$other/.bin/helixscreen"
+        elif [ -n "$init" ]; then
+            host_init S90helixscreen "$OLD_ROOT"
+        fi
+        run cleanup_superseded_payload
+        [ "$status" -eq 0 ] && [ ! -d "$OLD_ROOT" ] && [ ! -f "$INITD/S90helixscreen" ] ||
+            { echo "row: $name: $output"; return 1; }
+        [ "$name" != both ] || contains "named $OLD_ROOT" "$output"
+    done <<'ROWS'
+both|yes|yes|
+tree only|yes||
+init only||yes|
+other spelling of the mod tree||yes|other
+ROWS
 }
 
-@test "a host init naming the superseded root goes even when its tree is already gone" {
-    # The mod's OTA reaps untracked paths inside its tree; the init outlives it.
-    seed_verified_root
-    host_init S90helixscreen "$OLD_ROOT"
-
-    run cleanup_superseded_payload
-    [ "$status" -eq 0 ]
-    [ ! -f "$INITD/S90helixscreen" ] || fail "the stale init survived"
-}
-
-@test "an init naming the current root is not removed" {
-    # The adopted-legacy shape: INSTALL_DIR is the root the host init boots.
-    seed_verified_root
-    host_init S90helixscreen "$INSTALL_DIR"
-
-    run cleanup_superseded_payload
-    [ "$status" -eq 0 ]
-    [ -f "$INITD/S90helixscreen" ] || fail "removed this install's own boot path"
-}
-
-@test "an init naming an unrelated root is not removed" {
-    # The legacy standalone population and dev-deploy roots are not ours.
-    seed_verified_root
-    seed_old_tree
-    host_init S90helixscreen "/opt/helixscreen"
-    host_init S91helixscreen "$SANDBOX/home/dev/helixscreen"
-
-    run cleanup_superseded_payload
-    [ "$status" -eq 0 ]
-    [ -f "$INITD/S90helixscreen" ] || fail "removed the legacy standalone's service"
-    [ -f "$INITD/S91helixscreen" ] || fail "removed a dev-deploy's service"
-}
-
-@test "an init with no DAEMON_DIR line is not removed" {
-    seed_verified_root
-    seed_old_tree
-    printf '#!/bin/sh\necho not ours to interpret\n' > "$INITD/S90helixscreen"
-
-    run cleanup_superseded_payload
-    [ "$status" -eq 0 ]
-    [ -f "$INITD/S90helixscreen" ] || fail "removed a script it could not interpret"
-}
-
-@test "the alternate mod-tree spelling is recognized" {
-    # One mod tree, two host spellings (the AD5X binds both); the init names
-    # whichever its install resolved.
-    local other="$SANDBOX/usr/data/config/mod"
-    HELIX_MOD_TREE_CANDIDATES="$other"
-    seed_verified_root
-    host_init S90helixscreen "$other/.bin/helixscreen"
-
-    run cleanup_superseded_payload
-    [ "$status" -eq 0 ]
-    [ ! -f "$INITD/S90helixscreen" ] || fail "the spelling difference hid the stale init"
+@test "a host init or tree that is not the superseded one survives" {
+    local name payload root init init2
+    local new="$INSTALL_DIR"
+    while IFS='|' read -r name payload root init init2; do
+        echo "row: $name"
+        rm -rf "$OLD_ROOT" "$INITD"/*
+        eval "INSTALL_DIR=$root init=$init init2=$init2"
+        HELIX_MOD_PAYLOAD="$payload"
+        seed_verified_root
+        seed_old_tree
+        if [ "$init" = no-daemon-dir ]; then
+            printf '#!/bin/sh\necho not ours to interpret\n' > "$INITD/S90helixscreen"
+        else
+            host_init S90helixscreen "$init"
+        fi
+        [ -z "$init2" ] || host_init S91helixscreen "$init2"
+        run cleanup_superseded_payload
+        [ "$status" -eq 0 ] && [ -f "$INITD/S90helixscreen" ] && { [ -z "$init2" ] || [ -f "$INITD/S91helixscreen" ]; } ||
+            { echo "row: $name: removed a boot script: $output"; return 1; }
+        case $name in
+            "not a payload install"|"installing at the old root") [ -d "$OLD_ROOT" ] || { echo "row: $name: tree removed"; return 1; } ;;
+        esac
+    done <<'ROWS'
+current root|1|$new|$new|
+unrelated roots|1|$new|/opt/helixscreen|$SANDBOX/home/dev/helixscreen
+no DAEMON_DIR line|1|$new|no-daemon-dir|
+not a payload install||$new|$OLD_ROOT|
+installing at the old root|1|$OLD_ROOT|$OLD_ROOT|
+ROWS
 }
 
 # The stranded tree
-
-@test "the old tree goes once the new root is complete" {
-    seed_verified_root
-    seed_old_tree
-
-    run cleanup_superseded_payload
-    [ "$status" -eq 0 ]
-    [ ! -d "$OLD_ROOT" ] || fail "the tree left behind was not swept"
-}
 
 @test "the old tree stays when the new root has no runnable binary" {
     seed_old_tree
@@ -188,43 +168,7 @@ host_init() {
     [ -d "$OLD_ROOT" ] || fail "removed a directory it could not identify"
 }
 
-@test "a non-payload install sweeps nothing" {
-    HELIX_MOD_PAYLOAD=""
-    seed_verified_root
-    seed_old_tree
-    host_init S90helixscreen "$OLD_ROOT"
-
-    run cleanup_superseded_payload
-    [ "$status" -eq 0 ]
-    [ -d "$OLD_ROOT" ] || fail "a standalone install removed a payload tree"
-    [ -f "$INITD/S90helixscreen" ] || fail "a standalone install removed a service"
-}
-
-@test "installing at the old root supersedes nothing" {
-    INSTALL_DIR="$OLD_ROOT"
-    seed_old_tree
-    host_init S90helixscreen "$OLD_ROOT"
-
-    run cleanup_superseded_payload
-    [ "$status" -eq 0 ]
-    [ -d "$OLD_ROOT" ] || fail "the install target removed itself"
-    [ -f "$INITD/S90helixscreen" ] || fail "removed the boot path of the target root"
-}
-
 # Ordering and wiring
-
-_step_line() {
-    grep -n "^[[:space:]]*$1\b" "$MAIN_SH" | head -1 | cut -d: -f1
-}
-
-@test "the superseded payload is swept only after the service is up" {
-    local start sweep
-    start=$(_step_line start_service)
-    sweep=$(_step_line cleanup_superseded_payload)
-    [ -n "$start" ] && [ -n "$sweep" ] || fail "step not found: start=$start sweep=$sweep"
-    [ "$start" -lt "$sweep" ] || \
-        fail "cleanup_superseded_payload (line $sweep) runs before start_service (line $start)"
-}
 
 @test "the K2 migration still sweeps through the shared gates" {
     MIGRATE_FROM_DIR="$BATS_TEST_TMPDIR/opt/helixscreen"

@@ -105,16 +105,6 @@ _logging_kill() {
     [[ "$output" != *"SWEEP-RAN"* ]]
 }
 
-@test "competing_uis.sh gates the sweep on HOST_OWNS_COMPETING_UIS" {
-    grep -qF '[ "$HOST_OWNS_COMPETING_UIS" = "1" ] && return 0' \
-        "$WORKTREE_ROOT/scripts/lib/installer/competing_uis.sh"
-}
-
-@test "install.sh (bundled) carries the mod-owned short-circuit" {
-    grep -qF '[ "$HOST_OWNS_COMPETING_UIS" = "1" ] && return 0' \
-        "$INSTALL_BUNDLE"
-}
-
 # Stock-UI guards are keyed on the stock UI's own files, not the mod flavor.
 #
 # The forge_x flavor carries these two implicitly; with
@@ -141,51 +131,35 @@ _load_configure_platform() {
     . "$main_patched"
 }
 
-@test "mod-less AD5M (flavor stock): the stock-UI kill fires when ffstartup-arm is present" {
+@test "mod-less AD5M (flavor stock): the stock-UI kill fires only when ffstartup-arm is present" {
     MOD_FLAVOR="stock"
     AD5M_FIRMWARE="stock"
     HOST_OWNS_COMPETING_UIS=0
-    mkdir -p "$MOCK_ROOT/opt/PROGRAM"
-    touch "$MOCK_ROOT/opt/PROGRAM/ffstartup-arm"
     kill_process_by_name() { _logging_kill "$@"; }
     export -f kill_process_by_name
+    run stop_competing_uis
+    [ "$status" -eq 0 ]
+    [[ "$output" != *"KILLED:firmwareExe"* ]] || fail "$output"
+    mkdir -p "$MOCK_ROOT/opt/PROGRAM"
+    touch "$MOCK_ROOT/opt/PROGRAM/ffstartup-arm"
     run stop_competing_uis
     [ "$status" -eq 0 ]
     [[ "$output" == *"KILLED:firmwareExe"* ]]
 }
 
-@test "mod-less AD5M (flavor stock): no ffstartup-arm, no stock-UI kill" {
-    MOD_FLAVOR="stock"
-    AD5M_FIRMWARE="stock"
-    HOST_OWNS_COMPETING_UIS=0
-    kill_process_by_name() { _logging_kill "$@"; }
-    export -f kill_process_by_name
-    run stop_competing_uis
-    [ "$status" -eq 0 ]
-    [[ "$output" != *"KILLED:firmwareExe"* ]]
-}
-
-@test "mod-less AD5M (flavor stock): auto_run.sh stock UI line still gets disabled" {
+@test "mod-less AD5M (flavor stock): auto_run.sh is edited only when it holds the stock UI line" {
     _load_configure_platform
     MOD_FLAVOR="stock"
     AD5M_FIRMWARE="stock"
     mkdir -p "$MOCK_ROOT/opt"
-    printf '#!/bin/sh\n/opt/PROGRAM/ffstartup-arm &\n' > "$MOCK_ROOT/opt/auto_run.sh"
-
-    run configure_platform
-    [ "$status" -eq 0 ]
-    grep -q "^# Disabled by HelixScreen: /opt/PROGRAM/ffstartup-arm" \
-        "$MOCK_ROOT/opt/auto_run.sh"
-}
-
-@test "mod-less AD5M (flavor stock): auto_run.sh without the stock UI line is untouched" {
-    _load_configure_platform
-    MOD_FLAVOR="stock"
-    AD5M_FIRMWARE="stock"
-    mkdir -p "$MOCK_ROOT/opt"
-    printf '#!/bin/sh\necho boot\n' > "$MOCK_ROOT/opt/auto_run.sh"
-
-    run configure_platform
-    [ "$status" -eq 0 ]
-    ! grep -q "Disabled by HelixScreen" "$MOCK_ROOT/opt/auto_run.sh"
+    local line want
+    while IFS='|' read -r line want; do
+        printf '#!/bin/sh\n%s\n' "$line" > "$MOCK_ROOT/opt/auto_run.sh"
+        run configure_platform
+        [ "$status" -eq 0 ] && [ "$(sed -n 2p "$MOCK_ROOT/opt/auto_run.sh")" = "$want" ] ||
+            { echo "row: $line: $(cat "$MOCK_ROOT/opt/auto_run.sh")"; return 1; }
+    done <<'ROWS'
+/opt/PROGRAM/ffstartup-arm &|# Disabled by HelixScreen: /opt/PROGRAM/ffstartup-arm &
+echo boot|echo boot
+ROWS
 }

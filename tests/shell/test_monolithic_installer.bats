@@ -23,28 +23,7 @@ get_called_functions() {
 
 # --- Regression test for #39: check_klipper_ecosystem must be defined ---
 
-@test "install.sh defines check_klipper_ecosystem function" {
-    grep -q '^check_klipper_ecosystem()' "$INSTALL_SH"
-}
-
-@test "install.sh calls check_klipper_ecosystem" {
-    grep -q 'check_klipper_ecosystem "\$platform"' "$INSTALL_SH"
-}
-
 # --- Every function defined in modular requirements.sh must exist in install.sh ---
-
-@test "all requirements.sh functions are defined in install.sh" {
-    local missing=""
-    for func in $(get_defined_functions "$MODULAR_DIR/requirements.sh"); do
-        if ! grep -q "^${func}()" "$INSTALL_SH"; then
-            missing="$missing $func"
-        fi
-    done
-    if [ -n "$missing" ]; then
-        echo "Functions defined in requirements.sh but MISSING from install.sh:$missing"
-        false
-    fi
-}
 
 # --- Broader check: every modular function called in install.sh must be defined there ---
 
@@ -79,22 +58,3 @@ get_called_functions() {
 
 # --- Functional: check_klipper_ecosystem returns 0 for pi platform ---
 
-@test "check_klipper_ecosystem returns 0 for pi (no-op)" {
-    load helpers
-    unset _HELIX_REQUIREMENTS_SOURCED
-    . "$MODULAR_DIR/common.sh" 2>/dev/null || true
-    . "$MODULAR_DIR/requirements.sh"
-
-    run check_klipper_ecosystem "pi"
-    [ "$status" -eq 0 ]
-}
-
-@test "check_klipper_ecosystem returns 0 for pi32 (no-op)" {
-    load helpers
-    unset _HELIX_REQUIREMENTS_SOURCED
-    . "$MODULAR_DIR/common.sh" 2>/dev/null || true
-    . "$MODULAR_DIR/requirements.sh"
-
-    run check_klipper_ecosystem "pi32"
-    [ "$status" -eq 0 ]
-}

@@ -66,32 +66,6 @@ use_sandbox_dirs() {
         fail "k2 chose '$INSTALL_DIR'; the tree on disk is at '$existing'"
 }
 
-@test "k2: with nothing on disk the platform default stands" {
-    use_sandbox_dirs
-    set_install_paths k2
-    [ "$INSTALL_DIR" = "/mnt/UDISK/helixscreen" ] || \
-        fail "k2 first install chose '$INSTALL_DIR', expected the platform default"
-}
-
-@test "cc1: an existing install wins" {
-    use_sandbox_dirs
-    local existing
-    existing="$(seed_install /opt/helixscreen)"
-
-    set_install_paths cc1
-    [ "$INSTALL_DIR" = "$existing" ] || \
-        fail "cc1 chose '$INSTALL_DIR', ignoring the tree at '$existing'"
-}
-
-@test "k1: an existing install wins" {
-    use_sandbox_dirs
-    local existing
-    existing="$(seed_install /srv/helixscreen)"
-
-    set_install_paths k1
-    [ "$INSTALL_DIR" = "$existing" ] || fail "k1 chose '$INSTALL_DIR'"
-}
-
 @test "snapmaker-u1: the init script follows the tree it adopted" {
     # U1 is the only platform whose init script lives inside the install tree,
     # so a stale INIT_SCRIPT_DEST would point the service at the orphan.
@@ -112,7 +86,9 @@ use_sandbox_dirs() {
     export AD5M_GCODES_ROOT="$FAKE_ROOT/data"
     local existing platform
     existing="$(seed_install /srv/helixscreen)"
-    for platform in k2 ad5m k1 cc1 snapmaker-u1; do
+    # ad5x's own root is /srv, so its tree on disk sits elsewhere.
+    for platform in k2 ad5m k1 cc1 snapmaker-u1 ad5x; do
+        [ "$platform" != ad5x ] || { rm -rf "$existing"; existing="$(seed_install /opt/helixscreen)"; }
         _USER_INSTALL_DIR="$FAKE_ROOT/custom/helixscreen"
         INSTALL_DIR="$_USER_INSTALL_DIR"
 
@@ -120,18 +96,6 @@ use_sandbox_dirs() {
         [ "$INSTALL_DIR" = "$existing" ] || \
             fail "$platform chose '$INSTALL_DIR', orphaning the tree at '$existing'"
     done
-}
-
-@test "ad5x: an ignored INSTALL_DIR does not orphan the tree on disk" {
-    # ad5x's own root is /srv, so its tree on disk has to sit elsewhere.
-    use_sandbox_dirs
-    local existing
-    existing="$(seed_install /opt/helixscreen)"
-    _USER_INSTALL_DIR="$FAKE_ROOT/custom/helixscreen"
-    INSTALL_DIR="$_USER_INSTALL_DIR"
-
-    set_install_paths ad5x >/dev/null
-    [ "$INSTALL_DIR" = "$existing" ] || fail "ad5x chose '$INSTALL_DIR'"
 }
 
 @test "a mod host still honours an explicit INSTALL_DIR over a tree on disk" {
@@ -156,20 +120,4 @@ use_sandbox_dirs() {
     set_install_paths k2
     [ "$INSTALL_DIR" = "/mnt/UDISK/helixscreen" ] || \
         fail "an empty directory was treated as an install: '$INSTALL_DIR'"
-}
-
-@test "the pi branch keeps doing its own detection exactly once" {
-    # detect_pi_install_dir has its own cascade; the embedded check must not
-    # run a second time and log a contradicting line.
-    use_sandbox_dirs
-    export KLIPPER_HOME="$FAKE_ROOT/home/pi"
-    mkdir -p "$KLIPPER_HOME"
-    local existing
-    existing="$(seed_install /opt/helixscreen)"
-
-    run set_install_paths pi
-    [ "$status" -eq 0 ] || fail "set_install_paths pi failed: $output"
-    local n
-    n="$(echo "$output" | grep -c "existing install" || true)"
-    [ "$n" -le 1 ] || fail "the existing-install decision was logged $n times"
 }

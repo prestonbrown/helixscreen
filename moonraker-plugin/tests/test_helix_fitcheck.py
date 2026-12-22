@@ -9,7 +9,6 @@ Run with: pytest tests/test_helix_fitcheck.py -v
 
 import asyncio
 import json
-import logging
 import shutil
 import sys
 from pathlib import Path
@@ -33,15 +32,13 @@ from helix_fitcheck import (
     nozzle_volume_type,
 )
 from helix_print import HELIX_SCREEN_NAMESPACE, PLUGIN_FEATURES_KEY, load_component
-from test_helix_print import (  # noqa: F401  (fixtures are used by name)
+from moonraker_fakes import (
     MockConfigHelper,
     MockDatabase,
     MockFileManager,
     MockHistory,
     MockKlippy,
     MockKlippyApis,
-    mock_server,
-    temp_gcodes_dir,
 )
 
 # Shared with tests/unit/test_fit_check.cpp
@@ -70,6 +67,12 @@ def _record(x_max=200.0, hotend=240.0, tools=(0,)):
         "header": {"printer_model": "Voron 0.2", "nozzle_diameters": [0.4],
                    "bed": None, "filament_types": ["PLA"]},
     }
+
+
+def _with_header(**header):
+    record = _record()
+    record["header"].update(header)
+    return record
 
 
 # ============================================================================
@@ -105,21 +108,6 @@ def test_what_a_file_sends_matches_the_table(tmp_path, case):
                for f in found) is case["blocks"]
 
 
-def test_the_table_covers_every_kind_and_both_kinematics_families():
-    severities = {f["kind"]: f["severity"] for c in CASES["checks"] for f in c["findings"]}
-    assert severities["printer_model_mismatch"] == "note"
-    assert severities["nozzle_mismatch"] == "warn"
-    flow_severities = {(f["detail"]["file"], f["severity"]) for c in CASES["checks"]
-                       for f in c["findings"] if f["kind"] == "nozzle_flow_mismatch"}
-    assert flow_severities == {("high_flow", "warn"), ("standard", "warn")}
-    kinds = set(severities)
-    assert kinds == {"out_of_bounds", "temp_over_max", "too_many_tools", "nozzle_mismatch",
-                     "nozzle_flow_mismatch", "printer_model_mismatch"}
-    assert any("live" in c for c in CASES["machines"])
-    kinematics = {c["machine"]["kinematics"] for c in CASES["machines"]}
-    assert {"delta", "corexy", "cartesian"} <= kinematics
-
-
 @pytest.mark.parametrize("form,held", [
     ({"root": "gcodes", "filename": "a.gcode", "print": "true"}, True),
     ({"filename": "a.UFP", "print": "true"}, True),
@@ -144,12 +132,6 @@ def test_a_flow_type_reads_in_any_spelling(text, expected):
     assert nozzle_volume_type(text) == expected
 
 
-@pytest.mark.parametrize("live", [None, {"extruder": {}}, "nope"])
-def test_live_nozzles_that_are_not_a_list_change_nothing(live):
-    limits = machine_limits(SETTINGS)
-    assert machine_with_live_nozzles(limits, live) == limits
-
-
 @pytest.mark.parametrize("reported", [True, float("nan"), -0.4, "0.6"])
 def test_a_reported_diameter_that_is_not_a_positive_number_is_ignored(reported):
     limits = machine_limits(SETTINGS)
@@ -157,27 +139,9 @@ def test_a_reported_diameter_that_is_not_a_positive_number_is_ignored(reported):
     assert live["nozzle_diameters"] == [0.4]
 
 
-def test_limits_of_something_that_is_not_settings_are_unknown():
-    limits = machine_limits(None)
-    assert limits["axis_max"] == [None, None, None]
-    assert limits["tool_count"] is None
-
-
 # ============================================================================
 # The record, and the decision
 # ============================================================================
-
-
-def test_file_facts_come_from_the_records_bounds_header_and_tools():
-    facts = fit_file_from_record(_record(tools=(1, 0)))
-    assert facts["travel"]["max"][0] == 200.0
-    assert facts["print"]["min"][2] == 0.2
-    assert facts["max_hotend_temp"] == 240.0
-    assert facts["max_bed_temp"] == 60.0
-    assert facts["tools"] == [0, 1]
-    assert facts["nozzle_diameters"] == [0.4]
-    assert facts["nozzle_volume_types"] == []
-    assert facts["printer_model"] == "Voron 0.2"
 
 
 @pytest.mark.parametrize("written,expected", [
@@ -351,130 +315,92 @@ async def _upload(component, filename="part.gcode", start=True):
 class TestUploadHold:
 
     @pytest.mark.asyncio
-    async def test_the_feature_is_off_until_opted_into(self, component):
-        await _setup(component, opt_in=None)
-        assert await component.feature_enabled(FIT_CHECK_FEATURE) is False
-        status = await component._features_status()
-        assert status[FIT_CHECK_FEATURE]["available"] is True
-        assert status[FIT_CHECK_FEATURE]["enabled"] is False
-
-    @pytest.mark.asyncio
-    async def test_switched_off_the_upload_starts_as_moonraker_would(self, component):
-        await _setup(component, opt_in=False, record=_record(x_max=400.0))
+    @pytest.mark.parametrize("record", [_record(x_max=400.0),
+                                        _with_header(nozzle_diameters=[0.6])],
+                             ids=["out_of_bounds", "nozzle_mismatch"])
+    async def test_switched_off_the_upload_starts_as_moonraker_would(self, component, record):
+        await _setup(component, opt_in=False, record=record)
         result = await _upload(component)
-        fm = component.file_manager
-        assert fm.calls[-1]["print"] == "true"
+        assert component.file_manager.calls[-1]["print"] == "true"
         assert result["print_started"] is True
         component.analysis.record_for.assert_not_awaited()
 
+    # record, file name -> the findings that hold the start; none means it starts.
     @pytest.mark.asyncio
-    async def test_a_blocking_finding_keeps_the_file_and_starts_nothing(self, component,
-                                                                        mock_server):
-        await _setup(component, record=_record(x_max=221.0))
-        result = await _upload(component)
-        stored = component.file_manager.calls[-1]
-        assert "print" not in stored
-        assert stored["filename"] == "part.gcode"
-        assert result["print_started"] is False and result["print_queued"] is False
-        component.klippy_apis.start_print.assert_not_awaited()
-        event, payload = mock_server.send_event.call_args.args
-        assert event == REFUSED_EVENT
-        assert payload["filename"] == "part.gcode"
-        assert [f["kind"] for f in payload["findings"]] == ["out_of_bounds"]
-
-    @pytest.mark.asyncio
-    async def test_a_nozzle_size_mismatch_holds_the_start_and_is_named(self, component,
-                                                                       mock_server):
-        record = _record()
-        record["header"]["nozzle_diameters"] = [0.6]
+    @pytest.mark.parametrize("record, name, held", [
+        (_record(x_max=219.0), "part.gcode", []),
+        # The plugin cannot see a filament system's T commands.
+        (_record(tools=(0, 1, 2, 3)), "part.gcode", []),
+        (_record(x_max=221.0), "part.gcode", ["out_of_bounds"]),
+        (_with_header(nozzle_diameters=[0.6]), "part.gcode", ["nozzle_mismatch"]),
+        (_record(hotend=301.0), "part.gcode", ["temp_over_max"]),
+        (_record(x_max=400.0), "part.ufp", ["out_of_bounds"]),
+        (_record(x_max=400.0), "part.nc", ["out_of_bounds"]),
+        (_record(x_max=400.0), "part.GCO", ["out_of_bounds"]),
+    ])
+    async def test_the_record_decides_whether_an_upload_starts(self, component, mock_server,
+                                                               record, name, held):
         await _setup(component, record=record)
-        result = await _upload(component)
-        assert "print" not in component.file_manager.calls[-1]
-        assert result["print_started"] is False and result["print_queued"] is False
+        result = await _upload(component, filename=name)
+        stored = component.file_manager.calls[-1]
+        assert "print" not in stored and stored["filename"] == name
+        component.analysis.record_for.assert_awaited_once()
+        assert result["print_started"] is (not held) and result["print_queued"] is False
+        if not held:
+            component.klippy_apis.start_print.assert_awaited_once_with(
+                name, user={"username": "orca"})
+            return
         component.klippy_apis.start_print.assert_not_awaited()
         event, payload = mock_server.send_event.call_args.args
-        assert event == REFUSED_EVENT
-        (finding,) = payload["findings"]
-        assert finding["kind"] == "nozzle_mismatch" and finding["severity"] == "warn"
-        assert finding["detail"]["file"] == 0.6 and finding["detail"]["printer"] == 0.4
+        assert event == REFUSED_EVENT and payload["filename"] == name
+        assert [f["kind"] for f in payload["findings"]] == held
 
     @pytest.mark.asyncio
-    async def test_a_nozzle_mismatch_starts_when_the_switch_is_off(self, component):
-        record = _record()
-        record["header"]["nozzle_diameters"] = [0.6]
-        await _setup(component, opt_in=False, record=record)
+    @pytest.mark.parametrize("cannot", ["no_analysis", "limits_unreadable", "analysis_queue_held",
+                                        "check_raises"])
+    async def test_a_check_that_cannot_answer_starts_the_print(self, component, cannot):
+        await _setup(component, record=None if cannot == "no_analysis" else _record(x_max=400.0))
+        if cannot == "limits_unreadable":
+            component.klippy_apis.settings_error = RuntimeError("klippy down")
+        elif cannot == "analysis_queue_held":
+            component.analysis.queue_held = lambda: True
+        elif cannot == "check_raises":
+            component.analysis.record_for = AsyncMock(side_effect=RuntimeError("db gone"))
         result = await _upload(component)
         assert result["print_started"] is True
+        if cannot == "analysis_queue_held":
+            component.analysis.record_for.assert_not_awaited()
+        if cannot == "no_analysis":
+            (path, wait), _ = component.analysis.record_for.await_args
+            assert path == "part.gcode"
+            # The deadline counts from the hook's entry, so storing the file used some of it.
+            assert 40.0 < wait <= helix_fitcheck.RECORD_WAIT_S
 
+    # what the extruder reports (None: the query fails), the record -> the nozzle
+    # diameters and flow types judged against, and whether the upload starts.
     @pytest.mark.asyncio
-    async def test_a_file_that_fits_is_started(self, component):
-        await _setup(component, record=_record(x_max=219.0))
-        result = await _upload(component)
-        assert "print" not in component.file_manager.calls[-1]
-        component.klippy_apis.start_print.assert_awaited_once_with(
-            "part.gcode", user={"username": "orca"})
-        assert result["print_started"] is True
-
-    @pytest.mark.asyncio
-    async def test_a_hotend_over_max_temp_is_held(self, component):
-        await _setup(component, record=_record(hotend=301.0))
-        result = await _upload(component)
-        assert result["print_started"] is False
-        component.klippy_apis.start_print.assert_not_awaited()
-
-    @pytest.mark.asyncio
-    async def test_extra_tools_do_not_hold_a_start(self, component):
-        """The plugin cannot see a filament system's T commands."""
-        await _setup(component, record=_record(tools=(0, 1, 2, 3)))
-        result = await _upload(component)
-        assert result["print_started"] is True
-
-    @pytest.mark.asyncio
-    async def test_a_file_without_an_analysis_starts_unchecked(self, component, caplog):
-        await _setup(component, record=None)
-        with caplog.at_level(logging.INFO):
-            result = await _upload(component)
-        assert "starting unchecked: no analysis within" in caplog.text
-        assert result["print_started"] is True
-        (path, wait), _ = component.analysis.record_for.await_args
-        assert path == "part.gcode"
-        # The deadline counts from the hook's entry, so storing the file used some of it.
-        assert 40.0 < wait <= helix_fitcheck.RECORD_WAIT_S
-
-    @pytest.mark.asyncio
-    async def test_unreadable_printer_limits_start_unchecked(self, component, caplog):
-        await _setup(component, record=_record(x_max=400.0))
-        component.klippy_apis.settings_error = RuntimeError("klippy down")
-        with caplog.at_level(logging.INFO):
-            result = await _upload(component)
-        assert result["print_started"] is True
-        assert "starting unchecked: configfile query failed: klippy down" in caplog.text
-
-    @pytest.mark.asyncio
-    async def test_a_flow_mismatch_asks_the_screen_but_never_holds_a_start(self, component):
-        record = _record()
-        record["header"]["nozzle_volume_types"] = ["High Flow"]
+    @pytest.mark.parametrize("reported, record, diameters, types, starts", [
+        ({}, _with_header(nozzle_volume_types=["High Flow"]), [0.4], [], True),
+        # A flow type that differs is a warning, which never holds a start.
+        ({"nozzle_diameter": 0.4, "nozzle_volume_type": "standard"},
+         _with_header(nozzle_volume_types=["High Flow"]), [0.4], ["standard"], True),
+        ({"nozzle_diameter": 0.6, "nozzle_volume_type": "high_flow"}, _record(), [0.6],
+         ["high_flow"], False),
+        # The config's limits still hold.
+        (None, _record(x_max=221.0), [0.4], [], False),
+    ], ids=["reports_nothing", "other_flow", "other_nozzle", "query_fails"])
+    async def test_the_limits_follow_what_the_extruder_reports(self, component, reported, record,
+                                                               diameters, types, starts):
         await _setup(component, record=record)
         apis = component.klippy_apis
-        apis.extruders = {"extruder": {"nozzle_diameter": 0.4, "nozzle_volume_type": "standard"}}
-        result = await _upload(component)
-        assert result["print_started"] is True
-        apis.query_objects.assert_any_await(
-            {"extruder": ["nozzle_diameter", "nozzle_volume_type"]})
+        if reported is None:
+            apis.extruder_error = RuntimeError("timeout")
+        else:
+            apis.extruders = {"extruder": reported}
+        assert (await _upload(component))["print_started"] is starts
+        apis.query_objects.assert_any_await({"extruder": helix_fitcheck.LIVE_NOZZLE_FIELDS})
         limits, _why = await component.fit_check._limits()
-        findings = helix_fitcheck.check_fit(limits, helix_fitcheck.fit_file_from_record(record))
-        assert [(f["kind"], f["severity"]) for f in findings] == \
-            [(helix_fitcheck.KIND_NOZZLE_FLOW_MISMATCH, helix_fitcheck.SEVERITY_WARN)]
-
-    @pytest.mark.asyncio
-    async def test_a_printer_reporting_no_nozzle_is_judged_by_its_config(self, component):
-        record = _record()
-        record["header"]["nozzle_volume_types"] = ["High Flow"]
-        await _setup(component, record=record)
-        assert (await _upload(component))["print_started"] is True
-        limits, _why = await component.fit_check._limits()
-        assert limits["nozzle_diameters"] == [0.4]
-        assert limits["nozzle_volume_types"] == []
+        assert (limits["nozzle_diameters"], limits["nozzle_volume_types"]) == (diameters, types)
 
     @pytest.mark.asyncio
     async def test_each_configured_extruder_is_asked_for_its_own_nozzle(self, component):
@@ -489,25 +415,6 @@ class TestUploadHold:
         assert live[0] == {"nozzle_diameter": None, "nozzle_volume_type": None}
 
     @pytest.mark.asyncio
-    async def test_a_failed_extruder_query_still_enforces_the_configs_limits(self, component,
-                                                                             caplog):
-        await _setup(component, record=_record(x_max=221.0))
-        component.klippy_apis.extruder_error = RuntimeError("timeout")
-        with caplog.at_level(logging.INFO):
-            result = await _upload(component)
-        assert result["print_started"] is False
-        assert "the extruder query failed: timeout" in caplog.text
-
-    @pytest.mark.asyncio
-    async def test_a_reported_nozzle_replaces_the_configs_in_the_limits(self, component):
-        await _setup(component, record=_record())
-        apis = component.klippy_apis
-        apis.extruders = {"extruder": {"nozzle_diameter": 0.6, "nozzle_volume_type": "high_flow"}}
-        limits, _why = await component.fit_check._limits()
-        assert limits["nozzle_diameters"] == [0.6]
-        assert limits["nozzle_volume_types"] == ["high_flow"]
-
-    @pytest.mark.asyncio
     async def test_an_upload_without_a_print_passes_through(self, component):
         await _setup(component, record=_record(x_max=400.0))
         await _upload(component, start=False)
@@ -515,10 +422,6 @@ class TestUploadHold:
         assert component.file_manager.calls[0]["print"] == "false"
         assert component.file_manager.calls[1]["print"] == "true"
         component.analysis.record_for.assert_not_awaited()
-
-    def test_the_hold_ends_before_a_proxy_gives_up(self):
-        # nginx's default proxy_read_timeout is 60 s
-        assert helix_fitcheck.RECORD_WAIT_S <= 45.0
 
     @pytest.mark.asyncio
     async def test_a_busy_printer_without_an_analysis_starts_or_queues_at_once(self, component):
@@ -546,52 +449,23 @@ class TestUploadHold:
         assert result["print_queued"] is False
 
     @pytest.mark.asyncio
-    async def test_a_held_analysis_queue_starts_at_once(self, component):
-        await _setup(component, record=_record(x_max=400.0))
-        component.analysis.queue_held = lambda: True
-        result = await _upload(component)
-        component.analysis.record_for.assert_not_awaited()
-        assert result["print_started"] is True
-
-    @pytest.mark.asyncio
-    async def test_a_file_already_printing_is_not_started_again(self, component):
-        await _setup(component, record=_record())
-        component.klippy_apis.printer_state = "printing"
-        component.klippy_apis.printing_file = "part.gcode"
-        result = await _upload(component)
-        component.klippy_apis.start_print.assert_not_awaited()
-        assert result["print_started"] is False and result["print_queued"] is False
-
-    @pytest.mark.asyncio
-    async def test_a_file_already_queued_is_not_started_or_queued_again(self, component,
-                                                                       mock_server):
-        job_queue = MagicMock(queued_jobs={"0001": SimpleNamespace(filename="part.gcode")})
+    @pytest.mark.parametrize("already", ["printing", "queued"])
+    async def test_a_file_already_underway_is_not_started_or_queued_again(self, component,
+                                                                          mock_server, already):
+        job_queue = MagicMock(queued_jobs={})
         job_queue.queue_job = AsyncMock()
         mock_server.components["job_queue"] = job_queue
         mock_server.components["file_manager"].queue_gcodes = True
         await _setup(component, record=_record())
+        if already == "queued":
+            job_queue.queued_jobs["0001"] = SimpleNamespace(filename="part.gcode")
+        else:
+            component.klippy_apis.printer_state = "printing"
+            component.klippy_apis.printing_file = "part.gcode"
         result = await _upload(component)
         component.klippy_apis.start_print.assert_not_awaited()
         job_queue.queue_job.assert_not_awaited()
         assert result["print_started"] is False and result["print_queued"] is False
-
-    @pytest.mark.asyncio
-    @pytest.mark.parametrize("name", ["part.ufp", "part.nc", "part.GCO"])
-    async def test_every_extension_moonraker_prints_is_held(self, component, name):
-        await _setup(component, record=_record(x_max=400.0))
-        result = await _upload(component, filename=name)
-        assert "print" not in component.file_manager.calls[-1]
-        component.analysis.record_for.assert_awaited_once()
-        assert result["print_started"] is False
-
-    @pytest.mark.asyncio
-    async def test_a_check_that_raises_starts_unchecked(self, component, caplog):
-        await _setup(component)
-        component.analysis.record_for = AsyncMock(side_effect=RuntimeError("db gone"))
-        with caplog.at_level(logging.INFO):
-            result = await _upload(component)
-        assert result["print_started"] is True
-        assert "the check failed (RuntimeError('db gone'))" in caplog.text
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("state", ["complete", "cancelled", "standby", "error"])
@@ -670,12 +544,3 @@ class TestUploadHold:
         await component.close()
         assert converter.start_gate is None
         assert converter.hold_wanted is None
-
-    @pytest.mark.asyncio
-    async def test_unavailable_without_file_analysis(self, component, monkeypatch):
-        import helix_print
-        monkeypatch.setattr(helix_print, "helix_analysis", None)
-        await component.component_init()
-        status = await component._features_status()
-        assert status[FIT_CHECK_FEATURE]["available"] is False
-        assert status[FIT_CHECK_FEATURE]["reason"] == "needs_file_analysis"

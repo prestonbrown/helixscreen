@@ -32,27 +32,11 @@ staged() {
     printf '%s' "$TMP_DIR/helixscreen.zip"
 }
 
-@test "a relative source stages a readable archive" {
+@test "a relative source is staged by absolute path and reads as the archive" {
     cd "$WORK"
     run use_local_tarball "pkg.zip"
     [ "$status" -eq 0 ]
-    [ -r "$(staged)" ]
-    [ "$(cat "$(staged)")" = "payload" ]
-}
-
-@test "a relative source is staged by absolute path, so the link cannot dangle" {
-    cd "$WORK"
-    use_local_tarball "pkg.zip" >/dev/null
-    [ -L "$(staged)" ]
-    case "$(readlink "$(staged)")" in
-        /*) ;;
-        *) echo "link target is not absolute: $(readlink "$(staged)")" >&2; return 1 ;;
-    esac
-}
-
-@test "an absolute source stages a readable archive" {
-    run use_local_tarball "$WORK/pkg.zip"
-    [ "$status" -eq 0 ]
+    [[ "$(readlink "$(staged)")" == /* ]] || { echo "$(staged)"; false; }
     [ "$(cat "$(staged)")" = "payload" ]
 }
 

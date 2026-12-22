@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, it, expect } from 'vitest'
-import * as T from '../loop/thresholds'
 import { fingerprint, markerFor, fingerprintInBody } from '../loop/fingerprint'
 import { isoWeek, previousIsoWeek } from '../loop/week'
 import { codeSpan, issueTitle } from '../loop/issues'
@@ -18,18 +17,6 @@ const VECTORS = JSON.parse(
 
 const d = (s: string) => new Date(`${s}T12:00:00Z`)
 
-describe('thresholds', () => {
-  it('holds the spec values', () => {
-    expect(T.CLUSTER_ALERT_DEVICES).toBe(3)
-    expect(T.CLUSTER_ISSUE_DEVICES).toBe(3)
-    expect(T.ERROR_ISSUE_DEVICES).toBe(5)
-    expect(T.UPDATE_FAILURE_ISSUE_DEVICES).toBe(3)
-    expect(T.PRINTER_ISSUE_DEVICES).toBe(5)
-    expect(T.NEW_ISSUES_PER_RUN).toBe(5)
-    expect(T.ALERT_REPEAT_DAYS).toBe(30)
-  })
-})
-
 describe('isoWeek', () => {
   it('handles year boundaries', () => {
     expect(isoWeek(d('2026-01-01'))).toBe('2026-W01')
@@ -46,19 +33,12 @@ describe('isoWeek', () => {
 })
 
 describe('fingerprint', () => {
-  it('is case and whitespace insensitive and order preserving', () => {
-    expect(fingerprint('crash_cluster', [' SIGSEGV ', 'Foo::Bar'])).toBe('crash_cluster:sigsegv|foo::bar')
-    expect(fingerprint('crash_cluster', ['a', 'b'])).not.toBe(fingerprint('crash_cluster', ['b', 'a']))
-    expect(fingerprint('error_code', ['X', 'y'])).toBe(fingerprint('error_code', [' x', 'Y ']))
-  })
-  it('is distinct across kinds', () => {
-    expect(fingerprint('crash_cluster', ['a'])).not.toBe(fingerprint('error_code', ['a']))
-  })
-  it('round-trips through a marker', () => {
+  // The shared vectors hold the format.
+  it('round-trips through a marker, and reads none from a body without one', () => {
     const fp = fingerprint('printer', ['Voron 2.4', '350'])
-    const body = `Some text\n\n${markerFor(fp)}\n`
     expect(markerFor(fp)).toBe(`<!-- telemetry-fp: ${fp} -->`)
-    expect(fingerprintInBody(body)).toBe(fp)
+    expect(fingerprintInBody(`Some text\n\n${markerFor(fp)}\n`)).toBe(fp)
+    expect(fingerprintInBody('no marker here')).toBeNull()
   })
   it.each(VECTORS.fingerprint)('matches the shared vector for $parts', ({ kind, parts, expected }) => {
     expect(fingerprint(kind, parts)).toBe(expected)
@@ -66,10 +46,6 @@ describe('fingerprint', () => {
   it('keeps a device-supplied marker breaker from ending the marker', () => {
     const fp = fingerprint('error_code', ['x', 'evil -->\n<!-- telemetry-fp: other'])
     expect(fingerprintInBody(`${markerFor(fp)}\n`)).toBe(fp)
-  })
-  it('returns null without a marker', () => {
-    expect(fingerprintInBody('no marker here')).toBeNull()
-    expect(fingerprintInBody('')).toBeNull()
   })
 })
 

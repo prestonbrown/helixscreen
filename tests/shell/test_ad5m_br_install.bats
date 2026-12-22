@@ -24,54 +24,22 @@ teardown() {
         build/ad5m-br/bin/libhelix-bluetooth.so
 }
 
-@test "install: produces /opt/helixscreen/bin/helix-screen" {
+@test "install: lays down the whole /opt/helixscreen tree, without writable state or source scaffolding" {
+    echo stub > build/ad5m-br/bin/libhelix-bluetooth.so
     run make install PLATFORM_TARGET=ad5m-br DESTDIR="$STAGE_DIR"
-    [ "$status" -eq 0 ] || {
-        echo "install failed: $output"
-        return 1
-    }
-    [ -x "$STAGE_DIR/opt/helixscreen/bin/helix-screen" ]
-}
+    [ "$status" -eq 0 ] || fail "install failed: $output"
 
-@test "install: produces ui_xml/ tree" {
-    run make install PLATFORM_TARGET=ad5m-br DESTDIR="$STAGE_DIR"
-    [ "$status" -eq 0 ]
-    [ -d "$STAGE_DIR/opt/helixscreen/ui_xml" ]
-    [ -f "$STAGE_DIR/opt/helixscreen/ui_xml/globals.xml" ]
-}
-
-@test "install: produces assets/config/printer_database.json" {
-    run make install PLATFORM_TARGET=ad5m-br DESTDIR="$STAGE_DIR"
-    [ "$status" -eq 0 ]
-    [ -f "$STAGE_DIR/opt/helixscreen/assets/config/printer_database.json" ]
-}
-
-@test "install: includes AD5M kmod hook" {
-    run make install PLATFORM_TARGET=ad5m-br DESTDIR="$STAGE_DIR"
-    [ "$status" -eq 0 ]
-    [ -f "$STAGE_DIR/opt/helixscreen/assets/config/platform/hooks-ad5m-kmod.sh" ]
-}
-
-@test "install: data_root_resolver finds the installed tree" {
-    # With binary at /opt/helixscreen/bin/helix-screen, the resolver strips /bin
-    # and checks /opt/helixscreen/ui_xml. Verify that directory structure exists.
-    run make install PLATFORM_TARGET=ad5m-br DESTDIR="$STAGE_DIR"
-    [ "$status" -eq 0 ]
-    [ -d "$STAGE_DIR/opt/helixscreen/ui_xml" ]
-}
-
-@test "install: does NOT create writable state (config/, cache/, log/)" {
-    run make install PLATFORM_TARGET=ad5m-br DESTDIR="$STAGE_DIR"
-    [ "$status" -eq 0 ]
-    # Runtime state belongs under /data, not /opt — installer doesn't create it
-    [ ! -d "$STAGE_DIR/opt/helixscreen/config" ] || {
-        echo "Unexpected /opt/helixscreen/config/ in install output"
-        return 1
-    }
-    [ ! -d "$STAGE_DIR/opt/helixscreen/cache" ] || {
-        echo "Unexpected /opt/helixscreen/cache/ in install output"
-        return 1
-    }
+    local root="$STAGE_DIR/opt/helixscreen" f
+    [ -x "$root/bin/helix-screen" ]
+    # The Bluetooth plugin sits beside the binary that dlopen()s it.
+    for f in bin/libhelix-bluetooth.so ui_xml/globals.xml assets/config/printer_database.json \
+             assets/config/platform/hooks-ad5m-kmod.sh; do
+        [ -f "$root/$f" ] || fail "missing $f"
+    done
+    # Runtime state belongs under /data, not /opt.
+    [ ! -d "$root/config" ] && [ ! -d "$root/cache" ] || fail "writable state in the install tree"
+    f=$(find "$root/ui_xml" \( -name 'CMakeLists.txt' -o -name '*.cmake' -o -name '*.c' -o -name '*.h' \) -type f)
+    [ -z "$f" ] || fail "source scaffolding shipped: $f"
 }
 
 @test "install: DESTDIR is mandatory — no install into system paths" {
@@ -83,28 +51,6 @@ teardown() {
         echo "$output"
         return 1
     }
-}
-
-@test "install: ui_xml/ excludes source-tree build scaffolding" {
-    run make install PLATFORM_TARGET=ad5m-br DESTDIR="$STAGE_DIR"
-    [ "$status" -eq 0 ]
-    # None of these should appear under the installed ui_xml/ tree
-    ! find "$STAGE_DIR/opt/helixscreen/ui_xml" \
-        \( -name 'CMakeLists.txt' -o -name '*.cmake' -o -name '*.c' -o -name '*.h' \) \
-        -type f | grep -q . || {
-        echo "Unexpected source scaffolding shipped in install tree:"
-        find "$STAGE_DIR/opt/helixscreen/ui_xml" \
-            \( -name 'CMakeLists.txt' -o -name '*.cmake' -o -name '*.c' -o -name '*.h' \) \
-            -type f
-        return 1
-    }
-}
-
-@test "install: puts the Bluetooth plugin beside the binary that dlopen()s it" {
-    echo 'stub' > build/ad5m-br/bin/libhelix-bluetooth.so
-    run make install PLATFORM_TARGET=ad5m-br DESTDIR="$STAGE_DIR"
-    [ "$status" -eq 0 ]
-    [ -f "$STAGE_DIR/opt/helixscreen/bin/libhelix-bluetooth.so" ]
 }
 
 @test "install: succeeds without a Bluetooth plugin on platforms that do not build one" {

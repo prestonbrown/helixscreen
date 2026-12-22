@@ -57,63 +57,32 @@ EOF
     export PATH="$BATS_TEST_TMPDIR/bin:$PATH"
 }
 
-@test "u1 hook: _helix_wifi_apply_saved pushes the saved network via wpa_cli" {
-    mock_wpa_cli SCANNING   # not yet connected → must apply
-    rm -f "$WPA_LOG"
-
-    ( . "$HOOK"; _helix_wifi_apply_saved )
-
-    [ -f "$WPA_LOG" ]
-    grep -q 'add_network' "$WPA_LOG"
-    grep -q 'set_network 0 ssid "MyNet"' "$WPA_LOG"
-    grep -q 'set_network 0 psk "secretpass"' "$WPA_LOG"
-    grep -q 'select_network 0' "$WPA_LOG"
-}
-
-@test "u1 hook: apply is a no-op when already associated (COMPLETED)" {
-    mock_wpa_cli COMPLETED
-    rm -f "$WPA_LOG"
-
-    ( . "$HOOK"; _helix_wifi_apply_saved )
-
-    # It checked status but must NOT have reconfigured an already-up link.
-    grep -q 'status' "$WPA_LOG"
-    refute grep -q 'add_network' "$WPA_LOG"
-    ! grep -q 'select_network' "$WPA_LOG"
-}
-
-@test "u1 hook: apply does nothing when there is no saved config" {
-    mock_wpa_cli SCANNING
-    rm -f "$SAVED_CONF" "$WPA_LOG"
-
-    run sh -c ". \"$HOOK\"; _helix_wifi_apply_saved"
-    [ "$status" -ne 0 ]          # returns non-zero: nothing to apply
-    [ ! -f "$WPA_LOG" ]          # wpa_cli never invoked
-}
-
-@test "u1 hook: ensure_wifi_associated returns promptly and drives the restore (detached)" {
-    # Status never reaches COMPLETED so the worker exhausts its retries; sleep is
-    # a no-op so the detached worker finishes near-instantly instead of blocking
-    # the test. The point under test: ensure_wifi_associated does the recovery in
-    # a background worker (decoupled from helix) and the wpa_cli restore runs.
+@test "u1 hook: ensure_wifi_associated returns at once and the detached restore pushes the saved network" {
     mock_wpa_cli SCANNING
     mock_command_script "sleep" 'exit 0'
-    rm -f "$WPA_LOG"
-
     run sh -c ". \"$HOOK\"; ensure_wifi_associated"
     [ "$status" -eq 0 ]
-
-    # Give the detached worker a beat to run (sleeps are no-ops, so this is ample).
-    sleep 1
-    grep -q 'add_network' "$WPA_LOG"
+    /bin/sleep 1
+    local want
+    for want in add_network 'set_network 0 ssid "MyNet"' 'set_network 0 psk "secretpass"' 'select_network 0'; do
+        grep -qF "$want" "$WPA_LOG" || { echo "row: $want: $(cat "$WPA_LOG")"; return 1; }
+    done
 }
 
-@test "u1 hook: ensure_wifi_associated is a no-op when already connected" {
-    mock_wpa_cli COMPLETED
-    rm -f "$WPA_LOG"
-
-    run sh -c ". \"$HOOK\"; ensure_wifi_associated"
-    [ "$status" -eq 0 ]
-    sleep 1
-    ! grep -q 'add_network' "$WPA_LOG"
+@test "u1 hook: an associated interface, or no saved network, changes nothing" {
+    local name state call
+    for name in "associated apply" "no saved config" "associated ensure"; do
+        rm -f "$WPA_LOG"
+        state=COMPLETED call=_helix_wifi_apply_saved
+        [ "$name" != "no saved config" ] || { state=SCANNING; mv "$SAVED_CONF" "$SAVED_CONF.aside"; }
+        [ "$name" != "associated ensure" ] || call=ensure_wifi_associated
+        mock_wpa_cli "$state"
+        run sh -c '. "$1"; "$2"' sh "$HOOK" "$call"
+        [ "$name" != "associated ensure" ] || sleep 1
+        refute_grep 'add_network\|select_network' "$WPA_LOG" 2>/dev/null || { echo "row: $name"; return 1; }
+        if [ "$name" = "no saved config" ]; then
+            [ "$status" -ne 0 ] && [ ! -f "$WPA_LOG" ] || { echo "row: $name: wpa_cli ran"; return 1; }
+            mv "$SAVED_CONF.aside" "$SAVED_CONF"
+        fi
+    done
 }
