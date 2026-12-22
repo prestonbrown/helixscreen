@@ -171,6 +171,7 @@ class RotationDistanceRunner {
     helix::Subject has_marks_{};
     helix::Subject has_detail_{};
     helix::Subject mark_tenths_{};
+    helix::Subject asked_tenths_{};
     helix::Subject fed_tenths_{};
     helix::Subject marking_{};
     helix::Subject match_count_{};
@@ -190,6 +191,7 @@ class RotationDistanceRunner {
     Text<32> marks_;
     Text<24> moved_;
     Text<32> error_;
+    Text<48> target_;
     Text<24> new_value_;
     Text<48> back_;
     Text<48> skip_;

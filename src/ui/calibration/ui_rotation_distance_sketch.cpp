@@ -33,8 +33,10 @@ struct Sketch {
     int stage = 0;
     int mark = 0;     ///< tenths of a mm, 0 for none typed
     float fed = 0.0f; ///< tenths of a mm, as drawn
+    int asked = 0;    ///< tenths of a mm
     float opening = 1.0f;
     std::string readout;
+    std::string target;
 };
 
 Sketch* sketch_of(void* obj) {
@@ -58,6 +60,7 @@ void on_draw(lv_event_t* e) {
     const auto stage = static_cast<Stage>(s->stage);
     const bool feeding = stage == Stage::Extruding;
     const bool after = stage == Stage::Measure;
+    const bool result = stage == Stage::Result;
 
     const lv_color_t strand = theme_manager_get_color("warning");
     const lv_color_t mark_color = theme_manager_get_color("primary");
@@ -78,7 +81,18 @@ void on_draw(lv_event_t* e) {
                                   : static_cast<float>(rotation_distance::kSuggestedMarkMm) * 10.0f;
     const float px_per_tenth = (rim - top) / mark_tenths;
     const float moved = s->fed * px_per_tenth;
-    const float mark_y = top + moved;
+    // Where the mark is, and on the result where it should have stopped. The gap between them is
+    // a few pixels at scale, so it is drawn at least a line of text tall.
+    float mark_y = std::max(top, top + moved);
+    float target_y = top + static_cast<float>(s->asked) * px_per_tenth;
+    if (result) {
+        const float gap = std::max(std::fabs(target_y - mark_y),
+                                   static_cast<float>(lv_font_get_line_height(font)));
+        const bool short_feed = mark_y < target_y;
+        const float lower = std::min(std::max(mark_y, target_y), rim - 4.0f);
+        mark_y = short_feed ? lower - gap : lower;
+        target_y = short_feed ? lower : lower - gap;
+    }
 
     // The strand, through the tube and into the extruder.
     art::filament(layer, cx, y0, block_top + 2.0f, strand_w, 14.0f, moved, strand);
@@ -113,7 +127,7 @@ void on_draw(lv_event_t* e) {
 
     // The mark, and where it was before extruding.
     const float mark_half = strand_w * 1.2f;
-    if (feeding || after) {
+    if (feeding || after || result) {
         const std::string was = fmt::format("{:.0f} mm", mark_tenths / 10.0f);
         art::stroke(layer, {cx - tube_w, top}, {cx + tube_w, top}, mark_color, 2, LV_OPA_50, 4);
         art::text_centered(layer, was.c_str(), {x0 + (cx - tube_w * 1.2f - x0) / 2.0f, top}, font,
@@ -125,6 +139,23 @@ void on_draw(lv_event_t* e) {
             art::fill_triangle(layer, {ax - head * 0.7f, mark_y - head},
                                {ax + head * 0.7f, mark_y - head}, {ax, mark_y}, mark_color);
         }
+    }
+    if (result) {
+        const float x1 = cx + mark_half;
+        const float x2 = x0 + w;
+        const lv_color_t off = theme_manager_get_color("danger");
+        art::fill_rect(layer, cx - tube_w, std::min(mark_y, target_y), x2,
+                       std::max(mark_y, target_y), off, LV_OPA_30);
+        art::stroke(layer, {cx - tube_w, target_y}, {x2, target_y}, off, 2, LV_OPA_COVER, 4);
+        art::stroke(layer, {x1, mark_y}, {x2, mark_y}, mark_color, 2);
+        // Each label sits outside the band, on its own line's side.
+        const float up = static_cast<float>(lv_font_get_line_height(font)) * 0.65f;
+        const float sign = mark_y < target_y ? 1.0f : -1.0f;
+        const float mid = (x1 + x2) / 2.0f;
+        art::text_centered(layer, s->readout.c_str(), {mid, mark_y - sign * up}, font,
+                           theme_manager_get_color("text"));
+        art::text_centered(layer, s->target.c_str(), {mid, target_y + sign * up}, font,
+                           theme_manager_get_color("text_muted"));
     }
     art::fill_rect(layer, cx - mark_half, mark_y - 2.0f, cx + mark_half, mark_y + 3.0f, mark_color);
 
@@ -225,6 +256,22 @@ void fed_observer(lv_observer_t* observer, lv_subject_t* subject) {
     }
 }
 
+void asked_observer(lv_observer_t* observer, lv_subject_t* subject) {
+    auto* obj = static_cast<lv_obj_t*>(lv_observer_get_target(observer));
+    if (Sketch* s = sketch_of(obj)) {
+        s->asked = lv_subject_get_int(subject);
+        lv_obj_invalidate(obj);
+    }
+}
+
+void target_observer(lv_observer_t* observer, lv_subject_t* subject) {
+    auto* obj = static_cast<lv_obj_t*>(lv_observer_get_target(observer));
+    if (Sketch* s = sketch_of(obj)) {
+        s->target = lv_subject_get_string(subject);
+        lv_obj_invalidate(obj);
+    }
+}
+
 void readout_observer(lv_observer_t* observer, lv_subject_t* subject) {
     auto* obj = static_cast<lv_obj_t*>(lv_observer_get_target(observer));
     if (Sketch* s = sketch_of(obj)) {
@@ -257,6 +304,10 @@ void sketch_apply(lv_xml_parser_state_t* state, const char** attrs) {
             cb = mark_observer;
         } else if (std::strcmp(name, "bind_fed") == 0) {
             cb = fed_observer;
+        } else if (std::strcmp(name, "bind_asked") == 0) {
+            cb = asked_observer;
+        } else if (std::strcmp(name, "bind_target") == 0) {
+            cb = target_observer;
         } else if (std::strcmp(name, "bind_readout") == 0) {
             cb = readout_observer;
         } else {

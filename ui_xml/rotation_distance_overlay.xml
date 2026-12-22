@@ -83,10 +83,12 @@
               style_border_width="0" flex_flow="row" scrollable="false">
         <lv_obj name="rot_dist_picture"
                 width="35%" height="100%" style_pad_all="0" style_bg_opa="0" style_border_width="0" scrollable="false">
-          <bind_flag_if cond="rot_dist_stage lt 2 or rot_dist_stage gt 4" flag="hidden"/>
+          <bind_flag_if cond="rot_dist_stage lt 2 or rot_dist_stage gt 5 or (rot_dist_stage eq 5 and rot_dist_has_marks eq 0)"
+                        flag="hidden"/>
           <rotation_distance_sketch name="rot_dist_sketch"
                                     width="100%" height="100%" bind_mark="rot_dist_mark_tenths"
                                     bind_fed="rot_dist_fed_tenths" bind_readout="rot_dist_mark"
+                                    bind_asked="rot_dist_asked_tenths" bind_target="rot_dist_target"
                                     bind_stage="rot_dist_stage"/>
         </lv_obj>
         <lv_obj name="rot_dist_ring_box"
@@ -124,7 +126,7 @@
                   style_bg_color="#elevated_bg" style_bg_opa="24%" style_border_width="0" style_radius="#border_radius"
                   flex_flow="column" style_pad_gap="0" scrollable="false">
             <bind_flag_if cond="rot_dist_stage ne 5 or rot_dist_has_result eq 0" flag="hidden"/>
-            <pa_value_row label="Distance to the mark" bind_value="rot_dist_marks"/>
+            <pa_value_row label="Measured" bind_value="rot_dist_marks"/>
             <pa_value_row label="Moved" bind_value="rot_dist_moved" bind_detail="rot_dist_error"/>
             <pa_value_row label="Rotation distance" bind_value="rot_dist_new" bind_detail="rot_dist_now"/>
           </lv_obj>
@@ -132,11 +134,11 @@
                   width="100%" height="content" style_pad_all="0" style_pad_gap="#space_sm" style_bg_opa="0"
                   style_border_width="0" flex_flow="row_wrap" scrollable="false">
             <bind_flag_if cond="rot_dist_stage ne 5" flag="hidden"/>
-            <ui_button name="btn_rot_dist_edit_mark" text="Change first distance" variant="ghost">
+            <ui_button name="btn_rot_dist_edit_mark" text="First distance" icon="pencil" variant="outline">
               <bind_flag_if_eq subject="rot_dist_has_marks" flag="hidden" ref_value="0"/>
               <event_cb trigger="clicked" callback="on_rot_dist_edit_mark"/>
             </ui_button>
-            <ui_button name="btn_rot_dist_edit" text="Change distance left" variant="ghost">
+            <ui_button name="btn_rot_dist_edit" text="Remaining" icon="pencil" variant="outline">
               <event_cb trigger="clicked" callback="on_rot_dist_edit"/>
             </ui_button>
           </lv_obj>

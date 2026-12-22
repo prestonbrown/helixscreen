@@ -77,7 +77,7 @@ void RotationDistanceOverlay::enter_distance() {
     config.max_value = static_cast<float>(rotation_distance::kMaxMarkMm);
     config.allow_decimal = true;
     config.max_fraction_digits = 2;
-    config.title_label = after ? lv_tr("Distance left") : lv_tr("Distance to the mark");
+    config.title_label = after ? lv_tr("Remaining distance") : lv_tr("Distance to the mark");
     config.unit_label = "mm";
     // The keypad covers this screen, which ends lifetime_; object_lifetime_ goes on.
     config.on_confirm = [after, correcting, token = object_lifetime_.token()](float v) {

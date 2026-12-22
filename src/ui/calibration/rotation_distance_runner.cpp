@@ -152,6 +152,7 @@ void RotationDistanceRunner::init_subjects() {
     UI_MANAGED_SUBJECT_INT(has_marks_, 0, "rot_dist_has_marks", subjects_);
     UI_MANAGED_SUBJECT_INT(has_detail_, 0, "rot_dist_has_detail", subjects_);
     UI_MANAGED_SUBJECT_INT(mark_tenths_, 0, "rot_dist_mark_tenths", subjects_);
+    UI_MANAGED_SUBJECT_INT(asked_tenths_, 0, "rot_dist_asked_tenths", subjects_);
     UI_MANAGED_SUBJECT_INT(fed_tenths_, 0, "rot_dist_fed_tenths", subjects_);
     UI_MANAGED_SUBJECT_INT(marking_, 0, "rot_dist_marking", subjects_);
     UI_MANAGED_SUBJECT_INT(match_count_, 0, "rot_dist_match_count", subjects_);
@@ -172,6 +173,7 @@ void RotationDistanceRunner::init_subjects() {
     UI_MANAGED_SUBJECT_STRING(marks_.subject, marks_.buf, "", "rot_dist_marks", subjects_);
     UI_MANAGED_SUBJECT_STRING(moved_.subject, moved_.buf, "", "rot_dist_moved", subjects_);
     UI_MANAGED_SUBJECT_STRING(error_.subject, error_.buf, "", "rot_dist_error", subjects_);
+    UI_MANAGED_SUBJECT_STRING(target_.subject, target_.buf, "", "rot_dist_target", subjects_);
     UI_MANAGED_SUBJECT_STRING(new_value_.subject, new_value_.buf, "", "rot_dist_new", subjects_);
     UI_MANAGED_SUBJECT_STRING(back_.subject, back_.buf, "", "rot_dist_back", subjects_);
     UI_MANAGED_SUBJECT_STRING(skip_.subject, skip_.buf, "", "rot_dist_skip", subjects_);
@@ -757,7 +759,7 @@ void RotationDistanceRunner::publish() {
         live = fmt::format("{:.0f} / {:.0f} mm", f.extruding_mm(now()), f.requested_mm());
         break;
     case Stage::Measure:
-        title = lv_tr("Measure what is left");
+        title = lv_tr("Measure what remains");
         detail = fmt::format(
             fmt::runtime(lv_tr("{} mm was extruded. Measure from the same point to the mark.")),
             std::lround(f.requested_mm()));
@@ -795,13 +797,17 @@ void RotationDistanceRunner::publish() {
     live_.set(live);
     if (stage == Stage::Measure) {
         mark_label_.set("? mm");
+    } else if (stage == Stage::Result && f.remaining_mm() > 0.0) {
+        mark_label_.set(mm_text(f.remaining_mm(), 2));
     } else {
         mark_label_.set(f.mark_mm() > 0.0
                             ? mm_text(f.mark_mm(), 2)
                             : fmt::format("~{:.0f} mm", rotation_distance::kSuggestedMarkMm));
     }
     lv_subject_set_int(&mark_tenths_, static_cast<int>(std::lround(f.mark_mm() * 10.0)));
-    lv_subject_set_int(&fed_tenths_, static_cast<int>(std::lround(f.extruding_mm(now()) * 10.0)));
+    const double fed = stage == Stage::Result ? f.result().actual_mm : f.extruding_mm(now());
+    lv_subject_set_int(&asked_tenths_, static_cast<int>(std::lround(f.requested_mm() * 10.0)));
+    lv_subject_set_int(&fed_tenths_, static_cast<int>(std::lround(fed * 10.0)));
     lv_subject_set_int(&progress_, progress);
     lv_subject_set_int(&busy_, f.busy() || stage == Stage::Saving ? 1 : 0);
     const auto& matches = f.matches();
@@ -823,12 +829,13 @@ void RotationDistanceRunner::publish_result() {
     const auto& r = f.result();
     const bool measured = r.verdict != Verdict::MarkGone;
     const bool usable = measured && r.verdict != Verdict::NoFeed;
+    lv_subject_set_int(&has_marks_, f.remaining_mm() > 0.0 ? 1 : 0);
     marks_.set(f.remaining_mm() > 0.0
                    ? fmt::format("{:.2f} - {:.2f} mm", f.mark_mm(), f.remaining_mm())
                    : "");
-    lv_subject_set_int(&has_marks_, f.remaining_mm() > 0.0 ? 1 : 0);
     moved_.set(measured ? mm_text(r.actual_mm, 2) : "");
     error_.set(measured ? fmt::format("{:.0f} mm, {:+.1f}%", r.requested_mm, r.error_percent) : "");
+    target_.set(fmt::format(fmt::runtime(lv_tr("should be {:.2f}")), f.mark_mm() - r.requested_mm));
     new_value_.set(usable ? mm_text(r.rotation_distance, 3) : "--");
     now_value_.set(mm_text(f.params().drive.rotation_distance, 3));
     now_gear_.set(gear_line(f.params().drive.gear_text));
@@ -841,7 +848,18 @@ void RotationDistanceRunner::publish_result() {
         detail = lv_tr("The difference is smaller than a caliper can tell. Nothing to change.");
         break;
     case Verdict::Trim:
-        title = lv_tr("New rotation distance");
+        title =
+            fmt::format(fmt::runtime(r.error_percent < 0.0 ? lv_tr("Extrudes {:.1f}% too little")
+                                                           : lv_tr("Extrudes {:.1f}% too much")),
+                        std::fabs(r.error_percent));
+        detail = fmt::format(
+            fmt::runtime(
+                r.error_percent < 0.0
+                    ? lv_tr("One turn of the gear moves {:.3f} mm, not {:.3f}. With the new "
+                            "value Klipper turns it a little more.")
+                    : lv_tr("One turn of the gear moves {:.3f} mm, not {:.3f}. With the new "
+                            "value Klipper turns it a little less.")),
+            r.rotation_distance, f.params().drive.rotation_distance);
         break;
     case Verdict::GearSuspect:
         title = lv_tr("Far off: check both distances");
@@ -907,12 +925,13 @@ void RotationDistanceRunner::publish_buttons() {
         break;
     case Stage::Measure:
         skip = lv_tr("The mark went in");
-        primary = lv_tr("Enter distance left");
+        primary = lv_tr("Enter remaining distance");
         break;
     case Stage::Result:
         back = lv_tr("Close");
         primary = lv_tr("Run again");
         if (f.result().verdict == Verdict::Trim) {
+            skip = primary;
             primary = lv_tr("Save");
         } else if (f.result().verdict == Verdict::Accurate) {
             back = nullptr;
